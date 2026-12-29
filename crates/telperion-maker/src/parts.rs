@@ -42,19 +42,39 @@ const LEAVES: [&str; 9] = [
     "hue",
 ];
 const FLOWERS: [&str; 5] = ["bloom", "fruit", "stalk", "cup", "eye"];
-/// A compound leaf's own rows in the canopy's group.
-const COMPOUND: [&str; 3] = ["leaflet", "rachis", "pinna"];
+/// The rows beside the flowers' that tell a leaf's year: when it comes out, when
+/// and how fast it turns, and how red.
+const YEAR: [&str; 3] = ["budburst", "senescence", "anthocyanin"];
+/// The rows that say which day is shown: no part's own.
+const SHOWN: [&str; 2] = ["displayphase", "seasonadvance"];
+/// The rows in the canopy's group that shape one leaf as it is seen: those of a
+/// compound one, and the small leaves at the foot of a plain one.
+const COMPOUND: [&str; 4] = ["leaflet", "rachis", "pinna", "axillaryflush"];
+
+/// A leaf's own economy, among the wood's rows: how long it lives, what it weighs
+/// dry and wet, and what it breathes. They belong together, for a leaf of one
+/// summer at an evergreen's price pays for itself nowhere, and one that lives two
+/// years turns no colour in autumn.
+const ECONOMY: [&str; 4] = ["leafyears", "lmac", "leafwetkgm2", "leafdarkresprate"];
 
 /// The part `entry` shapes; none where it is habit, flower or both.
 pub fn of(entry: &Entry) -> Option<Part> {
     let path = entry.path().to_lowercase();
     let (_, name) = path.rsplit_once('/')?;
     let has = |text: &str, words: &[&str]| words.iter().filter(|w| text.contains(**w)).count();
-    let flower = FLOWERS.iter().any(|w| name.starts_with(w));
+    let starts = |words: &[&str]| words.iter().any(|w| name.starts_with(w));
+    if path.starts_with("/bloom/") && starts(&YEAR) {
+        return Some(Part::Leaves);
+    }
+    if path.starts_with("/bloom/") && starts(&SHOWN) {
+        return None;
+    }
+    let flower = starts(&FLOWERS);
     if path.starts_with("/bloom/") || (path.starts_with("/material/") && flower) {
         return Some(Part::Flowers);
     }
-    if path.starts_with("/element/") {
+    let priced = || path.starts_with("/traits/wood/") && ECONOMY.contains(&name);
+    if path.starts_with("/element/") || priced() {
         return Some(Part::Leaves);
     }
     if path.starts_with("/canopy/") {
@@ -111,6 +131,21 @@ mod tests {
     use telperion_core::{catalogue::entry, params};
 
     #[test]
+    fn a_leaf_brings_its_own_economy_to_another_trees_timber() {
+        let [palm, maple] =
+            ["date-palm", "japanese-maple"].map(|id| params::by_identity(id).unwrap());
+        let [timber, leaf] = [palm.traits.wood, maple.traits.wood];
+        let mut wood = timber;
+        (wood.leaf_years, wood.lma_c) = (leaf.leaf_years, leaf.lma_c);
+        wood.leaf_wet_kg_m2 = leaf.leaf_wet_kg_m2;
+        wood.leaf_dark_resp_rate = leaf.leaf_dark_resp_rate;
+        assert!(timber.leaf_years >= 2. && leaf.leaf_years == 1.);
+        assert!(timber.lma_c != leaf.lma_c);
+        let both = taken(&palm, &maple, Part::Leaves).unwrap();
+        assert_eq!(format!("{:?}", both.traits.wood), format!("{wood:?}"));
+    }
+
+    #[test]
     fn a_row_falls_to_its_part_by_its_own_words() {
         let part = |path: &str| of(&entry(path).unwrap());
         for bark in [
@@ -140,6 +175,7 @@ mod tests {
         }
         assert_eq!(part("/element/width"), Some(Part::Leaves));
         assert_eq!(part("/canopy/leafletCount"), Some(Part::Leaves));
+        assert_eq!(part("/canopy/axillaryFlush"), Some(Part::Leaves));
         for flower in [
             "/material/bloomFrontRed",
             "/material/cupRed",
@@ -149,6 +185,36 @@ mod tests {
         }
         for none in ["/canopy/spacing", "/traits/form/twigReachM"] {
             assert_eq!(part(none), None, "{none}");
+        }
+    }
+
+    #[test]
+    fn a_leaf_brings_its_year_and_a_flower_does_not() {
+        let mut maple = params::by_identity("japanese-maple").unwrap();
+        maple.bloom.budburst = 0.2;
+        maple.bloom.senescence = 0.7;
+        maple.bloom.senescence_duration = 0.1;
+        maple.bloom.anthocyanin = 0.9;
+        maple.bloom.season_advance = 0.4;
+        maple.bloom.display_phase = 0.8;
+        let beech = params::by_identity("european-beech").unwrap();
+        let year = |f: &Family| {
+            let b = &f.bloom;
+            [
+                b.budburst,
+                b.senescence,
+                b.senescence_duration,
+                b.anthocyanin,
+            ]
+        };
+        let day = |f: &Family| [f.bloom.season_advance, f.bloom.display_phase];
+        let leaves = taken(&beech, &maple, Part::Leaves).unwrap();
+        assert_eq!(year(&leaves), year(&maple));
+        let flowers = taken(&beech, &maple, Part::Flowers).unwrap();
+        assert_eq!(year(&flowers), year(&beech));
+        assert_eq!(flowers.bloom.petals, maple.bloom.petals);
+        for made in [leaves, flowers] {
+            assert_eq!(day(&made), day(&beech));
         }
     }
 

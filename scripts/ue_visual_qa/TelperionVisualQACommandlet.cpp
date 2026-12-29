@@ -47,6 +47,8 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
+#include <cmath>
+
 DEFINE_LOG_CATEGORY_STATIC(LogTelperionVisualQA, Log, All);
 
 UTelperionVisualQACommandlet::UTelperionVisualQACommandlet()
@@ -78,7 +80,7 @@ namespace
 {
     // Dispatch the material's actual clearance function against the live upload.
     // The synchronous readback is confined to QA, outside both timing windows.
-    bool CheckGpuPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, const FVector& Expected, int32 Count)
+    bool ReadGpuPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, int32 Count, FVector& Actual)
     {
         Tree.UpdateGpuPosesNow();
         UTexture2D* Pose = Tree.GetLimbPoseTexture();
@@ -119,13 +121,80 @@ namespace
             Readback.Unlock();
         });
         FlushRenderingCommands();
-        const FVector Actual(Output.X, Output.Y, Output.Z);
-        if (Output.W != 1 || !Actual.Equals(Expected, 0.0001))
+        Actual = FVector(Output.X, Output.Y, Output.Z);
+        return Output.W == 1;
+    }
+
+    bool CheckGpuPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, const FVector& Expected, int32 Count)
+    {
+        FVector Actual = FVector::ZeroVector;
+        if (!ReadGpuPivot(Tree, Pivot, Count, Actual) || !Actual.Equals(Expected, 0.0001))
         {
             UE_LOG(LogTelperionVisualQA, Error, TEXT("LiveCount %d GPU=%s CPU=%s"), Count, *Actual.ToString(), *Expected.ToString());
             return false;
         }
         return true;
+    }
+
+    // Moves metres toward `Goal` until the centimetres the card is given change. False when they change by
+    // more than one float step: near a metre no float in metres gives the next one in centimetres.
+    bool StepUploaded(float& Metres, float Goal)
+    {
+        const float Cm = Metres * TelperionCoords::MetersToCm;
+        while (Metres * TelperionCoords::MetersToCm == Cm)
+        {
+            Metres = std::nextafter(Metres, Goal);
+        }
+        return Metres * TelperionCoords::MetersToCm == std::nextafter(Cm, Goal);
+    }
+
+    // A point squeezed between two colliders amplifies the last bit of its input, on the processor too.
+    // Here, and only here, the card may be off by what one float step of an uploaded centre or radius moves
+    // the processor's own answer (owner, 29 Dec 2026: "Yes, for squeezed points only"). The push is exact.
+    // `Radius` is the collider's with what the specimen adds to it.
+    bool CheckSqueezedPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, const TArray<TelperionContact>& Pair, float Metres, double Radius)
+    {
+        auto Evaluate = [&](const TArray<TelperionContact>& Contacts, const TArray<float>& Radii)
+        {
+            const float Rest[3] = {0, 1, 0};
+            Tree.SetCustomWindContacts({});
+            Tree.SetCustomWindContacts(Contacts, Radii);
+            return Tree.EvaluateDeformedPointLocal(0, Rest);
+        };
+        double Step = 0.0;
+        const FVector Expected = Evaluate(Pair, {Metres, Metres});
+        for (int32 Side = 0; Side < 2; ++Side)
+        {
+            for (int32 Value = 0; Value < 4; ++Value)
+            {
+                for (const float Goal : {-INFINITY, INFINITY})
+                {
+                    TArray<TelperionContact> Contacts = Pair;
+                    TArray<float> Radii = {Metres, Metres};
+                    float& Input = Value < 3 ? Contacts[Side].center[Value] : Radii[Side];
+                    if (StepUploaded(Input, Goal))
+                    {
+                        Step = FMath::Max(Step, (Evaluate(Contacts, Radii) - Expected).Size());
+                    }
+                }
+            }
+        }
+        Evaluate(Pair, {Metres, Metres});
+
+        FVector Actual = FVector::ZeroVector;
+        const bool bRead = ReadGpuPivot(Tree, Pivot, 2, Actual);
+        bool bClear = true, bTouches = true;
+        for (const TelperionContact& Contact : Pair)
+        {
+            const FVector Center = TelperionCoords::PositionToUE(Contact.center);
+            const double Processor = (Expected - Center).Size() - Radius;
+            bClear &= FMath::Min(Processor, (Actual - Center).Size() - Radius) >= -0.001;
+            bTouches &= Processor < 1.0;
+        }
+        const double Moved = (Expected - Pivot).Size(), Off = (Actual - Expected).Size(), Allowed = 0.0001 + Step;
+        UE_LOG(LogTelperionVisualQA, Display, TEXT("Squeezed point moved %.4f cm; the card is %.6f cm off, %.6f allowed; clear of both %d, touches both %d"),
+            Moved, Off, Allowed, bClear, bTouches);
+        return bRead && bClear && bTouches && Moved <= 10.0 && Off <= Allowed;
     }
 
     // A fixed pose isolates clearance from spring motion. The contact must work
@@ -235,22 +304,18 @@ namespace
         TelperionCoords::PositionToTelperion(Pivot, A.center);
         Tree.SetCustomWindContacts({A}, {0.35f});
         const double Radius = (Tree.EvaluateDeformedPointLocal(0, Rest) - Pivot).Size();
+        bool bSqueezed = true;
         for (double Gap : {0.2, -0.5})
         {
-            Tree.SetCustomWindContacts({});
-            const FVector Left = Pivot - FVector(Radius, 0, 0);
-            const FVector Right = Pivot + FVector(Radius + Gap, 0, 0);
-            TelperionCoords::PositionToTelperion(Left, A.center);
-            TelperionCoords::PositionToTelperion(Right, B.center);
-            Tree.SetCustomWindContacts({A, B}, {0.35f, 0.35f});
-            const FVector Pinched = Tree.EvaluateDeformedPointLocal(0, Rest);
-            if ((Pinched - Left).Size() < Radius - 0.001 || (Pinched - Right).Size() < Radius - 0.001 ||
-                (Pinched - Pivot).Size() > 10 || !CheckGpuPivot(Tree, Pivot, Pinched, 2))
+            TelperionCoords::PositionToTelperion(Pivot - FVector(Radius, 0, 0), A.center);
+            TelperionCoords::PositionToTelperion(Pivot + FVector(Radius + Gap, 0, 0), B.center);
+            if (!CheckSqueezedPivot(Tree, Pivot, {A, B}, 0.35f, Radius))
             {
-                UE_LOG(LogTelperionVisualQA, Error, TEXT("Pinched gap %.2f moved %.4f"), Gap, (Pinched - Pivot).Size());
-                return false;
+                UE_LOG(LogTelperionVisualQA, Error, TEXT("Squeezed in a gap of %.2f cm"), Gap);
+                bSqueezed = false;
             }
         }
+        if (!bSqueezed) return false;
         Tree.SetCustomWindContacts({});
         if (!CheckGpuPivot(Tree, Pivot, Pivot, 0)) return false;
         UE_LOG(LogTelperionVisualQA, Display, TEXT("Collider sweep passed %d samples"), Samples);

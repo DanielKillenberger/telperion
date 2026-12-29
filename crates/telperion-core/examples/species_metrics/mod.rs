@@ -9,6 +9,7 @@ use telperion_core::{
     tree::{BudFate, NodeKind, Tree},
     Family,
 };
+mod body;
 mod crown;
 mod form;
 pub mod glimpse;
@@ -112,6 +113,7 @@ fn measure_leaves(
     );
     for key in [
         "crown_width_m",
+        "crown_span_m",
         "crown_span_x_m",
         "crown_span_z_m",
         "crown_base_m",
@@ -123,7 +125,7 @@ fn measure_leaves(
         let x = b.max.x - b.min.x;
         let z = b.max.z - b.min.z;
         for (key, v) in [
-            ("crown_width_m", x.max(z)),
+            ("crown_span_m", x.max(z)),
             ("crown_span_x_m", x),
             ("crown_span_z_m", z),
             ("crown_base_m", b.min.y - ground),
@@ -131,7 +133,13 @@ fn measure_leaves(
             m[key] = scalar(v, "measured");
         }
         if let Some(h) = m["height_m"]["value"].as_f64().filter(|h| *h > 0.) {
-            m["crown_width_height_ratio"] = scalar(x.max(z) / h, "measured");
+            let bands = body::widths(kept, element, ground, h);
+            let width = bands.iter().copied().fold(0., f64::max);
+            if width > 0. {
+                m["crown_width_m"] = scalar(width, "measured");
+                m["crown_width_height_ratio"] = scalar(width / h, "measured");
+            }
+            m["crown_profile"] = json!(bands.map(|wide| wide / h));
         }
     }
     let diameters = stems_at_breast(tree);

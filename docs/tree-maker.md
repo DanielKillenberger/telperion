@@ -24,7 +24,7 @@ Any MCP client can stand in for it, because `begin` tells the steps
 | Tool | What the agent gives | What it gets |
 |---|---|---|
 | `begin` | the slug | the photographs, the facts, the known trees to start from |
-| `start` | one start or a blend, whose bark, whose leaves, what only a photograph shows | look 1, every measure beside its range |
+| `start` | one start or a blend, whose bark, whose leaves, whose timber, what only a photograph shows | look 1, every measure beside its range |
 | `causes` | the faults, as causes in plain words | the parameters that act on each, where each stands and what moving it did |
 | `improve` | moves by tenths of a parameter's working range, or a named colour | the next look |
 | `finish` | the best look, how each part of it stands, the gaps, the faults left | the recipe, the record, the severe faults a number sees and what the maker believes |
@@ -65,7 +65,7 @@ seen by somebody before it is published.
   different ones. Where the sheet has a blade's length and width, the leaves take
   their proportion from it, else from what the agent reads off the leaf
   photograph; a slimmer needle then stands closer to the next. A bark keeps its number of ridges round the new trunk, since
-  wood no thicker than a ridge shows none.
+  wood no thicker than a ridge shows none, unless it is told to be kept.
 - **Flowers and fruit.** Named with their time of year, size and colour, they
   hang on the second tree of a look, which is closed in on in that season; a tree
   given both stands whole in flower and close by in fruit. A fruit takes its
@@ -120,9 +120,14 @@ seen by somebody before it is published.
 - **Lowest limbs.** A start whose lowest limbs stand steeper than asked has its young
   side shoots opened before the first fit; a fit alone hardly brings them down.
 - **Colours.** Bark and leaves are matched to the photographs, or to the colour
-  the agent names, as they come out in the drawn picture.
+  the agent names, as they come out in the drawn picture. A bark told to be kept
+  (`keep_bark`) stays as its start has it: neither its colour nor its size is
+  fitted, and no bark row can be moved.
 - **Physiology** (`/traits/wood`) is never moved, since the maker holds no
-  source for it, and a mix keeps the wood of its largest share. No row is set that
+  source for it. It comes whole from the start the agent names as the nearest
+  timber (`wood`), and `start` without one is refused; a leaf's own rows among
+  them, how long it lives, its mass dry and wet and what it breathes, come with
+  the leaves. No row is set that
   the catalogue does not list as live, and the few the server names itself it
   finds by the field they move, so a parameter added or renamed is met without a
   change here. A whole group moved, as `/traits/form`, is not.
@@ -188,7 +193,8 @@ takes its starts and their readings from `apps/studio/maker/starts/`.
 
 1. `bash scripts/tree-maker.sh --learn --ship apps/studio/maker/starts` is all the starts need, also after a new
    rule of growth: it reads what each parameter does to each of them anew and
-   draws the picture of them all, in about ten minutes (27 Dec 2026) and one wait for the card. Until it has, the
+   draws the picture of them all, in about ten minutes (27 Dec 2026) and one wait
+   for the card per row of five starts. Until it has, the
    solver begins from the older reading and corrects itself as it goes.
 2. `bash scripts/tree-maker.sh --refit all` fits every finished tree to its own
    aims again, without an agent, and writes a new making beside the old one with

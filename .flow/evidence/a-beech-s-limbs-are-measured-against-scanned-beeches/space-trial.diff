@@ -1,0 +1,315 @@
+diff --git c/crates/telperion-core/src/pipeline/grow/competition.rs i/crates/telperion-core/src/pipeline/grow/competition.rs
+index c38fcc0..8046a9a 100644
+--- c/crates/telperion-core/src/pipeline/grow/competition.rs
++++ i/crates/telperion-core/src/pipeline/grow/competition.rs
+@@ -98,6 +98,17 @@ impl ExternalCanopy {
+         Ok(())
+     }
+ 
++    /// How far inside this crown `p` stands, along its shorter half axis.
++    pub(super) fn inside(&self, p: V3) -> f64 {
++        let c = self.0;
++        if c.radius == 0.0 || c.half_height == 0.0 {
++            return 0.0;
++        }
++        let level = ((p[0] - c.center[0]).powi(2) + (p[1] - c.center[1]).powi(2)) / (c.radius * c.radius);
++        let up = ((p[2] - c.center[2]) / c.half_height).powi(2);
++        (1.0 - (level + up).sqrt()).max(0.0) * c.radius.min(c.half_height)
++    }
++
+     /// Horizontal bias toward open sky. Unlike a local light derivative,
+     /// the neighbour's angular extent still matters in uniform shade.
+     pub(super) fn gap(&self, tip: V3) -> V3 {
+diff --git c/crates/telperion-core/src/pipeline/grow/damage.rs i/crates/telperion-core/src/pipeline/grow/damage.rs
+index e111995..c93b622 100644
+--- c/crates/telperion-core/src/pipeline/grow/damage.rs
++++ i/crates/telperion-core/src/pipeline/grow/damage.rs
+@@ -72,7 +72,7 @@ pub(super) fn drain(arena: &Arena, before: f64, reserve: &mut f64) -> f64 {
+ 
+ /// True where segment `i` goes with the wood it stands on, which keeps the
+ /// share `keep` of its length.
+-fn carried(segs: &[Segment], keep: &[f64], i: usize) -> bool {
++pub(super) fn carried(segs: &[Segment], keep: &[f64], i: usize) -> bool {
+     let p = segs[i].parent as usize;
+     segs[i].parent != u32::MAX
+         && (keep[p] == 0.0 || (keep[p] < 1.0 && attach(&segs[p], &segs[i]) > keep[p]))
+@@ -110,7 +110,7 @@ fn kept(
+ 
+ /// Shortens segment `i` to the share `t` of its length, with that share of
+ /// its dormant buds and of each cohort's shoots.
+-fn truncate(arena: &mut Arena, i: usize, t: f64) {
++pub(super) fn truncate(arena: &mut Arena, i: usize, t: f64) {
+     let s = &mut arena.segs[i];
+     for a in 0..3 {
+         s.tip[a] = s.base[a] + (s.tip[a] - s.base[a]) * t as f32;
+@@ -267,7 +267,7 @@ fn leads(segs: &[Segment], i: usize, heirs: &BTreeSet<u64>) -> bool {
+ 
+ /// The order of the axis each segment ends if it goes: its own, or that of an
+ /// heir which goes along with it.
+-fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<u8> {
++pub(super) fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<u8> {
+     let mut lead: Vec<u8> = segs.iter().map(|s| s.order).collect();
+     for i in (1..segs.len()).rev() {
+         let s = &segs[i];
+@@ -290,7 +290,7 @@ fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<u8>
+ /// An end is that of its own axis. An heir that is cut ends the axis it was
+ /// handed, whose order comes with the end: it is handed on from below the
+ /// branch the heir stood on.
+-fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTreeSet<u64>) {
++pub(super) fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTreeSet<u64>) {
+     let n = segs.len();
+     let higher = |segs: &[Segment], a: u32, b: u32| {
+         b == u32::MAX || {
+diff --git c/crates/telperion-core/src/pipeline/grow/engine.rs i/crates/telperion-core/src/pipeline/grow/engine.rs
+index 0a84ee8..7658953 100644
+--- c/crates/telperion-core/src/pipeline/grow/engine.rs
++++ i/crates/telperion-core/src/pipeline/grow/engine.rs
+@@ -641,6 +641,14 @@ impl GrowthSession {
+ 
+     /// Advance one annual growth cycle in place.
+     fn step_year(&mut self) -> crate::Result<()> {
++        super::wood::YEAR.store(self.age + 1, std::sync::atomic::Ordering::Relaxed);
++        if self.alive
++            && self.age > 0
++            && super::strike::winter(&mut self.arena, &self.last_light, &self.traits, &mut self.c_res, self.age)
++        {
++            compact_dead(&mut self.arena, &mut self.borne);
++            self.stocks = compute_arena_stocks(&self.arena, &self.traits);
++        }
+         self.commit_year()?;
+         self.creep()
+     }
+diff --git c/crates/telperion-core/src/pipeline/grow/light.rs i/crates/telperion-core/src/pipeline/grow/light.rs
+index 6d114bf..3306be2 100644
+--- c/crates/telperion-core/src/pipeline/grow/light.rs
++++ i/crates/telperion-core/src/pipeline/grow/light.rs
+@@ -681,9 +681,16 @@ impl LightField {
+     pub fn canopy_gap(&self, p: V3) -> V3 {
+         self.external
+             .iter()
++            .chain(self.wood.filter(|_| super::strike::pulls()).iter().flat_map(|w| w.crowns()).collect::<Vec<_>>().iter())
+             .fold([0.0; 3], |sum, c| super::rng::add(sum, c.gap(p)))
+     }
+ 
++    /// How deep `p` stands in a neighbour's crown, planted or of the wood.
++    pub(super) fn inside_neighbour(&self, p: V3) -> f64 {
++        let planted = self.external.iter().map(|c| c.inside(p));
++        planted.chain(self.wood.map(|w| w.inside(p))).fold(0.0, f64::max)
++    }
++
+     /// The sky light one side of `p` lacks against the other, on the sweep's
+     /// nine rays: each ray's loss to what stands outside the tree, summed
+     /// along the ray's horizontal direction and divided by what one open
+diff --git c/crates/telperion-core/src/pipeline/grow/mod.rs i/crates/telperion-core/src/pipeline/grow/mod.rs
+index b2c2b45..e5ebb62 100644
+--- c/crates/telperion-core/src/pipeline/grow/mod.rs
++++ i/crates/telperion-core/src/pipeline/grow/mod.rs
+@@ -10,6 +10,7 @@ mod bloom_light;
+ mod books;
+ mod trace_seg;
+ mod surplus;
++mod strike;
+ mod bough;
+ #[allow(unused_imports)]
+ pub(crate) mod carry;
+diff --git c/crates/telperion-core/src/pipeline/grow/strike.rs i/crates/telperion-core/src/pipeline/grow/strike.rs
+new file mode 100644
+index 0000000..0b93b21
+--- /dev/null
++++ i/crates/telperion-core/src/pipeline/grow/strike.rs
+@@ -0,0 +1,124 @@
++//! Throwaway: a neighbour's crown strikes the shoots that grow into it.
++//!
++//! Branches of two crowns beat on each other in the wind. A limb's tip that
++//! stands in a neighbour's crown is struck off in a year with a chance that
++//! grows with how deep it stands, and breaks somewhere on the stretch of its
++//! axis inside that crown. It leaves what a cut leaves: a stub, a wound and
++//! the lead handed to a side shoot. Planted neighbours and the wood round the
++//! tree strike alike.
++use super::arena::{Arena, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
++use super::damage::{
++    borne_leaf, carbon, carried, drain, hand_on, remember, sapwood, taken_leads, truncate, wound,
++};
++use super::light::LightField;
++use super::rng::{key_mix, unit_f64};
++use super::traits::Traits;
++use crate::math::Transcendental;
++use std::collections::BTreeSet;
++
++const TAG_STRIKE: u64 = 0x5354_524B;
++const TAG_WHERE: u64 = 0x5748_4552;
++/// Strikes a year for each metre inside. At a metre half of the branches are
++/// struck within six years, as in Hajek, Seidel and Leuschner 2015.
++const RATE: f64 = std::f64::consts::LN_2 / 6.0;
++
++fn on(part: &str) -> bool {
++    std::env::var("TRY_SPACE").is_ok_and(|v| v.split('+').any(|p| p == part))
++}
++
++pub(super) fn pulls() -> bool {
++    on("pull")
++}
++
++/// One winter's strikes on `arena`; whether any wood went.
++pub(super) fn winter(
++    arena: &mut Arena,
++    light: &LightField,
++    traits: &Traits,
++    reserve: &mut f64,
++    year: u32,
++) -> bool {
++    if !on("strike") {
++        return false;
++    }
++    let rate = std::env::var("TRY_RATE").ok().and_then(|v| v.parse().ok()).unwrap_or(RATE);
++    let n = arena.segs.len();
++    let mut keep = vec![1.0f64; n];
++    let mut any = false;
++    for i in 0..n {
++        let s = &arena.segs[i];
++        if !s.terminal_alive() {
++            continue;
++        }
++        let deep = light.inside_neighbour(s.tip_v3());
++        let draw = |tag| unit_f64(key_mix(s.key, u64::from(year), tag, 0));
++        if deep <= 0.0 || draw(TAG_STRIKE) >= 1.0 - (-rate * deep).exp_fixed() {
++            continue;
++        }
++        // The stretch of its axis inside, from the tip back.
++        let mut stretch = vec![i];
++        while let Some(&at) = stretch.last() {
++            let p = arena.segs[at].parent;
++            if p == u32::MAX || arena.segs[p as usize].order != s.order {
++                break;
++            }
++            if light.inside_neighbour(arena.segs[p as usize].tip_v3()) <= 0.0 {
++                break;
++            }
++            stretch.push(p as usize);
++        }
++        let inside: f64 = stretch.iter().map(|&k| arena.segs[k].length).sum();
++        let mut off = inside * draw(TAG_WHERE);
++        for &k in &stretch {
++            let length = arena.segs[k].length;
++            if off < length {
++                keep[k] = f64::min(keep[k], (1.0 - off / length).max(1e-3));
++                break;
++            }
++            off -= length;
++        }
++        any = true;
++    }
++    if !any {
++        return false;
++    }
++    let mut struck = Vec::new();
++    for i in 0..n {
++        if !arena.segs[i].alive() || carried(&arena.segs, &keep, i) {
++            keep[i] = 0.0;
++        } else if keep[i] < 1.0 {
++            struck.push(i);
++        }
++    }
++    let sapwood_before = sapwood(arena);
++    let leaf = borne_leaf(arena);
++    let lead = taken_leads(&arena.segs, &keep, &BTreeSet::new());
++    let (mut lost, mut metres, mut handed) = (0.0, 0.0, Vec::new());
++    for i in 0..n {
++        if !arena.segs[i].alive() || keep[i] == 1.0 {
++            continue;
++        }
++        let before = carbon(arena, i, traits);
++        metres += arena.segs[i].length * (1.0 - keep[i]);
++        if keep[i] == 0.0 {
++            arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
++            lost += before;
++            continue;
++        }
++        handed.push((i, None));
++        if lead[i] < arena.segs[i].order {
++            handed.push((i, Some(lead[i])));
++        }
++        truncate(arena, i, keep[i]);
++        arena.segs[i].flags |= FLAG_SEVERED;
++        lost += before - carbon(arena, i, traits);
++    }
++    remember(arena, &leaf);
++    wound(&mut arena.segs, struck.iter().map(|&i| (i, 1.0)));
++    hand_on(&mut arena.segs, &handed, &mut BTreeSet::new());
++    drain(arena, sapwood_before, reserve);
++    let leaf_lost = leaf[0] - borne_leaf(arena)[0];
++    let line = format!("{year} {} {metres:.2} {lost:.4} {leaf_lost:.2}\n", struck.len());
++    super::trace_seg::put(".hit", line.as_bytes());
++    true
++}
+diff --git c/crates/telperion-core/src/pipeline/grow/trait_curves.rs i/crates/telperion-core/src/pipeline/grow/trait_curves.rs
+index 50e46e8..7cc6ded 100644
+--- c/crates/telperion-core/src/pipeline/grow/trait_curves.rs
++++ i/crates/telperion-core/src/pipeline/grow/trait_curves.rs
+@@ -378,7 +378,7 @@ impl Traits {
+     pub(super) fn shaded(&self, taken: f64, mc: &ModelConstants) -> Self {
+         let own = self.apical_control;
+         Self {
+-            apical_control: own + taken * (mc.lam_clamp_hi - own).max(0.0),
++            apical_control: std::env::var("TRY_LAM").ok().and_then(|v| v.parse().ok()).unwrap_or(own + taken * (mc.lam_clamp_hi - own).max(0.0)),
+             ..*self
+         }
+     }
+diff --git c/crates/telperion-core/src/pipeline/grow/wood.rs i/crates/telperion-core/src/pipeline/grow/wood.rs
+index 69375ce..b3d3df6 100644
+--- c/crates/telperion-core/src/pipeline/grow/wood.rs
++++ i/crates/telperion-core/src/pipeline/grow/wood.rs
+@@ -17,6 +17,9 @@ const BASE: f64 = 0.5;
+ /// Square metres of leaf over each square metre of ground.
+ const LAYERS: f64 = 5.0;
+ 
++/// The year being grown, for a wood that catches up with age.
++pub(super) static YEAR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++
+ #[derive(Debug, Clone, Copy, PartialEq)]
+ pub(super) struct Wood {
+     pub(super) gap: f64,
+@@ -30,7 +33,15 @@ impl Wood {
+     /// The wood round a tree `height` tall whose own leaves take light by
+     /// `extinction_k`; none in the open.
+     pub fn around(height: f64, closeness: f64, extinction_k: f64) -> Option<Self> {
+-        let top = std::env::var("TRY_TOP").ok().and_then(|v| v.parse().ok()).unwrap_or(TOP) * height;
++        let share = match std::env::var("TRY_TOP") {
++            // Yield tables: the mean tree beside the tallest, by age.
++            Ok(v) if v == "age" => {
++                let y = f64::from(YEAR.load(std::sync::atomic::Ordering::Relaxed));
++                0.82 + 0.14 * ((y - 40.0) / 60.0).clamp(0.0, 1.0)
++            }
++            v => v.ok().and_then(|v| v.parse().ok()).unwrap_or(TOP),
++        };
++        let top = share * height;
+         // A wood lower than a cell of the lattice shades what it fills of it:
+         // a seedling stands above its neighbours like any other tree.
+         let depth = extinction_k * LAYERS * (top / CELL).min(1.0);
+@@ -66,6 +77,26 @@ impl Wood {
+         self.depth * (leaves - enters - open) / (self.top - self.base)
+     }
+ 
++    /// How far inside the wood's crowns `p` stands, to their nearest edge.
++    pub fn inside(&self, p: V3) -> f64 {
++        let out = (p[0] * p[0] + p[1] * p[1]).sqrt() - self.gap;
++        out.min(self.top - p[2]).min(p[2] - self.base).max(0.0)
++    }
++
++    /// The nearest neighbours as six crowns that touch the gap and each other,
++    /// as wide as it, for the pull a planted neighbour's crown gives.
++    pub fn crowns(&self) -> [super::competition::ExternalCanopy; 6] {
++        let turn = [(1.0, 0.0), (0.5, 0.75f64.sqrt()), (-0.5, 0.75f64.sqrt()), (-1.0, 0.0),
++            (-0.5, -(0.75f64.sqrt())), (0.5, -(0.75f64.sqrt()))];
++        turn.map(|(c, s)| super::competition::ExternalCanopy(super::competition::CrownSummary {
++            center: [2.0 * self.gap * c, 2.0 * self.gap * s, 0.5 * (self.base + self.top)],
++            radius: self.gap,
++            half_height: 0.5 * (self.top - self.base),
++            leaf_area: LAYERS * std::f64::consts::PI * self.gap * self.gap,
++            extinction_k: self.depth / LAYERS,
++        }))
++    }
++
+     /// Darkens a level slice of the light lattice, `nx` wide from `origin`,
+     /// where the wood takes more than what already stands in `shade`: a
+     /// neighbour that is really there is not counted twice.

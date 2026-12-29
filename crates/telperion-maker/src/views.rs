@@ -34,15 +34,40 @@ pub fn level(tall: f64, wide: f64) -> Stand {
 }
 
 /// Bark as a photograph of a trunk shows it: the stem fills over half the
-/// frame, at breast height or, on a shrub, at a quarter of its height.
+/// frame, at breast height or, on a shrub, at a quarter of its height. Where
+/// the stem has forked by there its limbs stand out from the axis the eye
+/// looks at, so it stands twice as far back, or it cuts through the nearest.
 pub fn bark(metrics: &Flat) -> Stand {
     let height = read(metrics, "height_m").unwrap_or(5.0).max(0.1);
     let thick = read(metrics, "trunk_m").unwrap_or(0.02 * height);
+    let looked_at = (1.3 / height).min(0.25);
+    let forked = read(metrics, "fork_at").is_some_and(|at| at < looked_at);
+    let away = if forked { 6.4 } else { 3.2 };
     Stand {
         elevation: 0.0,
         fill: 1.0,
-        target_height: (1.3 / height).min(0.25),
-        distance: (3.2 * thick).clamp(0.12, 6.0),
+        target_height: looked_at,
+        distance: (away * thick).clamp(0.12, 6.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stem_forked_below_the_eye_is_looked_at_from_further_back() {
+        let stand = |fork: f64| {
+            let read = [
+                ("height_m", 6.0),
+                ("dbh_m", 0.16),
+                ("equal_stems.from", fork),
+            ];
+            bark(&read.map(|(name, v)| (name.to_string(), Some(v))).into())
+        };
+        let (single, forked) = (stand(0.5), stand(0.06));
+        assert_eq!(forked.distance, 2.0 * single.distance);
+        assert_eq!(forked.target_height, single.target_height);
     }
 }
 

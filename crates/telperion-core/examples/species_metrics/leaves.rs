@@ -1,7 +1,7 @@
 //! The size, the hang and the area of each leaf as it is drawn.
 use super::form;
 use telperion_core::{
-    foliage::{transform_point, Element, Instances},
+    foliage::{transform_point, Element, FoliageUnit, Instances},
     math::Vec3,
 };
 
@@ -12,6 +12,18 @@ pub struct Sizes {
     pub lengths: Vec<f64>,
     pub widths: Vec<f64>,
     pub hangs: Vec<f64>,
+}
+
+/// The middle of the surface `element` draws.
+fn middle(element: &Element) -> Vec3 {
+    let (mut sum, mut all) = (Vec3::ZERO, 0.);
+    for t in element.indices.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(|i| element.positions[i as usize]);
+        let area = (b - a).cross(c - a).length();
+        sum = sum + (a + b + c) * (area / 3.);
+        all += area;
+    }
+    sum * (1. / f64::max(all, f64::MIN_POSITIVE))
 }
 
 /// Measures every `every`th leaf; `area` is of those alone.
@@ -37,6 +49,7 @@ pub fn sizes(element: &Element, kept: &Instances, every: usize) -> Result<Sizes,
             .unwrap_or(0.);
         hi - lo
     };
+    let whole = middle(element);
     for i in (0..kept.len()).step_by(every) {
         let mat = kept.matrix(i);
         // A leaf shrunk to nothing draws nothing, so it has no size to measure.
@@ -84,7 +97,14 @@ pub fn sizes(element: &Element, kept: &Instances, every: usize) -> Result<Sizes,
             let lo = along().reduce(f64::min).unwrap();
             let hi = along().reduce(f64::max).unwrap();
             lengths.push(hi - lo);
-            hangs.push(form::hang(blade));
+            // A leaf hangs with all its blades, not as one finger of a hand:
+            // from where they meet to the middle of what they draw. A spray
+            // is no leaf: its needles each hang for themselves.
+            let run = match anatomy.unit {
+                FoliageUnit::Leaf => transform_point(&mat, whole) - origin,
+                FoliageUnit::Needle => blade,
+            };
+            hangs.push(form::hang(run.normalized()));
             let mut width: f64 = 0.;
             for row in &anatomy.sections {
                 let row = &transformed
