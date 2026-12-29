@@ -23,16 +23,10 @@ You change no code, and **trees look different, many conifers much fuller**. The
 
 You change no code, unless yours reads `aAlong` in the steps: [its layout changed](docs/migration-0.7.0.md#if-you-draw-the-arrays-yourself). No tree grows differently. This is for `buildThreeSteps` and `ThreeForest`.
 
-<<<<<<< 5614cfc8c9706c45a8292b26ef4e4253b06d642c
-- **A conifer far away no longer goes dark against the sun, or pale with the sun behind you.** Its steps let less than half of the sun through that the tree does, and shone on the side toward you. They now take the shine, the tint and the round needles of the leaf up close, and let through as much sun as the tree. What is still off is [listed](packages/three/README.md#limits-of-distant-trees).
-- **Making the steps takes 0.05 to 0.3 s longer** a tree: 1.7 s for a spruce of 30 years where it took 1.4 s. Drawing them costs the same triangles. In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, a conifer's steps are some 9 % larger in memory, and `telperion/three` is 0.5 kB larger.
-- **A Japanese maple in the distance is as full under `WebGPURenderer` as under WebGL.** Its leaves vanished there wherever they were seen edge-on, so a far maple of 40 years covered 5 to 14 % too little and was 11 to 29 % too dark against the sun. `telperion/three` now makes the smaller pictures of a leaf's outline itself: 0.4 ms and 0.35 MB for each kind of tree with lobed or toothed leaves.
-=======
 - **A conifer far away no longer goes dark against the sun.** Its steps let through less than half of the sun that the tree does. They now let through as much, and take the shine, the tint and the round needles of the leaf up close. What is still off is [listed](packages/three/README.md#limits-of-distant-trees): with the sun behind you an old spruce is still too bright from 800 m on.
 - **Drawing them takes the same triangles and a little more time.** In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, and the steps of a spruce are some 9 % larger in memory.
 - **Making the steps of a tree takes about twice as long as in 0.6.2**, with all that changed for them in this release: on a Mac 0.5 s for an oak of 40 years where it took 0.24, and 0.95 s for a spruce of 30 years, which has two and a half times the leaves, where it took 0.38.
 - **`output.steps.leaf`**, of the new type `FarLeaf`, holds what a leaf shows from afar. Steps you stored with 0.6.2 lack it and are drawn as before.
->>>>>>> 1cad771d367c05c8f83743acdb6e5a4f17b3b0ba
 
 ### Bark breaks into plates and flakes, never into level bands
 
@@ -209,12 +203,8 @@ Trees of one species no longer carry the same bark marks. You change no code and
 
 **A maple far away is as full as the maple it stands for.** You change no code and no saved family.
 
-<<<<<<< 5614cfc8c9706c45a8292b26ef4e4253b06d642c
-- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Oak, beech, birch and willow change by a few percent; trees with plain leaves or needles are the same to the byte. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
-=======
 - **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Oak, beech, birch and willow change by a few percent by this, and trees with plain leaves or needles not at all. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
 - **Under `WebGPURenderer` it is as full as under WebGL.** There a maple's leaf vanished where it was seen edge-on. `telperion/three` now makes the smaller copies of the outline itself, which takes about 0.4 ms and 0.35 MB for each model with lobed or toothed leaves. If you make that texture yourself, take [`outline(mask)`](packages/three/README.md#the-leafs-outline).
->>>>>>> 1cad771d367c05c8f83743acdb6e5a4f17b3b0ba
 - **A maple in our own forest no longer thins out half way.** While its leaves turned into simpler ones, around 60 m at the usual detail, each was cut out in the wrong place and the tree covered 88 % of what it should. It now covers about 100 %. Memory stays as it is.
 
 ### A saved tree opens with one call
