@@ -53,9 +53,9 @@ const FROM_LEAST: f64 = 2.5;
 /// does: at one height a trunk in the open is 3.2 times as thick (median of 10
 /// species whose sheets hold both) and its crown 2.5 times as wide (of 16).
 const ALONE: [&str; 2] = ["trunk_m", "crown_width_m"];
-/// How much a share or an angle read off one photograph counts beside a
-/// number, and a size of the grown plant beside one near the age asked. The
-/// height counts whole: the others are measured against it.
+/// How much a share read off one photograph counts beside a number, and a size
+/// of the grown plant beside one near the age asked. The height counts whole:
+/// the others are measured against it.
 const WEAK: f64 = 0.5;
 
 /// The range of one number: about the middle of the trees measured where the
@@ -180,7 +180,9 @@ pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
         else {
             continue;
         };
-        let read = field["basis"] == "photograph" && field["unit"] != "count";
+        // How the limbs stand counts as much as the outline they carry.
+        let whole = field["unit"] == "count" || name.starts_with("limb_");
+        let read = field["basis"] == "photograph" && !whole;
         aims.push(Aim {
             name: name.into(),
             low,
@@ -223,12 +225,13 @@ mod tests {
             "crown_width_m": {"low": 10., "high": 20., "unit": "m", "at_age": false},
             "trunk_diameter_m": {"low": null, "high": 0.5, "unit": "m", "at_age": true},
             "stem_count": {"low": 1, "high": 1, "unit": "count", "basis": "photograph"},
-            "limb_angle_low_deg": null}));
+            "limb_angle_low_deg": {"low": 40, "high": 70, "basis": "photograph"}}));
+        assert!(near(held["limb_low_deg"], [40.0, 70.0, 1.0]), "{held:?}");
         assert!(near(held["height_m"], [25.5, 34.5, 1.0]), "{held:?}");
         assert!(near(held["crown_width_m"], [10.0, 20.0, 0.5]), "{held:?}");
         assert!(near(held["trunk_m"], [0.075, 0.5, 1.0]), "{held:?}");
         assert!(near(held["stems"], [0.5, 1.5, 1.0]), "{held:?}");
-        assert_eq!(held.len(), 4);
+        assert_eq!(held.len(), 5);
     }
 
     #[test]
