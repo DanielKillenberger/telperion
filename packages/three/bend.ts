@@ -149,7 +149,8 @@ export function stilled({ telperionPoses: { value: { image } }, telperionMoving 
   for (let k = 0; k < rest.length; k += POSE_FLOATS) {
     // Where its foot is, its turn and its bend; its foot at rest and its way stay.
     rest.copyWithin(k + 4, k, k + 3);
-    rest.set([0, 0, 0, 1], k + 8);
+    // Of the two ways to write no turn, the one nearer to its own.
+    rest.set([0, 0, 0, rest[k + 11] < 0 ? -1 : 1], k + 8);
     rest.fill(0, k + 16, k + 19);
   }
   const made = new Map<Material, Material>();
@@ -172,6 +173,10 @@ export function stilled({ telperionPoses: { value: { image } }, telperionMoving 
       if (share <= had) return;
       had = share;
       for (let k = 0; k < now.length; k++) now[k] = bent[k] + share * (rest[k] - bent[k]);
+      for (let k = 8; k < now.length; k += POSE_FLOATS) {
+        const long = Math.hypot(...now.subarray(k, k + 4));
+        for (let c = k; c < k + 4; c++) now[c] /= long;
+      }
       poses.needsUpdate = true;
     },
     dispose(): void { for (const own of [poses, ...made.values()]) own.dispose(); },

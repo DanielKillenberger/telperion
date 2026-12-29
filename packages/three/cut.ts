@@ -58,12 +58,12 @@ export class CutPiece extends Group {
     return this.seconds < last / 30;
   }
   /** Three.js clones through here. A clone is drawn with this piece's meshes and
-   * materials, falls by itself, and frees the instance buffers copied for it. */
+   * materials, falls by itself, and frees the instance buffers copied for it. The
+   * wind's bend is one for both, and goes out with the first that falls. */
   copy(from: this, recursive?: boolean): this {
     super.copy(from, recursive);
-    const { weight, centre, ways, seconds, ready } = from;
     this.traverse(mesh => { if (mesh instanceof InstancedMesh) this.own.push(mesh); });
-    return Object.assign(this, { weight, centre: centre.clone(), ways, seconds, ready, twigs: from.twigs.map(twig => this.children[from.children.indexOf(twig)] ?? new Group()) });
+    return Object.assign(this, { weight: from.weight, centre: from.centre.clone(), ways: from.ways, seconds: from.seconds, ready: from.ready, springs: from.springs, twigs: from.twigs.map(twig => this.children[from.children.indexOf(twig)] ?? new Group()) });
   }
   dispose(): void {
     for (const own of this.own.splice(0)) own.dispose();
@@ -318,7 +318,8 @@ export class Cutter {
       for (const [stem, mesh] of others) {
         const face = made.get(stem)!;
         if (mesh.parent) {
-          mesh.geometry.dispose();
+          // A clone may draw it: it goes with the last piece.
+          fall.own.push(mesh.geometry);
           mesh.geometry = face;
         } else face.dispose();
         yield BYTES;

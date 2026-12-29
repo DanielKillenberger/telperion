@@ -36,7 +36,7 @@ Who asked: the host, 28 Dec 2026, after the first pictures of a birch sawn at 1.
 - **Light stems are one last piece.** `WindSolver::loose` runs in the worker, at the cut, 30 times a second until all lie or 30 seconds are over. The game gets the ways as a table and plays them with `piece.fall(seconds)`. So the page computes no fall, and a paused game pauses it.
 - **Options of the cut**: `smallest`, 1 kg, chosen by eye and not sourced; `ground`, the plane the light stems lie on, level at the trunk's foot by default.
 - **A twig straightens as it falls.** A moving tree lets its twigs go in the pose it has, and their fall is solved for twigs at rest. So a twig is shown bent as it was in the first frame, and its bend goes out in the first 0.3 s of the fall; it then lies exactly as solved. The other pieces keep the pose they fell in. `WebGPURenderer` draws every tree at rest, so nothing changes there.
-- **A piece can be cloned**, by itself or with its tree. A clone is drawn with the same meshes and materials and falls by itself.
+- **A piece can be cloned**, by itself or with its tree. A clone is drawn with the same meshes and materials and falls by itself. The wind's bend is one for a piece and its clones and goes out with the first that falls. A clone taken before a break's finer face is there keeps the coarser one, which goes with the last piece.
 - **Each light stem is a `Group` of the last piece** (`piece.twigs`), moved as a rigid body. Unreal has them in one mesh with a bone each; three.js would need a skinned material for that, in WebGL and in WebGPU.
 
 ## Limits kept

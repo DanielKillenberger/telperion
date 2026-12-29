@@ -27,12 +27,16 @@ class SameThread {
 }
 const family = (id: string, age: number): Family => ({ ...PRESETS.find(p => p.id === id)!, age });
 const birch = family("silver-birch", 12), cherry = family("yoshino-cherry", 8);
+/** A birch whose trunk has limbs beside it at breast height. */
+const forked = { ...family("silver-birch", 20) };
+forked.skeleton = { ...forked.skeleton, seed: 7 };
 const outputs = new Map<Family, TreeOutput>();
 let engine: TreeEngine;
 afterAll(() => engine.dispose());
 beforeAll(async () => {
   engine = await TreeEngine.create();
   outputs.set(cherry, engine.build(cherry, { surface: true, foliage: true }));
+  outputs.set(forked, engine.build(forked, { surface: true, foliage: true }));
   // The last one built: a tree sways only until its engine builds again.
   outputs.set(birch, engine.build(birch, { surface: true, foliage: true, motion: true }));
 });
@@ -215,6 +219,18 @@ it("says when a break's finer faces are on both ends", async () => {
     const short = await tree.cut(above(0.1), "break");
     await short[0].ready;
     tree.dispose();
+    // A clone from before they were there keeps the face it has, of one piece among several.
+    finer = new Promise(done => { send = done; });
+    const crown = grown(forked), pieces = await crown.cut(above(1.3), "break"), clone = pieces[0].clone();
+    const face = (of: CutPiece) => meshes(of).find(mesh => mesh.name === "cut")!.geometry.getAttribute("position")?.count;
+    const coarse = face(clone);
+    expect(coarse).toBeGreaterThan(3);
+    send();
+    await pieces[0].ready;
+    expect(face(pieces[0])).toBeGreaterThan(coarse);
+    expect(face(clone)).toBe(coarse);
+    free(pieces, [clone]);
+    crown.dispose();
   } finally { finer = atOnce; }
 });
 
@@ -272,12 +288,8 @@ const points = (mesh: Mesh) => {
   mesh.updateWorldMatrix(true, false);
   return Array.from({ length: index?.count ?? at.count }, (_, k) => new Vector3().fromBufferAttribute(at, index?.getX(k) ?? k).applyMatrix4(mesh.matrixWorld));
 };
-/** A birch whose trunk has limbs beside it at breast height. */
-const forked = { ...family("silver-birch", 20) };
-forked.skeleton = { ...forked.skeleton, seed: 7 };
 
 it("hands over each stem by itself, the heaviest first, and the lighter ones in one last piece", async () => {
-  outputs.set(forked, engine.build(forked, { surface: true, foliage: true }));
   for (const smallest of [undefined, 20, 0]) {
     const tree = grown(forked), before = wood(tree), leaves = placed(tree, "foliage").sort();
     const pieces = await tree.cut(above(1.3), "chainsaw", { smallest }), light = pieces.filter(piece => piece.twigs.length);
@@ -353,13 +365,17 @@ it("lets a twig out of the wind's bend as it falls, and no other piece", async (
   const bent = off(heavy);
   expect(bent).toBeGreaterThan(0.01);
   expect(off(twig)).toBe(bent);
-  light.fall(0.1);
+  // A clone that falls while its original stays is out of the wind too.
+  const twin = light.clone();
+  twin.fall(0.1);
   expect(off(twig)).toBeLessThan(0.8 * bent);
   expect(off(twig)).toBeGreaterThan(0.5 * bent);
-  light.fall(0.3);
+  // Half-way the turns are turns still.
+  for (let k = 8; k < twig.length; k += POSE_FLOATS) expect(Math.hypot(...twig.subarray(k, k + 4))).toBeCloseTo(1, 5);
+  twin.fall(0.3);
   expect(off(twig)).toBeLessThan(1e-5);
   expect(off(heavy)).toBe(bent);
-  free([trunk, light]);
+  free([trunk, light, twin]);
   tree.dispose();
 });
 

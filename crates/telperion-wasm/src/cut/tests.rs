@@ -119,7 +119,11 @@ fn a_side_off_leaves_faces_of_whole_numbers_on_every_twig() {
 /// Of each chunk every triangle that falls is some stem's, and once.
 #[test]
 fn the_stems_share_out_all_that_falls() {
-    for (id, seed, height) in [("silver-birch", 7, 1.3), ("oregon-white-oak", 42, 3.0)] {
+    for (id, seed, height) in [
+        ("silver-birch", 7, 1.3),
+        ("oregon-white-oak", 42, 3.0),
+        ("yoshino-cherry", 42, 2.5),
+    ] {
         let mut tree = seeded(id, 20.0, seed);
         let level = json!([{"point": [0, height, 0], "normal": [0, -1, 0]}]);
         let said = tree.cut(&sawn(level, json!("chainsaw"))).unwrap();
@@ -143,16 +147,21 @@ fn the_stems_share_out_all_that_falls() {
         let region = region(&json!([{"point": [0, height, 0], "normal": [0, -1, 0]}])).unwrap();
         let twin = twin.cut(&region, &CutTool::CHAINSAW).unwrap().unwrap();
         for (chunk, fell) in twin.wood.iter().zip(&tree.fell) {
-            let (mut wants, mut from) = (vec![Vec::<u16>::new(); stems.len()], 0);
-            for &(run, [to, _]) in &chunk.fell {
-                wants[twin.stems.of[run as usize] as usize].extend(&chunk.indices[1][from..to]);
+            type Has = (Vec<u16>, Vec<Between>);
+            let (mut wants, mut from) = (vec![Has::default(); stems.len()], [0; 2]);
+            for &(run, to) in &chunk.fell {
+                let want = &mut wants[twin.stems.of[run as usize] as usize];
+                want.0.extend(&chunk.indices[1][from[0]..to[0]]);
+                want.1.extend(&chunk.divided[1][from[1]..to[1]]);
                 from = to;
             }
-            let mut has = vec![Vec::<u16>::new(); stems.len()];
-            from = 0;
-            for &[stem, count, _] in &fell.stems {
-                has[stem].extend(&fell.indices[from..from + count]);
-                from += count;
+            let mut has = vec![Has::default(); stems.len()];
+            from = [0; 2];
+            for &[stem, indices, points] in &fell.stems {
+                let to = [from[0] + indices, from[1] + points];
+                has[stem].0.extend(&fell.indices[from[0]..to[0]]);
+                has[stem].1.extend(&fell.points[from[1]..to[1]]);
+                from = to;
             }
             assert_eq!(has, wants);
         }
@@ -161,6 +170,9 @@ fn the_stems_share_out_all_that_falls() {
             assert_eq!(*had, by_run.iter().map(of).collect::<Vec<_>>());
         }
         assert!(!cut.leaves.is_empty());
+        assert_eq!(cut.flowers.is_empty(), id != "yoshino-cherry");
+        let several = |hung: &[[u32; 2]]| hung.iter().any(|hung| hung[1] > 0);
+        assert!(several(&cut.leaves) && (cut.flowers.is_empty() || several(&cut.flowers)));
     }
 }
 
