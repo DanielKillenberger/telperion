@@ -2482,7 +2482,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "acanthophyllPitch": 80,
         "acanthophylls": 0,
         "apicalTuft": 0,
-        "axillaryFlush": 1,
+        "axillaryFlush": 0,
         "basalShedding": 0,
         "branchRosette": 0,
         "cauline": 1,
