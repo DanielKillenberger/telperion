@@ -98,13 +98,12 @@ Differences in the mean gap under about 0.1 say nothing.
 | Side branches a metre | 1.09 | .86 | .66 | .37 | .21 |
 | Trunk with a gap of 0.16 | | 63 | 47 | 39 | 30 |
 
-A wider gap gives back some trunk and lowers the first limb again. Our tree starves where real ones stand. My guess, not checked: a real crown fills its gap with leaf, and ours is holes between a few lines, so it catches too little of the light from above.
+A wider gap gives back some trunk and lowers the first limb again. Our tree starves where real ones stand. I guessed that our crown is too full of holes to catch the light over its gap. Measured since, that is wrong for the woods of 0.5 and 0.6: see [NEIGHBOURS.md](NEIGHBOURS.md).
 
 ## What to do next
 
 1. **No new rule yet.** Rows explain the largest loss and the wandering line.
-2. **The next thing to find out:** how much of the light over its gap our crown catches, beside a closed beech stand. If it is far less, filling the crown comes before the wood's height.
-3. **Then the sharing,** where age counts twice. On paper first: other species rest on it.
+2. **How much light the crown catches,** and the sharing where age counts twice: both done in [NEIGHBOURS.md](NEIGHBOURS.md).
 
 ## Weak points
 
