@@ -483,7 +483,7 @@ fn every_stalk_triangle_is_wound_to_face_out() {
     assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
 }
 
-fn assert_closed_skin(e: &Element, first: u32) {
+pub(super) fn assert_closed_skin(e: &Element, first: u32) {
     let mut volume = 0.;
     let mut edges = std::collections::BTreeMap::new();
     for tri in e.indices.as_chunks::<3>().0 {
@@ -603,7 +603,7 @@ fn fruit_load_bends_a_cluster_and_its_pedicels_by_degree() {
 
 /// The size and colour of every fruit of `p` on each day of a year.
 fn year_of(p: &BloomParams) -> Vec<(f64, f64)> {
-    let day = |d: u32| fruit::develop(p, 7, p.opens + f64::from(d) / 365., 1.);
+    let day = |d: u32| fruit::develop(p, (7, unit(7, OPENING)), p.opens + f64::from(d) / 365., 1.);
     (0..365).map(day).map(|o| (o.scale, o.ripe)).collect()
 }
 
@@ -675,6 +675,8 @@ fn sessile_fruit_meets_the_flare_chord_while_green_and_ripe() {
         seat,
         outward: Vec3::new(1., 0., 0.),
         radius,
+        heading: Vec3::X,
+        opening: None,
     });
     let mut p = BloomParams {
         fruit_set: 1.,
@@ -771,6 +773,8 @@ fn fruit_on_short_wood_stalks_hangs_clear_of_the_limb() {
         seat: Vec3::new(radius, 1., 0.),
         outward: Vec3::new(1., 0., 0.),
         radius,
+        heading: Vec3::X,
+        opening: None,
     });
     let p = BloomParams {
         fruit_set: 1.,

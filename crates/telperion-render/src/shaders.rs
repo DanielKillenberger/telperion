@@ -106,6 +106,20 @@ pub(crate) fn scene() -> String {
     lit(wgsl!("shaders/litter.wgsl", "shaders/scene.wgsl"))
 }
 
+/// The flat ground of a forest.
+pub(crate) fn forest_scene() -> String {
+    without_close_search(scene())
+}
+
+/// `source` with the sun's map searched as the forest's own lookup searches it
+/// (`forest_sunlight.wgsl`). It is built so rather than told so by the frame:
+/// the closer search costs a forest's flowers time where it is only passed by.
+pub(crate) fn without_close_search(source: String) -> String {
+    let (asked, left_out) = ("const CLOSE_SEARCH = true;", "const CLOSE_SEARCH = false;");
+    assert!(source.contains(asked), "the closer search has no switch");
+    source.replace(asked, left_out)
+}
+
 pub(crate) fn sky() -> String {
     lit(wgsl!("shaders/sky.wgsl"))
 }
@@ -453,9 +467,15 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("inspect forest flower", inspection(forest_flower(), true)),
         ("inspect forest wood", inspection(forest_wood(), true)),
         ("scene", scene()),
+        ("forest scene", forest_scene()),
         ("sky", sky()),
         ("foliage", foliage()),
         ("developing_organ", foliage_variant(true)),
+        ("forest organ", without_close_search(foliage())),
+        (
+            "forest developing organ",
+            without_close_search(foliage_variant(true)),
+        ),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),
         ("cut wood", cut_wood(false, false, Bark::Kept)),

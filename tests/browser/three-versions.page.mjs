@@ -44,14 +44,14 @@ function stage(tree, lit) {
 }
 
 /** Cuts `tree` twice and brings the camera's way the stump, by its face, and
- * the first piece, which is smaller beside it. The second face has years of its
+ * the heaviest piece of the first cut, which is smaller beside it. The second face has years of its
  * own, and the piece the tree's own flowers. A break's splinters come with its
  * finer face, so the picture waits for that. */
 async function cut(tree, scene) {
   const above = y => [{ point: [0, y, 0], normal: [-0.5, -0.7, -0.5] }];
-  const [piece, log] = [await tree.cut(above(1.2)), await tree.cut(above(0.6), 'break')];
-  await Promise.all([piece.ready, log.ready]);
-  log.dispose();
+  const [[piece, ...light], log] = [await tree.cut(above(1.2)), await tree.cut(above(0.6), 'break')];
+  await Promise.all([piece, ...log].map(({ ready }) => ready));
+  for (const other of [...light, ...log]) other.dispose();
   scene.attach(piece);
   piece.position.set(-2, 0.5, 2);
   tree.scale.setScalar(16);

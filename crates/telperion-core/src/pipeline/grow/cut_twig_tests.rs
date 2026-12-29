@@ -266,6 +266,8 @@ fn left_on(limb: [(f64, f64); 4], normal: (f64, f64), buds: &[(u32, f64, f64)]) 
         seat: at((x, y)),
         outward: Vec3::X,
         radius: 0.01,
+        heading: Vec3::X,
+        opening: None,
     };
     let mut tree = Tree {
         nodes: limb.into_iter().enumerate().map(node).collect(),
@@ -296,4 +298,47 @@ fn only_the_flowers_at_the_cut_go_with_its_bark() {
         (2, -0.1217, 0.0207),
     ];
     assert_eq!(left_on(dips, (0., 1.), &buds), [0, 2, 3]);
+}
+
+/// A saw takes thorns as it takes the twig they end, and those it misses keep
+/// their points.
+#[test]
+fn a_saw_goes_through_thorns() {
+    let mut family = family((Preset::EuropeanBeech, 10., 42), 0.);
+    let form = &mut family.traits.form;
+    (form.height_scale, form.shoot_max_m) = (4., 0.3);
+    form.shoot_hardening = 1.;
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(10.).unwrap();
+    let whole = session.drawn_growth(10.).unwrap();
+    let pointed = |tree: &TreeMesh| {
+        let end = |run| points(&tree.curve, run).last().unwrap().radius;
+        tree.curve.runs.iter().filter(|r| end(r) < 0.000_29).count()
+    };
+    // The stoutest wood that ends in a point is a limb's: a saw takes half of
+    // that thorn alone.
+    let foot = |run: &CurveRun| {
+        points(&whole.curve, run)
+            .iter()
+            .rev()
+            .nth(1)
+            .unwrap()
+            .radius
+    };
+    let runs = whole.curve.runs.iter().filter(|r| {
+        let end = points(&whole.curve, r).last().unwrap();
+        end.radius < 0.000_29
+    });
+    let limb = runs.max_by(|a, b| foot(a).total_cmp(&foot(b))).unwrap();
+    let tip = points(&whole.curve, limb).last().unwrap().centre;
+    let thorn = ("a limb's thorn", ball([tip.x, tip.y, tip.z], 0.005));
+    for (name, region) in regions(&whole).into_iter().chain([thorn]) {
+        let mut session = session.clone();
+        session.cut(&region).unwrap();
+        let left = session.drawn_growth(10.).unwrap();
+        let (wood, foot) = overshoot(&left, &region, 0.);
+        assert!(wood.max(foot) <= STEP, "{name}: {wood} m, {foot} m");
+        let (before, after) = (pointed(&whole), pointed(&left));
+        assert!(0 < after && after < before, "{name}: {after} of {before}");
+    }
 }

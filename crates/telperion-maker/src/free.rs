@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 use telperion_core::{catalogue::Entry, Family};
 
 use super::aims::read;
+use super::numbers::NEEDLE;
 use super::sweep::{Known, Row, Sweep};
 use crate::rows::{self, Change};
 
@@ -16,7 +17,9 @@ const KIND: f64 = 1.6;
 /// a rosette or a leaf's lobes. Whether it has one is said by hand; opened by
 /// a measure, it makes another kind of tree, often with hundreds of times the
 /// leaves. A growth row whose first step leaves the tree of its kind is no
-/// such row: its zero is only little.
+/// such row: its zero is only little. But a chance of a second leader or stem
+/// is one, though no reading shows it: a few years in a tree's life decide it,
+/// so most seeds stay as they were and one stands with half a trunk beside it.
 pub fn absent(row: &Row, family: &Family, known: &Known) -> bool {
     let path = row.entry.path();
     let zero = row.entry.get(family).number() == Some(0.0);
@@ -33,8 +36,13 @@ pub fn absent(row: &Row, family: &Family, known: &Known) -> bool {
         });
         all.any(|turned| turned == Some(true))
     };
-    !path.starts_with("/traits/form/") || known.iter().any(turned)
+    let leads = path == *FORKS || path == *STEMS;
+    !path.starts_with("/traits/form/") || leads || known.iter().any(turned)
 }
+
+/// The chance that a leader ends in two, and that the foot sends up stems.
+static FORKS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.sympodial_abort += 0.1));
+static STEMS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.basitony += 0.1));
 
 /// A blade's length; its width goes with it, or a blade of the length asked for
 /// would be made a thread, and a crown of threads holds a billion of them.
@@ -99,10 +107,12 @@ pub fn whole_blades(mut changes: Vec<Change>, family: &Family) -> Vec<Change> {
         let was = |e: &Entry| e.get(family).number();
         if let Some((l, w)) = was(&length).filter(|l| *l > 0.0).zip(was(&width)) {
             let b = width.info().bounds;
+            let needle = family.element.section_roundness >= NEEDLE;
+            let least = if needle { w.min(to / 2.0) } else { 0.0 };
             changes.push(Change {
                 path: WIDTH.to_string(),
                 kind: width.get(family).kind(),
-                value: Some((w * to / l).max(w.min(to / 2.0)).clamp(b.low, b.high)),
+                value: Some((w * to / l).max(least).clamp(b.low, b.high)),
             });
         }
     }
@@ -123,21 +133,32 @@ mod tests {
     }
 
     #[test]
-    fn a_blade_is_never_made_a_thread_and_a_palm_is_shaped_by_its_fronds() {
+    fn a_needle_is_never_made_a_thread_and_a_leaf_keeps_its_proportion() {
         let mut tree = params::by_identity("oregon-white-oak").unwrap();
-        (tree.element.length, tree.element.width) = (0.02, 0.002);
-        let width = |to: f64| {
+        let width = |tree: &Family, to: f64| {
             let length = Change {
                 path: LENGTH.to_string(),
                 kind: Kind::Real,
                 value: Some(to),
             };
-            whole_blades(vec![length], &tree)[1].value.unwrap()
+            whole_blades(vec![length], tree)[1].value.unwrap()
         };
-        assert!((width(0.2) - 0.02).abs() < 1e-6);
-        assert!((width(0.005) - 0.002).abs() < 1e-6);
-        assert!((width(0.002) - 0.001).abs() < 1e-6);
+        // A slender leaf shortened in one round and lengthened in the next.
+        (tree.element.length, tree.element.width) = (0.11, 0.025);
+        tree.element.width = width(&tree, 0.06);
+        tree.element.length = 0.06;
+        assert!((width(&tree, 0.11) - 0.025).abs() < 1e-6);
 
+        (tree.element.length, tree.element.width) = (0.02, 0.002);
+        tree.element.section_roundness = 1.0;
+        assert!((width(&tree, 0.2) - 0.02).abs() < 1e-6);
+        assert!((width(&tree, 0.005) - 0.002).abs() < 1e-6);
+        assert!((width(&tree, 0.002) - 0.001).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_palm_is_shaped_by_its_fronds() {
+        let mut tree = params::by_identity("oregon-white-oak").unwrap();
         assert!(!measured("/canopy/size", &tree) && !measured("/material/ridgeScale", &tree));
         assert!(measured(*LENGTH, &tree));
         tree.canopy.leaflet_count = 9.0;
@@ -173,5 +194,16 @@ mod tests {
         assert!(!absent(row(near), &family, &known));
         assert!(absent(row(rosette), &family, &known));
         assert!(absent(row("/element/palmate"), &family, &known));
+
+        // A second leader comes by chance: these readings show none.
+        for lead in ["/traits/form/sympodialAbort", "/traits/form/basitony"] {
+            let mut one = family.clone();
+            one.traits.form.sympodial_abort = 0.0;
+            one.traits.form.basitony = 0.0;
+            assert!(absent(row(lead), &one, &known), "{lead}");
+            one.traits.form.sympodial_abort = 0.1;
+            one.traits.form.basitony = 0.1;
+            assert!(!absent(row(lead), &one, &known), "{lead}");
+        }
     }
 }

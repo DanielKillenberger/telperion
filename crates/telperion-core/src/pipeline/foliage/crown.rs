@@ -104,7 +104,7 @@ impl Crown {
     /// The crown's age in years when it made frond `serial`: a ratio of
     /// whole numbers (its count over the crown's a life), so float32 and
     /// float64 place it in the same year.
-    fn made_at(&self, serial: f64) -> f64 {
+    pub(super) fn made_at(&self, serial: f64) -> f64 {
         (serial + 1.0) * self.life / self.fronds
     }
 

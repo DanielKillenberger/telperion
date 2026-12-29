@@ -1,5 +1,68 @@
 # Changelog
 
+## Unreleased
+
+### Shoots can harden into thorns
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/shootHardening`**, from 0 to 1, says how readily a young shoot's tip dies back into a thorn, as a blackthorn's do. The shoot stops short and its end is bare wood that comes to a point. Short shoots harden first; at 1 every shoot does, and every limb runs out in a thorn until its bud grows on.
+- **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
+- **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
+
+### In three.js each stem a cut lets go of falls by itself
+
+**If you call `tree.cut` in three.js, change that line**: it now returns a list. [What to change](docs/migration-next.md).
+
+```ts
+// before
+const piece = await tree.cut(region, "chainsaw");
+if (piece) scene.attach(piece);
+// after
+for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
+```
+
+- **Limbs beside the trunk no longer fall as one stiff body with it.** A level cut through a birch gives one piece for the trunk and one for each limb nothing joins to it, heaviest first, each with its weight and its middle.
+- **Twigs too light for a body fall and lie down by themselves.** They come in one last piece; call its `fall(seconds)` in every frame. Below which weight a stem counts as light is an option, 1 kg unless you say otherwise.
+
+### Fruit grows wings and long pods, and flowers can be double
+
+You change no code, and every tree you have looks as before. Nine new rows under `/bloom` do nothing until you set them.
+
+- **A fruit can grow a wing**, at its tip as an ash's, on one side, on two or all round as an elm's (`wing`, `wingAt`, `wingSpread`, `wingAsymmetry`), and be flat (`ovaryFlattening`).
+- **An ovary can grow in two parts** that lean apart (`carpels`, `carpelSpread`): with a wing each, a maple's keys.
+- **A fruit can grow long** into a pod (`ovaryElongation`).
+- **A flower can be double**: `petalody` is the share of its stamens that have grown into petals.
+- **A wing lets no light through yet**, so it looks dark against the sun.
+
+### A limb the saw only grazes falls when a cut tree is opened again
+
+This is for a tree that is cut and saved: in C, Unreal and Rust. You change no code, and the cuts you stored stay as they are.
+
+- **A drooping limb whose crest just touches the saw falls there, as it did on screen.** Opened again, the tree had the limb back, on one spruce with 850 of its 14,000 needles.
+
+### Shadows seen from close by have no squares
+
+You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.
+
+- **The shadow of a thin twig on a trunk no longer breaks into dark squares**, and no small bright rectangles stand in the soft shadow of leaves. A twig thinner than a texel of the shadow map still throws a dotted shadow.
+- **A close view takes a little longer.** On an RTX 3080 at 1600 x 1600 an ordinary tree in leaf takes 0.25 ms more with the trunk 1.5 m away and 0.35 ms more from half the distance that shows it whole. The whole tree takes as long as before.
+
+### The engine's Wasm file is 5 % smaller
+
+You change no code, and every tree is the same to the byte. `telperion.wasm` has 94 KB less, 13 KB less as a gzip download, and grows trees as fast as before.
+
+### A palm flowers and fruits among its fronds
+
+You change no code, and no shipped tree changes. A palm you saved with both `flowering` and `axillaryShare` raised now bears clusters, and a saved cluster with a `rachis` and fruit bends by a new law.
+
+- **A palm bears clusters in the axils of its fronds.** Until now a tree with a crown of fronds flowered nowhere, whatever its rows said. Raise `/bloom/flowering` and `/bloom/axillaryShare`, and each frond's axil may bear one cluster: flowers, then fruit. How many hang at once follows from the fronds the palm makes. A coconut carries clusters of every age all year, a date palm one crop.
+- **Two new rows.** `/bloom/axilDelay` is how old a frond is when its axil may flower, as a share of a frond's life. `/bloom/peduncle` is how much of a cluster's stalk is bare, on any tree.
+- **Clusters may be as long as a fan palm's**: `/bloom/rachis` goes to 5 m, `/bloom/pedicel` to 2 m.
+- **A thick stalk arches under its fruit** where a thin one hangs. This moves only a cluster that has both a `rachis` and fruit; no preset does.
+- **Unreal shows a palm's flowers but not its fruit**, as on every tree there today.
+- Still missing: the crownshaft, the green sheath a royal palm's clusters hang under.
+
 ## 0.7.0
 
 29 Dec 2026 · Against 0.6.2. The npm package.

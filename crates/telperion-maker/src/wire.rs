@@ -13,7 +13,8 @@ use crate::sheet::Tile;
 impl Setting {
     fn wire(&self) -> Value {
         json!({"from": self.from, "flowers": self.flowers, "fruit": self.fruit,
-            "bark": self.wanted.bark, "leaves": self.wanted.leaves, "age": self.age,
+            "bark": self.wanted.bark, "leaves": self.wanted.leaves,
+            "bark_kept": self.bark_kept, "age": self.age,
             "heavy": self.heavy, "barren": self.barren, "bare": self.bare})
     }
 
@@ -27,6 +28,7 @@ impl Setting {
                 bark: held("bark"),
                 leaves: held("leaves"),
             },
+            bark_kept: told["bark_kept"] == true,
             age: told["age"].as_f64()?,
             heavy: told["heavy"] == true,
             barren: told["barren"] == true,

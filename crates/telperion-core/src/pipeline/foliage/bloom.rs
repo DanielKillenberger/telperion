@@ -53,7 +53,7 @@ fn unit(key: u64, part: u64) -> f64 {
 /// `v` as a unit vector, or `fallback` where it has no length. One copy on
 /// wasm, for the package's size.
 #[cfg_attr(target_arch = "wasm32", inline(never))]
-fn or(v: Vec3, fallback: Vec3) -> Vec3 {
+pub(super) fn or(v: Vec3, fallback: Vec3) -> Vec3 {
     if v.length_squared() > 1e-24 {
         v.normalized()
     } else {
@@ -122,7 +122,6 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     let petal = petal::sheet(&blade, p.petal_notch);
     let count = p.petals.ceil() as usize;
     let last = p.petals - (count - 1) as f64;
-    let (s, c) = p.open.to_radians().sin_cos_fixed();
     let mut e = Element {
         section_roundness: 0.0,
         stalk: stalk_reach(p),
@@ -130,32 +129,26 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     };
     for j in 0..count {
         let turn = TAU * j as f64 / p.petals;
-        let (sin, cos) = turn.sin_cos_fixed();
-        let radial = Vec3::new(cos, 0.0, sin);
-        let along = Vec3::Y * c + radial * s;
-        let face = Vec3::Y * s - radial * c;
-        let side = along.cross(face);
         let size = if j + 1 == count { last } else { 1.0 };
-        e.positions.extend(petal.positions.iter().map(|v| {
-            let at = (side * v.x + along * v.y + face * v.z) * size;
-            Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64)
-        }));
-        // Petals use radial distance on both sides of their axis.
-        e.coords.extend(petal.coords.iter().map(|x| x.abs()));
+        petal.lay(&mut e, turn, p.open, (1.0, size));
     }
     let n = petal.positions.len() as u32;
     let whorl = |petals: &[u32]| -> Vec<u32> {
         let turned = |j| petals.iter().map(move |i| i + j * n);
         (0..count as u32).flat_map(turned).collect()
     };
-    let whole = petal.levels.last().map_or(vec![], |l| whorl(&l.petals));
+    let mut whole = petal.levels.last().map_or(vec![], |l| whorl(&l.petals));
+    let double = double::append(p, &blade, &mut e);
+    whole.extend(&double[0]);
     let mut cuts = Vec::with_capacity(petal.levels.len());
     for mut cut in petal.levels {
         cut.petals = whorl(&cut.petals);
+        cut.petals.extend(&double[cut.halved]);
         if cut.deviation > 0. {
             let moved = cover::over(&mut e, &mut cut.petals, &whole, Vec3::ZERO);
             cut.deviation = cut.deviation.max(moved);
         }
+        cut.deviation = double::off(&e, &double, &cut, &whole);
         cuts.push(cut);
     }
     finish(p, e, cuts)
@@ -184,6 +177,10 @@ struct Cut {
 /// The flower's levels from its petals', `cuts`, coarsest first and the last
 /// at deviation zero, behind the rachis's own.
 fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
+    let p = &BloomParams {
+        stamens: p.stamens * (1. - p.petalody),
+        ..*p
+    };
     let filaments = stamens(p, &mut e, p.stamens.ceil());
     let stalks = stalk::append(&mut e, fruit::active(p) && p.pedicel > 0.);
     let mut deviation = stalk::RACHIS_LEVEL;
@@ -330,6 +327,7 @@ pub(crate) fn axil(
         // Lift off the blade towards its upper face. A lateral cant keeps
         // opposing buds on opposite flanks, even on forward-pointing leaves.
         let flank = leaf * 0.25 + adaxial.cross(leaf) * 0.6;
+        let outward = or(adaxial + flank * side, adaxial);
         buds.push(Axil {
             adaxial,
             bud: WoodBloom {
@@ -337,8 +335,10 @@ pub(crate) fn axil(
                 key: if side > 0. { key } else { !key },
                 origin: seat,
                 seat,
-                outward: or(adaxial + flank * side, adaxial),
+                outward,
                 radius: end.radius,
+                heading: outward,
+                opening: None,
             },
         });
     }
@@ -685,8 +685,11 @@ fn inflorescence_opts(
                 .map_or(node.position, |q| tree.nodes[q as usize].position);
             or(node.position - from, Vec3::Y)
         },
-        |b| b.outward,
+        |b| b.heading,
     );
+    // A crown's clusters open one after another, each all at once.
+    let together = bud.and_then(|b| b.opening);
+    let opening = |floret: u64| together.unwrap_or_else(|| unit(floret, OPENING));
     let developmental = developing(tree, p);
     // Petals sharing a short stalk have less room to expand. The same
     // pressure fans the pedicels out. A solitary flower has no competitors.
@@ -698,12 +701,16 @@ fn inflorescence_opts(
     };
     let floret_at = |i: usize| {
         let fraction = (p.florets - i as f64).min(1.0);
-        let t = ((i as f64 + 0.5) / p.florets).min(1.0);
+        let along = ((i as f64 + 0.5) / p.florets).min(1.0);
+        let t = match p.rachis > 0. {
+            true => p.peduncle + (1. - p.peduncle) * along,
+            false => along,
+        };
         let key = child(child(key, FLORET), i as u64);
         let scatter = 1.0 + p.scatter * (2.0 * unit(key, SIZE) - 1.0);
-        let vigour = grown * fraction * (1.0 - p.taper * t) * scatter * (1. - 0.6 * pressure);
+        let vigour = grown * fraction * (1.0 - p.taper * along) * scatter * (1. - 0.6 * pressure);
         let fruit = if fruit::active(p) {
-            fruit::develop(p, key, now, vigour)
+            fruit::develop(p, (key, opening(key)), now, vigour)
         } else {
             fruit::Ovary::default()
         };
@@ -715,7 +722,7 @@ fn inflorescence_opts(
     if fruit::active(p) && (p.rachis > 0. || bud.is_some()) {
         for i in 0..count {
             let (t, _, _, fruit) = floret_at(i);
-            moment += fruit.load * t * p.rachis;
+            moment += fruit.borne * t * p.rachis;
             widest = widest.max(fruit.scale);
         }
     }
@@ -737,15 +744,19 @@ fn inflorescence_opts(
         let depth = overlap.min(r * p.axial_expansion).max(socket);
         // A flexing pedicel pulls a short-stalked ovary out of its
         // socket. Sessile and already external seats stay fixed.
-        let pull = fruit::load(r, p.axial_expansion) * p.pedicel * sessile;
+        let pull = fruit::load(r, p.solid()) * p.pedicel * sessile;
         let depth = depth * (1. - fruit::flex(pull));
-        b.seat - heading * depth.min(b.radius)
+        b.seat - b.outward * depth.min(b.radius)
     });
     // Transport the unloaded radial frame as the axis bends. Choosing
     // another perpendicular from the loaded tangent would flip a cluster
     // when the least aligned coordinate changes.
     let unloaded = (moment > 0.).then(|| Axis::laid(seat, heading, p));
-    let heading = fruit::sag(heading, moment, key);
+    let radius = match p.rachis > 0.0 {
+        true => bud.map_or(node.radius, |b| b.radius.min(p.pedicel_width * 3.)),
+        false => 0.5 * p.pedicel_width,
+    };
+    let heading = fruit::bow(heading, moment, (p.rachis, radius), key);
     let encode = |v: f64| (v * 255.).round() as u8;
     let decoded = |v: f64| f64::from(encode(v)) / 255.;
     let emergence = if bud.is_some() {
@@ -832,7 +843,7 @@ fn inflorescence_opts(
     let full_phenology = opening_draws.is_some();
     let petals_at = |floret: u64, vigour: f64| match full_phenology {
         true => vigour,
-        false => vigour * season(p, now, unit(floret, OPENING)),
+        false => vigour * season(p, now, opening(floret)),
     };
     let straight = |i: usize| {
         let (t, _, _, fruit) = floret_at(i);
@@ -890,9 +901,27 @@ fn inflorescence_opts(
         }
         (stalks, bears)
     });
+    // Heavy fruits hung along one axis press each other aside, as coconuts do.
+    let pressed = (moment > 0. && forked.is_none()).then(|| {
+        let mut fruits: Vec<_> = (0..count)
+            .map(|i| {
+                let (_, floret, _, fruit) = floret_at(i);
+                let (at, _, initial) = straight(i);
+                let radius = p.petal_length * p.ovary_expansion * fruit.scale;
+                umbel::Flower {
+                    at,
+                    toward: hang(i, initial, fruit.load * p.pedicel),
+                    rim: p.pedicel * length_of(floret) + radius * p.half_length(),
+                    radius,
+                }
+            })
+            .collect();
+        umbel::settle(&mut fruits, &[]);
+        fruits
+    });
     for i in 0..count {
         let (_, floret, vigour, fruit) = floret_at(i);
-        let opening_u = unit(floret, OPENING);
+        let opening_u = opening(floret);
         let petals = petals_at(floret, vigour);
         let own = petals.max(fruit.scale);
         let size = forked.as_ref().map_or(own, |(_, bears)| bears[i]);
@@ -908,7 +937,10 @@ fn inflorescence_opts(
                 (s.base, s.toward, s.long / p.pedicel)
             }
             None => {
-                let stalk = hang(i, initial, fruit.load * p.pedicel);
+                let stalk = match &pressed {
+                    Some(fruits) => fruits[i].toward,
+                    None => hang(i, initial, fruit.load * p.pedicel),
+                };
                 (at, stalk, length_of(floret))
             }
         };
@@ -990,10 +1022,6 @@ fn inflorescence_opts(
     // shoot, its scale the seat's radius the rachis tapers from.
     if out.len() > first && p.axis() > 0.0 {
         let face = heading.perpendicular();
-        let radius = match p.rachis > 0.0 {
-            true => bud.map_or(node.radius, |b| b.radius.min(p.pedicel_width * 3.)),
-            false => 0.5 * p.pedicel_width,
-        };
         let rachis = (matrix(seat, heading, face, radius)?, true);
         // Behind every whole run, from the last back so that none moves the
         // next one's place, and then behind what is left.
@@ -1096,6 +1124,7 @@ fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
 }
 
 mod corolla;
+mod double;
 mod fork;
 mod fruit;
 mod ground;
@@ -1103,11 +1132,14 @@ mod line;
 mod petal;
 mod stalk;
 mod umbel;
+mod wing;
 pub use line::{pedicel_line, rachis_line, Section};
 #[cfg(test)]
 use stalk::{PEDICEL, RACHIS as RACHIS_VERTEX, RACHIS_LEVEL, RACHIS_LEVELS, RIBBON, RINGS, SIDES};
 #[cfg(test)]
 mod axil_tests;
+#[cfg(test)]
+mod double_tests;
 #[cfg(test)]
 mod fork_tests;
 #[cfg(test)]
@@ -1116,3 +1148,5 @@ mod notch_tests;
 mod tests;
 #[cfg(test)]
 mod umbel_tests;
+#[cfg(test)]
+mod wing_tests;

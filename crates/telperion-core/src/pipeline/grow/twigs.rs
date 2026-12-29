@@ -13,6 +13,7 @@ use super::rng::{
     V3,
 };
 use super::sag::SaggedPose;
+use super::thorn::{dry_back, end_limbs, leafy as leafy_share, point, Dried, Thorn, POINT};
 use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
 use super::trim::{Shears, Stops};
@@ -78,7 +79,7 @@ fn to_yup(p: V3) -> Vec3 {
 }
 
 #[inline]
-fn to_zup(p: Vec3) -> V3 {
+pub(super) fn to_zup(p: Vec3) -> V3 {
     [p.x, -p.z, p.y]
 }
 
@@ -284,30 +285,32 @@ const BEND_RADIUS: f64 = 0.2;
 
 /// One point a shoot is laid through.
 #[derive(Clone, Copy)]
-struct Joint {
-    at: V3,
-    radius: f64,
+pub(super) struct Joint {
+    pub at: V3,
+    pub radius: f64,
     /// The heading of the internode into it.
-    dir: V3,
+    pub dir: V3,
     /// The weight the internode into it bears foliage with.
-    bears: f64,
+    pub bears: f64,
     /// The share of the shoot's length laid at it.
-    along: f64,
+    pub along: f64,
     /// The forks that leave it, and the way the first leaves, across
     /// the shoot: a second leaves opposite, scaled by `pair_amp`.
-    forks: u8,
-    pair_amp: f64,
-    out: V3,
+    pub forks: u8,
+    pub pair_amp: f64,
+    pub out: V3,
     /// At the tip of a shoot of one internode, the heading its end turns
     /// to; else nothing.
-    bud: V3,
+    pub bud: V3,
+    /// At the tip of a shoot that hardens, its thorn (`thorn`).
+    pub thorn: Option<Thorn>,
     /// The key its forks are drawn from.
-    key: u64,
+    pub key: u64,
 }
 
 /// Where a fork leaves a laid shoot: the node, and the joint it is.
 #[derive(Clone, Copy)]
-struct Seat {
+pub(super) struct Seat {
     node: u32,
     at: V3,
     radius: f64,
@@ -345,7 +348,7 @@ fn bend_reach(ua: V3, ub: V3, crook: f64) -> Option<f64> {
 /// curve. A bend's longer side is twice its shorter at most, so the
 /// chord between its two nodes turns under 18° from either internode at
 /// the most a joint turns.
-fn bend(pts: &[Joint], j: usize, most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) {
+pub(super) fn bend(pts: &[Joint], j: usize, most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) {
     out.clear();
     let (at, r) = (pts[j].at, pts[j].radius);
     let (a, b) = (sub(at, pts[j - 1].at), sub(pts[j + 1].at, at));
@@ -356,17 +359,26 @@ fn bend(pts: &[Joint], j: usize, most: f64, crook: f64, out: &mut Vec<(V3, f64, 
         out.push((at, r, pts[j].dir));
         return;
     };
-    let short = la.min(lb);
-    let room = |own: f64, free: bool| {
-        let all = if free { 2.0 * own } else { own };
+    // A thorn is straight: the bend has what is leafy of its internode, and
+    // the more an end hardens the less is that end free.
+    let thorn = pts[j + 1].thorn;
+    let bare = thorn.map_or(0.0, |thorn| thorn.length.min(lb));
+    let short = la.min(lb - bare);
+    let room = |own: f64, free: f64| {
+        let all = (1.0 + free) * own;
         most * (short + crook * (all - short))
     };
     // The base, and the mouth of a collar, lie at none of the length.
+    let free = f64::from(j + 2 == pts.len()) * thorn.map_or(1.0, |thorn| thorn.soft);
     let (ra, rb) = (
-        room(la, pts[j - 1].along == 0.0),
-        room(lb, j + 2 == pts.len()),
+        room(la, f64::from(pts[j - 1].along == 0.0)),
+        room(lb - bare, free),
     );
     let (ta, tb) = (reach.min(ra).min(2.0 * rb), reach.min(rb).min(2.0 * ra));
+    if bare > 0.0 && ta + tb < SLIVER_M {
+        out.push((at, r, pts[j].dir));
+        return;
+    }
     out.push((
         sub(at, scale(ua, ta)),
         r + (pts[j - 1].radius - r) * ta / la,
@@ -423,8 +435,9 @@ fn bud_bend(pts: &[Joint], most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) 
     out.clear();
     let (from, tip) = (pts[pts.len() - 2], pts[pts.len() - 1]);
     let len = norm(sub(tip.at, from.at));
-    let half =
-        bend_reach(tip.dir, tip.bud, crook).map_or(0.0, |reach| reach.min(crook * most * len));
+    // A thorn is straight: its bud no longer turns the end.
+    let room = crook * most * len * tip.thorn.map_or(1.0, |thorn| thorn.soft);
+    let half = bend_reach(tip.dir, tip.bud, crook).map_or(0.0, |reach| reach.min(room));
     if 2.0 * half < SLIVER_M {
         out.push((tip.at, tip.radius, tip.dir));
         return;
@@ -454,6 +467,7 @@ pub(super) fn bend_nodes(at: &[V3], j: usize, bud: V3, (most, crook): (f64, f64)
         pair_amp: 1.0,
         out: [0.0; 3],
         bud: if i == last { bud } else { [0.0; 3] },
+        thorn: None,
         key: 0,
     };
     let pts: Vec<Joint> = at.iter().enumerate().map(joint).collect();
@@ -490,7 +504,7 @@ fn snapped(share: f64) -> f64 {
 /// where `stops` has it, with no fork or flower at the cut. `chord` where the
 /// run stands for a twig below the detail floor.
 #[allow(clippy::too_many_arguments)]
-fn push_twig_chain(
+pub(super) fn push_twig_chain(
     tree: &mut Tree,
     parent_node: u32,
     pts: &[Joint],
@@ -540,6 +554,12 @@ fn push_twig_chain(
             ends.clear();
             ends.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
         }
+        let thorn = pts[idx].thorn.filter(|_| idx > 0);
+        let mut dried = Dried::default();
+        if let Some(thorn) = thorn {
+            let from = (to_zup(prev_pos), prev_rad);
+            dried = dry_back(thorn, pts[idx - 1].at, from, &mut ends);
+        }
         // The metres of this internode laid before its bend.
         let mut bent = 0.0;
         for (end, &(pt, mut rad, dir)) in ends.iter().enumerate() {
@@ -562,13 +582,13 @@ fn push_twig_chain(
             }
             let is_cut = step < whole;
             let past = [whole - step, rad];
-            let mut bears = pts[idx].bears;
+            let mut bears = pts[idx].bears * dried.leafy;
             if is_cut {
                 // The internode bears by its length, its bend included.
                 let on = ends[end..].windows(2);
                 let on = on.map(|e| norm(sub(e[1].0, e[0].0))).sum::<f64>();
-                let all = bent + whole + on;
-                bears = stops.bears(bears, all, (bent + step) / all);
+                let all = bent + whole + on - dried.bare;
+                bears = stops.bears(bears, all, ((bent + step) / all).min(1.0));
                 if let (true, Some(span)) = (end > 0 && bears > 0.0, spans.last_mut()) {
                     span.weight = bears;
                 }
@@ -585,7 +605,7 @@ fn push_twig_chain(
             bent += step;
             prev_rad = rad;
             let seg_len = (pos - prev_pos).length().max(0.002);
-            let r = rad.max(0.00025);
+            let r = rad.max(POINT);
             let h_y = to_yup(dir);
             let s_y = to_yup(unit_or(any_perp(dir), fallback_sd));
             let node_idx = tree.nodes.len() as u32;
@@ -690,7 +710,9 @@ struct Bearing<'a> {
 /// One shoot to lay: a primary off the limb, a fork off a shoot, or a
 /// spur off a fork.
 #[derive(Clone, Copy)]
-struct Shoot {
+pub(super) struct Shoot {
+    /// How far its end is a thorn, in `[0, 1]` (`thorn`).
+    pub hard: f64,
     /// Fraction of the primary pair retained when the stem takes over.
     fade: f64,
     key: u64,
@@ -730,9 +752,9 @@ pub(super) fn bears_by(traits: &Traits, ds: f64) -> f64 {
 
 /// The buffers one order of shoot is laid in.
 #[derive(Default)]
-struct Laid {
+pub(super) struct Laid {
     chain: Vec<Joint>,
-    seats: Vec<Seat>,
+    pub seats: Vec<Seat>,
 }
 
 /// The chance a joint forks, at the end of an internode of length `ds`
@@ -824,6 +846,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         pair_amp: 1.0,
         out: [0.0; 3],
         bud: [0.0; 3],
+        thorn: None,
         key: 0,
     };
     chain.push(base);
@@ -955,6 +978,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
             pair_amp,
             out,
             bud: [0.0; 3],
+            thorn: None,
             key,
         });
     }
@@ -976,6 +1000,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     if st >= sh.bare_from {
         chain[first].bears *= sh.first_bears;
     }
+    point(traits, sh, chain);
 }
 
 /// The fork that leaves `joint` of `sh` at `seat` the way `out`, the
@@ -992,7 +1017,8 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
     let own = unit_f64(key_mix(sk, 59, 61, 67));
     let compact = 1.0 - 0.8 * b.gnarl * (1.0 - own * own);
     let floor = 0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen;
-    let len = (raw * compact).max(floor * sh.fade);
+    let grown = (raw * compact).max(floor * sh.fade);
+    let (hard, len) = (traits.hardens(grown), traits.stopped(grown));
     let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius)
         .max(len * b.stout)
         .min(0.9 * seat.radius)
@@ -1019,6 +1045,7 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
         (hooks / len).min(9.0),
     );
     Shoot {
+        hard,
         fade: sh.fade,
         key: sk,
         order: sh.order + 1,
@@ -1058,7 +1085,11 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
         // still carries its rigid spray, and in stiff leafy wood as soon
         // as it has a hook to turn through.
         sooner: 0.45 * leaf_persistence(traits) + 0.5 * b.gnarl,
-        bloom: if b.floor > radius { 0.0 } else { sh.bloom },
+        bloom: if b.floor > radius {
+            0.0
+        } else {
+            sh.bloom * (1.0 - hard)
+        },
     }
 }
 
@@ -1416,14 +1447,20 @@ impl Crown<'_> {
                 * (0.55 + 0.45 * wood_factor);
             let start = leaf_spans.len();
             let mut primary = |shoot_key: u64, dir_s: V3, len: f64, amp: f64| -> Result<()> {
+                let (hard, len) = (traits.hardens(len), traits.stopped(len));
                 let clearance = super::twig_steer::CLEARANCE * traits.clearance_scale();
                 let straight = || level_off(p, dir_s, dir_s, len, 0., clearance);
                 if CUTS && stops.shears.is_some() {
                     stops.meet_chord(shoot_key, p, add(p, scale(straight(), len)));
                 }
                 if floor > r0 {
-                    // One indexed chord per primary. No walk, fork or tip bloom.
+                    // One indexed chord per primary, as far as it is leafy. No
+                    // walk, fork, thorn or tip bloom.
                     let dir = straight();
+                    let leafy = leafy_share(traits, hard, len);
+                    if hard > 0. && leafy * len < SLIVER_M {
+                        return Ok(());
+                    }
                     let base = Joint {
                         at: p,
                         dir,
@@ -1434,15 +1471,16 @@ impl Crown<'_> {
                         pair_amp: 0.,
                         out: [0.; 3],
                         bud: [0.; 3],
+                        thorn: None,
                         key: shoot_key,
                     };
                     let flank = traits.fork_probability(len, limb.pa)
                         * (len - REFERENCE_INTERNODE).max(0.)
                         / len;
                     let end = Joint {
-                        at: add(p, scale(dir, len)),
+                        at: add(p, scale(dir, leafy * len)),
                         radius: r_floor,
-                        bears: 1. + flank,
+                        bears: (1. + flank) * leafy,
                         along: 1.,
                         ..base
                     };
@@ -1479,6 +1517,7 @@ impl Crown<'_> {
                 // weeps, whose whips hang bare near the limb.
                 let basal = 1.0 / (1.0 + traits.droop(limb.pa, radius).max(0.) / 1.10);
                 let shoot = Shoot {
+                    hard,
                     fade,
                     key: shoot_key,
                     order: 1,
@@ -1511,7 +1550,7 @@ impl Crown<'_> {
                     least: 1 + usize::from(len >= node_spacing(traits)),
                     sooner: 0.0,
                     bloom: if limb.ends && floor <= r0 {
-                        flowering_share * amp
+                        flowering_share * amp * (1.0 - hard)
                     } else {
                         0.0
                     },
@@ -1794,6 +1833,21 @@ pub(super) fn append_carried_twigs(
         });
     }
 
+    if traits.shoot_hardening > 0. {
+        let ends = (seg_nodes, spans, crown.floor);
+        let chain = &mut laid[0];
+        end_limbs(
+            arena,
+            pose,
+            ends,
+            traits,
+            chain,
+            &mut shears,
+            &mut ended,
+            tree,
+        )?;
+    }
+
     if shears.is_none() {
         // Twigs come behind the limbs, each behind its bearer.
         tree.faces.extend(arena.twig_faces(&ended));
@@ -1853,6 +1907,7 @@ mod opposite_fork_threshold_tests {
         let mut traits = f.traits.to_traits();
         traits.opposite_branching = 0.5;
         let sh = Shoot {
+            hard: 0.,
             fade: 1.,
             key: shoot_key,
             order: 1,

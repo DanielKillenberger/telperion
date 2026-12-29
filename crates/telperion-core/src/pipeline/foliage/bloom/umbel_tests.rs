@@ -35,6 +35,8 @@ pub(super) fn staged(p: &BloomParams) -> Vec<Vec<(Matrix, [u8; 4])>> {
                 seat: Vec3::new(0.5, 3., 0.) + outward * 0.002,
                 outward,
                 radius: 0.002,
+                heading: outward,
+                opening: None,
             }];
             let (m, state) = matrices(&tree, p, None, None, &[]).unwrap();
             m.into_iter().zip(state).collect()

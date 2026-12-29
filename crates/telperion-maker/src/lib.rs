@@ -55,6 +55,9 @@ pub const LATE: f64 = 190.0;
 /// The seeds a tree is judged at: the first two are looked at and solved, the
 /// others are only checked at the end.
 pub const SEEDS: [u32; 4] = [1, 2, 3, 4];
+/// The seeds the solver proves its best tries at. The record's check stays with
+/// seeds nothing was chosen by.
+const PROOF: [u32; 4] = [5, 6, 7, 8];
 /// The seconds the solver may take at first and after a move.
 const FIRST: f64 = 16.0;
 const AGAIN: f64 = 8.0;
@@ -83,6 +86,9 @@ pub struct Setting {
     pub fruit: Option<f64>,
     /// How its bark and leaves shall look.
     pub wanted: Wanted,
+    /// Whether its bark stays as the start named for it has it: no colour is
+    /// fitted, no length and no row moved.
+    pub bark_kept: bool,
     /// The years it is grown to.
     pub age: f64,
     /// Whether its trees are read without their finest twigs.

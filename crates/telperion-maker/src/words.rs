@@ -7,7 +7,8 @@ const EMPTY: &str =
     tree trees row value";
 /// General words of a plant's form that mean one thing to a maker, not names
 /// of rows.
-pub const SAME: [&[&str]; 19] = [
+pub const SAME: [&[&str]; 20] = [
+    &["lobed", "clump", "tufted", "secondary", "axil"],
     &["scar", "ring", "bases", "boot", "retained", "stub"],
     &[
         "splay",
