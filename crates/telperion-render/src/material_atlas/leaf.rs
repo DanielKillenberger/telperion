@@ -11,7 +11,7 @@ pub(crate) fn anatomy(element: &Element) -> Result<Anatomy> {
     LeafAnatomy::from_element(element).map_err(|msg| RenderError::InvalidInput(msg.into()))
 }
 
-pub(super) fn inputs(m: &MaterialParams, anatomy: Anatomy) -> super::Inputs<20> {
+pub(super) fn inputs(m: &MaterialParams, anatomy: Anatomy) -> super::Inputs<24> {
     let packed = LeafBakeInputs::from_material_and_anatomy(m, anatomy);
     super::Inputs {
         values: packed.values,
@@ -134,11 +134,11 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let Some(gpu) = super::super::test_gpu() else {
             return;
         };
-        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake, wgpu::AddressMode::ClampToEdge);
+        let cache = Cache::<24>::new(&gpu, shaders::leaf_bake, wgpu::AddressMode::ClampToEdge);
         let pair = Pair::new(&gpu, 26);
         let base = [
             7., 0.55, 0.6, 0.25, 90., 0.32, 0.05, 5., 0.12, 0.034, 0.016, 0.12, 0., 0., 0., 0., 0.,
-            0., 0., 0.,
+            0., 0., 0., 7., 0., 0., 0.,
         ];
         for layer in 0..pair.layers() {
             let mut p = base;
@@ -191,25 +191,40 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         Family,
     };
 
+    /// Shipped leaves, and made ones that ask the rest of the outline's law.
+    fn leaves() -> Vec<(&'static str, Family)> {
+        use telperion_core::presets::Preset;
+        let of = |id| (id, Preset::from_id(id).unwrap().parameters());
+        let hand = |name, [veins, depth, blunt, teeth]: [f64; 4]| {
+            let mut f = Preset::JapaneseMaple.parameters();
+            let e = &mut f.element;
+            (e.main_veins, e.lobe_depth, e.lobe_bluntness) = (veins, depth, blunt);
+            e.serration_count = teeth;
+            (name, f)
+        };
+        let (_, mut red_oak) = of("oregon-white-oak");
+        red_oak.element.lobe_bluntness = 0.0;
+        vec![
+            of("japanese-maple"),
+            of("oregon-white-oak"),
+            of("norway-spruce"),
+            of("silver-birch"),
+            hand("a whole round leaf", [7.0, 0.0, 1.0, 0.0]),
+            hand("a hand between five veins and seven", [5.6, 0.4, 0.5, 6.0]),
+            ("a red oak", red_oak),
+        ]
+    }
+
     #[test]
     fn signed_coverage_resolves_maple_rays_oak_lobes_and_opaque_needles() {
-        use telperion_core::presets::Preset;
         let Some(gpu) = super::super::test_gpu() else {
             return;
         };
-        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake, wgpu::AddressMode::ClampToEdge);
-        let pair = Pair::new(&gpu, 4);
+        let cache = Cache::<24>::new(&gpu, shaders::leaf_bake, wgpu::AddressMode::ClampToEdge);
+        let leaves = leaves();
+        let pair = Pair::new(&gpu, leaves.len() as u32);
         assert_eq!(pair.layer_bytes(), 11_184_808);
-        for (layer, id) in [
-            "japanese-maple",
-            "oregon-white-oak",
-            "norway-spruce",
-            "silver-birch",
-        ]
-        .iter()
-        .enumerate()
-        {
-            let f = Preset::from_id(id).unwrap().parameters();
+        for (layer, (id, f)) in leaves.iter().enumerate() {
             let e = executor::element(f.element).unwrap();
             let inputs = super::inputs(&f.material, super::anatomy(&e).unwrap());
             pair.bake(&gpu, &cache.pipeline, layer as u32, &inputs.values);
@@ -230,16 +245,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         assert!(sweep(2, 8).into_iter().all(|inside| inside));
 
         // Compare both packed maps at the same texel centres at every level.
-        for (layer, id) in [
-            "japanese-maple",
-            "oregon-white-oak",
-            "norway-spruce",
-            "silver-birch",
-        ]
-        .iter()
-        .enumerate()
-        {
-            let f = Preset::from_id(id).unwrap().parameters();
+        for (layer, (id, f)) in leaves.iter().enumerate() {
             let e = executor::element(f.element).unwrap();
             let cpu_in =
                 telperion_materials::LeafBakeInputs::from_material_and_element(&f.material, &e)

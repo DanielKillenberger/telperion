@@ -13,7 +13,7 @@ pub enum FoliageUnit {
 pub struct AnatomyGeometry {
     pub unit: FoliageUnit,
     /// Envelope, axial lobes and fine margin controls for the coverage field.
-    pub outline: [f32; 8],
+    pub outline: [f32; 10],
     pub vertices: std::ops::Range<usize>,
     /// Offsets into Element::indices, not triangle numbers.
     pub indices: std::ops::Range<usize>,
@@ -123,23 +123,45 @@ crate::catalogue::rows! {
             dial: bounded("leaf_lobe_count", "lobes along each margin; zero is an entire margin",
                 [1.0, 2.0]),
         },
-        /// How far each sinus cuts toward the midrib, 0 to 1. At zero the margin
-        /// is entire whatever the lobe count says, and any rise starts cutting
-        /// the sinuses.
+        /// How far each sinus cuts toward the midrib, 0 to 1, and how deep the
+        /// gaps between the main veins are where `palmate` spreads them. At
+        /// zero the blade is whole, whatever the lobe count says; at one the
+        /// main veins stand as separate rays.
         pub lobe_depth: f64 = "lobeDepth" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
             wire: 72,
             check: input(Site::Leaf, 7, "leaf lobe depth"),
-            applies: "`lobeCount` zero",
-            dial: bounded("leaf_lobe_depth", "how far each sinus cuts toward the midrib; at zero \
-                the margin is entire whatever the lobe count says, and any rise starts cutting \
-                the sinuses", [0.15, 0.3]),
+            applies: "`lobeCount` and `palmate` zero",
+            dial: bounded("leaf_lobe_depth", "how far each sinus cuts toward the midrib, and how \
+                deep the gaps between the main veins of a palmate leaf are; at zero the blade is \
+                whole, at one a palmate leaf is separate rays", [0.15, 0.3]),
         },
-        /// Radiation from an axial blade to seven pointed rays from the petiole.
+        /// How blunt the lobes end, the rays of a palmate leaf and the lobes
+        /// along a midrib alike: 0 pointed, as a red oak's, 1 round, as a white
+        /// oak's or a fig's.
+        pub lobe_bluntness: f64 = "lobeBluntness" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
+            wire: 516,
+            check: input(Site::Leaf, 15, "leaf lobe bluntness"),
+            applies: "`lobeCount` or `lobeDepth` zero, and `palmate` zero",
+            dial: bounded("leaf_lobe_bluntness", "how blunt lobes and rays end, pointed at zero \
+                and round at one", [0.15, 0.3]),
+        },
+        /// How far the blade is laid out about main veins that leave the stalk
+        /// together, instead of along one midrib. `mainVeins` counts them and
+        /// `lobeDepth` cuts between them.
         pub palmate: f64 = "palmate" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
             wire: 385,
             check: input(Site::Leaf, 9, "leaf palmate"),
             applies: "`card` or needle",
-            dial: bounded("leaf_palmate", "radiation from an axial blade to seven pointed rays from the petiole", [0.1, 0.25]),
+            dial: bounded("leaf_palmate", "from a blade along one midrib to one about main veins that leave the stalk together", [0.1, 0.25]),
+        },
+        /// The main veins that leave the stalk together, the middle one with
+        /// them. Between two odd counts the last pair is part grown. They
+        /// stand closer the more there are.
+        pub main_veins: f64 = "mainVeins" "veins" Bounds::closed(1.0, 11.0) => [Plan, Draw] {
+            wire: 515,
+            check: input(Site::Leaf, 14, "leaf main veins"),
+            applies: "`palmate` zero",
+            dial: bounded("leaf_main_veins", "main veins that leave the stalk of a palmate leaf together", [1.0, 2.0]),
         },
         /// Tooth depth as a fraction of the local margin allowance.
         pub serration_depth: f64 = "serrationDepth" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
@@ -263,7 +285,9 @@ impl Default for ElementParams {
             curl: 0.12,
             lobe_count: 0,
             lobe_depth: 0.,
+            lobe_bluntness: 0.,
             palmate: 0.,
+            main_veins: 7.,
             serration_depth: 0.,
             serration_count: 0.,
             section_roundness: 0.,

@@ -419,3 +419,32 @@ fn what_cannot_be_opened_is_refused_by_name() {
         assert!(refused.contains(why), "{why}: {refused}");
     }
 }
+
+/// Rays stood apart whatever `lobeDepth` said, and side lobes were round.
+#[test]
+fn an_older_leaf_keeps_its_rays_apart_and_its_lobes_round() {
+    let new = ["/element/mainVeins", "/element/lobeBluntness"];
+    let leaf = |rays: f64, lobes: u32, depth: f64| {
+        let mut tree = without(today(), &new);
+        tree = put(tree, "/element/palmate", json!(rays));
+        tree = put(tree, "/element/lobeCount", json!(lobes));
+        tree = put(tree, "/element/lobeDepth", json!(depth));
+        let tree = opened(&tree);
+        assert_eq!(number(&tree, "/element/mainVeins"), Some(7.0));
+        assert_eq!(opened(&tree), tree);
+        ["lobeCount", "lobeDepth", "lobeBluntness"]
+            .map(|row| number(&tree, &format!("/element/{row}")).unwrap())
+    };
+    // A maple, and rays with side lobes that were none.
+    assert_eq!(leaf(1.0, 3, 0.96), [3.0, 1.0, 0.0]);
+    assert_eq!(leaf(0.7, 0, 0.3), [0.0, 1.0, 0.0]);
+    assert_eq!(leaf(0.7, 5, 0.0), [0.0, 1.0, 0.0]);
+    // An oak, a whole blade, and a plane between an oak and a maple.
+    assert_eq!(leaf(0.0, 5, 0.6), [5.0, 0.6, 1.0]);
+    assert_eq!(leaf(0.0, 0, 0.6), [0.0, 0.6, 0.0]);
+    let [_, plane, blunt] = leaf(0.52, 2, 0.45);
+    assert!((plane - 0.45).abs() < 0.01 && blunt == 0.0);
+    // What today's rows say is taken as it stands.
+    let mine = put(today(), "/element/palmate", json!(1));
+    assert_eq!(number(&opened(&mine), "/element/lobeDepth"), Some(0.0));
+}

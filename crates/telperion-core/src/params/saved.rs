@@ -30,6 +30,7 @@ const STEPS: &[(u64, fn(&mut Value))] = &[
     (REVISION, name_bark_shedding),
     // Before the dates below: they are judged by the whole tree.
     (REVISION, stand_in_a_wood),
+    (REVISION, keep_the_rays),
     (1, answer_younger),
 ];
 
@@ -335,6 +336,33 @@ fn answer_younger(tree: &mut Value) {
     // value that is wrong stays, and `open` refuses it by name.
     if undated && parse(tree).is_ok_and(|family| family.validate().is_ok()) {
         rest_in_summer(tree);
+    }
+}
+
+/// `lobeDepth` cuts between the main veins too, where it once cut side lobes
+/// alone. A tree that states no `mainVeins` is from before: seven rays stood
+/// apart in it whatever `lobeDepth` said, so the more its leaf was rays the
+/// deeper it opens, all the way where it had no side lobes. A leaf half rays,
+/// half side lobes opens near what it was, no nearer. Side lobes were round,
+/// rays pointed.
+fn keep_the_rays(tree: &mut Value) {
+    if tree.pointer("/element/mainVeins").is_some() {
+        return;
+    }
+    let row = |name: &str| number(tree, &format!("/element/{name}")).unwrap_or(0.0);
+    let (rays, lobes, depth) = (row("palmate"), row("lobeCount"), row("lobeDepth"));
+    let lobed = lobes > 0.0 && depth > 0.0;
+    if rays > 0.0 && (0.0..=1.0).contains(&depth) {
+        let mostly = (2.0 * rays - 1.0).clamp(0.0, 1.0);
+        let rays_alone = mostly * mostly * (3.0 - 2.0 * mostly);
+        let deeper = depth + (1.0 - depth) * rays_alone;
+        answer(tree, "/element/lobeDepth", if lobed { deeper } else { 1.0 });
+        if let Some(leaf) = group(tree, "/element").filter(|_| !lobed) {
+            leaf.insert("lobeCount".into(), json!(0));
+        }
+    }
+    if lobed && rays <= 0.0 {
+        answer(tree, "/element/lobeBluntness", 1.0);
     }
 }
 

@@ -44,7 +44,7 @@ const NUDGES: Nudge[] = [
   [/\b(white bark|silver bark|pale|weisse rinde|weiße rinde)/, r => rgb(r, "bark", [0.72, 0.7, 0.66])],
   [/\b(dark|black|dunkel|schwarz)/, r => rgb(r, "bark", [0.04, 0.035, 0.03])],
   [/\b(lush|dense|dicht|üppig|ueppig|big leaves|grosse blätter)/, (r, at) => r.set("/canopy/size", at("/canopy/size") * 1.3)],
-  [/\b(lobe|oak leaves|gelappt)/, r => { r.set("/element/lobeCount", 5); r.set("/element/lobeDepth", 0.6); }],
+  [/\b(lobe|oak leaves|gelappt)/, r => { r.set("/element/lobeCount", 5); r.set("/element/lobeDepth", 0.6); r.set("/element/lobeBluntness", 1); }],
 ];
 
 function rgb(rows: Map<string, number>, part: string, [r, g, b]: number[]) {

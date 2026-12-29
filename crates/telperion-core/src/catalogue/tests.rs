@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 508);
+    assert_eq!(paths.len(), 510);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -202,10 +202,11 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // how fast a dead stalk gives way 502, how far a frond's stalk twists 503,
     // the bare foot of a flower stalk 504 and when a frond's axil may flower 505,
     // a fruit's flat sides, its wing and its two parts 506 through 512, a pod's length 513,
-    // the stamens of a double flower that are petals 514.
+    // the stamens of a double flower that are petals 514,
+    // the main veins of a palmate leaf 515 and how blunt its lobes end 516.
     // Retired `/canopy/divergence` vacated 24, the two rows of a trunk kept bare to a height 343
     // and 390, and `/traits/form/limbLift` 371.
-    let expected: Vec<u16> = (0..=514)
+    let expected: Vec<u16> = (0..=516)
         .filter(|r| !(13..=15).contains(r) && ![24, 343, 371, 390].contains(r))
         .collect();
     assert_eq!(ranks, expected);

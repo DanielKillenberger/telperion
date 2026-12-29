@@ -233,6 +233,9 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/supernatural/light/lustre", 0.0),
     ("/supernatural/light/throat", 0.0),
     ("/element/marginRoll", 0.0),
+    ("/element/mainVeins", 7.0),
+    // Round side lobes are answered with the older leaf (`keep_the_rays`).
+    ("/element/lobeBluntness", 0.0),
     ("/element/scaleAppress", 0.0),
 ];
 
