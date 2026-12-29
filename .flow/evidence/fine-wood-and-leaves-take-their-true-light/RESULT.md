@@ -369,6 +369,79 @@ held its brightness and motion limits. It did. Decline S3 and keep
 the composite unchanged. A different stand can expose the error,
 as the isolated draw did. No change to the row windows or limits.
 
+## Continuity on the joined forest
+
+On 29 December 2026 the 120-step eight-tree approach failed at
+760494c7d. A repeat logged each tree's tier, prefix, promotion and
+wind blend, the eviction count and the two pictures at the largest
+mean absolute luma change. All limits and camera samples stayed fixed.
+
+| Revision | Mean | p95 | Maximum | Largest share over 20 codes | Evictions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 68e5661f4 | 2.9270 | 11.1722 | 15.3944 | 0.24531 | 3 |
+| 49ad5fff0 | 2.9270 | 11.1722 | 15.3944 | 0.24531 | 3 |
+| 760494c7d | 3.2318 | 13.0289 | 17.4902 | 0.25613 | 3 |
+| Single sky weight | 2.8546 | 10.8744 | 15.0413 | 0.24118 | 3 |
+
+The largest change came from frames 112 to 113 (counting from zero).
+The camera advanced 1.34 m. No tree changed tier and the eviction
+count held at two. Norway spruce 104 on the right was already fully
+promoted in both pictures. Its wind blend moved from 0.54 to 0.56.
+The rightmost 101 of 320 columns contributed 11.028 of the 15.394
+codes without the light change and 12.635 of 17.490 with it. That
+region accounts for 77% of the increase. The dark needles moved across
+bright sky and ground. The test measures that contrast as well as pops.
+
+The distant comparisons also failed on brightness. For example the
+spruce at 50 m covered 1.009 times the reference area on both heads.
+All three species passed on 49ad5fff0. The 117-second turn ended during
+the pine draw, which completed on its own turn.
+
+The first correction confined sky access to open diffuse and reflected
+light. It left the returned light from the ground and neighbours alone.
+The approach passed at 2.8989 mean, 11.1248 p95, 15.2850 maximum,
+0.24260 maximum share and three evictions. Beech passed at 1.08
+(100 m ahead near ×2) and pine at 0.89 (50 m ahead far ×2).
+Spruce at 50 m ahead far ×2 still failed at 0.74593 against the full
+tree and 0.78188 against the enlarged view. At least one must reach
+0.80. Physical width alone with the old leaf light passed at 0.76 and
+0.80 respectively. Replacing the previous ambient and specular
+weights still left the diffuse sky multiplied by exposure and the
+enlarged-view ratio at 0.79076.
+
+In both Studio and the forest the open diffuse sky now takes one
+coloured weight in place of the previous grey overhead and ambient
+factors. It keeps the material's own darkening and Studio's lobe
+shade. The existing reflection, transmission, ground and neighbour
+terms keep their own paths. Geometric crowns with no recorded sky
+and flowers use the original light. This touches no geometry.
+
+All four tests passed on the correction. Selected brightness ratios
+below are to the full tree, with the enlarged reference after the slash
+where the full tree missed the limit. Either may satisfy the test.
+The sun is ahead in these views.
+
+| Species, distance and draw | 49ad5fff0 | 760494c7d | Single sky weight |
+| --- | ---: | ---: | ---: |
+| European beech 100 m near ×2 | 1.08 | 1.11 / 1.26 | 1.07 |
+| Norway spruce 50 m near ×1 | 0.83 | 0.70 / 0.66 | 0.79 / 0.83 |
+| Norway spruce 50 m far ×2 | 0.80 | 0.66 / 0.62 | 0.77 / 0.81 |
+| Scots pine 50 m far ×2 | 0.93 | 0.80 / 0.82 | 0.90 |
+
+The spruce still differs from the full tree. Its pass depends on the
+independently enlarged view. The approach limit remains 15.6630.
+The generation guard, shader validation and compile size checks passed.
+
+The two 2560 × 1440 creek views compare the matched-walk head
+e7e465b9f with the corrected light on top of 760494c7d. Both use
+the plain leaves. At the opening, the left crop rose from 54.1 to
+63.1. At the end the beech rose from 75.4 to 83.8, its fifth
+percentile from 32.8 to 39.7. Neither beech crop at the end had a
+pixel below 8. On the right 0.098% were below 8 in both end views.
+There is no new hole in the opposite crown, but the shadow above its
+fork looks flatter. These pictures and the timings precede the next
+join with master. The timing also predates the sky correction.
+
 ## Cost
 
 ### Matched walks on 29 December 2026

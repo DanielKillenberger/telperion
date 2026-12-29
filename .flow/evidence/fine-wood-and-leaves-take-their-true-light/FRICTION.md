@@ -61,3 +61,15 @@ sunlight and check the three nested counts at every pixel.
 for a reserved measurement on the same machine. Preparing the timing
 summary used part of that wait. Sending the capture request when the
 slot ends would avoid holding a builder while the machine stays quiet.
+
+2026-12-29. The approach comparison waited almost 15 minutes for the
+card and the first launch exhausted a 28-second allowance before its
+first frame. A direct test binary lacked the shared shader cache name
+from the drawing gate. Use the gate's cache settings from the start
+and let the three short comparisons share one two-minute turn.
+
+2026-12-29. A 38-second spruce comparison waited 16 minutes behind
+a drawing run and another renderer. A quiet hold began during that
+wait. Checking again after acquiring the lock prevented a draw during
+the hold. Launching the remaining comparison after the host clears
+the reservation avoids waiting through another whole run.

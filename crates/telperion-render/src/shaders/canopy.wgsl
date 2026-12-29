@@ -6,13 +6,17 @@
 // (`material_math.wgsl`), and the light a leaf and the wood take from the crown
 // around them beside it (`crown_light.wgsl`).
 
-// Open directions admit the whole sky. The rest see light scattered by
-// the neighbouring tissue, even deep inside a crown. Use the same response
-// to crown shade as leaf_shade, including its open setting at zero.
-fn leaf_access(sky: f32, bounce: vec3f, strength: f32) -> vec3f {
-    let covered = (1.0 - sky) * saturate(2.4 * strength);
+// Replace the grey crown factor in leaf_open_light with the light
+// through the same opening. Keep the material and lobe factors there.
+// Only recorded sky uses this ratio: its overhead is at least 0.12
+// and ambient at least 0.48. A geometric chord has no such bounds.
+fn leaf_access(shade: LeafShade, overhead: f32, bounce: vec3f, strength: f32, recorded: bool) -> vec3f {
+    if (!recorded) {
+        return vec3f(1.0);
+    }
+    let covered = (1.0 - shade.sky) * saturate(2.4 * strength);
     let scattered = 0.07 * LEAF_TISSUE + 0.4 * bounce;
-    return mix(vec3f(1.0), scattered, covered);
+    return mix(vec3f(1.0), scattered, covered) / (overhead * shade.ambient);
 }
 
 // Resolve the two axes of signed leaf coordinates on the actual triangle,

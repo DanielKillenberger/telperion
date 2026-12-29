@@ -307,8 +307,9 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
     let near = abs(u.ground_colour.w) * (1.0 - smoothstep(15.0, 23.0, distance(world, u.eye.xyz)));
     let pocket = smoothstep(0.08, 0.82, unit.crown_depth);
-    let access = leaf_access(shade.sky, bounce_tint, mat.crown_shade.x);
-    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, mat.canopy.y, shape.w) * ss.x
+    let access = leaf_access(shade, unit.overhead, bounce_tint, mat.crown_shade.x, unit.volumetric);
+    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit) * access,
+        u.sky_horizon.rgb * access, lit.y, mat.canopy.y, shape.w) * ss.x
         + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, false, unit.withered) * (1.0 - 0.72 * dry) * surf_var.y;
@@ -335,8 +336,8 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     let diffuse = leaf_fill(sky_mean, 1.0, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded * access,through,
-        environment * access,underside * access,mirrors,front,margin,rough,refl_filter) + diffuse * access
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
+        environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse
         + colour * bank_fill(world, n, ss.x) * (0.42 - 0.21 * pocket);
     return vec4<f32>(tone(forest_haze(world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
