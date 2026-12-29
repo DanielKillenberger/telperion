@@ -19,6 +19,15 @@ fn leaf_access(shade: LeafShade, overhead: f32, bounce: vec3f, strength: f32, re
     return mix(vec3f(1.0), scattered, covered) / (overhead * shade.ambient);
 }
 
+// The diffuse cube includes the ground. Its constant radiance below
+// the horizon fills (1-y)/2 of a cosine lobe. Leave that return under
+// leaf_open_light's original shade. The finite bake can give slightly
+// less than the integral, so only a positive remainder counts as sky.
+fn leaf_diffuse(ibl: vec3f, ground: vec3f, y: f32, access: vec3f) -> vec3f {
+    let sky = max(ibl - ground * (0.5 - 0.5 * y), vec3f(0.0));
+    return ibl + sky * (access - vec3f(1.0));
+}
+
 // Resolve the two axes of signed leaf coordinates on the actual triangle,
 // including reflected UVs. A degenerate mapping contributes no tilt.
 fn leaf_normal(n: vec3f, world: vec3f, coord: vec2f, encoded: vec2f, face_sign: f32, blur: f32) -> vec3f {

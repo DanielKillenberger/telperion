@@ -35,7 +35,9 @@ differences the grown leaves already carry, for every tree.
   direct light. Read form in the nearer beech and the crowns on the right,
   reserving values below about 8 of 255 for crevices.
   Compare sky share, extended near shade and a gentler combination at
-  both poses. Count the same canopy blocking only once.
+  both poses. Count the same canopy blocking only once. Apply the new
+  weight to sky alone. A downward-facing leaf over fixed ground keeps
+  the ground return's original exposure and ambient shade.
 - R3. Check Studio, the growing valley and the creek. Compare the same
   crops and a short moving view before review. Explain how three.js and
   Unreal handle the two causes. Keep the moving creek at 2560 × 1440

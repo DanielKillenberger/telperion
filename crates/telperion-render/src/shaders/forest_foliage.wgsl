@@ -308,7 +308,8 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let near = abs(u.ground_colour.w) * (1.0 - smoothstep(15.0, 23.0, distance(world, u.eye.xyz)));
     let pocket = smoothstep(0.08, 0.82, unit.crown_depth);
     let access = leaf_access(shade, unit.overhead, bounce_tint, mat.crown_shade.x, unit.volumetric);
-    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit) * access,
+    let open_ibl = leaf_diffuse(ibl_diffuse(lit), ground_radiance(), lit.y, access);
+    let shaded = leaf_open_light(shade, light, open_ibl,
         u.sky_horizon.rgb * access, lit.y, mat.canopy.y, shape.w) * ss.x
         + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);

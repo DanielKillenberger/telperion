@@ -398,7 +398,8 @@ All three species passed on 49ad5fff0. The 117-second turn ended during
 the pine draw, which completed on its own turn.
 
 The first correction confined sky access to open diffuse and reflected
-light. It left the returned light from the ground and neighbours alone.
+light. It left the separate ground and neighbour terms alone, but the
+diffuse cube itself still contained both sky and ground.
 The approach passed at 2.8989 mean, 11.1248 p95, 15.2850 maximum,
 0.24260 maximum share and three evictions. Beech passed at 1.08
 (100 m ahead near ×2) and pine at 0.89 (50 m ahead far ×2).
@@ -409,7 +410,7 @@ tree and 0.78188 against the enlarged view. At least one must reach
 weights still left the diffuse sky multiplied by exposure and the
 enlarged-view ratio at 0.79076.
 
-In both Studio and the forest the open diffuse sky now takes one
+In both Studio and the forest the open diffuse cube then took one
 coloured weight in place of the previous grey overhead and ambient
 factors. It keeps the material's own darkening and Studio's lobe
 shade. The existing reflection, transmission, ground and neighbour
@@ -492,6 +493,41 @@ shallower hollows above the fork across the river. The remaining
 question is how to measure the leaves around a point consistently for
 individual leaves and groups. The host deferred that work until after
 the page ships. Neither directional trial is in the renderer.
+
+### Separating ground in the diffuse cube (S4)
+
+On 29f1a6cde the diffuse cube still passed its ground return through
+the new sky weight. The downward leaf probe fixes ground RGB at
+(0.3, 0.2, 0.1) and overhead at 0.5. At sky openings zero and one
+the green channel after the original exposure and ambient should be
+0.048 and 0.100. Applying the weight to the whole cube gave 0.030
+and 0.200. The upward control must still respond to the opening.
+
+With the sun at 13° elevation and 202° azimuth, subtracting a bake
+with ground green zero from one with the default ground isolated its
+contribution in all 384 diffuse texels. Divide by ground green radiance
+(0.101425) and compare to (1 − normal.y) / 2 at each texel centre.
+The absolute error in that fraction was 0.00579 mean, 0.01131 at p95
+and 0.01370 worst. This includes the first rough level, finite taps,
+cutoff and half precision. It measures texel centres, before filtering.
+
+Studio and the forest now share the bake's ground radiance calculation.
+Only the positive remainder of the diffuse cube takes the change in
+sky weight. The whole result still passes through the original exposure
+and ambient in `leaf_open_light`. There is no extra sample or pass.
+
+The leaf probe now passes both openings. The generation guard, compile
+size and shader validation passed. All four drawing checks passed with
+the same thresholds. Approach mean 2.8574, p95 10.8879, maximum 15.0501
+(limit 15.6630), maximum share 0.24132, three evictions. Beech 100 m
+ahead near ×2 scored 1.07 and pine 50 m ahead far ×2 scored 0.90.
+Spruce 50 m ahead near ×1 was 0.79 / 0.83 and far ×2 was 0.77 / 0.81.
+Both still need the enlarged reference to reach 0.80.
+
+At the end of the creek the opposite beech (250, 100, 705 × 576)
+measured 39.72 at the fifth percentile and 83.73 mean on the display
+scale. No pixel there fell below 8. The pale shapes in the shaft and
+above the fork are still visible.
 
 ## Cost
 

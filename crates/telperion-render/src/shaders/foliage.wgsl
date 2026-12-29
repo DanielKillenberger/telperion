@@ -645,7 +645,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         select(LEAF_TISSUE, u.leaf_front.rgb, petal_tissue));
     let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
     let access = leaf_access(shade, overhead, bounce_tint, u.crown_shade.x, recorded && !flower);
-    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit) * access,
+    let open_ibl = leaf_diffuse(ibl_diffuse(lit), ground_radiance(), lit.y, access);
+    let shaded = leaf_open_light(shade, light, open_ibl,
         u.sky_horizon.rgb * access, lit.y, u.canopy.y, shape.w) * ss.x
         + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x)
         + bloom_light(world,lit);

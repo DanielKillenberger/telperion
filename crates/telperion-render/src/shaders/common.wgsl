@@ -490,6 +490,16 @@ fn veil(world: vec3f) -> vec3f {
     return airlight(delta/d,d);
 }
 
+/// The share of the ground round a tree that stands in the sun and throws
+/// it back up; the rest lies in the shade of what grows on it.
+const SUNLIT_GROUND = 0.6;
+
+fn ground_radiance() -> vec3f {
+    let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
+    let sun = u.sun.rgb * (max(u.sun_direction.y, 0.0) * SUNLIT_GROUND);
+    return u.ground_colour.rgb * (sky + sun);
+}
+
 /// The diffuse light a surface of this normal takes from the scene round
 /// it: the sky's radiance weighted by the cosine about the normal, brighter
 /// toward the sun's side, and the sunlit ground's bounce from below.

@@ -73,3 +73,12 @@ a drawing run and another renderer. A quiet hold began during that
 wait. Checking again after acquiring the lock prevented a draw during
 the hold. Launching the remaining comparison after the host clears
 the reservation avoids waiting through another whole run.
+
+2026-12-29. A side build resolved the renderer through a linked workspace
+and picked up a different checkout’s binary. The byte comparison caught
+it before drawing. Linking dependencies separately cost a minute and
+keeps the workspace packages local to each build.
+
+2026-12-29. Checking the sky and ground separately, the compiled leaf
+probe waited a minute for the reserved card. Run the two bakes and
+the regression together when the host releases it.
