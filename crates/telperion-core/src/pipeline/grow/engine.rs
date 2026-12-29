@@ -16,8 +16,7 @@ use super::pass2::{
 use super::rings::Outline;
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
-    bend_year, sag_tree, spring_back, try_sag_tree, try_sag_tree_at_load, weigh, Borne, SagScratch,
-    SaggedPose,
+    bend_year, sag_tree, try_sag_tree, try_sag_tree_at_load, Borne, SagScratch, SaggedPose,
 };
 use super::setting::{Placed, Setting};
 use super::sinks::build_sink_candidates;
@@ -25,6 +24,7 @@ use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
 use super::trim::trim;
+use super::unfolded::{Leaves, Unfolded};
 use super::wood::Wood;
 use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
 use crate::math::Transcendental;
@@ -303,9 +303,11 @@ impl GrowthSession {
             reiter: Vec::new(),
             trims: Vec::new(),
             twig_ends: Vec::new(),
+            saws: Vec::new(),
             rings: Default::default(),
             sawn: Vec::new(),
             stood: Default::default(),
+            unfolded: None,
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -392,11 +394,11 @@ impl GrowthSession {
     }
 
     /// Removes every part of the tree inside `region`, tested against its
-    /// limbs and then its twigs where `setting` draws them in summer. Wood springs
-    /// back as its load goes, so the passes repeat until nothing is left
-    /// inside. The stocks are restated after each pass, and a failed pass
-    /// leaves the passes before it whole. `outline` says how the limbs are
-    /// drawn where the cut meets them: their ends keep it.
+    /// limbs and then its twigs where `setting` draws them in summer, until
+    /// nothing is left inside. What stays hangs as it hung until the next year
+    /// bends the wood by the load it lost. The stocks are restated after each
+    /// pass, and a failed pass leaves the passes before it whole. `outline` says
+    /// how the limbs are drawn where the cut meets them: their ends keep it.
     pub fn cut_with(
         &mut self,
         region: &Solid,
@@ -412,7 +414,7 @@ impl GrowthSession {
         let canopy = setting.canopy;
         let known = &self.arena.stood;
         let mut before = (known.year == self.age && self.age > 0).then(|| known.clone());
-        let mut scratch = SagScratch::default();
+        let mut first = self.arena.unfolded.clone();
         loop {
             let pose = self.try_sag()?;
             if before.is_none() {
@@ -422,28 +424,37 @@ impl GrowthSession {
             let before = before.as_ref().expect("read above");
             let limbs = summer_limbs(&self.arena, &pose, self.age, &self.traits, canopy)?;
             let placed = Placed::of(setting, &limbs, before, &self.traits)?;
-            let mut held = weigh(&self.arena, &self.traits, &self.borne, &mut scratch)?;
+            let (light, traits) = (&self.last_light, &self.traits);
+            if first.is_none() {
+                let leaves = Unfolded::on(&self.arena, &limbs, &pose, light, traits)?;
+                first = Some(leaves.into());
+            }
+            let leaves = Leaves {
+                first: first.clone().expect("read above"),
+                pose: &pose,
+                light,
+                traits,
+            };
             let mut pass = sever(
                 &mut self.arena,
                 (&limbs, &placed, before, outline),
+                &leaves,
                 region,
                 &mut self.c_res,
-                &self.traits,
                 &mut ended,
                 (self.age, tool, grain),
             )?;
             if pass.is_none() {
                 pass = trim(
                     &mut self.arena,
-                    &pose,
+                    &leaves,
                     limbs,
                     &placed,
-                    &self.last_light,
                     self.age,
                     canopy.cauline_stem_share,
                     region,
                     &mut self.c_res,
-                    &self.traits,
+                    (self.age, tool, grain),
                 )?;
             }
             let Some(pass) = pass else {
@@ -458,16 +469,8 @@ impl GrowthSession {
                 return Ok(total);
             };
             self.arena.stood = before.clone();
-            let mut old = self.arena.segs.iter();
-            held.retain(|_| old.next().unwrap().alive());
+            first = self.arena.unfolded.clone();
             compact_dead(&mut self.arena, &mut self.borne);
-            spring_back(
-                &mut self.arena,
-                &self.traits,
-                &mut self.borne,
-                held,
-                &mut scratch,
-            )?;
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
             total.removed_segments += pass.removed_segments;
@@ -549,8 +552,11 @@ impl GrowthSession {
         let organs = size_of_val(&*a.storage) + size_of_val(&*a.scars) + size_of_val(&*a.reiter);
         let stood = a.stood.a_cut();
         let stood = stood.map_or(0, |s| size_of_val(s) + size_of_val(&*s.coats));
-        let sawn = size_of_val(&*a.sawn) + stood;
-        let cuts = size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + sawn;
+        let leaves = a.unfolded.as_ref();
+        let leaves = leaves.map_or(0, |l| size_of_val(&**l) + l.held());
+        let sawn = size_of_val(&*a.sawn) + stood + leaves;
+        let cuts =
+            size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + size_of_val(&*a.saws) + sawn;
         let light = size_of_val(&*self.last_light.light) + size_of_val(&*self.last_light.density);
         wood + organs + cuts + light + a.rings.bytes() + size_of_val(&*a.root_frames)
     }
@@ -649,6 +655,7 @@ impl GrowthSession {
         let y = self.age + 1;
         if !self.alive {
             self.age = y;
+            self.arena.unfolded = None;
             return Ok(());
         }
         let mc = &self.mc;
@@ -766,6 +773,7 @@ impl GrowthSession {
         }
         // Every fallible step is behind: the year counts.
         self.age = y;
+        self.arena.unfolded = None;
         self.climate_z = next_climate_z;
         if !alive {
             let n = self.arena.segs.len();

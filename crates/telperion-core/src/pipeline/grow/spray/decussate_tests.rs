@@ -213,6 +213,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         season_leaf_scale: 1.,
         total_leaf: area,
         bearers: vec![CarriedBearer {
+            whole: None,
             seg_key: 123,
             node_idx: 0,
             pa: 0.5,

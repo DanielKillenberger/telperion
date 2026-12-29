@@ -23,6 +23,11 @@ impl Grown {
         Self(test_support::session(species, changes, seed, age), 0)
     }
 
+    /// `session`, which is grown to `age`.
+    pub(crate) fn of(session: *mut TelperionSession, age: u32) -> Self {
+        Self(session, age)
+    }
+
     pub(crate) fn grow(&mut self, years: u32) {
         let stepped = unsafe { telperion_session_step_year(self.0, years, &mut self.1) };
         assert_eq!(stepped, TelperionStatus::Ok);

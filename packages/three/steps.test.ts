@@ -72,6 +72,35 @@ describe("the steps of a tree", () => {
     made.dispose();
   });
 
+  it("draws a step's leaves with their own surface, and as many of their sides as the leaf shows", () => {
+    const { output, family } = grown("norway-spruce", 6), { leaf, levels } = output.steps!, made = buildThreeSteps(output, family);
+    expect(leaf!.mean.map(side => side.length)).toEqual([4, 4]);
+    const shown = made.steps.at(-1)!.foliage.getAttribute("aAlong"), count = levels.at(-1)!.foliage.placements.length;
+    const share = (side: number) => Array.from({ length: count }, (_, v) => shown.getZ(v)).filter(z => Math.abs(z - side) < 0.01).length / count;
+    expect(share(0.25)).toBeCloseTo(leaf!.sides[0], 1);
+    expect(share(0.5)).toBeCloseTo(leaf!.sides[1], 1);
+    // Without the light in the crown nothing reads them.
+    expect(buildThreeSteps(output, family, { maps: false }).foliage.customProgramCacheKey()).not.toBe(made.foliage.customProgramCacheKey());
+    made.dispose();
+  });
+
+  it("spares a broad leaf the number that tells a needle's sides apart", () => {
+    const { output, family } = grown("oregon-white-oak", 6), made = buildThreeSteps(output, family), [upper, under] = output.steps!.leaf!.sides;
+    expect(upper + under).toBeLessThan(0.01);
+    expect(made.steps.map(s => s.foliage.hasAttribute("aAlong"))).toEqual(made.steps.map(() => false));
+    made.dispose();
+  });
+
+  it("knows a leaf's surface and its margin where no whole leaves are asked for", () => {
+    const family = structuredClone(presetById("oregon-white-oak")!);
+    family.age = 4;
+    family.material!.marginWidth = 0.2;
+    const [alone, beside] = [false, true].map(foliage => engine.build(family, { foliage, steps: true }));
+    expect(alone.maps.margin).toBeGreaterThan(0);
+    expect(alone.maps.margin).toBe(beside.maps.margin);
+    expect(alone.steps!.leaf).toEqual(beside.steps!.leaf);
+  });
+
   it("comes with the twigs of a shrub whose opposite shoots leave their joints as one", () => {
     const over = (base: Record<string, unknown>, own: Record<string, unknown>): Record<string, unknown> => ({ ...base, ...Object.fromEntries(Object.entries(own).map(([key, value]) =>
       [key, value && typeof value === "object" ? over(base[key] as Record<string, unknown>, value as Record<string, unknown>) : value])) });

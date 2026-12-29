@@ -60,10 +60,11 @@ namespace
 
     const TCHAR* GrowthUsh = TEXT("/Plugin/Telperion/Private/TelperionGrowth.ush");
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
+    const TCHAR* BarkUsh = TEXT("/Plugin/Telperion/Private/TelperionBark.ush");
     const TCHAR* CutWoodUsh = TEXT("/Plugin/Telperion/Private/TelperionCutWood.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 6.0f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 7.0f;
     constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
     constexpr float CurrentCutWoodMaterialGraphVersion = 2.0f;
 
@@ -162,7 +163,7 @@ namespace
         float DummyScalar = 0.0f;
         return Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("BarkAtlasA")), DummyTex)
             && Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("LimbPoseTexPrev")), DummyTex)
-            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BarkMaturityParams")), DummyCol)
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(FTelperionDefaultMaterials::BarkRows[0]), DummyCol)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("LiveCount")), DummyScalar);
     }
@@ -366,12 +367,7 @@ namespace
         UMaterialExpression* LimbIdExpr,
         int32 LimbIdOutputIndex,
         UMaterialExpression* LeafPivotExpr,
-        UMaterialExpressionTextureObjectParameter* BarkAtlasAParam = nullptr,
-        UMaterialExpression* WoodUV0Expr = nullptr,
         UMaterialExpression* WoodUV2Expr = nullptr,
-        UMaterialExpression* BarkReliefParamsExpr = nullptr,
-        UMaterialExpression* BarkSkinParamsExpr = nullptr,
-        UMaterialExpression* BarkMaturityParamsExpr = nullptr,
         UMaterialExpression* LeafUV0Expr = nullptr,
         UMaterialExpression* LeafInstRandExpr = nullptr,
         UMaterialExpression* LeafOpticsParamsExpr = nullptr,
@@ -769,6 +765,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     Mat->BlendMode = BLEND_Opaque;
     Mat->SetShadingModel(MSM_DefaultLit);
     Mat->TwoSided = false;
+    Mat->bTangentSpaceNormal = false;
     // Allow component bEvaluateWorldPositionOffset and WorldPositionOffsetDisableDistance to gate WPO.
     Mat->bAlwaysEvaluateWorldPositionOffset = false;
 
@@ -806,13 +803,23 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
 
     auto* VertColor = AddExpr<UMaterialExpressionVertexColor>(Mat);
     auto* VertNormalWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
+    auto AddTurn = [Mat](UMaterialExpression* From, EMaterialVectorCoordTransformSource Source, EMaterialVectorCoordTransform To)
+    {
+        auto* Turn = AddExpr<UMaterialExpressionTransform>(Mat);
+        Turn->TransformSourceType = Source;
+        Turn->TransformType = To;
+        Turn->Input.Connect(0, From);
+        return Turn;
+    };
+    // The bark is grown in the tree's own space, so it is asked for where the vertex was before the
+    // wind, and eye, sun and normal are turned into that space.
     auto* LocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
     LocalPos->LocalOrigin = ELocalPositionOrigin::Primitive;
     LocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
-
+    auto* Rest = AddExpr<UMaterialExpressionVertexInterpolator>(Mat);
+    Rest->Input.Connect(0, LocalPos);
     auto* CamRelPos = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     CamRelPos->WorldPositionShaderOffset = WPT_CameraRelative;
-    auto* ViewDirWS = AddExpr<UMaterialExpressionCameraVectorWS>(Mat);
     auto* SunDirWS = AddExpr<UMaterialExpressionAtmosphericLightVector>(Mat);
 
     // Reuse the existing float32 identity limb-pose LUT as the linear compile-time texture
@@ -820,330 +827,39 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     // CPU-synthesized Path B atlases from libtelperion_ffi.
     auto* BarkAtlasAParam = AddLinearTexParam(Mat, TEXT("BarkAtlasA"), IdentityPoseTex);
     auto* BarkAtlasBParam = AddLinearTexParam(Mat, TEXT("BarkAtlasB"), IdentityPoseTex);
-
-    // Packed continuous Path B bark parameter vectors matching TelperionUnifiedMaterialParams.
-    auto* BarkReliefParams = AddVecParam(Mat, TEXT("BarkReliefParams"), FLinearColor(0.032f, 0.45f, 0.92f, 0.60f));
-    auto* BarkMaturityParams = AddVecParam(Mat, TEXT("BarkMaturityParams"), FLinearColor(0.0f, 0.05f, 0.0f, 1.0f));
-    auto* BarkMicroParams = AddVecParam(Mat, TEXT("BarkMicroParams"), FLinearColor(0.008f, 0.25f, 0.18f, 0.20f));
-    auto* BarkFinishParams = AddVecParam(Mat, TEXT("BarkFinishParams"), FLinearColor(0.86f, 0.18f, 0.35f, 0.50f));
-    auto* BarkSkinParams = AddVecParam(Mat, TEXT("BarkSkinParams"), FLinearColor(0.04f, 0.0f, 0.0f, 0.16f));
-    auto* BarkLichenColor = AddVecParam(Mat, TEXT("BarkLichenColor"), FLinearColor(0.26f, 0.29f, 0.23f, 1.0f));
-    auto* BarkFissureTint = AddVecParam(Mat, TEXT("BarkFissureTint"), FLinearColor(-0.08f, -0.07f, -0.05f, 0.25f));
-    auto* BarkCrestTint = AddVecParam(Mat, TEXT("BarkCrestTint"), FLinearColor(0.06f, 0.05f, 0.04f, 0.20f));
-    auto* BarkWeatheringTint = AddVecParam(Mat, TEXT("BarkWeatheringTint"), FLinearColor(0.04f, 0.04f, 0.035f, 0.15f));
-    auto* BarkOrientationTint = AddVecParam(Mat, TEXT("BarkOrientationTint"), FLinearColor(-0.02f, 0.02f, -0.02f, 0.08f));
-    auto* PeelFresh = AddVecParam(Mat, TEXT("PeelFresh"), FLinearColor::Transparent);
-    auto* PeelEarly = AddVecParam(Mat, TEXT("PeelEarly"), FLinearColor::Transparent);
-    auto* PeelLate = AddVecParam(Mat, TEXT("PeelLate"), FLinearColor::Transparent);
-    auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor(0.0f, 3.44f, 0.0f, 0.0f));
-    auto* BarkInnerPeriderm = AddVecParam(Mat, TEXT("BarkInnerPeriderm"), FLinearColor::Transparent);
-    auto* BarkMossStrength = AddScalarParam(Mat, TEXT("BarkMossStrength"), 0.5f);
     auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBBarkMaterialGraphVersion);
 
-    // Unified Path B Bark PBR shader consuming canonical WGSL->HLSL math from TelperionMaterialMath.ush
-    // and runtime-synthesized 1024^2 4-pass fracture bark atlases (zero static bitmaps, zero species switches).
+    // `tree_bark` is the Studio's whole bark at one point, unlit, generated from its shader. What it
+    // gives is light the bark loses to itself, which the Studio takes from the sun and the sky alike,
+    // so the base colour carries it. The sun's own share of that is known to the Studio's light alone:
+    // here it darkens by as much of the light as a clear day's sun is.
     auto* BarkPbr = AddExpr<UMaterialExpressionCustom>(Mat);
-    BarkPbr->Description = TEXT("TelperionUnifiedPathBBarkPBR");
+    BarkPbr->Description = TEXT("TelperionBark");
     BarkPbr->OutputType = CMOT_Float3;
-    BarkPbr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
-    BarkPbr->Code = TEXT(
-        "float alongM = UV0.x;\n"
-        "float angleRad = UV0.y * 6.2831855;\n"
-        "float2 circle = float2(cos(angleRad), sin(angleRad));\n"
-        "float radiusM = max(UV2.x, 0.002);\n"
-        "float skyVis = saturate(UV2.y);\n"
-        "float aboveM = max(LocalPos.z * 0.01, 0.0);\n"
-        "float barkAge = bark_age_eval(radiusM, aboveM, BarkMaturityParams.x, BarkMaturityParams.y, BarkMaturityParams.z, BarkMaturityParams.w);\n"
-        "\n"
-        "float ridgeM = BarkReliefParams.x;\n"
-        "float2 tileM = bark_tile_size(ridgeM, PeelZones.y);\n"
-        "float furrow = (BarkMaturityParams.x > 0.0 || BarkMaturityParams.z > 0.0) ? lerp(BarkReliefParams.y, BarkReliefParams.z, barkAge) : BarkReliefParams.y;\n"
-        "float depthStrength = BarkReliefParams.w;\n"
-        "float grainScale = BarkMicroParams.x;\n"
-        "float grainStrength = BarkMicroParams.y;\n"
-        "float mottleScale = max(BarkMicroParams.z, 0.0001);\n"
-        "float mottleStrength = BarkMicroParams.w;\n"
-        "float baseRough = BarkFinishParams.x;\n"
-        "float roughDetail = BarkFinishParams.y;\n"
-        "float cavityStrength = BarkFinishParams.z;\n"
-        "float skyOccStrength = BarkFinishParams.w;\n"
-        "float f0 = BarkSkinParams.x;\n"
-        "float lenticels = saturate(BarkSkinParams.y);\n"
-        "float peelCurl = saturate(BarkSkinParams.z);\n"
-        "float lichenStrength = saturate(BarkSkinParams.w);\n"
-        "float dirOcclusion = saturate(BarkLichenColor.w);\n"
-        "float papery = saturate(lenticels + peelCurl);\n"
-        "\n"
-        "// Dual-chart seam-free projection with canonical branch-collar flow swirl.\n"
-        "float ridgeFlow = bark_relief(radiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "float4 uv0 = bark_coords_collar(circle, alongM, radiusM, tileM, ridgeFlow);\n"
-        "float4 dux = ddx(uv0);\n"
-        "float4 duy = ddy(uv0);\n"
-        "float3 worldM = CamRelPos * 0.01;\n"
-        "float3 dx = ddx(worldM);\n"
-        "float3 dy = ddy(worldM);\n"
-        "float2 arc = circle * radiusM;\n"
-        "float2 footprint = float2(length(ddx(arc)) + length(ddy(arc)), fwidth(alongM));\n"
-        "float pixelM = max(length(dx), length(dy));\n"
-        "float distM = length(worldM);\n"
-        "float3 nWS = normalize(VertNormalWS);\n"
-        "float3 viewWS = normalize(ViewDirWS);\n"
-        "float3 sunDir = (dot(SunDirWS, SunDirWS) > 0.01) ? normalize(SunDirWS) : normalize(float3(0.45, 0.52, 0.72));\n"
-        "float facing = dot(viewWS, nWS);\n"
-        "float sunCos = dot(nWS, sunDir);\n"
-        "float blend = bark_blend(circle);\n"
-        "\n"
-        "// One relief: the mesh carries the share UV1.y holds past its whole limb, the traced\n"
-        "// ray the rest, and the furrows shade themselves whichever carries them.\n"
-        "float meshShare = saturate(5.0 * (UV1.y - floor(UV1.y + 0.5)));\n"
-        "float paperyGate = 1.0 - smoothstep(0.08, 0.35, papery);\n"
-        "float pomDepthM = bark_relief_metres(radiusM, ridgeM, furrow, depthStrength);\n"
-        "float furrowed = bark_furrowed(furrow * paperyGate);\n"
-        "float pomFade = (1.0 - meshShare) * bark_pom_fade(distM, pomDepthM, pixelM, radiusM, ridgeM, facing, furrowed);\n"
-        "float shadeFade = lerp(pomFade, bark_pass(pixelM / max(0.84 * ridgeM, 0.0001)), meshShare);\n"
-        "float4 hitUV = uv0;\n"
-        "float horizonShade = 1.0;\n"
-        "if (pomDepthM * max(pomFade, shadeFade) > 0.0001) {\n"
-        "    float3 rx = cross(dy, nWS);\n"
-        "    float3 ry = cross(nWS, dx);\n"
-        "    float det = dot(dx, rx);\n"
-        "    float invDet = (det >= 0.0 ? 1.0 : -1.0) / max(abs(det), 1e-10);\n"
-        "    float2 stepV = float2(dot(viewWS, rx), dot(viewWS, ry)) * (invDet * pomDepthM / max(facing, 0.38));\n"
-        "    float4 ray = (dux * stepV.x + duy * stepV.y) * pomFade;\n"
-        "    float closePom = 1.0 - smoothstep(2.8, 4.5, distM);\n"
-        "    float farLod = log2(max(max(1.0, pomDepthM / 0.006), 4.0 * distM));\n"
-        "    float nearLod = log2(max(1.0, 2.0 * distM));\n"
-        "    float lod = lerp(farLod, nearLod, closePom);\n"
-        "    float nearSteps = lerp(8.0, 12.0, smoothstep(0.012, 0.042, pomDepthM));\n"
-        "    float pomSteps = lerp(4.0, nearSteps, closePom);\n"
-        "    float stride = 1.0 / pomSteps;\n"
-        "    float crest = 127.0 / 255.0;\n"
-        "    float4 startUV = bark_lay(uv0 + crest * ray);\n"
-        "    float h0 = 0.0;\n"
-        "    if (blend < 1.0) { h0 = BarkAtlasA.SampleLevel(BarkAtlasASampler, startUV.xy, lod).z; }\n"
-        "    if (blend > 0.0) { h0 = lerp(h0, BarkAtlasA.SampleLevel(BarkAtlasASampler, startUV.zw, lod).z, blend); }\n"
-        "    float gap = crest - (h0 - 128.0 / 255.0);\n"
-        "    float travel = (pomFade > 0.0) ? 0.0 : gap;\n"
-        "    [loop] for (int i = 1; i <= 12 && travel < 1.0 && pomFade > 0.0; ++i) {\n"
-        "        float nextT = min(1.0, (float)i * stride);\n"
-        "        float4 qUV = bark_lay(uv0 + (crest - nextT) * ray);\n"
-        "        float hq = 0.0;\n"
-        "        if (blend < 1.0) { hq = BarkAtlasA.SampleLevel(BarkAtlasASampler, qUV.xy, lod).z; }\n"
-        "        if (blend > 0.0) { hq = lerp(hq, BarkAtlasA.SampleLevel(BarkAtlasASampler, qUV.zw, lod).z, blend); }\n"
-        "        float residual = crest - nextT - (hq - 128.0 / 255.0);\n"
-        "        if (residual <= 0.0) {\n"
-        "            travel = bark_pom_refine(gap, residual, travel, nextT);\n"
-        "            break;\n"
-        "        }\n"
-        "        gap = residual;\n"
-        "        travel = nextT;\n"
-        "    }\n"
-        "    float offset = travel - crest;\n"
-        "    hitUV = uv0 - offset * ray;\n"
-        "    if (sunCos > 0.0 && dirOcclusion > 0.0) {\n"
-        "        float2 east = float2(dot(sunDir, rx), dot(sunDir, ry)) * (invDet * pomDepthM);\n"
-        "        float4 lightRay = dux * east.x + duy * east.y;\n"
-        "        float curH = crest - travel;\n"
-        "        float hor = 0.0;\n"
-        "        [unroll] for (int k = 1; k <= 3; ++k) {\n"
-        "            float reach = 0.075 * (float)(k * k);\n"
-        "            float4 lUV = bark_lay(hitUV + reach * lightRay);\n"
-        "            float bh = 0.0;\n"
-        "            if (blend < 1.0) { bh = BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.xy, lod).z; }\n"
-        "            if (blend > 0.0) { bh = lerp(bh, BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.zw, lod).z, blend); }\n"
-        "            hor = max(hor, bark_horizon_step(bh - 128.0 / 255.0, curH, reach, sunCos));\n"
-        "        }\n"
-        "        horizonShade = bark_horizon_shade(dirOcclusion, shadeFade, sunCos, hor);\n"
-        "    }\n"
-        "}\n"
-        "\n"
-        "// Dual-chart filtered atlas sample (with explicit gradients).\n"
-        "float4 atUV = bark_lay(hitUV);\n"
-        "float4 atX = bark_lay(dux);\n"
-        "float4 atY = bark_lay(duy);\n"
-        "float4 sampA = (float4)0;\n"
-        "float4 sampB = (float4)0;\n"
-        "float4 detail = (float4)0;\n"
-        "if (blend < 1.0) {\n"
-        "    sampA = BarkAtlasA.SampleGrad(BarkAtlasASampler, atUV.xy, atX.xy, atY.xy);\n"
-        "    detail = BarkAtlasB.SampleGrad(BarkAtlasBSampler, atUV.xy, atX.xy, atY.xy);\n"
-        "}\n"
-        "if (blend > 0.0) {\n"
-        "    sampB = BarkAtlasA.SampleGrad(BarkAtlasASampler, atUV.zw, atX.zw, atY.zw);\n"
-        "    detail = lerp(detail, BarkAtlasB.SampleGrad(BarkAtlasBSampler, atUV.zw, atX.zw, atY.zw), blend);\n"
-        "}\n"
-        "float centre = 128.0 / 255.0;\n"
-        "float4 packed = lerp(sampA, sampB, blend);\n"
-        "float skin = smoothstep(0.004, 0.013, radiusM);\n"
-        "float relief = skin * bark_relief(radiusM, ridgeM);\n"
-        "// Wood thinner than one ridge has not split yet (bark.wgsl, bark_surface).\n"
-        "float split = lerp(0.15, 1.0, smoothstep(1.0, 2.5, radiusM / max(ridgeM, 0.0001)));\n"
-        "// Where it lies on its bearer it shows the bearer's bark, open as that is.\n"
-        "float bearerM = UV3.y / max(saturate(UV5.x), 1e-4);\n"
-        "split = lerp(split, lerp(0.15, 1.0, smoothstep(1.0, 2.5, bearerM / max(ridgeM, 0.0001))), saturate(UV5.x));\n"
-        "float shallow = skin * split * (0.32 + 0.24 * smoothstep(0.01, 0.05, radiusM));\n"
-        "float ridged = smoothstep(0.0, 0.002, ridgeM);\n"
-        "float strength = bark_macro_slope_strength(ridgeM, furrow);\n"
-        "float viewFacing = abs(facing);\n"
-        "float grazingN = lerp(0.18, 1.0, smoothstep(0.10, 0.58, viewFacing));\n"
-        "float grazingH = lerp(0.32, 1.0, smoothstep(0.10, 0.54, viewFacing));\n"
-        "float slope = max(relief, shallow) * lerp(0.32, strength, ridged);\n"
-        "\n"
-        "// Atlas tangent normal: xy.x = circumferential (UE TangentY), xy.y = axial (UE TangentX).\n"
-        "float2 xy = float2(lerp(-circle.y * (sampA.x - centre), circle.x * (sampB.x - centre), blend), packed.y - centre) * (255.0 / 127.0);\n"
-        "float parentShare = saturate(UV5.x);\n"
-        "[branch] if (parentShare > 0.001) {\n"
-        "    float invShare = 1.0 / max(parentShare, 1e-4);\n"
-        "    float pAlong = UV3.x * invShare;\n"
-        "    float pRadiusM = max(UV3.y * invShare, 0.002);\n"
-        "    float pCircleLen = length(UV4);\n"
-        "    float2 pCircle = (pCircleLen > 1e-4) ? (UV4 / pCircleLen) : float2(1.0, 0.0);\n"
-        "    float pFlow = bark_relief(pRadiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "    float4 pUv = bark_lay(bark_coords_collar(pCircle, pAlong, pRadiusM, tileM, pFlow));\n"
-        "    float pBlend = bark_blend(pCircle);\n"
-        "    float pLod = clamp(log2(max(1.0, 2.5 * distM)), 0.0, 6.0);\n"
-        "    float4 pSampA = (float4)0;\n"
-        "    float4 pSampB = (float4)0;\n"
-        "    float4 pDetail = (float4)0;\n"
-        "    if (pBlend < 1.0) {\n"
-        "        pSampA = BarkAtlasA.SampleLevel(BarkAtlasASampler, pUv.xy, pLod);\n"
-        "        pDetail = BarkAtlasB.SampleLevel(BarkAtlasBSampler, pUv.xy, pLod);\n"
-        "    }\n"
-        "    if (pBlend > 0.0) {\n"
-        "        pSampB = BarkAtlasA.SampleLevel(BarkAtlasASampler, pUv.zw, pLod);\n"
-        "        pDetail = lerp(pDetail, BarkAtlasB.SampleLevel(BarkAtlasBSampler, pUv.zw, pLod), pBlend);\n"
-        "    }\n"
-        "    float4 pPacked = lerp(pSampA, pSampB, pBlend);\n"
-        "    float2 pXy = float2(lerp(-pCircle.y * (pSampA.x - centre), pCircle.x * (pSampB.x - centre), pBlend), pPacked.y - centre) * (255.0 / 127.0);\n"
-        "    packed = lerp(packed, pPacked, parentShare);\n"
-        "    detail = lerp(detail, pDetail, parentShare);\n"
-        "    xy = lerp(xy, pXy, parentShare);\n"
-        "}\n"
-        "float zN = sqrt(max(0.02, 1.0 - dot(xy, xy)));\n"
-        "float tsScale = slope * grazingN * 1.10;\n"
-        "float3 tsNormal = normalize(float3(xy.y * tsScale, xy.x * tsScale, zN));\n"
-        "\n"
-        "// Canonical fwidth-clamped cork grain & close-up 3-octave bark_micro_fibre.\n"
-        "float4 uvWidth = abs(dux) + abs(duy);\n"
-        "float cell = max(1.15 * grainScale, 1e-5);\n"
-        "float micro = grainStrength * skin * smoothstep(0.0, 0.001, grainScale) * bark_pass(pixelM / cell);\n"
-        "if (micro > 0.0) {\n"
-        "    float3 fibre = (float3)0;\n"
-        "    if (blend < 1.0) { fibre = cork(hitUV.xy, cell, uvWidth.xy, tileM) * float3(1.0, -circle.y, 1.0); }\n"
-        "    if (blend > 0.0) { fibre = lerp(fibre, cork(hitUV.zw, cell, uvWidth.zw, tileM) * float3(1.0, circle.x, 1.0), blend); }\n"
-        "    fibre *= micro;\n"
-        "    detail.z += 0.28 * fibre.x;\n"
-        "    tsNormal = normalize(tsNormal - 0.24 * float3(fibre.z, fibre.y, 0.0));\n"
-        "}\n"
-        "float closeMicro = (1.0 - smoothstep(1.4, 2.35, distM)) * (1.0 - smoothstep(0.0007, 0.0016, pixelM)) * smoothstep(0.18, 0.55, viewFacing) * skin;\n"
-        "if (closeMicro > 0.0) {\n"
-        "    float3 mf = (float3)0;\n"
-        "    if (blend < 1.0) { mf = bark_micro_fibre(hitUV.xy, uvWidth.xy, pixelM, ridged, papery, tileM) * float3(1.0, -circle.y, 1.0); }\n"
-        "    if (blend > 0.0) { mf = lerp(mf, bark_micro_fibre(hitUV.zw, uvWidth.zw, pixelM, ridged, papery, tileM) * float3(1.0, circle.x, 1.0), blend); }\n"
-        "    float ridgeTier = smoothstep(0.004, 0.020, ridgeM);\n"
-        "    float amp = closeMicro * lerp(0.24, 0.56, relief) * lerp(0.32, 1.0, ridgeTier) * (1.0 - 0.44 * papery);\n"
-        "    detail.z += 0.42 * amp * mf.x;\n"
-        "    detail.w += lerp(0.26, 0.64, ridgeTier) * amp * mf.x;\n"
-        "    tsNormal = normalize(tsNormal - (0.86 * amp) * float3(mf.z, mf.y, 0.0));\n"
-        "}\n"
-        "float3 exposed = VertexColor.rgb;\n"
-        "float2 pigmentDetail = 2.0 * skin * (detail.zw - centre);\n"
-        "float detailZ = pigmentDetail.x;\n"
-        "float freshShare = 0.0;\n"
-        "float lipShadow = 0.0;\n"
-        "[branch] if (PeelEarly.w > 0.0) {\n"
-        "    PeelResponse tissue = peel_response(circle * UV2.x, alongM, UV2.x, BarkMaturityParams.x, footprint, exposed, PeelFresh, PeelEarly, PeelLate, PeelZones);\n"
-        "    exposed = lerp(exposed, tissue.pigment, tissue.replaced);\n"
-        "    float outer = peel_outer(tissue.fresh);\n"
-        "    tsNormal = normalize(lerp(float3(0, 0, 1), tsNormal, outer));\n"
-        "    tsNormal = normalize(tsNormal - smoothstep(0.0, 0.6, viewFacing) * float3(tissue.slope.yx, 0.0));\n"
-        "    detailZ = peel_grain(detailZ, outer, tissue.amount);\n"
-        "    slope *= outer;\n"
-        "    horizonShade = lerp(1.0, horizonShade, outer);\n"
-        "    freshShare = tissue.fresh;\n"
-        "    lipShadow = tissue.shadow;\n"
-        "}\n"
-        "\n"
-        "// Height, cavity AO, pore contrast, and biological pigmentation matching wood.wgsl & bark.wgsl.\n"
-        "float hRaw = packed.z - centre;\n"
-        "float sampleHeight = hRaw * slope * ridged * grazingH;\n"
-        "float sampleCavity = lerp(1.0, packed.w, slope * grazingH);\n"
-        "float poreBlur = smoothstep(0.0005, 0.002, pixelM);\n"
-        "float poreContrast = 1.0 - 0.82 * poreBlur;\n"
-        "float detailW = pigmentDetail.y * poreContrast;\n"
-        "\n"
-        "float mottle = 1.0;\n"
-        "if (BarkMicroParams.z > 0.0 && mottleStrength > 0.0) {\n"
-        "    float mn = bark_noise2_filtered(float2(dot(arc, float2(0.8, 0.6)), alongM) / mottleScale, footprint / mottleScale);\n"
-        "    mottle += mottleStrength * (2.0 * mn - 1.0);\n"
-        "}\n"
-        "float cover = detail.y * lichenStrength;\n"
-        "float3 baseCol = lerp(exposed, BarkLichenColor.rgb, saturate(cover));\n"
-        "float crestH = max(sampleHeight, 0.0);\n"
-        "float recessH = max(-sampleHeight, 0.0);\n"
-        "float grey0 = dot(baseCol, float3(0.2126, 0.7152, 0.0722));\n"
-        "float3 weathered = float3(grey0, grey0, grey0) - baseCol + BarkWeatheringTint.rgb;\n"
-        "float awaySun = saturate(0.5 - 0.5 * sunCos);\n"
-        "float orientWeight = 0.55 * awaySun * lerp(0.55, 1.0, 1.0 - smoothstep(0.0, 2.5, aboveM));\n"
-        "float3 albedo = baseCol + BarkFissureTint.rgb * BarkFissureTint.w * recessH\n"
-        "              + (BarkCrestTint.rgb * BarkCrestTint.w + weathered * BarkWeatheringTint.w) * crestH\n"
-        "              + BarkOrientationTint.rgb * BarkOrientationTint.w * orientWeight;\n"
-        "\n"
-        "// Canonical geometry-driven biological weathering (velvet moss overcoat, runoff & humus).\n"
-        "BarkWeatherOut weather = bark_weathering_eval(aboveM, radiusM, nWS.z, sunCos, mottle, recessH, sampleCavity, 0.0, baseRough, cover, ValleyConcavity, arc, alongM, footprint);\n"
-        "float damp = weather.damp;\n"
-        "float mossMask = bark_moss_cover(weather.moss_mask, BarkMossStrength);\n"
-        "float grainMod = 1.0 + detailZ + 0.6 * mottleStrength * smoothstep(0.0, 0.02, BarkMicroParams.z) * detailW;\n"
-        "float3 bareCol = saturate(albedo * mottle * grainMod * weather.stain) * (1.0 - 0.16 * damp);\n"
-        "float3 col = lerp(bareCol, weather.moss_albedo, mossMask);\n"
-        "if (mossMask > 0.001) {\n"
-        "    tsNormal = normalize(lerp(tsNormal, float3(0.0, 0.0, 1.0), 0.52 * mossMask));\n"
-        "}\n"
-        "\n"
-        "// Close-up inner-periderm stratification, weathered ash-grey ridge crowns, flecking & macro-clumped lichen.\n"
-        "float close = 1.0 - smoothstep(24.0, 36.0, distM);\n"
-        "float rough = bark_roughness_eval(sampleHeight, detail.x, detailZ, baseRough, roughDetail, furrow, barkAge, cover, damp);\n"
-        "rough = lerp(rough, 0.95, 0.85 * mossMask);\n"
-        "float ridgeMature = bark_relief(radiusM, ridgeM) * smoothstep(0.015, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "float totalLichen = cover;\n"
-        "float cavityDepth = saturate(-2.4 * sampleHeight) * close;\n"
-        "float greyC = dot(col, float3(0.30, 0.60, 0.10));\n"
-        "if (close > 0.0) {\n"
-        "    float4 surfaceMod = bark_close_surface_mod(col, sampleHeight, sampleCavity, detailW, ridgeMature, close, rough, BarkInnerPeriderm, BarkWeatheringTint.w);\n"
-        "    col = surfaceMod.rgb;\n"
-        "    rough = surfaceMod.w;\n"
-        "    float crestGate = ridgeMature * (1.0 - smoothstep(5.5, 8.5, distM)) * smoothstep(0.24, 0.56, viewFacing) * smoothstep(0.008, 0.095, sampleHeight) * smoothstep(0.55, 0.88, sampleCavity) * (1.0 - 0.85 * mossMask) * close;\n"
-        "    if (crestGate > 0.005) {\n"
-        "        float3 ros = bark_rosette_patina(hitUV, blend, uvWidth, detailW, tileM, arc, alongM);\n"
-        "        float rosette = ros.x * crestGate;\n"
-        "        if (rosette > 0.001) {\n"
-        "            float3 chalk = float3(0.26, 0.29, 0.23) * clamp(greyC * 2.0 + 0.42, 0.48, 1.25);\n"
-        "            col = lerp(col, chalk, 0.60 * rosette);\n"
-        "            totalLichen = max(totalLichen, rosette);\n"
-        "            float rimAmt = 0.22 * crestGate * (1.0 - smoothstep(2.0, 5.0, distM));\n"
-        "            tsNormal = normalize(tsNormal - rimAmt * float3(ros.z, ros.y, 0.0));\n"
-        "        }\n"
-        "    }\n"
-        "    float innerOpen = saturate(BarkInnerPeriderm.w * smoothstep(0.01, 0.25, -sampleHeight));\n"
-        "    float dryCrevice = cavityDepth * smoothstep(0.58, 0.84, rough) * (1.0 - 0.75 * innerOpen);\n"
-        "    rough = saturate(rough + close * (0.14 * totalLichen - 0.10 * detailZ - 0.08 * detailW));\n"
-        "    rough = lerp(rough, 0.96, saturate(0.80 * totalLichen));\n"
-        "    rough = lerp(rough, 0.95, saturate(0.85 * mossMask));\n"
-        "    rough = lerp(rough, 0.95, dryCrevice);\n"
-        "}\n"
-        "OutNormal = tsNormal;\n"
-        "\n"
-        "// Physical deep-cavity bark PBR: un-clamped deep crevice AO (0.06 floor), full\n"
-        "// horizon self-shadowing (0.80 weight), and widened roughness [0.52, 0.98].\n"
-        "float footContact = 1.0 - smoothstep(0.0, 0.22 + radiusM, aboveM);\n"
-        "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 1.05, 0.40);\n"
-        "float vis = sampleCavity * (1.0 - cavityStrength * 0.45 * footContact);\n"
-        "float horizonAo = lerp(1.0, horizonShade, 0.80 * dirOcclusion);\n"
-        "OutRoughness = max(0.18, clamp(rough, 0.52, 0.98) - 0.19 * freshShare);\n"
-        "OutAO = clamp(vis * skyOcc * horizonAo, 0.06, 1.0) * (1.0 - lipShadow);\n"
-        "OutSpecular = min(saturate((f0 / 0.08) * sampleCavity * (1.0 - 0.80 * totalLichen) * (1.0 - 0.88 * mossMask) * (1.0 - 0.80 * cavityDepth)), 0.36);\n"
-        "return saturate(col + 0.0 * GraphVersion);"
-    );
+    BarkPbr->IncludeFilePaths.Add(BarkUsh);
+    FString Rows;
+    for (int32 i = 0; i < UE_ARRAY_COUNT(FTelperionDefaultMaterials::BarkRows); ++i)
+    {
+        Rows += FString::Printf(TEXT("%s%s%s"), i % 4 ? TEXT(", ") : TEXT(", float4x4("),
+            FTelperionDefaultMaterials::BarkRows[i], i % 4 == 3 ? TEXT(")") : TEXT(""));
+    }
+    BarkPbr->Code = FString::Printf(TEXT(
+        "float3 rest = float3(-RestCm.y, RestCm.z, RestCm.x) * 0.01;\n"
+        "float3 eye = rest - float3(-AwayLS.y, AwayLS.z, AwayLS.x) * 0.01;\n"
+        "float3 form = normalize(float3(-NormalLS.y, NormalLS.z, NormalLS.x));\n"
+        "float3 sun = dot(SunLS, SunLS) > 0.0 ? normalize(float3(-SunLS.y, SunLS.z, SunLS.x)) : (float3)0;\n"
+        "float turn = UV0.y * 6.2831855;\n"
+        "float carried = saturate(5.0 * (UV1.y - floor(UV1.y + 0.5)));\n"
+        "float4x4 bark = tree_bark(BarkAtlasA, BarkAtlasB, BarkAtlasASampler, rest,\n"
+        "    float4(UV0.x, cos(turn), sin(turn), max(UV2.x, 0.0001)), form, eye, sun%s,\n"
+        "    float4(UV3.x, UV4, UV3.y), float4(saturate(UV5.x), ValleyConcavity, carried, saturate(UV2.y)), Parameters.SvPosition.xy);\n"
+        "float3 looks = bark[1].xyz;\n"
+        "OutNormalLS = float3(looks.z, -looks.x, looks.y);\n"
+        "OutRoughness = bark[0].w;\n"
+        "OutAO = bark[2].z;\n"
+        "OutSpecular = saturate(bark[2].y / 0.08) * bark[1].w;\n"
+        "float sunlit = 3.0 * saturate(dot(form, sun));\n"
+        "return saturate(bark[0].xyz * bark[1].w * lerp(1.0, bark[2].x, sunlit / (1.0 + sunlit)) + 0.0 * GraphVersion);"), *Rows);
 
     BarkPbr->Inputs.Reset();
     AddCustomIn(BarkPbr, TEXT("UV0"), UV0, 0);
@@ -1152,56 +868,36 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     AddCustomIn(BarkPbr, TEXT("UV3"), UV3, 0);
     AddCustomIn(BarkPbr, TEXT("UV4"), UV4, 0);
     AddCustomIn(BarkPbr, TEXT("UV5"), UV5, 0);
-    AddCustomIn(BarkPbr, TEXT("LocalPos"), LocalPos, 0);
-    AddCustomIn(BarkPbr, TEXT("CamRelPos"), CamRelPos, 0);
-    AddCustomIn(BarkPbr, TEXT("ViewDirWS"), ViewDirWS, 0);
-    AddCustomIn(BarkPbr, TEXT("SunDirWS"), SunDirWS, 0);
-    AddCustomIn(BarkPbr, TEXT("VertexColor"), VertColor, 0);
+    AddCustomIn(BarkPbr, TEXT("RestCm"), Rest, 0);
+    AddCustomIn(BarkPbr, TEXT("AwayLS"), AddTurn(CamRelPos, TRANSFORMSOURCE_World, TRANSFORM_Local), 0);
+    AddCustomIn(BarkPbr, TEXT("SunLS"), AddTurn(SunDirWS, TRANSFORMSOURCE_World, TRANSFORM_Local), 0);
+    AddCustomIn(BarkPbr, TEXT("NormalLS"), AddTurn(VertNormalWS, TRANSFORMSOURCE_World, TRANSFORM_Local), 0);
     AddCustomIn(BarkPbr, TEXT("ValleyConcavity"), VertColor, 4);
-    AddCustomIn(BarkPbr, TEXT("VertNormalWS"), VertNormalWS, 0);
     AddCustomIn(BarkPbr, TEXT("BarkAtlasA"), BarkAtlasAParam, 0);
     AddCustomIn(BarkPbr, TEXT("BarkAtlasB"), BarkAtlasBParam, 0);
-    AddCustomIn(BarkPbr, TEXT("BarkReliefParams"), BarkReliefParams, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkMaturityParams"), BarkMaturityParams, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkMicroParams"), BarkMicroParams, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkFinishParams"), BarkFinishParams, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkSkinParams"), BarkSkinParams, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkLichenColor"), BarkLichenColor, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkFissureTint"), BarkFissureTint, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkCrestTint"), BarkCrestTint, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkWeatheringTint"), BarkWeatheringTint, 5);
-    AddCustomIn(BarkPbr, TEXT("PeelFresh"), PeelFresh, 5);
-    AddCustomIn(BarkPbr, TEXT("PeelEarly"), PeelEarly, 5);
-    AddCustomIn(BarkPbr, TEXT("PeelLate"), PeelLate, 5);
-    AddCustomIn(BarkPbr, TEXT("PeelZones"), PeelZones, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkInnerPeriderm"), BarkInnerPeriderm, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkOrientationTint"), BarkOrientationTint, 5);
-    AddCustomIn(BarkPbr, TEXT("BarkMossStrength"), BarkMossStrength, 0);
+    for (const TCHAR* Row : FTelperionDefaultMaterials::BarkRows)
+    {
+        AddCustomIn(BarkPbr, Row, AddVecParam(Mat, Row, FLinearColor::Transparent), 5);
+    }
     AddCustomIn(BarkPbr, TEXT("GraphVersion"), BarkGraphVersion, 0);
 
     BarkPbr->AdditionalOutputs.Reset();
+    auto AddOutput = [BarkPbr](const TCHAR* Name, ECustomMaterialOutputType Type)
     {
-        FCustomOutput OutN;
-        OutN.OutputName = TEXT("OutNormal");
-        OutN.OutputType = CMOT_Float3;
-        BarkPbr->AdditionalOutputs.Add(OutN);
-
-        FCustomOutput OutR;
-        OutR.OutputName = TEXT("OutRoughness");
-        OutR.OutputType = CMOT_Float1;
-        BarkPbr->AdditionalOutputs.Add(OutR);
-
-        FCustomOutput OutA;
-        OutA.OutputName = TEXT("OutAO");
-        OutA.OutputType = CMOT_Float1;
-        BarkPbr->AdditionalOutputs.Add(OutA);
-
-        FCustomOutput OutS;
-        OutS.OutputName = TEXT("OutSpecular");
-        OutS.OutputType = CMOT_Float1;
-        BarkPbr->AdditionalOutputs.Add(OutS);
-    }
+        FCustomOutput Out;
+        Out.OutputName = Name;
+        Out.OutputType = Type;
+        BarkPbr->AdditionalOutputs.Add(Out);
+    };
+    AddOutput(TEXT("OutNormalLS"), CMOT_Float3);
+    AddOutput(TEXT("OutRoughness"), CMOT_Float1);
+    AddOutput(TEXT("OutAO"), CMOT_Float1);
+    AddOutput(TEXT("OutSpecular"), CMOT_Float1);
     BarkPbr->RebuildOutputs();
+    auto* BarkNormalLS = AddExpr<UMaterialExpressionComponentMask>(Mat);
+    BarkNormalLS->R = BarkNormalLS->G = BarkNormalLS->B = true;
+    BarkNormalLS->A = false;
+    BarkNormalLS->Input.Connect(1, BarkPbr);
 
     UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(
         Mat,
@@ -1209,12 +905,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         LimbIdMask,
         0,
         nullptr,
-        BarkAtlasAParam,
-        UV0,
-        UV2,
-        BarkReliefParams,
-        BarkSkinParams,
-        BarkMaturityParams);
+        UV2);
 
     auto MakeRtSwitch = [&](UMaterialExpression* NormalExpr, int32 NormalIdx, UMaterialExpression* RtExpr, int32 RtIdx)
     {
@@ -1223,8 +914,6 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         Sw->RayTraced.Connect(RtIdx, RtExpr);
         return Sw;
     };
-    auto* RtFlatNormal = AddExpr<UMaterialExpressionConstant3Vector>(Mat);
-    RtFlatNormal->Constant = FLinearColor(0.0f, 0.0f, 1.0f, 1.0f);
     auto* RtBarkRough = AddExpr<UMaterialExpressionConstant>(Mat);
     RtBarkRough->R = 0.85f;
     auto* RtBarkAO = AddExpr<UMaterialExpressionConstant>(Mat);
@@ -1234,7 +923,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
 
     UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
     EditorData->BaseColor.Connect(0, MakeRtSwitch(BarkPbr, 0, VertColor, 0));
-    EditorData->Normal.Connect(0, MakeRtSwitch(BarkPbr, 1, RtFlatNormal, 0));
+    EditorData->Normal.Connect(0, MakeRtSwitch(AddTurn(BarkNormalLS, TRANSFORMSOURCE_Local, TRANSFORM_World), 0, VertNormalWS, 0));
     EditorData->Roughness.Connect(0, MakeRtSwitch(BarkPbr, 2, RtBarkRough, 0));
     EditorData->AmbientOcclusion.Connect(0, MakeRtSwitch(BarkPbr, 3, RtBarkAO, 0));
     EditorData->Specular.Connect(0, MakeRtSwitch(BarkPbr, 4, RtBarkSpec, 0));
@@ -1400,11 +1089,6 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         CustomLimbId,
         0,
         CustomLeafPivot,
-        nullptr,
-        nullptr,
-        nullptr,
-        nullptr,
-        nullptr,
         nullptr,
         UV0,
         InstRand,
@@ -1855,7 +1539,7 @@ void FTelperionDefaultMaterials::PopulateDefaultCutWoodMaterial(UMaterial* Mat, 
     NormalLS->Input.Connect(0, AddRtSwitch(1));
 
     UMaterialExpressionCustom* Wind = BuildLimbPoseWPO(
-        Mat, IdentityPoseTex, AddMask(UV1, true), 0, nullptr, nullptr, nullptr, UV2);
+        Mat, IdentityPoseTex, AddMask(UV1, true), 0, nullptr, UV2);
     auto* CamRelPos = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     CamRelPos->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
     // Older wood where two limbs share a cut is drawn over the younger, a hair nearer on the same line of sight.

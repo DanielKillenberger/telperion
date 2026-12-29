@@ -1,0 +1,348 @@
+//! A cut tree grown again is the tree the player saw.
+use super::*;
+use crate::presets::{self, Family};
+use crate::surface::{Curve, Saw};
+use std::collections::HashMap;
+
+/// All that lies above `y`.
+fn above(y: f64) -> Solid {
+    Solid::from_world([0.0; 3], 0.0, &[([0.0, y, 0.0], [0.0, -1.0, 0.0])])
+}
+
+/// How many of `a` have none of `b` within `near` metres.
+fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
+    let cell = |p: Vec3| [p.x, p.y, p.z].map(|v| (v / near).floor() as i64);
+    let mut grid = HashMap::<[i64; 3], Vec<Vec3>>::new();
+    for &p in b {
+        grid.entry(cell(p)).or_default().push(p);
+    }
+    let found = |p: Vec3| {
+        let [x, y, z] = cell(p);
+        let by = |k: i64| [k / 9 - 1, k / 3 % 3 - 1, k % 3 - 1];
+        (0..27).map(by).any(|[i, j, k]| {
+            let there = grid.get(&[x + i, y + j, z + k]);
+            there.is_some_and(|there| there.iter().any(|q| q.distance(p) < near))
+        })
+    };
+    a.iter().filter(|&&p| !found(p)).count()
+}
+
+/// What stands of the leaves of `tree`, of `age`, once `cuts` have gone through
+/// it one after the other, and the limbs the last ends: as it was parted, and
+/// as it is built again.
+fn cut(mut tree: StandingTree, age: f64, cuts: &[f64]) -> [(Vec<Vec3>, Curve); 2] {
+    let tool = CutTool::CHAINSAW;
+    let mut limbs = None;
+    for &height in cuts {
+        let severed = tree.cut(&above(height), &tool).unwrap();
+        limbs = severed.map(|severed| severed.limbs);
+    }
+    for &height in cuts {
+        tree.session.cut_with(&above(height), &tool).unwrap();
+    }
+    let detail = pipeline::Detail::FULL;
+    let again = tree.session.mesh_with_detail(age, detail, None);
+    let again = again.unwrap().0;
+    let parted = &tree.mesh.foliage.instances;
+    let stand = (0..parted.len()).filter(|&k| tree.leaves[k].is_some());
+    let leaves = &again.foliage.instances;
+    let leaves = (0..leaves.len()).map(|k| leaves.position(k)).collect();
+    [
+        (stand.map(|k| parted.position(k)).collect(), limbs.unwrap()),
+        (leaves, again.curve),
+    ]
+}
+
+/// Each leaf of `again` stands where one of `parted` does, and the other way
+/// round, but for two in a thousand. One at the very end of a sawn twig may go
+/// either way.
+fn same(parted: &[Vec3], again: &[Vec3]) {
+    let (new, lost) = (alone(again, parted, 1e-3), alone(parted, again, 1e-3));
+    let (was, is) = (parted.len(), again.len());
+    println!("  {was} leaves, {is} again, {new} new, {lost} lost");
+    let few = 1 + was / 500;
+    assert!(was.abs_diff(is) <= 1 && new <= few && lost <= few);
+}
+
+/// The cut faces.
+fn sawn(curve: &Curve) -> Vec<&Saw> {
+    curve.saws.iter().filter(|saw| saw.years > 0).collect()
+}
+
+/// The area of each cut face, in cm².
+fn faces(curve: &Curve) -> Vec<f64> {
+    let slant = |saw: &Saw| saw.plane.normal.dot(saw.axis);
+    let area = |saw: &Saw| std::f64::consts::PI * (100.0 * saw.radius).powi(2) / slant(saw);
+    sawn(curve).into_iter().map(area).collect()
+}
+
+/// Whether it ends a stub of under two millimetres, which lies within the wood
+/// it stands in.
+fn stub(curve: &Curve, saw: &Saw) -> bool {
+    let run = curve.run_points(&curve.runs[saw.run as usize]);
+    run[0].centre.distance(saw.centre) < 2e-3
+}
+
+/// The faces of `parted` that `again` lacks: each of its own is one of them. A
+/// long twig the saw met at a slant may be met some millimetres along. A face
+/// whose middle lies within a thicker limb's may be that limb's, and a stub's
+/// lies within its bearer.
+fn missing<'a>(parted: &'a Curve, again: &Curve) -> Vec<&'a Saw> {
+    let (is, mut left) = (sawn(again), sawn(again));
+    let apart = |a: &Saw, b: &Saw| a.centre.distance(b.centre);
+    let mut gone = Vec::new();
+    for face in sawn(parted) {
+        let alike =
+            |at: &Saw| apart(at, face) < 8e-3 && (at.radius / face.radius - 1.0).abs() < 0.15;
+        let near = (0..left.len()).filter(|&k| alike(left[k]));
+        let near = near.min_by(|&a, &b| apart(left[a], face).total_cmp(&apart(left[b], face)));
+        let inside = |at: &&Saw| at.radius > face.radius && apart(at, face) < at.radius;
+        match near {
+            Some(k) => drop(left.swap_remove(k)),
+            None if stub(parted, face) || is.iter().any(inside) => {}
+            None => gone.push(face),
+        }
+    }
+    gone
+}
+
+fn birch(age: f64) -> Family {
+    let mut family = presets::by_identity("silver-birch").unwrap();
+    family.age = age;
+    family.skeleton.seed = 7;
+    family
+}
+
+/// The birch the spec was measured on, with its own wood and with stiff wood.
+#[test]
+fn a_cut_tree_grown_again_has_the_leaves_and_the_faces_it_had() {
+    for (height, stiff) in [
+        (3.46, true),
+        (1.3, true),
+        (3.46, false),
+        (3.4371843, false),
+        (1.3, false),
+    ] {
+        let mut family = birch(20.0);
+        if stiff {
+            family.traits.wood.moe_gpa = 40.0;
+            family.traits.wood.rho_green = 100.0;
+        }
+        println!("{height} m, stiff {stiff}");
+        let tree = StandingTree::grow(family).unwrap();
+        let [(parted, ends), (again, curve)] = cut(tree, 20.0, &[height]);
+        same(&parted, &again);
+        let (cut, shown) = (faces(&ends), faces(&curve));
+        let [all, now] = [&cut, &shown].map(|f| f.iter().sum::<f64>());
+        let (faces, left) = (cut.len(), shown.len());
+        println!("  {faces} faces of {all:.1} cm2, {left} of {now:.1}");
+        assert!((now / all - 1.0).abs() < 0.05, "{now} cm2 for {all}");
+        assert!(left <= faces, "{left} for {faces}");
+        assert!(missing(&ends, &curve).is_empty());
+    }
+}
+
+#[test]
+fn a_tree_cut_twice_grown_again_has_the_leaves_it_had() {
+    for (id, cuts) in [
+        ("norway-spruce", [8.0, 5.0]),
+        ("oregon-white-oak", [5.0, 3.5]),
+        ("scots-pine", [6.0, 4.0]),
+    ] {
+        let mut family = presets::by_identity(id).unwrap();
+        family.age = 25.0;
+        println!("{id}");
+        let tree = StandingTree::grow(family).unwrap();
+        let [(parted, _), (again, _)] = cut(tree, 25.0, &cuts);
+        assert!(parted.len() > 100);
+        same(&parted, &again);
+    }
+}
+
+/// A limb an earlier year cut bears on what stands of it what it bore.
+#[test]
+fn a_tree_cut_again_in_a_later_year_has_the_leaves_it_had() {
+    let mut session = GrowthSession::begin(birch(22.0)).unwrap();
+    session.grow_to(20.0).unwrap();
+    session.cut_with(&above(3.46), &CutTool::CHAINSAW).unwrap();
+    session.grow_to(22.0).unwrap();
+    let tree = StandingTree::of(session, 22.0).unwrap();
+    let [(parted, _), (again, _)] = cut(tree, 22.0, &[3.3]);
+    same(&parted, &again);
+}
+
+/// At its birthday a cherry is not in full leaf, and its wood stands higher by
+/// the leaf that is not there. A cut takes some of that leaf, and what stays
+/// keeps still. The cut is made on the tree as it hangs in summer, so a few
+/// leaves near the saw go the other way.
+#[test]
+fn a_cherry_not_in_full_leaf_keeps_still_when_it_is_cut() {
+    let mut family = presets::by_identity("yoshino-cherry").unwrap();
+    family.age = 20.0;
+    for (seed, height) in [(3, 2.63), (11, 2.34)] {
+        family.skeleton.seed = seed;
+        let tree = StandingTree::grow(family.clone()).unwrap();
+        let [(parted, _), (again, _)] = cut(tree, 20.0, &[height]);
+        let (new, lost) = (alone(&again, &parted, 1e-3), alone(&parted, &again, 1e-3));
+        println!("{} leaves, {new} new, {lost} lost", parted.len());
+        assert!(parted.len() > 100 && 50 * new < parted.len() && 20 * lost < parted.len());
+    }
+}
+
+/// A branch that is given the lead bears its needles as a side branch until the
+/// next year. As a leader it would lay some 20 of them elsewhere at once.
+#[test]
+fn a_new_leader_keeps_its_needles_for_the_year() {
+    let mut family = presets::by_identity("norway-spruce").unwrap();
+    (family.age, family.skeleton.seed) = (25.0, 3);
+    for height in [2.34, 3.12, 4.68] {
+        let tree = StandingTree::grow(family.clone()).unwrap();
+        let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
+        let (new, lost) = (alone(&again, &parted, 1e-3), alone(&parted, &again, 1e-3));
+        assert!(parted.len() > 5000);
+        assert_eq!((new, lost), (0, 0), "cut at {height} m");
+    }
+}
+
+/// Which limbs are too thick and shaded to bear a leaf is not told anew by a
+/// cut that takes the last leafy one: this oak would put out 42 leaves.
+#[test]
+fn a_tree_cut_to_its_last_leaf_bears_none() {
+    let mut family = presets::by_identity("oregon-white-oak").unwrap();
+    (family.age, family.skeleton.seed) = (20.0, 11);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(20.0).unwrap();
+    let last = Vec3::new(0.2423, 1.5904, -0.0546);
+    let sides = [Vec3::X, Vec3::Y, Vec3::Z, -Vec3::X, -Vec3::Y, -Vec3::Z].map(|n| {
+        let at = last + n * 0.15;
+        ([at.x, at.y, at.z], [n.x, n.y, n.z])
+    });
+    let around = Solid::from_world([0.0; 3], 0.0, &sides);
+    let leaves = [above(1.6012), around].map(|region| {
+        session.cut_with(&region, &CutTool::CHAINSAW).unwrap();
+        let mesh = session.mesh_with_detail(20.0, pipeline::Detail::FULL, None);
+        mesh.unwrap().0.foliage.instances.len()
+    });
+    assert!(leaves[0] > 0);
+    assert_eq!(leaves[1], 0, "{} before", leaves[0]);
+}
+
+/// How many times as wide each face of `again` is as the likest of `parted`
+/// at its place, where there is one, stubs left out.
+fn widths(parted: &Curve, again: &Curve) -> Vec<f64> {
+    let shown = sawn(parted);
+    let of = |saw: &Saw| {
+        let beside = shown
+            .iter()
+            .filter(|at| at.centre.distance(saw.centre) < 1e-3);
+        let wide = beside.map(|was| saw.radius / was.radius);
+        wide.min_by(|a, b| (a - 1.0).abs().total_cmp(&(b - 1.0).abs()))
+    };
+    let clear = sawn(again).into_iter().filter(|saw| !stub(again, saw));
+    clear.filter_map(of).collect()
+}
+
+/// A twig sawn in its first internode is drawn from inside its limb. Between two
+/// rings the shown face follows the curve of the whole twig, and a tree built
+/// again the straight way, a few tenths of a millimetre off.
+#[test]
+fn a_sawn_twig_grown_again_is_as_thick_as_it_was() {
+    for (id, age, height) in [
+        ("weeping-willow", 15.0, 2.594),
+        ("silver-birch", 20.0, 4.376),
+        ("scots-pine", 25.0, 3.574),
+    ] {
+        let mut family = presets::by_identity(id).unwrap();
+        (family.age, family.skeleton.seed) = (age, 11);
+        let tree = StandingTree::grow(family).unwrap();
+        let [(_, ends), (_, curve)] = cut(tree, age, &[height]);
+        let (cut, wide) = (faces(&ends).len(), widths(&ends, &curve));
+        let off = wide.iter().map(|w| (w - 1.0).abs()).fold(0.0, f64::max);
+        println!("{id}: {} of {cut} faces, {off:.4} off at most", wide.len());
+        assert!(cut > 20 && wide.len() + 3 >= cut, "{id}");
+        assert!(off < 0.07, "{id}: {off}");
+    }
+}
+
+/// A twig that stands under the saw keeps its stub and its face, though every
+/// leaf of its limb went.
+#[test]
+fn every_twig_the_saw_met_shows_its_face() {
+    for (id, age) in [
+        ("silver-birch", 20.0),
+        ("norway-spruce", 25.0),
+        ("scots-pine", 25.0),
+        ("weeping-willow", 15.0),
+        ("european-beech", 25.0),
+        ("oregon-white-oak", 30.0),
+    ] {
+        for (seed, part) in [(7, 0.5), (11, 0.35), (11, 0.7)] {
+            let mut family = presets::by_identity(id).unwrap();
+            (family.age, family.skeleton.seed) = (age, seed);
+            let tree = StandingTree::grow(family).unwrap();
+            let points = tree.mesh.curve.points.iter();
+            let height = part * points.map(|p| p.centre.y).fold(0.0, f64::max);
+            let [(_, ends), (_, curve)] = cut(tree, age, &[height]);
+            let (cut, gone) = (faces(&ends).len(), missing(&ends, &curve));
+            let gone: Vec<_> = gone.iter().map(|saw| (saw.centre, saw.radius)).collect();
+            println!(
+                "{id} {seed} at {height:.3}: {cut} faces, {} gone",
+                gone.len()
+            );
+            assert!(cut > 0 && gone.is_empty(), "{id} {seed}: {gone:?}");
+        }
+    }
+}
+
+/// Leaves that stand on the limb's own wood, as a hawthorn's do. A cut sets the
+/// limb's joints anew there.
+#[test]
+fn leaves_on_a_limb_s_own_wood_stay_where_the_saw_left_them() {
+    let mut family = birch(20.0);
+    family.canopy.cauline_stem_share = 0.9;
+    for height in [3.0, 3.46, 3.6] {
+        let tree = StandingTree::grow(family.clone()).unwrap();
+        let [(parted, _), (again, _)] = cut(tree, 20.0, &[height]);
+        assert!(parted.len() > 1000);
+        let (is, lost) = (again.len(), alone(&parted, &again, 1e-3));
+        println!("{} leaves, {is} again, {lost} lost", parted.len());
+        assert!(is <= parted.len() && lost <= 10);
+    }
+}
+
+/// A tree drawn at twice its size is cut and built again like any other.
+#[test]
+fn a_tree_drawn_larger_is_cut_as_wide() {
+    let mut family = birch(20.0);
+    family.supernatural.enabled = true;
+    family.supernatural.scale = 2.0;
+    let tree = StandingTree::grow(family).unwrap();
+    let [(parted, ends), (again, curve)] = cut(tree, 20.0, &[6.92]);
+    same(&parted, &again);
+    let wide = widths(&ends, &curve);
+    let off = wide.iter().map(|w| (w - 1.0).abs()).fold(0.0, f64::max);
+    assert!(wide.len() > 20 && off < 0.07, "{off} of {}", wide.len());
+}
+
+/// Half the leaves of a cut tree say by how much to enlarge them: by what
+/// stands, and nothing that fell.
+#[test]
+fn half_the_leaves_of_a_cut_tree_stand_for_all_of_them() {
+    let mut session = GrowthSession::begin(birch(20.0)).unwrap();
+    session.grow_to(20.0).unwrap();
+    session.cut_with(&above(1.3), &CutTool::CHAINSAW).unwrap();
+    let drawn = |foliage_prefix| {
+        let detail = pipeline::Detail {
+            foliage_prefix,
+            ..pipeline::Detail::FULL
+        };
+        let mesh = session.mesh_with_detail(20.0, detail, None).unwrap().0;
+        let leaves = mesh.foliage.instances;
+        (leaves.len(), f64::from(leaves.source_prefix))
+    };
+    let (all, _) = drawn(1.0);
+    let (half, share) = drawn(0.5);
+    println!("{half} leaves, {share} of {all}");
+    assert!(half < all);
+    assert!((half as f64 / share - all as f64).abs() < 1.5);
+}

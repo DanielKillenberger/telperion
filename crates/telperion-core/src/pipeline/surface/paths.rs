@@ -116,7 +116,8 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     for node in &nodes[1..] {
         bears[node.parent.unwrap() as usize] = true;
     }
-    for i in tree.bearing_edges() {
+    let unlaid = tree.bearing.iter().map(|&i| i as usize);
+    for i in tree.bearing_edges().chain(unlaid) {
         bears[i] = true;
     }
     let mut onward = filled(n, usize::MAX)?;
@@ -304,6 +305,7 @@ fn adjacent_structural_spray_seats_have_independent_tangents() {
         season_leaf_scale: 1.,
         total_leaf: 1.,
         bearers: vec![CarriedBearer {
+            whole: None,
             seg_key: 1,
             node_idx: 1,
             pa: 0.,

@@ -6,7 +6,9 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshStandardMaterial, type MeshStandardMaterialParameters } from "three";
 import type { Family, TreeOutput, TreeStep } from "telperion";
 import { placementColour, vary, woodColours } from "./colour";
+import { type Blade } from "./leaf";
 import { applied, KIND, lightTree, rgb, shadeOf } from "./light";
+import { still } from "./surface";
 import { outline, rows, type ThreeTreeOptions } from "./three";
 
 /** One whole tree in groups of `error` metres: draw it where `error` times
@@ -27,17 +29,20 @@ export interface ThreeTreeSteps {
 
 /** The steps `output` holds, coloured and lit by the `family` it was built
  * from, as `buildThreeTree` colours and lights the whole of it. */
-export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crownLight = true }: Pick<ThreeTreeOptions, "tsl" | "crownLight"> = {}): ThreeTreeSteps {
+export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crownLight = true, maps = 512 }: Pick<ThreeTreeOptions, "tsl" | "crownLight" | "maps"> = {}): ThreeTreeSteps {
   if (!output.steps) throw Error("Tree output has no steps: build it with { steps: true }");
-  const { levels, mask } = output.steps, m = applied(family), variation = rows(m);
+  const { levels, mask, leaf: seen } = output.steps, m = applied(family), variation = rows(m);
   const leaf = rgb(m, "leafFront"), petal = rgb(m, "bloomFront");
   const map = mask && outline(mask);
-  const material = (parameters: MeshStandardMaterialParameters) => {
+  // The leaf's own mirror, sheen, thickness and colour, which the whole tree
+  // takes from its maps: a step's leaf is too small for more than their mean.
+  const blade: Blade | undefined = seen && crownLight && maps !== false ? { ...still(seen.mean), margin: output.maps.margin } : undefined;
+  const material = (parameters: MeshStandardMaterialParameters, leaf?: Blade) => {
     const made = new MeshStandardMaterial({ vertexColors: true, ...parameters });
-    if (crownLight) lightTree(made, family, tsl);
+    if (crownLight) lightTree(made, family, tsl, { leaf });
     return made;
   };
-  const foliage = material({ side: DoubleSide, roughness: 1 - m.cuticleGloss, ...(map && { map, alphaTest: 0.5 }) });
+  const foliage = material({ side: DoubleSide, roughness: 1 - m.cuticleGloss, ...(map && { map, alphaTest: 0.5 }) }, blade);
   // Its thinnest twigs are flat strips.
   const wood = material({ side: DoubleSide, roughness: m.barkRoughness });
   const steps = levels.map(({ error, foliage: f, wood: w }) => {
@@ -45,14 +50,15 @@ export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crown
     const leaves = plain(f, unorm(count, 3, v => placementColour(f.placements[v], isLeaf(v) ? leaf : petal, variation)));
     leaves.setAttribute("aWithin", leaves.getAttribute("normal"));
     leaves.setAttribute("aShade", new BufferAttribute(shades(f), 4, true));
-    if (f.flowers < count) leaves.setAttribute("aAlong", new BufferAttribute(Float32Array.from({ length: count }, (_, v) => isLeaf(v) ? 0 : f.coords[2 * v]), 1));
+    const along = places(f, seen?.sides);
+    if (along) leaves.setAttribute("aAlong", along);
     // A flower has no outline to be cut to: it reads the leaf's opaque middle.
     if (map) leaves.setAttribute("uv", unorm(count, 2, v => isLeaf(v) ? [f.coords[2 * v], 0.5 + 0.5 * f.coords[2 * v + 1]] : [0.5, 0.5]));
     const trunk = plain(w, new BufferAttribute(woodColours(w.barkAges, rgb(m, "bark"), rgb(m, "mature"), rgb(m, "shoot")), 3, true));
     trunk.setAttribute("aShade", shadeOf(w.skyVisibility.length, KIND.wood, w.skyVisibility, BufferAttribute));
     return { error, foliage: leaves, wood: trunk };
   });
-  const owned = [foliage, wood, ...(map ? [map] : []), ...steps.flatMap(s => [s.foliage, s.wood])];
+  const owned = [foliage, wood, ...(map ? [map] : []), ...(blade ? blade.maps.map(m => m.value) : []), ...steps.flatMap(s => [s.foliage, s.wood])];
   return { steps, foliage, wood, dispose: () => owned.forEach(o => o.dispose()) };
 }
 
@@ -69,6 +75,24 @@ function shades({ placements, flowers, skyVisibility }: TreeStep["foliage"]): Ui
   });
   return out;
 }
+
+/** `aAlong` of a step: how far along its petal a flower's vertex stands, and
+ * of a leaf which side of itself it shows (`./leaf`), as many of each as show
+ * it (`FarLeaf.sides`), spread evenly over the leaves. None where it says
+ * nothing, or tells fewer than one leaf in a hundred from the rest.
+ * A flower's place goes past 1 where a fruit begins; without one a byte does. */
+function places({ placements, flowers, coords }: TreeStep["foliage"], [upper, under] = [0, 0]): BufferAttribute | undefined {
+  if (flowers === placements.length && upper + under < 0.01) return;
+  const bytes = flowers === placements.length, size = bytes ? 4 : 3, out = new (bytes ? Uint8Array : Float32Array)(size * placements.length);
+  placements.forEach((of, v) => {
+    if (v >= flowers) { out[size * v] = coords[2 * v]; return; }
+    const drawn = (of * GOLDEN) % 1;
+    out[size * v + 2] = (bytes ? 255 : 1) * (drawn < upper ? 0.25 : drawn < upper + under ? 0.5 : 0);
+  });
+  return new BufferAttribute(out, size, bytes);
+}
+/** The share whose multiples lie evenly between nought and one. */
+const GOLDEN = (Math.sqrt(5) - 1) / 2;
 
 /** `count` vertices of `size` shares each, two bytes a share. */
 function unorm(count: number, size: number, of: (vertex: number) => readonly number[]): BufferAttribute {

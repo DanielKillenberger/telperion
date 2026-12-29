@@ -334,6 +334,7 @@ pub struct TelperionMesh {
     pub(crate) leaf_bake_inputs: LeafBakeInputs,
     pub(crate) shedding: [[f32; 4]; 4],
     pub(crate) inner_bark: [f32; 4],
+    pub(crate) bark_rows: [[f32; 4]; 20],
     pub(crate) leaf_back_pubescence: f32,
     pub(crate) leaf_phase: [f32; 4],
     pub(crate) blade_variation: [f32; 2],
@@ -680,6 +681,7 @@ impl TelperionMesh {
                 mat.inner_bark_blue as f32,
                 mat.inner_bark_exposure as f32,
             ],
+            bark_rows: telperion_materials::inputs::bark_rows(mat),
             leaf_back_pubescence: mat.leaf_back_pubescence as f32,
             leaf_phase,
             blade_variation: [

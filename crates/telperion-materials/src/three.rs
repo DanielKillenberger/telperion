@@ -2,9 +2,9 @@
 //! the bark (`shaders/three_bark.wgsl`) and a cut's faces (`shaders/three_cut.wgsl`) with what each reads of the shared
 //! shaders, written by naga as GLSL for `WebGLRenderer` and as WGSL for
 //! `WebGPURenderer`, into checked-in TypeScript files.
+use crate::bark_entry::{self, flatten};
 use crate::wgsl::{
-    BARK, BARK_PAPERY, CROWN_LIGHT, CUT_LOOK, CUT_TOOL, LAYERS, LENTICEL, MATERIAL_MATH, ORGAN,
-    PLATES, RACHIS, SKIN, SMOOTH, STALK, TIMBER,
+    CROWN_LIGHT, CUT_LOOK, CUT_TOOL, LAYERS, MATERIAL_MATH, ORGAN, RACHIS, STALK, TIMBER,
 };
 use naga::{
     back::{glsl, wgsl},
@@ -17,7 +17,6 @@ use text::{functions, marks, numbered, steady, Names};
 mod text;
 
 const ENTRIES: &str = include_str!("shaders/three.wgsl");
-const BARK_ENTRY: &str = include_str!("shaders/three_bark.wgsl");
 const CUT_ENTRY: &str = include_str!("shaders/three_cut.wgsl");
 const STALK_ENTRY: &str = include_str!("shaders/three_stalk.wgsl");
 /// A stage that asks every question, so that nothing else is kept.
@@ -97,9 +96,7 @@ fn constant(name: &str, text: &str) -> String {
 
 fn bark_source(marks: bool) -> String {
     let layers = if marks { LAYERS } else { "" };
-    let source = format!(
-        "{MATERIAL_MATH}\n{CROWN_LIGHT}\n{BARK_ENTRY}\n{LENTICEL}\n{BARK}\n{layers}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{BARK_PAPERY}\n{BARK_STAGE}"
-    );
+    let source = format!("{}\n{BARK_STAGE}", bark_entry::source(layers));
     // GLSL ES 3.00 cannot ask a texture for its levels; the maps are square
     // and their mips go down to one texel.
     let source = put(
@@ -115,6 +112,7 @@ fn bark_source(marks: bool) -> String {
     let dropped = |line: &str| {
         let line = line.trim_end();
         line.ends_with("// BURL")
+            || line.ends_with("// BEARER")
             || !marks && (line.ends_with("// PEEL") || line.ends_with("// LAYER"))
     };
     let kept = source.split_inclusive('\n').filter(|line| !dropped(line));
@@ -190,36 +188,6 @@ fn written(
         .replace("<f32>", "f")
         .replace("texture_2df", "texture_2d<f32>");
     Ok([steady(&glsl, names), steady(&wgsl, names)])
-}
-
-/// Makes a plain texture of each texture array: a three.js material holds one
-/// family's maps, and three.js gives an array no mips of the caller's own.
-fn flatten(module: &mut naga::Module) {
-    use naga::{Expression, TypeInner};
-    let images: Vec<_> = module
-        .types
-        .iter()
-        .map(|(handle, ty)| (handle, ty.clone()))
-        .collect();
-    for (handle, mut ty) in images {
-        if let TypeInner::Image {
-            arrayed: arrayed @ true,
-            ..
-        } = &mut ty.inner
-        {
-            *arrayed = false;
-            module.types.replace(handle, ty);
-        }
-    }
-    for (_, function) in module.functions.iter_mut() {
-        for (_, expression) in function.expressions.iter_mut() {
-            if let Expression::ImageSample { array_index, .. }
-            | Expression::ImageLoad { array_index, .. } = expression
-            {
-                *array_index = None;
-            }
-        }
-    }
 }
 
 /// Gives everything but the questions themselves a short name, since the

@@ -100,6 +100,13 @@ pub fn flat(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> V
     kinds.map(|k| k.map_or(0, |k| k as u8 + 1)).collect()
 }
 
+/// How much of what the finest level's parts show is their upper side alone,
+/// and how much their underside alone, for a consumer that draws one blade for
+/// many of them.
+pub fn sides(points: &[Vec3], uv: &[f32], triangles: &[u32]) -> [f64; 2] {
+    one_sided(&pieces(points, uv, triangles, &[]).0)
+}
+
 /// XYZ is the base-to-tip axis in metres. W is signed distance from
 /// that axis across an open sheet or a packed radial pair for a shaft.
 /// Tubular sheaths and connectors have no
