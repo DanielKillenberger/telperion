@@ -38,6 +38,9 @@ Measured on 27 Dec 2026, RTX 3080, headless Chrome, maple of 40 years, its 0.8 m
 ## Decision Context
 
 - 27 Dec 2026, host: older than the branch that found it, so it is a piece of work of its own.
+- 29 Dec 2026, host: the package brings its own smaller copies of every cut leaf's outline. The maple's limits for WebGPU go only where the plain bar then holds, and none is widened.
+- 29 Dec 2026, measured: the likely cause above was wrong. The card's copies agree with ours to one level in 255 at every size. The maple's outline fills 50.2 % of its square, and the cut is at one half: the smallest copy, a single texel, falls to one side of it or the other by its rounding.
+- 29 Dec 2026, host: a step whose leaves need no `aAlong` goes without it, in this change too. Fewer than one leaf in a hundred is none.
 
 ## Open Questions
 

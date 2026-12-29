@@ -25,6 +25,7 @@ You change no code, and no tree grows differently. This is for `buildThreeSteps`
 
 - **A conifer far away no longer goes dark against the sun, or pale with the sun behind you.** Its steps let less than half of the sun through that the tree does, and shone on the side toward you. They now take the shine, the tint and the round needles of the leaf up close, and let through as much sun as the tree. What is still off is [listed](packages/three/README.md#limits-of-distant-trees).
 - **Making the steps takes 0.05 to 0.3 s longer** a tree: 1.7 s for a spruce of 30 years where it took 1.4 s. Drawing them costs the same triangles. In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, a conifer's steps are some 9 % larger in memory, and `telperion/three` is 0.5 kB larger.
+- **A Japanese maple in the distance is as full under `WebGPURenderer` as under WebGL.** Its leaves vanished there wherever they were seen edge-on, so a far maple of 40 years covered 5 to 14 % too little and was 11 to 29 % too dark against the sun. `telperion/three` now makes the smaller pictures of a leaf's outline itself: 0.4 ms and 0.35 MB for each kind of tree with lobed or toothed leaves.
 
 ### Bark breaks into plates and flakes, never into level bands
 
