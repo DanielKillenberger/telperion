@@ -18,7 +18,7 @@ Of the 163 trees made so far, both redwoods and one olive have a brown or pink u
 
 ## Acceptance Criteria
 
-- **R1** A side of a leaf that is green before the step, where green is wanted, is green after it, over repeated steps: if the factor would take it out of green, it gets the wanted colour's hue at its new brightness. The dead leaf's colour stays the start's. `no_side_of_a_green_leaf_is_drawn_past_green` is red without either.
+- **R1** A side of a leaf that is green before the step, where green is wanted, is green after it, over repeated steps: if the factor would take it out of green, it goes to the wanted colour's hue at its new brightness instead, as far as it stays green. The dead leaf's colour stays the start's. `no_side_of_a_green_leaf_is_drawn_past_green` is red without either.
 - **R2** Red and golden leaves turn green, and stay red where red is wanted, as before (`red_leaves_turn_green_where_green_is_wanted`).
 
 ## Boundaries

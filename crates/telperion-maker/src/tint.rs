@@ -123,20 +123,25 @@ fn sides(family: &mut Family) -> [[&mut f64; 3]; 2] {
     ]
 }
 
-/// `made` with the hue of `wanted` on each side of its leaves that was green in
-/// `family` and no longer is. A picture shows only what is green, so such a
-/// side would be out of its sight and drawn on without end.
+/// `made` with each side of its leaves that was green in `family` and no longer
+/// is drawn to the hue of `wanted` instead, as far as it stays green. A picture
+/// shows only what is green, so such a side would be out of its sight and drawn
+/// on without end.
 fn kept_green(family: &Family, mut made: Family, wanted: Colour) -> Family {
-    let green = |colour| counts(Part::Leaves, bytes(colour));
+    let green = |colour: &Colour| counts(Part::Leaves, bytes(*colour));
     let mut before = family.clone();
     for (was, is) in sides(&mut before).into_iter().zip(sides(&mut made)) {
-        let now = is.each_ref().map(|v| **v);
-        if green(wanted) && green(was.map(|v| *v)) && !green(now) {
-            let bright = light(now) / light(wanted);
-            is.into_iter()
-                .zip(wanted)
-                .for_each(|(v, w)| *v = (w * bright).min(1.0));
+        let (was, now) = (was.map(|v| *v), is.each_ref().map(|v| **v));
+        if !green(&wanted) || !green(&was) || green(&now) {
+            continue;
         }
+        let bright = light(now) / light(wanted);
+        let drawn = |far: i32| {
+            let far = f64::from(far) / 4.0;
+            [0, 1, 2].map(|c| was[c] + far * ((wanted[c] * bright).min(1.0) - was[c]))
+        };
+        let kept = (0..=4).rev().map(drawn).find(green).unwrap_or(was);
+        is.into_iter().zip(kept).for_each(|(v, k)| *v = k);
     }
     made
 }
@@ -305,20 +310,25 @@ mod tests {
         let m = &mut dark.material;
         [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue] = [0.009, 0.046, 0.012];
         [m.leaf_back_red, m.leaf_back_green, m.leaf_back_blue] = [0.039, 0.081, 0.041];
-        let wanted = Wanted {
-            bark: None,
-            leaves: colour("#445d34"),
-        };
         let bark = plain([100, 95, 90]);
-        let mut made = dark.clone();
-        for _ in 0..4 {
-            let spray = plain([20, 50, 25]);
-            made = matched(&made, &wanted, &bark, &spray).unwrap().unwrap();
+        let green = |colour| counts(Part::Leaves, bytes(colour));
+        let mut last = dark.clone();
+        // The second is so grey that its hue alone, made brighter, is no green.
+        for (asked, seen) in [("#445d34", [20, 50, 25]), ("#414937", [25, 60, 30])] {
+            let (wanted, spray) = (colour(asked), plain(seen));
+            let wanted = Wanted {
+                bark: None,
+                leaves: wanted,
+            };
+            last = dark.clone();
+            for _ in 0..4 {
+                last = matched(&last, &wanted, &bark, &spray).unwrap().unwrap();
+                let shown = sides(&mut last).map(|side| side.map(|v| *v));
+                assert!(shown.into_iter().all(green), "{asked}: {shown:?}");
+            }
         }
-        let is = &made.material;
+        let is = &last.material;
         assert!(is.leaf_front_green > dark.material.leaf_front_green);
-        assert!(is.leaf_back_green > is.leaf_back_red.max(is.leaf_back_blue));
-        assert!(is.leaf_front_green > is.leaf_front_red.max(is.leaf_front_blue));
         // What a leaf turns as it dies is in no photograph of a green one.
         assert_eq!(is.leaf_dead_red, dark.material.leaf_dead_red);
     }
