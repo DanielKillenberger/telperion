@@ -267,6 +267,20 @@ fn foliage_selector_culls_leaves_outside_six_frustum_planes() {
     assert_eq!(reported_inst, side_total);
     assert_eq!(side_still.stats.instances, side_total);
     assert!(reported_tris > 0);
+
+    // The same eye must reselect the moment the air moves. A stale cache
+    // here drops leaves just outside the frame before they can blow in.
+    forest.scene.bank_side = 1.;
+    let mut row = *forest.scene();
+    row.wind_strength = 0.;
+    forest.set_scene(row);
+    let calm = forest.render(&side_cam, w, h).expect("calm edge");
+    assert!(calm.stats.instances < side_total);
+    row.wind_strength = 0.6;
+    forest.set_scene(row);
+    forest.set_wind_time(0.5);
+    let windy = forest.render(&side_cam, w, h).expect("windy edge");
+    assert_eq!(windy.stats.instances, side_total);
 }
 
 #[test]

@@ -79,6 +79,7 @@ const RECORD_ARGS: u32 = MAX_LEVELS * 5u;
 const WORDS: u32 = WORKGROUP / 32u;
 const FLAG_CULLING: u32 = 1u;
 const FLAG_FORCE_COARSEST: u32 = 2u;
+const FLAG_STILL_AIR: u32 = 4u;
 const CLUSTER_BIT: u32 = 0x80000000u;
 /// Its level is the finest this pass draws: none of its groups split.
 const JOB_FINEST: u32 = 8u;
@@ -295,7 +296,8 @@ fn classify(
             var visible = true;
             if ((cfg.counts_b.w & FLAG_CULLING) != 0u) {
                 let s_height = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
-                let sway_pad = (0.30 * abs(local_seat.y) + 0.50 * length(local_seat.xz)) * s_height + 0.25;
+                let sway = (0.30 * abs(local_seat.y) + 0.50 * length(local_seat.xz)) * s_height;
+                let sway_pad = select(sway + 0.25, 0.25, (cfg.counts_b.w & FLAG_STILL_AIR) != 0u);
                 let reach = eff_scale * max(1.0, max(stretch.x, stretch.z));
                 let cull_radius = (length(cfg.sphere.xyz) + cfg.sphere.w) * reach + sway_pad;
                 for (var pl = 0u; pl < 6u; pl = pl + 1u) {

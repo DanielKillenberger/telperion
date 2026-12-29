@@ -85,3 +85,5 @@
 29 Dec 2026. The omission study lost its last two end rows when its process exited around the one-minute mark. The open-view controls and all 180 moving samples from the separate run survived. Persist each omission at the end of its timed block. The first trial of the London plane also stopped after 3 s in growth with the generic page error. The saved starter predates several required rows. Use the engine's openTree reader before applying the site values, and forward the underlying worker error to the diagnostic console.
 
 29 Dec 2026. Combining the leaf family's own margin with the support-plane rotation exposed a thickness regression in the existing bank test. The first targeted run took 41 s. The lower face now settles before the upper edge is offset, keeping the 0.9 mm shell even at a steep tilt. The unchanged assertion and all nine other selected renderer checks passed on the next build.
+
+29 Dec 2026. The focused edge-culling test lost its process with status 143 after 106 s waiting for a card turn. No adapter or test result was reported. Keep the existing lock and run the built test binary first in the next short turn, recording its exit status.

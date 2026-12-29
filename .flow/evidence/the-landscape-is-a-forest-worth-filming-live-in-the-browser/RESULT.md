@@ -581,3 +581,15 @@ In one turn on the card, compare full and near-only draws on eleven adjacent pos
 | All leaves in one pass, whole scene | 34.37 | 32.03 |
 
 Geometry and setup saturate the two passes even with nearly all pixels removed. Pixel and vertex costs overlap. The scissor also changes early depth rejection and incurs state changes, so subtracting to report a negative pixel time would be misleading.
+
+### Choosing the distant groups
+
+At the opening and end, turn the existing projected leaf and group widths down by tree, preserving the full width of close crowns. The existing factor 2 took 33.58 and 36.34 ms in the control. Factor 4 took 23.66 and 26.00 ms, 8 took 19.30 and 22.39 ms and 16 took 18.34 and 21.09 ms. All are provisional GPU times from a single turn. Reject these settings. At 1:1, even 4 broadens sprigs into strokes against the sky. At 8 they break into angular steps.
+
+In another turn, with the same stand, an opening control of 35.69 ms fell to 31.41 with the element alone at 4, and to 26.66 with only the group at 4. On a second residency setting the opening controls were 37.71 and 36.35. Removing the wind allowance beyond 25 cm at rest cost 32.51, with the original shape of the spruce against the sky. At the end the controls were 35.35 and 35.31 and the tighter cull took 31.51. The 610 px threshold on its own retained 1675 MB, no saving.
+
+The next paired whole-path test used the same 153 mature packets and 34 ferns. In the trial, reduce the wind allowance on leaves to 25 cm and on branches to 10 cm, reduce the projected group and shape widths independently by the existing per-tree screen share, and step the near shadow focus by 256 texels with caster counts by texel width. No extra samples. Provisional 1440p page median / p95 moved from 33.3 / 49.9 to 16.7 / 33.4 ms. Frames over 20 ms were 97.2% and 47.1%. GPU median was 32.87 and 23.67 ms, leaf depth 7.21 and 3.55 ms, vegetation 13.24 and 8.74 ms. Shadow cost 3.66 and 4.01 ms. The moving view still changes the occluders, so stabilising the projection alone buys nothing. The spruce against the sky lost fine divisions at this setting. The unaltered culling control and tighter still-air cull differed on average by 0.016 and 0.011 of a byte per channel at the opening and end, respectively. The maximum individual differences were 126 and 76, so this is not a claim of identical output.
+
+The trial retained 1652 MB against 1731 MB for the control. Wood held 682 MB, leaves 330 MB, material textures 268 MB, post and ambient occlusion 229 MB, detail pool 66 MB, terrain and mirror 44 MB, undergrowth 29 MB, tables 2 MB. The browser reached 1309 MB PSS and fell to 962 MB. That replay starts after growth.
+
+Keep the tighter leaf cull for a still woodland. The same frustum and element sphere still include 25 cm beyond the extremities. Wind, a grid pulse or a pushed limb restores the full allowance and changes the selection cache key. The focused six-plane GPU test passed, including switching from still air to wind at the same eye. Both generation guards and the ten selected renderer checks passed.

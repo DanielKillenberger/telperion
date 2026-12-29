@@ -301,6 +301,7 @@ struct FoliagePassKey {
     fading: Vec<usize>,
     force_coarsest: bool,
     culling: bool,
+    still_air: bool,
 }
 
 /// Reusable GPU output buffer, atomic cursor, async feedback, and per-`(bucket, page)`
@@ -669,6 +670,7 @@ impl FoliagePassState {
             fading: fading.to_vec(),
             force_coarsest,
             culling,
+            still_air: gpu_table.still_air,
         };
         let same = self.cache_key.as_ref() == Some(&key);
         if same && !more_records {
@@ -677,7 +679,10 @@ impl FoliagePassState {
         }
         self.cache_key = None;
 
-        let base_cfg = frame_config(camera, viewport, culling, force_coarsest);
+        let mut base_cfg = frame_config(camera, viewport, culling, force_coarsest);
+        if gpu_table.still_air {
+            base_cfg.counts_b[3] |= super::FLAG_STILL_AIR;
+        }
         let mut jobs_map: BTreeMap<(u32, u32), SlotJobs> = BTreeMap::new();
         let mut total_candidates = 0u64;
         let mut max_surviving_out = 0u64;
@@ -768,7 +773,11 @@ impl FoliagePassState {
                 let max_local_xz = (leaf_box.max.x.abs().max(leaf_box.min.x.abs()).powi(2)
                     + leaf_box.max.z.abs().max(leaf_box.min.z.abs()).powi(2))
                 .sqrt() as f32;
-                let max_sway = 0.30 * max_local_y + 0.50 * max_local_xz + 0.25;
+                let max_sway = if gpu_table.still_air {
+                    0.25
+                } else {
+                    0.30 * max_local_y + 0.50 * max_local_xz + 0.25
+                };
                 let sphere_reach = (bucket.sphere[0] * bucket.sphere[0]
                     + bucket.sphere[1] * bucket.sphere[1]
                     + bucket.sphere[2] * bucket.sphere[2])

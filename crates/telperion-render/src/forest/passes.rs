@@ -425,6 +425,12 @@ impl ForestRenderer {
         // 4. Both cascades use the same resident wood and leaf ranks.
         let contact_posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
         let grid_pulsing = self.shadow.grid.pulsing(self.wind_time);
+        // Match the three ways a leaf can move in forest_leaf.wgsl. A tree
+        // pushed by contact can carry a live pose even at zero wind strength.
+        self.gpu_table.still_air = self.scene.bank_side != 0.
+            && world_row.wind_strength == 0.
+            && !grid_pulsing
+            && !contact_posed;
         let fruit: Vec<_> = heroes
             .iter()
             .copied()
