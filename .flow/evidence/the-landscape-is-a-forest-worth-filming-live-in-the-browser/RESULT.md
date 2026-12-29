@@ -563,3 +563,21 @@ Use the browser's page loop for six seconds of movement with wind time held at z
 GPU pass means in ms were 2.02 selection and packing, 1.35 wood curves, 3.67 near shadow, 2.05 mirror, 1.06 solid depth, 0.21 occlusion, 7.75 leaf depth, 13.35 lit geometry, 0.63 shafts and 0.52 post. On the opening alone, dropping draws in turn from a 35.47 / 35.14 ms pair of controls gave 19.93 without foliage beyond 15 m, 33.11 without near foliage, 31.46 without wood, 34.32 without floor pieces, 34.71 without grass, 34.65 without terrain, 35.05 without water shading. These are last-eleven-draw means from the log. The end sweep stopped before the final control and left no raw timestamp file. The differences overlap.
 
 The first shade study leaves the ordinary scene at zero bank direction. With a woodland bed, the water-facing normals see the strip of sky above the water. Low wood samples the wide shadow map for the ground return. Pockets in the crown and bark attenuate indirect light. The existing occlusion trace sees the leaves and the bed depth. No new pass. Ground direction is a local approximation on the planted bank, not a ray trace of openings. The original beech's sky-only column medians became 41, 27, 16, 19, 18 and the end birch 106, 99, 67, 63, 63. Opening crown median became 37. Fern median with full light fell slightly from 66 to 64. The remaining problems are the smooth root and the flat fern, compared with the broken light and overlapping banks in the creek photographs. The moving page gave 33.3 / 50 ms and 99.4% above 20 ms, GPU 34.19 / 35.55 ms (+0.57 median). PSS peaked at 1957 MB and card allocations at 1834 MB. Same input packets, different runtime refinements, including two outstanding at the end picture. The shader adds no new image allocation. A controlled memory comparison needs the same refinement history. Generation limit guard, shader validation, compile-size guard and both bank tests passed.
+
+### Bark and the distant leaf cost
+
+Use the saved London plane through the package's openTree reader at 83005, age 80. The starter's open-grown neighbour setting (0.138384) put low limbs right across the bend. That trial took 37.65 ms GPU median, 1379.8 MB peak PSS and 872 MB after 100 extra draws and 2.7 s at rest. The card still held 1718 MB. The same tree grown in close company (0.81), with a 1.36 m twig reach and a narrower flare, lets the creek through. The outer beech position now has a 76-year Scots pine. The 73-year oak at the right keeps its ridges with lighter crests, weathering, moss and lichen. Opening oak strip p10/50/90 rose from 15/23/34 to 21/31/47. The foot of the plane still needs litter over its edge. The opening admits more sky over the conifers. A single live draw from the page took the pictures at 2560 × 1440 and 1170 × 2532. Both desktop views had no outstanding refinements. The moving page gave 33.3 / 50 ms with 99.4% above 20 ms, GPU 34.30 / 35.27 ms. The unpaired difference of +0.11 ms is within run variation. PSS peaked at 1314 MB and was below 1 GB at rest. The card held 1717 MB with no work pending. That excess is persistent.
+
+In one turn on the card, compare full and near-only draws on eleven adjacent positions at each end. Repeat the controls in reverse at the end. Suppress the main foliage pixels with a one-pixel scissor while keeping their vertices, both with and without the distant leaves. For single-pass timing, suppress leaf depth and pair the colour pipeline with writable less-than depth in place of read-only equality. This also takes leaves out of ambient occlusion, so this is only a diagnostic.
+
+| Provisional GPU ms | Opening | End |
+| --- | ---: | ---: |
+| Full, mean of controls | 37.64 | 36.54 |
+| Without foliage past 15 m | 20.05 | 20.73 |
+| Far share of leaf depth | 8.71 | 7.46 |
+| Far share of lit geometry | 6.83 | 6.13 |
+| Far share of selection and mirror | 1.98 | 1.98 |
+| Far share of depth and lit with scissor | 16.14 | 14.02 |
+| All leaves in one pass, whole scene | 34.37 | 32.03 |
+
+Geometry and setup saturate the two passes even with nearly all pixels removed. Pixel and vertex costs overlap. The scissor also changes early depth rejection and incurs state changes, so subtracting to report a negative pixel time would be misleading.

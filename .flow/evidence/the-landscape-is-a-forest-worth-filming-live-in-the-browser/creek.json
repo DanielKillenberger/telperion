@@ -58,14 +58,15 @@
   ],
   "nearTrees": {
     "83005": {
+      "form": { "neighbourCloseness": 0.81, "twigReachM": 1.36 },
       "family": "apps/studio/maker/starts/london-plane.tree.json",
       "surface": {
-        "flareRadius": 2.75,
-        "flareFalloff": 0.065,
+        "flareRadius": 2.1,
+        "flareFalloff": 0.041,
         "flareDepth": 0.003
       },
       "material": {
-        "barkMoss": 0.78,
+        "barkMoss": 0.52,
         "lichenStrength": 0.35,
         "lichenCoverage": 0.19,
         "barkGrainStrength": 0.16,
