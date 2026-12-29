@@ -187,7 +187,7 @@ bool UTelperionTreeComponent::ReadMeshMaterials(FTelperionTreeDraft& Draft)
         telperion_mesh_leaf_back_pubescence(From, &LeafBackPubescence) != TELPERION_OK ||
         telperion_mesh_stalk_params(From, &StalkParams) != TELPERION_OK ||
         telperion_mesh_exfoliation(From, Shedding) != TELPERION_OK ||
-        telperion_mesh_inner_bark(From, InnerBark) != TELPERION_OK)
+        telperion_mesh_bark_rows(From, BarkRows) != TELPERION_OK)
     {
         UE_LOG(LogTelperion, Error, TEXT("Could not read the tree's materials: %s"), *FTelperionSession::LastError());
         return false;

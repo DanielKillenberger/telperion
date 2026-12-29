@@ -30,7 +30,7 @@ What this does:
 
 ### Re-cook Packaged Path B Default Material Assets
 
-Whenever `TelperionDefaultMaterials.cpp`, `Shaders/Private/TelperionMaterialMath.ush`, `Shaders/Private/TelperionGrowth.ush`, `Shaders/Private/TelperionStalk.ush`, `Shaders/Private/TelperionCutWood.ush` or `Shaders/Private/TelperionClearance.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
+Whenever `TelperionDefaultMaterials.cpp`, `Shaders/Private/TelperionMaterialMath.ush`, `Shaders/Private/TelperionBark.ush`, `Shaders/Private/TelperionGrowth.ush`, `Shaders/Private/TelperionStalk.ush`, `Shaders/Private/TelperionCutWood.ush` or `Shaders/Private/TelperionClearance.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
 
 ```bash
 scripts/ue-visual-qa.sh --recook-defaults
@@ -133,6 +133,10 @@ scripts/ue-visual-qa.sh --skip-cargo --distances --preset=scots-pine --age=40 --
 ```
 
 ## Cuts close up
+
+`--views` takes the bark of a bare tree from cameras you name, to lay beside the
+Studio's still of the same place. `cargo run --example bark_close -p telperion-render`
+prints them. Each view gives a picture and the time of a frame.
 
 `--cuts` cuts the trunk through at knee height with each of the four tools. It writes
 `cut_<tool>_stump.png` and, once the piece has lain down, `cut_<tool>_piece.png`, and the

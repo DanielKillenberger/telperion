@@ -28,10 +28,10 @@ pub use family::{
 };
 pub use materials::{
     telperion_bake_bark_maps, telperion_bake_leaf_maps, telperion_baked_maps_free,
-    telperion_baked_maps_view, telperion_mesh_blade_variation, telperion_mesh_exfoliation,
-    telperion_mesh_inner_bark, telperion_mesh_leaf_back_pubescence, telperion_mesh_leaf_phase,
-    telperion_mesh_leaf_pose_params, telperion_mesh_material_params, TelperionBakedMaps,
-    TelperionBakedMapsView, TelperionUnifiedMaterialParams,
+    telperion_baked_maps_view, telperion_mesh_bark_rows, telperion_mesh_blade_variation,
+    telperion_mesh_exfoliation, telperion_mesh_inner_bark, telperion_mesh_leaf_back_pubescence,
+    telperion_mesh_leaf_phase, telperion_mesh_leaf_pose_params, telperion_mesh_material_params,
+    TelperionBakedMaps, TelperionBakedMapsView, TelperionUnifiedMaterialParams,
 };
 pub use mesh::{
     telperion_mesh_colliders, telperion_mesh_foliage, telperion_mesh_foliage_attributes,

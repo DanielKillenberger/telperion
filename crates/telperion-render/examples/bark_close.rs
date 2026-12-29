@@ -12,20 +12,22 @@
 //! standing in rows behind, as seen from 40 degrees off the sun's azimuth.
 //! `PLAIN=1` paints furrows and plates one colour, so only light and shade show
 //! the relief, `DEPTH` overrides the preset's `depthStrength` and `MOSS` its
-//! `barkMoss`. `FAMILY` lays a file's family over the preset and `SUN` is how
+//! `barkMoss`. `FAMILY` opens a saved tree, or lays a file's rows over the preset, and `SUN` is how
 //! many degrees the sun stands above the level.
 //! Prints one line a still, with the error scale the wood's budget let the
-//! Studio draw it at (1 the finest). `TIME=1` draws no still: it times each view at
+//! Studio draw it at (1 the finest), and the camera as `ue-visual-qa.sh --views` takes it. `TIME=1` draws no still: it times each view at
 //! 2560x1440, the median of five runs of 40 frames to a fence, the camera
 //! moving a tenth of a millimetre a frame so that none is reused.
 use std::{path::PathBuf, time::Instant};
 
-use telperion_core::{math::Vec3, mesh, params, presets::Preset};
+use telperion_core::{math::Vec3, mesh, presets::Preset};
 use telperion_render::{
     render, write_png, Camera, ForestRenderer, Frame, Gpu, Renderer, SceneRow, TreePlacement, View,
     STILL_FORMAT,
 };
 
+#[path = "headless/family.rs"]
+mod saved;
 #[path = "../tests/common/trunk.rs"]
 mod trunk;
 
@@ -96,9 +98,7 @@ fn main() {
     std::fs::create_dir_all(&out).unwrap();
     let mut family = preset.parameters();
     if let Ok(path) = std::env::var("FAMILY") {
-        let text = std::fs::read_to_string(path).expect("FAMILY, a readable file");
-        let rows = serde_json::from_str(&text).expect("FAMILY in JSON");
-        family = params::overlay(&family, &rows).expect("a family");
+        family = saved::laid(family, Some(path.as_ref()), "FAMILY").unwrap();
     }
     family.skeleton.seed = seed;
     if let Ok(age) = std::env::var("AGE") {
@@ -204,5 +204,8 @@ fn main() {
         };
         let coarser = wood.map_or(1.0, |w| w.scale);
         println!("{name}: {rest} radius {radius:.3} triangles {triangles} error scale {coarser}");
+        let (eye, at) = (camera.position, camera.target);
+        let [a, b, c, d, e, f] = [eye.x, eye.y, eye.z, at.x, at.y, at.z];
+        println!("view {name}:{a:.5},{b:.5},{c:.5},{d:.5},{e:.5},{f:.5}");
     }
 }
