@@ -446,7 +446,7 @@ mod tests {
     fn bake_receives_only_continuous_vectors_and_two_single_slice_outputs() {
         for (source, max_globals, bytes) in [
             (crate::shaders::bark_bake(), 8usize, 64),
-            (crate::shaders::leaf_bake(), 3usize, 80),
+            (crate::shaders::leaf_bake(), 3usize, 96),
         ] {
             let module = naga::front::wgsl::parse_str(&source).unwrap();
             assert_eq!(module.global_variables.len(), max_globals);

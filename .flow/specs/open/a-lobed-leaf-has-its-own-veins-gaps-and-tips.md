@@ -30,8 +30,10 @@ A leaf whose main veins leave the stalk together can be drawn as its species has
 - Read in the code by the builder on 29 Dec 2026: seven rays, 27 degrees apart, fixed lengths, always pointed; side lobes always round; at full `palmate` `lobeDepth` does nothing.
 - Host, 29 Dec 2026: two new rows and one row used further, after the builder's half page. The default of `lobeBluntness` is pointed; presets with side lobes carry 1, and a tree saved before opens with 1 where it has side lobes.
 - The first eight broadleaves of the series showed the fault: the fig's leaf was wrong.
-
-## Open Questions
-
-- `lobeDepth` does nothing at full `palmate` today, so a saved tree may carry any value there. How does the Japanese maple keep its gaps, and what does a saved one open with?
-- Are the main veins' fixed angle and length shares right for a fig and a plane, or does R8 need them to follow from the count?
+- Host, 29 Dec 2026, on the two questions this spec opened with: the veins' angle follows from their count, and a full `lobeDepth` is today's fan, so the Japanese maple keeps its gaps with `lobeDepth` 1 where its sheet said 0.96.
+- Host, 29 Dec 2026: a leaf with rays opens blunted 0. A leaf with rays and side lobes at once, of the shipped trees only the London plane, opens as near as the law comes, by one formula for all and none for the plane: 9 % smaller, its edge moved by 4 % of its length on average and 16 % at most. The shipped plane is fitted anew.
+- Host, 29 Dec 2026: the hooks beside the gaps of plane and sycamore, and the step behind the redbud's last vein, are taken out in the law, not in the rows.
+- Known gap: the blade has no notch where the stalk joins it. Redbud, katsura and lime have one.
+- Built, 29 Dec 2026: of the 30 shipped leaves 28 bake the same bytes. The plane's is fitted anew. The Japanese maple's baked picture differs in one texel of 262,144, on the midline behind the point where its veins meet; its mesh and area are the same. Which vein is nearest is now asked by the true angle, behind that point too, without which a walk along `mainVeins` jumps.
+- Built, 29 Dec 2026: a link and a tree kept in the browser state only what differs from their species, so the rule for saved trees is applied to them as well (`keptRays` in `apps/studio/trees.ts`). One that changes its lobes now always states its main veins, which is how a new one is told from an old.
+- Built, 29 Dec 2026: 676 triangles for the plane's leaf before and after, and the same size of baked picture.
