@@ -26,6 +26,7 @@ SRC="$WORK/src"
 STAGE="$WORK/stage/Telperion"
 PACKAGE="$WORK/package/Telperion"
 
+command -v bwrap > /dev/null || fail "needs bwrap (the bubblewrap package)"
 [[ -x "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" ]] || fail "no Unreal Engine at $UE_ROOT (set UE_ROOT)"
 mkdir "$WORK" || fail "$WORK exists: another run is using it, or left it behind"
 trap 'rm -rf "$WORK"' EXIT
@@ -56,10 +57,14 @@ cp -a "$SRC/plugins/unreal/Telperion/." "$STAGE/"
 mkdir -p "$STAGE/ThirdParty/Telperion/include" "$STAGE/Binaries/Linux"
 cp "$SRC/crates/telperion-ffi/include/telperion.h" "$STAGE/ThirdParty/Telperion/include/"
 cp "$WORK/target/$TRIPLE/release/libtelperion_ffi.so" "$STAGE/Binaries/Linux/"
+# Unreal writes the folders it builds in into the library, in error texts and
+# in search paths. So it builds in a private /mnt, which names no machine.
 # UBT_EXTRA_ARGS: wait for another Unreal build on this machine, don't fail.
 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH UBT_EXTRA_ARGS=-WaitMutex \
-  "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" BuildPlugin \
-  -Plugin="$STAGE/Telperion.uplugin" -Package="$PACKAGE" \
+  bwrap --die-with-parent --dev-bind / / --tmpfs /mnt \
+  --ro-bind "$UE_ROOT" /mnt/UnrealEngine --bind "$WORK" /mnt/build --chdir /mnt/build \
+  /mnt/UnrealEngine/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
+  -Plugin=/mnt/build/stage/Telperion/Telperion.uplugin -Package=/mnt/build/package/Telperion \
   -TargetPlatforms=Linux -Rocket
 cp "$SRC/LICENSE" "$PACKAGE/LICENSE"
 # BuildPlugin drops EnabledByDefault. A Blueprint project can only be packaged
@@ -96,6 +101,8 @@ rm -f "$OUT/$NAME.zip" "$OUT/$NAME.zip.sha256"
 held="$(unzip -Z1 "$WORK/$NAME.zip")" || fail "cannot read the zip"
 leftover="$(grep -E '/Intermediate/|\.(o|debug|sym)$' <<< "$held" || true)"
 [[ -z "$leftover" ]] || fail "the zip holds what only the build needs: $leftover"
+python3 "$REPO_ROOT/scripts/check-zip-paths.py" "$WORK/$NAME.zip" "$WORK" "$REPO_ROOT" "$UE_ROOT" "$HOME" \
+  || fail "the zip names folders of this machine"
 mv "$WORK/$NAME.zip" "$OUT/"
 (cd "$OUT" && sha256sum "$NAME.zip" | tee "$NAME.zip.sha256")
 echo "Built from $COMMIT"
