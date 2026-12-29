@@ -416,6 +416,11 @@ int main() {
 
     CHECK(telperion_preset_count() >= 8u, "preset catalogue populated");
 
+    // Before anything is baked: the threads are started once.
+    CHECK(telperion_start_threads(0u) == TELPERION_ERR_INVALID_ARG, "no threads are refused");
+    CHECK(telperion_start_threads(2u) == TELPERION_OK, "two threads");
+    CHECK(telperion_start_threads(3u) == TELPERION_ERR_INVALID_ARG, "started already");
+
     // 1. Tree creation & incremental year growth + continuous preset blending check.
     char* oak = nullptr;
     char* spruce = nullptr;

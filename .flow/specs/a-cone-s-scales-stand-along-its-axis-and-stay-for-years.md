@@ -79,7 +79,23 @@ The sentence itself was read in each species' saved page, not the whole page.
 - Great Basin bristlecone pine: matures in 2 years, falls soon after (Gymnosperm Database).
 - Norway spruce: ripe 5 to 7 months after pollination.
 - Common alder: old cones on the tree all year round (Woodland Trust).
-- No source yet: the size of a 40 cm cone (sugar pine). It needs one before R7 is met.
+
+## How large they are
+
+The size each picture was drawn to, and where it is from.
+
+| Kind | Drawn | Source |
+| --- | --- | --- |
+| Scots pine | 4.4 cm | (2.5-)3-6(-7.5) cm, [Gymnosperm Database](https://conifers.org/pi/Pinus_sylvestris.php) |
+| Norway spruce | 11.5 cm | (10-)12-16 cm, [Gymnosperm Database](https://conifers.org/pi/Picea_abies.php) |
+| European larch | 2.7 cm | 1.5-3.5 cm, [Flora of New Zealand](https://floraseries.landcareresearch.co.nz/taxa/b42a6ad3-c432-4731-becd-52ec5a9b61ee) |
+| Common alder | 1.5 cm | (1-)1.3-1.7(-2) cm, [Flora of New Zealand](https://floraseries.landcareresearch.co.nz/taxa/a00416aa-14d9-4c72-a18b-dd184b68737c) |
+| Sugar pine | 40 cm | 25-50 cm, [Gymnosperm Database](https://conifers.org/pi/Pinus_lambertiana.php) |
+| Tulip tree | petals 5 cm, fruit 6.5 cm | petals 5 cm, fruit 5 to 8 cm, [Wikipedia](https://en.wikipedia.org/wiki/Liriodendron_tulipifera) |
+| Southern magnolia | flower 28 cm, fruit 8.5 cm | flower about 30 cm, fruit 7 to 10 cm, [Flora of North America, by way of EOL](https://api.eol.org/pages/1154991/articles) |
+| Hornbeam | bract 3.5 cm, nut 8 mm | bract 3 to 4 cm, nut 7 to 8 mm, [Wikipedia](https://en.wikipedia.org/wiki/Carpinus_betulus) |
+
+The larch's length and the magnolia's sizes were read in a search's summary of the page, the others on the page itself.
 
 ## Boundaries
 
@@ -107,7 +123,47 @@ The sentence itself was read in each species' saved page, not the whole page.
 - A limb end that is shed takes its cones with it.
 - The fruit shader draws an apple's skin with glands and streaks. A cone's core is mostly hidden; the pictures decide.
 
+## What was built
+
+- Two rows as planned, wire numbers 522 and 523. `stamenWidth` goes to 5 cm.
+- Scales are flat for a spruce and a larch and swell to a thick end with `petalCup`, which the host asked for on the pine. They have a worn lip, and the stalk runs into the cone's foot.
+- A flower's scales take 2 bytes more a placement and 6 numbers more a corner. A 100-year pine with cones of several years has 4,544 of them: 86 KB in the core, 91 KB on the card. The list of seats was not measured.
+- Near by, a cone of 64 scales has 1,750 triangles, one with nine petals before it 2,710.
+- From afar a cone covers 0.96 to 1.07 of what it does near by when shut and 1.05 to 1.15 when open, the mean of three trees; the worst single one 1.33 at 100 m. An open one keeps its far scales at about a third of the way.
+- The export picks the nearest of three openings and three colours.
+- Time a frame, measured on a MacBook with an Apple M3 Max at a load under 4, 1920 x 1080, a 100-year Scots pine with 4,544 cones (median of 8 rounds):
+
+  | View | No cones | Scales still | Scales turning | Turning over still |
+  | --- | --- | --- | --- | --- |
+  | Whole | 18.89 ms | 19.28 ms | 19.32 ms | +0.44 % |
+  | Mid | 35.87 ms | 36.51 ms | 36.59 ms | +0.08 % |
+  | Close | 45.57 ms | 45.54 ms | 45.66 ms | +0.20 % |
+
+  A run an hour before gave -0.42, +0.02 and -0.18 %.
+- A flowering Yoshino cherry, which has no cones, was 0.7 % slower at first, for it was drawn through the cones' shader. That now has a variant of its own, and the cherry takes +0.07, +0.03 and +0.06 % over master, within the spread of repeated runs.
+- The Wasm grows by 18 KB over the smaller engine of #557, from 1,906,272 to 1,924,186 of the 2,000,000 bytes allowed.
+
+### Review, round 1
+
+- Five findings, each red in a test first. The portrait drew a shut cone round a thin core without end. A fruit whose scales fall with the petals was missing from model files, line of sight and the portrait. A flower that opens late cut its last cone off at the anniversary. A cone with many petals was a bare core from afar.
+- The packets of a near tree carry a new version, as those of a packed tree did. Keeping the old form for elements without cones is declined (host, 29 Dec 2026): a worker makes these packets, its page reads them in the same build, and none is stored. The Studio's own store holds settings only.
+
+### What differs from the law above
+
+- A tip that has stopped bears again after two years at the soonest, not after one.
+- A cone after the first at such a tip falls after `persistence` or the whole years to the next, whichever is sooner. With a ripening near 1 it can fall unripe.
+- Playing growth back ages the cones by whole years.
+
+### Known gaps
+
+- An open pine cone is a little ragged and hollow at its foot (host, 29 Dec 2026: left as it is).
+- A fruit thicker than its scales reach hides them, and nothing warns. The help text of `axisGrowth` says so (host, 29 Dec 2026).
+- Fruit that hangs past the turn of the year stands on this year's shoots, which have not grown before about March: until then most of it is not drawn. A spruce with cones of one year shows 438 in January and 4,350 in April. Without cones it is the same, and a cherry on master shows 308 of 565.
+- A limb that dies drops its cones, though a dead pine limb keeps them for years.
+- Young cones are green only. A spruce's and a larch's are often purple.
+- Tulip tree, magnolia, hornbeam, alder and larch were drawn on the beech, birch and pine of the presets; no preset bears cones. The magnolia's stalk is too long and thick, by its rows.
+- In three.js a scale takes its light as wood from half-ripe on, in one step, and small cones far off are very dark.
+
 ## Open Questions
 
-- Does a far level sized for an open cone cover a closed one well enough, or does it need the opening too? R5 answers it.
-- A flat scale for the pine: enough? R7 answers it.
+None. A far level sized for an open cone covered a shut one too dark or too full, so it takes the opening as well. A flat scale was not enough for the pine.

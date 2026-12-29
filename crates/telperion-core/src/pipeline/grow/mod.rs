@@ -24,6 +24,7 @@ pub(crate) mod foliage_pack;
 mod lean_year;
 pub(crate) mod light;
 mod limb_account;
+mod limb_ends;
 mod mechanics;
 mod pass2;
 mod prickles;
@@ -102,7 +103,7 @@ pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
 #[cfg(feature = "geometry")]
 pub(crate) use wood_buds::left_by_the_saws;
-pub(crate) use wood_buds::{go_with_the_bark, Buds};
+pub(crate) use wood_buds::{go_with_the_bark, seat, Buds};
 
 #[cfg(all(test, feature = "geometry"))]
 mod attachment_tests;

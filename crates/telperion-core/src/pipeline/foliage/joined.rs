@@ -158,7 +158,8 @@ pub(super) fn sheet(base: &Element, p: &CanopyParams, segments: &[Segment]) -> R
     let grid = fan.vertices(&mut e, &mut anatomy.sections);
     levels::build(&mut e, &fan, &grid);
     let free = fan.free();
-    for cut in &mut anatomy.outline[4..7] {
+    let [_, _, _, _, lobes, rays, teeth, .., basal] = &mut anatomy.outline;
+    for cut in [lobes, rays, teeth, basal] {
         *cut *= free as f32;
     }
     anatomy.vertices = 0..e.positions.len();

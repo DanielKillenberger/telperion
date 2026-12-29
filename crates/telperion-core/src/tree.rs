@@ -19,6 +19,8 @@ pub struct WoodBloom {
     /// Where in the spread of openings all of it opens, in a frond's axil;
     /// none where each flower draws its own.
     pub opening: Option<f64>,
+    /// How long its fruit has been there, on a limb's end.
+    pub stay: Option<Stay>,
 }
 mod cluster;
 mod identity;
@@ -31,7 +33,7 @@ mod tool;
 pub use tool::CutTool;
 
 use crate::{math::Vec3, Error, Result};
-pub use bloom::Bloom;
+pub use bloom::{Bloom, LimbEnd, Stay};
 pub use cluster::{cluster_key, Cluster};
 pub use identity::NodeIdentity;
 pub use leafing::{keeps, kept_share, retention, Leafing, Unfolded, FALL, KEEP, LIFE};
@@ -207,6 +209,9 @@ pub struct Tree {
     /// bears none, and never stored, as `sections` is.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) prickles: crate::pipeline::grow::Prickles,
+    /// Where fruit that stays for years may stand. Empty where none does.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub limb_ends: Vec<LimbEnd>,
     /// The short shoots' tips, in node order (fn-223). Empty on every tree
     /// whose ages state no cluster, and never stored, as `sections` is.
     #[cfg_attr(feature = "json", serde(skip))]

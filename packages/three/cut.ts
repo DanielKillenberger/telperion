@@ -104,7 +104,8 @@ export class Cutter {
     const ready = (async () => {
       if (drawn() === undefined) await told;
       const wgpu = drawn();
-      await Promise.all([true, false].map(one => wgpu === !one || spoken(skin, one)));
+      // A cone is drawn otherwise once its file is there.
+      await Promise.all([this.of.ready.catch(() => {}), ...[true, false].map(one => wgpu === !one || spoken(skin, one))]);
       // Let go of meanwhile: what the tree is held by now is another's.
       if (this.worker !== worker) throw failed(RELEASED);
       this.readied(skin);

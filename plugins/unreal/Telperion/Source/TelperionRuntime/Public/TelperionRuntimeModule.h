@@ -13,6 +13,7 @@ public:
 
 private:
     void* LibraryHandle = nullptr;
+    FDelegateHandle EnginePreExitHandle;
 #if WITH_EDITOR
     FDelegateHandle PostEngineInitHandle;
     FDelegateHandle ModifyCookHandle;

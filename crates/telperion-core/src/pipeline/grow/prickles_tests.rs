@@ -147,7 +147,8 @@ fn seeds_place_their_own() {
     assert!(a.keys().filter(|turn| b.contains_key(turn)).count() * 100 < a.len());
 }
 
-/// A saw takes the prickles above it, and those below keep their places.
+/// A saw takes the prickles above it, and those below keep their places, but
+/// for one or two at the very edge of the face, whose bark is laid anew.
 #[test]
 fn a_saw_takes_the_bark_and_what_stands_on_it() {
     let mut session = GrowthSession::begin(bark(300., 12., 4)).unwrap();
@@ -158,19 +159,22 @@ fn a_saw_takes_the_bark_and_what_stands_on_it() {
     let slant = Solid::from_world([0.; 3], 0., &[([0., 1.5, 0.], up.map(|c| -c))]);
     session.cut(&slant).unwrap();
     let left = session.drawn_growth(12.).unwrap().thorns.unwrap();
-    let past = |t: &crate::mesh::Thorns| {
-        let places = (0..t.foliage.instances.len()).map(|k| t.foliage.instances.position(k));
-        places
-            .filter(|p| up[0] * p.x + up[1] * (p.y - 1.5) > 0.)
-            .count()
+    let places = |t: &crate::mesh::Thorns| {
+        let own = &t.foliage.instances;
+        (0..own.len()).map(|k| own.position(k)).collect::<Vec<_>>()
     };
-    let (all, stay) = (whole.foliage.instances.len(), left.foliage.instances.len());
+    let above = |p: &crate::math::Vec3| up[0] * p.x + up[1] * (p.y - 1.5);
+    let (whole, left) = (places(&whole), places(&left));
+    let air = left.iter().filter(|p| above(p) > 0.).count();
     assert!(
-        past(&whole) > 0 && past(&left) == 0,
-        "{} stand on air",
-        past(&left)
+        whole.iter().any(|p| above(p) > 0.) && air == 0,
+        "{air} stand on air"
     );
-    assert_eq!(stay, all - past(&whole));
+    let stays = |p: &&crate::math::Vec3| left.iter().any(|q| q.distance(**p) < 1e-3);
+    let (kept, gone): (Vec<_>, Vec<_>) = whole.iter().partition(stays);
+    assert_eq!(kept.len(), left.len());
+    let mut lost = gone.into_iter().map(above).filter(|h| *h <= 0.);
+    assert!(lost.all(|h| h > -0.01), "one was lost under the face");
 }
 
 /// Its time is the year's own, whichever way the years are played: over no

@@ -20,7 +20,7 @@ const SIDE: f64 = 5. / 6.;
 /// its sides: a column of the sheet, so its corner is kept.
 const CLEFT: f64 = 2. / ACROSS as f64;
 /// The rows a level keeps, from the base to the end, and each one's columns.
-type Rows = &'static [(usize, &'static [usize])];
+pub(super) type Rows = &'static [(usize, &'static [usize])];
 
 const EVERY: &[usize] = &[0, 1, 2, 3, 4, 5, 6, 7, ACROSS];
 /// Each level, coarsest first: the corners it keeps, how round its stalk is
@@ -55,6 +55,11 @@ const LEVELS: [(Rows, Round, usize); 6] = [
         0,
     ),
 ];
+
+/// What a cone's scale keeps near by: it bends across its middle and lies
+/// round the cone from there on, and its end is round.
+pub(super) const SCALE: Rows = &[(4, &[0, 2, 6, 8]), (7, HALF), (ALONG, EVERY)];
+const HALF: &[usize] = &[0, 2, 4, 6, 8];
 
 pub(super) struct Petal {
     pub positions: Vec<Vec3>,
@@ -148,7 +153,7 @@ pub(super) fn sheet(p: &ElementParams, notch: f64) -> Petal {
 /// The triangles between the base and each of `rows` in turn. Two rows are
 /// stitched from one side to the other, always across the edge whose middle
 /// comes first, so they need not keep the same columns.
-fn triangles(rows: Rows) -> Vec<u32> {
+pub(super) fn triangles(rows: Rows) -> Vec<u32> {
     let mut out = Vec::new();
     let mut below = vec![(0, 0)];
     for (row, columns) in rows {

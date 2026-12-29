@@ -369,6 +369,7 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
     let rows = (&inputs.bloom, &inputs.plan.canopy);
     let when = (request.season, request.age);
     foliage::frond_axils::place(tree, rows, inputs.flowering, when)?;
+    foliage::place_stays(tree, &inputs.bloom, when)?;
     if tree.wood_blooms.is_empty() {
         return Ok(());
     }
@@ -492,6 +493,7 @@ fn fitted(tree: &mut Tree) {
     tree.grown.shrink_to_fit();
     tree.blooms.shrink_to_fit();
     tree.prickles.each.shrink_to_fit();
+    tree.limb_ends.shrink_to_fit();
     tree.clusters.shrink_to_fit();
     tree.clustered.shrink_to_fit();
     tree.leafing.shrink_to_fit();

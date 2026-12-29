@@ -26,6 +26,7 @@ import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation, corkColours } from "./colour";
 import { bladed, withStalk } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
+import type { Coned } from "./cone";
 import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
 
@@ -288,15 +289,17 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
     const uncut = shadow();
     for (const part of parts) shadowed(part, (part.material as MeshStandardMaterial).alphaTest ? shadow() : uncut);
   }
+  let coned: Promise<Coned> | undefined;
   if (output.organ?.development) {
     const flowers = parts.at(-1)! as InstancedMesh;
     shadowed(flowers, shadow());
-    develop(flowers, output.organ, m, tsl);
+    coned = develop(flowers, output.organ, m, tsl);
+    if (coned) also.push(coned.then(() => {}));
   }
   if (stalk) {
     const flowers = parts.at(-1)!.material as MeshStandardMaterial;
-    also.push(import("./stalk").then(laid => {
-      stalk.laid = laid;
+    also.push(Promise.all([import("./stalk"), coned]).then(([laid, cone]) => {
+      Object.assign(stalk, { laid, cone });
       // What was compiled before the stalks came must not serve after.
       const key = `${flowers.customProgramCacheKey()}:stalk`;
       flowers.customProgramCacheKey = () => key;

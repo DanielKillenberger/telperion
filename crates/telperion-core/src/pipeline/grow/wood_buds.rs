@@ -22,6 +22,8 @@ const BARK: f64 = 0.03;
 pub(crate) struct Buds {
     pub(crate) lateral: f64,
     pub(crate) old: f64,
+    /// For how many years a fruit stays.
+    pub(crate) stay: f64,
 }
 
 impl Buds {
@@ -58,7 +60,7 @@ fn uniform(key: u64) -> f64 {
 }
 
 /// The bark `distance` along the edge into `node`, turned `angle` about it.
-pub(super) fn seat(tree: &Tree, node: usize, distance: f64, angle: f64) -> Option<WoodBloom> {
+pub(crate) fn seat(tree: &Tree, node: usize, distance: f64, angle: f64) -> Option<WoodBloom> {
     let end = &tree.nodes[node];
     let start = &tree.nodes[end.parent? as usize];
     let step = tree.grown[node];
@@ -90,6 +92,7 @@ pub(super) fn seat(tree: &Tree, node: usize, distance: f64, angle: f64) -> Optio
         radius,
         heading: outward,
         opening: None,
+        stay: None,
     })
 }
 
@@ -207,7 +210,10 @@ fn on_limbs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
 /// The buds of last summer's shoots, one at every node in the shoot's own
 /// spiral. The bearer's wood covers those at its foot.
 fn on_twigs(tree: &mut Tree, stock: &Stock, lateral: f64) -> Result<()> {
-    let buds = Buds { lateral, old: 0. };
+    let buds = Buds {
+        lateral,
+        ..Buds::default()
+    };
     let (mut family, mut roll, mut along, mut next) = (0, 0., 0., 0u64);
     for node in tree.crossover..tree.nodes.len() {
         let n = &tree.nodes[node];

@@ -2,6 +2,8 @@
 
 29 Dec 2026. The beech's part of a fault the plane shares. No engine change; the cures were tried in a throwaway copy.
 
+> **Corrected the same day.** 87 to 98 % of the shoots measured here on today's beech, and 60 to 81 % on the new one, are drawn by the twig rule, which neither cure touched ([LEADER.md](LEADER.md)). The cures below were not a fair test, and "a shoot keeps the tilt it was born with" holds for grown wood only.
+
 **No row moves the low shoots without the high ones, and two cures tried here do not hold on nine seeds.**
 
 Degrees above level, shoots of 1 to 2.5 m, middle tree; low is below .6 of the height.

@@ -413,7 +413,7 @@ mod fluting_dormancy_tests;
 mod fluting_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod fork_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 mod past_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod section_tests;

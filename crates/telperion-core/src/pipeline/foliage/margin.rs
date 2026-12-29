@@ -5,11 +5,11 @@ use super::Element;
 use crate::math::Transcendental;
 
 /// How round a leaf's section is, then its outline (`AnatomyGeometry`).
-pub type Outline = [f32; 11];
+pub type Outline = [f32; 12];
 
 /// The outline of a leaf whose section is `round`.
-pub(in crate::pipeline) fn outline(round: f64, cut: [f32; 10]) -> Outline {
-    let mut leaf = [round as f32; 11];
+pub(in crate::pipeline) fn outline(round: f64, cut: [f32; 11]) -> Outline {
+    let mut leaf = [round as f32; 12];
     leaf[1..].copy_from_slice(&cut);
     leaf
 }
@@ -66,22 +66,42 @@ fn whole(v: &Outline) -> f32 {
 }
 
 /// Where the main veins meet, along the blade. A blade whole between them has
-/// a base below that.
+/// a base below that. Lobes behind the stalk bring them to its end.
 #[inline]
 fn stalk(v: &Outline) -> f32 {
-    0.085 + 0.15 * whole(v)
+    0.085 + below(v)
+}
+
+#[inline]
+fn below(v: &Outline) -> f32 {
+    mix(0.15 * whole(v), v[11] - 0.085, (10.0 * v[11]).min(1.0))
+}
+
+/// How far a palmate base has turned from the knob at the stalk into lobes
+/// behind it: from three hundredths on it is all lobes.
+#[inline]
+fn turned(v: &Outline) -> f32 {
+    (v[11] / 0.03).min(1.0)
 }
 
 /// How far a main vein reaches that stands `i` times 0.47 radians out.
 #[inline]
 fn reach(i: f32, v: &Outline) -> f32 {
-    (0.91 - 0.038 * i.abs() - 0.033 * i * i + 0.008 * i) * ((0.915 - 0.15 * whole(v)) / 0.915)
+    (0.91 - 0.038 * i.abs() - 0.033 * i * i + 0.008 * i) * ((0.915 - below(v)) / 0.915)
 }
 
 #[inline]
 pub fn ray_frame(s: f32, side: f32, v: &Outline) -> Ray {
     let x = s - stalk(v);
-    let y = side * 0.61 + 0.011 * (7.5 * x).sin_fixed() + 0.004 * (17.0 * x + side).sin_fixed();
+    // The veins reach further from a lower stalk's end: as much narrower, the
+    // blade keeps its width.
+    let held = (0.915 - below(v)) / (0.915 - 0.15 * whole(v));
+    // Its veins sway, but the notch behind their meeting point lies straight
+    // on the stalk.
+    let sway = mix(x, x.max(0.0), turned(v));
+    let y = side * 0.61 * held
+        + 0.011 * (7.5 * sway).sin_fixed()
+        + 0.004 * (17.0 * sway + side).sin_fixed();
     // Pairs beside the middle vein, the last perhaps part grown.
     let pairs = 0.5 * (v[9] - 1.0);
     let last = pairs.ceil();
@@ -123,8 +143,11 @@ fn web(side: f32, ray: &Ray, teeth: f32, v: &Outline) -> f32 {
     // Behind the last vein the edge runs on to the stalk.
     let end = reach((turn / 0.47).min(3.0) * ray.turn.signum(), v);
     let foot = stalk(v);
-    let fall = (-0.42 * (turn - LAST).max(0.0) / (end - foot).max(0.05)).exp_fixed();
-    let rim = mix(foot, end, fall);
+    let lobes = turned(v);
+    let rest = mix(foot, foot.max(0.31), lobes);
+    let fall = (-0.42 * (turn - LAST).max(0.0) / (end - rest).max(0.05)).exp_fixed();
+    let rim = mix(rest, end, fall);
+    let behind = lobes * smoothstep(LAST, LAST + 0.2, turn);
     // From a vein's end, nought, to the middle between it and the next. About a
     // vein not yet grown the edge is all such a middle.
     let open = whole(v);
@@ -132,13 +155,19 @@ fn web(side: f32, ray: &Ray, teeth: f32, v: &Outline) -> f32 {
     let x = mix(1.0, x, ray.grown);
     let point = (1.0 - x).powf_fixed(0.8);
     let round = (1.0 - x.powf_fixed(2.6)).max(0.0).sqrt();
-    let lobe = mix(point, round, v[10]);
+    let lobe = mix(point, round, v[10]).max(0.6 * behind);
     // Teeth cut towards the stalk, so the edge never folds back on itself, and
     // are counted from the middle between two veins, the bottom of one, so none
     // is cut off there.
     let q = fract((0.57 * ray.apart * v[8] + 0.15 * side) * (x - 1.0) + 0.7);
     let saw = (q / 0.7).min((1.0 - q) / 0.3) * smoothstep(0.1, 0.6, x);
-    rim * mix(open, 1.0, lobe) * (1.0 - 0.13 * teeth * saw) - ray.out
+    let edge = rim * mix(open, 1.0, lobe) * (1.0 - 0.13 * teeth * saw);
+    // Behind the stalk the lobes end where the blade does, and run in to the
+    // stalk's end.
+    let floor = 1.15 * foot / (-turn.cos_fixed()).max(0.05);
+    let low = edge * floor / (edge * edge + floor * floor).sqrt();
+    let notch = smoothstep(0.0, 0.75, std::f32::consts::PI - turn).sqrt();
+    mix(edge, mix(foot - v[11], low, notch), behind) - ray.out
 }
 
 #[inline]
@@ -158,17 +187,73 @@ pub fn cuts(v: &Outline) -> [f32; 4] {
     let lobes = v[5] * v[4].min(1.0);
     let fan = v[6];
     let teeth = v[7] * v[8].min(1.0);
-    let carrier = (10.0 * fan.max(lobes.max(teeth))).min(1.0) * (1.0 - 2.0 * v[0]).max(0.0);
+    let carrier =
+        (10.0 * fan.max(lobes.max(teeth)).max(10.0 * v[11])).min(1.0) * (1.0 - 2.0 * v[0]).max(0.0);
     [lobes, fan, teeth, carrier]
 }
 
 /// The blade's width at `s` before lobes and teeth, one at its widest.
 #[inline]
-fn blade_envelope(s: f32, v: &Outline) -> f32 {
+pub fn blade_envelope(s: f32, v: &Outline) -> f32 {
+    let width = profile(s, v);
+    match basal(s, v) {
+        // The flank runs on into the lobe: as wide and as steep as the blade
+        // where they meet, and no narrower than the lobe hangs below.
+        Some([apart, round, top]) => {
+            let left = (1.0 - width / top).max(0.0);
+            mix(apart, width + apart * left * left, round)
+        }
+        None => width,
+    }
+}
+
+/// Behind the stalk's end a blade is two lobes: how far from the midrib they
+/// hang lowest, how far up their round at `s` is, and the blade's width at the
+/// stalk's end.
+#[inline]
+fn basal(s: f32, v: &Outline) -> Option<[f32; 3]> {
+    (s < v[11]).then(|| {
+        let down = 1.0 - s / v[11];
+        let top = profile(v[11], v);
+        let apart = (0.5 * top).min(0.35);
+        [apart, (1.0 - down * down).max(0.0).sqrt(), top]
+    })
+}
+
+/// How far out the notch between the lobes behind the stalk reaches at `s`.
+#[inline]
+fn notch(s: f32, v: &Outline) -> Option<f32> {
+    basal(s, v).map(|[apart, round, _]| apart * mix(1.0 - s / v[11], 1.0 - round, 0.5))
+}
+
+/// The blade's width at `s` without the lobes behind its stalk. A base that
+/// grows back past the stalk grows broad with it, however pointed it was.
+#[inline]
+fn profile(s: f32, v: &Outline) -> f32 {
     let widest = v[1].clamp(0.05, 0.95);
     let t = (s / widest).min((1.0 - s) / (1.0 - widest));
-    let exp_p = if s < widest { v[2] } else { v[3] };
-    (1.5707963 * t).sin_fixed().max(0.0).powf_fixed(exp_p)
+    let rise = (1.5707963 * t).sin_fixed().max(0.0);
+    if s >= widest {
+        return rise.powf_fixed(v[3]);
+    }
+    let width = rise.powf_fixed(v[2]);
+    if v[11] == 0.0 {
+        return width;
+    }
+    let broad = rise.powf_fixed(v[2].min(0.5));
+    mix(width, broad, broadened(widest, v))
+}
+
+/// How far a base has grown broad: all the way at 0.06, and later the more its
+/// leaf gains by it, so that a leaf of little area does not leap.
+#[inline]
+fn broadened(widest: f32, v: &Outline) -> f32 {
+    // The mean of a quarter wave to the power of `full`, within a fiftieth.
+    let mean = |full: f32| 1.0 / (1.0 + 1.5707963 * full).sqrt();
+    let base = widest * mean(v[2]);
+    let gain = widest * mean(v[2].min(0.5)) - base;
+    let all = base + (1.0 - widest) * mean(v[3]);
+    (v[11] / (0.14 * gain / all).max(0.06)).min(1.0)
 }
 
 /// How far out the mesh under a cut blade reaches: `half_width` in
@@ -195,7 +280,17 @@ fn ray_edge([along, across]: [f32; 2], teeth: f32, v: &Outline) -> f32 {
     edge.min(along * 0.25)
 }
 
+/// How far inside the neck a place lies on which the main veins stand above
+/// the stalk's end: no wider than one of them, whatever is cut between them.
 #[inline]
+fn neck(s: f32, r: f32, v: &Outline) -> f32 {
+    let rise = (s - v[11]).min(0.047) - 0.61 * r;
+    rise.min(stalk(v) + 0.047 - s)
+}
+
+/// Kept as one copy: the module for the web has a ceiling, and this is most of
+/// the law.
+#[inline(never)]
 fn boundary(s: f32, side: f32, ray: &Ray, v: &Outline) -> f32 {
     let n = v[4];
     let [lobes, fan, teeth, carrier] = cuts(v);
@@ -216,6 +311,7 @@ fn boundary(s: f32, side: f32, ray: &Ray, v: &Outline) -> f32 {
     let contour = mix(envelope, bulb, 0.72 * lobes * v[10]);
     let width = contour * (1.0 - lobes * mix(0.15, 0.84 - 0.88 * crest, tip));
     let axial = width * (1.0 - 0.115 * teeth * tooth(s, r, v[8])) - r;
+    let axial = notch(s, v).map_or(axial, |notch| axial.min(r - notch));
     // Where the blade stands whole its own edge has the teeth, and a vein's
     // stays just inside it.
     let own = teeth * (1.0 - 5.0 * whole(v)).max(0.0);
@@ -226,8 +322,11 @@ fn boundary(s: f32, side: f32, ray: &Ray, v: &Outline) -> f32 {
     finger -= 0.02 * whole(v);
     let bx = s - 0.102;
     let by = 0.55 * side;
-    let base = 0.102 - (bx * bx + by * by).sqrt();
-    let palm = base.max(finger.min(s - 0.055 + 0.012 * (side * 6.0).sin_fixed()));
+    let base = 0.102 * (1.0 - turned(v)) - (bx * bx + by * by).sqrt();
+    let mut palm = base.max(finger.min(s - 0.055 + 0.012 * (side * 6.0).sin_fixed()));
+    if v[11] > 0.0 {
+        palm = palm.max(neck(s, r, v));
+    }
     let between = (web(side, ray, teeth, v) - palm).max(0.0);
     let palm = palm + between * (50.0 * whole(v)).min(1.0);
     mix(1.0 - s.max(r), mix(axial, 3.0 * palm, fan), carrier)
@@ -309,3 +408,7 @@ impl Cut {
 #[cfg(test)]
 #[path = "margin_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "margin_base_tests.rs"]
+mod base_tests;
