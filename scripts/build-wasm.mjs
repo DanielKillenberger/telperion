@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { readFile, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, readdir, mkdir, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { place } from './place.mjs';
@@ -53,7 +55,9 @@ await mkdir(new URL('dist/', root), { recursive: true });
 // (fn-353), read from beside itself. It ships without its custom sections
 // (function names, producers, target features): nothing reads them at run
 // time, and they were 23,682 of its Brotli bytes (fn-366, lever a).
-const shipped = strip(await readFile(source));
+// binaryen rewrites it to the same work in fewer bytes; the modules a CI job
+// built first are only placed, and the package job rewrites what ships.
+const shipped = strip(await readFile(process.env.WASM_BUILT ? source : await smaller(source)));
 for (const dir of ['src/browser/', 'src/field/', 'dist/']) place(new URL(`${dir}telperion.wasm`, root), shipped);
 const budgets = JSON.parse(await readFile(new URL('artifact-budgets.json', import.meta.url), 'utf8'));
 const ceiling = budgets.artifacts.find(a => a.path === 'dist/telperion.wasm')?.ceilingBytes;
@@ -61,6 +65,27 @@ if (typeof ceiling !== 'number') throw Error('scripts/artifact-budgets.json has 
 const left = ceiling - shipped.length;
 console.log(`Built the Wasm; the family metadata was ${process.env.TELPERION_WRITE_REFERENCE ? 'rewritten' : 'current'}.`);
 console.log(`dist/telperion.wasm: ${shipped.length} bytes, ceiling ${ceiling} (${left} bytes left).`);
+
+/** The module `source` rewritten by binaryen, as a file. That takes some forty
+ * seconds, so the answer is kept beside Cargo's under a hash of all it depends
+ * on. `remove-unused-brs` stays out: it turns branches into selects that work
+ * out both sides, which took a birch 1 % more instructions.
+ * @param {URL} source */
+async function smaller(source) {
+  const passes = ['-Oz', '--skip-pass=remove-unused-brs'];
+  const binaryen = createRequire(import.meta.url).resolve('binaryen/bin/wasm-opt');
+  const hash = createHash('sha256').update(passes.join(' '));
+  for (const file of [source, binaryen]) hash.update(await readFile(file));
+  const folder = new URL('wasm-opt/', target), name = `${hash.digest('hex')}.wasm`, kept = new URL(name, folder);
+  await mkdir(folder, { recursive: true });
+  const before = (await readdir(folder)).filter(file => file.endsWith('.wasm'));
+  if (before.includes(name)) return kept;
+  const beside = new URL(`${name}.${process.pid}.tmp`, folder);
+  execFileSync(process.execPath, [binaryen, fileURLToPath(source), '-o', fileURLToPath(beside), ...passes], { stdio: 'inherit', timeout: 600_000 });
+  place(kept, await readFile(beside));
+  await Promise.all([beside, ...before.map(old => new URL(old, folder))].map(old => rm(old, { force: true })));
+  return kept;
+}
 
 /** The module with every custom section (id 0) left out, the others as built.
  * @param {Uint8Array} bytes */

@@ -9,6 +9,10 @@ You change no code. This is for a single tree in Telperion's own renderer; a for
 - **The shadow of a thin twig on a trunk no longer breaks into dark squares**, and no small bright rectangles stand in the soft shadow of leaves. A twig thinner than a texel of the shadow map still throws a dotted shadow.
 - **A close view takes a little longer.** On an RTX 3080 at 1600 x 1600 an ordinary tree in leaf takes 0.25 ms more with the trunk 1.5 m away and 0.35 ms more from half the distance that shows it whole. The whole tree takes as long as before.
 
+### The engine's Wasm file is 5 % smaller
+
+You change no code, and every tree is the same to the byte. `telperion.wasm` has 94 KB less, 13 KB less as a gzip download, and grows trees as fast as before.
+
 ## 0.7.0
 
 29 Dec 2026 · Against 0.6.2. The npm package.
