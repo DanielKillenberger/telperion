@@ -3,7 +3,7 @@
 //! year, so nothing here reads the record it checks.
 use super::convert::{tree_from_parts, SeasonPose};
 use super::environment_tests::{above, height};
-use super::rings::radius;
+use super::rings::{radius, Taper};
 use super::{GrowthSession, ModelConstants};
 use crate::pipeline::GrowInput;
 use crate::presets::{Family, Preset};
@@ -164,4 +164,26 @@ fn what_the_rings_weigh() {
             100.0 * arena.rings.bytes() as f64 / wood as f64,
         );
     }
+}
+
+/// The season has drawn the shoot out to 0.3 of its length and it is thin.
+#[test]
+fn a_shoot_cut_beyond_its_spring_tip_narrows_as_the_whole_one() {
+    let (own, foot) = (0.0009225, 0.002);
+    let cut = Taper {
+        reach: 0.,
+        lost: 0.2,
+    };
+    // A tip is a millimetre thick, or as thick as its foot.
+    let (taper, out, _) = cut.opening(own, 0.3, 0.6);
+    assert_eq!((out, taper.radius(own, foot, 0.1, 1.)), (0.5, own));
+    // Of a thicker one a cut within reach takes the end alone.
+    let (taper, out, lost) = cut.opening(0.004, 0.3, 0.15);
+    let half = 0.004 * (1. - 0.28 / 2.);
+    assert_eq!(out, 1.);
+    assert!((lost - 0.28).abs() < 1e-12);
+    assert!((taper.radius(0.004, foot, 0.1, 1.) - half).abs() < 1e-12);
+    // One that another shoot went on from had narrowed nowhere.
+    let (taper, out, _) = Taper::default().opening(0.004, 0.3, 0.2);
+    assert_eq!((out, taper.radius(0.004, foot, 0.1, 1.)), (1., 0.004));
 }

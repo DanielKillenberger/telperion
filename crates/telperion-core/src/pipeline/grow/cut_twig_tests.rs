@@ -1,9 +1,11 @@
 //! What a cut leaves of the fine twigs, on the tree as it is drawn.
-use super::Solid;
+use super::{go_with_the_bark, Solid};
+use crate::math::Vec3;
 use crate::mesh::{Foliage, GrowthSession, TreeMesh};
 use crate::over_seeds::{over_seeds, worst_of};
 use crate::pipeline::surface::{Curve, CurvePoint, CurveRun};
 use crate::presets::{Family, Preset};
+use crate::tree::{Bloom, CutFace, CutTool, Drawn, Grain, Node, SawPlane, Tree, WoodBloom};
 
 /// A species, its age and its seed.
 pub(super) type Specimen = (Preset, f64, u32);
@@ -245,4 +247,53 @@ fn an_uncut_node_is_written_as_before() {
         serde_json::from_str::<crate::tree::Node>(&text).unwrap(),
         node
     );
+}
+
+/// A limb rises, bends over and comes down on a level saw from above.
+#[test]
+fn only_the_flowers_at_the_cut_go_with_its_bark() {
+    let nodes = [(0., -2.), (0., 1.), (1., 1.), (1., 0.5)];
+    let node = |(i, (x, y)): (usize, (f64, f64))| Node {
+        position: Vec3::new(x, y, 0.),
+        radius: 0.05,
+        parent: i.checked_sub(1).map(|at| at as u32),
+        ..Node::root()
+    };
+    // The saw comes in at a slant and takes the bark on one side higher up.
+    let normal = Vec3::new(0.6, -0.8, 0.);
+    let bud = |node, x, y| WoodBloom {
+        bloom: Bloom { node, share: 0.5 },
+        key: 0,
+        origin: Vec3::ZERO,
+        seat: Vec3::new(x, y, 0.),
+        outward: Vec3::X,
+        radius: 0.05,
+    };
+    let mut tree = Tree {
+        nodes: nodes.into_iter().enumerate().map(node).collect(),
+        wood_blooms: vec![bud(1, -0.05, -1.), bud(3, 0.95, 0.51), bud(3, 1.05, 0.51)],
+        faces: vec![CutFace {
+            at: 3,
+            rings: Vec::new(),
+            sawn: 0,
+            heartwood: 0.,
+            plane: SawPlane {
+                normal,
+                offset: 0.2,
+            },
+            tool: CutTool::CHAINSAW,
+            seed: 0,
+            wood: 0,
+            grain: Grain::default(),
+            drawn: Drawn::default(),
+        }],
+        ..Tree::default()
+    };
+    // The first lies past the plane too, on wood the saw never met.
+    let past = |bud: &WoodBloom| (bud.seat - tree.nodes[3].position).dot(normal) > 0.;
+    let all: Vec<_> = tree.wood_blooms.iter().map(past).collect();
+    assert_eq!(all, [true, false, true]);
+    go_with_the_bark(&mut tree);
+    let left: Vec<_> = tree.wood_blooms.iter().map(|bud| bud.seat.x).collect();
+    assert_eq!(left, [-0.05, 0.95]);
 }

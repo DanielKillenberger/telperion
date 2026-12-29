@@ -57,23 +57,31 @@ pub(super) fn drawn_end(tree: &Tree, path: &[usize]) -> Option<(Vec3, f64)> {
 }
 
 /// A twig is drawn from ring to ring, and so is a shoot that still opens: where
-/// a cut gave it a ring, its radius lies between the ring before and the one it
-/// went on to.
+/// a cut gave it a ring, that lies as wide and where it was drawn between the
+/// ring before and the one it went on to.
 fn twig_as_drawn(tree: &Tree, params: &SurfaceParams, path: &[usize], samples: &mut [Sample]) {
     if tree.past.is_empty() {
         return;
     }
     let from = samples.len() - path.len();
-    let (foot, mut before) = (samples[from].d, samples[0]);
+    let foot = samples[from].d;
+    let mut before = (samples[from], tree.nodes[path[0]].position);
     let bearer = tree.nodes[path[0]].radius;
     for (ring, &node) in samples[from..].iter_mut().zip(path).skip(1) {
+        let place = tree.nodes[node].position;
         let known = tree.past.binary_search_by_key(&(node as u32), |p| p.0);
         if let Ok(at) = known {
-            let ([on, radius], step) = (tree.past[at].1, ring.p.distance(before.p));
+            let ([on, radius], (was, stood)) = (tree.past[at].1, before);
             let radius = radius * swelling(params, ring.d + on - foot, bearer);
-            ring.r = before.r + (radius - before.r) * step / (step + on);
+            // Its foot follows the bearer's bark, so it is drawn from there to
+            // the next ring, past the place of the cut.
+            let way = (place - stood).normalized();
+            let step = (place - was.p).dot(way);
+            let share = step / (step + on);
+            ring.r = was.r + (radius - was.r) * share;
+            ring.p = was.p.lerp(place + way * on, share);
         } else {
-            before = *ring;
+            before = (*ring, place);
         }
     }
 }
