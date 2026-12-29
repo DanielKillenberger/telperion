@@ -141,7 +141,7 @@ The larch's length and the magnolia's sizes were read in a search's summary of t
 
   A run an hour before gave -0.42, +0.02 and -0.18 %.
 - A flowering Yoshino cherry, which has no cones, was 0.7 % slower at first, for it was drawn through the cones' shader. That now has a variant of its own, and the cherry takes +0.07, +0.03 and +0.06 % over master, within the spread of repeated runs.
-- The Wasm grew by 9 KB over master. Joined with the forked shoots of #549 it stood 1,679 bytes over the 2,000,000 allowed, so two short lists, neither of them the cones', are now sorted by the core's own sort: 1,990,351 bytes, less than master has without cones.
+- The Wasm grows by 18 KB over the smaller engine of #557, from 1,906,272 to 1,924,186 of the 2,000,000 bytes allowed.
 
 ### Review, round 1
 
