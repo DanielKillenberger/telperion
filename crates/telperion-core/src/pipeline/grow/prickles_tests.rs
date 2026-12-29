@@ -147,34 +147,72 @@ fn seeds_place_their_own() {
     assert!(a.keys().filter(|turn| b.contains_key(turn)).count() * 100 < a.len());
 }
 
-/// A saw takes the prickles above it, and those below keep their places, but
-/// for one or two at the very edge of the face, whose bark is laid anew.
+/// Where each prickle has its station, as the shoot that bears it and the metres
+/// from that shoot's foot, and how long each shoot is.
+fn stations(tree: &Tree, owners: &[(u32, f64)]) -> (Vec<(u32, f64)>, HashMap<u32, f64>) {
+    // A cut numbers the shoots anew, and names one by its first node's key.
+    let (mut names, mut long) = (HashMap::new(), HashMap::new());
+    let along: Vec<(u32, f64)> = (owners.iter().zip(&tree.keys))
+        .zip(&tree.grown)
+        .map(|(((shoot, _), key), own)| {
+            let name = *names.entry(*shoot).or_insert(*key);
+            let long = long.entry(name).or_insert(0.);
+            *long += own;
+            (name, *long - own)
+        })
+        .collect();
+    let station = |p: &super::Prickle| {
+        let (name, start) = along[p.node as usize];
+        (name, start + f64::from(p.along))
+    };
+    (tree.prickles.each.iter().map(station).collect(), long)
+}
+
+/// A saw shortens the shoots it meets and takes the bark above it. A prickle
+/// stays if its shoot still reaches its station and its foot is under the saw,
+/// and goes if either is not so.
 #[test]
 fn a_saw_takes_the_bark_and_what_stands_on_it() {
     let mut session = GrowthSession::begin(bark(300., 12., 4)).unwrap();
     session.grow_to(12.).unwrap();
-    let whole = session.drawn_growth(12.).unwrap().thorns.unwrap();
+    let grown = |session: &GrowthSession| {
+        let mut owners = Vec::new();
+        let season = SeasonPose::growth_unfold(12., 12);
+        let (_, tree) = session
+            .tree_at_season(season, Detail::FULL, Some(&mut owners))
+            .unwrap();
+        let drawn = session.drawn_growth(12.).unwrap().thorns.unwrap();
+        let own = drawn.foliage.instances;
+        let places: Vec<_> = (0..own.len()).map(|k| own.position(k)).collect();
+        (stations(&tree, &owners), places)
+    };
+    let ((stood, _), whole) = grown(&session);
+    assert_eq!(stood.len(), whole.len());
     // All above a plane through the trunk.
     let up = [0.5, 0.75_f64.sqrt(), 0.];
     let slant = Solid::from_world([0.; 3], 0., &[([0., 1.5, 0.], up.map(|c| -c))]);
     session.cut(&slant).unwrap();
-    let left = session.drawn_growth(12.).unwrap().thorns.unwrap();
-    let places = |t: &crate::mesh::Thorns| {
-        let own = &t.foliage.instances;
-        (0..own.len()).map(|k| own.position(k)).collect::<Vec<_>>()
-    };
-    let above = |p: &crate::math::Vec3| up[0] * p.x + up[1] * (p.y - 1.5);
-    let (whole, left) = (places(&whole), places(&left));
-    let air = left.iter().filter(|p| above(p) > 0.).count();
-    assert!(
-        whole.iter().any(|p| above(p) > 0.) && air == 0,
-        "{air} stand on air"
-    );
-    let stays = |p: &&crate::math::Vec3| left.iter().any(|q| q.distance(**p) < 1e-3);
-    let (kept, gone): (Vec<_>, Vec<_>) = whole.iter().partition(stays);
-    assert_eq!(kept.len(), left.len());
-    let mut lost = gone.into_iter().map(above).filter(|h| *h <= 0.);
-    assert!(lost.all(|h| h > -0.01), "one was lost under the face");
+    let ((_, long), left) = grown(&session);
+    let (mut stay, mut off, mut short) = (0, 0, 0);
+    for ((shoot, station), at) in stood.iter().zip(&whole) {
+        let above = up[0] * at.x + up[1] * (at.y - 1.5);
+        // A shoot's nodes count on from its own key, so its first is near by.
+        let same = |name: &u32| name.abs_diff(*shoot) < 32;
+        let long = long.iter().find(|(name, _)| same(name)).map(|l| *l.1);
+        let reached = long.is_some_and(|long| *station <= long);
+        let stays = left.iter().any(|q| q.distance(*at) < 1e-3);
+        assert_eq!(
+            stays,
+            reached && above <= 0.,
+            "{station} m up a shoot of {:?} m, {above} m above the saw",
+            long
+        );
+        stay += usize::from(stays);
+        off += usize::from(above > 0.);
+        short += usize::from(above <= 0. && !reached);
+    }
+    assert_eq!(stay, left.len());
+    assert!(stay > 100 && off > 100 && short > 0, "{stay} {off} {short}");
 }
 
 /// Its time is the year's own, whichever way the years are played: over no
@@ -238,7 +276,7 @@ fn no_density_is_worked_through_for_nothing() {
     f.traits.form.prickle_life = 1e-20;
     assert!(grown(&f).prickles.is_empty());
     // A moment's worth would fit, but the place in the count does not.
-    f.traits.form.prickle_density = 1e22;
+    f.traits.form.prickle_density = 1e19;
     f.traits.form.prickle_life = 3e-15;
     let refused = skeleton(GrowInput::of(&f).unwrap()).map(|_| ());
     let named = matches!(
@@ -287,34 +325,60 @@ fn a_ring_brings_whole_prickles_or_is_refused() {
     }
 }
 
-/// However many prickles are asked for and however short they live, they are
-/// refused by name or stand there with a size.
+/// Whatever the density and however short the life, the places of a ring are
+/// whole numbers, each born within the ring's year, or are refused by name. No
+/// place is visited here, so a range may be as long as it likes.
 #[test]
-fn an_absurd_row_is_refused_or_drawn_and_never_a_number_that_is_none() {
-    let (mut drawn, mut refused) = (0, 0);
-    for (density, life) in [1e15, 1e18, 1e20, 1e25, 1e30]
-        .into_iter()
-        .flat_map(|d| [1e-20, 3e-15, 1e-10, 1e-5, 1.].map(|l| (d, l)))
-    {
-        for age in [12., 13.] {
-            let mut f = bark(density, age, 1);
-            f.traits.form.prickle_life = life;
-            match skeleton(GrowInput::of(&f).unwrap()) {
-                Ok(grown) => {
-                    let each = &grown.tree.prickles.each;
-                    let sound = |p: &super::Prickle| p.size > 0. && p.size.is_finite();
-                    assert!(each.iter().all(sound), "{density} {life} {age}");
-                    drawn += 1;
-                }
-                Err(crate::Error::Memory { store, .. }) => {
-                    assert_eq!(store, "prickles");
+fn no_absurd_row_makes_a_place_that_is_none() {
+    let (mut held, mut refused) = (0, 0);
+    for density in [1e15, 1e18, 1e20, 1e25, 1e30, 1e308] {
+        for share in [1e-20, 3e-15, 1e-10, 1e-5, 1.] {
+            // The bark of a tenth of a metre of twig, and of trunk.
+            for bark in [1e-3, 0.3] {
+                let (before, room) = (0.5, 0.5 + density * bark);
+                let Ok(places) = super::places(before, room, 1. - share, 1.) else {
                     refused += 1;
+                    continue;
+                };
+                let (first, last) = (*places.start(), *places.end());
+                assert!(last as f64 <= super::COUNTS.min(room));
+                if first <= last {
+                    let born = [first, last].map(|k| (k as f64 - before) / (room - before));
+                    assert!(born.iter().all(|b| (0. ..=1.).contains(b)), "{born:?}");
                 }
-                Err(other) => panic!("{density} {life} {age}: {other:?}"),
+                held += 1;
             }
         }
     }
-    assert!(drawn > 0 && refused > 0, "{drawn} drawn, {refused} refused");
+    assert!(held > 0 && refused > 0, "{held} held, {refused} refused");
+}
+
+/// On whole trees the same: each of these bears at most some hundred thousand
+/// candidates, or asks for more than any machine has addresses for.
+#[test]
+fn an_absurd_row_is_refused_or_drawn() {
+    let bounded = [
+        (1e15, 1e-20),
+        (1e15, 3e-15),
+        (1e15, 1e-11),
+        (1e18, 1e-20),
+        (1e18, 3e-15),
+        (1e25, 1e-20),
+    ];
+    let boundless = [(1e30, 3e-15), (1e30, 1.)];
+    for (density, life) in bounded.into_iter().chain(boundless) {
+        let mut f = bark(density, 12., 1);
+        f.traits.form.prickle_life = life;
+        match skeleton(GrowInput::of(&f).unwrap()) {
+            Ok(grown) => {
+                let sound = |p: &super::Prickle| p.size > 0. && p.size.is_finite();
+                assert!(grown.tree.prickles.each.iter().all(sound));
+                assert!(density < 1e30, "{density} {life}");
+            }
+            Err(crate::Error::Memory { store, .. }) => assert_eq!(store, "prickles"),
+            Err(other) => panic!("{density} {life}: {other:?}"),
+        }
+    }
 }
 
 /// On a fluted trunk too a slanted saw leaves just those whose own bark stays.
