@@ -10,7 +10,7 @@ struct Ramp {
     #[cfg(any(test, target_arch = "wasm32"))]
     last: Option<([f32; 16], f64)>,
     #[cfg(any(test, target_arch = "wasm32"))]
-    moved: bool,
+    last_change: Option<f64>,
     phase: f64,
 }
 
@@ -21,10 +21,11 @@ impl Ramp {
         // Use the same aspect each time so resizing alone isn't a turn.
         let view = camera.view_projection(1.);
         let (previous, then) = self.last.replace((view, ms))?;
-        // A pointer may update on alternate refreshes. Bridge one held pose.
-        let changed = previous != view;
-        let moving = changed || self.moved;
-        self.moved = changed;
+        // Bridge the gap between 30 Hz pointer updates on faster displays.
+        if previous != view {
+            self.last_change = Some(ms);
+        }
+        let moving = self.last_change.is_some_and(|last| ms - last < 34.);
         // A long pause in a background tab must not jump the whole ramp.
         let step = (ms - then).clamp(0., 50.) * 0.003;
         let phase = (self.phase + if moving { step } else { -step }).clamp(0., 1.);
@@ -140,9 +141,9 @@ mod tests {
             camera.target.z -= if i % 2 == 0 { 10. } else { 20. };
             assert_eq!(ramp.advance(camera, f64::from(i) * 16.), None);
         }
-        for i in 24..50 {
-            camera.position.x = f64::from(i / 2);
-            ramp.advance(camera, f64::from(i) * 16.);
+        for i in 24..76 {
+            camera.position.x = f64::from(i / 4);
+            ramp.advance(camera, 400. + f64::from(i - 24) * 1000. / 120.);
         }
         assert_eq!(ramp.phase, 1.);
     }
@@ -167,11 +168,13 @@ mod tests {
             }
             assert!((ramp.phase - 1.).abs() < 1e-6);
             let last = pose(f64::from(steps));
-            // One held tick, then the same full fade as before.
-            ramp.advance(last, time(steps + 1));
-            assert!((ramp.phase - 1.).abs() < 1e-6);
-            for i in 2..=steps + 2 {
+            let held = hz / 30;
+            for i in 1..=held {
                 ramp.advance(last, time(steps + i));
+                assert!((ramp.phase - 1.).abs() < 1e-6);
+            }
+            for i in 1..=steps + 1 {
+                ramp.advance(last, time(steps + held + i));
             }
             assert_eq!(ramp.phase, 0.);
             assert!(ramp.advance(pose(0.), 60_000.).unwrap() < 0.07);

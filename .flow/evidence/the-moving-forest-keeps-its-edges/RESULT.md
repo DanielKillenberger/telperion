@@ -10,7 +10,7 @@ Cutting the leaf at each sample instead of the centre changed it to −1.94.
 A repeat of the control gave 18.49. No previous picture, motion vectors
 or sharpening enter this path.
 
-Holding detail fixed and following the camera, frames 145–155 on the
+Holding new page uploads and following the camera, frames 145–155 on the
 original constant-speed leg gave these RMS changes that reversed within
 one frame. All values are levels of limited-range luma.
 
@@ -43,7 +43,7 @@ one-frame flash. It refused a blank sequence and a frozen candidate.
 
 | Draw | Crown | Stem bank | Grass |
 |---|---:|---:|---:|
-| Control, fixed detail | 7.740 | 3.262 | 2.497 |
+| Control, no new page uploads | 7.740 | 3.262 | 2.497 |
 | 1.5 px footprint | 3.443 | 1.661 | 1.137 |
 | 2 px footprint | 2.826 | 1.418 | 0.935 |
 | Repeated control | 7.740 | 3.262 | 2.497 |
@@ -137,7 +137,9 @@ await captureForestTurn({
 Here `groundAt(x, z)` returns mesh height, `setPageCamera(eye, target)`
 moves the page and renderer together, and `drawOneTick()` pumps pending
 detail and returns the JSON stats of one draw. Omit both callbacks for
-the fixed-detail control. `write(rgb)` appends a Uint8Array to an empty
+the fixed-detail control. The driver refuses pending detail and freezes
+selection at the last warmup draw before tick 150. The original shader
+probes above held new page uploads only. They did not lock tier selection. `write(rgb)` appends a Uint8Array to an empty
 file in order. The driver fixes wind and camera times, warms the opening
 for 42 draws, starts walking at outward tick 96 and reads ticks 150–180
 once each without offsets. Each file has 342,835,200 bytes. Run the
@@ -146,8 +148,8 @@ captured before the reusable driver was extracted.
 
 Review added checks for an unchanged view at a different target distance,
 alternating pointer updates, reattaching the canvas and shifted reference
-draws. One held tick bridges alternating updates before the same fade.
+draws. A 34 ms hold bridges gaps between 30 Hz pointer updates on faster displays.
 The two motion ramp tests, both generation guards, both compile-size
 checks, shader validation and the three browser-helper unit cases passed.
-The numbers above predate the one-tick hold. The revised GPU check is
+The numbers above predate this hold. The revised GPU check is
 pending the reserved card.

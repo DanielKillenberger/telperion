@@ -30,3 +30,12 @@ The host requested a stack on #566 because both changes use the last
 colour target. Keep the underlying samples and the grade. Try spatial
 reconstruction in display light first. If it has to depend on movement,
 ease it over about a third of a second. [Measurements](../evidence/the-moving-forest-keeps-its-edges/RESULT.md).
+
+## Review refinements
+
+The projected view determines movement. Keep the ramp across a canvas
+resize and bridge updates from a 30 Hz pointer on a faster display.
+Offset reference draws neither advance nor use this ramp. The retained
+browser check starts with the loaded stand, just as the existing capture
+helper does. It locks selection for its fixed-detail comparison and
+leaves it free for the page's normal upload path.

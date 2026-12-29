@@ -15,6 +15,7 @@ it("follows the creek keys, eases into the bend and takes 31 single draws", asyn
   const device = { queue: { onSubmittedWorkDone() {} } };
   const canvas = { width: 2560, height: 1440, getContext: () => ({ getConfiguration: () => ({ device }) }) };
   const renderer = {
+    setLodFrozen: vi.fn(), hasPendingHeroes: () => false,
     setScene: vi.fn(), setWindField: vi.fn(), setWindTime: vi.fn(), setPixelOffset: vi.fn(),
     setCamera: vi.fn(), draw: vi.fn(() => '{"skipped":false}'),
   };
@@ -28,4 +29,11 @@ it("follows the creek keys, eases into the bend and takes 31 single draws", asyn
   expect(renderer.setCamera.mock.calls.at(-31)?.slice(0, 3)).toEqual(eye(150));
   expect(read.mock.calls).toEqual(Array(31).fill([false]));
   expect(write).toHaveBeenCalledTimes(31);
+  expect(renderer.setLodFrozen.mock.calls).toEqual([[false], [true], [false]]);
+  renderer.setLodFrozen.mockClear();
+  await captureForestTurn({
+    canvas, renderer, creek: { path, light: {} }, groundAt: ground, nearWind: { settle() {} },
+    write, draw: renderer.draw,
+  });
+  expect(renderer.setLodFrozen.mock.calls).toEqual([[false]]);
 });

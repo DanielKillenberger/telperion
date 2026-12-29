@@ -21,10 +21,12 @@ export function turnPose(keys, groundAt, frame) {
 export async function captureForestTurn({
   canvas, renderer, nearWind, creek, groundAt, write,
   pose = (eye, target) => renderer.setCamera(...eye, ...target),
-  draw = () => renderer.draw(),
+  draw: tick,
 }) {
   if (canvas.width !== 2560 || canvas.height !== 1440) throw Error("Expected 2560 × 1440");
   const { device } = canvas.getContext("webgpu").getConfiguration();
+  const draw = tick ?? (() => renderer.draw());
+  renderer.setLodFrozen(false);
   renderer.setScene(JSON.stringify({ ...creek.light, windStrength: 0 }));
   renderer.setWindField(false);
   renderer.setWindTime(0);
@@ -41,6 +43,10 @@ export async function captureForestTurn({
       await device.queue.onSubmittedWorkDone();
     }
     for (let frame = 96; frame <= 180; frame++) {
+      if (!tick && frame === 150) {
+        if (renderer.hasPendingHeroes()) throw Error("Detail still uploading");
+        renderer.setLodFrozen(true);
+      }
       point(frame);
       if (frame < 150) {
         if (JSON.parse(draw()).skipped) throw Error("Skipped motion warmup");
@@ -52,5 +58,6 @@ export async function captureForestTurn({
     }
   } finally {
     capture.dispose();
+    if (!tick) renderer.setLodFrozen(false);
   }
 }
