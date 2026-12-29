@@ -45,6 +45,7 @@ Every shipped tree looks as before; only trees of your own with `scaleAppress` a
 - **A shoot whose leaves are pressed to it forks into thin cords**, each clothed to its tip: in one plane as a red cedar's (`sprayFlatten` 1) or all round as a sugi's (0). Leaves too long for it, as a monkey puzzle's, leave the shoot whole.
 - **Scales in pairs keep their fan.** `oppositeLeaves` used to close it.
 - **The number of scales follows from their length**, so a shoot of 3 mm scales draws about 9,000 triangles close up. A 40-year hinoki took 18 ms a frame from 6 m in our measurement, a Norway spruce 19.
+- **`sideBudBreak` says how readily such a shoot's side buds open**, new under `/canopy`, 0 to 1. At 1, the default, it opens all its branches; at 0.3 it is a few long ropes, as a sugi's. The buds near the tip open first.
 
 ### Old trees may keep their dead limbs
 

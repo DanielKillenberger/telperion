@@ -138,3 +138,44 @@ fn no_two_branches_are_alike() {
         }
     }
 }
+
+/// Buds open one after another, and no branch, leaf or shoot jumps with them.
+#[test]
+fn side_buds_open_by_degree_from_a_single_cord() {
+    let mut canopy = canopy();
+    let mut of = |share: f64| {
+        canopy.side_bud_break = share;
+        let (forks, leaves) = grown(0.004, 100., &law(&canopy, 0.92, 0.5, 0.)).unwrap();
+        assert_eq!(forks.share, 1.);
+        let area: f64 = leaves.iter().map(|l| l.size * l.size).sum();
+        (forks.branches.map(|b| b.length), area)
+    };
+    let mut last = of(0.);
+    assert!(last.0[1..].iter().all(|l| *l == 0.));
+    for step in 1..=200 {
+        let now = of(f64::from(step) / 200.);
+        for (new, old) in now.0.iter().zip(last.0) {
+            assert!(*new >= old - 1e-12 && new - old < 0.006, "{old} to {new}");
+        }
+        assert!(
+            (now.1 / last.1 - 1.).abs() < 0.08,
+            "{} to {}",
+            last.1,
+            now.1
+        );
+        last = now;
+    }
+    assert!(last.0[1..].iter().all(|l| *l > 0.002));
+}
+
+#[test]
+fn the_buds_near_the_tip_and_on_the_shoot_itself_open_first() {
+    let waits = |k: usize| fork(k).waits();
+    for k in 1..FIRST {
+        assert!(waits(k) < waits(k - 1), "bud {k}");
+    }
+    let latest = (0..FIRST).map(waits).fold(0., f64::max);
+    for k in FIRST..BRANCHES - 1 {
+        assert!(waits(k) > latest && waits(k) < 1., "bud {k}");
+    }
+}

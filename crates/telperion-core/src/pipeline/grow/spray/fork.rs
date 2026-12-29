@@ -95,6 +95,28 @@ fn fork(k: usize) -> Fork {
     }
 }
 
+impl Fork {
+    /// The share of open buds at which this one starts to open. The shoot's own
+    /// buds open before those on its branches, and on both the nearest to the
+    /// tip first, as buds do.
+    fn waits(&self) -> f64 {
+        let low = 1. - self.attach;
+        match self.parent {
+            0 => 0.5 * low,
+            on => 0.5 + 0.25 * (low + 1. - fork(on - 1).attach),
+        }
+    }
+
+    /// How far its bud is open where `share` of all are: none at nought, every
+    /// one wholly at one.
+    fn open(&self, share: f64) -> f64 {
+        /// The share of buds that open while one does.
+        const WHILE: f64 = 0.25;
+        let waits = self.waits();
+        smoothstep(waits, waits + WHILE, share * (1. + WHILE))
+    }
+}
+
 /// How far a branch bends back toward the tip.
 const BEND: f64 = 0.35;
 
@@ -190,9 +212,11 @@ impl Forks {
         let lap = OVERLAP * leaf;
         let long = |k: usize| length * fork(k).share;
         let room = |k: usize| smoothstep(7., 13., long(k) / lap);
+        // A bud that stays closed takes its branch away.
+        let out = |k: usize| room(k) * fork(k).open(law.canopy.side_bud_break);
         let all = length
             + (0..BRANCHES - 1)
-                .map(|k| long(k) * room(k).powi(2))
+                .map(|k| long(k) * out(k).powi(2))
                 .sum::<f64>();
         let share = (0..BRANCHES - 1).map(room).fold(0., f64::max);
         // A shoot loses no leaf by forking: they stand closer where the
@@ -218,7 +242,7 @@ impl Forks {
             let round = GOLDEN * k as f64;
             let azimuth = flat + (1. - law.flatten) * turn(flat, round) + 0.3 * draw(k, 3);
             let parent = branches[parent];
-            let grown = room(k) * parent.grown;
+            let grown = out(k) * parent.grown;
             let (start, frame) = parent.at(attach);
             branches[k + 1] = Branch {
                 start,

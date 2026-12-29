@@ -385,6 +385,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("basalShedding", 0.0),
             ("caulineStemShare", 0.0),
             ("leafSplay", 0.0),
+            ("sideBudBreak", 1.0),
         ];
         for (key, value) in dormant {
             assert_eq!(canopy.remove(key).unwrap().as_f64(), Some(value), "{key}");

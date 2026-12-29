@@ -913,6 +913,17 @@ Flattens shoot foliage orientation and placement from 3D radial scatter (0, dorm
 - dormant: `cauline` zero, or every shoot ends in fronds
 - blend: linear; tuning: `canopy_spray_flatten` (flattens shoot foliage from 3D radial scatter into planar, overlapping, forward-imbricated conifer branchlet sprays), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/canopy/sideBudBreak`
+
+How readily the side buds of a forked shoot open, as the share of them that do. Those near the tip open first, and those on the shoot itself before those on its branches, so with fewer open a shoot is a few long cords with air between them. A bud that opens grows its branch out by degree. Every bud opens at one, and at zero the shoot is a single cord.
+
+- real, share, [0, 1], default 1
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 22, as invalid input `side bud break`
+- dormant: `cauline` zero, or every shoot ends in fronds, or broad leaves, or no leaf pressed to its shoot (`scaleAppress` zero)
+- note: Leaves too long for a branch of the shoot keep its buds closed at any value.
+- blend: linear; tuning: `canopy_side_bud_break` (how readily the side buds of a shoot of scales or awls open, from a single cord at zero to every branch at one), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/canopy/oppositeLeaves`
 
 Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spiral, 1 opposite 180-degree pairs rotating 90 degrees at each successive station while conserving modeled optical leaf area); dormant at zero.

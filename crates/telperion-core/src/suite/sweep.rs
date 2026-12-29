@@ -255,6 +255,7 @@ const HELD: &[&str] = &[
     "/traits/wood/sapwoodResp",
     // scale-conifer-sprays: dormant at 0 across all 12 shipped presets.
     "/canopy/sprayFlatten",
+    "/canopy/sideBudBreak",
     "/element/scaleAppress",
     // opposite-attachment: dormant at 0 across all 12 shipped presets.
     "/canopy/oppositeLeaves",
