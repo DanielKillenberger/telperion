@@ -76,8 +76,9 @@ function timber({ family, tsl, moving, glsl, wgsl }: Skin, rows: DataTexture, si
 function nodes(material: Drawn, tsl: typeof import("three/tsl"), { glsl, wgsl }: Pick<Skin, "glsl" | "wgsl">, rows: DataTexture, side: 1 | -1): void {
   const t = tsl as unknown as Record<string, Node>;
   const place = t.attribute("aCut", "vec4"), rest = t.varying(t.positionGeometry), form = t.varying(t.normalGeometry);
-  // Three.js draws every cut of a tree by the nodes of the first, so they ask for the rows of the one they draw.
-  material.cutRows = rows;
+  // Three.js draws every cut of a tree by the nodes of the first, so they ask for the rows and the side of the one they draw.
+  Object.assign(material, { cutRows: rows, cutSide: side });
+  const out = t.uniform(1).onObjectUpdate(({ material }: { material: Drawn }) => material.cutSide);
   const map = t.texture(rows).setName("cut_rows").onObjectUpdate(({ material }: { material: Drawn }) => material.cutRows);
   const asked = (wgpu: boolean): Node => {
     const [entry, handed] = wgpu ? ["fn tree_cut(", "cutRows:texture_2d<f32>,"] : ["mat4 tree_cut(", "sampler2D cutRows,"];
@@ -89,13 +90,13 @@ function nodes(material: Drawn, tsl: typeof import("three/tsl"), { glsl, wgsl }:
     const own = wgpu ? "" : "#define cut_rows_sampler cut_rows\n";
     return (wgpu ? t.wgslFn : t.glslFn)(entry + handed + source.slice(from + entry.length), [(wgpu ? t.wgsl : t.glsl)(own + source.slice(0, from))]);
   };
-  const look = t.Fn((builder: Node) => asked(builder.renderer.backend.isWebGPUBackend === true)(map, place.xyz, rest, form.mul(side), rest.dFdx(), rest.dFdy(), t.attribute("color", "vec3")), "mat4")().toVar();
+  const look = t.Fn((builder: Node) => asked(builder.renderer.backend.isWebGPUBackend === true)(map, place.xyz, rest, form.mul(out), rest.dFdx(), rest.dFdy(), t.attribute("color", "vec3")), "mat4")().toVar();
   const far = t.positionView.length().max(1e-6);
   const near = t.cameraProjectionMatrix.mul(t.vec4(t.positionView.sub(t.positionView.div(far).mul(place.w).mul(far.mul(1e-5).add(2e-5))), 1));
   const clip = t.cameraProjectionMatrix.mul(t.vec4(t.positionView, 1));
   // The pattern turns with the stem it is on, which is where the mesh says.
   const looks = t.Fn(({ material }: { material: Drawn }) => {
-    const way = look.element(1).xyz.mul(side);
+    const way = look.element(1).xyz.mul(out);
     return material.stemRows ? stemTurned(t, t.varyingProperty("vec4", "vStemTurn"), way) : way;
   })();
   Object.assign(material, {

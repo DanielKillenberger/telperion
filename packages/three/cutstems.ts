@@ -10,7 +10,7 @@ import { at, chunk } from "./light";
 type Node = any;
 /** What a material has beside Three.js's own: the texture it is drawn by, for
  * `WebGPURenderer`, which draws all of one name by the nodes of the first. */
-export type Drawn = Material & { stemRows?: DataTexture; cutRows?: DataTexture; positionNode?: Node };
+export type Drawn = Material & { stemRows?: DataTexture; cutRows?: DataTexture; cutSide?: number; positionNode?: Node };
 
 /** Stems beside each other in the texture, two texels each: the turn, and the
  * way after it. */
