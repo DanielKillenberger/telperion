@@ -70,6 +70,7 @@ fn small() -> TreeMesh {
             instances: leaves(2),
         },
         organ: None,
+        thorns: None,
         bounds: Bounds {
             min: Vec3::ZERO,
             max: Vec3::Y,

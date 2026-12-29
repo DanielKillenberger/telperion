@@ -195,6 +195,10 @@ pub struct Tree {
     /// Old-wood seats share their bearing node and have distinct lineage keys.
     #[cfg_attr(feature = "json", serde(skip))]
     pub wood_blooms: Vec<WoodBloom>,
+    /// The prickles on the bark, limb by limb. Empty on every tree whose bark
+    /// bears none, and never stored, as `sections` is.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) prickles: crate::pipeline::grow::Prickles,
     /// The short shoots' tips, in node order (fn-223). Empty on every tree
     /// whose ages state no cluster, and never stored, as `sections` is.
     #[cfg_attr(feature = "json", serde(skip))]

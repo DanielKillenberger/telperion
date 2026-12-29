@@ -216,4 +216,26 @@ mod tests {
         assert_eq!(petals.level_indices, petals.indices);
         assert!(element_of(&whole, Part::Fruit).is_none());
     }
+
+    /// Prickles are drawn among the flowers of a near tree, and a far one's
+    /// groups of petals are made of flowers alone.
+    #[test]
+    fn a_far_tree_groups_no_prickle_as_a_petal() {
+        use telperion_core::presets::Preset;
+        for preset in [Preset::EuropeanBeech, Preset::YoshinoCherry] {
+            let placed = |density| {
+                let mut f = preset.parameters();
+                f.age = 6.0;
+                f.traits.form.prickle_density = density;
+                let mesh = telperion_core::mesh::drawn(&f).unwrap();
+                assert_eq!(mesh.thorns.is_some(), density > 0.0);
+                let groups = blossoms(&mesh);
+                groups
+                    .iter()
+                    .map(|g| g.foliage.instances.clone())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(placed(0.0), placed(200.0));
+        }
+    }
 }

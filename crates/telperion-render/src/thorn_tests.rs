@@ -1,0 +1,107 @@
+//! What the flowers' set becomes with prickles behind them.
+use super::*;
+use telperion_core::{foliage::withered, presets::Preset, Family};
+
+fn grown(preset: Preset, age: f64, density: f64) -> TreeMesh {
+    let mut f: Family = preset.parameters();
+    (f.age, f.skeleton.seed) = (age, 1);
+    f.traits.form.prickle_density = density;
+    telperion_core::mesh::drawn(&f).unwrap()
+}
+
+fn read(leaf: [u32; 3]) -> (f64, f64) {
+    let code = (leaf[2] >> 16) - MARK;
+    let value = |c: &Codes, code: u32| c.0 * (f64::from(code) / c.1).exp2();
+    let length = value(&LENGTHS, code % LENGTHS.2);
+    (length, value(&RADII, code / LENGTHS.2))
+}
+
+#[test]
+fn flowers_keep_their_places_and_prickles_stand_behind_them() {
+    let mesh = grown(Preset::YoshinoCherry, 6., 200.);
+    let (flowers, thorns) = (mesh.organ.as_ref().unwrap(), mesh.thorns.as_ref().unwrap());
+    let all = borne(&mesh).unwrap();
+    all.element.validate().unwrap();
+    let count = flowers.instances.len();
+    assert_eq!(all.instances.len(), count + thorns.foliage.instances.len());
+    let marked = |leaf: &[u32; 3]| leaf[2] >> 16 >= MARK && !withered(*leaf);
+    let (florets, prickles) = all.instances.leaves.split_at(count);
+    assert!(!florets.iter().any(marked) && prickles.iter().all(marked));
+    let step = all.instances.reference.step().length();
+    for k in (0..count).step_by(97) {
+        let moved = all
+            .instances
+            .position(k)
+            .distance(flowers.instances.position(k));
+        assert!(moved <= step, "a floret moved {moved} m");
+    }
+    for (k, &leaf) in prickles.iter().enumerate().step_by(31) {
+        let own = &thorns.foliage.instances;
+        let (length, radius) = read(leaf);
+        let is = own.reference.scale(own.leaves[k]) * thorns.length;
+        assert!((length / is - 1.).abs() < 0.021, "{length} for {is}");
+        assert!((radius / f64::from(thorns.radii[k]) - 1.).abs() < 0.1);
+        assert!(all.instances.position(count + k).distance(own.position(k)) <= step);
+    }
+}
+
+/// The levels of the two stand apart, and the card still goes before the
+/// florets' own.
+#[test]
+fn no_floret_is_drawn_as_a_prickle() {
+    let bare = grown(Preset::YoshinoCherry, 6., 0.);
+    let mesh = grown(Preset::YoshinoCherry, 6., 200.);
+    let flowers = &bare.organ.as_ref().unwrap().element;
+    let all = borne(&mesh).unwrap();
+    let [stalks, prickles] = levels(&all.element);
+    assert_eq!([stalks, 0], levels(flowers));
+    assert_eq!(prickles, 3);
+    let (alone, among) = (
+        crate::card::carded(flowers),
+        crate::card::carded(&all.element),
+    );
+    assert!(among.levels.len() <= crate::MAX_LEVELS);
+    let florets = |e: &Element, from: usize| {
+        let own = e.levels[from..].iter();
+        own.map(|l| (l.indices.len(), l.deviation))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(florets(&alone, stalks), florets(&among, stalks + prickles));
+}
+
+#[test]
+fn a_tree_of_no_flowers_bears_its_prickles_alone() {
+    let mesh = grown(Preset::EuropeanBeech, 12., 200.);
+    let all = borne(&mesh).unwrap();
+    all.element.validate().unwrap();
+    assert_eq!(levels(&all.element), [0, 3]);
+    assert_eq!(
+        all.instances.len(),
+        mesh.thorns.as_ref().unwrap().radii.len()
+    );
+    // A tree without any is handed on as it is.
+    assert!(borne(&grown(Preset::EuropeanBeech, 12., 0.)).is_none());
+    let flowers = grown(Preset::YoshinoCherry, 6., 0.);
+    assert!(matches!(borne(&flowers), Some(Cow::Borrowed(_))));
+}
+
+/// A forest's near tree and the Studio's packet bring them along.
+#[test]
+fn every_wire_carries_them() {
+    use crate::{forest::wire, HeroMesh};
+    let mesh = grown(Preset::EuropeanBeech, 12., 200.);
+    let all = borne(&mesh).unwrap().into_owned();
+    let (sent, _) = wire::decode_tree_mesh(&wire::encode_tree_mesh(&mesh).unwrap()).unwrap();
+    assert_eq!(sent.organ.unwrap().instances, all.instances);
+    let packet = crate::studio_wire::encode_studio_packet(&mesh, 0., true).unwrap();
+    let packet = crate::studio_wire::decode_studio_packet(&packet).unwrap();
+    assert_eq!(packet.organ_limbs.unwrap().len(), all.instances.len());
+    let hero = HeroMesh::packed(std::sync::Arc::new(mesh)).unwrap();
+    let detail = wire::encode_detail(&hero).unwrap();
+    let detail = wire::PacketBytes::Here(detail.into());
+    let detail = wire::DetailPacket::read(detail).unwrap();
+    assert_eq!(
+        detail.organ.unwrap().head.count as usize,
+        all.instances.len()
+    );
+}

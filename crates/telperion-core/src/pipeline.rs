@@ -281,6 +281,9 @@ pub struct Outputs {
     /// that flowers nowhere.
     #[cfg(feature = "geometry")]
     pub organ: Option<crate::mesh::Foliage>,
+    /// The prickles on its bark, where it bears any and leaves were asked for.
+    #[cfg(feature = "geometry")]
+    pub thorns: Option<crate::mesh::Thorns>,
     /// Canonical per-floret opening draws in `[0, 1)` (`-1.0` for rachis; up to
     /// 2 for a frond's cluster that flowers all year) in
     /// lockstep with `organ.instances.leaves` when `Request::full_bloom_phenology`
@@ -501,6 +504,7 @@ fn fitted(tree: &mut Tree) {
     tree.keys.shrink_to_fit();
     tree.grown.shrink_to_fit();
     tree.blooms.shrink_to_fit();
+    tree.prickles.each.shrink_to_fit();
     tree.clusters.shrink_to_fit();
     tree.clustered.shrink_to_fit();
     tree.leafing.shrink_to_fit();

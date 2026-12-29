@@ -33,8 +33,9 @@ pub struct Uniforms {
     /// Characteristic thinning radius (`thin_radius(element)`) in `.x`, used
     /// by `leaf_kept` while `sphere.w` stays the true bounding sphere radius;
     /// `.y` carries the conservative frustum-only cull radius when form
-    /// variation is active (`0.0` when dormant); `.zw` reserved.
-    /// `.z` is `Instances::overlap`.
+    /// variation is active (`0.0` when dormant); `.z` is
+    /// `Instances::overlap` and `.w` how many levels, behind the rachis's,
+    /// are a prickle's.
     pub thin: [f32; 4],
 }
 

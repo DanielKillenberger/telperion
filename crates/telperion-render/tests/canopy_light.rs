@@ -95,6 +95,7 @@ fn shell() -> TreeMesh {
         curve: Default::default(),
         foliage: Foliage { element, instances },
         organ: None,
+        thorns: None,
         bounds: Bounds {
             min: CENTRE - Vec3::new(reach, reach, reach),
             max: CENTRE + Vec3::new(reach, reach, reach),

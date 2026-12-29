@@ -25,6 +25,8 @@ const CROWN_LEAF: &str = wgsl!("shaders/crown_leaf.wgsl");
 /// An organ's inflorescence as one unit (fn-253), which selection and the
 /// organ's draw both read, over its rachis's axis.
 const UNIT: &str = wgsl!("shaders/unit.wgsl");
+/// A prickle among the flowers, which both read too.
+const THORN: &str = wgsl!("shaders/thorn.wgsl");
 /// A felled tree's hinge, which every forest pass placing a tree reads.
 const FELL: &str = wgsl!("shaders/forest_fell.wgsl");
 
@@ -133,7 +135,7 @@ pub(crate) fn foliage() -> String {
 
 pub(crate) fn foliage_variant(developing: bool) -> String {
     let source = lit(&format!(
-        "{LEAF}\n{RACHIS}\n{UNIT}\n{STALK}\n{ORGAN}\n{LIMBS}\n{}",
+        "{LEAF}\n{RACHIS}\n{UNIT}\n{THORN}\n{STALK}\n{ORGAN}\n{LIMBS}\n{}",
         wgsl!(
             "shaders/ribbon.wgsl",
             "shaders/forest_wind.wgsl",
@@ -257,7 +259,10 @@ pub(crate) fn shadow() -> String {
 }
 
 pub(crate) fn select() -> String {
-    format!("{LEAF}\n{RACHIS}\n{UNIT}\n{}", wgsl!("shaders/select.wgsl"))
+    format!(
+        "{LEAF}\n{RACHIS}\n{UNIT}\n{THORN}\n{}",
+        wgsl!("shaders/select.wgsl")
+    )
 }
 
 /// The curve's passes; `cut` where a saw's planes end its limbs.

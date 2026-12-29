@@ -1096,7 +1096,7 @@ impl Axis {
 
 /// A floret's transform: its axis along the stalk, its first petal's face
 /// toward `face`, at `size` of the element.
-fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
+pub(super) fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
     let side = axis.cross(face);
     let m = [
         side.x * size,

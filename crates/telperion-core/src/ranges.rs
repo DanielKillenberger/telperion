@@ -138,6 +138,12 @@ pub const LEAST_THORN: f64 = 1e-4;
 pub const fn default_thorn_length() -> f64 {
     0.02
 }
+pub const fn default_prickle_length() -> f64 {
+    0.022
+}
+pub const fn default_prickle_life() -> f64 {
+    15.0
+}
 
 pub const fn default_socket_containment() -> f64 {
     0.9

@@ -1556,6 +1556,17 @@ fn convert_parts(
         };
         super::wood_buds::place(&mut tree, &stock, buds)?;
     }
+    if traits.prickle_density > 0. {
+        let bark = super::prickles::Bark {
+            arena,
+            first: &seg_first_node,
+            tip: &seg_tip_node,
+            lifts: &lifts,
+            scale,
+            opened: season.shoot_elong,
+        };
+        super::prickles::place(&mut tree, &bark, traits)?;
+    }
     tree.root_wood_radius = root_wood(&tree, collar.wood_radius);
     tree.roots = if traits.roots.adventitious_rooting > 0. && traits.coarse_root_ratio > 0. {
         use crate::pipeline::roots::aerial;

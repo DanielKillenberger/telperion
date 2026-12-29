@@ -344,7 +344,9 @@ impl<'m> Packer<'m> {
                 "studio packet colouring must be finite in -1..=1".into(),
             ));
         }
-        let masses = [Some(&mesh.foliage), mesh.organ.as_ref()].map(|crown| {
+        let organ = crate::thorn::borne(mesh);
+        let organ = organ.as_deref();
+        let masses = [Some(&mesh.foliage), organ].map(|crown| {
             crown
                 .filter(|f| !f.instances.is_empty() && !f.element.levels.is_empty())
                 .map(|f| mass::grid(&f.instances, crown_of(f)))
@@ -356,7 +358,7 @@ impl<'m> Packer<'m> {
                 mesh.motion,
                 mesh.bounds,
                 Some(&mesh.foliage.instances),
-                mesh.organ.as_ref().map(|o| &o.instances),
+                organ.map(|o| &o.instances),
             );
             solver.take_lazy_maps().into()
         } else {

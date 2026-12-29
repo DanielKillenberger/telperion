@@ -145,19 +145,19 @@ pub(crate) struct DetailPacket {
 pub(crate) fn encode_detail(hero: &HeroMesh) -> Result<Vec<u8>> {
     let mesh = &hero.mesh;
     let detail = HeroDetail::of(hero)?;
-    let bearing = mesh.organ.as_ref().zip(detail.organ.as_ref());
+    let bearing = detail.organ.as_ref();
     let mut head = Writer::new(4096);
     let arrays: [&[u8]; ARRAY_COUNT] = [
         bytemuck::cast_slice(&detail.points),
         bytemuck::cast_slice(&detail.segments),
         bytemuck::cast_slice(&detail.crown.leaves),
         bytemuck::cast_slice(&detail.crown.nodes),
-        bearing.map_or(&[], |(mesh, _)| {
-            bytemuck::cast_slice(&mesh.instances.leaves)
+        bearing.map_or(&[], |organ| {
+            bytemuck::cast_slice(&organ.foliage.instances.leaves)
         }),
-        bearing.map_or(&[], |(_, organ)| &organ.states),
-        bearing.map_or(&[], |(_, organ)| bytemuck::cast_slice(&organ.limbs)),
-        bearing.map_or(&[], |(_, organ)| bytemuck::cast_slice(&organ.masses)),
+        bearing.map_or(&[], |organ| &organ.states),
+        bearing.map_or(&[], |organ| bytemuck::cast_slice(&organ.limbs)),
+        bearing.map_or(&[], |organ| bytemuck::cast_slice(&organ.masses)),
     ];
     for (array, (_, width, _)) in arrays.iter().zip(ARRAYS) {
         head.len(array.len() / width as usize)?;
@@ -166,8 +166,13 @@ pub(crate) fn encode_detail(hero: &HeroMesh) -> Result<Vec<u8>> {
     write_crown_head(&mut head, &detail.crown);
     WireElement::write(&mut head, &mesh.foliage.element)?;
     write_array(&mut head, &detail.wind.rig())?;
-    if let Some((organ, OrganDetail { head: crown, .. })) = bearing {
-        write_element(&mut head, &organ.element)?;
+    if let Some(OrganDetail {
+        head: crown,
+        foliage,
+        ..
+    }) = bearing
+    {
+        write_element(&mut head, &foliage.element)?;
         head.vec3(crown.reference.min);
         head.vec3(crown.reference.extent);
         head.f32(crown.overlap);

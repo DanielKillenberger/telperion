@@ -283,6 +283,30 @@ crate::catalogue::rows! {
             wire: 516, check: value(Site::Traits, 50, "thornLength"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// How many prickles young bark bears, each a cone of cork that stands on the bark and not in the wood, as on a kapok's trunk. A trunk's bark widens as it thickens, and only the bark a year adds brings prickles of its own, so those that stand there move apart: slow old wood ends up nearly bare. Dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub prickle_density: f64 = "prickleDensity" "/m²" Bounds::at_least(0.0) => [Expand] {
+            wire: 517, check: value(Site::Traits, 51, "prickleDensity"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How far a large full-grown prickle stands out of the bark. Others stay down to two thirds of it, and those on wood hardly thicker than their own foot stay smaller. Read where `prickleDensity` is above zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_prickle_length"))]
+        pub prickle_length: f64 = "prickleLength" "m" Bounds::at_least(crate::ranges::LEAST_THORN) => [Expand] {
+            wire: 518, check: value(Site::Traits, 52, "prickleLength"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How far a prickle's point bends back toward the foot of its limb: at 0 it stands straight out, at 1 it is a rose's hook. Read where `prickleDensity` is above zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub prickle_hook: f64 = "prickleHook" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 519, check: value(Site::Traits, 53, "prickleHook"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How long a prickle lasts in the mean before the bark sheds it, wearing down over its last years. Each has its own span, from half of this to one and a half times it. Read where `prickleDensity` is above zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_prickle_life"))]
+        pub prickle_life: f64 = "prickleLife" "yr" Bounds::at_least(0.0) => [Expand] {
+            wire: 520, check: value(Site::Traits, 54, "prickleLife"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -340,6 +364,10 @@ impl Default for FormTraits {
             twig_slenderness: crate::ranges::default_twig_slenderness(),
             shoot_hardening: 0.0,
             thorn_length: crate::ranges::default_thorn_length(),
+            prickle_density: 0.0,
+            prickle_length: crate::ranges::default_prickle_length(),
+            prickle_hook: 0.0,
+            prickle_life: crate::ranges::default_prickle_life(),
             crown_arrest: 0.0,
         }
     }

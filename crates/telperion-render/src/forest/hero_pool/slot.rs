@@ -47,16 +47,20 @@ impl HeroSource {
         }
     }
 
-    /// Whether the detail bears flowers or fruit, and then whether they carry
+    /// Whether the detail bears flowers, fruit or prickles, and then whether they carry
     /// their own state. A streamed tree's says so itself, once handed in.
     #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn flowers(&self) -> Option<bool> {
         match self {
-            Self::Mesh(mesh) => {
-                let organ = mesh.organ.as_ref()?;
-                Some(crate::select::CrownHead::of(&organ.instances).developing)
+            Self::Mesh(mesh) => match &mesh.organ {
+                Some(organ) => Some(!organ.instances.development.is_empty()),
+                None => mesh.thorns.as_ref().map(|_| false),
+            },
+            Self::Recipe(family) => {
+                let family = family.applied();
+                let prickly = family.traits.form.prickle_density > 0.0;
+                family.bloom.flowers().or(prickly.then_some(false))
             }
-            Self::Recipe(family) => family.applied().bloom.flowers(),
             Self::Streaming { .. } => None,
         }
     }
