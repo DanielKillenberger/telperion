@@ -42,7 +42,7 @@ pub fn absent(row: &Row, family: &Family, known: &Known) -> bool {
 
 /// The chance that a leader ends in two, and that the foot sends up stems.
 static FORKS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.sympodial_abort += 0.1));
-static STEMS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.basal_bud_release += 0.1));
+static STEMS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.basitony += 0.1));
 
 /// A blade's length; its width goes with it, or a blade of the length asked for
 /// would be made a thread, and a crown of threads holds a billion of them.
@@ -196,16 +196,13 @@ mod tests {
         assert!(absent(row("/element/palmate"), &family, &known));
 
         // A second leader comes by chance: these readings show none.
-        for lead in [
-            "/traits/form/sympodialAbort",
-            "/traits/form/basalBudRelease",
-        ] {
+        for lead in ["/traits/form/sympodialAbort", "/traits/form/basitony"] {
             let mut one = family.clone();
             one.traits.form.sympodial_abort = 0.0;
-            one.traits.form.basal_bud_release = 0.0;
+            one.traits.form.basitony = 0.0;
             assert!(absent(row(lead), &one, &known), "{lead}");
             one.traits.form.sympodial_abort = 0.1;
-            one.traits.form.basal_bud_release = 0.1;
+            one.traits.form.basitony = 0.1;
             assert!(!absent(row(lead), &one, &known), "{lead}");
         }
     }
