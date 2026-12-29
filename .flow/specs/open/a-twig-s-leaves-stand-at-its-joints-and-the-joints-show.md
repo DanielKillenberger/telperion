@@ -17,7 +17,7 @@ A twig seen close shows where its leaves sit: a narrow ring at each joint, and t
 - **R5:** The packer that places leaves and the shader that draws rings agree on every joint; a test puts both side by side.
 - **R6:** No memory is added for the joints, and the other bounds are those of the spec before: 5 % on wood and time, the same leaf area, no change at the far steps.
 - **R7:** Close pictures of an oak, a beech and a birch, in leaf and bare, stand beside photographs, and the twigs no longer read as wires.
-- **R8:** A shoot of one internode bends at its joint with its bearer. Since shoots differ in strength more of a spruce's long shoots are ruler-straight single internodes: on the control spruce 0.44 from 0.24 (host, 29 Dec 2026).
+- **R8:** A shoot of one internode bends at its joint with its bearer. Since shoots differ in strength more of a spruce's long shoots are ruler-straight single internodes: on the control spruce 0.41 from 0.22, on the shipped one 0.59 from 0.54 (host, 29 Dec 2026).
 
 ## Boundaries
 

@@ -46,3 +46,5 @@ The source has about 0.75 to 1.0 for a Japanese oak, read off its figures, and a
 | The longest twigs, printed only (192 oaks) | 4.1 % | 5.3 % |
 
 Unchanged test, but near its bar: an oak's cut faces grown over, at most 2 %, 24 trees: 0.55 % in the mean and 1.6 % at worst, now 0.76 % and 1.9 %.
+
+Unchanged test, bar 0.65: the share of a spruce's long shoots that are ruler straight, each of one internode, rose from 0.54 to 0.59 on the shipped tree and from 0.22 to 0.41 on the control. The next spec takes it up.
