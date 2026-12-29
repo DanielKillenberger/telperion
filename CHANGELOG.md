@@ -28,6 +28,13 @@ You change no code, unless yours reads `aAlong` in the steps: [its layout change
 - **Making the steps of a tree takes about twice as long as in 0.6.2**, with all that changed for them in this release: on a Mac 0.5 s for an oak of 40 years where it took 0.24, and 0.95 s for a spruce of 30 years, which has two and a half times the leaves, where it took 0.38.
 - **`output.steps.leaf`**, of the new type `FarLeaf`, holds what a leaf shows from afar. Steps you stored with 0.6.2 lack it and are drawn as before.
 
+### A cherry in flower keeps its colour as you step back
+
+You change no code. This is for a single tree in Studio, and for the trees near you in a forest there, which draw the full flower.
+
+- **Far flowers keep the dark red cup under their petals.** It was left out from about 5 m on, so against a low sun a cherry's flowers were up to 8.5 % brighter from afar than up close. They are now at most 6.3 % brighter in the steps between; a flower under four pixels across, from about 13 m on, is still a flat patch of petal colour without a cup.
+- **Close by, drawing it takes longer**: 18.4 ms where it took 14.0 at 6 m from a tree with 135,000 flowers, 9.9 for 8.9 at 10 m, and the same from 12 m on (1080p, M3 Max).
+
 ### Bark breaks into plates and flakes, never into level bands
 
 - **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay, but for the Scots pine's, which the next entry draws anew.
