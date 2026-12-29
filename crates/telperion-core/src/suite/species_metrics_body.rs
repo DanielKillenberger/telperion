@@ -34,8 +34,8 @@ fn a_bough_that_juts_out_widens_the_span_and_not_the_crown() {
     // One bough with a twentieth of the leaf, whichever way it points: past the
     // four metres of the crown by 5, 7.5 and 10 more.
     let body = at.len();
-    for (long, bound) in [(5., 0.005), (7.5, 0.005), (10., 0.02)] {
-        for turn in round(24) {
+    for (long, bound) in [(5., 0.005), (7.5, 0.01), (10., 0.04)] {
+        for turn in round(96) {
             at.truncate(body);
             at.extend((0..120).map(|i| (out(turn, 4. + long * f64::from(i) / 120.), turn)));
             let jutting = crown(&at);

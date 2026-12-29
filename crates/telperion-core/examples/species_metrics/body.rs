@@ -13,8 +13,8 @@ const WAYS: usize = 24;
 const HELD: f64 = 0.99;
 /// How far up its widths in order it is taken. A bough shows along most ways,
 /// and along more the further it reaches, so the middle one would be the bough's.
-/// One with a twentieth of the leaf, reaching three and a half times as far as
-/// the crown, still adds up to a twentieth.
+/// One with a twentieth of the leaf was seen to add up to a twentieth where it
+/// reached three and a half times as far as the crown, and 18 % at nearly five.
 const TAKEN: f64 = 0.25;
 /// The points a crown is read by at the least.
 const POINTS: usize = 6_000;
