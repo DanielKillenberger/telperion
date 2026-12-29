@@ -220,7 +220,7 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     // Froth only where an eddy gathers at the edge, never a line along it.
     let bank = -from_water;
     let film = smoothstep(0.0, 0.21, bank) * (1.0 - smoothstep(0.24, 0.94, bank));
-    if (film <= 0.0) {
+    if (wooded || film <= 0.0) {
         return surface;
     }
     let swirl = world.xz + 2.7 * slope + vec2<f32>(0.0, time * 0.35);

@@ -886,3 +886,7 @@ Two generation guards and 20 renderer checks passed, including the malformed ree
 ## Both shores
 
 29 Dec 2026. Compare the 0.7 opening and end from `e77201a05` at the same 2560 × 1440 poses. The original supplemental sowing followed only the bank nearest the bed. Seed both waterlines, varying spread and vigour in whole colonies with more growth where there is an opening or moisture near the channel. Thin the original meadow in deep shade and fade woodland blades from 19 to 28 m. Keep the same four folded ribbons and ripening culm per tuft. Broaden the blades, increase the reach of the outer rows and let their tips droop. Retain the same triangle count per tuft. The ground cover between blades favours the meadow in openings and the existing humus and litter under the canopy.
+
+The first trial had a convincing near strip but a flat green patch across the channel. The planting's circular falloff and the shader's distance fade overlapped there. Fade the banks along the stream instead, and vary the near strip with a second field of hollows. The earlier 25–40 m group trial took another 0.58 ms and retained visible facets. The joined control's 16.65 ms does not justify that cost. Keep its group thresholds.
+
+The bright lines at the feet of the facing reeds follow the shallow eddy mask in the water shader. Skip that froth layer in the woodland pool only. The ripple, reflection, shallow bed and wet ground calculations stay in place. Two generation checks and 22 renderer checks passed on this build.
