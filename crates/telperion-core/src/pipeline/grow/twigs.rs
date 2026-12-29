@@ -198,7 +198,9 @@ pub(super) fn bearing(arena: &Arena, light: &LightField, traits: &Traits) -> Res
     loop {
         for (i, s) in segs.iter().enumerate() {
             let shoots = arena.seg_shoots(i);
-            if !s.alive() || shoots == 0 {
+            // A limb a cut of this year left no leaf still has its twigs' stubs.
+            let held = before.and_then(|before| before.limb(s.key));
+            if !s.alive() || (shoots == 0 && held.is_none()) {
                 continue;
             }
             let radius = (s.section / std::f64::consts::PI).sqrt();
@@ -208,10 +210,9 @@ pub(super) fn bearing(arena: &Arena, light: &LightField, traits: &Traits) -> Res
                 leaf *= 1.0 - traits.rosette_share(s.length, 2.0 * radius, is_stem_apex, &mc_def);
                 least = 1e-6;
             }
-            if leaf <= least {
+            if leaf <= least && held.is_none() {
                 continue;
             }
-            let held = before.and_then(|before| before.limb(s.key));
             let limb = match held {
                 Some(held) => held.limb,
                 None => Limb {
@@ -461,6 +462,19 @@ pub(super) fn bend_nodes(at: &[V3], j: usize, bud: V3, (most, crook): (f64, f64)
     out.into_iter()
         .map(|(p, _, heading)| (p, heading))
         .collect()
+}
+
+/// How near two joints of a limb stand that are one, in metres.
+const JOINED_M: f64 = 1e-6;
+
+/// A share of a length, whole or nothing where only rounding parts it from that.
+fn snapped(share: f64) -> f64 {
+    let whole = share.round().clamp(0.0, 1.0);
+    if (share - whole).abs() < 1e-6 {
+        whole
+    } else {
+        share
+    }
 }
 
 /// Record bearing edges only after their wood exists. The first point
@@ -1584,28 +1598,46 @@ impl Crown<'_> {
             let node = &tree.nodes[s.node as usize];
             (node.kind == NodeKind::Twig).then_some(node.identity)
         };
-        // Both follow one order. The limb's own joints come last, in theirs.
-        let mut at = 0;
+        // How far from the limb's foot a length of its own wood begins and ends.
+        let foot_at = tree.nodes[0].position;
+        let reach = |tree: &Tree, s: &CarriedSpan| s.endpoints(tree).map(|p| p.distance(foot_at));
+        let own = left.iter().enumerate();
+        let own = own.filter(|(_, s)| twig(drawn, s).is_none());
+        let own: Vec<_> = own.map(|(at, s)| (at, reach(drawn, s))).collect();
+        let sawn_at = own.last().map_or(0.0, |(_, [_, end])| *end);
+        // The saw may leave the limb's joints elsewhere than they were.
+        let limb = |span: &CarriedSpan| {
+            let [from, to] = reach(&tree, span);
+            let (at, [a, b]) = own.iter().find(|(_, [_, end])| *end > from + JOINED_M)?;
+            let along = [from, to].map(|d| snapped((d - a) / (b - a)));
+            Some((*at, snapped((sawn_at - from) / (to - from)).min(1.0), along))
+        };
+        // The twigs of both follow one order. The limb's own joints come last.
+        let mut next = 0;
         let mut lengths = Vec::with_capacity(spans.len());
         for span in &spans {
             let id = twig(&tree, span);
-            let next = left[at..].iter().position(|s| twig(drawn, s) == id);
-            let next = next.map(|next| at + next);
             let [a, b] = span.endpoints(&tree);
             let wood = a.distance(b);
-            let stands = next.map_or(0.0, |next| {
-                let [a, b] = left[next].endpoints(drawn);
-                let share = a.distance(b) / wood;
-                if share < 1.0 - 1e-6 {
-                    share
-                } else {
-                    1.0
-                }
-            });
-            at = next.map_or(at, |next| next + 1);
+            let stands = if id.is_none() {
+                limb(span)
+            } else {
+                let at = left[next..].iter().position(|s| twig(drawn, s) == id);
+                at.map(|at| {
+                    next += at + 1;
+                    let [a, b] = left[next - 1].endpoints(drawn);
+                    let share = snapped(a.distance(b) / wood).min(1.0);
+                    (next - 1, share, [0.0, 1.0 / share])
+                })
+            };
+            let (at, stands, along) = stands
+                .map_or((None, 0.0, [0.0, 1.0]), |(at, stands, along)| {
+                    (Some(at as u32), stands, along)
+                });
             lengths.push(Length {
-                span: next.map(|next| next as u32),
+                span: at,
                 stands,
+                along,
                 wood,
                 middle: a.lerp(b, 0.5) - tree.nodes[on.first as usize].position,
                 weight: span.weight,

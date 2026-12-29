@@ -3691,6 +3691,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A share of a length is whole or nothing where only rounding parts it from that (a-cut-tree-saved-and-grown-again-has-the-leaves-it-had)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". clamp ( 0 . 08 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -3838,6 +3844,18 @@
     "site": ". min ( 1 . 0 )",
     "classification": "numeric",
     "reason": "An internode long enough for a whole spray bears by its length alone; the share of a spray a shorter one keeps is at most one (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "What stands of a length of twig is at most all of it; it sizes no growth (a-cut-tree-saved-and-grown-again-has-the-leaves-it-had)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "What stands of a length of the limb's own wood is at most all of it; it sizes no growth (a-cut-tree-saved-and-grown-again-has-the-leaves-it-had)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",

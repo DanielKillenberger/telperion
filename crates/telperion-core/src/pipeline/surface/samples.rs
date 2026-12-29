@@ -62,7 +62,7 @@ fn twig_as_drawn(tree: &Tree, path: &[usize], samples: &mut [Sample]) {
     let end = path[path.len() - 1] as u32;
     let known = tree.past.binary_search_by_key(&end, |p| p.0);
     if let ([.., before, last], Ok(at)) = (samples, known) {
-        let ([on, radius], step) = (tree.past[at].1, last.d - before.d);
+        let ([on, radius], step) = (tree.past[at].1, last.p.distance(before.p));
         last.r = before.r + (radius - before.r) * step / (step + on);
     }
 }

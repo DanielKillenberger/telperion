@@ -225,11 +225,11 @@ pub struct Tree {
     /// The joints that bear twigs this tree was laid without: the tree a cut
     /// reads its limbs from. A run goes on into wood that bears.
     #[cfg_attr(feature = "json", serde(skip))]
-    pub(crate) bearing: Vec<u32>,
+    pub bearing: Vec<u32>,
     /// The nodes cuts end twigs at, in node order: how many metres the
     /// internode went on past the saw, and the radius it had at its end.
     #[cfg_attr(feature = "json", serde(skip))]
-    pub(crate) past: Vec<(u32, [f64; 2])>,
+    pub past: Vec<(u32, [f64; 2])>,
     /// Free tips of bearing wood marked during expansion, before the sweep.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) leafy_ends: Vec<bool>,
