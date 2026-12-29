@@ -289,8 +289,29 @@ Before they are fitted (found on 29 Dec 2026 by the refits of #513):
 
 - A refit may broaden a leaf. `whole_blades` (`crates/telperion-maker/src/free.rs`) lets a shortened blade keep its width up to half its length. That is meant for needles and holds for every slender leaf, so one round shorter and the next longer leaves it broader: ghost gum's went from 0.23 to 0.30 of its length. Only a blade drawn as a needle may keep its width; the test shortens and lengthens a slender leaf and asks for its old proportion.
 - A refit without an aim for the leaf's length shrinks the leaf freely: teak's went from 34 to 11 cm, where its sheet says 15 to 45; fitted again with that aim it is 33. Every fit takes the leaf's length from the sheet.
-- Still off against their sheets (#513): the lowest limbs rise too steeply on teak, thorn, ghost gum and hawthorn; the trunk is clear too high on thorn, hawthorn and London plane; the thorn forks from the foot, London plane is narrow, and ghost gum's crown looks narrow.
 - A fit puts the flowers at midsummer unless it is told their month, counted from midwinter. Every fit takes the months from the sheet.
+
+Still off against their sheets after #513 and teak's second fit, as the maker reads each start. A limb's angle is from upright; a clear trunk is a share of the height.
+
+| Start | Its sheet asks | Read |
+| --- | --- | --- |
+| `teak` | lowest limbs 45 to 75° | 35° |
+| `teak` | 30 m or taller, mature in natural forest | 17.5 m at 60 years |
+| `umbrella-thorn-acacia` | lowest limbs 45 to 75° | 29° |
+| `umbrella-thorn-acacia` | clear trunk 0.25 to 0.4 | 0.45 |
+| `umbrella-thorn-acacia` | one stem | 2, forked from the foot |
+| `umbrella-thorn-acacia` | leaf 1.3 to 3.8 cm long | 0.9 cm |
+| `common-hawthorn` | lowest limbs 45 to 80° | 36° |
+| `common-hawthorn` | topmost limbs 10 to 40° | 51° |
+| `common-hawthorn` | clear trunk up to 0.1 | 0.18 |
+| `common-hawthorn` | crown 1.5 to 4.6 m wide, measured mostly in forest | 7.9 m; its share of the height, 1.31, is inside the 1.15 to 1.35 asked |
+| `london-plane` | crown 0.95 to 1.15 as wide as tall | 0.85 |
+| `london-plane` | topmost limbs 15 to 40° | 48° |
+| `london-plane` | clear trunk up to 0.15 | 0.17 |
+| `ghost-gum` | lowest limbs 40 to 70° | 18° |
+| `ghost-gum` | middle limbs 30 to 60° | 21° |
+
+Four of the five hold their lowest limbs too steep, so look for one cause in the fit before mending them one by one. Ghost gum's crown also looks narrow to the eye, though its width is inside what its sheet asks.
 
 **192 to 200** come from before the tool. Each is made with it, never from its own earlier tree, and replaces today's tree only if it is at least as good beside the photographs; the owner knows and likes several of them.
 
