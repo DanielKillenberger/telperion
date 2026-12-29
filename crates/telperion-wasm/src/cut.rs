@@ -165,9 +165,9 @@ impl Held {
     }
 
     /// Cuts the tree. The reply names each chunk's way: 0 where all of it stays,
-    /// one more than the stem where all falls with that, else a list of the stems
-    /// that have wood in it, each with its indices and its points; null where
-    /// nothing was cut. Of the `stems` it says the kilograms and the middle, and
+    /// one more than the stem where all falls with one that is a piece of its own,
+    /// else a list of the stems that have wood in it, each with its indices and its
+    /// points; null where nothing was cut. Of the `stems` it says the kilograms and the middle, and
     /// `own` how many weigh the `smallest` or more.
     pub(crate) fn cut(&mut self, request: &Value) -> Result<Value> {
         let tool = names(&request["tool"])?;
@@ -197,7 +197,7 @@ impl Held {
             let whole = chunk.indices[0].is_empty() && chunk.divided[0].is_empty();
             match fell.stems[..] {
                 [] => json!(0),
-                [[stem, _, 0]] if whole => json!(1 + stem),
+                [[stem, _, 0]] if whole && stem < own => json!(1 + stem),
                 _ => json!(fell.stems),
             }
         };
