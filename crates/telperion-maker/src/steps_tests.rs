@@ -69,3 +69,105 @@ fn a_look_that_fails_still_books_what_others_kept_the_card() {
     assert!(matches!(drawn, Err(Stop::Refused(_))));
     assert_eq!(making.own(200.0), 50.0);
 }
+
+/// Hands that draw every bark and leaf in one plain colour.
+struct Plain;
+
+fn plain(colour: [u8; 3]) -> Image {
+    let [r, g, b] = colour;
+    Image {
+        width: 100,
+        height: 100,
+        rgba: [r, g, b, 255].repeat(100 * 100),
+    }
+}
+
+impl Grower for Plain {
+    fn now(&self) -> f64 {
+        0.0
+    }
+
+    fn fits(&self, _: f64) -> usize {
+        1
+    }
+
+    async fn grown(&self, _: f64, _: &[Family], _: bool, _: Option<f64>) -> Vec<Option<Flat>> {
+        Vec::new()
+    }
+}
+
+impl Hands for Plain {
+    type Scene<'a> = Plain;
+
+    async fn learn(&self, _: &Start, _: &[Row]) -> Result<(), Stop> {
+        Ok(())
+    }
+
+    async fn stand(&self, _: Vec<Family>, _: f64) -> Result<Plain, Stop> {
+        Ok(Plain)
+    }
+}
+
+impl Scene for Plain {
+    fn bears(&self) -> Vec<bool> {
+        vec![false, false]
+    }
+
+    async fn near(&mut self, _: usize, _: &Family, _: &Flat) -> Result<Near, Stop> {
+        Ok(Near {
+            bark: plain([100, 100, 100]),
+            spray: plain([60, 120, 40]),
+        })
+    }
+
+    async fn whole(&mut self, _: &[Family; 2]) -> Result<Vec<Tile>, Stop> {
+        Ok(Vec::new())
+    }
+
+    fn waited(&self) -> f64 {
+        0.0
+    }
+}
+
+#[test]
+fn a_kept_bark_is_neither_coloured_nor_sized_nor_moved() {
+    let beech = params::by_identity("european-beech").unwrap();
+    let starts = vec![Start::new("european-beech", beech.clone())];
+    let rows = sweep::rows_of(&[beech.clone(), params::by_identity("scots-pine").unwrap()]);
+    let shelf = &Shelf { starts, rows };
+    let maker = Maker {
+        shelf,
+        hands: &Plain,
+    };
+    let brown = vec![("trunk".to_string(), plain([150, 90, 60]))];
+    let measures = Flat::from([("dbh_m".to_string(), Some(0.2))]);
+    let drawn = |kept: bool| {
+        let mut making = Making::new("a-tree", json!({}), brown.clone(), 0.0);
+        (making.girth, making.set.bark_kept) = (Some(1.0), kept);
+        let drawn = block_on(maker.drawn(&mut making, beech.clone(), &measures, true));
+        let family = drawn.ok().unwrap().0;
+        making.steps.push(Step {
+            family: family.clone(),
+            metrics: measures.clone(),
+            held: BTreeSet::new(),
+            kept: Vec::new(),
+            said: json!({}),
+            set: making.set.clone(),
+        });
+        (family, making)
+    };
+    let bark = |f: &Family| -> Vec<Option<f64>> {
+        let rows = crate::rows::live().filter(|e| parts::of(e) == Some(Part::Bark));
+        rows.map(|e| e.get(f).number()).collect()
+    };
+    let (kept, mut making) = drawn(true);
+    assert_eq!(bark(&kept), bark(&beech));
+    let (fitted, _) = drawn(false);
+    assert!(fitted.material.bark_red != beech.material.bark_red);
+    assert!(fitted.material.ridge_scale < beech.material.ridge_scale);
+    for parameter in ["/material/bark", "/material/ridgeScale"] {
+        let moved = json!({"moves": [{"parameter": parameter, "by": 1}]});
+        let refused = block_on(maker.improve(&mut making, &moved));
+        assert!(matches!(refused, Err(Stop::Refused(why)) if why.code == "bark-kept"));
+    }
+}

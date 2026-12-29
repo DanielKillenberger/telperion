@@ -95,6 +95,9 @@ async fn pictured(
         let seen = Wanted::of(&m.photographs, &near.bark, &near.spray);
         m.set.wanted = seen.or(m.set.wanted);
     }
+    if m.set.bark_kept {
+        m.set.wanted.bark = None;
+    }
     for _ in 0..TINTS {
         let made = tint::matched(&family, &m.set.wanted, &near.bark, &near.spray)?;
         let Some(made) = made else { break };
@@ -204,6 +207,7 @@ impl<H: Hands> Maker<'_, H> {
         let mut aims = numbers::of_sheet(&making.target);
         aims::lay(&mut aims, &args["seen"])?;
         making.aims = aims;
+        making.set.bark_kept = args["keep_bark"] == true;
         making.girth = self.part(args, "bark", first)?.trunk(self.hands).await;
         making.set.from.clone_from(&from);
         self.learnt(making).await?;
@@ -241,8 +245,13 @@ impl<H: Hands> Maker<'_, H> {
         }
         let (_, from) = making.step(args, "back_to")?;
         let moves = Move::all(&args["moves"])?;
-        let (family, moved) = moves::made(&from.family, rows, &moves)?;
         let set = from.set.clone();
+        let touched = moves::touching(&moves, rows, Part::Bark);
+        if let Some(row) = touched.filter(|_| set.bark_kept) {
+            let why = format!("the bark is kept as its start has it, so {row} stays");
+            return Err(refuse("bark-kept", why));
+        }
+        let (family, moved) = moves::made(&from.family, rows, &moves)?;
         let looks = moves::looks(&moves);
         let (mut held, kept) = (from.held.clone(), from.kept.clone());
         held.extend(moved);
@@ -279,7 +288,8 @@ impl<H: Hands> Maker<'_, H> {
         fresh: bool,
     ) -> Result<(Family, Image), Stop> {
         let trunk = aims::read(metrics, "trunk_m").filter(|t| *t > 0.0);
-        if let Some((was, is)) = m.girth.take().filter(|w| *w > 0.0).zip(trunk) {
+        let girth = m.girth.take().filter(|w| *w > 0.0 && !m.set.bark_kept);
+        if let Some((was, is)) = girth.zip(trunk) {
             family = parts::girthed(&family, is / was)?;
         }
         let mut trees = pair(&family, &m.set).to_vec();
