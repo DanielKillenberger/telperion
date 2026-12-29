@@ -264,11 +264,13 @@ fn read_blossoms(r: &mut Reader<'_>) -> Result<Vec<PackedBlossom>> {
         let part = match r.u8()? {
             0 => Part::Petals,
             1 => Part::Fruit,
-            _ => return Err(invalid("a packed blossom is neither petals nor fruit")),
+            2 => Part::Scales,
+            _ => return Err(invalid("a packed blossom is no part of a flower")),
         };
         let ripe = r.f32()?;
-        if !(0.0..=1.0).contains(&ripe) {
-            return Err(invalid("packed fruit ripeness outside 0 to 1"));
+        let most = if part == Part::Scales { 2.0 } else { 1.0 };
+        if !(0.0..=most).contains(&ripe) {
+            return Err(invalid("packed fruit ripeness outside its range"));
         }
         let element = WireElement::read(r)?.decode()?;
         let foliage = read_crown(r)?;

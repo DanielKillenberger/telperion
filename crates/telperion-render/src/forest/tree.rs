@@ -61,7 +61,7 @@ pub(crate) fn active_foliage_count_for(span: FoliageSpan, target_prefix: f32) ->
     (count, share)
 }
 
-/// The petals or the fruit of a tree in the shared stores.
+/// The petals, the fruit or the scales of a tree in the shared stores.
 #[derive(Clone, Copy)]
 pub(crate) struct ForestBlossom {
     pub(crate) part: Part,
@@ -111,6 +111,7 @@ impl ForestBlossom {
             ripe: match packed.part {
                 Part::Petals => -1.0,
                 Part::Fruit => packed.ripe,
+                Part::Scales => 2.0 + packed.ripe,
             },
             casters: [0.0; 2],
         });

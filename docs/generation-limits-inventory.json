@@ -9330,6 +9330,12 @@
     "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no strands."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A petal that stays a share of the fruit's time takes that share of a far scale's colour, all of it from one on; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
@@ -9508,6 +9514,12 @@
     "site": "for _ in 0 . . 9 {",
     "classification": "algorithm",
     "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: bisects how far out a step's own corners stand so that it hides the sky the finest hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
+    "site": "for _ in 0 . . 9 {",
+    "classification": "algorithm",
+    "reason": "Nine halvings find how far shut a far cone's scales hide what the whole cone does; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",

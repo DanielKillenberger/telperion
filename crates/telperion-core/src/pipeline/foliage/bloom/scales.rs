@@ -136,6 +136,11 @@ pub(super) fn stand(p: &BloomParams, (at, count): (f64, f64), petal: [f64; 3]) -
 }
 
 impl Stand {
+    /// Lets it open `share` as far.
+    pub(super) fn stiffen(&mut self, share: f64) {
+        self.tied *= 1. + (share - 1.) * self.bent;
+    }
+
     /// How far out the face of a closed scale swells `along` it and `side` off
     /// its middle: to a blunt point near its end, which turns in as thick.
     fn swollen(&self, along: f64, side: f64) -> f64 {

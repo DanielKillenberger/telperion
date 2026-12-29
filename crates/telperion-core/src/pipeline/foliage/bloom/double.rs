@@ -16,6 +16,13 @@ const DRAWN: [(usize, bool); 4] = [(3, false), (3, false), (1, true), (0, true)]
 /// The ones it draws are made to hide the sky all of them do.
 const FAR: f64 = 11.;
 
+/// How far up a scale of a cone the others hide it. From afar one stands for
+/// many and shows all its length, in the colour of what they show.
+const SHOWN: f32 = 0.6;
+/// How far such a one opens, for the others: few long scales wide open are a
+/// disc, and many a cone.
+const FEWER: f64 = 0.35;
+
 /// Appends the petals to `e` and returns their triangles at each of `DRAWN`.
 pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) -> [Vec<u32>; 4] {
     let mut drawn: [Vec<u32>; 4] = Default::default();
@@ -39,12 +46,19 @@ pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) ->
             };
             let long = of(p.petal_length, p.stamen_length);
             let wide = of(p.petal_width, p.stamen_width);
-            let stand = scales::stand(p, (at, count), [long, wide, p.open * share]);
+            let mut stand = scales::stand(p, (at, count), [long, wide, p.open * share]);
+            if distant {
+                stand.stiffen(FEWER);
+            }
             let part = (drawn_of - i as f64).min(1.);
             let size = stand.long * part;
             let turn = PI / p.petals + golden * i as f64;
             let first = petal.lay(e, turn, stand.open, (stand.wide / stand.long, size));
             scales::hang(p, e, first, (turn, part), (&stand, &petal.positions));
+            if distant && p.scaled() {
+                let along = e.coords[2 * first as usize..].iter_mut().step_by(2);
+                along.for_each(|v| *v += (SHOWN - *v * SHOWN) * p.persistence.min(1.) as f32);
+            }
             for (k, (level, far)) in DRAWN.into_iter().enumerate() {
                 if far == distant {
                     let whole = k == 0 && p.scaled();

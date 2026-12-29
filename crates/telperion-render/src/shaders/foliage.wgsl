@@ -221,13 +221,6 @@ fn foliage_pose(id: u32, seat: vec3f) -> LimbTransform {
 /// The sky a flower sees, how large its cone's scales are, how far they stand
 /// open, and one where it has any.
 fn cone_state(id: u32) -> vec4f { return unpack4x8unorm(sky_vis_buf[id * 2u + 1u]); } // FRUIT
-/// A scale's colour: its petal's until the petals fall, green as the young
-/// fruit then, and the fruit's own once it is `ripe`.
-fn scale_colour(petal: vec3f, petals: f32, ripe: f32) -> vec3f { // FRUIT
-    let young = mix(vec3f(0.052, 0.078, 0.022), petal, petals); // FRUIT
-    return mix(young, u.leaf_dead.rgb, ripe); // FRUIT
-} // FRUIT
-
 struct FruitSun { projection: mat4x4f, at_rest: f32 } // FRUIT
 @group(2) @binding(0) var<uniform> fruit_sun: FruitSun; // FRUIT
 @vertex // FRUIT
@@ -521,12 +514,14 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let cone = cone_state(in.unit.x); // FRUIT
     // How much of a petal is a cone's scale: all of one whose petals fell.
     var wooden = 0.0; // FRUIT
-    if (petal && cone.w > 0.0) { // FRUIT
+    // Its corner tells, for the coordinate of a triangle smaller than a pixel
+    // runs on past either end.
+    if (flower && unit.stalk < 0.5 && cone.w > 0.0) { // FRUIT
         let row = in.unit.y * 13u + 10u; // FRUIT
         if (any(vec3f(sheets[row], sheets[row + 1u], sheets[row + 2u]) != vec3f(0.0))) { // FRUIT
             let grown = unpack4x8unorm(sky_vis_buf[in.unit.x * 2u]); // FRUIT
             wooden = 1.0 - saturate(grown.x / max(cone.y, 1e-3)); // FRUIT
-            face = scale_colour(face, 1.0 - wooden, grown.z); // FRUIT
+            face = scale_colour(face, u.leaf_dead.rgb, 1.0 - wooden, grown.z); // FRUIT
         } // FRUIT
     } // FRUIT
     if (u.bloom_eye.w > 0.0) {
@@ -730,21 +725,14 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let fruit_width = max(length(dpdx_m), length(dpdy_m)); // FRUIT
     if (wooden > 0.0) { // FRUIT
-        // Wood has no petal's sheen and lets no light through. The other
-        // scales stand over a scale's foot and over the side it turns in.
-        let deep = mix(mix(0.40, 0.55, cone.z), 1.0, smoothstep(0.36, 0.97, in.coord.x)) * select(1.0, 0.8, toward); // FRUIT
-        // Its end is worn pale, over the shade it throws under its lip.
-        let end = in.coord.x + in.coord.y * in.coord.y / 6.0; // FRUIT
-        let blur = max(fwidth(end), 0.012); // FRUIT
-        let lip = smoothstep(0.945 - blur, 0.945 + blur, end); // FRUIT
-        let under = smoothstep(0.80, 0.93, end) * (1.0 - lip); // FRUIT
-        let edge = 1.0 + (0.55 * lip - 0.38 * under) * saturate(1.0 - 4.0 * (blur - 0.012)); // FRUIT
+        // Wood has no petal's sheen and lets no light through.
+        let tone = scale_shade(in.coord, pixel.x, cone.z, toward); // FRUIT
         let grain = fruit_noise(in.mesh_pos * 900.0, fruit_width * 900.0); // FRUIT
         let bounce = sky_mean * 0.56 + sun_ground * (0.055 * shade.ambient); // FRUIT
-        let wood = face * (1.0 + 0.5 * grain) * deep * edge; // FRUIT
+        let wood = face * (1.0 + 0.5 * grain) * tone; // FRUIT
         radiance = mix(radiance, wood * (max(shaded, bounce) + direct), wooden); // FRUIT
     } // FRUIT
-    if (in.coord.x > 1.5) { // FRUIT
+    if (in.coord.x > 1.5 && wooden == 0.0) { // FRUIT
         let to_light = 0.65 * sun_dot + 0.35 * geometric.y; // FRUIT
         let p = normalize(in.mesh_pos); // FRUIT
         let glands = fruit_glands(p, fruit_width, unit.seed_shape); // FRUIT
