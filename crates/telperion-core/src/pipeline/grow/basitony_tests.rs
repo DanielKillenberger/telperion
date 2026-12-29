@@ -1373,9 +1373,9 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
         "mature basal clump must ground the low codominant fork cleanly to y=0: {prev:?}"
     );
 
-    // 3. C-S10: real spring conversion across `shoot_elong = 0.009 -> 0.011` at the first basal
+    // 3. C-S10: real spring conversion across `shoot_elong = 0.011 -> 0.02` at the first basal
     //    birth year on both 1x and 20x supernatural scaling: `basal_maturity` stays strictly 0.0
-    //    across the 0.01 spring visibility threshold and pre-existing trunk runs do not jump.
+    //    as the sprout leaves its bud and pre-existing trunk runs do not jump.
     let mc = ModelConstants::default();
     for sup_scale in [1.0_f64, 20.0_f64] {
         let mut fam = common_hazel_family(13, 0.95);
@@ -1396,11 +1396,11 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                 &traits,
                 &input,
                 super::convert::SeasonPose {
-                    shoot_elong: 0.009,
+                    shoot_elong: 0.011,
                     ..super::convert::SeasonPose::summer()
                 },
             )
-            .expect("spring 0.009");
+            .expect("spring 0.011");
             let t_hi = super::convert::tree_from_parts(
                 &g.arena,
                 &g.light,
@@ -1409,15 +1409,15 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                 &traits,
                 &input,
                 super::convert::SeasonPose {
-                    shoot_elong: 0.011,
+                    shoot_elong: 0.02,
                     ..super::convert::SeasonPose::summer()
                 },
             )
-            .expect("spring 0.011");
-            if t_lo.basal_reiters.is_empty() && !t_hi.basal_reiters.is_empty() {
+            .expect("spring 0.02");
+            if !t_lo.basal_reiters.is_empty() {
                 found_emergence = true;
                 assert_eq!(
-                    t_hi.basal_maturity,
+                    t_lo.basal_maturity,
                     Some(0.0),
                     "scale={sup_scale} yr={yr}: spring sprout at shoot_elong=0.011 must have zero basal_maturity"
                 );
@@ -1468,7 +1468,7 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                     });
                     assert!(
                         matched,
-                        "scale={sup_scale} year {yr} spring emergence (0.009->0.011) jumped existing trunk fork at {:?}",
+                        "scale={sup_scale} year {yr} spring emergence (0.011->0.02) jumped existing trunk fork at {:?}",
                         p0_lo.centre
                     );
                 }

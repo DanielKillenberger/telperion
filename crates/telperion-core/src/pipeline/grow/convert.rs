@@ -4,6 +4,7 @@
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena, Segment, FLAG_SEVERED, FLAG_STOOL};
+use super::budburst::{closed, elongation, outlasts, springs};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
@@ -248,14 +249,18 @@ pub struct SeasonPose {
     pub leaf_keep: f64,
     /// Expanding leaf scale during spring budburst (`0.18 -> 1.0`).
     pub leaf_scale: f64,
+    /// The share of its leaves' weight by which the wood bends.
+    pub load: f64,
     /// Autumn colouring progress (`0.0` green -> `1.0` full autumn tint).
     pub colouring: f64,
     /// How much of the shown year is gone, by which dead wood has worn.
     pub passed: f64,
+    /// Whether what hangs is last year's fruit, the year's buds being open.
+    pub outlasting: bool,
 }
 
 /// How much of the year that ends at the next whole age is gone at `at`.
-pub(crate) fn year_passed(at: f64) -> f64 {
+fn year_passed(at: f64) -> f64 {
     1.0 - (at.ceil() - at)
 }
 
@@ -266,8 +271,10 @@ impl SeasonPose {
             shoot_elong: 1.0,
             leaf_keep: 1.0,
             leaf_scale: 1.0,
+            load: 1.0,
             colouring: 0.0,
             passed: 1.0,
+            outlasting: false,
         }
     }
 
@@ -286,12 +293,27 @@ impl SeasonPose {
             ((tau - p.senescence) / p.senescence_duration).clamp(0., 1.)
         };
         let emergence = ramp(p.budburst, p.budburst + 0.10);
+        // While the buds are closed last summer's tree stands, all of it, and
+        // has worn on since.
+        let late = at < at.ceil() && springs(at, p) < at.ceil() as u32;
+        let leaf_keep = emergence + retained * (1. - emergence);
+        let leaf_scale = 1. - 0.82 * (1. - retained) * (1. - expansion);
         Self {
-            shoot_elong: ramp(p.budburst - 0.04, p.budburst + 0.14),
-            leaf_keep: emergence + retained * (1. - emergence),
-            leaf_scale: 1. - 0.82 * (1. - retained) * (1. - expansion),
+            shoot_elong: match late || closed(p, tau) {
+                true => 1.,
+                false => elongation(p, tau),
+            },
+            leaf_keep,
+            leaf_scale,
+            // Wood does not spring back as the leaves fall: it stands as they
+            // bent it until the next ones come.
+            load: match closed(p, tau) {
+                true => 1.,
+                false => leaf_keep * leaf_scale,
+            },
             colouring,
-            passed: year_passed(at),
+            passed: year_passed(at) + f64::from(u8::from(late)),
+            outlasting: outlasts(p, tau),
         }
     }
 
@@ -312,8 +334,10 @@ impl SeasonPose {
             shoot_elong: 0.25 + 0.75 * u,
             leaf_keep: 1.0,
             leaf_scale: 0.92 + 0.08 * u,
+            load: 0.92 + 0.08 * u,
             colouring: 0.0,
             passed: f,
+            outlasting: false,
         }
     }
 }
@@ -830,23 +854,6 @@ pub(super) fn limb_wood(
     let mut ended = Vec::new();
     let mut branch_crowns = Vec::new();
     let mc = ModelConstants::default();
-    // Committing a continuation retires its parent's terminal bud before
-    // the new wood is visible. The old tip carries it until budburst.
-    let flush_hidden = season.shoot_elong <= 0.01;
-    let pending = |i: usize| {
-        if !flush_hidden {
-            return false;
-        }
-        let mut child = first_child[i];
-        while child != u32::MAX {
-            let c = &segs[child as usize];
-            if c.birth_year == age as u16 && c.key == continuation_key(segs[i].key, c.birth_year) {
-                return true;
-            }
-            child = next_sibling[child as usize];
-        }
-        false
-    };
 
     // Emit segments in parent-before-child topological order (arena invariant: parent < child).
     for i in 0..n {
@@ -857,9 +864,6 @@ pub(super) fn limb_wood(
         // Root segment (parent == u32::MAX, birth_year == 0) always remains; all
         // committed-year flushes (including age == 1) unfold smoothly during spring.
         let is_new_flush = s.parent != u32::MAX && s.birth_year == age as u16;
-        if is_new_flush && flush_hidden {
-            continue;
-        }
         let (mut par_node, mut is_lateral) = if s.parent == u32::MAX {
             (0u32, false)
         } else {
@@ -1286,7 +1290,7 @@ pub(super) fn limb_wood(
             faces.push(par_node);
         }
         // An end bears a crown only while it grows, a stem's as a branch's.
-        let grows = (s.terminal_alive() || pending(i)) && s.flags & FLAG_SEVERED == 0;
+        let grows = s.terminal_alive() && s.flags & FLAG_SEVERED == 0;
         let stem = nodes[par_node as usize].stem;
         if stem && !grows {
             ended.push(par_node);
@@ -1424,6 +1428,7 @@ fn convert_parts(
         season,
         owners.as_deref_mut(),
     )?;
+    let autumn = arena.autumn.as_deref().filter(|_| season.outlasting);
     if traits.cauline_frac > 0.0 {
         let mut carried = append_carried_twigs(
             arena,
@@ -1440,6 +1445,7 @@ fn convert_parts(
             scale,
             min_wood_radius,
             None,
+            autumn,
             &mut tree,
         )?;
         if let Some(c) = carried.as_mut() {
@@ -1449,11 +1455,16 @@ fn convert_parts(
         }
         tree.carried = carried;
     }
-    let mut lit = Vec::new();
+    let (mut lit, mut then) = (Vec::new(), None);
     if !tree.blooms.is_empty() || buds.lateral > 0. || buds.stay > 1. {
-        lit = super::bloom_light::response(&tree, arena, light, &seg_first_node, &seg_tip_node)?;
+        let nodes = [&seg_first_node[..], &seg_tip_node[..]];
+        lit = super::bloom_light::response(&tree, arena, light, nodes)?;
+        then = autumn
+            .map(|then| then.lit(&tree, arena, nodes))
+            .transpose()?;
+        let formed = then.as_ref().unwrap_or(&lit);
         tree.blooms.retain_mut(|b| {
-            b.share *= lit[b.node as usize];
+            b.share *= formed[b.node as usize];
             b.share > 0.
         });
     }
@@ -1574,7 +1585,8 @@ fn convert_parts(
             first: &seg_first_node,
             tip: &seg_tip_node,
             lifts: &lifts,
-            lit: &lit,
+            lit: then.as_ref().unwrap_or(&lit),
+            autumn,
             age,
             spacing: scale / traits.bud_stock_per_m,
             turn: traits.phyllotaxis_rad,
@@ -1799,6 +1811,7 @@ pub(super) fn stood(
             scale,
             0.0,
             None,
+            None,
             &mut tree,
         )?;
     }
@@ -1843,9 +1856,9 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
     let traits = input.traits.to_traits();
     let mc = ModelConstants::default();
     let mut session = GrowthSession::begin(traits, mc, u64::from(input.seed));
-    session.try_grow_to(age as u32)?;
     let season = input.season;
-    let sagged = session.try_sag_at(season.leaf_keep * season.leaf_scale)?;
+    session.grow_on(input.springs, input.remember.filter(|_| season.outlasting))?;
+    let sagged = session.try_sag_at(season.load)?;
     tree_from_parts(
         session.arena(),
         session.last_light(),

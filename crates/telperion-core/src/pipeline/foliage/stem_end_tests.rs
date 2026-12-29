@@ -92,16 +92,16 @@ fn a_cut_cane_bears_no_tuft() {
     assert!(bare_ends(&tree.snapshot(), &f).len() > 1);
 }
 
-/// Before budburst the new shoots are drawn nowhere, and an old tip, its bud
-/// handed on, still carries the crown.
+/// When the buds open, the shoot that goes on from the leading end takes over
+/// its whole crown.
 #[test]
-fn the_leading_end_keeps_its_tuft_until_budburst() {
+fn the_leading_end_keeps_its_tuft_at_budburst() {
     let f = frangipani();
     let input = GrowInput::of(&f).unwrap();
     let traits = f.traits.to_traits();
     let open: Arc<[_]> = Arc::new([]);
     let season = SeasonPose {
-        shoot_elong: 0.,
+        shoot_elong: 0.011,
         ..SeasonPose::summer()
     };
     let mut tree = begin(&f, 3);

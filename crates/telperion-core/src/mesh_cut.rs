@@ -59,12 +59,12 @@ impl StandingTree {
     /// The tree of `session` as it stands at `age`.
     fn of(session: GrowthSession, age: f64) -> Result<Self> {
         let mut owners = Vec::new();
-        let season = session.season_at(age)?;
+        let season = session.standing_at(age)?;
         let detail = pipeline::Detail::FULL;
         let (family, mut tree) = session.tree_at_season(season, detail, Some(&mut owners))?;
         let request = pipeline::Request {
             season: Some(family.bloom.phase(age)),
-            age: Some(age),
+            age: session.dated(age),
             motion: true,
             curve_tables: false,
             ..pipeline::Request::mesh()

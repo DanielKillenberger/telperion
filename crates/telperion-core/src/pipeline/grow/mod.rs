@@ -6,8 +6,10 @@
 pub(crate) const CUTS: bool = cfg!(any(test, feature = "cuts"));
 
 pub(crate) mod arena;
+pub(crate) mod autumn;
 mod bloom_light;
 mod bough;
+mod budburst;
 #[allow(unused_imports)]
 pub(crate) mod carry;
 mod competition;
@@ -82,11 +84,12 @@ mod tests;
 #[cfg(all(test, feature = "geometry"))]
 mod uncapped_tests;
 
+pub(crate) use budburst::{remember, springs};
 #[cfg(feature = "geometry")]
 pub(crate) use convert::flowering_share;
 #[cfg(feature = "geometry")]
 pub(crate) use convert::tree_from_parts_with_env;
-pub(crate) use convert::{grow, tree_with_owners, year_passed, SeasonPose};
+pub(crate) use convert::{grow, tree_with_owners, SeasonPose};
 #[allow(unused_imports)]
 pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
 #[cfg(feature = "geometry")]

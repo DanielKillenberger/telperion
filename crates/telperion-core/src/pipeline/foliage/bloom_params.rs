@@ -539,8 +539,12 @@ impl BloomParams {
 
     /// For how many years a fruit stays: none where the tree sets none.
     pub(crate) fn stay(&self) -> f64 {
-        let fruits = self.fruit_set > 0. && self.ovary_expansion > 0. && self.lasts > 0.;
-        self.persistence * f64::from(u8::from(fruits))
+        self.persistence * f64::from(u8::from(self.fruits()))
+    }
+
+    /// Whether its flowers set fruit that is drawn.
+    pub(crate) fn fruits(&self) -> bool {
+        self.fruit_set > 0. && self.ovary_expansion > 0. && self.lasts > 0.
     }
 
     /// Whether any stalk of a cluster may bear another.
