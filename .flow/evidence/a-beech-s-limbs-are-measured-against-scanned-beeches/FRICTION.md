@@ -13,3 +13,4 @@
 - 29 Dec 2026, sources: most of the papers could not be opened by the page reader (refused or a browser check), so they are cited as abstracts.
 - 29 Dec 2026, the carbon books: the engine balances them every year but gives out only the error, so gross, upkeep and what is thrown away needed a patch of 100 lines in a clone. A yearly ledger in `tune` would have shown the waste before the first search over rows.
 - 29 Dec 2026, reading papers: the page reader returned the four PDFs as bytes. Saved to disk, `pdftotext` read them at once. Six others came back as browser checks. About eight calls.
+- 29 Dec 2026, trial A on all presets: two runs started at once, own age and twice the age, wrote to the same scratch names and broke each other. One was run again, about a minute lost. Scratch names that carry the run would have prevented it.
