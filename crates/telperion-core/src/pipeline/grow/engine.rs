@@ -301,6 +301,7 @@ impl GrowthSession {
             storage: Vec::new(),
             scars: Vec::new(),
             dead: Vec::new(),
+            dead_rings: Vec::new(),
             root_frames: Vec::new(),
             reiter: Vec::new(),
             trims: Vec::new(),
@@ -463,7 +464,7 @@ impl GrowthSession {
                 )?;
             }
             let Some(pass) = pass else {
-                total.severed += self.arena.dead_cut(&dead);
+                total.severed += self.arena.dead_cut(&dead, (self.age, tool, grain));
                 if total.removed_reserve > 0.0 {
                     // Reconcile multi-pass reserve accounting under one subtraction
                     // so `self.c_res == c_res_before - total.removed_reserve` holds
@@ -486,8 +487,8 @@ impl GrowthSession {
         }
     }
 
-    /// The face `tool` would leave on segment `segment` along `plane`, in the
-    /// tree's own frame, Y up. The tree stays whole.
+    /// The face `tool` would leave along `plane` on the wood `segment` names
+    /// (`tree_with_owners`), in the tree's own frame, Y up. The tree stays whole.
     #[cfg(feature = "geometry")]
     pub(crate) fn face_on(
         &self,
@@ -498,6 +499,11 @@ impl GrowthSession {
         let n = plane.normal;
         let plane = ([n.x, -n.z, n.y], plane.offset);
         let made = (self.age, tool, grain);
+        let living = self.arena.segs.len();
+        if segment as usize >= living {
+            let stroke = super::trim::Stroke::made(plane, made);
+            return self.arena.dead_face(segment as usize - living, &stroke, 0);
+        }
         let sawn = super::damage::sawn(
             &self.arena,
             segment as usize,
@@ -556,7 +562,7 @@ impl GrowthSession {
     pub(crate) fn held(&self) -> usize {
         let a = &self.arena;
         let wood = size_of_val(&*a.segs) + size_of_val(&*a.cohorts) + size_of_val(&*self.borne);
-        let wood = wood + size_of_val(&*a.dead);
+        let wood = wood + size_of_val(&*a.dead) + a.dead_rings.len();
         let organs = size_of_val(&*a.storage) + size_of_val(&*a.scars) + size_of_val(&*a.reiter);
         let stood = a.stood.a_cut();
         let stood = stood.map_or(0, |s| size_of_val(s) + size_of_val(&*s.coats));

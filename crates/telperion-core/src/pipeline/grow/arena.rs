@@ -284,6 +284,8 @@ pub struct Arena {
     /// The dead limbs that still stand on the living wood, each piece after
     /// what bears it.
     pub dead: Vec<super::dead::DeadPiece>,
+    /// Their yearly rings, one piece's after another's.
+    pub dead_rings: Vec<u8>,
     /// Basal trunk reiteration identity in `[0, 1]` for each segment, in the
     /// order of `segs`. A segment past its end holds `0.0`, and a tree with
     /// `basitony == 0` leaves it empty.

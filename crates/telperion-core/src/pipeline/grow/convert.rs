@@ -1401,7 +1401,7 @@ fn convert_parts(
     min_wood_radius: f64,
     buds: super::Buds,
     ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
-    owners: Option<&mut Vec<(u32, f64)>>,
+    mut owners: Option<&mut Vec<(u32, f64)>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
 ) -> Result<Tree> {
     let segs = &arena.segs;
@@ -1422,7 +1422,7 @@ fn convert_parts(
         has_rosette_or_bases,
         scale,
         season,
-        owners,
+        owners.as_deref_mut(),
     )?;
     if traits.cauline_frac > 0.0 {
         let mut carried = append_carried_twigs(
@@ -1470,6 +1470,7 @@ fn convert_parts(
         &living,
         when,
         traits.dead_wood_years_per_cm,
+        owners,
     )?;
 
     // Build mature volumetric sky_visibility field from realized sagged foliage +
@@ -1708,7 +1709,9 @@ pub(crate) fn tree_from_parts_with_env(
 }
 
 /// The summer tree `tree_from_parts` converts, with the arena segment each
-/// of its wood nodes was emitted for and its share of the way along it.
+/// of its wood nodes was emitted for and its share of the way along it. Dead
+/// piece `k` is numbered `k` past the last segment, and a node of neither
+/// `u32::MAX`.
 pub(crate) fn tree_with_owners(
     arena: &Arena,
     light: &LightField,

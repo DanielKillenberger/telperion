@@ -1,5 +1,5 @@
 //! How a limb that the year gave up becomes dead wood.
-use super::{DeadPiece, Turned, JOINT_M};
+use super::{DeadPiece, Turned, JOINT_M, UNCUT};
 use crate::pipeline::grow::arena::{Arena, Segment, FLAG_SEVERED};
 use crate::pipeline::grow::rings::{radius, tip_radius};
 use crate::pipeline::grow::rng::{add, norm, scale, sub};
@@ -51,11 +51,21 @@ pub(super) struct Burial<'a> {
     /// Where each dying segment and each old piece lies in `out`.
     laid: Vec<u32>,
     moved: Vec<u32>,
+    /// What cut ended a dying segment, of `Arena::saws`.
+    saws: BTreeMap<u32, u32>,
+    /// `Arena::dead_rings`.
+    rings: Vec<u8>,
 }
 
 impl<'a> Burial<'a> {
     /// `ended` says which of the dying were drawn only to their last bud.
-    pub fn of(arena: &'a Arena, ended: &[bool], year: u32) -> Self {
+    pub fn of(
+        arena: &'a Arena,
+        ended: &[bool],
+        year: u32,
+        saws: BTreeMap<u32, u32>,
+        rings: Vec<u8>,
+    ) -> Self {
         let segs = &arena.segs;
         let mut bearer = vec![u32::MAX; segs.len()];
         // Of a dying limb every bud counts, of a living one the living.
@@ -99,10 +109,13 @@ impl<'a> Burial<'a> {
             out: Vec::with_capacity(arena.dead.len()),
             laid: vec![u32::MAX; segs.len()],
             moved: vec![u32::MAX; arena.dead.len()],
+            saws,
+            rings,
         }
     }
 
-    pub fn buried(mut self) -> Vec<DeadPiece> {
+    /// The dead wood and its rings.
+    pub fn buried(mut self) -> (Vec<DeadPiece>, Vec<u8>) {
         let (segs, old) = (&self.arena.segs, &self.arena.dead);
         let far = self.past_the_last_bud();
         for (&seg, &to) in &far {
@@ -120,7 +133,8 @@ impl<'a> Burial<'a> {
         let new = self.out.len();
         for i in (0..segs.len()).filter(|&i| !segs[i].alive()) {
             self.laid[i] = self.out.len() as u32;
-            self.out.push(self.piece(i));
+            let piece = self.piece(i);
+            self.out.push(piece);
         }
         let new = new..self.out.len();
         for (k, piece) in old.iter().enumerate() {
@@ -130,7 +144,18 @@ impl<'a> Burial<'a> {
         }
         self.hang_on_ends();
         self.widen(|k| k < ends || new.contains(&k));
-        self.out
+        (self.out, self.rings)
+    }
+
+    /// Writes down the rings of segment `i`: their range, and its heartwood's
+    /// radius.
+    fn rings(&mut self, i: usize) -> ([u32; 2], f32) {
+        let from = self.rings.len() as u32;
+        self.rings.extend(self.arena.rings.kept(i));
+        let s = &self.arena.segs[i];
+        let heartwood = s.section - s.sapwood - self.arena.seg_storage(i);
+        let to = self.rings.len() as u32;
+        ([from, to], radius(heartwood.max(0.0)) as f32)
     }
 
     /// The living limbs on which dead wood stands past the end they are drawn
@@ -173,6 +198,7 @@ impl<'a> Burial<'a> {
         let r = own.max(0.0015) as f32;
         let piece = self.out.len() as u32;
         self.ends.insert(seg, End { piece, from, to });
+        let (rings, heartwood) = self.rings(seg as usize);
         self.out.push(DeadPiece {
             on: seg,
             on_dead: false,
@@ -186,6 +212,10 @@ impl<'a> Burial<'a> {
             radius: r,
             tip: r,
             wide: [own as f32, 0.0],
+            born: s.birth_year.into(),
+            rings,
+            heartwood,
+            saw: UNCUT,
         });
     }
 
@@ -213,6 +243,7 @@ impl<'a> Burial<'a> {
         end.to = to;
         let piece = end.piece as usize;
         self.out[piece].way = self.out[piece].way.map(|x| x * by);
+        self.out[piece].saw = UNCUT;
         for kid in &mut self.out[piece + 1..] {
             if kid.on_dead && kid.on == piece as u32 {
                 kid.at /= by;
@@ -221,7 +252,9 @@ impl<'a> Burial<'a> {
     }
 
     /// Dying segment `i` as a piece.
-    fn piece(&self, i: usize) -> DeadPiece {
+    fn piece(&mut self, i: usize) -> DeadPiece {
+        let (rings, heartwood) = self.rings(i);
+        let saw = self.saws.get(&(i as u32)).copied().unwrap_or(UNCUT);
         let segs = &self.arena.segs;
         let (s, p) = (&segs[i], segs[i].parent as usize);
         let turned = Turned::segment(&segs[self.bearer[i] as usize]);
@@ -231,9 +264,11 @@ impl<'a> Burial<'a> {
         let foot = add(segs[p].base_v3(), scale(along, at));
         let own = radius(s.section);
         let r = own.max(0.0015);
-        let [tip, end] = match self.bore[i] {
-            true => [r, 0.0],
-            false => [tip_radius(r), tip_radius(own)],
+        let [tip, end] = match (self.bore[i], saw) {
+            (true, _) => [r, 0.0],
+            // A sawn end is as wide as it was.
+            (false, UNCUT) => [tip_radius(r), tip_radius(own)],
+            (false, _) => [r, tip_radius(own)],
         };
         DeadPiece {
             on: if on_dead { self.laid[p] } else { s.parent },
@@ -251,6 +286,10 @@ impl<'a> Burial<'a> {
             radius: r as f32,
             tip: tip as f32,
             wide: [own as f32, end as f32],
+            born: s.birth_year.into(),
+            rings,
+            heartwood,
+            saw,
         }
     }
 

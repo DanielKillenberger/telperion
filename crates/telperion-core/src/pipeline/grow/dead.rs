@@ -17,8 +17,15 @@ mod lay;
 
 use super::arena::{Arena, Segment};
 use super::convert::JOINT_M;
+use super::damage::cut_seed;
+use super::rings::{dead_face_of, Sawn, Taper};
 use super::rng::{add, any_perp, cross, dot, from_f32, norm, scale, sub, to_f32, unit_or, V3};
+use super::trim::Stroke;
+use crate::tree::{CutFace, CutTool, Drawn, Grain};
 pub(super) use lay::{lay, meets, Living};
+
+/// Of `DeadPiece::saw`: no cut ended it.
+const UNCUT: u32 = u32::MAX;
 
 /// One straight piece of a dead limb, as long as a segment.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,6 +55,14 @@ pub struct DeadPiece {
     /// The radius that is weighed against the years, at its foot and its end:
     /// its own, or that of the thickest it bears.
     pub wide: [f32; 2],
+    /// The year its wood was born in, its yearly rings as the range of
+    /// `Arena::dead_rings` they are, and its heartwood's radius: what a cut
+    /// through it shows.
+    pub born: u32,
+    pub rings: [u32; 2],
+    pub heartwood: f32,
+    /// What cut ended it, of `Arena::saws`. Its face stands as long as its end.
+    pub saw: u32,
 }
 
 /// The radius that has worn through `years` after a death, in metres.
@@ -119,7 +134,17 @@ impl Arena {
             return;
         }
         self.fell(|p| p.standing(worn(f64::from(year - p.year), years_per_cm)) > 0.0);
-        self.dead = bury::Burial::of(self, ended, year).buried();
+        // A stub that dies keeps the face its cut left.
+        let faces = self.sawn.iter();
+        let faces = faces.filter(|face| !self.segs[face.seg as usize].alive());
+        let faces: Vec<Sawn> = faces.copied().collect();
+        let saws = faces.iter().map(|face| {
+            let stroke = Stroke::made(face.plane, (face.year, &face.tool, face.grain));
+            (face.seg, self.saw(stroke))
+        });
+        let saws = saws.collect();
+        let rings = std::mem::take(&mut self.dead_rings);
+        (self.dead, self.dead_rings) = bury::Burial::of(self, ended, year, saws, rings).buried();
     }
 
     /// Lets go of the pieces that do not `stand`, and of all they bore.
@@ -135,6 +160,14 @@ impl Arena {
             kept += u32::from(stands);
             stands
         });
+        let mut rings = Vec::with_capacity(self.dead_rings.len());
+        for p in &mut self.dead {
+            let held = p.rings.map(|at| at as usize);
+            let from = rings.len() as u32;
+            rings.extend_from_slice(&self.dead_rings[held[0]..held[1]]);
+            p.rings = [from, rings.len() as u32];
+        }
+        self.dead_rings = rings;
     }
 
     /// The living segments moved to `place`, or are gone at `u32::MAX`.
@@ -158,13 +191,36 @@ impl Arena {
         self.fell(|_| true);
     }
 
-    /// Ends each piece at the share of it that `met` gives, and takes what
-    /// stood beyond. How many limbs were cut.
-    pub(super) fn dead_cut(&mut self, met: &[Option<f64>]) -> u32 {
+    /// The face `stroke` leaves on dead piece `k`, for node `at`.
+    pub(super) fn dead_face(&self, k: usize, stroke: &Stroke, at: u32) -> CutFace {
+        let p = &self.dead[k];
+        let face = Sawn {
+            seg: k as u32,
+            year: stroke.year,
+            heartwood: p.heartwood.into(),
+            taper: Taper::default(),
+            drawn: Drawn::default(),
+            plane: stroke.plane,
+            tool: stroke.tool,
+            seed: cut_seed(p.key, stroke.year, &stroke.plane),
+            grain: stroke.grain,
+        };
+        let [from, to] = p.rings.map(|at| at as usize);
+        let wood = (p.radius.into(), p.born, p.key);
+        dead_face_of(&self.dead_rings[from..to], wood, &face, at)
+    }
+
+    /// Ends each piece where `met` says, at a share of it and along a plane, and
+    /// takes what stood beyond. How many limbs were cut.
+    pub(super) fn dead_cut(
+        &mut self,
+        met: &[Option<lay::Met>],
+        made: (u32, &CutTool, Grain),
+    ) -> u32 {
         // The share of each that is left, none where it went with another.
         let mut left: Vec<f64> = Vec::with_capacity(self.dead.len());
-        let mut cut = 0;
-        for (p, met) in self.dead.iter_mut().zip(met) {
+        let (mut cut, mut ends) = (0, Vec::new());
+        for (k, (p, met)) in self.dead.iter_mut().zip(met).enumerate() {
             if p.on_dead {
                 let bearer = left[p.on as usize];
                 if f64::from(p.at) > bearer || bearer == 0.0 {
@@ -173,7 +229,7 @@ impl Arena {
                 }
                 p.at = (f64::from(p.at) / bearer) as f32;
             }
-            let Some(share) = *met else {
+            let Some((share, plane)) = *met else {
                 left.push(1.0);
                 continue;
             };
@@ -183,6 +239,12 @@ impl Arena {
             p.way = p.way.map(|x| x * share as f32);
             let stub = p.length() >= crate::pipeline::SLIVER_M;
             left.push(if stub { share } else { 0.0 });
+            if stub {
+                ends.push((k, Stroke::made(plane, made)));
+            }
+        }
+        for (k, stroke) in ends {
+            self.dead[k].saw = self.saw(stroke);
         }
         let mut left = left.into_iter();
         for p in &mut self.dead {

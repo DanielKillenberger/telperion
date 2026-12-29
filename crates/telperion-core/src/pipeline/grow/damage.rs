@@ -363,7 +363,7 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTree
 
 /// The number a cut's unevenness is drawn from: the wood it went through, the
 /// year, and where, so that a second cut on the same wood is another cut.
-fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
+pub(super) fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
     let place = normal.iter().chain([offset]).fold(0u64, |sum, v| {
         sum.rotate_left(17).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ v.to_bits()
     });

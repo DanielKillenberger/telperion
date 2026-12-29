@@ -1,5 +1,5 @@
 //! Dead limbs drawn on the living wood that bears them.
-use super::{worn, DeadPiece, Turned, JOINT_M};
+use super::{worn, DeadPiece, Turned, JOINT_M, UNCUT};
 use crate::math::{sort_by, Vec3};
 use crate::pipeline::grow::arena::Arena;
 use crate::pipeline::grow::convert::{codominance, seg_steps, to_yup, LimbWood};
@@ -11,6 +11,9 @@ use crate::pipeline::grow::twigs::SegSpan;
 use crate::pipeline::SLIVER_M;
 use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, Tree};
 use crate::{Error, Result};
+
+/// Where a cut ends a piece: the share of it, and the plane it goes along.
+pub(in crate::pipeline::grow) type Met = (f64, (V3, f64));
 
 /// Where the living limbs were drawn: by segment, its chord and its nodes.
 pub(in crate::pipeline::grow) struct Living<'a> {
@@ -80,14 +83,14 @@ impl Living<'_> {
     }
 }
 
-/// By piece of dead wood, the share of it at which it goes into `region`, as the
+/// By piece of dead wood, where it goes into `region`, as the
 /// tree is drawn in summer.
 pub(in crate::pipeline::grow) fn meets(
     arena: &Arena,
     (pose, limbs, placed): (&SaggedPose, &LimbWood, &Placed),
     region: &Solid,
     (age, years_per_cm): (u32, f64),
-) -> Result<Vec<Option<f64>>> {
+) -> Result<Vec<Option<Met>>> {
     let living = Living {
         pose,
         spans: &limbs.spans,
@@ -99,7 +102,10 @@ pub(in crate::pipeline::grow) fn meets(
     let met = |at: Standing| {
         let end = add(at.foot, scale(at.way, at.share));
         let [foot, end] = [at.foot, end].map(|p| placed.place(at.root as usize, p));
-        Some(region.first_inside(foot, end)? * at.share)
+        // One that only touches the region stays as it is.
+        let share = region.first_entered(foot, end, SLIVER_M * placed.scale())?;
+        let plane = region.nearest_face(add(foot, scale(sub(end, foot), share)));
+        Some((share * at.share, plane))
     };
     Ok(stand.into_iter().map(|at| at.and_then(met)).collect())
 }
@@ -125,8 +131,12 @@ fn goes_on(dead: &[DeadPiece]) -> Vec<bool> {
         }
     }
     let ends = |p: &DeadPiece| f64::from(1.0 - p.at) * dead[p.on as usize].length() <= JOINT_M;
-    let on =
-        |(k, p): (usize, &DeadPiece)| p.on_dead && widest[p.on as usize] == k as u32 && ends(p);
+    let on = |(k, p): (usize, &DeadPiece)| {
+        p.on_dead
+            && widest[p.on as usize] == k as u32
+            && ends(p)
+            && dead[p.on as usize].saw == UNCUT
+    };
     dead.iter().enumerate().map(on).collect()
 }
 
@@ -142,12 +152,22 @@ struct Pen<'a> {
     /// How far its first node parts a fork, where it opens a run on dead wood.
     parts: Option<f64>,
     opens: bool,
+    owners: Option<&'a mut Vec<(u32, f64)>>,
+    /// What wood it is, to `owners`.
+    wood: u32,
 }
 
 impl Pen<'_> {
-    fn node(&mut self, position: Vec3, [radius, start]: [f64; 2], place: usize, metres: f64) {
+    /// Draws a node the share `f` along the piece, `metres` past the one before.
+    fn node(
+        &mut self,
+        position: Vec3,
+        [radius, start]: [f64; 2],
+        name: u64,
+        (f, metres): (f64, f64),
+    ) {
         let mut node = Node::root();
-        let key = self.key.wrapping_add(place as u64);
+        let key = self.key.wrapping_add(name);
         node.identity = NodeIdentity::lineage(key);
         (node.position, node.parent) = (position, Some(self.on));
         (node.radius, node.start_radius) = (radius, start);
@@ -157,7 +177,7 @@ impl Pen<'_> {
             node.kind = NodeKind::Branch;
         }
         node.shoot.bud_fate = BudFate::Terminal;
-        if self.opens && place <= 1 {
+        if self.opens {
             node.shoot.bud_fate = BudFate::Lateral;
             node.codominant = self.parts;
         }
@@ -166,50 +186,68 @@ impl Pen<'_> {
         self.tree.frames.push(self.frame);
         self.tree.keys.push(key as u32);
         self.tree.grown.push(metres);
+        if let Some(owners) = &mut self.owners {
+            owners.push((self.wood, f));
+        }
     }
 }
 
-/// Where along a piece its nodes stand: where others stand on it, `seats`, its
-/// middle if it is long, and where it ends.
-fn stations(seats: &[(u32, f64)], length: f64, share: f64) -> Vec<f64> {
-    let mut at: Vec<f64> = seats.iter().map(|s| s.1).collect();
-    let halfway = at.iter().any(|&t| (t - 0.5).abs() < 0.25);
+/// The names of a piece's nodes that no other piece stands at.
+const FOOT: u64 = 0;
+const END: u64 = 1;
+const MIDDLE: u64 = 2;
+
+/// Where a piece stands on another: that one, how far along it, and the piece's
+/// own key.
+type Seat = (u32, f64, u64);
+
+/// Where along a piece its nodes stand, each with a name it keeps while others
+/// come and go: where others stand on it, `seats`, its middle if it is long, and
+/// where it ends.
+fn stations(seats: &[Seat], length: f64, share: f64) -> Vec<(f64, u64)> {
+    let mut at: Vec<(f64, u64)> = seats.iter().map(|s| (s.1, s.2)).collect();
+    let halfway = at.iter().any(|&(t, _)| (t - 0.5).abs() < 0.25);
     if seg_steps(length, false) == 2 && !halfway && share > 0.5 {
-        at.push(0.5);
+        at.push((0.5, MIDDLE));
     }
-    sort_by(&mut at, f64::total_cmp);
+    sort_by(&mut at, |a, b| a.0.total_cmp(&b.0));
     let mut before = 0.0;
-    at.retain(|&t| {
+    at.retain(|&(t, _)| {
         let apart = (t - before) * length > JOINT_M && (share - t) * length > JOINT_M;
         if apart {
             before = t;
         }
         apart
     });
-    at.push(share);
+    at.push((share, END));
     at
 }
 
 /// Lays the dead limbs that stand onto `tree`, in grower metres, `passed` of
-/// the year `age` being gone.
+/// the year `age` being gone. `owners` hears whose each node is
+/// (`tree_with_owners`).
 pub(in crate::pipeline::grow) fn lay(
     tree: &mut Tree,
     arena: &Arena,
     living: &Living,
     (age, passed): (u32, f64),
     years_per_cm: f64,
+    mut owners: Option<&mut Vec<(u32, f64)>>,
 ) -> Result<()> {
     let dead = &arena.dead;
     if dead.is_empty() || years_per_cm <= 0.0 {
         return Ok(());
     }
+    if let Some(owners) = &mut owners {
+        owners.resize(tree.nodes.len(), (u32::MAX, 0.0));
+    }
     let gone = |p: &DeadPiece| worn(f64::from(age - p.year) + passed, years_per_cm);
     let stand = living.standing(dead, gone)?;
     let goes_on = goes_on(dead);
     let standing = dead.iter().zip(&stand).filter(|(_, at)| at.is_some());
-    let mut seats: Vec<(u32, f64)> = standing
+    let mut seats: Vec<Seat> = standing
         .filter(|(p, _)| p.on_dead)
-        .map(|(p, _)| (p.on, p.at.into()))
+        .map(|(p, _)| (p.on, p.at.into(), p.key))
         .collect();
     sort_by(&mut seats, |a, b| a.0.cmp(&b.0));
     let mut laid = vec![0..0; dead.len()];
@@ -234,6 +272,8 @@ pub(in crate::pipeline::grow) fn lay(
             },
             parts: codominance(r, bearer_r).filter(|_| p.on_dead),
             opens: !goes_on[k],
+            owners: owners.as_deref_mut(),
+            wood: (arena.segs.len() + k) as u32,
             tree,
         };
         if !p.on_dead {
@@ -241,22 +281,40 @@ pub(in crate::pipeline::grow) fn lay(
             // limb's own axis, as wide as the limb. A cane has its own.
             let cane = p.off != [0.0; 3];
             let wide = if cane { r } else { bearer_r.max(r) };
-            pen.node(foot, [wide; 2], 0, 0.0);
+            pen.node(foot, [wide; 2], FOOT, (0.0, 0.0));
         }
         let from = seats.partition_point(|s| s.0 < k as u32);
         let to = seats.partition_point(|s| s.0 <= k as u32);
         let (length, mut before) = (way.length(), 0.0);
         let mut below = if goes_on[k] { bearer_r } else { r };
-        for (n, f) in stations(&seats[from..to], length, at.share)
-            .into_iter()
-            .enumerate()
-        {
+        for (f, name) in stations(&seats[from..to], length, at.share) {
             let radius = r + (f64::from(p.tip) - r) * f;
             let radii = [radius, below.max(radius)];
-            pen.node(foot + way * f, radii, n + 1, (f - before) * length);
+            pen.node(foot + way * f, radii, name, (f, (f - before) * length));
+            pen.opens = false;
             (before, below) = (f, radius);
+        }
+        if p.saw != UNCUT && at.share == 1.0 {
+            let end = tree.nodes.len() as u32 - 1;
+            tree.nodes[end as usize].cut = true;
+            let stroke = &arena.saws[p.saw as usize];
+            tree.faces.push(arena.dead_face(k, stroke, end));
         }
         laid[k] = first + u32::from(!p.on_dead)..tree.nodes.len() as u32;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_node_keeps_its_name_when_the_limb_beside_it_falls() {
+        let (low, high) = ((0, 0.3, 77), (0, 0.6, 99));
+        let both = stations(&[low, high], 1.0, 1.0);
+        assert_eq!(both, [(0.3, 77), (0.6, 99), (1.0, END)]);
+        assert_eq!(stations(&[high], 1.0, 0.9), [(0.6, 99), (0.9, END)]);
+        assert_eq!(stations(&[], 0.01, 0.4), [(0.4, END)]);
+    }
 }

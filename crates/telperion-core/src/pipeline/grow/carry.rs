@@ -79,7 +79,8 @@ plain! {
     Wood { gap, base, top, depth }
     Scar { parent, station, heading, radius, year }
     DeadPiece {
-        on, on_dead, onward, key, year, at, off, way, side, radius, tip, wide
+        on, on_dead, onward, key, year, at, off, way, side, radius, tip, wide, born,
+        rings, heartwood, saw
     }
     Trim { seg, share }
     TwigEnd { seg, length, run, saw }
@@ -344,6 +345,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         storage,
         scars,
         dead,
+        dead_rings,
         reiter,
         root_frames,
         trims,
@@ -390,6 +392,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
     put_all(&mut out, storage)?;
     put_all(&mut out, scars)?;
     put_all(&mut out, dead)?;
+    put_all(&mut out, dead_rings)?;
     put_all(&mut out, reiter)?;
     put_all(&mut out, root_frames)?;
     put_all(&mut out, trims)?;
@@ -436,6 +439,7 @@ pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Smal
         storage: get_all(from)?,
         scars: get_all(from)?,
         dead: get_all(from)?,
+        dead_rings: get_all(from)?,
         reiter: get_all(from)?,
         root_frames: get_all(from)?,
         trims: get_all(from)?,

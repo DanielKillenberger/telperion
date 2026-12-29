@@ -217,6 +217,10 @@ fn a_dead_limb_wears_back_from_its_thin_end_to_a_stub() {
         radius: 0.03,
         tip: 0.01,
         wide: [0.03, 0.01],
+        born: 1,
+        rings: [0, 0],
+        heartwood: 0.,
+        saw: u32::MAX,
     };
     // Six centimetres at its foot and two at its end, at five years each.
     let left = [9.9, 10., 20., 29.9, 30.].map(|years| taper.standing(worn(years, 5.)));
@@ -265,8 +269,21 @@ fn a_cut_takes_the_dead_wood_inside_it_and_shortens_what_reaches_in() {
     );
     assert!(tree.arena().dead.len() < stood && !tree.arena().dead.is_empty());
     after.validate_solved().unwrap();
-    tree.grow_to(age as u32 + 3);
-    drawn(&tree, &family, 1.).validate_solved().unwrap();
+    // A living stub the saw left keeps its face when it dies.
+    let cut = age as u32;
+    let mut told = 0;
+    for year in cut + 1..=cut + 12 {
+        tree.grow_to(year);
+        let after = drawn(&tree, &family, 0.);
+        after.validate_solved().unwrap();
+        let dead = |at: u32| after.nodes[at as usize].dead;
+        assert!(after.faces.windows(2).all(|two| two[0].at < two[1].at));
+        assert!(after.faces.iter().all(|f| after.nodes[f.at as usize].cut));
+        let kept = tree.arena().dead.iter();
+        let died = kept.filter(|p| p.year > cut && p.saw != u32::MAX).count();
+        told += died.min(after.faces.iter().filter(|f| dead(f.at)).count());
+    }
+    assert!(told > 0, "no stub died");
 }
 
 #[test]
