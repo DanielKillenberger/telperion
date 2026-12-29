@@ -374,12 +374,12 @@ int32 UTelperionVisualQACommandlet::Main(const FString& Params)
     FParse::Value(*Params, TEXT("Preset="), PresetId);
 
     int32 AgeYears = 40;
-    FParse::Value(*Params, TEXT("Age="), AgeYears);
+    const bool bAge = FParse::Value(*Params, TEXT("Age="), AgeYears);
 
     int32 Seed = 42;
-    FParse::Value(*Params, TEXT("Seed="), Seed);
+    const bool bSeed = FParse::Value(*Params, TEXT("Seed="), Seed);
 
-    return RunVisualQA(OutDir, PresetId, AgeYears, Seed);
+    return RunVisualQA(OutDir, PresetId, AgeYears, Seed, !bAge && !bSeed);
 }
 
 int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
@@ -553,7 +553,8 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const FString& OutDir,
     const FString& PresetId,
     int32 AgeYears,
-    int32 Seed)
+    int32 Seed,
+    bool bOwnSeedAndAge)
 {
     IFileManager::Get().MakeDirectory(*OutDir, true);
     UE_LOG(LogTelperionVisualQA, Display,
@@ -729,8 +730,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     {
         TreeActor->DispatchBeginPlay();
     }
-    // A saved family grows at the seed and age asked for, not at its own.
-    if (bFamily && !TreeComp->LoadFamilyJsonFile(PresetId, false))
+    if (bFamily && !TreeComp->LoadFamilyJsonFile(PresetId, bOwnSeedAndAge))
     {
         UE_LOG(LogTelperionVisualQA, Error, TEXT("%s grew no tree"), *PresetId);
         TeardownWorld();

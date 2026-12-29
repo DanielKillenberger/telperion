@@ -63,6 +63,13 @@ for arg in "$@"; do
   esac
 done
 
+# A saved family grows at its own seed and age, or at the two asked for.
+AGE_AND_SEED=(${AGE_YEARS:+-Age="$AGE_YEARS"} ${SEED:+-Seed="$SEED"})
+if [[ "$PRESET_ID" == *.json && ${#AGE_AND_SEED[@]} -eq 1 ]]; then
+  echo "ERROR: give --age and --seed together for a saved family" >&2
+  exit 2
+fi
+
 if [[ ! -x "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" ]]; then
   echo "ERROR: Unreal Engine 5.9 not found at $UE_ROOT" >&2
   exit 1
@@ -236,17 +243,9 @@ if (( ${#TREE_CHECKS[@]} )); then
   exit 0
 fi
 
-# A saved family has an age and a seed of its own, which it keeps unless others are asked for.
-if [[ "$PRESET_ID" == *.json ]]; then
-  saved() { python3 -c 'import json, sys; f = json.load(open(sys.argv[1])); print(int(f["age"]), int(f["skeleton"]["seed"]))' "$PRESET_ID"; }
-  read -r SAVED_AGE SAVED_SEED < <(saved)
-fi
-AGE_YEARS="${AGE_YEARS:-${SAVED_AGE:-40}}"
-SEED="${SEED:-${SAVED_SEED:-42}}"
-
 mkdir -p "$OUT_DIR"
 echo "[4/4] Running offscreen UE 5.9 Vulkan Visual QA capture into $OUT_DIR..."
-editor -run=TelperionVisualQA -OutDir="$OUT_DIR" -Preset="$PRESET_ID" -Age="$AGE_YEARS" -Seed="$SEED" "${OPTICS[@]}"
+editor -run=TelperionVisualQA -OutDir="$OUT_DIR" -Preset="$PRESET_ID" "${AGE_AND_SEED[@]}" "${OPTICS[@]}"
 
 if (( ${#OPTICS[@]} )); then exit 0; fi
 echo "Running deterministic pixel & metric verifier..."
