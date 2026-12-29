@@ -1,6 +1,7 @@
 ---
 id: fruit-stays-on-the-tree-through-the-winter
 title: Fruit stays on the tree through the winter
+after: a-cone-s-scales-stand-along-its-axis-and-stay-for-years
 ---
 
 ## Goal
@@ -39,12 +40,12 @@ The earlier counts, 438 of 4,350 for the spruce with cones and 308 of 565 for th
 ## Acceptance Criteria
 
 - **R1** From 31 December of one year to 1 January of the next every fruit that has not reached its time to fall is still there, on the same twig, at the same size. The red test follows the tips by key on the trees of the table and fails today with 22 of 428. It asks for all of them, not for a share.
-- **R2** From New Year until it falls, no fruit moves to another shoot. A shoot bears no fruit before it has flowered. The red test is the spruce at phase 0.22 and 0.24.
-- **R3** When the year's flowers open, they stand on the shoots they stand on today. From the end of flowering to 31 December the tree is the same to the byte. So is a tree that never fruits, unless the host decides that all twigs stay over New Year (Open Questions).
-- **R4** Fruit on old wood and along last year's shoots (`oldWoodFlowering`, `lateralFlowering`) also stays over New Year: the 12-year cherry goes from 2,260 organs to 1,580 today, 2,023 in the trial.
-- **R5** Cones with `persistence` keep their law: none is lost, doubled or moved at a New Year for a persistence between 0 and 3.
-- **R6** It holds when the tree is built at an age, when a session grows year by year, and for a tree cut in the autumn and seen in January.
-- **R7** Growth time and memory are measured on a spruce of 100 years, before and after.
+- **R2** [inferred] From New Year until it falls, no fruit moves to another shoot. A shoot bears no fruit before it has flowered. The red test is the spruce at phase 0.22 and 0.24.
+- **R3** [inferred] When the year's flowers open, they stand on the shoots they stand on today. From the end of flowering to 31 December the tree is the same to the byte. So is a tree that never fruits, unless the host decides that all twigs stay over New Year (Open Questions).
+- **R4** [inferred] Fruit on old wood and along last year's shoots (`oldWoodFlowering`, `lateralFlowering`) also stays over New Year: the 12-year cherry goes from 2,260 organs to 1,580 today, 2,023 in the trial.
+- **R5** [inferred] Cones with `persistence` keep their law: none is lost, doubled or moved at a New Year for a persistence between 0 and 3.
+- **R6** [inferred] It holds when the tree is built at an age, when a session grows year by year, and for a tree cut in the autumn and seen in January.
+- **R7** [inferred] Growth time and memory are measured on a spruce of 100 years, before and after.
 - **R8** Seen live in the Studio and in three.js: a spruce with cones, a cherry and a crab apple in December, January and March, side by side.
 
 ## Boundaries
