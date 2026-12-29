@@ -1,0 +1,134 @@
+diff --git i/crates/telperion-core/src/pipeline/grow/mod.rs w/crates/telperion-core/src/pipeline/grow/mod.rs
+index 19a94c964..a073d19b2 100644
+--- i/crates/telperion-core/src/pipeline/grow/mod.rs
++++ w/crates/telperion-core/src/pipeline/grow/mod.rs
+@@ -55,6 +55,7 @@ mod twig_steer;
+ pub(crate) mod twigs;
+ pub(crate) mod unfolded;
+ mod whole;
++mod trial;
+ mod wood;
+ mod wood_buds;
+ 
+diff --git i/crates/telperion-core/src/pipeline/grow/propose.rs w/crates/telperion-core/src/pipeline/grow/propose.rs
+index 092717907..9551e26a9 100644
+--- i/crates/telperion-core/src/pipeline/grow/propose.rs
++++ w/crates/telperion-core/src/pipeline/grow/propose.rs
+@@ -563,7 +563,12 @@ pub fn build_proposal_with_reiter(
+                 side,
+                 pull,
+             } => {
+-                let l_new = (s_scale * cand.ref_share * cand.l_cap).min(cand.l_cap);
++                let lead = super::trial::trial().lead;
++                let first = if lead > 0.0 && s.order == 0 { lead } else { 1.0 };
++                let l_new = (first * s_scale * cand.ref_share * cand.l_cap).min(cand.l_cap);
++                if record && super::trial::trial().log && s.order == 0 {
++                    eprintln!("B {year} z {:.2} s {s_scale:.3} ref {:.3} new {l_new:.3} of {:.3} relay {:.2} cands {}", s.tip_v3()[2], cand.ref_share, cand.l_cap, cand.relay, cands.len());
++                }
+                 if l_new < mc.min_flush_m {
+                     continue;
+                 }
+@@ -620,7 +625,10 @@ pub fn build_proposal_with_reiter(
+                 let cont_idx = n_base + extras.len();
+                 let cont_tip = add(base, scale(leader, l_new));
+                 let cont_key = continuation_key(s.key, year);
+-                let pa_cont = traits.pa_step_yr(s.pa, mc);
++                let mut pa_cont = traits.pa_step_yr(s.pa, mc);
++                if s.order == 0 && super::trial::trial().clock <= 1.0 {
++                    pa_cont = s.pa + (pa_cont - s.pa) * (1.0 - super::trial::trial().clock);
++                }
+                 let pa_cont = super::bough::advance(pa_cont, 0.68, arrest);
+                 let cont_shoots = traits.birth_n_init(cont_key, l_new, mc);
+                 extras.push(TrialSeg {
+diff --git i/crates/telperion-core/src/pipeline/grow/sinks.rs w/crates/telperion-core/src/pipeline/grow/sinks.rs
+index c35a212d0..a0ae98aec 100644
+--- i/crates/telperion-core/src/pipeline/grow/sinks.rs
++++ w/crates/telperion-core/src/pipeline/grow/sinks.rs
+@@ -143,7 +143,18 @@ pub fn build_sink_candidates(
+                 v_self /= 1. + renewal * (1. - traits.apical_control);
+             }
+             let arrest = traits.bough_arrest(s) * (1.0 - reit);
++            if super::trial::trial().clock == 2.0 && s.order == 0 {
++                v_self /= traits.vigor(s.pa, mc).max(1e-9);
++            }
++            // Height, not years: the leader's shoot shortens straight with its height.
++            let tall = super::trial::trial().ceil;
++            if tall > 0.0 && s.order == 0 {
++                v_self *= (1.0 - tip[2] / tall).max(0.0);
++            }
+             let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * (1.0 - 0.2 * arrest);
++            if super::trial::trial().log && s.order == 0 {
++                eprintln!("A {year} z {:.2} pa {:.2} light {l_tip:.3} p {p_tip:.1} be {c_be_tip:.1} v {v_self:.3} g {g_tip:.3} cap {l_cap:.3} hz {:.2} rec {:.2}", tip[2], s.pa, s.heading_v3()[2], s.recruitment);
++            }
+             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
+                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
+                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
+@@ -225,7 +236,7 @@ pub fn build_sink_candidates(
+                 let c_est = (n_fork * n_b + m_full * n_bl) * c_shoot
+                     + a_est * (summer.path_sap_tip[i] + l_est * inv_pipe) * c_path_unit
+                     + prim_wood_c;
+-                let w = e_k.powf_fixed(mc.gamma) * c_est * v_self;
++                let w = rank(s.order) * e_k.powf_fixed(mc.gamma) * c_est * v_self;
+                 if w > 0.0 {
+                     cands.push(SinkCandidate {
+                         kind: SinkKind::Apex,
+@@ -257,7 +268,7 @@ pub fn build_sink_candidates(
+                 let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
+                 let c_est =
+                     f64::from(room) * (c_shoot + a_f * summer.path_sap_mid[i] * c_path_unit);
+-                let w = e_k.powf_fixed(mc.gamma) * c_est;
++                let w = rank(s.order) * e_k.powf_fixed(mc.gamma) * c_est;
+                 if w > 0.0 {
+                     cands.push(SinkCandidate {
+                         kind: SinkKind::Bearer,
+@@ -400,7 +411,7 @@ pub fn build_sink_candidates(
+                         + (n_be * a_f)
+                             * (summer.path_sap_mid[i] + l_cap_epi * inv_pipe)
+                             * c_path_unit;
+-                    let w = e_k.powf_fixed(mc.gamma) * c_est * v_epi;
++                    let w = rank(s.order + 1) * e_k.powf_fixed(mc.gamma) * c_est * v_epi;
+                     if w > 0.0 {
+                         cands.push(SinkCandidate {
+                             kind: SinkKind::Epicormic,
+@@ -431,3 +442,11 @@ pub fn build_sink_candidates(
+     }
+     cands
+ }
++
++/// TRIAL: an axis is served before its side axes.
++fn rank(order: u8) -> f64 {
++    let r = super::trial::trial().rank;
++    let side = super::trial::trial().side;
++    let twig = if side > 0.0 { side.powi(i32::from(order.saturating_sub(1))) } else { 1.0 };
++    twig * if r > 0.0 { r.powi(i32::from(order)) } else { 1.0 }
++}
+diff --git i/crates/telperion-core/src/pipeline/grow/trial.rs w/crates/telperion-core/src/pipeline/grow/trial.rs
+new file mode 100644
+index 000000000..d68b236fb
+--- /dev/null
++++ w/crates/telperion-core/src/pipeline/grow/trial.rs
+@@ -0,0 +1,10 @@
++//! THROWAWAY: rules under trial, each off unless its variable is set.
++use std::sync::OnceLock;
++pub struct Trial { pub lead: f64, pub ceil: f64, pub clock: f64, pub top: f64, pub rank: f64, pub side: f64, pub log: bool }
++pub fn trial() -> &'static Trial {
++    static T: OnceLock<Trial> = OnceLock::new();
++    T.get_or_init(|| {
++        let v = |k: &str| std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(0.0);
++        Trial { lead: v("TRY_LEAD"), ceil: v("TRY_CEIL"), clock: v("TRY_CLOCK"), top: v("TRY_TOP"), rank: v("TRY_RANK"), side: v("TRY_SIDE"), log: v("TRY_LOG") > 0.0 }
++    })
++}
+diff --git i/crates/telperion-core/src/pipeline/grow/wood.rs w/crates/telperion-core/src/pipeline/grow/wood.rs
+index 5bef1c15a..55509e427 100644
+--- i/crates/telperion-core/src/pipeline/grow/wood.rs
++++ w/crates/telperion-core/src/pipeline/grow/wood.rs
+@@ -30,7 +30,8 @@ impl Wood {
+     /// The wood round a tree `height` tall whose own leaves take light by
+     /// `extinction_k`; none in the open.
+     pub fn around(height: f64, closeness: f64, extinction_k: f64) -> Option<Self> {
+-        let top = TOP * height;
++        let share = super::trial::trial().top;
++        let top = if share > 0.0 { share } else { TOP } * height;
+         // A wood lower than a cell of the lattice shades what it fills of it:
+         // a seedling stands above its neighbours like any other tree.
+         let depth = extinction_k * LAYERS * (top / CELL).min(1.0);
