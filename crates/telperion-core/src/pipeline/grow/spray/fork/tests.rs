@@ -26,7 +26,7 @@ fn grown(leaf: f64, n: f64, law: &FanLaw) -> Option<(Forks, Vec<Leaf>)> {
     let forks = Forks::new(SHOOT, leaf, n, 1., law)?;
     let leaves = forks
         .leaves(law)
-        .map(|l| l.2)
+        .map(|l| l.1)
         .filter(|l| l.size > 1e-6)
         .collect();
     Some((forks, leaves))

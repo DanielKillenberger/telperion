@@ -262,15 +262,11 @@ impl Forks {
         self.branches.iter().map(Branch::places).sum()
     }
 
-    /// Every leaf, branch by branch from its foot up, with its branch and its
-    /// number there.
-    pub fn leaves<'a>(
-        &'a self,
-        law: &'a FanLaw,
-    ) -> impl Iterator<Item = (usize, usize, Leaf)> + 'a {
+    /// Every leaf, branch by branch from its foot up, with its branch.
+    pub fn leaves<'a>(&'a self, law: &'a FanLaw) -> impl Iterator<Item = (usize, Leaf)> + 'a {
         let of = move |branch: usize| {
             let places = 0..self.branches[branch].places();
-            places.map(move |number| (branch, number, self.leaf(branch, number, law)))
+            places.map(move |number| (branch, self.leaf(branch, number, law)))
         };
         (0..BRANCHES).flat_map(of)
     }

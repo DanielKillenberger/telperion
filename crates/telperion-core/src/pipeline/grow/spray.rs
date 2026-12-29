@@ -537,16 +537,17 @@ fn build_conifer_frond(
         reserve(&mut numbers, forks.count(), "leaf spray")?;
         let every = FanLaw { buds: 1., ..fan };
         let mut first = [0; fork::BRANCHES];
-        for (branch, _, leaf) in forking(&every).iter().flat_map(|f| f.leaves(&every)) {
+        for (branch, leaf) in forking(&every).iter().flat_map(|f| f.leaves(&every)) {
             let there = usize::from(leaf.sized(forked).size > least);
             whole += there;
             first[branch + 1..].iter_mut().for_each(|n| *n += there);
         }
-        for (branch, number, leaf) in forks.leaves(&fan) {
+        for (branch, leaf) in forks.leaves(&fan) {
             let leaf = leaf.sized(forked);
             if leaf.size > least {
                 stand.push(leaf);
-                numbers.push(first[branch] + number);
+                numbers.push(first[branch]);
+                first[branch] += 1;
             }
         }
     }
