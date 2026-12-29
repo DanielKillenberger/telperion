@@ -1258,36 +1258,6 @@ pub(super) fn limb_wood(
             prev_f = f;
             par_node = idx;
         }
-        // The end of a limb hardens as a shoot does. Its twigs stand on the foot.
-        let hard = traits.hardens(s.length) * elong;
-        let free = || {
-            let of = |bud: u32| (bud != u32::MAX).then_some(bud as usize);
-            std::iter::successors(of(first_child[i]), |&bud| of(next_sibling[bud]))
-                .all(|bud| side_seat(pose, bud, i).is_some_and(|at| at < 1.))
-        };
-        if hard > 0. && taper.is_none() && free() {
-            let tip = par_node as usize;
-            let from = nodes[tip].parent.map_or(p0, |p| nodes[p as usize].position);
-            if let Some((mut point, share)) =
-                super::thorn::end_limb(traits, hard, from, &mut nodes[tip])
-            {
-                let ordinal = (n_emit.max(steps) + 2) as u64;
-                point.identity = NodeIdentity::lineage(s.key.wrapping_add(ordinal));
-                point.parent = Some(par_node);
-                nodes.push(point);
-                frames.push(frames[tip]);
-                keys.push((s.key as u32).wrapping_add(ordinal as u32));
-                let length = lengths[tip];
-                lengths[tip] = length * share;
-                lengths.push(length * (1. - share));
-                if let Some(owners) = owners.as_deref_mut() {
-                    let before = owners[tip - 1];
-                    let before = if before.0 == i as u32 { before.1 } else { 0. };
-                    owners[tip].1 = before + (1. - before) * share;
-                    owners.push((i as u32, 1.));
-                }
-            }
-        }
         seg_first_node[i] = first_emitted;
         seg_tip_node[i] = par_node;
         if face_shown {

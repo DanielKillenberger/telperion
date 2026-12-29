@@ -36,6 +36,8 @@ Prickles from bark: silk floss tree, kapok, cockspur coral tree, dog rose, black
 - 29 Dec 2026, host: three pull requests in place of two, and R1 to R4 corrected to them. A pair of thorns at every node of a fever tree, as wood, would multiply its wood on the card by six to nine (`.flow/evidence/wood-and-shoots-can-harden-into-thorns-and-prickles/MEMORY.md`), so thorns on twigs, stalks and canes become small instances, and only shoots that are laid anyway harden as wood.
 - 29 Dec 2026, host: a thorn takes the bark's colour; a colour row comes only where a photograph shows that fails.
 - 29 Dec 2026, how a thorn ages: a hardened shoot is its twig's wood and stays with it. It goes when the limb is too old or thick to bear twigs, so no thick trunk is thorny by this row.
+- 29 Dec 2026, host, a known limit: the living tip of a limb that grows on next year is drawn as a thorn this year. On the plant a hardened tip has lost its bud, and growth goes on from a side bud below it. That is not built here.
+- 29 Dec 2026: flowers may stand on a thorn's shoot. Most thorns of a blackthorn bear buds.
 - 29 Dec 2026: this spec takes the place of `a-trunk-can-carry-spines`. Its R2 (prickles move apart and never slide) and R3 (seeds differ, never a grid) hold for the second pull request; its note on thin canes and hooks for the third.
 
 ## Sources
@@ -45,4 +47,5 @@ Read as search extracts, not on the pages, on 29 Dec 2026.
 - Argan: spines about 1 cm on average, at the ends of twigs (GJE-6-144, agriscigroup).
 - Sea buckthorn: thorns 3 to 9 cm, at the ends and in the axils of twigs (AgroAtlas).
 - Blackthorn: short side shoots at right angles lose their leaves and stay as spines (treegrowing.tcv.org.uk). No length was found; 2.5 cm in the stills is an assumption.
+- Blackthorn: most thorns bear buds (University College Cork tree explorers, *Prunus spinosa*); leaf buds stand along the spines (Woodland Trust).
 - Fever tree: spines in pairs, 0.9 to 8.5 cm, fewer and smaller on old trees (JSTOR Global Plants).

@@ -271,7 +271,7 @@ crate::catalogue::rows! {
             wire: 497, check: value(Site::Traits, 48, "twigSlenderness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// How readily a young shoot's tip dies back into a thorn: its bud gives up, the shoot stops short, and its last `thornLength` turns to bare wood that ends in a point. A short shoot, which had little growth left, hardens first and a long one last; at 1 every shoot ends so, a limb's own end included. The thorn stays for as long as its twig does. Dormant at zero.
+        /// How readily a young shoot's tip dies back into a thorn: its bud gives up, the shoot stops short, and its last `thornLength` turns to bare wood that ends in a point. A short shoot, which had little growth left, hardens first and a long one last; at 1 every shoot ends so, and a limb runs out in a thorn too until its bud grows on. A twig's thorn stays for as long as the twig does. Dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub shoot_hardening: f64 = "shootHardening" "share" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 504, check: value(Site::Traits, 49, "shootHardening"), growth: Growth::Same,

@@ -6,9 +6,9 @@
 
 You change no code, and no tree changes until you ask for it.
 
-- **New: `/traits/form/shootHardening`**, from 0 to 1, says how readily a young shoot's tip dies back into a thorn, as a blackthorn's do. The shoot stops short and its end is bare wood that comes to a point. Short shoots harden first; at 1 every shoot does, the end of a limb included.
+- **New: `/traits/form/shootHardening`**, from 0 to 1, says how readily a young shoot's tip dies back into a thorn, as a blackthorn's do. The shoot stops short and its end is bare wood that comes to a point. Short shoots harden first; at 1 every shoot does, and every limb runs out in a thorn until its bud grows on.
 - **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
-- **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 5 % more memory on the graphics card, and the tree at most 18 % more in main memory.
+- **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
 
 ### Shadows seen from close by have no squares
 

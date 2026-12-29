@@ -313,7 +313,24 @@ fn a_saw_goes_through_thorns() {
         let end = |run| points(&tree.curve, run).last().unwrap().radius;
         tree.curve.runs.iter().filter(|r| end(r) < 0.000_29).count()
     };
-    for (name, region) in regions(&whole) {
+    // The stoutest wood that ends in a point is a limb's: a saw takes half of
+    // that thorn alone.
+    let foot = |run: &CurveRun| {
+        points(&whole.curve, run)
+            .iter()
+            .rev()
+            .nth(1)
+            .unwrap()
+            .radius
+    };
+    let runs = whole.curve.runs.iter().filter(|r| {
+        let end = points(&whole.curve, r).last().unwrap();
+        end.radius < 0.000_29
+    });
+    let limb = runs.max_by(|a, b| foot(a).total_cmp(&foot(b))).unwrap();
+    let tip = points(&whole.curve, limb).last().unwrap().centre;
+    let thorn = ("a limb's thorn", ball([tip.x, tip.y, tip.z], 0.005));
+    for (name, region) in regions(&whole).into_iter().chain([thorn]) {
         let mut session = session.clone();
         session.cut(&region).unwrap();
         let left = session.drawn_growth(10.).unwrap();

@@ -4839,7 +4839,7 @@ How little wood a hanging shoot lays down for its length: the length over the di
 
 ### `/traits/form/shootHardening`
 
-How readily a young shoot's tip dies back into a thorn: its bud gives up, the shoot stops short, and its last `thornLength` turns to bare wood that ends in a point. A short shoot, which had little growth left, hardens first and a long one last; at 1 every shoot ends so, a limb's own end included. The thorn stays for as long as its twig does. Dormant at zero.
+How readily a young shoot's tip dies back into a thorn: its bud gives up, the shoot stops short, and its last `thornLength` turns to bare wood that ends in a point. A short shoot, which had little growth left, hardens first and a long one last; at 1 every shoot ends so, and a limb runs out in a thorn too until its bud grows on. A twig's thorn stays for as long as the twig does. Dormant at zero.
 
 - real, share, [0, 1], default 0
 - read by expand; removed growth path: as the direct build

@@ -3253,12 +3253,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
-    "site": ". min ( 0 . 5 * way )",
-    "classification": "algorithm",
-    "reason": "A limb's thorn takes at most half of its last internode, so its foot keeps wood below it; no limb is refused."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
     "reason": "How far one shoot hardens is a share of it; it limits no population."
@@ -3271,9 +3265,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
-    "site": "if sh . hard < = 0 . | | last = = 0 | | chain [ last ] . forks > 0 {",
+    "site": ". min ( 1 . )",
     "classification": "algorithm",
-    "reason": "A shoot that does not harden, or that ends in a pair of forks, has no end to turn into a thorn; no shoot is refused."
+    "reason": "A thorn is no longer than the twig it ends, and a limb hardens as far as it has grown out; neither refuses a shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The bare share of a twig is all of it at most; no shoot is refused."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
@@ -3751,7 +3751,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( super : : thorn : : POINT )",
+    "site": ". max ( POINT )",
     "classification": "numeric",
     "reason": "The least radius twig wood is drawn at, that of a grown thorn's point; every living tip is 0.3 mm or more. It limits no population."
   },
@@ -3964,6 +3964,18 @@
     "site": "if known | | out . total_leaf < = 0 . 0 | | out . limbs . iter ( ) . any ( | b | ! b . limb . bare ) {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if bare > 0 . 0 & & ta + tb < SLIVER_M {",
+    "classification": "numeric",
+    "reason": "A bend a thorn has made shorter than a piece of wood is laid as one joint; no shoot is refused."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A twig cut within its thorn keeps all of its leaves, which is a share of one; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
