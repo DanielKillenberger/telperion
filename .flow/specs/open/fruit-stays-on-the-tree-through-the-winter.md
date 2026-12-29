@@ -39,13 +39,13 @@ The earlier counts, 438 of 4,350 for the spruce with cones and 308 of 565 for th
 
 ## Acceptance Criteria
 
-- **R1** From 31 December of one year to 1 January of the next every fruit that has not reached its time to fall is still there, on the same twig, at the same size. The red test follows the tips by key on the trees of the table and fails today with 22 of 428. It asks for all of them, not for a share.
-- **R2** [inferred] From New Year until it falls, no fruit moves to another shoot. A shoot bears no fruit before it has flowered. The red test is the spruce at phase 0.22 and 0.24.
-- **R3** [inferred] When the year's flowers open, they stand on the shoots they stand on today. From the end of flowering to 31 December the tree is the same to the byte. So is a tree that never fruits, unless the host decides that all twigs stay over New Year (Open Questions).
+- **R1** All twigs, needles and fruit that stand on 31 December of one year stand on 1 January of the next: every fruit that has not reached its time to fall, on the same twig, at the same size (host, 29 Dec 2026: "an evergreen losing a tenth of its foliage overnight is wrong"). The red test follows the tips by key on the trees of the table and fails today with 22 of 428. It asks for all of them, not for a share. A twig the winter really sheds may still go, if a rule of the species sheds it, over the winter and not at one moment (host).
+- **R2** From New Year until it falls, no fruit and no twig changes its place of attachment (host). A shoot bears no fruit before it has flowered [inferred]. How far they move is measured and reported, without a limit for now (host). The red test is the spruce at phase 0.22 and 0.24.
+- **R3** A tree that never fruits may change between New Year and bud burst, and only then. From the end of flowering to 31 December it stays equal to the byte (host). When the year's flowers open, they stand on the shoots they stand on today [inferred].
 - **R4** [inferred] Fruit on old wood and along last year's shoots (`oldWoodFlowering`, `lateralFlowering`) also stays over New Year: the 12-year cherry goes from 2,260 organs to 1,580 today, 2,023 in the trial.
 - **R5** [inferred] Cones with `persistence` keep their law: none is lost, doubled or moved at a New Year for a persistence between 0 and 3.
 - **R6** [inferred] It holds when the tree is built at an age, when a session grows year by year, and for a tree cut in the autumn and seen in January.
-- **R7** [inferred] Growth time and memory are measured on a spruce of 100 years, before and after.
+- **R7** On a spruce of 100 years growth takes at most 5 % more time and at most 5 % more memory (host). If it needs more, ask.
 - **R8** Seen live in the Studio and in three.js: a spruce with cones, a cherry and a crab apple in December, January and March, side by side.
 
 ## Boundaries
@@ -58,12 +58,23 @@ The earlier counts, 438 of 4,350 for the spruce with cones and 308 of 565 for th
 ## Decision Context
 
 - Proposed: a shoot bears by the year its flower opened. Until this year's flowers open, the limbs that ended last year bear; from then on, this year's. The trial ran this rule too: in March the 12-year spruce keeps 306 of its 428 tips instead of 22. The rest is lost because the twigs themselves are laid anew when the buds open.
-- To keep every fruit, the twigs of last year must therefore be laid in winter as they were laid in the autumn. Two ways, neither tried: keep what they were laid by, as `Unfolded` (`pipeline/grow/unfolded.rs`) already does for a tree cut in its year; or take the light, leaf and shoot count from before the commit.
+- **What the ways cost**, measured 29 Dec 2026 on the Norway spruce at year 99 (96,362 limb pieces, 86,406 with leaf, 4,128 of them ends; the session holds 21.2 MB; growing and laying the twigs peaks at 438 MB; year 100 takes 68 ms, the 99 before it 2.6 s):
+
+  | Way | Memory | Of the session | Of the peak | Time |
+  | --- | --- | --- | --- | --- |
+  | Keep what all twigs were laid by | 6.9 MB | 33 % | 1.6 % | 2 ms |
+  | Keep the tree from before the commit | 16.7 MB | 79 % | 3.8 % | 1 ms |
+  | Commit the year when its buds open | none | 0 % | 0 % | none |
+  | The same, and keep the ends' rows until their fruit falls | 0.33 MB | 1.6 % | 0.1 % | 2 ms |
+
+- **Proposed, for the host to decide:** the last row. Until the buds open the tree is the one of last autumn, so R1 holds by itself.
+- **At bud burst** today's law lays the twigs of last year's wood anew. Of those standing before it there stay, at 12 / 24 / 40 years: spruce 91 / 91 / 93 %, pine 76 / 86 / 88 %, cherry 74 / 83 / 87 %, birch 87 / 93 / 95 %.
+- **The far cherry tip.** Its foot moves 3 cm. It stands on a side twig whose mother keeps its way within about 2 degrees, while the side twig itself turns by about 25 degrees and becomes 5 cm shorter. A twig is laid each year as if it had grown in that year's light and by that year's limb (here the light fell from 0.55 to 0.38), instead of keeping the way it once grew. Which of these turns it is not isolated. A limb that grows on also shortens its twigs, one of them from 0.69 to 0.49 m. Both are a fault of their own.
 - The crab apple has no preset. R8 uses the series' `japanese-flowering-crabapple`, or a cherry with crab apple fruit if that tree is not there yet. Its numbers of today are unknown.
 - The trial is a scratch patch outside the repository; nothing of it is kept as code.
 
 ## Open Questions
 
-- For the host: about a tenth of all twigs also go at New Year, with their needles, on every tree. Should this spec keep them too? It is the same cause and would make R1 follow by itself, but it changes the winter picture of every tree. I recommend yes.
-- For the host: a year seen at one age runs from January, before the year's growth, to December, after it. Someone who turns the date in the Studio from December on to January goes back a year. With the trial the crown is as full of fruit as before, but it is last year's crown. I would leave this as it is.
-- How far may a fruit move at New Year? Its limb thickens and sags anew: half of the 12-year spruce's tips move by less than 3 cm, the farthest by 9 cm. In the trial one cherry tip moves by 31 cm; not looked into.
+- For the host: which way (Decision Context), and what a session within a year shows in autumn. Today it already draws the coming year's shoots from the day after midsummer and hides them at New Year.
+- For the host: may the twigs that today's law drops go at bud burst?
+- Decided, 29 Dec 2026 (host): a year seen at one age stays as it is, from January before the growth to December after it.
