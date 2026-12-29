@@ -95,7 +95,9 @@ impl Point {
     fn hoped(&self, aims: &[Aim], known: &Point) -> f64 {
         let others = known.stands.iter().zip(&known.tried);
         let stands: Vec<_> = (self.tried.iter().zip(others))
-            .map(|(is, (all, few))| Some((*is)? + (*all)? - (*few)?))
+            .map(|(is, (all, few))| {
+                Some((*is)? + all.zip(*few).map_or(0.0, |(all, few)| all - few))
+            })
             .collect();
         self.cost - missed(aims, &self.stands) + missed(aims, &stands)
     }
@@ -191,13 +193,14 @@ pub async fn solve(
             cost,
         }
     };
+    let size = nodes(&first[0]);
     // The best of many tries at few seeds is mostly the luckiest: what is kept
     // has stood at seeds no try was chosen by.
-    let proven = async |tries: Vec<(Point, Vec<Flat>)>| -> Vec<Point> {
+    let proven = async |tries: Vec<(Point, Vec<Flat>)>, until: Option<f64>| -> Vec<Point> {
         let trees: Vec<Family> = (tries.iter())
             .flat_map(|(point, _)| each_seed(&point.family, proof))
             .collect();
-        let grew = hands.grown(size, &trees, heavy, None).await;
+        let grew = hands.grown(size, &trees, heavy, until).await;
         (tries.into_iter().zip(grew.chunks(proof.len())))
             .filter_map(|((point, mut trees), more)| {
                 trees.extend(more.iter().cloned().collect::<Option<Vec<_>>>()?);
@@ -208,12 +211,12 @@ pub async fn solve(
             })
             .collect()
     };
-    let size = nodes(&first[0]);
     // What one tree took says how many a round may grow, for a few rounds.
     let fits = time * hands.fits(size) as f64 / each.max(1e-3) / ROUNDS;
-    let tried = ((fits / seeds.len() as f64) as usize).clamp(4, DAMPING.len() * MIXES);
+    let tries = fits - (PROVEN * proof.len()) as f64;
+    let tried = ((tries / seeds.len() as f64) as usize).clamp(4, DAMPING.len() * MIXES);
     let best = judged(family.clone(), home.clone(), &first);
-    let start = proven(vec![(best, first)]).await.pop();
+    let start = proven(vec![(best, first)], None).await.pop();
     let mut best = start.ok_or("the tree the solver starts from does not grow at every seed")?;
     let mut draw = Draw(1);
     let (mut count, mut rounds, mut idle, mut leash) = (seeds.len(), 0, 0, LEASH);
@@ -254,7 +257,7 @@ pub async fn solve(
         whole.push((judged(point.family, point.places, &trees), trees));
     }
     count += proof.len() * (1 + whole.len());
-    for point in proven(whole).await {
+    for point in proven(whole, None).await {
         if point.cost < best.cost {
             best = point;
         }
@@ -330,7 +333,7 @@ pub async fn solve(
         tried.sort_by(|a, b| hoped(a).total_cmp(&hoped(b)));
         tried.truncate(PROVEN);
         count += tried.len() * proof.len();
-        let next = proven(tried).await;
+        let next = proven(tried, Some(ends(rounds))).await;
         let next = next.into_iter().min_by(|a, b| a.cost.total_cmp(&b.cost));
         match next {
             Some(next) if next.cost < best.cost => {
