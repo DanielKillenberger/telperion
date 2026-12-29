@@ -516,22 +516,17 @@ fn build_conifer_frond(
     let forks = forks.flatten();
     let forked = open * forks.as_ref().map_or(0., |f| smoothstep(0., 0.2, f.share));
     // The leaves of the bare shoot pass, by area, into those of the forked one:
-    // each shrinks or grows where it stands. Only the lowest pair turns into
-    // its like at full size, for a species is measured by its first leaf.
+    // each shrinks or grows where it stands. Only the lowest pair stays as it
+    // is, for a species is measured by the first leaf.
     let mut own = stand.len();
     if let Some(forks) = &forks {
-        let basal = own.min(2);
-        let mut new = forks.leaves(&fan);
-        for (leaf, like) in stand.iter_mut().zip(new.by_ref().take(basal)) {
-            *leaf = leaf.toward(&like, forked);
-        }
-        for leaf in &mut stand[basal..] {
+        for leaf in stand.iter_mut().skip(2) {
             *leaf = leaf.sized(1. - forked);
         }
         stand.retain(|leaf| leaf.size > least);
         own = stand.len();
         reserve(&mut stand, forks.count(), "leaf spray")?;
-        let new = new.map(|leaf| leaf.sized(forked));
+        let new = forks.leaves(&fan).map(|leaf| leaf.sized(forked));
         stand.extend(new.filter(|leaf| leaf.size > least));
     }
     let n_needles = stand.len();

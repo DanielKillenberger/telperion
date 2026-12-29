@@ -118,7 +118,7 @@ fn a_shoot_that_begins_to_fork_blends_without_a_jump() {
     check_blend(0.15, 1.);
 }
 
-/// The old pairs, the new ones and the lowest, which turns from one to the other.
+/// The old pairs as they dwindle, the new ones as they grow, and the lowest.
 #[test]
 fn a_pair_shares_its_foot_while_the_shoot_forks() {
     for appress in [0.05, 0.125, 0.2, 0.3] {

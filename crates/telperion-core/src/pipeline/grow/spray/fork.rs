@@ -169,16 +169,6 @@ impl Leaf {
             ..*self
         }
     }
-
-    /// `share` of the way to `other`, its size by area.
-    pub fn toward(&self, other: &Self, share: f64) -> Self {
-        Self {
-            origin: self.origin.lerp(other.origin, share),
-            dir: self.dir.normalized().lerp(other.dir.normalized(), share),
-            roll_up: self.roll_up.lerp(other.roll_up, share),
-            size: self.sized(1. - share).size.hypot(other.sized(share).size),
-        }
-    }
 }
 
 /// The shorter way round from `from` to `to`.

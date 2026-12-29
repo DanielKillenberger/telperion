@@ -8382,12 +8382,6 @@
     "reason": "Positive denominator where a shoot has no leaf of one kind, and so no cluster."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". min ( 2 )",
-    "classification": "algorithm",
-    "reason": "The lowest pair of leaves, or the one leaf of a shoot that has no second, turns whole into its like on the forked shoot."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/grow/spray_lod.rs",
     "site": "for _ in 0 . . 30 {",
     "classification": "algorithm",
