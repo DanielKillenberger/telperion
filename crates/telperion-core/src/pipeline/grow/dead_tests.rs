@@ -348,7 +348,7 @@ fn a_dead_limb_cut_at_a_joint_shows_the_face_there() {
     let (preset, seed, age) = TREES[0];
     let family = family(preset, seed, age, 8.);
     let mut tree = session(&family);
-    let dead = &tree.arena().dead;
+    let dead = tree.arena().dead.clone();
     // A piece another goes on from, and what cuts that one at its foot.
     let ends = |k: usize| {
         dead.iter()
@@ -358,6 +358,18 @@ fn a_dead_limb_cut_at_a_joint_shows_the_face_there() {
         .find(|&k| ends(k) && dead[k].standing(worn(f64::from(tree.age - dead[k].year), 8.)) == 1.)
         .map(|k| (k as u32, dead[k].key))
         .unwrap();
+    // Beside it a thicker limb stands half-way along, which is not cut.
+    let mut dead = dead;
+    dead.push(DeadPiece {
+        at: 0.5,
+        radius: 1.,
+        key: 1,
+        ..*dead
+            .iter()
+            .find(|p| p.on_dead && p.on == k && p.at == 1.)
+            .unwrap()
+    });
+    tree.arena.dead.clone_from(&dead);
     let plane = ([0., 0., 1.], 0.);
     let past = |p: &DeadPiece| (p.on_dead && p.on == k && p.at == 1.).then_some((0., plane));
     let met: Vec<_> = dead.iter().map(past).collect();

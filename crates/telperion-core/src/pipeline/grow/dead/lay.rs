@@ -121,22 +121,24 @@ fn nearest(tree: &Tree, nodes: std::ops::Range<u32>, p: Vec3) -> u32 {
 }
 
 /// The pieces of the dead limbs that go on from the end of the piece before
-/// them, as the widest of what that bears.
+/// them, as the widest of those that stand there.
 pub(super) fn goes_on(dead: &[DeadPiece]) -> Vec<bool> {
+    let ends = |p: &DeadPiece| {
+        let on = &dead[p.on as usize];
+        f64::from(1.0 - p.at) * on.length() <= JOINT_M && on.saw == UNCUT
+    };
     let mut widest = vec![u32::MAX; dead.len()];
-    for (k, p) in dead.iter().enumerate().filter(|(_, p)| p.on_dead) {
+    for (k, p) in dead
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.on_dead && ends(p))
+    {
         let best = &mut widest[p.on as usize];
         if *best == u32::MAX || p.radius > dead[*best as usize].radius {
             *best = k as u32;
         }
     }
-    let ends = |p: &DeadPiece| f64::from(1.0 - p.at) * dead[p.on as usize].length() <= JOINT_M;
-    let on = |(k, p): (usize, &DeadPiece)| {
-        p.on_dead
-            && widest[p.on as usize] == k as u32
-            && ends(p)
-            && dead[p.on as usize].saw == UNCUT
-    };
+    let on = |(k, p): (usize, &DeadPiece)| p.on_dead && widest[p.on as usize] == k as u32;
     dead.iter().enumerate().map(on).collect()
 }
 
