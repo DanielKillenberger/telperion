@@ -78,8 +78,11 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     // A rigid spray also needs support on a slender structural stem.
     // For a cubic with one free end the transverse Hermite weight peaks
     // at 4/27. Keep natural tangents where the bend fits inside the wood.
+    let past = tree.past.iter().map(|p| p.0 as usize);
+    let opening = past.filter(|&i| nodes[i].kind != NodeKind::Twig);
     let mut edges = tree
         .bearing_edges()
+        .chain(opening)
         .filter(|&i| {
             let node = &nodes[i];
             if node.kind == NodeKind::Twig {
@@ -89,10 +92,16 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             let Some(before) = parent.parent else {
                 return false;
             };
-            let chord = node.position - parent.position;
+            let (mut chord, mut radius) = (node.position - parent.position, node.radius);
+            if let Ok(at) = tree.past.binary_search_by_key(&(i as u32), |p| p.0) {
+                // A cut leaves it the shoot it was.
+                let [on, end] = tree.past[at].1;
+                chord = chord * (1.0 + on / chord.length().max(1e-12));
+                radius = end;
+            }
             let incoming = (parent.position - nodes[before as usize].position).normalized();
             let tangent = (incoming + chord.normalized()).normalized();
-            chord.cross(tangent).length() * (4. / 27.) > node.radius
+            chord.cross(tangent).length() * (4. / 27.) > radius
         })
         .peekable();
     if edges.peek().is_some() {
@@ -172,6 +181,10 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             if bears[i]
                 && nodes[i].kind != NodeKind::Twig
                 && nodes[i].shoot.bud_fate == BudFate::Lateral
+                && tree
+                    .past
+                    .binary_search_by_key(&(i as u32), |p| p.0)
+                    .is_err()
                 && wider(onward[at])
             {
                 onward[at] = i;
