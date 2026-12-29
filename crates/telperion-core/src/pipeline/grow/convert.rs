@@ -976,6 +976,9 @@ pub(super) fn limb_wood(
             }
             (*taper, elong) = (narrowed, out);
         }
+        // The season has yet to bring it to where a cut ended it.
+        let short_of_it = taper.is_some() && elong < 1.0;
+        let face_shown = faced.get(i) == Some(&true) && !short_of_it;
         let par_r = nodes[par_node as usize].radius;
         // Wood narrows to the tip it grew, not to the end a saw gave it: a cut
         // piece keeps the taper it had.
@@ -1044,7 +1047,7 @@ pub(super) fn limb_wood(
                     stations.push(at.min(1.0));
                 }
             }
-            if faced.get(i) == Some(&true) {
+            if face_shown {
                 let behind = 1.0 - BEHIND_FACE * r / p1.distance(p0);
                 stations.extend((behind > 0.0).then_some(behind));
             }
@@ -1202,10 +1205,8 @@ pub(super) fn limb_wood(
             node.branch = run_branch;
             let is_clump_stem = has_reiter && (s.order == 0 || arena.seg_reiter(i) > 0.0);
             node.stem = is_main[i] || is_clump_stem;
-            node.cut = st == n_emit
-                && s.flags & FLAG_SEVERED != 0
-                && !s.terminal_alive()
-                && !(taper.is_some() && elong < 1.0);
+            node.cut =
+                st == n_emit && s.flags & FLAG_SEVERED != 0 && !s.terminal_alive() && !short_of_it;
             node.kind = if is_main[i] || is_clump_stem || r_st >= 0.05 * root_r {
                 NodeKind::Structural
             } else {
@@ -1258,7 +1259,7 @@ pub(super) fn limb_wood(
         }
         seg_first_node[i] = first_emitted;
         seg_tip_node[i] = par_node;
-        if faced.get(i) == Some(&true) {
+        if face_shown {
             faces.push(par_node);
         }
         // An end bears a crown only while it grows, a stem's as a branch's.

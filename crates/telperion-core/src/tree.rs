@@ -323,6 +323,25 @@ pub struct CutFace {
     pub drawn: Drawn,
 }
 
+#[cfg(test)]
+impl CutFace {
+    /// A face at node `at` that looks along `normal`, and no more to it.
+    pub(crate) fn plain(at: u32, normal: Vec3) -> Self {
+        Self {
+            at,
+            rings: Vec::new(),
+            sawn: 0,
+            heartwood: 0.,
+            plane: SawPlane { normal, offset: 0. },
+            tool: CutTool::CHAINSAW,
+            seed: 0,
+            wood: 0,
+            grain: Grain::default(),
+            drawn: Drawn::default(),
+        }
+    }
+}
+
 /// How a limb was drawn where it was cut, beside the wood it has there.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Drawn {
