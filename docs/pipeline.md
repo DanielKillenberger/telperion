@@ -88,6 +88,16 @@ shoot, and a short or weakly pulled shoot turns by pull times length. The
 gravity response falls to half at 40% of the primary diameter and approaches
 zero on thick wood. Positive values bend a shoot down.
 
+The shoots of one branch differ in strength (`grow/strength.rs`). Most are
+weak and a few strong, and a strong one is long and thick at once. Each draws
+its strength from its own key; the light it grows into and its place on its
+bearer move the odds. The share by which a shoot rises holds it to its
+species' length: an upright one leads and strays little, one that lies over
+strays by half its mean. So the spread makes no tree taller. A fork's length
+is a share of the mean bearer's, or long shoots would bear long forks and
+those longer ones again. No row sets this, and no shoot is shorter than one
+that can hold its leaf.
+
 Conversion inserts a parent station at the bud, independent of the launch
 angle. Stations within 0.4 mm share one joint. A fine fork starts from
 the exact indexed node of its parent. When the requested wood floor exceeds

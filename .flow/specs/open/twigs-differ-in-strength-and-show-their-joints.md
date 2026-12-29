@@ -11,10 +11,10 @@ A branch carries a few strong shoots and many short weak ones, and each shows th
 
 - **R1:** On one branch, shoots differ in strength: a strong shoot is longer and thicker together, a weak one shorter and thinner together. The spread of lengths and of base widths on a silver birch, a beech and an oak lies within what a cited source or a measured photograph gives.
 - **R2:** Strength follows from causes the tree already has (the light a shoot stands in, its place along its bearer, the wood that feeds it) and its own keyed draw, by degree. No list of sizes, no species branch.
-- **R3:** A twig seen close shows its joints: a slight swelling and a slight change of direction where a leaf, a bud or a fork stands. The ends of twigs are not all of one width.
+- **R3:** The ends of twigs are not all of one width. (The joints seen close moved to `a-twig-s-leaves-stand-at-its-joints-and-the-joints-show`, host, 29 Dec 2026.)
 - **R4:** The tree keeps its leaf area, and its height and crown width stay within the ordinary difference between seeds; leaves stay on their twigs.
 - **R5:** Wood on the card and the tree's memory grow by at most 5 %, the time to grow and mesh by at most 5 %, and nothing changes at the far steps but the tree's own new shape.
-- **R6:** Close pictures of a birch, a beech and an oak twig in leaf and bare, before and after, stand beside photographs, and the twigs no longer read as wires.
+- **R6:** Close pictures of a birch, a beech and an oak twig in leaf and bare, before and after, stand beside photographs. Whether they still read as wires is judged after the joints.
 
 ## Boundaries
 
@@ -35,6 +35,11 @@ Whether the drawing keeps a swelling of a millimetre at the usual close view is 
 
 Shipped trees may change where they look as good or better (owner, 2026-09-20 and 27 Dec 2026).
 
-## Open Questions
+Decided on the trial's pictures (host, 29 Dec 2026):
 
-- Whether the joint is cheaper as a wider point the twig already has at each node, or in the bark's own relief.
+- The strength law stays, for every tree. It alone does not take the wire look away.
+- No swelling of the wood's own radius; `twigs_taper_from_their_bearer_to_a_living_tip` stays word for word. Joints belong in the drawn surface, at the places where a shoot bears its leaves.
+- Strength makes no tree taller: the mean over a tree's leading shoots stays what it was, by one law for all trees.
+- Two pull requests: this one is the strength law, the joints and the leaves' move to them follow in `a-twig-s-leaves-stand-at-its-joints-and-the-joints-show`.
+
+Sources: Suzuki 2003, Annals of Botany 92:339 (shoot lengths of a Japanese oak and of birches); Miyata and others 2011, Annals of Botany 108:1279 (width against length). No measured spread was found for the silver birch or the European beech themselves, so R1 is met in kind: skewed, and long with thick.

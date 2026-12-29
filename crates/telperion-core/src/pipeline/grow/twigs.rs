@@ -13,6 +13,7 @@ use super::rng::{
     V3,
 };
 use super::sag::SaggedPose;
+use super::strength::{self, Strength};
 use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
 use super::trim::{Shears, Stops};
@@ -681,10 +682,19 @@ struct Bearing<'a> {
     /// A shoot's least radius for a metre of its length, in metres.
     stout: f64,
     r_floor: f64,
+    /// The radius of the finest living shoot, in metres.
+    living: f64,
     /// The detail floor, in grower metres.
     floor: f64,
     /// Where on the tree its forks stand.
     fork_pa: f64,
+}
+
+impl Bearing<'_> {
+    /// The least length of a shoot, in metres: one long enough for its leaf.
+    fn least(&self) -> f64 {
+        0.10 * (1.0 - 0.65 * self.gnarl) + 0.10 * self.evergreen
+    }
 }
 
 /// One shoot to lay: a primary off the limb, a fork off a shoot, or a
@@ -716,6 +726,10 @@ struct Shoot {
     /// internode.
     sooner: f64,
     bloom: f64,
+    /// The radius its wood thins to.
+    tip: f64,
+    /// The length of a shoot of mean strength in its place, in metres.
+    mean: f64,
 }
 
 /// The weight an internode of length `ds` bears with where a spray seats
@@ -811,8 +825,9 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     let mut base_r = flare(sh.radius, sh.bearer_radius);
     // A partially released opposite bud shortens and thins its axis,
     // but shares the same wood at its socket as a fully released fork.
+    // A hair over its three quarters, so the tree's scale rounds none under.
     if sh.order > 1 {
-        base_r = base_r.max(0.75 * sh.bearer_radius);
+        base_r = base_r.max(0.75 * (1.0 + 1e-12) * sh.bearer_radius);
     }
     let base = Joint {
         at: p,
@@ -905,7 +920,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         // Wood thins with its distance from the collar, never thickens.
         let r = (sh.radius * fork_taper / (1.0 + along / TAPER_LENGTH))
             .min(prev_r)
-            .max(b.r_floor);
+            .max(sh.tip);
         prev_r = r;
         // A fork takes wood with it, and one that leaves on one side
         // leans the leader the other way.
@@ -988,15 +1003,19 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
     let side_ax = unit_or(cross(d_main, [0.0, 0.0, 1.0]), any_perp(d_main));
     let up_ax = unit_or(cross(side_ax, d_main), any_perp(d_main));
     let sk = key_mix(fk, si as u64, 0x5355, 0);
-    let raw = sh.len * (1.0 - 0.55 * joint.along) * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3)));
+    // The bearer's length from here on, its own and the mean shoot's.
+    let [left, mean] = [sh.len, sh.mean].map(|len| len * (1.0 - 0.55 * joint.along));
+    let Strength { long, broad } =
+        strength::of_fork(unit_f64(key_mix(sk, 97, 101, 103)), d_main[2]);
+    let raw = (mean * long).min(left);
+    let tip = (b.r_floor * broad).max(b.living).min(seat.radius);
     let own = unit_f64(key_mix(sk, 59, 61, 67));
     let compact = 1.0 - 0.8 * b.gnarl * (1.0 - own * own);
-    let floor = 0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen;
-    let len = (raw * compact).max(floor * sh.fade);
-    let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius)
+    let len = (raw * compact).max(b.least() * sh.fade);
+    let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius * broad)
         .max(len * b.stout)
         .min(0.9 * seat.radius)
-        .max(b.r_floor);
+        .max(tip);
     let planarity = traits.fine_planarity(b.fork_pa);
     // A fork leaves at its own angle, not every one alike.
     let splay = 0.44 + 0.42 * unit_f64(key_mix(sk, 1, 2, 3));
@@ -1059,6 +1078,8 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
         // as it has a hook to turn through.
         sooner: 0.45 * leaf_persistence(traits) + 0.5 * b.gnarl,
         bloom: if b.floor > radius { 0.0 } else { sh.bloom },
+        tip,
+        mean: strength::mean_fork(mean) * compact,
     }
 }
 
@@ -1106,7 +1127,7 @@ fn grow_shoot(
             if amp < 1.0 {
                 fork.len *= amp;
                 fork.motion.length = fork.len;
-                fork.radius = (fork.radius * (0.35 + 0.65 * amp)).max(b.r_floor);
+                fork.radius = (fork.radius * (0.35 + 0.65 * amp)).max(fork.tip);
                 fork.motion.radius = fork.radius;
                 fork.least = if fork.len >= 1.75 * node_spacing(b.traits) {
                     2
@@ -1324,6 +1345,7 @@ impl Crown<'_> {
             base_pair,
             stout: leafy * 0.5 / slenderness(non_weeping, traits.twig_slenderness),
             r_floor,
+            living: (0.09 * traits.primary_radius_m).max(0.0003),
             floor,
             fork_pa,
         };
@@ -1410,12 +1432,21 @@ impl Crown<'_> {
             } else {
                 1.0
             };
-            let len = traits.terminal_reach(limb.pa)
-                * rad_scale
-                * (0.55 + 0.65 * unit_f64(key_mix(k, 4, 5, 6)))
-                * (0.55 + 0.45 * wood_factor);
+            let reach = traits.terminal_reach(limb.pa) * rad_scale * (0.55 + 0.45 * wood_factor);
+            // Strong towards its bearer's end and the light, by its own draw.
+            let grown = |key: u64, way: V3| {
+                let there = light.sample(add(p, scale(way, 0.5 * reach)));
+                let u = unit_f64(key_mix(key, 4, 5, 6));
+                strength::of_primary(u, u_al, (there, level), way[2])
+            };
+            let Strength { long, broad } = grown(k, d);
+            // None is shorter than a fork may be: it could not hold its leaf.
+            let least = bearing.least().min(0.55 * reach);
+            let len = (reach * long).max(least);
             let start = leaf_spans.len();
-            let mut primary = |shoot_key: u64, dir_s: V3, len: f64, amp: f64| -> Result<()> {
+            let mut primary = |shoot_key: u64, dir_s: V3, size: [f64; 3]| -> Result<()> {
+                let [len, amp, broad] = size;
+                let tip = (r_floor * broad).max(bearing.living);
                 let clearance = super::twig_steer::CLEARANCE * traits.clearance_scale();
                 let straight = || level_off(p, dir_s, dir_s, len, 0., clearance);
                 if CUTS && stops.shears.is_some() {
@@ -1462,9 +1493,10 @@ impl Crown<'_> {
                 }
                 // A shoot of length has wood to carry it, within its bearer's.
                 let radius = {
-                    let full = r0.max((len * bearing.stout).min(0.7 * limb.radius));
+                    let own = (r0 * broad).min(limb.radius.max(r_least)).max(tip);
+                    let full = own.max((len * bearing.stout).min(0.7 * limb.radius));
                     if amp < 1.0 {
-                        (full * (0.35 + 0.65 * amp)).max(r_floor)
+                        (full * (0.35 + 0.65 * amp)).max(tip)
                     } else {
                         full
                     }
@@ -1515,12 +1547,14 @@ impl Crown<'_> {
                     } else {
                         0.0
                     },
+                    tip,
+                    mean: strength::mean_primary(reach) * fade,
                 };
                 let spans = &mut leaf_spans;
                 grow_shoot(&bearing, &shoot, par_node, tree, spans, laid, &mut stops)
             };
             if direct == 0. || len * fade > SLIVER_M {
-                primary(k, d, len * fade, fade)?;
+                primary(k, d, [len * fade, fade, broad])?;
             }
 
             // Only an unpaired odd trailing primary twig needs an emerging twin;
@@ -1541,14 +1575,10 @@ impl Crown<'_> {
                         traits.shoot_orthotropy,
                     )
                     .0;
-                    let len_t = traits.terminal_reach(limb.pa)
-                        * rad_scale
-                        * (0.55 + 0.65 * unit_f64(key_mix(k_twin, 4, 5, 6)))
-                        * (0.55 + 0.45 * wood_factor)
-                        * twin_amp
-                        * fade;
+                    let Strength { long, broad } = grown(k_twin, d_t);
+                    let len_t = (reach * long).max(least) * twin_amp * fade;
                     if len_t > SLIVER_M {
-                        primary(k_twin, d_t, len_t, twin_amp * fade)?;
+                        primary(k_twin, d_t, [len_t, twin_amp * fade, broad])?;
                     }
                 }
             }
@@ -1881,6 +1911,8 @@ mod opposite_fork_threshold_tests {
             least: 2,
             sooner: 0.0,
             bloom: 0.0,
+            tip: 0.0005,
+            mean: 0.5,
         };
         let eval = |pair: f64| -> (f64, u8, f64) {
             let b = Bearing {
@@ -1896,6 +1928,7 @@ mod opposite_fork_threshold_tests {
                 base_pair: 0.0,
                 stout: 0.008,
                 r_floor: 0.0005,
+                living: 0.0005,
                 floor: 0.0,
                 fork_pa: 0.6,
             };

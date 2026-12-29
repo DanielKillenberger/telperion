@@ -510,7 +510,8 @@ needle clusters. [How the grower places fascicles](https://github.com/DanielKill
 Branches and fine shoots share their response to light, gravity and bud
 release. Set `/traits/form/shootMaxM` for potential extension and
 `branchReadiness` for lateral buds. A slender shoot bends more under the
-same load than a thick bough. `twigDroopLo` and `twigDroopHi` set the
+same load than a thick bough. The shoots of one branch differ in strength:
+a few are long and stout, most short and thin. `twigDroopLo` and `twigDroopHi` set the
 signed response as the shoot ages. Existing recipes keep their four
 [fine-shoot modifiers](https://github.com/DanielKillenberger/telperion/blob/master/docs/parameters.md#traitsformtwigreachm).
 

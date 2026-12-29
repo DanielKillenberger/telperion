@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Twigs of one branch differ in strength
+
+You change no code. The same seed grows a slightly different tree, a saved one too.
+
+- **A branch bears a few long, stout shoots among many short, thin ones**, and their ends are not all one width. All used to be nearly alike. Strength follows the light a shoot grows into, its place on its branch and its own draw. A shoot that stands upright keeps its old length, so trees stay as tall and as wide as they were.
+- **A tree carries the same leaf area on less wood**: a birch and an oak have about 6 % fewer wood points and a beech 9 %. The Japanese maple has 7 to 10 % more leaves and the weeping willow 3 to 4 %, each a little smaller.
+
 ### Shadows seen from close by have no squares
 
 You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.
