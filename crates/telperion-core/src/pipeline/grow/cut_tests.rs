@@ -123,10 +123,12 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
         assert!(grown.alive);
         assert!(grown.max_eps_flow < 1e-9 && grown.max_eps_stock < 1e-9);
 
-        // The public session takes the same cut and still draws.
+        // The public session takes the same cut, by the line it draws a limb
+        // through, and still draws.
         let mut drawn = mesh::GrowthSession::begin(family.clone()).unwrap();
         drawn.grow_to(25.).unwrap();
-        assert_eq!(drawn.cut(&region), Ok(out));
+        let shown = drawn.cut(&region).unwrap();
+        assert!((shown.removed_carbon / out.removed_carbon - 1.0).abs() < 0.01);
         let mesh = drawn.drawn(25.).unwrap();
         assert!(!mesh.curve.points.is_empty() && !mesh.foliage.instances.leaves.is_empty());
     }

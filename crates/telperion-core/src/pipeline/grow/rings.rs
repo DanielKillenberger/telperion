@@ -158,10 +158,49 @@ impl Taper {
 }
 
 /// Tells how a tree is drawn where its limbs are cut.
-pub(crate) type Outline<'a> = &'a dyn Fn(
-    &crate::tree::Tree,
-    &[crate::tree::CutPlace],
-) -> crate::Result<Vec<crate::tree::Seen>>;
+pub(crate) trait Outline {
+    /// How it is drawn at each of `places`.
+    fn seen(
+        &self,
+        tree: &crate::tree::Tree,
+        places: &[crate::tree::CutPlace],
+    ) -> crate::Result<Vec<crate::tree::Seen>>;
+
+    /// Where each limb through one of the nodes `near` first goes into the cut:
+    /// the node it is on the way to, and the share of the way from the one
+    /// before. None of a tree that is not drawn, whose wood is as straight as it
+    /// grew.
+    fn entered(
+        &self,
+        tree: &crate::tree::Tree,
+        near: &[u32],
+    ) -> crate::Result<Option<Vec<(u32, f64)>>>;
+}
+
+/// A tree that is not drawn: its limbs end where their nodes are.
+#[cfg(test)]
+pub(super) struct Undrawn;
+
+#[cfg(test)]
+impl Outline for Undrawn {
+    fn seen(
+        &self,
+        tree: &crate::tree::Tree,
+        places: &[crate::tree::CutPlace],
+    ) -> crate::Result<Vec<crate::tree::Seen>> {
+        let nodes = places.iter().map(|p| &tree.nodes[p.node as usize]);
+        let seen = nodes.map(|n| crate::tree::Seen {
+            middle: n.position,
+            radius: n.radius,
+            plane: None,
+        });
+        Ok(seen.collect())
+    }
+
+    fn entered(&self, _: &crate::tree::Tree, _: &[u32]) -> crate::Result<Option<Vec<(u32, f64)>>> {
+        Ok(None)
+    }
+}
 
 /// A face a cut left at the end of a segment.
 #[derive(Debug, Clone, Copy)]

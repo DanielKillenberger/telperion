@@ -346,3 +346,27 @@ fn half_the_leaves_of_a_cut_tree_stand_for_all_of_them() {
     assert!(half < all);
     assert!((half as f64 / share - all as f64).abs() < 1.5);
 }
+
+/// The crest of a drooping limb is all of it that the saw meets. The limb is
+/// drawn round there, and a hair higher than its joints stand.
+#[test]
+fn a_limb_the_saw_grazes_falls_as_it_was_shown() {
+    let mut family = presets::by_identity("norway-spruce").unwrap();
+    (family.age, family.skeleton.seed) = (25.0, 11);
+    for height in [2.683, 2.69] {
+        let tree = StandingTree::grow(family.clone()).unwrap();
+        let mut again = tree.session.clone();
+        let [(parted, ends), (leaves, curve)] = cut(tree, 25.0, &[height]);
+        // A shoot that hangs from a limb just under the saw is drawn from a foot
+        // within that limb, which the saw may meet. It stands again.
+        let (new, lost) = (alone(&leaves, &parted, 1e-3), alone(&parted, &leaves, 1e-3));
+        println!("  {} leaves, {new} new, {lost} lost", parted.len());
+        assert!(new <= parted.len() / 250 && lost == 0);
+        let gone = missing(&ends, &curve);
+        println!("  {} faces, {} gone", faces(&ends).len(), gone.len());
+        assert!(gone.is_empty());
+        let (region, tool) = (above(height), CutTool::CHAINSAW);
+        assert!(again.cut_with(&region, &tool).unwrap().removed_carbon > 0.0);
+        assert_eq!(again.cut_with(&region, &tool).unwrap(), Default::default());
+    }
+}

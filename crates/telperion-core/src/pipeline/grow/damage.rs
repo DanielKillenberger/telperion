@@ -79,9 +79,13 @@ fn carried(segs: &[Segment], keep: &[f64], i: usize) -> bool {
 }
 
 /// The share of each segment that stays: 1 whole, 0 removed, between the two
-/// severed there. A branch goes with the wood it stands on. The wood is
-/// tested where it is drawn (`Placed`), seated on its bearer.
-fn kept(arena: &Arena, drawn: &[Option<SegSpan>], placed: &Placed, region: &Solid) -> Vec<f64> {
+/// severed there. A branch goes with the wood it stands on. `enters` says at
+/// which share of its drawn chord a segment goes into the cut.
+fn kept(
+    arena: &Arena,
+    drawn: &[Option<SegSpan>],
+    enters: impl Fn(usize, &SegSpan) -> Option<f64>,
+) -> Vec<f64> {
     let segs = &arena.segs;
     let mut keep = vec![1.0f64; segs.len()];
     for (i, s) in segs.iter().enumerate() {
@@ -92,7 +96,7 @@ fn kept(arena: &Arena, drawn: &[Option<SegSpan>], placed: &Placed, region: &Soli
         let Some(span) = &drawn[i] else {
             continue;
         };
-        if let Some(t) = placed.enters(i, span, region) {
+        if let Some(t) = enters(i, span) {
             let t = t * span.end;
             if t * s.length < SLIVER_M {
                 keep[i] = 0.0;
@@ -241,6 +245,9 @@ fn fresh(segs: &[Segment], keep: &[f64], ended: &BTreeSet<u64>) -> u32 {
 pub(super) struct Ended<'a> {
     /// The tree before the first pass that took wood.
     whole: Option<Whole<'a>>,
+    /// Whether the drawn limbs have told where they go into the cut. Then all
+    /// of them are ended, and no later pass has any left to.
+    told: bool,
     ends: BTreeSet<u64>,
     heirs: BTreeSet<u64>,
 }
@@ -397,7 +404,7 @@ pub(super) fn sawn(
 /// by the sapwood that survives, and `ended` holds the ends the cut has left.
 pub(super) fn sever<'a>(
     arena: &mut Arena,
-    (limbs, placed, stood, outline): (&LimbWood, &Placed<'a>, &Before, Outline),
+    (limbs, placed, stood, outline): (&LimbWood, &Placed<'a>, &Before, &dyn Outline),
     leaves: &Leaves,
     region: &Solid,
     reserve: &mut f64,
@@ -407,7 +414,37 @@ pub(super) fn sever<'a>(
     let n = arena.segs.len();
     let traits = leaves.traits;
     let drawn = &limbs.spans;
-    let keep = kept(arena, drawn, placed, region);
+    if ended.told {
+        return Ok(None);
+    }
+    // A drawn limb is rounded between its joints, by less than it is long.
+    let near = |i: usize| {
+        let s = &arena.segs[i];
+        let reach = s.length * placed.scale() + placed.slack();
+        let ends = drawn[i].as_ref().map(|s| [s.p0, s.p1]);
+        s.alive() && ends.is_some_and(|e| !region.clears(&e.map(|p| placed.place(i, p)), reach))
+    };
+    let near: Vec<bool> = (0..n).map(near).collect();
+    if !near.contains(&true) {
+        return Ok(None);
+    }
+    let first = ended.whole.is_none();
+    if first {
+        let met = |i: usize| near[i];
+        ended.whole = Some(Whole::of(arena, limbs, placed, stood, leaves, &met, year)?);
+    }
+    let whole = ended.whole.as_ref().expect("read above");
+    // Only the first pass finds the segments where the whole tree has them.
+    let ask = || whole.entered(&|i| near[i], outline);
+    let into = first.then(ask).transpose()?.flatten();
+    ended.told = into.is_some();
+    // A limb ends where it goes in, though a joint is less than a sliver on: what
+    // stands on that joint is gone.
+    let short = |i: usize, s: &SegSpan| 1.0 - 1.01 * SLIVER_M / (s.end * arena.segs[i].length);
+    let keep = match into {
+        Some(into) => kept(arena, drawn, |i, s| into[i].map(|t| t.min(short(i, s)))),
+        None => kept(arena, drawn, |i, span| placed.enters(i, span, region)),
+    };
     if keep.first().is_some_and(|&k| k == 0.0) {
         return Err(crate::Error::InvalidInput("the cut leaves no tree"));
     }
@@ -415,11 +452,6 @@ pub(super) fn sever<'a>(
         return Ok(None);
     }
     let sapwood_before = sapwood(arena);
-    if ended.whole.is_none() {
-        let met = |i: usize| keep[i] < 1.0;
-        ended.whole = Some(Whole::of(arena, limbs, placed, stood, leaves, &met, year)?);
-    }
-    let whole = ended.whole.as_ref().expect("read above");
     let leaf = borne_leaf(arena);
     let mut out = CutOutcome {
         severed: fresh(&arena.segs, &keep, &ended.ends),

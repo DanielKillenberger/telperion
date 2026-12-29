@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### A limb the saw only grazes falls when a cut tree is opened again
+
+This is for a tree that is cut and saved: in C, Unreal and Rust. You change no code, and the cuts you stored stay as they are.
+
+- **A drooping limb whose crest just touches the saw falls there, as it did on screen.** Opened again, the tree had the limb back, on one spruce with 850 of its 14,000 needles.
+
 ## 0.7.0
 
 29 Dec 2026 · Against 0.6.2. The npm package.

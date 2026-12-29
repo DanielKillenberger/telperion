@@ -49,16 +49,53 @@ impl<'a> Whole<'a> {
         })
     }
 
+    /// Where each segment is first inside the cut by the line its limb is drawn
+    /// through, as a share of its drawn chord. Only the limbs through `near`
+    /// are asked. None of a tree that is not drawn.
+    pub fn entered(
+        &self,
+        near: &dyn Fn(usize) -> bool,
+        outline: &dyn Outline,
+    ) -> Result<Option<Vec<Option<f64>>>> {
+        let limbs = &self.limbs;
+        let drawn = (0..limbs.spans.len()).filter(|&i| limbs.spans[i].is_some());
+        let tips: Vec<u32> = drawn
+            .clone()
+            .filter(|&i| near(i))
+            .map(|i| limbs.tip[i])
+            .collect();
+        let Some(into) = outline.entered(&self.tree, &tips)? else {
+            return Ok(None);
+        };
+        let mut on = vec![None; self.tree.nodes.len()];
+        for i in drawn {
+            for node in limbs.first[i]..=limbs.tip[i] {
+                on[node as usize] = Some(i);
+            }
+        }
+        let mut out = vec![None; limbs.spans.len()];
+        for (node, share) in into {
+            let Some(i) = on[node as usize] else {
+                continue;
+            };
+            // The line may leave the segment for a shoot, and another go on.
+            let at = limbs.chord_share(i, node, share).unwrap_or(1.0);
+            let first: &mut Option<f64> = &mut out[i];
+            *first = Some(first.map_or(at, |first| first.min(at)));
+        }
+        Ok(Some(out))
+    }
+
     /// How each of `ends` was drawn, beside the wood it had there, and the face
     /// it was drawn to go in by. An end that was not drawn has neither.
     pub fn shown(
         &self,
         ends: &[Option<End>],
-        outline: Outline,
+        outline: &dyn Outline,
     ) -> Result<Vec<(Drawn, Option<Plane>)>> {
         let places: Vec<_> = ends.iter().map(|end| self.place((*end)?)).collect();
         let known: Vec<_> = places.iter().flatten().map(|p| p.1).collect();
-        let mut drawn = outline(&self.tree, &known)?.into_iter();
+        let mut drawn = outline.seen(&self.tree, &known)?.into_iter();
         let mut beside = |(i, place): &(usize, CutPlace)| {
             let seen = drawn.next().expect("one for each place");
             let aside = seen.middle - place.wood;

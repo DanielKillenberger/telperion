@@ -27,6 +27,8 @@ mod propose;
 mod rest;
 #[allow(unused_imports)]
 pub(crate) use rest::Small;
+#[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
+pub(crate) use rings::Outline;
 pub(crate) mod rings;
 pub(crate) mod rng;
 pub(crate) mod sag;
