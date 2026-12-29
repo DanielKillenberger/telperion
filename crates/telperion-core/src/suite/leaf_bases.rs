@@ -501,3 +501,44 @@ fn the_lowest_bases_stand_on_the_flared_trunk() {
 fn stems(_f: &telperion_core::presets::Family) -> usize {
     1
 }
+
+/// A trunk that turns back on itself runs level with its own bases metres
+/// away. A base stands on the stretch of trunk it is borne on: its outer end
+/// is within its length and a girth of that stretch's bark.
+#[test]
+fn a_base_stands_on_the_stretch_of_trunk_it_is_borne_on() {
+    let mut f = family("date-palm", 44117);
+    (f.traits.form.tropism, f.traits.form.wander_rad_per_m) = (0., 0.85);
+    let tree = grow_clothed(&f);
+    let table = branching::leaf_bases(&tree, &f.canopy);
+    let off = |i: usize| tree.nodes[i].position;
+    let above = |of: usize| {
+        (of + 1..tree.nodes.len())
+            .find(|&i| tree.nodes[i].stem && tree.nodes[i].parent == Some(of as u32))
+    };
+    let below = |of: usize| tree.nodes[of].parent.map(|p| p as usize);
+    let mut astray = (0, 0_f64);
+    for (base, drawn) in table.iter().zip(&tree.sections) {
+        let mut near = vec![base.from, off(base.at)];
+        for next in [&above as &dyn Fn(usize) -> Option<usize>, &below] {
+            let (mut at, mut run) = (base.at, 0.);
+            while let Some(to) = next(at).filter(|_| run < 4. * base.girth) {
+                run += off(at).distance(off(to));
+                near.push(off(to));
+                at = to;
+            }
+        }
+        let end = drawn.centre(&drawn.rings[2]);
+        let away = near.iter().map(|p| p.distance(end));
+        let past = away.fold(f64::INFINITY, f64::min) - 2. * base.girth;
+        astray.0 += usize::from(past > f.canopy.leaf_base_length);
+        astray.1 = astray.1.max(past);
+    }
+    assert!(
+        astray.0 == 0,
+        "{} of {} bases end off their trunk, by up to {:.2} m",
+        astray.0,
+        table.len(),
+        astray.1
+    );
+}
