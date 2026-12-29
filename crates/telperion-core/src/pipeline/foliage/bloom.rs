@@ -737,7 +737,7 @@ fn inflorescence_opts(
         let depth = overlap.min(r * p.axial_expansion).max(socket);
         // A flexing pedicel pulls a short-stalked ovary out of its
         // socket. Sessile and already external seats stay fixed.
-        let pull = fruit::load(r, p.axial_expansion) * p.pedicel * sessile;
+        let pull = fruit::load(r, p.solid()) * p.pedicel * sessile;
         let depth = depth * (1. - fruit::flex(pull));
         b.seat - heading * depth.min(b.radius)
     });
@@ -1103,6 +1103,7 @@ mod line;
 mod petal;
 mod stalk;
 mod umbel;
+mod wing;
 pub use line::{pedicel_line, rachis_line, Section};
 #[cfg(test)]
 use stalk::{PEDICEL, RACHIS as RACHIS_VERTEX, RACHIS_LEVEL, RACHIS_LEVELS, RIBBON, RINGS, SIDES};
@@ -1116,3 +1117,5 @@ mod notch_tests;
 mod tests;
 #[cfg(test)]
 mod umbel_tests;
+#[cfg(test)]
+mod wing_tests;

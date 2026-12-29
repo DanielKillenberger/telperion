@@ -2761,6 +2761,76 @@ Axial growth relative to radial ovary expansion.
 - dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/ovaryFlattening`
+
+How much less a fruit grows through its thickness than across, as a share: at zero it is round, at 0.9 a flat pod or an elm's seed.
+
+- real, share, [0, 0.98], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 43, as invalid input `ovary flattening`
+- dormant: no fruit set
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/wing`
+
+How far the margin of a fruit's wall grows out into a thin wing, in the fruit's own half widths. Zero grows none.
+
+- real, half widths, [0, 20], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 44, as invalid input `wing`
+- dormant: no fruit set
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/wingAt`
+
+Where round the fruit its wing grows most: 0 at the tip as an ash's, 90 at both sides, 180 at the stalk.
+
+- real, degrees, [0, 180], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 45, as invalid input `wing at`
+- dormant: no fruit set, or `wing` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/wingSpread`
+
+How far round the fruit its wing reaches from there: a small share is a blade, one goes all the way round as an elm's.
+
+- real, share, [0.05, 1], default 0.4
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 46, as invalid input `wing spread`
+- dormant: no fruit set, or `wing` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/wingAsymmetry`
+
+How much less the wing grows on one side of the fruit than on the other: at one, on one side alone.
+
+- real, share, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 47, as invalid input `wing asymmetry`
+- dormant: no fruit set, or `wing` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/carpels`
+
+Parts an ovary grows in: at two each makes a fruit of its own, joined at the stalk as a maple's keys. The fraction is the second one's size.
+
+- real, parts, [1, 2], default 1
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 48, as invalid input `carpels`
+- dormant: no fruit set
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/carpelSpread`
+
+The degrees between an ovary's two parts: at zero they stand side by side, at 180 they point away from each other.
+
+- real, degrees, [0, 180], default 90
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 49, as invalid input `carpel spread`
+- dormant: no fruit set, or `carpels` one
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/fruitRipening`
 
 How long a fruit takes to ripen once its flower fades, as a share of the time to the next year's flower: a cherry's 0.15, an apple's 0.4.

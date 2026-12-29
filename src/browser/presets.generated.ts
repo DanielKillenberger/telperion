@@ -12,6 +12,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -27,6 +29,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -49,7 +52,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -482,6 +489,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -497,6 +506,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -519,7 +529,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -952,6 +966,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -967,6 +983,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -989,7 +1006,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -1422,6 +1443,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -1437,6 +1460,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -1459,7 +1483,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -1892,6 +1920,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -1907,6 +1937,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -1929,7 +1960,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -2362,6 +2397,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -2377,6 +2414,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -2399,7 +2437,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -2832,6 +2874,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -2847,6 +2891,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -2869,7 +2914,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -3302,6 +3351,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -3317,6 +3368,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -3339,7 +3391,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -3772,6 +3828,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -3787,6 +3845,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0004,
@@ -3809,7 +3868,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.3,
@@ -4242,6 +4305,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.235,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.26,
         "droop": 0.5,
@@ -4257,6 +4322,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 80,
         "opens": 0.23,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.025,
         "pedicelVariation": 0.2,
         "pedicelWidth": 0.001,
@@ -4279,7 +4345,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.00012,
         "stamens": 13,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -4712,6 +4782,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -4727,6 +4799,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0012,
@@ -4749,7 +4822,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,
@@ -5225,6 +5302,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "axillaryShare": 0,
         "bilateralSymmetry": 0,
         "budburst": 0.26,
+        "carpelSpread": 90,
+        "carpels": 1,
         "corollaFusion": 0,
         "displayPhase": 0.5,
         "droop": 0,
@@ -5240,6 +5319,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "open": 70,
         "opens": 0.45,
         "ovaryExpansion": 1,
+        "ovaryFlattening": 0,
         "pedicel": 0.01,
         "pedicelVariation": 0,
         "pedicelWidth": 0.0018,
@@ -5262,7 +5342,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "stamenLength": 0.008,
         "stamenWidth": 0.0004,
         "stamens": 0,
-        "taper": 0
+        "taper": 0,
+        "wing": 0,
+        "wingAsymmetry": 0,
+        "wingAt": 0,
+        "wingSpread": 0.4
       },
       "canopy": {
         "acanthophyllLength": 0.35,

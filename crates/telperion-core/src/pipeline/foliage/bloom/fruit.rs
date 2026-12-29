@@ -1,5 +1,5 @@
 //! The ovary and corolla share a floret's lineage, pedicel and placement.
-use super::{cover, presence, smooth, unit, BloomParams, Element, Vec3, OPENING};
+use super::{cover, presence, smooth, unit, wing, BloomParams, Element, Vec3, OPENING};
 use crate::{math::Transcendental, support::lineage_keys::FRUIT_SET};
 use std::f64::consts::{PI, TAU};
 
@@ -27,7 +27,7 @@ pub(super) fn develop(p: &BloomParams, key: u64, now: f64, vigour: f64) -> Ovary
     Ovary {
         scale,
         ripe: smooth((u - 0.5 * ripe) / (0.5 * ripe)),
-        load: load(radius, p.axial_expansion),
+        load: load(radius, p.solid()),
     }
 }
 
@@ -109,10 +109,14 @@ impl BloomParams {
     /// Volume of the unit-scale ovary for the renderer. The developed
     /// floret scale supplies the remaining cubic factor at each stalk.
     pub fn fruit_load(&self) -> f32 {
-        load(
-            self.petal_length * self.ovary_expansion,
-            self.axial_expansion,
-        ) as f32
+        load(self.petal_length * self.ovary_expansion, self.solid()) as f32
+    }
+
+    /// An ovary's volume beside that of a ball as wide: both its parts and
+    /// not its wing, which weighs next to nothing.
+    pub(super) fn solid(&self) -> f64 {
+        let parts = 1. + (self.carpels - 1.).powi(3);
+        self.axial_expansion * (1. - self.ovary_flattening) * parts
     }
 }
 
@@ -142,7 +146,8 @@ pub(super) fn sag(direction: Vec3, moment: f64, key: u64) -> Vec3 {
 /// more slowly than the surrounding tissue. Extra rings resolve their
 /// basins without a seam or degenerate fans.
 pub(super) struct Skin {
-    base: u32,
+    /// The first corner of each part.
+    parts: Vec<u32>,
 }
 
 const RINGS: u32 = 12;
@@ -152,9 +157,7 @@ impl Skin {
     pub fn append(e: &mut Element, p: &BloomParams) -> Self {
         let r = p.petal_length * p.ovary_expansion;
         let a = r * p.axial_expansion;
-        let skin = Self {
-            base: e.positions.len() as u32,
-        };
+        let first = e.positions.len();
         // Radial growth fills the shoulders. Axial growth stretches a
         // narrow neck until lateral expansion fills out the carpel ribs.
         let lateral = smooth((p.ovary_expansion - 1.) / 1.6);
@@ -163,6 +166,8 @@ impl Skin {
         let neck = stretch * (1. - 0.34 * lateral);
         let ribs = stretch * lateral;
         let order = p.petals.floor();
+        // The whorls leave no mark on a wall that grows out flat.
+        let marked = 1. - (p.ovary_flattening + p.wing).min(1.);
         // Meridian samples in radial and axial growth units, followed
         // by their additional displacement under shoulder expansion.
         const SECTION: [[f64; 4]; 13] = [
@@ -196,36 +201,41 @@ impl Skin {
                 let phase = theta * order + 0.42 * t;
                 let lobe = (1. - p.petals.fract()) * phase.cos_fixed()
                     + p.petals.fract() * (phase + theta).cos_fixed();
+                let lobe = lobe * marked;
                 let remnant = if j == 11 { 1. } else { 0. };
                 let ridge = 0.009 + 0.15 * ribs + 0.026 * shoulders * latitude * latitude;
                 let bias = 0.026 * (x + z * latitude) + 0.015 * x * z;
                 let w = r * width * (1. + bias + lobe * (ridge + 0.46 * remnant));
                 let rim = 0.16 * shoulders * latitude.powi(3) * width;
                 let y = height + rim * lobe + 0.034 * width * z + 0.061 * remnant * lobe;
-                e.positions.push(Vec3::new(w * x, a * y, w * z));
-                e.coords.extend([2., latitude as f32]);
+                let thin = w * z * (1. - p.ovary_flattening);
+                let at = wing::grown(p, r, (t, theta), Vec3::new(w * x, a * y, thin));
+                e.positions.push(at);
+                // A flat wall has no withered calyx at its tip to colour.
+                e.coords.extend([2., (latitude * marked) as f32]);
             }
         }
-        skin
+        let parts = wing::part(p, e, first, r);
+        Self { parts }
     }
 
-    fn vertex(&self, j: u32, k: u32) -> u32 {
-        self.base
-            + match j {
-                0 => 0,
-                RINGS => 1 + (RINGS - 1) * SIDES,
-                _ => 1 + (j - 1) * SIDES + k % SIDES,
-            }
+    fn vertex(base: u32, j: u32, k: u32) -> u32 {
+        base + match j {
+            0 => 0,
+            RINGS => 1 + (RINGS - 1) * SIDES,
+            _ => 1 + (j - 1) * SIDES + k % SIDES,
+        }
     }
 
-    fn triangles(&self, indices: &mut Vec<u32>, step: u32) {
-        for j in (0..RINGS).step_by(step as usize) {
-            for k in (0..SIDES).step_by(step as usize) {
-                let a = self.vertex(j, k);
-                let b = self.vertex(j + step, k);
-                let c = self.vertex(j + step, k + step);
-                let d = self.vertex(j, k + step);
-                if j + step < RINGS {
+    /// Every `up`th ring and `round`th meridian of the part from `base` on.
+    fn triangles(base: u32, indices: &mut Vec<u32>, (up, round): (u32, u32)) {
+        for j in (0..RINGS).step_by(up as usize) {
+            for k in (0..SIDES).step_by(round as usize) {
+                let a = Self::vertex(base, j, k);
+                let b = Self::vertex(base, j + up, k);
+                let c = Self::vertex(base, j + up, k + round);
+                let d = Self::vertex(base, j, k + round);
+                if j + up < RINGS {
                     indices.extend([a, b, c]);
                 }
                 if j > 0 {
@@ -237,16 +247,25 @@ impl Skin {
 
     /// The skin with only every so many of its rings and meridians, coarser
     /// the more it is `halved`, down to eight faces, and how far that stands
-    /// off the whole one.
+    /// off the whole one. Two parts share those faces, four to each.
     pub fn level(&self, e: &mut Element, indices: &mut Vec<u32>, halved: usize) -> f64 {
-        self.triangles(indices, [1, 2, 4, 6][halved]);
-        if halved == 0 {
-            return 0.;
+        let steps = match self.parts.len() {
+            1 => [(1, 1), (2, 2), (4, 4), (6, 6)],
+            _ => [(1, 1), (2, 4), (4, 12), (6, 12)],
+        };
+        let mut farthest = 0.0_f64;
+        for &base in &self.parts {
+            let mut own = Vec::new();
+            Self::triangles(base, &mut own, steps[halved]);
+            if halved > 0 {
+                let mut whole = Vec::new();
+                Self::triangles(base, &mut whole, (1, 1));
+                let ends = [0, RINGS].map(|j| e.positions[Self::vertex(base, j, 0) as usize]);
+                cover::over(e, &mut own, &whole, (ends[0] + ends[1]) * 0.5);
+                farthest = farthest.max(cover::off(e, &own, &whole));
+            }
+            indices.append(&mut own);
         }
-        let mut whole = Vec::new();
-        self.triangles(&mut whole, 1);
-        let [low, high] = [0, RINGS].map(|j| e.positions[self.vertex(j, 0) as usize]);
-        cover::over(e, indices, &whole, (low + high) * 0.5);
-        cover::off(e, indices, &whole)
+        farthest
     }
 }

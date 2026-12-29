@@ -685,6 +685,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "How far the whorls' mark on a fruit has gone is a share; it shapes the skin and limits no count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": ". min ( 1 . - self . fruit_ripening )",
     "classification": "numeric",
     "reason": "A year's fruit is gone when the next year's flower opens; it limits a time, not how much grows."
@@ -703,7 +709,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
-    "site": "for j in ( 0 . . RINGS ) . step_by ( step as usize ) {",
+    "site": "for j in ( 0 . . RINGS ) . step_by ( up as usize ) {",
     "classification": "algorithm",
     "reason": "Index the latitude rings used by this detail level."
   },
@@ -715,7 +721,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
-    "site": "for k in ( 0 . . SIDES ) . step_by ( step as usize ) {",
+    "site": "for k in ( 0 . . SIDES ) . step_by ( round as usize ) {",
     "classification": "algorithm",
     "reason": "Index the longitude samples used by this detail level."
   },
@@ -7732,6 +7738,36 @@
     "site": "if sin < = 1e - 9 {",
     "classification": "numeric",
     "reason": "At a `spread` of zero the fork angle is zero and no joint can be found."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A meridian's share of the wing, from the margin to the wall beside it; it shapes the skin."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The wing ends where its reach round the fruit does; it shapes the skin."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A wall is as thin as a wing once it has grown its own half width out; it shapes the skin."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": "if p . wing < = 0 . {",
+    "classification": "numeric",
+    "reason": "A fruit without a wing keeps its corners to the bit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": "if second < = 0 . {",
+    "classification": "numeric",
+    "reason": "An ovary of one part has no second; the row adds one by degree."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
