@@ -29,7 +29,9 @@ const server = await createServer({
 });
 await server.listen();
 const site = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+// The mock draws a 2D label. Leave the graphics card to live renderer checks.
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-gpu',
+  '--disable-gpu-compositing', '--disable-vulkan', '--disable-webgpu'] });
 
 /** The Studio at `path` with an agent paired. */
 async function studio(path, phone = false) {
@@ -104,6 +106,29 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Drawing wind and sending a gust leave only the slider in the address'() {
+    const { page, rests, close } = await studio('/tree/silver-birch', true);
+    await page.locator('.gd-canvas[data-built=true]').waitFor();
+    await page.locator('[data-opens=motion]').tap();
+    const slider = page.locator('#phone-sheet input[type=range]');
+    await slider.fill('25');
+    const steady = await rests();
+    assert.equal(new URL(steady, site).searchParams.get('wind'), '0.25');
+    await page.getByRole('button', { name: 'Send gust' }).tap();
+    assert.deepEqual(await page.evaluate(() => window.__gusts), [[0, 0, 16, 2]]);
+    const chart = page.locator('.wind-chart svg');
+    const { width } = await chart.boundingBox();
+    await chart.tap({ position: { x: width / 2, y: 5 } });
+    await page.waitForFunction(() => window.__wind > 0.6);
+    assert.equal(await rests(), steady);
+    await page.getByRole('button', { name: 'Replay wind' }).tap();
+    await page.getByRole('button', { name: 'Close Wind and push' }).tap();
+    await chart.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => window.__wind === 0.25);
+    assert.equal(await rests(), steady);
+    await close();
+  },
+
   async 'Year and comparison controls are reachable above a phone tree'() {
     const { page, close, stands } = await studio('/tree/silver-birch', true);
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -490,7 +515,7 @@ const cases = {
   },
   async 'Studio resumes the edited tree after Explore and a visit to another page'() {
     const at = await studio('/'), { page } = at;
-    const link = name => page.getByRole('link', { name, exact: true });
+    const link = name => page.getByRole('banner').getByRole('link', { name, exact: true });
     const height = page.getByLabel('Height potential slider');
     await link('Studio').click();
     await at.stands('Japanese maple');
@@ -512,7 +537,11 @@ const cases = {
     await link('Explore').click();
     await page.getByRole('button', { name: 'Your tree' }).waitFor();
     for (const via of ['Explore', 'About']) {
-      if (via === 'About') await link('About').click();
+      if (via === 'About') {
+        await link('About').click();
+        await page.waitForURL('**/about');
+        await page.evaluate(() => document.activeViewTransition?.finished);
+      }
       await link('Studio').click();
       await height.waitFor();
       await page.waitForSelector('.gd-canvas[data-built=true]');
@@ -743,7 +772,8 @@ const cases = {
     assert.equal(await at.entries(), entries + 1);
     // Choosing the tree that stands already adds none, and neither does the wind after it.
     await did(at.call('select_preset', { id: 'birch' }));
-    await did(at.call('set_scene', { wind: 0.5 }));
+    const { scene } = await did(at.call('set_scene', { wind: 0.5 }));
+    assert.equal(scene.windStrength, 0.5);
     assert.equal(await at.rests(), B + '&wind=0.5');
     assert.equal(await at.entries(), entries + 1);
     await at.close();

@@ -68,6 +68,7 @@ import { clearing } from "./explore/picture";
 import { Recovery, useHeavyVisit } from "../site/Recovery";
 import { phoneScreen, usePageActive, watchDevice } from "../site/page-active";
 import { Header, ReadingLinks } from "../site/Header";
+import { WindTrack } from "./wind-track";
 import { Icon, type StageControls } from "./Dock";
 import { Environment, EnvironmentBar, SceneSwitch } from "./EnvironmentPanel";
 import { summary } from "./environment";
@@ -473,6 +474,8 @@ export function GrowerDev() {
      a dial, read out of the renderer once there is one rather than
      copied into a second default here. */
   const [scene, setScene] = useState<SceneRow | null>(null);
+  const [windTrack] = useState(() => new WindTrack());
+  useLayoutEffect(() => () => windTrack.stop(), [windTrack, loadAttempt, stageActive, place, exploring, two.asked, view]);
   const [windField, setWindField] = useState(true);
   /* The last full build selects immediate or settle-after-drag updates.
      More branch generations and finer geometric internodes can cost
@@ -488,20 +491,20 @@ export function GrowerDev() {
 
   const [sceneError, setSceneError] = useState<string | null>(null);
   /* Throws the renderer's words; the panel shows them, an AI client gets them. */
-  const applyScene = useCallback((patch: SceneRow) => {
+  const applyScene = useCallback((patch: SceneRow, glide = false) => {
     const stage = stageRef.current;
     if (!stage) throw Error("no-renderer · The renderer has not started");
-    const next = { ...stage.scene(), ...patch };
-    stage.setScene(next);
+    const next = glide ? { ...windTrack.scene(stage), ...patch } : windTrack.apply(stage, patch);
+    if (glide) windTrack.play(stage, next);
     setScene(next);
-  }, []);
-  const changeScene = useCallback((patch: SceneRow) => {
+  }, [windTrack]);
+  const changeScene = useCallback((patch: SceneRow, glide = false) => {
     if (typeof patch.windStrength === "number") {
       pendingWindRef.current = patch.windStrength;
     }
     if (!scene || !stageRef.current || two.asked) return;
     try {
-      applyScene(patch);
+      applyScene(patch, glide);
       setSceneError(null);
     } catch (error) {
       setSceneError(String(error));
@@ -1058,6 +1061,7 @@ export function GrowerDev() {
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
+      windTrack.stop();
       choose(null);
       explore.setSearch(event.state?.search ?? "");
       keys.current.open(null);
@@ -1218,6 +1222,9 @@ export function GrowerDev() {
   const keys = useRef(phone);
   keys.current = phone;
   useEffect(() => {
+    if (!mobile && (!studio || exploring || two.asked)) keys.current.setHidden(false);
+  }, [mobile, studio, exploring, two.asked]);
+  useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); if (media.matches) setOpen(false); };
     const toggle = (event: KeyboardEvent) => {
@@ -1226,7 +1233,7 @@ export function GrowerDev() {
       if (event.target instanceof HTMLTextAreaElement) return;
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
       const { on, hidden, sheet, setHidden, close } = keys.current;
-      if (event.key.toLowerCase() === "h") on ? setHidden(!hidden) : setOpen(value => !value);
+      if (event.key.toLowerCase() === "h") on || hidden ? setHidden(!hidden) : setOpen(value => !value);
       if (event.key === "Escape" && !envRef.current?.escape() && !poke.escape()) sheet ? close() : setOpen(false);
     };
     media.addEventListener("change", resize);
@@ -1376,7 +1383,8 @@ export function GrowerDev() {
     {!two.shown && <ShareButton onBeforeCopy={flushShareUrl}/>}
     <div className="tree-tools" ref={setTools}/>
     {explore.kept.length > 0 && <button onClick={() => { phone.open(null); explore.showKept(true); }}>Kept {explore.kept.length}</button>}
-    {mobile && <button onClick={() => { phone.close(); phone.setHidden(true); }}>Hide controls</button>}
+    {(mobile || studio && !exploring) &&
+      <button onClick={() => { phone.close(); phone.setHidden(true); }}>Hide controls</button>}
     <button onClick={() => { phone.open(null); setLibrary("browse"); }}>Browse Library</button>
     <button className="add-open" disabled={two.asked !== null} onClick={() => { phone.open(null); setLibrary("add"); }}>Add to library</button>
     <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
@@ -1395,10 +1403,18 @@ export function GrowerDev() {
   const environmentBar = tab === "Scene" && env.mode === "environment" && <EnvironmentBar env={env} age={age}
     expand={mobile && !open ? () => setOpen(true) : null}/>;
   const rigs = <LightingRigSwitcher scene={scene} change={changeScene} disabled={!ready || two.asked !== null}/>;
+  const sendGust = () => {
+    if (!stage || two.asked) return;
+    stage.addWindEmitter(0, 0, 16, 2);
+    setWindField(true);
+    windTrack.gust();
+  };
   const stageControls: StageControls = {
     age: displayedAge, setAge, seed: seedText, setSeed: commitSeed, commitSeed: finalizeSeed, reroll,
     view, setView, frame: () => stageRef.current?.frame(),
-    scene, wind: windStrength => changeScene({ windStrength }),
+    scene, wind: windStrength => changeScene({ windStrength }, true),
+    track: windTrack, gust: sendGust,
+    blow: points => { if (stage && scene && !two.asked) windTrack.play(stage, scene, points); },
     busy: !ready || pending || refused || env.locked,
     continuing, toggleGrowth: () => setContinuing(value => !value),
     canContinue: !fit.session && !growing && displayedAge < LAST_YEAR,
@@ -1469,11 +1485,11 @@ export function GrowerDev() {
     if (of.picture) rememberPicture(params, of.picture);
     explore.like(of, [], sheetView);
   };
-  const classes = ["gd", mobile && "phone", mobile && phone.hidden && "clear", paired && "pair", !studio && "finding",
+  const classes = ["gd", mobile && "phone", phone.hidden && "clear", paired && "pair", !studio && "finding",
     !paired && studio && open && "open", !paired && exploring && "exploring"].filter(Boolean).join(" ");
   return <div className="over-bar">{bar}<main ref={phone.root} onPointerDownCapture={e => pauseOnEdit(e.target)} onFocusCapture={e => pauseOnEdit(e.target)}
     onChangeCapture={e => pauseOnEdit(e.target)} className={classes}>
-    {mobile && !paired && phone.hidden && <button className="glass restore" onClick={() => phone.setHidden(false)}>Show controls</button>}
+    {!paired && phone.hidden && <button className="glass restore" onClick={() => phone.setHidden(false)}>Show controls</button>}
     <div className="stage-window"><canvas data-built={params === working && !!stats && !refused}
       data-revision={snapshot?.revision} data-foliage={stats?.foliageInstances}
       className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
@@ -1592,10 +1608,7 @@ export function GrowerDev() {
               stage.setWindField(!windField);
               setWindField(!windField);
             },
-            gust: () => {
-              stage.addWindEmitter(0, 0, 16, 2);
-              setWindField(true);
-            },
+            gust: sendGust,
           } : undefined}
         /> : <div className="panel-empty">
           <h2>Lighting rig</h2>

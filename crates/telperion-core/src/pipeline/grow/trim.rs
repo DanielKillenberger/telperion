@@ -328,6 +328,7 @@ fn within_reach(
         };
         let wood = 2.0 * (s.section / std::f64::consts::PI).sqrt();
         let twig = strength::farthest() * traits.terminal_reach(s.pa);
+        let twig = twig.max(traits.thorn_length);
         let points = [span.p0, span.pm, span.p1].map(|p| placed.place(i, p));
         let reach = (wood + twig + 0.4) * placed.scale() + placed.slack();
         !region.clears(&points, reach)

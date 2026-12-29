@@ -65,7 +65,7 @@ it("follows the actual sample seed, age, wood and leaf material", async () => {
 it("draws a broad leaf as wide as its prototype", async () => {
   const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
   const beech = structuredClone(PRESETS.find(p => p.name === "European beech")!);
-  beech.age = 3;
+  beech.age = 1; // few leaves, none behind another
   const tree = engine.build(beech, { structure: true, foliage: true });
   const drawn = (foliage: Partial<NonNullable<typeof tree.foliage>>) =>
     covered(portrait(beech, { ...tree, foliage: { ...tree.foliage!, ...foliage } }));

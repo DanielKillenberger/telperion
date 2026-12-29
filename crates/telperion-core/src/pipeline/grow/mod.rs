@@ -48,6 +48,7 @@ mod spray_lod;
 mod spray_sparse;
 mod storage;
 mod strength;
+mod thorn;
 mod trait_curves;
 mod traits;
 mod traits_form;

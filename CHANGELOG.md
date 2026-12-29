@@ -11,6 +11,14 @@ You change no code. The same seed grows a slightly different tree, a saved one t
 - **A twig whose foot only grazes a cut stays**, on the tree you see and on the one grown again. The live cut took it and the regrown tree had it back.
 - **Line of sight allows for leaves that crowd.** `telperion/sight` took the leaves in each cell of its grid as spread evenly, and so hid a little too much. Behind a birch at half its height the mean error falls from 0.070 to 0.064. Making a sight object takes 0.1 to 0.3 s longer for most trees, once a model; a question takes as long as before.
 
+### Shoots can harden into thorns
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/shootHardening`**, from 0 to 1, says how readily a young shoot's tip dies back into a thorn, as a blackthorn's do. The shoot stops short and its end is bare wood that comes to a point. Short shoots harden first; at 1 every shoot does, and every limb runs out in a thorn until its bud grows on.
+- **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
+- **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
+
 ### In three.js each stem a cut lets go of falls by itself
 
 **If you call `tree.cut` in three.js, change that line**: it now returns a list. [What to change](docs/migration-next.md).
