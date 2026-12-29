@@ -2,12 +2,13 @@
  * and drawn by this very version, with the known trees' shapes. Not part of the
  * page a visitor gets. */
 
-import { PRESETS } from "telperion";
+import { PRESETS, type Family } from "telperion";
 import { wire } from "telperion/internal/wire";
 import { presetToParams, toFamily } from "@telperion/render/family";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { GrowthWorkerClient } from "../growth-client";
 import { fromRecipe } from "../trees";
+import { openingSeconds } from "../two-trees";
 import { DRAWN_KEYS, OPENING_KEYS } from "./address";
 import { asFound, shapeOf, type Opening } from "./finds";
 import { known as measuring, structureOf } from "./likeness";
@@ -112,25 +113,25 @@ export async function bake(recipes: string[], batch?: {
   stage.setScene({ ...stage.scene(), ...clearing });
   stage.setFigure(false);
   square(stage, canvas);
-  let wind;
-  for (const { find, family, packet } of grown) {
+  // A light that swells and fades is held at its fullest, so a tree drawn twice gives the same file.
+  const photograph = async (family: Family, packet: ArrayBuffer) => {
     stage.submitStudio(family, new Uint8Array(packet));
+    stage.setTime(openingSeconds(family));
     stage.frame();
     await stage.shown(() => true);
     if (broken) throw Error(broken);
     pictures.push(await dataUrl(await encoded(await shoot(stage, PX), 0.84)));
+  };
+  let wind;
+  for (const { find, family, packet } of grown) {
+    await photograph(family, packet);
     if (find.key === OPENING_KEYS[0]) wind = await breeze(stage);
   }
   // One at a time keeps the gallery independent of the number of species.
   const worker = new GrowthWorkerClient();
   for (const tree of batch && !batch.includeSpecies ? [] : PRESETS) {
     const family = toFamily(presetToParams(tree));
-    const packet = await worker.build(wire(family), false);
-    stage.submitStudio(family, new Uint8Array(packet));
-    stage.frame();
-    await stage.shown(() => true);
-    if (broken) throw Error(broken);
-    pictures.push(await dataUrl(await encoded(await shoot(stage, PX), 0.84)));
+    await photograph(family, await worker.build(wire(family), false));
   }
   worker.dispose();
   stage.dispose();
