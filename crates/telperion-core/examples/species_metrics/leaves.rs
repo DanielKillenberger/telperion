@@ -14,6 +14,18 @@ pub struct Sizes {
     pub hangs: Vec<f64>,
 }
 
+/// The middle of the surface `element` draws.
+fn middle(element: &Element) -> Vec3 {
+    let (mut sum, mut all) = (Vec3::ZERO, 0.);
+    for t in element.indices.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(|i| element.positions[i as usize]);
+        let area = (b - a).cross(c - a).length();
+        sum = sum + (a + b + c) * (area / 3.);
+        all += area;
+    }
+    sum * (1. / f64::max(all, f64::MIN_POSITIVE))
+}
+
 /// Measures every `every`th leaf; `area` is of those alone.
 pub fn sizes(element: &Element, kept: &Instances, every: usize) -> Result<Sizes, String> {
     let mut area = 0.;
@@ -37,6 +49,7 @@ pub fn sizes(element: &Element, kept: &Instances, every: usize) -> Result<Sizes,
             .unwrap_or(0.);
         hi - lo
     };
+    let whole = middle(element);
     for i in (0..kept.len()).step_by(every) {
         let mat = kept.matrix(i);
         // A leaf shrunk to nothing draws nothing, so it has no size to measure.
@@ -84,7 +97,10 @@ pub fn sizes(element: &Element, kept: &Instances, every: usize) -> Result<Sizes,
             let lo = along().reduce(f64::min).unwrap();
             let hi = along().reduce(f64::max).unwrap();
             lengths.push(hi - lo);
-            hangs.push(form::hang(blade));
+            // Of all its blades, not of one finger of a hand: from where they
+            // meet to the middle of what they draw.
+            let run = transform_point(&mat, whole) - origin;
+            hangs.push(form::hang(run.normalized()));
             let mut width: f64 = 0.;
             for row in &anatomy.sections {
                 let row = &transformed

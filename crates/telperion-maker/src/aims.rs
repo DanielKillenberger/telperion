@@ -220,6 +220,17 @@ pub fn round(v: f64) -> f64 {
 /// What a reply says of an estimated aim.
 const ESTIMATE: &str = " (an estimate: the grown plant's, its size at this age is not known)";
 
+/// How far the farthest boughs reach past the crown's body, a fact and no aim:
+/// real trees have such boughs too.
+pub fn boughs(metrics: &Flat) -> String {
+    let [body, span] = ["crown_width_m", "crown_span_m"].map(|name| read(metrics, name));
+    let Some((body, span)) = body.zip(span) else {
+        return String::new();
+    };
+    let (body, span) = (round(body), round(span));
+    format!("crown_span_m {span} from bough to bough, the crown's body {body}\n")
+}
+
 /// The aims beside what a tree measures: `name is want low..high`, those it
 /// misses marked with how much.
 pub fn table(aims: &[Aim], metrics: &Flat) -> String {

@@ -349,11 +349,12 @@ impl<H: Hands> Maker<'_, H> {
         let bare = making.bareness();
         let metrics = &making.steps[n - 1].metrics;
         let text = format!(
-            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{alone}{younger}{bare}{}{apart}",
+            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{alone}{younger}{bare}{}{}{apart}",
             making.own(self.hands.now()),
             solved.grown,
             solved.rounds,
-            aims::table(&making.aims, metrics)
+            aims::table(&making.aims, metrics),
+            aims::boughs(metrics)
         );
         Ok(Answer {
             text,
