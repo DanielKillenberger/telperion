@@ -17,7 +17,9 @@ const KIND: f64 = 1.6;
 /// a rosette or a leaf's lobes. Whether it has one is said by hand; opened by
 /// a measure, it makes another kind of tree, often with hundreds of times the
 /// leaves. A growth row whose first step leaves the tree of its kind is no
-/// such row: its zero is only little.
+/// such row: its zero is only little. But a chance of a second leader or stem
+/// is one, though no reading shows it: a few years in a tree's life decide it,
+/// so most seeds stay as they were and one stands with half a trunk beside it.
 pub fn absent(row: &Row, family: &Family, known: &Known) -> bool {
     let path = row.entry.path();
     let zero = row.entry.get(family).number() == Some(0.0);
@@ -34,8 +36,13 @@ pub fn absent(row: &Row, family: &Family, known: &Known) -> bool {
         });
         all.any(|turned| turned == Some(true))
     };
-    !path.starts_with("/traits/form/") || known.iter().any(turned)
+    let leads = path == *FORKS || path == *STEMS;
+    !path.starts_with("/traits/form/") || leads || known.iter().any(turned)
 }
+
+/// The chance that a leader ends in two, and that the foot sends up stems.
+static FORKS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.sympodial_abort += 0.1));
+static STEMS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.basitony += 0.1));
 
 /// A blade's length; its width goes with it, or a blade of the length asked for
 /// would be made a thread, and a crown of threads holds a billion of them.
@@ -187,5 +194,16 @@ mod tests {
         assert!(!absent(row(near), &family, &known));
         assert!(absent(row(rosette), &family, &known));
         assert!(absent(row("/element/palmate"), &family, &known));
+
+        // A second leader comes by chance: these readings show none.
+        for lead in ["/traits/form/sympodialAbort", "/traits/form/basitony"] {
+            let mut one = family.clone();
+            one.traits.form.sympodial_abort = 0.0;
+            one.traits.form.basitony = 0.0;
+            assert!(absent(row(lead), &one, &known), "{lead}");
+            one.traits.form.sympodial_abort = 0.1;
+            one.traits.form.basitony = 0.1;
+            assert!(!absent(row(lead), &one, &known), "{lead}");
+        }
     }
 }

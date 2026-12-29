@@ -4,8 +4,9 @@
 //! so a cut takes milliseconds and what it leaves stands where it stood.
 use super::{pick, GrowthSession, TreeMesh, WoodPickPiece};
 use crate::math::Vec3;
-use crate::surface::{BarkEdge, Curve, CutEnd, LimbEnd, PartedChunk, Parting, Saw};
+use crate::surface::{BarkEdge, Curve, CutEnd, LimbEnd, PartedChunk, Parting, Saw, Stems};
 use crate::tree::{CutFace, CutTool, Grain};
+use crate::wind::LooseTwig;
 use crate::{pipeline, Error, Result, Solid};
 
 /// A tree and its mesh, less what its cuts took. The mesh's leaves and flowers
@@ -27,9 +28,12 @@ pub struct Severed {
     /// chunks of its own behind the others, three points to a triangle, in the
     /// order it is listed here.
     pub wood: Vec<PartedChunk>,
-    /// The leaves and the flowers that fall with it, by their place in the mesh.
-    pub leaves: Vec<u32>,
-    pub flowers: Vec<u32>,
+    /// What falls by what still holds together, by run.
+    pub stems: Stems,
+    /// The leaves and the flowers that fall with it, by their place in the
+    /// mesh, each with the run it hung on.
+    pub leaves: Vec<[u32; 2]>,
+    pub flowers: Vec<[u32; 2]>,
     /// The limbs an earlier cut ended whose ends it took, the faces there with
     /// them.
     pub bared: Vec<u32>,
@@ -38,6 +42,9 @@ pub struct Severed {
     pub limbs: Curve,
     pub ends: Vec<CutEnd>,
     pub edges: Vec<BarkEdge>,
+    parting: Parting,
+    /// How far along the wood each run stood until then.
+    before: Vec<f64>,
 }
 
 impl StandingTree {
@@ -116,16 +123,27 @@ impl StandingTree {
             .filter(|(_, (had, kept))| had.is_finite() && kept < had)
             .map(|(run, _)| run as u32)
             .collect();
-        self.kept = parting.kept;
+        let stems = curve.stems(&parting, &self.kept);
+        let before = std::mem::replace(&mut self.kept, parting.kept.clone());
         Ok(Some(Severed {
             wood,
+            stems,
             leaves,
             flowers,
             bared,
             limbs,
             ends,
             edges,
+            parting,
+            before,
         }))
+    }
+
+    /// The stems a cut let go of from the one numbered `own` on, as they fall by
+    /// themselves.
+    pub fn twigs(&self, cut: &Severed, own: usize) -> Vec<LooseTwig> {
+        let fallen = (&self.mesh.curve, &cut.parting, &cut.before[..]);
+        cut.stems.twigs(fallen, own, |_| 0)
     }
 }
 
@@ -245,13 +263,13 @@ fn fallen(
     held: impl Fn(usize) -> Vec3,
     parting: &Parting,
     curve: &Curve,
-) -> Vec<u32> {
+) -> Vec<[u32; 2]> {
     let mut out = Vec::new();
     for (k, limb) in limbs.iter_mut().enumerate() {
-        let falls = limb.is_some_and(|run| parting.takes(curve, run, held(k)));
-        if falls {
+        let run = limb.filter(|&run| parting.takes(curve, run, held(k)));
+        if let Some(run) = run {
             *limb = None;
-            out.push(k as u32);
+            out.push([k as u32, run]);
         }
     }
     out

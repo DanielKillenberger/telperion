@@ -6,8 +6,9 @@ use serde_json::{json, Value};
 use telperion_core::{
     mesh::{Severed, StandingTree},
     params,
-    surface::{FaceMesh, FaceVertex, SurfaceChunk},
+    surface::{Between, FaceMesh, FaceVertex, PartedChunk, Stems, SurfaceChunk},
     tree::CutTool,
+    wind::{GroundPlane, LooseTwig, WindSolver, WOOD_DENSITY},
     Error, Result, Solid,
 };
 use telperion_materials::cut;
@@ -17,7 +18,71 @@ pub(crate) struct Held {
     tree: StandingTree,
     look: [f32; 16],
     cut: Option<Severed>,
+    /// Each chunk's wood that falls, and the way of each lighter stem.
+    fell: Vec<Fell>,
+    ways: Vec<f32>,
     faces: Faces,
+}
+
+/// What falls of one chunk, stem by stem.
+#[derive(Default)]
+struct Fell {
+    indices: Vec<u16>,
+    points: Vec<Between>,
+    /// Each stem with wood here, and how many of those it has.
+    stems: Vec<[usize; 3]>,
+}
+
+impl Fell {
+    fn of(chunk: &PartedChunk, stems: &Stems) -> Self {
+        let mut from = [0; 2];
+        let mut runs: Vec<_> = (chunk.fell.iter())
+            .map(|&(run, to)| (stems.of[run as usize], std::mem::replace(&mut from, to), to))
+            .collect();
+        runs.sort_by_key(|run| run.0);
+        let mut out = Self::default();
+        for (stem, from, to) in runs {
+            let stem = stem as usize;
+            let [indices, points] = [to[0] - from[0], to[1] - from[1]];
+            match out.stems.last_mut() {
+                Some(last) if last[0] == stem => {
+                    last[1] += indices;
+                    last[2] += points;
+                }
+                _ => out.stems.push([stem, indices, points]),
+            }
+            out.indices.extend(&chunk.indices[1][from[0]..to[0]]);
+            out.points.extend(&chunk.divided[1][from[1]..to[1]]);
+        }
+        out
+    }
+}
+
+/// Frames a second the fall of a lighter stem is told in, and seconds until it
+/// is told no more, should the ground lie nowhere under it.
+const FRAMES: f32 = 30.0;
+const LONGEST: f32 = 30.0;
+
+/// How `twigs` fall on to `ground` and lie down: frame by frame for each its
+/// middle and its turn, seven numbers.
+fn ways(twigs: &[LooseTwig], ground: GroundPlane) -> Vec<f32> {
+    let mut out = Vec::new();
+    if twigs.is_empty() {
+        return out;
+    }
+    let mut solver = WindSolver::loose(twigs, &WindSolver::default());
+    solver.apply_ground_planes(&vec![ground; twigs.len()]);
+    for frame in 0..=(FRAMES * LONGEST) as u32 {
+        solver.advance(frame as f32 / FRAMES, 0.0, 0.0, 0.0);
+        for pose in solver.poses() {
+            out.extend(&pose.base_world[..3]);
+            out.extend(pose.base_quat);
+        }
+        if solver.lies() {
+            break;
+        }
+    }
+    out
 }
 
 /// The faces of one cut in one mesh.
@@ -51,15 +116,19 @@ fn names(v: &Value) -> Result<CutTool> {
     }
 }
 
-/// The region of a cut: planes in the tree's own frame, each a point on it and
-/// the way out of what is taken.
-fn region(v: &Value) -> Result<Solid> {
-    let unknown = Error::InvalidInput("a cut's region is planes, each a point and a normal");
+/// A point on a plane, and the way out.
+fn plane(v: &Value) -> Option<([f64; 3], [f64; 3])> {
     let vector = |v: &Value| -> Option<[f64; 3]> {
         let numbers: Option<Vec<f64>> = v.as_array()?.iter().map(Value::as_f64).collect();
         numbers?.try_into().ok()
     };
-    let plane = |v: &Value| Some((vector(&v["point"])?, vector(&v["normal"])?));
+    Some((vector(&v["point"])?, vector(&v["normal"])?))
+}
+
+/// The region of a cut: planes in the tree's own frame, each with the way out of
+/// what is taken.
+fn region(v: &Value) -> Result<Solid> {
+    let unknown = Error::InvalidInput("a cut's region is planes, each a point and a normal");
     let planes: Option<Vec<_>> = v.as_array().and_then(|a| a.iter().map(plane).collect());
     let planes = planes.ok_or(unknown)?;
     Ok(Solid::from_world([0.0; 3], 0.0, &planes))
@@ -87,38 +156,66 @@ impl Held {
             tree,
             look,
             cut: None,
+            fell: Vec::new(),
+            ways: Vec::new(),
             faces: Faces::default(),
         };
         Ok((held, made))
     }
 
-    /// Cuts the tree. The reply names each chunk's way: 0 where all of it
-    /// stays, 1 where all falls, 2 where it parts; null where nothing was cut.
+    /// Cuts the tree. The reply names each chunk's way: 0 where all of it stays,
+    /// one more than the stem where all falls with that, else a list of the stems
+    /// that have wood in it, each with its indices and its points; null where
+    /// nothing was cut. Of the `stems` it says the kilograms and the middle, and
+    /// `own` how many weigh the `smallest` or more.
     pub(crate) fn cut(&mut self, request: &Value) -> Result<Value> {
         let tool = names(&request["tool"])?;
+        let smallest = request["smallest"].as_f64().filter(|kg| *kg >= 0.0);
+        let smallest = smallest.ok_or(Error::InvalidInput(
+            "the smallest piece is kilograms, 0 or more",
+        ))?;
+        let lies = Error::InvalidInput("the ground of a cut is a point and a normal");
+        let (point, up) = plane(&request["ground"]).ok_or(lies)?;
+        let [point, up] = [point, up].map(|v| v.map(|v| v as f32));
+        let ground = GroundPlane::new(point, up, 1.0, 0.6)?;
         self.cut = self.tree.cut(&region(&request["region"])?, &tool)?;
-        let Some(cut) = &self.cut else {
+        let Some(cut) = &mut self.cut else {
             return Ok(Value::Null);
         };
-        let way = |c: &telperion_core::surface::PartedChunk| {
-            let [stays, falls] = &c.indices;
-            match (falls.is_empty(), stays.is_empty()) {
-                _ if !c.divided[0].is_empty() => 2,
-                (true, _) => 0,
-                (_, true) => 1,
-                _ => 2,
+        let density = f64::from(WOOD_DENSITY);
+        let own = cut.stems.heavy(smallest / density);
+        let of = |run: u32| cut.stems.of[run as usize];
+        for hung in [&mut cut.leaves, &mut cut.flowers] {
+            hung.iter_mut().for_each(|hung| hung[1] = of(hung[1]));
+        }
+        self.fell = (cut.wood.iter())
+            .map(|chunk| Fell::of(chunk, &cut.stems))
+            .collect();
+        self.ways = ways(&self.tree.twigs(cut, own), ground);
+        let way = |(chunk, fell): (&PartedChunk, &Fell)| {
+            let whole = chunk.indices[0].is_empty() && chunk.divided[0].is_empty();
+            match fell.stems[..] {
+                [] => json!(0),
+                [[stem, _, 0]] if whole => json!(1 + stem),
+                _ => json!(fell.stems),
             }
+        };
+        let told = |b: &telperion_core::surface::Bulk| {
+            let at = b.centre();
+            [b.volume * density, at.x, at.y, at.z]
         };
         let wood = self.tree.mesh.wood.iter().flat_map(|wood| &wood.chunks);
         let added = wood.skip(cut.wood.len()).map(|c| c.indices.len());
         // Whether any face has a finer mesh than its coarsest.
         let more = cut.ends.iter().any(|end| end.shape.coarsest() > Some(0));
         Ok(json!({
-            "chunks": cut.wood.iter().map(way).collect::<Vec<_>>(),
+            "chunks": cut.wood.iter().zip(&self.fell).map(way).collect::<Vec<_>>(),
+            "stems": cut.stems.bulk.iter().map(told).collect::<Vec<_>>(),
+            "own": own,
             "added": added.collect::<Vec<_>>(),
             "seats": cut.edges.iter().map(|edge| edge.seat).collect::<Vec<_>>(),
-            "runs": cut.ends.iter().map(|end| end.run).collect::<Vec<_>>(),
-            "bared": cut.bared,
+            "runs": cut.ends.iter().map(|end| [end.run, of(end.run)]).collect::<Vec<_>>(),
+            "bared": cut.bared.iter().map(|&run| [run, of(run)]).collect::<Vec<_>>(),
             "more": more,
         }))
     }
@@ -154,20 +251,25 @@ impl Held {
     /// One buffer of the last cut, and its length in elements: of chunk `k`
     /// field 0 and 1 the indices that stay and that fall, u16, and 2 and 3 the
     /// points of divided triangles on either side, eight bytes each: two u16
-    /// vertices and the f32 share of the way between them. Of the whole cut 4
-    /// the leaves that fall and 5 the flowers, u32; 6 to 10 the faces'
-    /// positions, f32, normals, i16, places, f32, indices, u32, and table, f32.
+    /// vertices and the f32 share of the way between them, those that fall stem
+    /// by stem. Of the whole cut 4 the leaves that fall and 5 the flowers, two
+    /// u32 each: which, and its stem; 6 to 10 the faces' positions, f32,
+    /// normals, i16, places, f32, indices, u32, and table, f32; and 11 the ways
+    /// of the lighter stems, f32 (`ways`).
     pub(crate) fn buffer(&self, field: u32, k: u32) -> (*const u8, usize) {
         fn of<T>(v: &[T]) -> (*const u8, usize) {
             (v.as_ptr().cast(), v.len())
         }
         let empty = (std::ptr::null(), 0);
         let Some(cut) = &self.cut else { return empty };
-        let chunk = cut.wood.get(k as usize);
+        let k = k as usize;
+        let chunk = cut.wood.get(k).zip(self.fell.get(k));
         let faces = &self.faces;
         match (field, chunk) {
-            (0 | 1, Some(chunk)) => of(&chunk.indices[field as usize]),
-            (2 | 3, Some(chunk)) => of(&chunk.divided[field as usize - 2]),
+            (0, Some((chunk, _))) => of(&chunk.indices[0]),
+            (1, Some((_, fell))) => of(&fell.indices),
+            (2, Some((chunk, _))) => of(&chunk.divided[0]),
+            (3, Some((_, fell))) => of(&fell.points),
             (4, _) => of(&cut.leaves),
             (5, _) => of(&cut.flowers),
             (6, _) => of(&faces.positions),
@@ -175,6 +277,7 @@ impl Held {
             (8, _) => of(&faces.places),
             (9, _) => of(&faces.indices),
             (10, _) => of(&faces.table),
+            (11, _) => of(&self.ways),
             _ => empty,
         }
     }
