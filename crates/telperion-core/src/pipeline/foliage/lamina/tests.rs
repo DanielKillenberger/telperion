@@ -432,6 +432,61 @@ fn a_notched_leaflet_stands_on_its_station() {
     }
 }
 
+/// The rachis starts where the leaf's stalk ends, and each leaflet's own stalk
+/// runs straight on from its station, though the curled blade's notch lies out
+/// of the stalk's plane; so it is where the leaflets are one sheet.
+#[test]
+fn a_curled_compound_leafs_stalks_meet_end_to_end() {
+    for (leaflet_join, curl) in [0., 0.002].into_iter().flat_map(|j| [(j, 0.4), (j, -2.)]) {
+        let leaf = ElementParams {
+            length: 0.07,
+            width: 0.035,
+            // Pointed, so that its stalk shows some way into it.
+            base_fullness: 1.3,
+            axial_segments: 2,
+            cordation: 0.15,
+            curl,
+            cup: 0.,
+            ..hearts(0.)[0]
+        };
+        let canopy = CanopyParams {
+            leaflet_count: 3.,
+            leaflet_join,
+            leaflet_fan_arc: 200.,
+            size_variation: 0.,
+            rachis_length: 0.08,
+            ..CanopyParams::default()
+        };
+        let base = build_element(leaf).unwrap();
+        let end = *base.positions.last().unwrap();
+        assert!(end.z.abs() > base.positions[base.anatomy.as_ref().unwrap().vertices.end].x);
+        let e = compound(base, &leaf, &canopy, 3).unwrap();
+        // The rachis and the leaflets' stalks come last, ten vertices each,
+        // the two cap centres at the end; before them, unjoined, the leaflets.
+        let rods: Vec<_> = e.positions[e.positions.len() - 40..].chunks(10).collect();
+        let centre = |ring: &[Vec3]| ring.iter().fold(Vec3::ZERO, |sum, v| sum + *v) * 0.25;
+        for rod in &rods {
+            for (ring, cap) in [(&rod[..4], rod[8]), (&rod[4..8], rod[9])] {
+                assert!(
+                    (centre(ring) - cap).length() < 1e-7,
+                    "{leaflet_join} {curl}: a cap off its ring"
+                );
+            }
+        }
+        assert!((rods[0][8] - end).length() < 1e-9, "{leaflet_join} {curl}");
+        assert!((rods[0][9] - end - Vec3::Y * canopy.rachis_length).length() < 1e-9);
+        for stalk in &rods[1..] {
+            // Every leaflet lies in the leaf's own plane, at the rachis's height.
+            for cap in [stalk[8], stalk[9]] {
+                assert!(
+                    (cap.z - end.z).abs() < 1e-9,
+                    "{leaflet_join} {curl}: {cap:?}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn a_needle_has_no_notch_and_a_scale_loses_it() {
     let grown = |p: ElementParams| {

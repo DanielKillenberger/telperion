@@ -11,7 +11,7 @@ A leaf's blade can grow back past the point where its stalk joins, on both sides
 - **R2.** At 0 every leaf is today's to the byte: mesh, mask, baked picture, wire apart from the new value. Shown by comparing two builds in a test, no digest.
 - **R3.** At 0.15 a simple leaf and a palmate leaf each have a notch 0.12 to 0.17 deep, measured on the drawn outline, with the stalk ending at its top. The test fails without the change.
 - **R4.** On a palmate leaf the knob is gone from 0.03 on, and shrinks by degree before that, so a nearly straight base without a knob can be reached.
-- **R5.** The leaf changes by degree along the row: no step of 0.002 changes more than 2 % of its area. The drawn notch opens from the first hundredths of the row, not only from 0.06.
+- **R5.** The leaf changes by degree along the row: no step of 0.002 changes more than 2 % of its area; in the first hundredth, where the notch opens, leaves of very little area may reach 2.9 % (host, 29 Dec 2026). The drawn notch opens from the first hundredths of the row, not only from 0.06.
 - **R6.** The mask in the shader and the CPU law agree on notched leaves, in the existing comparison.
 - **R7.** No extra triangles at any value, and no larger baked picture or uniform.
 - **R8.** The stalk meets the blade at the notch's top on flat and on curled leaves.
@@ -61,6 +61,8 @@ The plane varies from straight to clearly notched. Lime rests on four sheets of 
 
 **Decided by the host, 29 Dec 2026.** `length` includes the basal lobes. The maximum is 0.3. A notch deeper than its stalk is long is allowed. The knob stays at 0, so R2 holds, and is gone by 0.03. The width is held while the veins' meeting point moves down.
 
+**The first hundredth, decided by the host, 29 Dec 2026.** The notch goes on opening at 0.01. On leaves of very little area that alone changes 2.0 to 2.5 % in one step, and with the base growing broad 2.9 % at worst (`widestAt` 0.95, `baseFullness` 8, `tipSharpness` 8). Opened over two hundredths it would be 2.0 % at most, and the notch would come at 0.02. The 2 % of R5 was meant for leaves a tree could bear.
+
 **Built, 29 Dec 2026.**
 - At 0 all 30 shipped leaves keep their mesh, picture, area and triangles (R2).
 - The coarsest level needs no triangles. A notched leaf keeps the one middle section whose mesh draws the most leaf. The test holds R11 at 8 sections on an entire leaf, a toothed lime, a redbud and a plane (host, 29 Dec 2026). Measured from 3 to 14 sections, as points lost beyond the leaf at 0:
@@ -72,12 +74,11 @@ The plane varies from straight to clearly notched. Lime rests on four sheets of 
 - The comparison of shader and CPU never looked at the base of a leaf. A grid of 128 places over the base now does (R6).
 - The edge of a leaf without teeth or lobes is not cut at all; the row turns the cut on within its first hundredth. A lime with teeth of 0.03 stands half way, and that half state draws it a small drip tip. The row takes the tip away, as deeper teeth or none do.
 
-- The stalk ends on the mesh, which runs straight between its sections, not on the curve they stand for. A leaflet of a compound leaf stands on its stalk by its notch.
+- The stalk ends on the mesh, which runs straight between its sections, not on the curve they stand for. A leaflet of a compound leaf stands on its stalk by its notch. On a curled leaf that end lies out of the stalk's plane, and the rachis and the leaflets' stalks start from there.
 - Where a palmate leaf is cut to its stalk, a neck no wider than a vein holds its veins on it, from the first value on.
 
 **Known weak spots.**
-- R5 does not hold in the row's first hundredth on leaves of very little area. The notch opens there, and that alone changes 2.0 to 2.5 % in one step; with the base growing broad it is up to 2.9 % (`widestAt` 0.95, `baseFullness` 8, `tipSharpness` 8). Opened over two hundredths it would be 2.0 % at most, and the notch would open at 0.02 in place of 0.01. For the host to decide.
-- Leaflets joined to each other (`leafletJoin` above 0) still stand on the bottom of their lobes. Moved to the notch, their far levels break.
+- Leaflets joined to each other (`leafletJoin` above 0) still stand on the bottom of their lobes. Moved to the notch, their far levels break. A known gap with a spec of its own (host, 29 Dec 2026).
 - At 0.3 the notch of a palmate leaf is about 0.16 to 0.20 deep, less than the row says.
 - How far apart the two lobes hang, and how open the notch is, follow from the leaf's width. No row sets them.
 - With a `baseFullness` near its most, 8, the base is a neck before it is broad: up to 0.04 with the widest place at 0.4, up to about 0.2 with it at 0.95.
