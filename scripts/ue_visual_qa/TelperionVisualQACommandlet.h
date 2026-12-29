@@ -32,5 +32,6 @@ public:
 
 private:
     int32 RunRecookDefaults(const FString& TargetDir);
-    int32 RunVisualQA(const FString& OutDir, const FString& PresetId, int32 AgeYears, int32 Seed);
+    /** `bOwnSeedAndAge`: a saved family grows at the seed and age it was saved with. */
+    int32 RunVisualQA(const FString& OutDir, const FString& PresetId, int32 AgeYears, int32 Seed, bool bOwnSeedAndAge);
 };

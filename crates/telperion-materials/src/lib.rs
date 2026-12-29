@@ -62,6 +62,9 @@ pub mod wgsl {
     pub const ORGAN: &str = wgsl!("shaders/organ.wgsl");
     /// The whole bark at one point, unlit, over the four above.
     pub const SKIN: &str = wgsl!("shaders/skin.wgsl");
+    /// How a limb's skin meets its bearer's with one of the two drawn a pixel,
+    /// in the body of the fragment that draws them.
+    pub const LIMB_LAYERED: &str = wgsl!("shaders/limb_layered.wgsl");
 
     /// Composed WGSL module for the 4-pass fracture bark compute bake.
     pub fn bark_bake_module() -> String {
@@ -83,6 +86,8 @@ pub mod wgsl {
 #[cfg(any(feature = "bake", test))]
 pub mod cpu;
 
+#[cfg(any(feature = "hlsl", feature = "three", test))]
+mod bark_entry;
 #[cfg(any(feature = "hlsl", test))]
 pub mod hlsl;
 #[cfg(any(feature = "three", test))]
@@ -281,12 +286,17 @@ mod tests {
             named.map(str::to_owned).collect::<Vec<_>>()
         };
         let maths = defined(&generated);
-        let twice = |name: &String| name.starts_with("Construct") || !maths.contains(name);
-        assert!(defined(&cut).iter().all(twice));
+        let bark = hlsl::transpile_bark_hlsl().expect("the bark as HLSL");
+        assert!(bark.contains("float4x4 tree_bark(Texture2D<float4> bark_atlas_a, "));
+        let once = |name: &String| name.starts_with("Construct") || !maths.contains(name);
+        for own in [&cut, &bark] {
+            assert!(defined(own).iter().all(once));
+        }
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for (path, text) in [
             (hlsl::UE_MATERIAL_MATH_USH_RELPATH, generated),
             (hlsl::UE_CUT_WOOD_USH_RELPATH, cut),
+            (hlsl::UE_BARK_USH_RELPATH, bark),
         ] {
             let checked_in = std::fs::read_to_string(root.join(path)).unwrap_or_default();
             assert!(
@@ -325,6 +335,7 @@ ret_Constructarray2_float_ Constructarray2_float_(float arg0, float arg1) {
         for path in [
             hlsl::UE_MATERIAL_MATH_USH_RELPATH,
             hlsl::UE_CUT_WOOD_USH_RELPATH,
+            hlsl::UE_BARK_USH_RELPATH,
         ] {
             let text = std::fs::read_to_string(root.join(path)).unwrap();
             for word in ["ret_Constructarray", "typedef"] {

@@ -638,7 +638,7 @@ private:
     float BladeVariation[2]{};
     float LeafPoseParams[4]{};
     float Shedding[4][4]{};
-    float InnerBark[4]{};
+    float BarkRows[20][4]{};
     TelperionStalkParams StalkParams{};
     bool bHasCachedUnifiedMaterial = false;
 
