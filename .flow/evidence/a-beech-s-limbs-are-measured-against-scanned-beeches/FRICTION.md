@@ -18,3 +18,4 @@
 - 29 Dec 2026, a stacked pull request: #544 was opened on #542's branch. #542 was merged first and #544 then went into that old branch, not into master, so its files had to be carried over again. Changing its base as soon as #542 was in would have prevented it.
 - 29 Dec 2026, reading limb ends from the points of 18 trees took almost two minutes at four threads. The lines are fitted anew each time; keeping them would make every later question cost seconds.
 - 29 Dec 2026, the space trial: the machine ran at load 50 to 65, so growing 12 trees took seconds and reading them as points minutes. Splitting the reading by arm kept each part under two minutes.
+- 29 Dec 2026, a wrong count: `tips.py` counted every place where a tip had once stood as a living tip, so a merged file and a report said one in ten to twenty grows instead of about half. Checking the count against the tree's living tips, one line, would have caught it.
