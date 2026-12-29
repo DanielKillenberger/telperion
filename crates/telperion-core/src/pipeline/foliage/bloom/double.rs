@@ -24,6 +24,7 @@ pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) ->
         return drawn;
     }
     let petal = petal::sheet(blade, p.petal_notch);
+    let scale = petal::triangles(petal::SCALE);
     let few = count.min((FAR - p.petals).max(0.));
     // A golden angle apart, any number of petals stands round the whole
     // flower. They wind inward without a step, so one may stand between two.
@@ -39,13 +40,20 @@ pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) ->
             let long = of(p.petal_length, p.stamen_length);
             let wide = of(p.petal_width, p.stamen_width);
             let stand = scales::stand(p, (at, count), [long, wide, p.open * share]);
-            let size = stand.long * (drawn_of - i as f64).min(1.);
+            let part = (drawn_of - i as f64).min(1.);
+            let size = stand.long * part;
             let turn = PI / p.petals + golden * i as f64;
             let first = petal.lay(e, turn, stand.open, (stand.wide / stand.long, size));
-            scales::hang(p, e, first, turn, &stand);
-            for (out, (level, far)) in drawn.iter_mut().zip(DRAWN) {
+            scales::hang(p, e, first, (turn, part), (&stand, &petal.positions));
+            for (k, (level, far)) in DRAWN.into_iter().enumerate() {
                 if far == distant {
-                    out.extend(petal.levels[level].petals.iter().map(|k| first + k));
+                    let whole = k == 0 && p.scaled();
+                    let of = if whole {
+                        &scale
+                    } else {
+                        &petal.levels[level].petals
+                    };
+                    drawn[k].extend(of.iter().map(|k| first + k));
                 }
             }
         }

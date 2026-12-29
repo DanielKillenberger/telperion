@@ -204,9 +204,13 @@ fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
     let mut nearest = f64::INFINITY;
     for cut in cuts {
         let mut fruit = Vec::new();
+        // A cone's body hides behind its scales, so near by it is drawn as a
+        // bare fruit is from a little farther.
+        let halved = cut.halved.max(scaled as usize);
         let ripe = skin
             .as_ref()
-            .map_or(0., |s| s.level(&mut e, &mut fruit, cut.halved));
+            .map_or(0., |s| s.level(&mut e, &mut fruit, halved));
+        let ripe = if cut.deviation > 0. { ripe } else { 0. };
         // Every level draws the pedicel: a floret drawn at all hangs from
         // its rachis (fn-253).
         let (pedicel, short) = stalks.pedicel(cut.stalk, p);

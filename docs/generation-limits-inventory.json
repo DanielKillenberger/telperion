@@ -9355,9 +9355,39 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
-    "site": ". min ( CLOSED + 0 . 4 * lean + FOOT . 0 * low )",
+    "site": ". max ( 0 . )",
     "classification": "algorithm",
-    "reason": "A closed scale lies no wider than an open one, so opening never folds it inward; it limits no generated population."
+    "reason": "A closed scale's bend lies under the cone's outline, never past the axis; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . 3 * t )",
+    "classification": "algorithm",
+    "reason": "The lowest scales bend above the cone's foot, not under it; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Keeps the direction of a scale part without length from dividing by nought; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Keeps the angle round the axis from dividing by nought at the axis; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( side . abs ( ) / AROUND )",
+    "classification": "algorithm",
+    "reason": "Near the axis a scale's side reaches no farther round than its foot has room for; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( 0 . 8 * high )",
+    "classification": "algorithm",
+    "reason": "A scale near the cone's foot rises less, so its own foot stays on the axis; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/years.rs",

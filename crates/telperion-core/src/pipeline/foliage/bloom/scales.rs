@@ -1,22 +1,32 @@
 //! Inner petals that stay with the fruit: the scales of a cone. They stand
 //! along the fruit's axis (`/bloom/axisGrowth`), grow with it for as long as
 //! they stay (`/bloom/persistence`) and turn about their feet, from lying
-//! against each other to standing open, once it is ripe.
+//! against each other to standing open, once it is ripe. Closed, a scale rises
+//! from the axis and its outer half lies along the cone's outline, on the
+//! feet of the scales above.
 use super::{fruit, smooth, BloomParams, Element, Vec3};
 use crate::math::Transcendental;
-use std::f64::consts::PI;
 
-/// How far a closed scale leans from the cone's axis, in degrees: its foot is
-/// on the axis and its end on the backs of those below it.
-const CLOSED: f64 = 32.;
+/// How wide a closed cone is, as a share of its scales' length: a scale rises
+/// steeply from the axis and then lies along the others' backs.
+const GIRTH: f64 = 0.62;
+/// How far up a closed scale reaches for its length, and the share of that
+/// length past its bend.
+const RISE: f64 = 0.62;
+const FACE: f64 = 0.5;
 /// How much faster a cone fills out at its foot than it narrows at its end:
 /// its largest scales stand a third of the way up.
 const WIDEST: f64 = 2.2;
-/// How many degrees farther the closed scales at a cone's foot lean out, and
-/// the share of the way up over which that goes: none below holds them.
-const FOOT: (f64, f64) = (30., 0.12);
-/// How unlike its neighbours a scale is, in size and in degrees of lean.
-const UNLIKE: (f64, f64) = (0.12, 7.);
+/// How far under the cone's outline a closed scale bends, for its length: its
+/// end lies on the feet of the scales above.
+const UNDER: f64 = 0.12;
+/// How much less than the others a cone's last scales open, and from how far
+/// up: they are small and hold each other.
+const TIED: (f64, f64) = (0.75, 0.6);
+/// How far round the cone one side of a scale lies at most, in radians.
+const AROUND: f64 = 1.6;
+/// How unlike its neighbours a scale is, in size and in degrees it opens.
+const UNLIKE: (f64, f64) = (0.08, 7.);
 
 /// How one inner petal stands in the flower.
 pub(super) struct Stand {
@@ -24,9 +34,17 @@ pub(super) struct Stand {
     /// How much longer than the first petals, and wider than that makes it.
     pub long: f64,
     pub wide: f64,
-    /// Degrees off the axis, open and closed.
+    /// Degrees off the axis, open.
     pub open: f64,
-    closed: f64,
+    /// How far it is bent to lie against a closed cone, and there where its
+    /// bend and its end are, out from the axis and up from its foot.
+    bent: f64,
+    bend: [f64; 2],
+    end: [f64; 2],
+    /// How far out of the straight between those the cone's outline stands.
+    bulge: f64,
+    /// The share of the way open it goes.
+    tied: f64,
 }
 
 impl BloomParams {
@@ -53,51 +71,120 @@ pub(super) fn stand(p: &BloomParams, (at, count): (f64, f64), petal: [f64; 3]) -
             long,
             wide,
             open,
-            closed: open,
+            bent: 0.,
+            bend: [0.; 2],
+            bulge: 0.,
+            end: [0.; 2],
+            tied: 1.,
         };
     }
     let kept = p.kept();
-    // They crowd toward the foot, where they are short and hide its axis.
     let t = ((at + 0.5) / count).min(1.);
-    let t = t * (0.6 + 0.4 * t);
+    // The first turn up its side, so none ends under its round foot.
+    let t = 0.13 + 0.87 * t;
     let fruit = p.petal_length * p.ovary_expansion;
     let top = fruit * (1.9 * p.axial_expansion + p.ovary_elongation);
-    // A cone is widest below its middle: the scales grow from its foot up, and
-    // the last to form stay small.
-    let up = 0.06 + 0.94 * t;
-    let up = WIDEST * up / (1. + (WIDEST - 1.) * up);
-    let girth = (1. - (2. * up - 1.).powi(2)).max(0.).sqrt();
-    let girth = 1. + p.axis_growth * (girth - 1.);
+    // A cone is widest below its middle and round at both ends.
+    let girth = |t: f64| {
+        let up = WIDEST * t / (1. + (WIDEST - 1.) * t);
+        (1. - (2. * up - 1.).powi(2)).max(0.).sqrt()
+    };
+    // Evenly apart along the axis, scales as large as the root of the girth
+    // leave it as covered everywhere.
     let unlike = |k: f64| 2. * (0.5 + k * at).fract() - 1.;
-    let size = girth * (1. + UNLIKE.0 * p.axis_growth * unlike(0.754_877_666));
+    let size = (0.2 + 0.8 * girth(t)).sqrt() * (1. + UNLIKE.0 * unlike(0.754_877_666));
+    let size = 1. + p.axis_growth * (size - 1.);
     let mix = |from: f64, to: f64| from + (to - from) * kept;
-    let lean = UNLIKE.1 * p.axis_growth * unlike(0.569_840_291);
-    let low = p.axis_growth * (1. - smooth(t / FOOT.1));
-    let open = mix(open, p.open + lean);
+    let scale = p.stamen_length * size;
+    let out = GIRTH * p.stamen_length * girth(t);
+    let high = top * t;
+    let rise = (RISE * scale).min(0.8 * high);
+    // From its bend to its end it lies along the outline.
+    let low = (t - FACE * scale / top).max(0.3 * t);
+    let around =
+        |t: f64, under: f64| (GIRTH * p.stamen_length * girth(t) - under * UNDER * scale).max(0.);
+    let bend = around(low, 1.);
+    let bulge = around(0.5 * (low + t), 0.5) - 0.5 * (bend + out);
+    let bend = [bend, rise - top * (t - low)];
+    let tied = 1. - p.axis_growth * TIED.0 * smooth((t - TIED.1) / (1. - TIED.1));
     Stand {
-        foot: Vec3::Y * (p.axis_growth * top * t),
-        long: mix(long, p.stamen_length / p.petal_length * size),
+        foot: Vec3::Y * (p.axis_growth * (high - rise)),
+        long: mix(long, scale / p.petal_length),
         wide: mix(wide, p.stamen_width / p.petal_width * size),
-        open,
-        closed: open.min(CLOSED + 0.4 * lean + FOOT.0 * low),
+        open: mix(
+            open,
+            p.open + UNLIKE.1 * p.axis_growth * unlike(0.569_840_291),
+        ),
+        bent: kept * p.axis_growth,
+        bend,
+        bulge,
+        end: [out, rise],
+        tied,
+    }
+}
+
+impl Stand {
+    /// Where the point `long` up a closed scale and `side` off its middle
+    /// lies, `in_by` in from its back: out from the axis, up from its foot and
+    /// to the side.
+    fn closed(&self, whole: f64, [side, long, in_by]: [f64; 3]) -> [f64; 3] {
+        let past = long / whole / (1. - FACE) - 1.;
+        let (from, to, share) = match past > 0. {
+            true => (self.bend, self.end, past * (1. - FACE) / FACE),
+            false => ([0.; 2], self.bend, past + 1.),
+        };
+        let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+        let bulge = match past > 0. {
+            true => self.bulge * 4. * share * (1. - share),
+            false => 0.,
+        };
+        let [x, y] = [from[0] + dx * share + bulge, from[1] + dy * share];
+        let far = dx.hypot(dy).max(1e-9);
+        let [along_x, along_y] = [dx / far, dy / far];
+        // It lies round the cone from side to side, and near the axis no
+        // farther round than its foot has room for.
+        let round = x.max(1e-9);
+        let (sin, cos) = (side / round.max(side.abs() / AROUND)).sin_cos_fixed();
+        let deep = in_by + round * (1. - cos);
+        [x - along_y * deep, y + along_x * deep, round * sin]
     }
 }
 
 /// Moves the petal laid from corner `first` on, `turn` round the flower, to
-/// its foot, and gives its corners the hinge it closes by.
-pub(super) fn hang(p: &BloomParams, e: &mut Element, first: u32, turn: f64, stand: &Stand) {
+/// its foot, bends it as `sheet` lies in a closed cone, and gives its corners
+/// the hinge it closes by.
+pub(super) fn hang(
+    p: &BloomParams,
+    e: &mut Element,
+    first: u32,
+    (turn, size): (f64, f64),
+    (stand, sheet): (&Stand, &[Vec3]),
+) {
     if !p.scaled() {
         return;
     }
     let first = first as usize;
-    for v in &mut e.positions[first..] {
-        *v = *v + stand.foot;
-    }
     let (sin, cos) = turn.sin_cos_fixed();
+    let radial = Vec3::new(cos, 0., sin);
+    let whole = stand.long * p.petal_length;
+    let [out, up] = stand.end;
+    let shut = out.atan2_fixed(up);
+    let closed = shut + (stand.open.to_radians() - shut) * (1. - stand.bent);
     // One that has nowhere to turn is a scale still.
-    let angle = ((stand.open - stand.closed) * PI / 180.).max(1e-3);
-    let turn = Vec3::new(cos, 0., sin).cross(Vec3::Y) * angle;
-    let foot = stand.foot;
+    let angle = ((stand.open.to_radians() - closed) * stand.tied).max(1e-3);
+    let axis = radial.cross(Vec3::Y);
+    for (v, at) in e.positions[first..].iter_mut().zip(sheet) {
+        if stand.bent > 0. {
+            let k = stand.long;
+            let own = [at.x * stand.wide, at.y * k, at.z * k];
+            let [x, y, side] = stand.closed(whole, own);
+            let to = (radial * x + Vec3::Y * y).rotate(axis, -angle) + axis * side;
+            *v = v.lerp(to * size, stand.bent);
+        }
+        *v = *v + stand.foot;
+        *v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);
+    }
+    let (foot, turn) = (stand.foot, axis * angle);
     e.hinges.resize(first, Default::default());
     let hinge = [foot, turn].map(|v| [v.x as f32, v.y as f32, v.z as f32]);
     e.hinges.resize(e.positions.len(), hinge);

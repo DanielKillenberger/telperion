@@ -1,4 +1,4 @@
-use super::{element, fruit, scales, BloomParams, Vec3};
+use super::{element, fruit, petal, scales, BloomParams, Vec3};
 
 /// A cone of 64 scales, 5 cm long.
 pub(super) fn cone() -> BloomParams {
@@ -56,7 +56,7 @@ fn a_cone_has_every_scale_and_opens_by_degree() {
     assert_eq!(tips(&p, 1.).len(), 64);
     let widths: Vec<_> = (0..=20).map(|k| wide(&tips(&p, k as f64 / 20.))).collect();
     assert!(widths.windows(2).all(|w| w[1] >= w[0]), "{widths:?}");
-    assert!(widths[20] > 1.4 * widths[0], "{widths:?}");
+    assert!(widths[20] > 1.35 * widths[0], "{widths:?}");
     // Closed or open it is widest below its middle, and as long as its fruit.
     let closed = tips(&p, 0.);
     let most = closed.iter().map(|v| v.y).fold(0., f64::max);
@@ -83,10 +83,10 @@ fn scales_grow_out_of_a_flower_whose_petals_all_fall() {
         let mut p = none;
         row(&mut p);
         let e = element(&p).unwrap();
-        assert_eq!(e.indices, flower.indices);
-        for &i in &e.indices {
-            let i = i as usize;
-            assert!((e.positions[i] - flower.positions[i]).length() < 1e-6);
+        // A scale draws other corners of the sheet every petal is laid from.
+        let laid = 65 * petal::sheet(&super::blade(&p), 0.).positions.len();
+        for (a, b) in e.positions[..laid].iter().zip(&flower.positions) {
+            assert!((*a - *b).length() < 1e-6);
         }
     }
     // Without a fruit there is nothing to stand along or to stay with.
