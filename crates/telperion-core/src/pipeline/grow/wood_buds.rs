@@ -129,11 +129,15 @@ pub(crate) fn go_with_the_bark(tree: &mut Tree) {
         let [x, y, z] = face.drawn.aside;
         let (middle, normal) = (Vec3::new(x, y, z), face.plane.normal);
         let middle = nodes[face.at as usize].position + middle;
-        // Farther down, wood that stands clear of the saw was not met by it.
-        let clear = |n: &Node| (middle - n.position).dot(normal) > 2.0 * n.radius;
+        // Farther down the saw met no wood that stands clear of its plane, nor
+        // any whose middle lies past it.
+        let near = |n: &Node| {
+            let behind = (middle - n.position).dot(normal);
+            0.0 < behind && behind < 2.0 * n.radius
+        };
         let mut met = face.at;
         while let Some(below) = nodes[met as usize].parent {
-            if clear(&nodes[met as usize]) {
+            if met != face.at && !near(&nodes[met as usize]) {
                 break;
             }
             met = below;

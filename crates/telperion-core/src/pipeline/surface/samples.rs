@@ -74,12 +74,18 @@ fn twig_as_drawn(tree: &Tree, params: &SurfaceParams, path: &[usize], samples: &
             let ([on, radius], (was, stood)) = (tree.past[at].1, before);
             let radius = radius * swelling(params, ring.d + on - foot, bearer);
             // Its foot follows the bearer's bark, so it is drawn from there to
-            // the next ring, past the place of the cut.
+            // the next ring, and ends where the saw goes through that line.
             let way = (place - stood).normalized();
-            let step = (place - was.p).dot(way);
-            let share = step / (step + on);
+            let next = place + way * on;
+            let across = |n: Vec3| (place - was.p).dot(n) / (next - was.p).dot(n);
+            let face = tree.faces.binary_search_by_key(&(node as u32), |f| f.at);
+            let sawn = face.map(|k| across(tree.faces[k].plane.normal));
+            let share = sawn
+                .ok()
+                .filter(|share| (0.0..=1.0).contains(share))
+                .unwrap_or_else(|| across(way));
             ring.r = was.r + (radius - was.r) * share;
-            ring.p = was.p.lerp(place + way * on, share);
+            ring.p = was.p.lerp(next, share);
         } else {
             before = (*ring, place);
         }
