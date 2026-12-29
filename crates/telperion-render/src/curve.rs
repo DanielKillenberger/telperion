@@ -653,14 +653,19 @@ impl CurveGpu {
     }
 
     /// Copies demand totals for feedback after the compute pass closes and
-    /// records whether the camera surface sits intact in `shared`.
-    pub(crate) fn finish_surface(&mut self, encoder: &mut wgpu::CommandEncoder, side: Side) {
-        let Some(views) = &self.views else { return };
+    /// records whether the camera surface sits intact in `shared`. False
+    /// where an earlier copy was still in flight, so this demand goes unread.
+    fn finish_surface(&mut self, encoder: &mut wgpu::CommandEncoder, side: Side) -> bool {
+        let Some(views) = &self.views else {
+            return true;
+        };
         let (target, view, k) = match side {
             Side::Camera => (&self.camera, views[0], 0),
             Side::Sun => (&self.sun, views[1], 1),
         };
-        let Some(t) = target.as_ref() else { return };
+        let Some(t) = target.as_ref() else {
+            return true;
+        };
         let totals = (*t.totals).clone();
         let copied = self.feedback[k].copy(encoder, &totals);
         match side {
@@ -670,21 +675,23 @@ impl CurveGpu {
             Side::Camera => self.surfaced_camera = copied.then_some(view),
             Side::Sun => self.surfaced_camera = None,
         }
+        copied
     }
 
     /// Surfaces the wood for `side` in one compute pass, which `timestamps`
     /// stand around, as the frame's last `fit` sized it. A frame surfaces
     /// the sun's view, draws its map, and only then the camera's: the two
-    /// write the same buffers.
+    /// write the same buffers. False where this demand goes unread, and what
+    /// was surfaced is not to be kept.
     pub(crate) fn surface(
         &mut self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         side: Side,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
-    ) {
+    ) -> bool {
         if !self.prepare_surface(gpu, encoder, side) {
-            return;
+            return true;
         }
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
@@ -693,7 +700,7 @@ impl CurveGpu {
             });
             self.surface_into_pass(gpu, &mut pass, side);
         }
-        self.finish_surface(encoder, side);
+        self.finish_surface(encoder, side)
     }
 
     /// Maps the demand each view's passes copied, once the frame that

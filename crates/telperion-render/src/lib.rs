@@ -1172,8 +1172,14 @@ impl Renderer {
                 });
             }
             if casts && !wind_reuse_wood {
-                self.wood
+                let read = self
+                    .wood
                     .surface(&self.gpu, &mut encoder, curve::Side::Sun, sun_writes);
+                if !read {
+                    // The map is kept only with its wood's demand read back,
+                    // as the camera's wood is.
+                    self.sun.forget();
+                }
                 ran_wood_compute = true;
             }
             let mut pass = self.shadow.begin(&mut encoder, map, shadow_writes);

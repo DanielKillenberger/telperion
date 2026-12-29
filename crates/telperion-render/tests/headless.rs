@@ -3,8 +3,8 @@
 //! reason where there is no GPU to ask; it never fails for lack of one.
 use telperion_core::mesh;
 use telperion_render::{
-    hero_pose, pair_offset, pair_pose, render, render_pair, CurveReport, Gpu, Renderer, Still,
-    View, GROUND_REACH, STILL_FORMAT,
+    hero_pose, pair_offset, pair_pose, render, render_pair, CurveReport, Frame, Gpu, Placement,
+    Renderer, Still, View, GROUND_REACH, STILL_FORMAT,
 };
 
 use crate::common;
@@ -130,4 +130,29 @@ fn a_paired_still_after_a_smaller_one_has_its_wood_as_fine() {
             assert_eq!(coarseness(tree.curve_report()), (1.0, 0), "at {size}");
         }
     }
+}
+
+/// A live frame's reading of the shadow's wood is still on its way when a
+/// still asks for more of it: the shadow map is drawn again for the still, and
+/// not kept coarse from its first draw.
+#[test]
+fn a_still_after_a_live_frame_has_its_shadow_as_fine() {
+    let Some(gpu) = gpu() else { return };
+    let tree = mesh::drawn(&common::ordinary()).unwrap();
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_figure(true);
+    let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
+    let frame = Frame::new(&renderer, "live", (512, 512));
+    // A person far off spreads the map wide, and the tree in it asks little.
+    renderer.place_figure(Placement::at(90.0, 300.0, 0.0));
+    render(&mut renderer, &camera, 512, 512).unwrap();
+    let far = renderer.curve_sun_report().unwrap();
+    renderer.place_figure(Placement::at(90.0, 301.0, 0.0));
+    renderer.draw(&camera, (512, 512), frame.target());
+    renderer.set_figure(false);
+    render(&mut renderer, &camera, 512, 512).unwrap();
+    let near = renderer.curve_sun_report();
+    assert!(near.unwrap().demand[0] > 2 * far.demand[0]);
+    assert_eq!(coarseness(near), (1.0, 0));
 }
