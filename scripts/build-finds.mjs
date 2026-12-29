@@ -8,11 +8,13 @@
  * builds that checkout first and runs apps/studio/explore/opening.test.ts
  * last. Needs a graphics card and Playwright's Chromium. */
 
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const at = name => new URL("../apps/site-assets/finds/" + name, import.meta.url);
+const held = key => readFile(at(key + ".webp")).catch(() => Buffer.alloc(0));
 const { finds } = JSON.parse(await readFile(at("finds.json"), "utf8"));
 const server = await createServer({ configFile: "vite.site.config.ts", server: { port: 0, host: "127.0.0.1", hmr: false }, logLevel: "error" });
 await server.listen();
@@ -39,7 +41,7 @@ try {
     const picture = Buffer.from(pictures[i].split(",")[1], "base64");
     bytes += picture.length;
     // The film is recorded as it plays and never comes out the same twice, so it stays while its tree does.
-    if (key === wind.key && !picture.equals(await readFile(at(key + ".webp"))))
+    if (key === wind.key && !(existsSync(at(key + ".webm")) && picture.equals(await held(key))))
       await writeFile(at(key + ".webm"), Buffer.from(wind.data.split(",")[1], "base64"));
     await writeFile(at(key + ".webp"), picture);
   }

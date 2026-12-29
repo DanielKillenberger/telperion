@@ -14,7 +14,7 @@ Some trees of the opening pictures carry a light that swells and fades. `bake` (
 ## Acceptance Criteria
 
 - **R1** Each picture is drawn at the moment the studio opens the tree at: its light at its fullest, or 0 for a tree whose light does not change.
-- **R2** Two runs of one checkout give the same files, the film included. The film is written again only when the picture of its tree changed.
+- **R2** Two runs of one checkout give the same files, the film included. The film is written again only when the picture of its tree changed or the film is missing.
 - **R3** No shape of the 48 finds changes.
 
 ## Boundaries
