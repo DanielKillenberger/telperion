@@ -12,7 +12,7 @@ fn cherry(per_square_metre: f64) -> Family {
     let mut family = Preset::YoshinoCherry.parameters();
     family.age = 18.0;
     let form = &mut family.traits.form;
-    (form.prickle_density, form.prickle_length) = (per_square_metre, 0.03);
+    (form.prickle_density, form.prickle_length) = (per_square_metre, 0.08);
     family
 }
 

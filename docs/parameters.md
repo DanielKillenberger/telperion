@@ -327,7 +327,7 @@ Further lean along the shoot on radials that face upward.
 - real, share of the radial, [-2, 2], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 7, as invalid input `lean rise`
-- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or needles combed flat (`sprayFlatten` one and `oppositeLeaves` zero), or broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or free needles combed flat (`sprayFlatten` one, `oppositeLeaves` and `scaleAppress` zero), or broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)
 - blend: linear; tuning: `leaf_lean_rise` (further lean along the shoot for leaves whose radial faces up), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/canopy/surfaceContact`
@@ -905,7 +905,7 @@ The share of its lowest leaflets a frond has lost by the end of its life. They d
 
 ### `/canopy/sprayFlatten`
 
-Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1).
+Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1). A shoot of scales or awls forks all round at 0 and flat at 1.
 
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
@@ -1137,13 +1137,13 @@ Flat blade at 0, four-sided shaft at 1, or its open lower half on a blade of two
 
 ### `/element/scaleAppress`
 
-Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap).
+Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap). A shoot whose leaves close on it forks, fully from 0.25, where they are short enough to clothe a branch of it.
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 12, as invalid input `leaf scale appression`
 - dormant: `card`
-- blend: linear; tuning: `leaf_scale_appress` (morphs a free blade or needle into a broad-based, keeled, forward-appressed conifer scale or awl), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_scale_appress` (morphs a free blade or needle into a broad-based, keeled, forward-appressed conifer scale or awl, whose shoot forks), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/axialSegments`
 

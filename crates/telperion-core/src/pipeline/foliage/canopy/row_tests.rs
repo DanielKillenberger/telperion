@@ -75,9 +75,9 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
     let grouped = p.leaflet_count > 1. && p.rachis_length > 0.;
     let base = p.leaf_bases > 0. && p.leaf_base_length > 0.;
     let spines = grouped && p.acanthophylls > 0. && p.acanthophyll_length > 0.;
-    // Needles in pairs are neither flattened nor pressed (`spray.rs`).
-    let free = 1. - p.opposite_leaves;
-    let (flat, pressed) = (p.spray_flatten * free, e.scale_appress * free);
+    // Free needles in pairs are not flattened (`spray.rs`).
+    let flat = p.spray_flatten * (1. - p.opposite_leaves);
+    let pressed = e.scale_appress;
     match clause {
         "only a placement with no twig table reads it, which no production caller passes"
         | "every grown tree: only leaves set along bare wood read it"
@@ -90,7 +90,7 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
         "needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one)" => {
             needles(e) && p.leaf_splay >= 1. && pressed <= 0. && flat <= 0.
         }
-        "needles combed flat (`sprayFlatten` one and `oppositeLeaves` zero)" => {
+        "free needles combed flat (`sprayFlatten` one, `oppositeLeaves` and `scaleAppress` zero)" => {
             needles(e) && flat >= 1. && pressed <= 0.
         }
         "broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)" => {
