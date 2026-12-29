@@ -7,7 +7,7 @@
 You change no code. The same seed grows a slightly different tree, a saved one too.
 
 - **A branch bears a few long, stout shoots among many short, thin ones**, and their ends are not all one width. All used to be nearly alike. Strength follows the light a shoot grows into, its place on its branch and its own draw. One that stands upright or grows out beyond the crown strays little from its species' length, so trees stay about as tall and as wide as they were, young ones too.
-- **A tree carries the same leaf area on about as much wood**, within 5 % of what it had. The Japanese maple has 5 to 7 % more leaves and the weeping willow 8 to 9 %, each a little smaller.
+- **A tree carries the same leaf area on about as much wood**, within 5 % of what it had. The Japanese maple has 5 to 7 % more leaves and the weeping willow 7 to 8 %, each a little smaller.
 - **A twig whose foot only grazes a cut stays**, on the tree you see and on the one grown again. The live cut took it and the regrown tree had it back.
 - **Line of sight allows for leaves that crowd.** `telperion/sight` took the leaves in each cell of its grid as spread evenly, and so hid a little too much. Behind a birch at half its height the mean error falls from 0.070 to 0.064. Making a sight object takes 0.1 to 0.3 s longer for most trees, once a model; a question takes as long as before.
 

@@ -8,13 +8,23 @@ Against master `c0f3929ff` or, where marked, the branch's first base `a0f0dd668`
 |---|---|---|---|
 | Silver birch | +0.4, +0.1 % | -3 % | +1 % |
 | European beech | -4.7, -3.6 % | -6, -5 % | 0 |
-| Oregon white oak | -2.1, -1.0 % | -3, -2 % | 0 |
+| Oregon white oak | -2.1, -0.9 % | -3, -2 % | 0 |
 | Japanese maple | -0.4, +0.2 % | -2 % | +5, +7 % |
-| Weeping willow | +1.9, +2.2 % | +3, +4 % | +9, +8 % |
+| Weeping willow | +1.4, +1.0 % | +3 % | +8, +7 % |
 | Scots pine | +2.2, +2.6 % | +3 % | +2, +3 % |
 | Norway spruce | -0.9, -1.1 % | -1 % | +1 % |
 
-Leaf area is the same on each. Of ten starts, three seeds each, no height moves by more than 1.8 %, no wood by more than 3.2 % and no leaf area by more than 0.5 %, but for one witch hazel, 1.5 %.
+Leaf area is the same on each. Of ten starts, three seeds each, no height moves by more than 1.8 %, no wood by more than 3.2 % and no leaf area by more than 0.5 %, but for one witch hazel, 1.5 %. Read before the plain leaves of #533 were joined, which change the beech's.
+
+## Young trees (12 seeds each, height and width against before)
+
+| Tree | Height | Width |
+|---|---|---|
+| Norway spruce, 6 years | -1.4 % | +5.8 % |
+| Silver birch, 4 years | +0.5 % | +3.5 % |
+| Silver birch, 8 years | +2.3 % | +0.3 % |
+| European beech, 6 years | -1.5 % | +1.2 % |
+| Scots pine, 6 years | +0.6 % | -0.5 % |
 
 Peak memory: -3 to +4 %; the birch by -2 to +0.2 % over four seeds. The Wasm module has 1,936,997 bytes.
 
@@ -34,7 +44,7 @@ Whole builds in turns of a second or two, before and after, on a machine in use 
 
 ## Scots pine, whole tree in view (seed 1, against `6322978c9`)
 
-The largest change of the seven: 4379 forks before, 5116 now (+17 %), as longer shoots have more joints; the 17832 shoots off its limbs are the same in number.
+The largest change of the seven: 4379 forks before, 5116 now (+17 %; seed 2 from 3391 to 4217, +24 %), as longer shoots have more joints; the 17832 shoots off its limbs are the same in number.
 
 | | Before | Now |
 |---|---|---|
