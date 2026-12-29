@@ -484,14 +484,15 @@ fn a_dead_limb_stands_as_far_along_its_bearer_as_it_is_drawn() {
             let share = (foot.centre - ends[0].centre).dot(way) / way.dot(way).max(1e-18);
             let share = share.clamp(0.0, 1.0);
             let along = ends[0].along + (ends[1].along - ends[0].along) * share;
-            (foot.centre.distance(ends[0].centre + way * share), along)
+            let gap = foot.centre.distance(ends[0].centre + way * share);
+            (gap, along, ends[0].radius)
         });
-        let (_, along) = place.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
-        assert!(
-            (foot.along - along).abs() < 0.01,
-            "{} for {along}",
-            foot.along
-        );
+        let (_, along, radius) = place.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+        // Its foot is drawn sunk into the bearer against its own way, which on a
+        // steep limb is down along the bearer.
+        let slack = 0.01 + 0.5 * radius;
+        let off = (foot.along - along).abs();
+        assert!(off < slack, "{off} m off at {along}, within {slack}");
         told += 1;
     }
     assert!(told > 5);

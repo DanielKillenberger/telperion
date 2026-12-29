@@ -6,14 +6,14 @@ Seed 1, one build after another at 4 threads, the machine under a load of about 
 |---|---|---|---|---|---|---|
 | Scots pine 150 y | before | 4.6, 4.0 | 0.25, 0.18 | 2.48 | 22,917 | 48, 49 |
 | | 0 | 3.6, 3.7 | 0.20, 0.22 | 2.48 | 22,917 | 51, 51 |
-| | 4 | 4.1, 3.7 | 0.22, 0.22 | 2.80 | 23,140 | 51, 50 |
-| | 8 | 4.2, 3.8 | 0.27, 0.27 | 3.08 | 23,404 | 48, 48 |
+| | 4 | 4.1, 3.7 | 0.22, 0.22 | 3.06 | 23,140 | 51, 50 |
+| | 8 | 4.2, 3.8 | 0.27, 0.27 | 3.54 | 23,404 | 48, 48 |
 | Oregon white oak 200 y | before | 6.1, 6.1 | 0.99, 0.86 | 8.92 | 74,916 | 194, 194 |
 | | 0 | 6.2, 6.1 | 0.86, 0.87 | 8.92 | 74,916 | 193, 194 |
-| | 4 | 6.0, 6.0 | 0.92, 1.12 | 9.39 | 75,046 | 196, 196 |
-| | 8 | 6.6, 6.8 | 0.99, 1.32 | 9.58 | 75,101 | 199, 199 |
+| | 4 | 6.0, 6.0 | 0.92, 1.12 | 9.92 | 75,046 | 196, 196 |
+| | 8 | 6.6, 6.8 | 0.99, 1.32 | 10.26 | 75,101 | 199, 199 |
 
-At nought nothing is held and nothing is slower than the noise. At 8 the oak grows about 8 % longer and is held 7 % larger.
+At nought nothing is held and nothing is slower than the noise. At 8 the oak grew about 8 % longer in this run, and is held 15 % larger; the pine is held 43 % larger. The held sizes were taken again after the review, when each dead piece came to keep its yearly rings for a cut face (0.26 to 0.68 MB of them); in that later run, one build each under a load of 70, the oak grew no slower at 8 than at 0 (6.5 s against 9.0 s), so the times say only that the cost is within the noise of a busy machine.
 
 # What was looked at (PR 1)
 
