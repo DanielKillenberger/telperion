@@ -131,7 +131,17 @@ The larch's length and the magnolia's sizes were read in a search's summary of t
 - Near by, a cone of 64 scales has 1,750 triangles, one with nine petals before it 2,710.
 - From afar a cone covers 0.96 to 1.07 of what it does near by when shut and 1.05 to 1.15 when open, the mean of three trees; the worst single one 1.33 at 100 m. An open one keeps its far scales at about a third of the way.
 - The export picks the nearest of three openings and three colours.
-- Turning the scales on the card: @TIMING@
+- Time a frame, measured on a MacBook with an Apple M3 Max at a load under 4, 1920 x 1080, a 100-year Scots pine with 4,544 cones (median of 8 rounds):
+
+  | View | No cones | Scales still | Scales turning | Turning over still |
+  | --- | --- | --- | --- | --- |
+  | Whole | 18.89 ms | 19.28 ms | 19.32 ms | +0.44 % |
+  | Mid | 35.87 ms | 36.51 ms | 36.59 ms | +0.08 % |
+  | Close | 45.57 ms | 45.54 ms | 45.66 ms | +0.20 % |
+
+  A run an hour before gave -0.42, +0.02 and -0.18 %.
+- A flowering Yoshino cherry, which has no cones, was 0.7 % slower at first, for it was drawn through the cones' shader. That now has a variant of its own, and the cherry takes +0.07, +0.03 and +0.06 % over master, within the spread of repeated runs.
+- The Wasm grew by 9 KB over master, to 1,997,487 of the 2,000,000 bytes allowed.
 
 ### What differs from the law above
 
@@ -142,9 +152,10 @@ The larch's length and the magnolia's sizes were read in a search's summary of t
 ### Known gaps
 
 - An open pine cone is a little ragged and hollow at its foot (host, 29 Dec 2026: left as it is).
-- A fruit thicker than its scales reach hides them, and nothing warns.
+- A fruit thicker than its scales reach hides them, and nothing warns. The help text of `axisGrowth` says so (host, 29 Dec 2026).
+- A limb that dies drops its cones, though a dead pine limb keeps them for years.
 - Young cones are green only. A spruce's and a larch's are often purple.
-- Tulip tree, magnolia, hornbeam, alder and larch were drawn on the beech, birch and pine of the presets; no preset bears cones.
+- Tulip tree, magnolia, hornbeam, alder and larch were drawn on the beech, birch and pine of the presets; no preset bears cones. The magnolia's stalk is too long and thick, by its rows.
 - In three.js a scale takes its light as wood from half-ripe on, in one step, and small cones far off are very dark.
 
 ## Open Questions
