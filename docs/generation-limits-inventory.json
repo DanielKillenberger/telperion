@@ -3252,6 +3252,24 @@
     "reason": "A collar that holds no parenchyma, or has died, is read as plain wood, which is the value the tissue shares take there; it caps nothing (cambial-storage-parenchyma)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "How far one shoot hardens is a share of it; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": "if self . shoot_hardening < = 0 . {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/shootHardening is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": "if sh . hard < = 0 . | | last = = 0 | | chain [ last ] . forks > 0 {",
+    "classification": "algorithm",
+    "reason": "A shoot that does not harden, or that ends in a pair of forks, has no end to turn into a thorn; no shoot is refused."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
@@ -3727,9 +3745,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 00025 )",
+    "site": ". max ( super : : thorn : : POINT )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "The least radius twig wood is drawn at, that of a grown thorn's point; every living tip is 0.3 mm or more. It limits no population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",

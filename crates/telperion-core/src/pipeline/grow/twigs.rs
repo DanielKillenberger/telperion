@@ -284,25 +284,25 @@ const BEND_RADIUS: f64 = 0.2;
 
 /// One point a shoot is laid through.
 #[derive(Clone, Copy)]
-struct Joint {
-    at: V3,
-    radius: f64,
+pub(super) struct Joint {
+    pub at: V3,
+    pub radius: f64,
     /// The heading of the internode into it.
-    dir: V3,
+    pub dir: V3,
     /// The weight the internode into it bears foliage with.
-    bears: f64,
+    pub bears: f64,
     /// The share of the shoot's length laid at it.
-    along: f64,
+    pub along: f64,
     /// The forks that leave it, and the way the first leaves, across
     /// the shoot: a second leaves opposite, scaled by `pair_amp`.
-    forks: u8,
-    pair_amp: f64,
-    out: V3,
+    pub forks: u8,
+    pub pair_amp: f64,
+    pub out: V3,
     /// At the tip of a shoot of one internode, the heading its end turns
     /// to; else nothing.
-    bud: V3,
+    pub bud: V3,
     /// The key its forks are drawn from.
-    key: u64,
+    pub key: u64,
 }
 
 /// Where a fork leaves a laid shoot: the node, and the joint it is.
@@ -585,7 +585,7 @@ fn push_twig_chain(
             bent += step;
             prev_rad = rad;
             let seg_len = (pos - prev_pos).length().max(0.002);
-            let r = rad.max(0.00025);
+            let r = rad.max(super::thorn::POINT);
             let h_y = to_yup(dir);
             let s_y = to_yup(unit_or(any_perp(dir), fallback_sd));
             let node_idx = tree.nodes.len() as u32;
@@ -690,7 +690,9 @@ struct Bearing<'a> {
 /// One shoot to lay: a primary off the limb, a fork off a shoot, or a
 /// spur off a fork.
 #[derive(Clone, Copy)]
-struct Shoot {
+pub(super) struct Shoot {
+    /// How far its end is a thorn, in `[0, 1]` (`thorn`).
+    pub hard: f64,
     /// Fraction of the primary pair retained when the stem takes over.
     fade: f64,
     key: u64,
@@ -976,6 +978,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     if st >= sh.bare_from {
         chain[first].bears *= sh.first_bears;
     }
+    super::thorn::point(traits, sh, chain);
 }
 
 /// The fork that leaves `joint` of `sh` at `seat` the way `out`, the
@@ -992,7 +995,8 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
     let own = unit_f64(key_mix(sk, 59, 61, 67));
     let compact = 1.0 - 0.8 * b.gnarl * (1.0 - own * own);
     let floor = 0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen;
-    let len = (raw * compact).max(floor * sh.fade);
+    let grown = (raw * compact).max(floor * sh.fade);
+    let (hard, len) = (traits.hardens(grown), traits.stopped(grown));
     let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius)
         .max(len * b.stout)
         .min(0.9 * seat.radius)
@@ -1019,6 +1023,7 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
         (hooks / len).min(9.0),
     );
     Shoot {
+        hard,
         fade: sh.fade,
         key: sk,
         order: sh.order + 1,
@@ -1058,7 +1063,11 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
         // still carries its rigid spray, and in stiff leafy wood as soon
         // as it has a hook to turn through.
         sooner: 0.45 * leaf_persistence(traits) + 0.5 * b.gnarl,
-        bloom: if b.floor > radius { 0.0 } else { sh.bloom },
+        bloom: if b.floor > radius {
+            0.0
+        } else {
+            sh.bloom * (1.0 - hard)
+        },
     }
 }
 
@@ -1416,6 +1425,7 @@ impl Crown<'_> {
                 * (0.55 + 0.45 * wood_factor);
             let start = leaf_spans.len();
             let mut primary = |shoot_key: u64, dir_s: V3, len: f64, amp: f64| -> Result<()> {
+                let (hard, len) = (traits.hardens(len), traits.stopped(len));
                 let clearance = super::twig_steer::CLEARANCE * traits.clearance_scale();
                 let straight = || level_off(p, dir_s, dir_s, len, 0., clearance);
                 if CUTS && stops.shears.is_some() {
@@ -1479,6 +1489,7 @@ impl Crown<'_> {
                 // weeps, whose whips hang bare near the limb.
                 let basal = 1.0 / (1.0 + traits.droop(limb.pa, radius).max(0.) / 1.10);
                 let shoot = Shoot {
+                    hard,
                     fade,
                     key: shoot_key,
                     order: 1,
@@ -1511,7 +1522,7 @@ impl Crown<'_> {
                     least: 1 + usize::from(len >= node_spacing(traits)),
                     sooner: 0.0,
                     bloom: if limb.ends && floor <= r0 {
-                        flowering_share * amp
+                        flowering_share * amp * (1.0 - hard)
                     } else {
                         0.0
                     },
@@ -1853,6 +1864,7 @@ mod opposite_fork_threshold_tests {
         let mut traits = f.traits.to_traits();
         traits.opposite_branching = 0.5;
         let sh = Shoot {
+            hard: 0.,
             fade: 1.,
             key: shoot_key,
             order: 1,

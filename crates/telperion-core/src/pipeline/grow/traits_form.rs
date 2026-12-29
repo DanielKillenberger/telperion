@@ -271,6 +271,18 @@ crate::catalogue::rows! {
             wire: 497, check: value(Site::Traits, 48, "twigSlenderness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// How readily a young shoot's tip dies back into a thorn: its bud gives up, the shoot stops short, and its last `thornLength` turns to bare wood that ends in a point. A short shoot, which had little growth left, hardens first and a long one last; at 1 every shoot ends so. The thorn stays for as long as its twig does. Dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub shoot_hardening: f64 = "shootHardening" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 504, check: value(Site::Traits, 49, "shootHardening"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// The length of a grown thorn, from its foot to its point. Read where `shootHardening` is above zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_thorn_length"))]
+        pub thorn_length: f64 = "thornLength" "m" Bounds::at_least(crate::ranges::LEAST_THORN) => [Expand] {
+            wire: 505, check: value(Site::Traits, 50, "thornLength"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -326,6 +338,8 @@ impl Default for FormTraits {
             basal_decumbency: 0.0,
             shoot_orthotropy: 0.,
             twig_slenderness: crate::ranges::default_twig_slenderness(),
+            shoot_hardening: 0.0,
+            thorn_length: crate::ranges::default_thorn_length(),
             crown_arrest: 0.0,
         }
     }
