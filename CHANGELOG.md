@@ -48,6 +48,7 @@ You change no code. The plane is the only shipped tree that looks different: its
 - **A palmate leaf has as many main veins as its species**: `mainVeins`, 1 to 11, under `/element`. It was always seven.
 - **`lobeDepth` cuts between those veins too**: at 0 the blade is whole, as a redbud's, at 1 it is separate rays, as a Japanese maple's.
 - **Lobes end pointed or round**: `lobeBluntness`, 0 to 1. If you write parameters by hand and use `lobeCount` with round lobes, set it to 1; at its default of 0 they are pointed, as a red oak's.
+- **New: `cordation`** grows the blade back past the end of its stalk, in two lobes with a notch between them, as a lime's or a redbud's: the share of the blade's length behind the stalk, 0 to 0.3. From 0.03 on it also takes away the round knob a palmate leaf has at its stalk. A pointed base grows broad with it. At 0, where every shipped tree stands, no leaf changes.
 - **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A leaf with rays that is also pressed to its twig (`palmate` and `scaleAppress` both above 0), as no shipped tree has, now loses the gaps between its rays as it becomes a scale. A link you shared opens the same way.
 
 ### Cedars, cypresses, sugi and giant sequoias bear forked shoots

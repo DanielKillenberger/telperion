@@ -1105,6 +1105,16 @@ How blunt the lobes end, the rays of a palmate leaf and the lobes along a midrib
 - dormant: `lobeCount` or `lobeDepth` zero, and `palmate` zero
 - blend: linear; tuning: `leaf_lobe_bluntness` (how blunt lobes and rays end, pointed at zero and round at one), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/element/cordation`
+
+How much of the blade's length lies behind the end of its stalk, in two lobes with a notch between them, as a lime's or a redbud's: its margin went on growing back past the stalk. At zero the blade begins where the stalk ends.
+
+- real, share, [0, 0.3], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 16, as invalid input `leaf cordation`
+- dormant: `card` or needle
+- blend: linear; tuning: `leaf_cordation` (how far the blade grows back past the end of its stalk, in two lobes with a notch between them; zero is no notch), window its bounds (validated bound), steps 0.03 and 0.06
+
 ### `/element/palmate`
 
 How far the blade is laid out about main veins that leave the stalk together, instead of along one midrib. `mainVeins` counts them and `lobeDepth` cuts between them.

@@ -73,7 +73,7 @@ pub use canopy::{CanopyParams, TwigPlacement};
 #[cfg(feature = "geometry")]
 pub(crate) use compound::{compound, hand};
 pub use crown::{blade, establishment, waited, Crown};
-pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
+pub use element::{build_element, stalk_end, AnatomyGeometry, Element, ElementParams, FoliageUnit};
 pub use lamina::LeafShare;
 #[cfg(feature = "geometry")]
 pub(crate) use leaflet::drawn;
