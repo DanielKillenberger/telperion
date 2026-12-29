@@ -40,6 +40,7 @@
   },
   "tuftScale": 0.47,
   "scotsPineSeeds": [
+    83007,
     83038,
     83045,
     83051,
@@ -55,6 +56,73 @@
     83120,
     83121
   ],
+  "nearTrees": {
+    "83005": {
+      "family": "apps/studio/maker/starts/london-plane.tree.json",
+      "surface": {
+        "flareRadius": 2.75,
+        "flareFalloff": 0.065,
+        "flareDepth": 0.003
+      },
+      "material": {
+        "barkMoss": 0.78,
+        "lichenStrength": 0.35,
+        "lichenCoverage": 0.19,
+        "barkGrainStrength": 0.16,
+        "cavityStrength": 0.31
+      }
+    },
+    "83007": {
+      "surface": {
+        "flareRadius": 2.25,
+        "flareFalloff": 0.051
+      },
+      "material": {
+        "barkMoss": 0.79,
+        "lichenStrength": 0.41,
+        "lichenCoverage": 0.22,
+        "lichenScale": 0.048
+      }
+    },
+    "83014": {
+      "surface": {
+        "flareRadius": 2.4,
+        "flareFalloff": 0.054
+      },
+      "material": {
+        "barkMoss": 0.94,
+        "barkRed": 0.247,
+        "barkGreen": 0.209,
+        "barkBlue": 0.155,
+        "crestStrength": 0.87,
+        "crestRed": 0.19,
+        "crestGreen": 0.157,
+        "crestBlue": 0.115,
+        "weatheringStrength": 0.46,
+        "weatheringRed": 0.085,
+        "weatheringGreen": 0.08,
+        "weatheringBlue": 0.07,
+        "lichenStrength": 0.66,
+        "lichenCoverage": 0.31,
+        "lichenScale": 0.066,
+        "lichenRed": 0.44,
+        "lichenGreen": 0.45,
+        "lichenBlue": 0.29
+      }
+    },
+    "83035": {
+      "surface": {
+        "flareRadius": 2.26,
+        "flareFalloff": 0.042
+      },
+      "material": {
+        "barkMoss": 0.75,
+        "lichenCoverage": 0.14,
+        "lichenStrength": 0.37,
+        "lichenScale": 0.051
+      }
+    }
+  },
   "pathFields": ["x", "z", "headingDegrees", "targetRiseAt12m"],
   "path": [[30.6561, 57, 210, 0.31], [29.12, 55.29, 208.8, 0.05], [28.32, 53.35, 204.8, 0.09]],
   "portraitTurnRightDegrees": [4.8, 3.65, 2.2],
@@ -247,16 +315,16 @@
     [33.67148729435077, 54.9, 84, 83002, 1.636217378620065, "shade"],
     [39.56544982406875, 56, 70, 83003, 4.2789363101219955, "knoll"],
     [28.030270044147695, 58.8, 66, 83004, 5.623524560732357, "shade"],
-    [28.238599453369087, 47.5, 73, 83005, 4.4684467728316815, "shade"],
+    [28.238599453369087, 47.5, 80, 83005, 3.82, "shade"],
     [36.580447387770484, 47.2, 79, 83006, 3.223541401242998, "shade"],
-    [31.255981629749805, 43.7, 76, 83007, 2.673342747141091, "shade"],
+    [31.255981629749805, 43.7, 76, 83007, 1.81, "shade"],
     [41.75547901788856, 51, 56, 83008, 1.454668771095802, "shade"],
     [38.83478878633488, 68, 67, 83009, 1.8655719859075812, "shade"],
     [28.295865210812924, 66.6, 54, 83010, 4.436031562889905, "shade"],
     [32.86854877719718, 69.4, 69, 83011, 1.005808065377801, "shade"],
     [42.6836006159406, 61, 62, 83012, 1.810921730096759, "shade"],
     [38.921817862548636, 41, 67, 83013, 5.6714080541883165, "shade"],
-    [30.128607233798316, 36.6, 73, 83014, 5.5386665534042026, "knoll"],
+    [30.128607233798316, 36.6, 73, 83014, 5.1, "knoll"],
     [49.28326014169292, 34.26188621390611, 72, 83015, 0.23309357994509045, "shade"],
     [41.04481737114177, 32.50449774391018, 37, 83016, 0.28447346499457954, "glade"],
     [30.533015275943182, 30.351910250727087, 37, 83017, 6.070089579440866, "glade"],
