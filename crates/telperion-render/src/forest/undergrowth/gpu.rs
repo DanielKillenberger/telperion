@@ -35,7 +35,7 @@ const NAMES: [&str; 4] = [
 /// What one kind is drawn as (`64` bytes): `fade` = `(fade_start_m,
 /// fade_end_m, translucency, kind)`, `root` = root colour and sway, `tip` =
 /// tip colour and the water's height, `accent` = the tips' warm colour
-/// (a stone's moss).
+/// (a stone's moss). Its fourth component marks multisampled grass ribbons.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 struct KindUniform {
@@ -404,7 +404,13 @@ impl UndergrowthGpu {
                 instances,
             });
         };
-        for (i, (shape, kind)) in meshes.iter().zip(kinds()).enumerate() {
+        for (i, (shape, mut kind)) in meshes.iter().zip(kinds()).enumerate() {
+            if i == 0 && litter.is_some() {
+                // Beyond the bank, let the ground carry the colour of
+                // fine grass before even the seed heads drop below a pixel.
+                kind.fade[..2].copy_from_slice(&[21., 44.]);
+                kind.accent[3] = if pipelines.multisampled { 1. } else { 0. };
+            }
             add(shape, kind, data.layers()[i], NAMES[i], counts[i]);
         }
         if let Some(bed) = litter.filter(|m| !m.indices.is_empty()) {

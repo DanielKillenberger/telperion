@@ -764,3 +764,30 @@ Shared turn, before / after. GPU 16.57 / 16.94 median and 17.23 / 17.51 ms p95. 
 In the woodland extend the existing four samples of the mirror across the reflected ripple as the channel opens out. At low to moderate radiance, mix up to 42% toward the luminance and reduce the reflected light by up to 29%. Keep the bright opening and direct sun glints. Over the first 2.5 m, shorten the refracted path over the shoal. The effect is slight under the strongest reflection. Bed colour shows near the foot of the stone, but individual submerged pebbles there remain hard to pick out. No added pass or texture. The guards and 17 selected renderer checks passed.
 
 Same turn before / after. GPU 16.53 / 16.67 ms and p95 17.18 / 17.15. Page median 16.7 both, p95 16.8 / 33.3, 3.5 / 6.3% above 20. PSS 1334 / 1421 MB and card at rest 1489 / 1481. The shared lit pass went from 7.72 to 7.77 ms. In the earlier reed pair the same unchanged control now took 16.53 ms instead of 16.94.
+
+### What made tips blink
+
+The final row of each tuft was one point. The two edges below it shared the light over a wider strip, but at the point the shader returned to full coverage. Interpolation then made the finest part of a thin blade the brightest. Taper the point's share as it falls below a pixel. Widen the strip toward 1.7 pixels with at most six times its original width. Reduce transmitted light where a thin blade has little coverage. Only the multisampled woodland tufts supply these offsets. Let grass sink into the distant ground from 21 to 44 m, and reach the lower crown's group setting of 5.2% from 26 to 34 m. Tests also tried relaxing the split above the horizon for broad sheets. Their blocky outer shapes ruled that out. Keep full protection for high sprays.
+
+Same tenth-pixel pan and pulse definition as before. Values are percent of triplets with a reversal over 24 in both steps.
+
+| Region | Before | Taper alone | Combined |
+| --- | ---: | ---: | ---: |
+| Straw | 0.2686 | 0.0658 | 0.0395 |
+| Blades | 0.0891 | 0.0247 | 0.0171 |
+| Whole bank | 0.0884 | 0.0279 | 0.0209 |
+
+The final build repeated the combined result. The birch remained at 0.4413% against 0.4414%. The spruces changed from 0.0073% to 0.0078%. Some thin dry stems still break up, and the shaded grass is slightly darker. The bright pinpoints are much less frequent. Comparing both browser sizes at both endpoints, the irregular spruce silhouettes remain visible. In the 180-position walk the full-frame mean residual went from 4.083 to 3.692, and the fraction above 32 from 0.983% to 0.816%. In the crown, mist, reeds and near bank the new fractions were 0.707%, 1.263%, 0.0057% and 0.395% respectively. The bank was 0.762%. These are still-air measurements of motion-compensated difference, not a substitute for comparison to a twice-resolution reference with and without wind.
+
+| Provisional, full 1440p, four samples | Before tips | Combined | Repeat with closer memory sampling |
+| --- | ---: | ---: | ---: |
+| GPU median / p95, ms | 16.56 / 17.17 | 16.56 / 17.17 | 16.93 / 20.20 |
+| Page median / p95, ms | 16.7 / 33.3 | 16.7 / 16.8 | 16.7 / 33.3 |
+| Page intervals above 20 ms | 5.4% | 2.6% | 5.4% |
+| Longest interval, ms | 50.1 | 50.1 | 66.7 |
+| Browser PSS peak, MB | 1483 | 1517 | 1504 |
+| Renderer bytes after settling, MB | 1492 | 1483 | 1489 |
+
+The first pair used a single turn, with one-minute load 6.82 to 4.49 on the second draw. A repeat sampling PSS twice a second instead of once per two seconds saw the highest value 11 seconds from launch, while preparing the views. During the six-second path it stayed near 1000 MB. This replay loads saved growth packets, then visits the viewpoints to prepare close wood. It does not bound peak memory during independent live growth. Card values count renderer allocations, not driver allocations. The final pair meets the interval budget in one run and misses it on repeat. Neither peak browser measurement meets 1500 MB. Check the pre-walk peak and repeat in the quiet slot before making a performance claim.
+
+The growth and shader guards, 18 selected renderer checks and all three targeted card checks passed, including near and sky leaf counts. The eight-tree worker check presented all 444 steps in a moving view with seven promotions, 1036 frames and the expected full wood assignments. The large views use the same shader build and geometry settings with the saved growth packets. The page checks covered both desktop views and portrait on desktop. These provide no evidence of phone hardware speed. Each comparison opened all eight native-size pictures. The measured scene and path are still set by the browser study. The public entry, growth handoff and recording are separate work.

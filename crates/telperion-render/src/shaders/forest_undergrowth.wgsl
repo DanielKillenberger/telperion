@@ -8,7 +8,7 @@
 
 /// One kind's look: `fade` = (start m, end m, translucency, kind), `root` =
 /// root colour and sway, `tip` = tip colour and the water's height,
-/// `accent` = warm tip colour, or a stone's moss.
+/// `accent` = warm tip colour or moss, then a flag for multisampled grass.
 struct GrowthKind {
     fade: vec4<f32>,
     root: vec4<f32>,
@@ -122,6 +122,12 @@ fn vertex(in: GrowthVertex, @location(6) edge: vec3f) -> GrowthVarying {
 
     var out: GrowthVarying;
     out.coverage = 1.0;
+    // The last row is one point, with no opposite edge. A subpixel
+    // ribbon should taper away there rather than regain full coverage.
+    if (kind.accent.w > 0.0 && in.rise == 1.0) {
+        let distance_px = max(dot(world - u.eye.xyz, u.ray_forward.xyz), 0.0) / u.eye.w;
+        out.coverage = 1.0 - smoothstep(0.0008 * scale, 0.005 * scale, distance_px);
+    }
     // A fine blade can slip between samples. Measure its width across
     // the projected tangent, spread the two banks equally, and give the
     // covered samples the original blade's share of the wider strip.
@@ -133,7 +139,7 @@ fn vertex(in: GrowthVertex, @location(6) edge: vec3f) -> GrowthVarying {
         let screen = across * inverseSqrt(max(dot(across, across), 1e-18));
         let half_width = dot(side, screen);
         let pixel = max(-dot(eye, u.ray_forward.xyz), 0.0) / u.eye.w;
-        let stretch = clamp(0.55 * pixel / max(abs(half_width), 1e-8), 1.0, 4.0);
+        let stretch = clamp(0.85 * pixel / max(abs(half_width), 1e-8), 1.0, 6.0);
         world += screen * half_width * (stretch - 1.0);
         out.coverage = 1.0 / stretch;
     }
@@ -236,7 +242,9 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     let through = u.sun.rgb * ((scatter + rim) * sun_seen * rise * kind.fade.z);
     let mirrored = max(dot(reflect(-towards, n), to_eye), 0.0);
     let glint = pow(mirrored, 16.0) * 0.04 * sun_seen;
-    let transmitted = mix(kind.tip.rgb, gold, tipped) * (1.24 + 0.52 * tipped);
+    // A narrow blade catches less of the sun across its thickness.
+    let thin = select(1.0, mix(0.48, 1.0, in.coverage), kind.accent.w > 0.0);
+    let transmitted = mix(kind.tip.rgb, gold, tipped) * (1.24 + 0.52 * tipped) * thin;
     let radiance = albedo * (sky_light + direct) + through * transmitted
         + u.sun.rgb * glint * rise;
     return aerial_haze(in.world, radiance);

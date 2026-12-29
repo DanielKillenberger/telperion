@@ -159,7 +159,7 @@ fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu, prefix_
     let range_m = distance(world_p, cfg.eye.xyz);
     let elevation = (world_p.y - cfg.eye.y) / max(range_m, 0.1);
     let sky = smoothstep(0.192, 0.24, elevation);
-    return width * mix(1.0, mix(0.08, 1.0, sky), smoothstep(26.0, 40.0, range_m));
+    return width * mix(1.0, mix(0.052, 1.0, sky), smoothstep(26.0, 34.0, range_m));
 }
 
 /// The place in the page of the group `c` lies in, or NO_PARENT, under its
