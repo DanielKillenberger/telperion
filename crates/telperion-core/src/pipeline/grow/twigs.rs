@@ -218,7 +218,9 @@ pub(super) fn bearing(arena: &Arena, light: &LightField, traits: &Traits) -> Res
                 None => Limb {
                     key: s.key,
                     pa: s.pa,
-                    order: s.order,
+                    order: before
+                        .and_then(|before| before.hung(s.key))
+                        .map_or(s.order, |was| was.order),
                     birth_year: s.birth_year,
                     length: s.length,
                     radius,
