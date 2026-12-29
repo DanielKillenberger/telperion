@@ -21,10 +21,10 @@
 //! its error, and the tube above. No floret runs the rachis's vertices,
 //! nor a rachis the petals'.
 //!
-//! The levels seen from close by end the pedicel in the flower's base: the
-//! calyx's tube, `CUP` stalks wide, closed under the petals in the finest.
-//! Its rings stand past the stalk's own (`CALYX`), and the vertex stage holds
-//! how far back and how wide each is.
+//! Every level ends the pedicel in the flower's base: the calyx's tube, `CUP`
+//! stalks wide and closed under the petals. It is far darker than they are,
+//! so a level without it is too bright. Its rings stand past the stalk's own
+//! (`CALYX`), and the vertex stage holds how far back and how wide each is.
 use super::super::{BloomParams, Element};
 use crate::math::{Transcendental, Vec3};
 use std::f64::consts::TAU;
@@ -58,13 +58,13 @@ const ARCH: f64 = 0.58 / 16.;
 /// The rachis's levels.
 pub const RACHIS_LEVELS: usize = 4;
 
-/// How round a level draws the pedicel: three bare sides through half the
-/// rings of a bent one, or through all; three that end in the calyx, or all
-/// six with the calyx closed under the petals.
+/// How round a level draws the pedicel: three sides through half the rings of
+/// a bent one, or through all, that end in a calyx widening straight to the
+/// petals; three that end in one with its waist, or all six.
 #[derive(Clone, Copy)]
 pub(super) enum Round {
     Far,
-    Bare,
+    Plain,
     Cup,
     Whole,
 }
@@ -77,18 +77,18 @@ pub(super) struct Stalks {
 }
 
 impl Stalks {
-    /// The pedicel drawn `round`, and how far it stands off the whole one:
-    /// the calyx it leaves out, or the flats of its three sides. A flower
-    /// with no stalk has no calyx to end it.
+    /// The pedicel drawn `round`, and how far it stands off the whole one: at
+    /// most the calyx's half width where that widens straight, or the flats
+    /// of its three sides. A flower with no stalk has no calyx either.
     pub fn pedicel(&self, round: Round, p: &BloomParams) -> (&[u32], f64) {
         if p.pedicel <= 0. {
-            return (&self.pedicels[Round::Far as usize], 0.);
+            return (&[], 0.);
         }
         let calyx = 0.5 * CUP * p.pedicel_width;
         let short = match round {
             // A loaded stalk's arch over a chord of half its length.
             Round::Far => calyx.max(ARCH * p.pedicel),
-            Round::Bare => calyx,
+            Round::Plain => calyx,
             Round::Cup => 0.5 * calyx,
             Round::Whole => 0.,
         };
@@ -99,21 +99,22 @@ impl Stalks {
 /// The stalks appended to `e`: one pedicel's tubes and one rachis's levels,
 /// at the origin.
 pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
-    let (far, bare): (&[u32], &[u32]) = if curved {
+    let (far, near): (&[u32], &[u32]) = if curved {
         (&[0, 4, 8], &[0, 2, 4, 6, 8])
     } else {
         (&[0, RINGS - 1], &[0, RINGS - 1])
     };
     // The calyx's rings stand in for the stalk's last.
-    let below = &bare[..bare.len() - 1];
-    let mut cup = below.to_vec();
-    cup.extend([CALYX.start, CALYX.start + 2, CALYX.start + 3]);
-    let mut whole = below.to_vec();
-    whole.extend(CALYX);
+    let mut ending = |stem: &[u32], calyx: &[u32]| {
+        let rings = [&stem[..stem.len() - 1], calyx].concat();
+        tube(e, (PEDICEL, SIDES / 2), &rings)
+    };
+    let [foot, _, belly, brim, _, middle] = std::array::from_fn(|i| CALYX.start + i as u32);
+    let whole = [&near[..near.len() - 1], &CALYX.collect::<Vec<_>>()].concat();
     let pedicels = [
-        tube(e, (PEDICEL, SIDES / 2), far),
-        tube(e, (PEDICEL, SIDES / 2), bare),
-        tube(e, (PEDICEL, SIDES / 2), &cup),
+        ending(far, &[foot, brim, middle]),
+        ending(near, &[foot, brim, middle]),
+        ending(near, &[foot, belly, brim, middle]),
         tube(e, (PEDICEL, SIDES), &whole),
     ];
     let rings: Vec<u32> = (0..RINGS).collect();
@@ -152,7 +153,11 @@ fn tube(e: &mut Element, (kind, sides): (f32, u32), rings: &[u32]) -> Vec<u32> {
             if kind == RACHIS {
                 indices.extend([a, b, d, a, d, c]);
             } else {
-                indices.extend([a, d, b, a, c, d]);
+                indices.extend([a, d, b]);
+                // The calyx's last ring is a point.
+                if rings[r as usize + 1] + 1 < CALYX.end {
+                    indices.extend([a, c, d]);
+                }
             }
         }
     }
