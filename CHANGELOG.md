@@ -37,6 +37,14 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 - **Limbs beside the trunk no longer fall as one stiff body with it.** A level cut through a birch gives one piece for the trunk and one for each limb nothing joins to it, heaviest first, each with its weight and its middle.
 - **Twigs too light for a body fall and lie down by themselves.** They come in one last piece; call its `fall(seconds)` in every frame. Below which weight a stem counts as light is an option, 1 kg unless you say otherwise.
 
+### Cedars, cypresses, sugi and giant sequoias bear forked shoots
+
+Every shipped tree looks as before; only trees of your own with `scaleAppress` above 0 change.
+
+- **A shoot whose leaves are pressed to it forks into thin cords**, each clothed to its tip: in one plane as a red cedar's (`sprayFlatten` 1) or all round as a sugi's (0). Leaves too long for it, as a monkey puzzle's, leave the shoot whole.
+- **Scales in pairs keep their fan.** `oppositeLeaves` used to close it.
+- **The number of scales follows from their length**, so a shoot of 3 mm scales draws about 9,000 triangles close up. A 40-year hinoki took 18 ms a frame from 6 m in our measurement, a Norway spruce 19.
+
 ### Old trees may keep their dead limbs
 
 You change no code, and no shipped tree changes.
