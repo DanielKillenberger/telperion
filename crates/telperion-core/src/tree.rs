@@ -714,11 +714,11 @@ impl Tree {
         self.dead.get(at).is_some_and(|r| r.start as usize <= node)
     }
     /// Its nodes but those of dead limbs.
-    pub(crate) fn living(&self) -> impl Iterator<Item = &Node> + Clone {
+    pub fn living(&self) -> impl Iterator<Item = &Node> + Clone {
         self.nodes.iter().filter(|n| !n.dead)
     }
     /// Whether `node` is where a dead limb meets the living wood it stands on.
-    pub(crate) fn is_dead_foot(&self, node: usize) -> bool {
+    pub fn is_dead_foot(&self, node: usize) -> bool {
         let on = |p: u32| !self.nodes[p as usize].dead;
         self.nodes[node].dead && self.nodes[node].parent.is_some_and(on)
     }
