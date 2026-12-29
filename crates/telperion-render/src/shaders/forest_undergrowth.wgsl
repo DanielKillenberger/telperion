@@ -126,7 +126,7 @@ fn vertex(in: GrowthVertex, @location(6) edge: vec3f) -> GrowthVarying {
     // ribbon should taper away there rather than regain full coverage.
     if (kind.accent.w > 0.0 && in.rise == 1.0) {
         let distance_px = max(dot(world - u.eye.xyz, u.ray_forward.xyz), 0.0) / u.eye.w;
-        out.coverage = 1.0 - smoothstep(0.0008 * scale, 0.005 * scale, distance_px);
+        out.coverage = 1.0 - smoothstep(0.0006 * scale, 0.0035 * scale, distance_px);
     }
     // A fine blade can slip between samples. Measure its width across
     // the projected tangent, spread the two banks equally, and give the
@@ -139,7 +139,7 @@ fn vertex(in: GrowthVertex, @location(6) edge: vec3f) -> GrowthVarying {
         let screen = across * inverseSqrt(max(dot(across, across), 1e-18));
         let half_width = dot(side, screen);
         let pixel = max(-dot(eye, u.ray_forward.xyz), 0.0) / u.eye.w;
-        let stretch = clamp(0.85 * pixel / max(abs(half_width), 1e-8), 1.0, 6.0);
+        let stretch = clamp(1.15 * pixel / max(abs(half_width), 1e-8), 1.0, 8.0);
         world += screen * half_width * (stretch - 1.0);
         out.coverage = 1.0 / stretch;
     }
@@ -222,7 +222,10 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
             albedo *= mix(vec3<f32>(0.66, 0.93, 1.16), vec3<f32>(1.28, 1.24, 0.89), in.tint);
         }
     }
-    let direct = u.sun.rgb * wrap * sun_seen;
+    // At four samples even a single lit sample can be much wider than
+    // the culm. Ease its sun and glints down together, keeping the sky fill.
+    let beam = select(1.0, mix(0.36, 1.0, smoothstep(0.13, 0.86, in.coverage)), kind.accent.w > 0.0);
+    let direct = u.sun.rgb * wrap * sun_seen * beam;
     var occlusion = (1.0 - 0.45 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * rise);
     // A grass tuft out of the sun takes a softer, fuller sky fill, so it
     // melts into the mossy slope under the trees instead of reading as a
@@ -245,8 +248,8 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     // A narrow blade catches less of the sun across its thickness.
     let thin = select(1.0, mix(0.48, 1.0, in.coverage), kind.accent.w > 0.0);
     let transmitted = mix(kind.tip.rgb, gold, tipped) * (1.24 + 0.52 * tipped) * thin;
-    let radiance = albedo * (sky_light + direct) + through * transmitted
-        + u.sun.rgb * glint * rise;
+    let radiance = albedo * (sky_light + direct) + through * transmitted * beam
+        + u.sun.rgb * glint * rise * beam;
     return aerial_haze(in.world, radiance);
 }
 
