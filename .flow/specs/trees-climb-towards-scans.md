@@ -30,4 +30,7 @@ A species' form is fitted to laser scans of real trees by a search that runs on 
 - 29 Dec 2026, found: most Munich trees stand in rows with crowns that touch. Only trees with no other scanned tree within 10 m are taken for the plane and the lime, and they grow with `neighbourCloseness` 0.
 - City trees are pruned for clearance, so the lowest limb and the crown's width in the lowest fifth are shown and never fitted.
 - 29 Dec 2026, found: the search uses whatever the figures leave open. A row whose effect only untrusted figures show stays at the start's value (`primaryRadiusM`, `wanderRadPerM`, `wanderHi`), and the crown's balance over its foot is a figure of its own.
+- 29 Dec 2026, host: the first climbed plane is refused; in leaf it was a thicket. No result is reported before it was seen in leaf in the real renderer, and how full a crown is of wood is a figure of its own.
+- 29 Dec 2026, host: every climb of a broadleaf holds two limits, neither above today's preset of that species: twig length for each leaf, and the share of wood under 5 mm. Scans cannot see twigs that thin.
+- 29 Dec 2026, host: the plane is climbed again after #541, with `shootOrthotropy` free, judging limb angle (near, middle and far third) together with crown width.
 - Result and proposed rows: `.flow/evidence/trees-climb-towards-scans/RESULT.md`.

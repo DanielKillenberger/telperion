@@ -1,0 +1,40 @@
+{
+ "rows": {
+  "heightScale": 81.29708,
+  "shootMaxM": 0.50291,
+  "apicalControl": 0.87367,
+  "apicalRelax": 0.37887,
+  "apicalRelaxHeightM": 15.5736,
+  "branchReadiness": 7.57684,
+  "paStepBranch": 0.247,
+  "paAgingRate": 0.00442,
+  "insertionRad": 0.5161,
+  "insertionPaSlope": 0.68229,
+  "lateralAngleTarget": 0.87717,
+  "lateralPitchHi": 0.52496,
+  "tropism": 0.49777,
+  "tropismHi": 2.0352,
+  "phototropism": 0.23404,
+  "sympodialAbort": 0.04261,
+  "sympodialOrderDecay": 0.41539,
+  "acrotonyStart": 0.16868,
+  "boughUpturn": 0.25562,
+  "upturnHalfM": 2.59207,
+  "lateralPlanarity": 0.1024,
+  "crownArrest": 0.26165,
+  "basitony": 0.07689,
+  "budDecayRate": 0.05816,
+  "budStockPerM": 18.24897,
+  "shootOrthotropy": 0.29631,
+  "twigDroopLo": 3.19641,
+  "twigDroopHi": 2.42199,
+  "twigForkProb": 0.73012,
+  "twigReachM": 0.54493,
+  "fineShootLenM": 0.02999
+ },
+ "ages": {
+  "young": 42,
+  "grown": 83
+ },
+ "loss": 1.0271708937862396
+}
