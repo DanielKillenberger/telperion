@@ -139,10 +139,12 @@ impl Stand {
     /// How far out the face of a closed scale swells `along` it and `side` off
     /// its middle: to a blunt point near its end, which turns in as thick.
     fn swollen(&self, along: f64, side: f64) -> f64 {
-        let middle = SWELL.0 * (1. - side.abs() / self.half).max(0.);
+        let off = side.abs() / self.half;
+        let middle = SWELL.0 * (1. - off).max(0.);
         let out = middle * (along / THICKEST).min(1.);
         let end = ((along - THICKEST) / (1. - THICKEST)).max(0.);
-        self.swell * (out + (-SWELL.1 - middle) * end)
+        let falls = SWELL.1 * (1. - off * off).max(0.);
+        self.swell * (out - (falls + middle) * end)
     }
 
     /// Where the point `long` up a closed scale and `side` off its middle

@@ -351,6 +351,11 @@ fn vertex(
         let s = stalk_vertex(coord, placement[3].xyz, frame, leaf_scale(words), share, fruit, u.leaf_back.w);
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
+        if (cone.w > 0.0 && kind > -1.5) { // FRUIT
+            let code = u32(max(coord.y, 0.0) + 0.5); // FRUIT
+            let woody = 1.0 - saturate(organ_state.x / max(cone.y, 1e-3)); // FRUIT
+            world += vec4f(cone_stalk(frame, code / STALK_SIDES, code % STALK_SIDES, share) * woody, 0.0); // FRUIT
+        } // FRUIT
     }
     if (stalk) { // FRUIT
         expanded = world.xyz - placement[3].xyz; // FRUIT
@@ -727,10 +732,16 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     if (wooden > 0.0) { // FRUIT
         // Wood has no petal's sheen and lets no light through. The other
         // scales stand over a scale's foot and over the side it turns in.
-        let deep = mix(mix(0.24, 0.10, cone.z), 1.0, smoothstep(0.36, 0.97, in.coord.x)) * select(1.0, 0.5, toward); // FRUIT
+        let deep = mix(mix(0.40, 0.55, cone.z), 1.0, smoothstep(0.36, 0.97, in.coord.x)) * select(1.0, 0.8, toward); // FRUIT
+        // Its end is worn pale, over the shade it throws under its lip.
+        let end = in.coord.x + in.coord.y * in.coord.y / 6.0; // FRUIT
+        let blur = max(fwidth(end), 0.012); // FRUIT
+        let lip = smoothstep(0.945 - blur, 0.945 + blur, end); // FRUIT
+        let under = smoothstep(0.80, 0.93, end) * (1.0 - lip); // FRUIT
+        let edge = 1.0 + (0.55 * lip - 0.38 * under) * saturate(1.0 - 4.0 * (blur - 0.012)); // FRUIT
         let grain = fruit_noise(in.mesh_pos * 900.0, fruit_width * 900.0); // FRUIT
         let bounce = sky_mean * 0.56 + sun_ground * (0.055 * shade.ambient); // FRUIT
-        let wood = face * (1.0 + 0.5 * grain) * deep; // FRUIT
+        let wood = face * (1.0 + 0.5 * grain) * deep * edge; // FRUIT
         radiance = mix(radiance, wood * (max(shaded, bounce) + direct), wooden); // FRUIT
     } // FRUIT
     if (in.coord.x > 1.5) { // FRUIT

@@ -9408,6 +9408,12 @@
     "reason": "A scale's face swells up to its thickest place, not past it; it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A scale's end turns in least at its sides, and never out; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/years.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",
