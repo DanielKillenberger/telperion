@@ -361,6 +361,16 @@ mod tests {
     }
 
     #[test]
+    fn plain_leaves_that_look_lobed_are_answered_with_those_at_their_foot() {
+        let told = asked(
+            "plain leaves look lobed like a maple's",
+            &mut BTreeSet::new(),
+        );
+        let found = told.split("# all else").next().unwrap();
+        assert!(found.contains("/canopy/axillaryFlush"), "{told}");
+    }
+
+    #[test]
     fn wood_is_answered_with_what_builds_it_and_never_with_a_surface() {
         let told = asked("too few limbs", &mut BTreeSet::new());
         assert!(told.contains("/traits/form/branchReadiness"), "{told}");

@@ -105,8 +105,15 @@ pub fn first(from: &[(String, f64)]) -> &str {
     most.map_or("", |(id, _)| id)
 }
 
-/// The point between the starts `named`, each with its weight, at `age`.
+/// The point between the starts `named`, each with its weight, at `age`. The
+/// one of the largest share lends its wood, so two of equal shares are refused.
 pub fn between(starts: &[Start], from: &[(String, f64)], age: f64) -> Result<Family, Stop> {
+    let lead = first(from);
+    let most = from.iter().map(|f| f.1).fold(0.0, f64::max);
+    if from.iter().filter(|f| f.1 == most).count() > 1 {
+        let why = "two starts weigh the same: the heavier lends its wood, so give more to the one whose timber is nearer the species'";
+        return Err(refuse("equal-starts", why));
+    }
     let mut points = Vec::new();
     for (id, weight) in from {
         points.push((&named(starts, id)?.family, *weight));
@@ -115,7 +122,7 @@ pub fn between(starts: &[Start], from: &[(String, f64)], age: f64) -> Result<Fam
     let mut family = blend::centroid(&points).map_err(|e| bad(e.to_string()))?;
     family.age = age;
     // Physiology between two species is measured of neither.
-    family.traits.wood = named(starts, first(from))?.family.traits.wood;
+    family.traits.wood = named(starts, lead)?.family.traits.wood;
     let judged = family.validate();
     judged.map_err(|e| bad(format!("at age {age}: {e}")))?;
     Ok(family)
@@ -291,6 +298,8 @@ mod tests {
         assert_ne!(own(0), own(1));
         assert_eq!(format!("{:?}", of(0.5)), own(0));
         assert_eq!(format!("{:?}", of(2.0)), own(1));
+        let even = starts.each_ref().map(|s| (s.id.clone(), 0.5));
+        assert!(between(&starts, &even, 40.0).is_err(), "no order decides");
     }
 
     #[test]

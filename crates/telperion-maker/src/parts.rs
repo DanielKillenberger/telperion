@@ -47,8 +47,9 @@ const FLOWERS: [&str; 5] = ["bloom", "fruit", "stalk", "cup", "eye"];
 const YEAR: [&str; 3] = ["budburst", "senescence", "anthocyanin"];
 /// The rows that say which day is shown: no part's own.
 const SHOWN: [&str; 2] = ["displayphase", "seasonadvance"];
-/// A compound leaf's own rows in the canopy's group.
-const COMPOUND: [&str; 3] = ["leaflet", "rachis", "pinna"];
+/// The rows in the canopy's group that shape one leaf as it is seen: those of a
+/// compound one, and the small leaves at the foot of a plain one.
+const COMPOUND: [&str; 4] = ["leaflet", "rachis", "pinna", "axillaryflush"];
 
 /// The part `entry` shapes; none where it is habit, flower or both.
 pub fn of(entry: &Entry) -> Option<Part> {
@@ -152,6 +153,7 @@ mod tests {
         }
         assert_eq!(part("/element/width"), Some(Part::Leaves));
         assert_eq!(part("/canopy/leafletCount"), Some(Part::Leaves));
+        assert_eq!(part("/canopy/axillaryFlush"), Some(Part::Leaves));
         for flower in [
             "/material/bloomFrontRed",
             "/material/cupRed",

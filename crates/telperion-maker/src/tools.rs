@@ -70,7 +70,7 @@ pub fn list() -> Value {
                     "description": "Only for compound leaves; read off the leaf photograph and the sheet. A leaf divided twice comes only by `leaves` from a start that has such: then leave this out"},
                 "from": {"type": "object",
                 "additionalProperties": {"type": "number"},
-                "description": "Names of starts with their weights; the sheet's own where left out"}}),
+                "description": "Names of starts with their weights, never two alike: the heaviest lends its wood, which sets how thick a trunk its leaves ask for; the sheet's own where left out"}}),
             &["species", "seen", "fruit"]
         ),
         tool(
