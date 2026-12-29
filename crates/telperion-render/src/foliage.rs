@@ -53,14 +53,8 @@ pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] 
 }
 
 pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
-    let sheets = telperion_materials::frame::sheets(
-        &element.positions,
-        &element.coords,
-        &element.indices,
-        &element.level_indices,
-        element.basal(),
-    );
-    let uv = buffer::attributes(&element.coords, element.positions.len() * 2);
+    let (coords, sheets) = telperion_materials::frame::template(element);
+    let uv = buffer::attributes(&coords, element.positions.len() * 2);
     uv.chunks_exact(2)
         .zip(sheets.frames)
         .zip(sheets.pivots)
@@ -1077,6 +1071,20 @@ mod tests {
     use telperion_core::pipeline::executor;
 
     use super::*;
+
+    #[test]
+    fn a_notched_leaf_is_drawn_with_the_foot_that_turns() {
+        let leaf = ElementParams {
+            cordation: 0.3,
+            ..ElementParams::default()
+        };
+        let element = executor::element(leaf).expect("the core built a leaf");
+        let (coords, _) = telperion_materials::frame::template(&element);
+        assert!(coords[0] > element.coords[0]);
+        let drawn = coordinates(&element);
+        let each = drawn.chunks_exact(COORD_FLOATS).zip(coords.chunks_exact(2));
+        assert!(each.into_iter().all(|(drawn, on)| drawn[..2] == *on));
+    }
 
     #[test]
     fn a_leaf_carries_a_normal_off_its_own_face() {

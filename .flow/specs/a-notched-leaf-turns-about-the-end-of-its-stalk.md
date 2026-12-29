@@ -30,16 +30,17 @@ Who asked: the host, 29 Dec 2026, from the builder's finding on the heart-shaped
 
 - Before 1.0 (host, 29 Dec 2026): people who explore the tree space can reach 0.3.
 - **Built, 29 Dec 2026.** Every vertex of a leaf carries the place its blade turns about. That place is now the stalk's end, found by the function that ends the stalk's mesh (`stalk_end`). The studio, the forest and both shadow shaders read it, and so does Unreal's material. three.js does not turn single leaves, so there the mesh alone holds the notch.
-- **What stays.** Each leaf is also stretched and curled a little by itself, measured from the blade's lowest place. That still moves the notch. On 4,096 leaves of 12 by 11 cm, drawn by the shader that shadows use, the notch stands this far from the stalk's end, in radii of the stalk (2 mm):
+- **The foot of the blade.** The shaders leave standing what lies at nought along the leaf, as its stalk does. The blade's lowest corner lay there too, so the strip that carries the notch turned at its upper end alone. On a notched leaf that corner is now said to lie a ten-thousandth of the leaf up, in the data for the renderer and for Unreal alike (`frame::template`), and it turns with the blade. Found in review: on two sections the notch slid up to 7.5 radii of the stalk without it.
+- **What stays.** Each leaf is also stretched and curled a little by itself, measured from the blade's lowest place. That still moves the notch, more where the mesh has few sections. On 4,096 leaves of 12 by 11 cm, drawn by the shader that shadows use and read on the strip that carries the notch, it stands this far from the stalk's end, in radii of the stalk (2 mm), as median / 95 % / farthest:
 
-  | `cordation` | median | 95 % | farthest |
-  |---|---|---|---|
-  | 0.04 | 0.01 | 0.02 | 0.02 |
-  | 0.12 | 0.09 | 0.14 | 0.19 |
-  | 0.2 | 0.25 | 0.40 | 0.54 |
-  | 0.3 | 0.58 | 0.91 | 1.23 |
+  | `cordation` | 2 sections | 3 sections | 5 sections | 12 sections |
+  |---|---|---|---|---|
+  | 0.04 | 0.14 / 0.21 / 0.28 | 0.07 / 0.10 / 0.14 | 0.03 / 0.04 / 0.05 | 0.01 / 0.02 / 0.03 |
+  | 0.12 | 0.42 / 0.63 / 0.83 | 0.20 / 0.31 / 0.41 | 0.11 / 0.18 / 0.24 | 0.10 / 0.16 / 0.21 |
+  | 0.2 | 0.69 / 1.04 / 1.39 | 0.33 / 0.52 / 0.69 | 0.36 / 0.55 / 0.73 | 0.27 / 0.43 / 0.58 |
+  | 0.3 | 1.04 / 1.57 / 2.08 | 0.74 / 1.12 / 1.49 | 0.66 / 1.01 / 1.35 | 0.61 / 0.94 / 1.28 |
 
-  So at 0.3 the rarest leaves pass the stalk's radius. Before, 0.04 already gave 0.84, 1.59 and 2.41.
+  So at 0.3 the rarest leaves pass the stalk's radius on 12 sections too, and on two sections half of them do.
 - **Culling.** The room kept about a leaf for its tilt needs no change: from the stalk's end the farthest place of a notched blade is nearer (0.087 to 0.108 m) than from the bottom of its lobes (0.122 m).
 - **Unreal.** The data it receives is checked, not seen in Unreal.
 - **R2.** Without a notch the place is the blade's lowest, as before, compared exactly on beech, spruce and Japanese maple.

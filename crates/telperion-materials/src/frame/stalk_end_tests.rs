@@ -9,13 +9,20 @@ use telperion_core::{
 };
 
 fn sheets(e: &Element) -> super::Sheets {
-    super::sheets(
-        &e.positions,
-        &e.coords,
-        &e.indices,
-        &e.level_indices,
-        e.basal(),
-    )
+    super::template(e).1
+}
+
+/// The shaders leave what lies at nought standing.
+#[test]
+fn the_foot_of_a_notched_blade_turns_and_its_stalk_stands() {
+    for (cordation, foot) in [(0., 0.), (0.04, 1e-4), (0.3, 1e-4)] {
+        let e = executor::element(leaf(cordation, 0.)).unwrap();
+        let blade = e.anatomy.as_ref().unwrap().vertices.end;
+        let (coords, _) = super::template(&e);
+        assert_eq!(coords[..2], [foot, 0.]);
+        assert_eq!(coords[2..2 * blade], e.coords[2..2 * blade]);
+        assert!(coords[2 * blade..].iter().all(|c| *c == 0.), "{cordation}");
+    }
 }
 
 fn point([x, y, z, _]: [f32; 4]) -> Vec3 {
