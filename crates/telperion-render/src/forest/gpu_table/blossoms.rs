@@ -17,7 +17,8 @@ pub(crate) struct BlossomRow {
     pub overlap: f32,
     /// How many leaves or groups its page holds.
     pub resident: u32,
-    /// How ripe its fruit is, below nought if it is petals.
+    /// How ripe its fruit is, below nought if it is petals. Scales add two, and
+    /// are up to one riper still the wider they are open.
     pub ripe: f32,
     /// How many of them the wide and the near shadow map draw.
     pub casters: [f32; 2],

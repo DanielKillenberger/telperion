@@ -94,7 +94,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 19;
+const VERSION: u32 = 22;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -203,6 +203,7 @@ fn write_element(w: &mut Writer, element: &Element) -> Result<()> {
         level_indices,
         levels,
         stalk,
+        hinges,
     } = element;
     w.f64(*section_roundness);
     w.f64(*stalk);
@@ -228,6 +229,8 @@ fn write_element(w: &mut Writer, element: &Element) -> Result<()> {
         w.u32(indices.end);
         w.f64(*deviation);
     }
+    w.len(hinges.len())?;
+    w.put(bytemuck::cast_slice(hinges));
     write_anatomy(w, anatomy.as_ref())
 }
 
@@ -272,7 +275,7 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
             ))
         }
     };
-    let mut outline = [0.0; 10];
+    let mut outline = [0.0; 11];
     for value in &mut outline {
         *value = r.f32()?;
     }
@@ -424,6 +427,12 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
             deviation,
         });
     }
+    let n_hinges = r.count(24)?;
+    if n_hinges != 0 && n_hinges != n_pos {
+        return Err(RenderError::InvalidInput(
+            "element hinges out of step with its vertices".into(),
+        ));
+    }
     let mut element = Element {
         section_roundness,
         positions,
@@ -433,6 +442,7 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
         level_indices,
         levels,
         stalk,
+        hinges: r.items(n_hinges)?,
     };
     element.anatomy = read_anatomy(r, &element)?;
     Ok(element)
@@ -587,9 +597,20 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
                     "organ development length mismatch".into(),
                 ));
             }
-            w.u8(if data.is_empty() { 1 } else { 2 });
+            let scales = &organ.instances.scales;
+            if !scales.is_empty() && scales.len() != data.len() {
+                return Err(RenderError::InvalidInput(
+                    "organ scales length mismatch".into(),
+                ));
+            }
+            w.u8(match (data.is_empty(), scales.is_empty()) {
+                (true, _) => 1,
+                (_, true) => 2,
+                _ => 3,
+            });
             write_foliage(w, organ)?;
             w.put(bytemuck::cast_slice(data));
+            w.put(bytemuck::cast_slice(scales));
         }
         None => w.u8(0),
     }
@@ -620,6 +641,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     let blade = Anatomy {
         span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
         outline: [
+            r.f32()?,
             r.f32()?,
             r.f32()?,
             r.f32()?,
@@ -868,9 +890,12 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     let organ = match r.u8()? {
         0 => None,
         1 => Some(read_foliage(r)?),
-        2 => {
+        flag @ (2 | 3) => {
             let mut organ = read_foliage(r)?;
             organ.instances.development = r.items(organ.instances.len())?;
+            if flag == 3 {
+                organ.instances.scales = r.items(organ.instances.len())?;
+            }
             Some(organ)
         }
         flag => {

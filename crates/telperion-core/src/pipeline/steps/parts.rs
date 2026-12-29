@@ -6,20 +6,31 @@ use crate::{
 
 /// One level of an element with only the vertices it draws, part after part
 /// and the largest first. Parts share no vertex: a shoot's are its blades.
-/// A flower's petals come before its fruit's skin, or after it in a `ripe` one.
+/// A flower's petals come before its fruit's skin and scales, or after them in
+/// a `ripe` one.
 pub(super) struct Mesh {
     /// Which of the element's vertices each one is.
     sources: Vec<u32>,
     indices: Vec<u32>,
     /// Where each part ends in the two.
     ends: Vec<[usize; 2]>,
-    /// What the parts cover up to the end of each, face on: petals, then skin.
-    areas: Vec<[f64; 2]>,
+    /// What the parts of each tissue cover up to the end of each, face on.
+    areas: Vec<[f64; 3]>,
 }
 
-/// Whether a vertex is on a fruit's skin, which grows apart from the petals.
-pub(super) fn skin(element: &Element, vertex: u32) -> bool {
-    element.coords.get(2 * vertex as usize) == Some(&2.0)
+/// How far each of an organ's tissues has grown, its petals, its fruit's skin
+/// and the scales of its cone, and how far those stand open.
+pub(super) type Stage = [u8; 4];
+
+/// Which of a `Stage`'s tissues a vertex is of.
+pub(super) fn tissue(element: &Element, vertex: u32) -> usize {
+    let vertex = vertex as usize;
+    let hinge = element.hinges.get(vertex);
+    match element.coords.get(2 * vertex) == Some(&2.0) {
+        true => 1,
+        false if hinge.is_some_and(|h| h[1] != [0.; 3]) => 2,
+        false => 0,
+    }
 }
 
 impl Mesh {
@@ -37,16 +48,16 @@ impl Mesh {
 
     fn drawn(element: &Element, indices: &[u32], ripe: bool) -> Self {
         let mut drawn = parts(&element.positions, indices);
-        let late = |part: &[u32]| skin(element, part[0]) != ripe;
+        let late = |part: &[u32]| (tissue(element, part[0]) > 0) != ripe;
         sort_by(&mut drawn, |a, b| late(&a.1).cmp(&late(&b.1)));
         let mut own = vec![u32::MAX; element.positions.len()];
         let mut sources = Vec::new();
         let mut indices = Vec::new();
         let mut ends = Vec::with_capacity(drawn.len());
         let mut areas = Vec::with_capacity(drawn.len());
-        let mut area = [0.0; 2];
+        let mut area = [0.0; 3];
         for (own_area, part) in drawn {
-            area[usize::from(skin(element, part[0]))] += own_area;
+            area[tissue(element, part[0])] += own_area;
             areas.push(area);
             for v in part {
                 let at = &mut own[v as usize];
@@ -102,10 +113,14 @@ impl Mesh {
 
     /// The share of the whole mesh's area the first `parts` have at a stage of
     /// growth.
-    pub(super) fn share(&self, stage: [u8; 2], parts: usize) -> f64 {
-        let of = |[petals, skin]: [f64; 2]| {
-            let [p, s] = stage.map(|s| f64::from(s).powi(2));
-            petals * p + skin * s
+    pub(super) fn share(&self, stage: Stage, parts: usize) -> f64 {
+        let of = |areas: [f64; 3]| -> f64 {
+            let grown = stage.iter().map(|s| f64::from(*s).powi(2));
+            areas
+                .iter()
+                .zip(grown)
+                .map(|(area, grown)| area * grown)
+                .sum()
         };
         of(self.areas[parts - 1]) / of(self.areas[self.areas.len() - 1]).max(1e-30)
     }

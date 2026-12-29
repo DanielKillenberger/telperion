@@ -603,7 +603,14 @@ fn fruit_load_bends_a_cluster_and_its_pedicels_by_degree() {
 
 /// The size and colour of every fruit of `p` on each day of a year.
 fn year_of(p: &BloomParams) -> Vec<(f64, f64)> {
-    let day = |d: u32| fruit::develop(p, (7, unit(7, OPENING)), p.opens + f64::from(d) / 365., 1.);
+    let day = |d: u32| {
+        fruit::develop(
+            p,
+            (7, unit(7, OPENING)),
+            (p.opens + f64::from(d) / 365., None),
+            1.,
+        )
+    };
     (0..365).map(day).map(|o| (o.scale, o.ripe)).collect()
 }
 
@@ -677,6 +684,7 @@ fn sessile_fruit_meets_the_flare_chord_while_green_and_ripe() {
         radius,
         heading: Vec3::X,
         opening: None,
+        stay: None,
     });
     let mut p = BloomParams {
         fruit_set: 1.,
@@ -775,6 +783,7 @@ fn fruit_on_short_wood_stalks_hangs_clear_of_the_limb() {
         radius,
         heading: Vec3::X,
         opening: None,
+        stay: None,
     });
     let p = BloomParams {
         fruit_set: 1.,

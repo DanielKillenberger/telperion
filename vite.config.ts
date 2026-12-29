@@ -31,13 +31,13 @@ function filesBesideEntry(): Plugin {
 
 /* Vite leaves an ES library's white space in for its consumer's tools; the
  * Three.js light and bark are mostly generated shader text, so their chunks
- * ship without. */
+ * ship without; so does line of sight, which a page may load by itself. */
 function tightShaders(): Plugin {
   return {
     name: "telperion:tight-shaders",
     apply: "build",
     generateBundle: async (_, bundle) => {
-      for (const chunk of [bundle["three-light.js"], bundle["three-bark.js"], bundle["three-marks.js"], bundle["three-stalk.js"], bundle["three-cut.js"]]) {
+      for (const chunk of [bundle["three-light.js"], bundle["three-bark.js"], bundle["three-marks.js"], bundle["three-stalk.js"], bundle["three-cone.js"], bundle["three-cut.js"], bundle["sight.js"]]) {
         if (chunk?.type === "chunk") chunk.code = (await transformWithEsbuild(chunk.code, chunk.fileName, { minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: chunk === bundle["three-cut.js"], sourcemap: false })).code;
       }
     },
@@ -59,7 +59,8 @@ function tightShaders(): Plugin {
  * and reads the package's main entry by the package's own name. How it
  * lights a tree is `three-light.js` beside it, and how it draws the bark up
  * close `three-bark.js`, with `three-marks.js` for a bark that has pores or
- * peels and `three-stalk.js` for the stalks of flowers, which that entry
+ * peels and `three-stalk.js` for the stalks of flowers, and
+ * `three-cone.js` for how a flower becomes a cone, each of which that entry
  * fetches when it meets one. `bake.js` is the worker the main entry starts to
  * bake a tree's maps (src/browser/bake.ts). What cuts a tree is
  * `three-cut.js`, fetched for the first cut, with its worker `cut.js`
@@ -76,11 +77,12 @@ const LIGHT = /\/packages\/three\/(light(\.webgpu|\.generated)?|leaf)\.ts$/;
 const BARK = /\/packages\/three\/(bark(-\w+\.generated)?|surface(\.webgpu)?)\.ts$/;
 const MARKS = /\/packages\/three\/marks(-\w+\.generated)?\.ts$/;
 const STALK = /\/packages\/three\/stalk(\.generated)?\.ts$/;
+const CONE = /\/packages\/three\/cone(\.generated)?\.ts$/;
 const BEND = /\/packages\/three\/bend\.ts$/;
 const CUT = /\/packages\/three\/cut(face|mesh|piece|stems)?\.ts$/;
 const CUT_GLSL = /\/packages\/three\/cut\.generated\.ts$/;
 const CUT_WGSL = /\/packages\/three\/cut-wgsl\.generated\.ts$/;
-const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"], [MARKS, "three-marks"], [STALK, "three-stalk"], [BEND, "three-bend"], [CUT, "three-cut"], [CUT_GLSL, "three-cut-glsl"], [CUT_WGSL, "three-cut-wgsl"]];
+const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"], [MARKS, "three-marks"], [STALK, "three-stalk"], [CONE, "three-cone"], [BEND, "three-bend"], [CUT, "three-cut"], [CUT_GLSL, "three-cut-glsl"], [CUT_WGSL, "three-cut-wgsl"]];
 
 export default defineConfig({
   plugins: [filesBesideEntry(), tightShaders()],

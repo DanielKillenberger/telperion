@@ -315,8 +315,8 @@ impl ForestRenderer {
             flowers: self.foliage_arena.buckets().iter().any(|b| b.blossom),
         };
         self.batch.expect(optional);
-        for developing in self.flowers_coming() {
-            self.foliage_pipelines.expect(&self.gpu, developing);
+        for develops in self.flowers_coming() {
+            self.foliage_pipelines.expect(&self.gpu, develops);
         }
         if let Some(mirror) = &self.reflection {
             mirror.expect(optional);

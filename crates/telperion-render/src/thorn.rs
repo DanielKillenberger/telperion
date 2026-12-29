@@ -94,6 +94,10 @@ fn element(flowers: Option<&Element>, thorns: &Thorns) -> Element {
         .extend(own.positions.iter().map(|&p| p * scale));
     let up = own.coords.chunks_exact(2).map(|c| [COORD - c[0], 0.0]);
     out.coords.extend(up.flatten());
+    // None of its corners turns as a cone's scale does.
+    if !out.hinges.is_empty() {
+        out.hinges.resize(out.positions.len(), Default::default());
+    }
     out.level_indices
         .extend(own.level_indices.iter().map(|i| base + i));
     let levels = own.levels.iter().map(|level| Level {
@@ -146,6 +150,10 @@ fn instances(flowers: Option<&Instances>, thorns: &Thorns) -> Instances {
     if !flowers.development.is_empty() {
         out.development.clone_from(&flowers.development);
         out.development.resize(count, [0; 4]);
+    }
+    if !flowers.scales.is_empty() {
+        out.scales.clone_from(&flowers.scales);
+        out.scales.resize(count, [0; 2]);
     }
     out
 }

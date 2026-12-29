@@ -1450,7 +1450,7 @@ fn convert_parts(
         tree.carried = carried;
     }
     let mut lit = Vec::new();
-    if !tree.blooms.is_empty() || buds.lateral > 0. {
+    if !tree.blooms.is_empty() || buds.lateral > 0. || buds.stay > 1. {
         lit = super::bloom_light::response(&tree, arena, light, &seg_first_node, &seg_tip_node)?;
         tree.blooms.retain_mut(|b| {
             b.share *= lit[b.node as usize];
@@ -1592,6 +1592,7 @@ fn convert_parts(
         };
         super::prickles::place(&mut tree, &bark, traits)?;
     }
+    super::limb_ends::keep(&mut tree, arena, &seg_tip_node, &lit, flowering, buds.stay)?;
     tree.root_wood_radius = root_wood(&tree, collar.wood_radius);
     tree.roots = if traits.roots.adventitious_rooting > 0. && traits.coarse_root_ratio > 0. {
         use crate::pipeline::roots::aerial;

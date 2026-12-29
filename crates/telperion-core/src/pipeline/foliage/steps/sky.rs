@@ -39,6 +39,13 @@ impl Sky {
         each.iter().sum::<f64>() / each.len() as f64
     }
 
+    /// The same of the four views nearest to level: a cone hangs or stands, and
+    /// is seen from the side.
+    pub(in super::super) fn hidden_aside(&self, positions: &[Vec3], indices: &[u32]) -> f64 {
+        let each = self.hidden_from_each(positions, indices);
+        [0, 1, 4, 5].iter().map(|&view| each[view]).sum::<f64>() / 4.
+    }
+
     /// Square metres hidden from each of the six views.
     pub(super) fn hidden_from_each(&self, positions: &[Vec3], indices: &[u32]) -> [f64; 6] {
         self.hidden_inside(positions, indices, |_, _| None::<fn(_, _) -> _>)

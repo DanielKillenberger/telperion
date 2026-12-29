@@ -45,6 +45,36 @@ fn flowers_keep_their_places_and_prickles_stand_behind_them() {
     }
 }
 
+/// Among cones, whose scales turn about a hinge, no prickle has one to turn by.
+#[test]
+fn no_prickle_turns_as_the_scale_of_a_cone() {
+    let mut f = Preset::ScotsPine.parameters();
+    (f.age, f.skeleton.seed) = (12., 1);
+    f.traits.form.prickle_density = 200.;
+    let b = &mut f.bloom;
+    (b.flowering, b.florets, b.rachis, b.fruit_set) = (1., 1., 0., 1.);
+    (b.ovary_expansion, b.petals, b.stamens, b.petalody) = (1., 1., 64., 1.);
+    (b.axis_growth, b.persistence, b.lasts, b.stagger) = (1., 1., 0.05, 0.);
+    (b.stamen_length, b.stamen_width, b.open) = (0.018, 0.017, 88.);
+    (b.fruit_ripening, b.fruit_hang) = (0.6, 0.4);
+    b.display_phase = (b.opens + 0.8) % 1.;
+    let mesh = telperion_core::mesh::drawn(&f).unwrap();
+    let (cones, thorns) = (mesh.organ.as_ref().unwrap(), mesh.thorns.as_ref().unwrap());
+    assert!(!cones.instances.scales.is_empty() && !thorns.radii.is_empty());
+    let all = borne(&mesh).unwrap();
+    all.element.validate().unwrap();
+    all.instances.validate().unwrap();
+    let (scales, still) = all.instances.scales.split_at(cones.instances.len());
+    assert_eq!(scales, cones.instances.scales);
+    assert!(still.len() == thorns.radii.len() && still.iter().all(|s| *s == [0; 2]));
+    let (hinges, still) = all.element.hinges.split_at(cones.element.positions.len());
+    assert_eq!(hinges, cones.element.hinges);
+    assert!(!still.is_empty() && still.iter().all(|h| *h == [[0.; 3]; 2]));
+    let sent = crate::forest::wire::encode_tree_mesh(&mesh).unwrap();
+    let (sent, _) = crate::forest::wire::decode_tree_mesh(&sent).unwrap();
+    assert_eq!(sent.organ.unwrap().instances, all.instances);
+}
+
 /// The levels of the two stand apart, and the card still goes before the
 /// florets' own.
 #[test]

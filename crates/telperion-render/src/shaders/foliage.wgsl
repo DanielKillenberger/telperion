@@ -172,7 +172,7 @@ fn placement_tint(id: u32, words: vec3<u32>) -> f32 {
 fn placement_depth(id: u32, at: vec3f) -> f32 {
     if (u.crown_shade.w > 0.5) {
         var sky = leaf_sky_visibility(id);
-        sky = f32(sky_vis_buf[id * 2u + 1u]) / 255.0; // FRUIT
+        sky = unpack4x8unorm(sky_vis_buf[id * 2u + 1u]).x; // FRUIT
         return 1.0 - sky;
     }
     return depth_in_crown(at);
@@ -220,6 +220,9 @@ fn foliage_pose(id: u32, seat: vec3f) -> LimbTransform {
         u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
 }
 
+/// The sky a flower sees, how large its cone's scales are, how far they stand
+/// open, and one where it has any.
+fn cone_state(id: u32) -> vec4f { return unpack4x8unorm(sky_vis_buf[id * 2u + 1u]); } // CONE
 struct FruitSun { projection: mat4x4f, at_rest: f32 } // FRUIT
 @group(2) @binding(0) var<uniform> fruit_sun: FruitSun; // FRUIT
 @vertex // FRUIT
@@ -321,6 +324,15 @@ fn vertex(
     expanded.x *= chir;
     leaf_nrm.x *= chir;
     let organ_state = unpack4x8unorm(sky_vis_buf[id * 2u]); // FRUIT
+    let cone = cone_state(id); // CONE
+    let angle = select(0.0, length(face), cone.w > 0.0 && !stalk); // CONE
+    if (angle > 0.0) { // CONE
+        // A scale's hinge: `pivot` is its foot and `face` turns it shut.
+        let turn = 0.5 * angle * (1.0 - cone.z); // CONE
+        let q = vec4f(face * (sin(turn) / angle), cos(turn)); // CONE
+        leaf_pos = (pivot.xyz + qrot(q, leaf_pos - pivot.xyz)) * cone.y; // CONE
+        leaf_nrm = qrot(q, leaf_nrm); // CONE
+    } else // CONE
     if (!stalk) { // FRUIT
         leaf_pos *= select(organ_state.x,organ_state.y,skin); // FRUIT
     } // FRUIT
@@ -336,6 +348,11 @@ fn vertex(
         let s = stalk_vertex(coord, placement[3].xyz, frame, leaf_scale(words), share, fruit, u.leaf_back.w);
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
+        if (cone.w > 0.0 && kind > -1.5) { // CONE
+            let code = u32(max(coord.y, 0.0) + 0.5); // CONE
+            let woody = 1.0 - saturate(organ_state.x / max(cone.y, 1e-3)); // CONE
+            world += vec4f(cone_stalk(frame, code / STALK_SIDES, code % STALK_SIDES, share) * woody, 0.0); // CONE
+        } // CONE
     }
     if (stalk) { // FRUIT
         expanded = world.xyz - placement[3].xyz; // FRUIT
@@ -505,6 +522,19 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // from their base up the row's share of their length, and the stamens,
     // which stand at the base, take it whole. None on a leaf.
     let petal = flower && unit.stalk < 0.5 && in.coord.x > 0.0;
+    let cone = cone_state(in.unit.x); // CONE
+    // How much of a petal is a cone's scale: all of one whose petals fell.
+    var wooden = 0.0; // CONE
+    // Its corner tells, for the coordinate of a triangle smaller than a pixel
+    // runs on past either end.
+    if (flower && unit.stalk < 0.5 && cone.w > 0.0) { // CONE
+        let row = in.unit.y * 13u + 10u; // CONE
+        if (any(vec3f(sheets[row], sheets[row + 1u], sheets[row + 2u]) != vec3f(0.0))) { // CONE
+            let grown = unpack4x8unorm(sky_vis_buf[in.unit.x * 2u]); // CONE
+            wooden = 1.0 - saturate(grown.x / max(cone.y, 1e-3)); // CONE
+            face = scale_colour(face, u.leaf_dead.rgb, 1.0 - wooden, grown.z); // CONE
+        } // CONE
+    } // CONE
     if (u.bloom_eye.w > 0.0) {
         face = mix(face, u.bloom_eye.rgb, eye_share(in.coord.x, u.bloom_eye.w, select(0.0, 1.0, petal), pixel.x));
     }
@@ -715,6 +745,14 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         radiance += u.sources[0].colour.rgb * (u.sources[0].haze.y * coating * (0.25 + 0.75 * glint));
     }
     let fruit_width = max(length(dpdx_m), length(dpdy_m)); // FRUIT
+    if (wooden > 0.0) { // CONE
+        // Wood has no petal's sheen and lets no light through.
+        let tone = scale_shade(in.coord, pixel.x, cone.z, toward); // CONE
+        let grain = fruit_noise(in.mesh_pos * 900.0, fruit_width * 900.0); // CONE
+        let bounce = sky_mean * 0.56 + sun_ground * (0.055 * shade.ambient); // CONE
+        let wood = face * (1.0 + 0.5 * grain) * tone; // CONE
+        radiance = mix(radiance, wood * (max(shaded, bounce) + direct), wooden); // CONE
+    } else // CONE
     if (in.coord.x > 1.5) { // FRUIT
         let to_light = 0.65 * sun_dot + 0.35 * geometric.y; // FRUIT
         let p = normalize(in.mesh_pos); // FRUIT

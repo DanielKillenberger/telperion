@@ -34,14 +34,14 @@ function picked({ matrices, colours, others }: Rows, placements: readonly number
     return own;
   };
   const kept = ({ array, itemSize, normalized }: BufferAttribute) => new InstancedBufferAttribute(rows(array, itemSize), itemSize, normalized);
-  // A flower's stage and seat lie in one buffer (`develop`), and stay in one.
-  const shared = new Map<InterleavedBuffer, InstancedInterleavedBuffer>();
+  // A flower's stage and seat lie in one buffer (`develop`), and stay in one; a cone's columns stay the matrices'.
+  const own = kept(matrices), shared = new Map<object, InterleavedBuffer>([[matrices, own as never]]);
   const parted = ({ data, itemSize, offset, normalized }: InterleavedBufferAttribute) => {
     if (!shared.has(data)) shared.set(data, new InstancedInterleavedBuffer(rows(data.array, data.stride), data.stride));
     return new InterleavedBufferAttribute(shared.get(data)!, itemSize, offset, normalized);
   };
   return {
-    matrices: kept(matrices), colours: colours && kept(colours),
+    matrices: own, colours: colours && kept(colours),
     others: others.map(([name, a]) => [name, a instanceof InterleavedBufferAttribute ? parted(a) : kept(a)]),
   };
 }
@@ -145,8 +145,10 @@ export function cellsOf(part: InstancedMesh, { indices, levels = [{ indices, err
 }
 
 /** Whether an attribute holds a value a placement, and not a vertex. */
-const perPlacement = (a: BufferAttribute | InterleavedBufferAttribute) =>
-  a instanceof InterleavedBufferAttribute ? a.data instanceof InstancedInterleavedBuffer : a instanceof InstancedBufferAttribute;
+function perPlacement(a: BufferAttribute | InterleavedBufferAttribute): boolean {
+  const held: object = a instanceof InterleavedBufferAttribute ? a.data : a;
+  return held instanceof InstancedInterleavedBuffer || held instanceof InstancedBufferAttribute;
+}
 
 /** Takes the page's copy of what the card holds, or nobody reads again. */
 export function letGo(held: BufferAttribute | InterleavedBuffer): void {
