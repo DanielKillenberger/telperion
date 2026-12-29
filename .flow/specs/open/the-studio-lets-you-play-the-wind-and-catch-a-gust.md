@@ -24,4 +24,5 @@ In the Studio a person sets the wind by hand and lets a gust go through the tree
 
 - The Studio's look follows its present design; calm, no extra ornament.
 - Host, 29 Dec 2026. Exact repeat of the sway was dropped because nobody needs it and it costs a renderer entry. The same strength curve repeats while the crown keeps moving naturally.
-- [The existing inputs](../../evidence/the-studio-lets-you-play-the-wind-and-catch-a-gust/INPUT.md) take a changing wind strength and a gust. The renderer keeps its own clock.
+- [The existing inputs](../../evidence/the-studio-lets-you-play-the-wind-and-catch-a-gust/RESULT.md) take a changing wind strength and a gust. The renderer keeps its own clock.
+- Host, 29 Dec 2026. Give the moving tree the full space above Wind. Group the desktop controls in two rows, highlight Send gust, show a drawing hint and offer Hide controls on desktop as on phone. [Studio checks](../../evidence/the-studio-lets-you-play-the-wind-and-catch-a-gust/RESULT.md) cover both layouts.
