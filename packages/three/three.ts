@@ -319,15 +319,17 @@ export function outline({ edge, texels, uv }: LeafMask, vertices = uv.length / 2
 }
 
 /** The outline and its copies for a leaf that shows smaller, each half as wide
- * down to one texel and each texel the mean of the four it stands for. Those
- * `WebGPURenderer` makes itself lose a thin lobe on some graphics cards. */
+ * down to one texel and each texel the mean of the four it stands for. The last
+ * always shows: a leaf seen edge-on reads it alone, and would vanish where its
+ * outline fills less than half its square. `WebGPURenderer`'s own rounds a
+ * maple's just below that. */
 function smaller(edge: number, texels: Uint8Array): { data: Uint8Array; width: number; height: number }[] {
   const all = [{ data: texels, width: edge, height: edge }];
   for (let e = edge >> 1, from = texels; e; from = all.at(-1)!.data, e >>= 1) {
     const data = new Uint8Array(4 * e * e).fill(255), row = 8 * e;
     for (let y = 0; y < e; y++) for (let x = 0; x < e; x++) {
       const i = 2 * y * row + 8 * x + 3;
-      data[4 * (y * e + x) + 3] = (from[i] + from[i + 4] + from[i + row] + from[i + row + 4] + 2) >> 2;
+      data[4 * (y * e + x) + 3] = Math.max(e > 1 ? 0 : 128, (from[i] + from[i + 4] + from[i + row] + from[i + row + 4] + 2) >> 2);
     }
     all.push({ data, width: e, height: e });
   }

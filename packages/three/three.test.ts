@@ -4,7 +4,7 @@ import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds,
 import { vary, woodColours } from "./colour";
 import { bladed } from "./leaf";
 import { KIND } from "./light";
-import { buildThreeTree, TelperionThreeTree } from "./three";
+import { buildThreeTree, outline, TelperionThreeTree } from "./three";
 
 /* Every shipped preset through the public engine and the adapter: the wood,
  * the leaves and, where the tree flowers, the flowers, then their disposal. */
@@ -130,7 +130,7 @@ function checkOutline(mesh: InstancedMesh, foliage: NonNullable<TreeOutput["foli
   expect([Boolean(foliage.mask), Boolean(map), mesh.geometry.hasAttribute("uv"), alphaTest]).toEqual([cut, cut, cut, cut ? 0.5 : 0]);
   if (!cut) return;
   const { edge, texels, uv } = foliage.mask!;
-  // Its smaller copies are ours, each texel the mean of four: a graphics card's own may lose a thin lobe.
+  // Its smaller copies are ours, each texel the mean of four, or three.js' rounding decides whether a maple shows.
   const sizes = Array.from({ length: Math.log2(edge) + 1 }, (_, k) => edge >> k), held = map!.mipmaps as unknown as { data: Uint8Array; width: number }[];
   expect([map!.generateMipmaps, held.map(m => m.width)]).toEqual([false, sizes]);
   const shown = held.map(({ data, width }) => data.reduce((sum, v, i) => i % 4 === 3 ? sum + v : sum, 0) / width ** 2);
@@ -168,6 +168,14 @@ function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, s
 it("numbers the blades of a placement by the vertices they share", () => {
   const along = bladed(new Float32Array(14).fill(0.5), [0, 1, 2, 2, 1, 3, 5, 4, 6]);
   expect(Array.from({ length: 7 }, (_, v) => along[3 * v + 2])).toEqual([0, 0, 0, 0, 1, 1, 1]);
+});
+
+it("still shows a leaf that fills less than half its square where it is one texel", () => {
+  const edge = 8, texels = new Uint8Array(4 * edge * edge).fill(255);
+  for (let i = 0; i < edge * edge; i++) texels[4 * i + 3] = i % edge < 3 ? 255 : 0;
+  const alpha = (outline({ edge, texels, uv: new Float32Array(6) }).mipmaps as unknown as { data: Uint8Array }[]).map(m => [...m.data].filter((_, i) => i % 4 === 3));
+  // Three columns of eight: only the last copy, which the mean of 96 would hide, is raised to the cut.
+  expect([alpha[1].slice(0, 4), alpha[2], alpha[3]]).toEqual([[255, 128, 0, 0], [192, 0, 192, 0], [128]]);
 });
 
 it("starts each tree's bark where its seed puts it", () => {
