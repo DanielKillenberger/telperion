@@ -11,7 +11,7 @@ A spruce that loses its top gets a side branch as its new leader. In 2 of 36 spr
 ## Acceptance Criteria
 
 - **R1** Every one of the spruces of seeds 1 to 36, cut at 25 years at 0.6 of its height, is led by a side branch, and the count of headless trees leaves `a_topped_spruce_is_led_by_a_side_branch`.
-- **R2** A cut that meets no new leader's wood in a later pass gives the same tree as before, bit for bit.
+- **R2** A cut that takes no leader hands the lead on as before. What is drawn differs only in the twigs of a branch given the lead, which keep their places for that year (R3).
 - **R3** A branch that is given the lead keeps its needles where they were for the year of the cut (added 29 Dec 2026, from review round 6, S9).
 
 ## Boundaries
@@ -37,12 +37,13 @@ Built on 28 Dec 2026, after "A cut limb keeps its width". With that change the w
 - An heir taken off at its own foot leaves the branch an open end. It gets a cut face now; before it had none. The end is marked as open too, so the face is drawn (review, S3).
 - The same holds for a leader that is cut years after it took over.
 - An axis with a living tip keeps its lead: a shoot cut beside it ends nothing below its foot (review, S5). Any tip of the same or a lower order counts, a woken shoot too, so a side twig that lost a branch's lead may keep it by such a shoot. A woken shoot has order one, but on wood within a metre below the end of a cut axis, where it takes the order of the wood it stands on: there, on the trunk, it leads the tree.
+- **R2 narrowed (host, 29 Dec 2026).** It asked for the same tree bit for bit wherever no new leader is cut. R3 moves needles of a new leader after any topping, back to where they were shown, and what was shown must stay where it was shown: that outranks the bits. A second cut in the same year decides by these twigs too, so it may take slightly different leaves than it did with #510 alone.
 - Under kept needles a side branch bears more twigs than a leader. A branch given the lead was told as a leader at once, so a spruce opened again had 15 to 30 needles in other places than the one shown. A limb's order before the year's first cut is remembered with the rest (`Hung`), 32 bytes a limb where it was 24, and its twigs follow the new order from the next year on.
 
 ## Result
 
 - **R1:** all 36 are led, as are seeds 42, 123 and 1001. On top of #510, seed 13's leader stands at 8.11 m at 40 years and seed 30's at 9.77 m, and the woken shoots bear 5.7 and 6.0 % of the leafy shoots. The most on any of the 39 is 6.3 %, seed 15.
-- **R2:** measured again on top of #510. 192 trees (spruce, oak, maple and the plain tree, 16 seeds, cut at 0.4, 0.6 and 0.8 of their height) were cut, grown five years and cut again at 0.8. None differs after the first cut. 6 differ after the second, 4 maples and 2 oaks, and two of those maples (seeds 1 and 14, cut at 0.8) have a leader where they had none; all others are the same to the bit. Before #510 it was 5 and 8.
+- **R2:** measured on top of #510 before R3 was built, on the grown trees. 192 trees (spruce, oak, maple and the plain tree, 16 seeds, cut at 0.4, 0.6 and 0.8 of their height) were cut, grown five years and cut again at 0.8. None differs after the first cut. 6 differ after the second, 4 maples and 2 oaks, and two of those maples (seeds 1 and 14, cut at 0.8) have a leader where they had none; all others are the same to the bit. Before #510 it was 5 and 8.
 - The number of cut faces is the same in all of these cuts. Whether each face looks the same was not compared.
 - **R3:** a spruce of 25 years, seed 3, cut at three heights, opens with every needle in its place (`a_new_leader_keeps_its_needles_for_the_year`). Over 56 cuts in seven species 47 now have the same leaves to a millimetre, 40 before. A drooping limb the saw grazes is still the largest difference: 854 needles of 14,355 on the spruce of seed 11 cut at 2.68 m.
 - A tree may still have no leader. The plain tree of seed 11, cut at 0.4, keeps no living tip at all, and some maples had none before the cut.
