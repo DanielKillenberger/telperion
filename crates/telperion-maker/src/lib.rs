@@ -55,6 +55,9 @@ pub const LATE: f64 = 190.0;
 /// The seeds a tree is judged at: the first two are looked at and solved, the
 /// others are only checked at the end.
 pub const SEEDS: [u32; 4] = [1, 2, 3, 4];
+/// The seeds the solver proves its best tries at. The record's check stays with
+/// seeds nothing was chosen by.
+const PROOF: [u32; 4] = [5, 6, 7, 8];
 /// The seconds the solver may take at first and after a move.
 const FIRST: f64 = 16.0;
 const AGAIN: f64 = 8.0;
