@@ -25,6 +25,16 @@ You change no code, and no shipped tree changes.
 - **A saw takes dead limbs too**, and a tree that is saved or handed to another worker keeps them.
 - Still missing: dead limbs have the bark colour of living ones and sway like them. The top of a tree never dies.
 
+### Fruit grows wings and long pods, and flowers can be double
+
+You change no code, and every tree you have looks as before. Nine new rows under `/bloom` do nothing until you set them.
+
+- **A fruit can grow a wing**, at its tip as an ash's, on one side, on two or all round as an elm's (`wing`, `wingAt`, `wingSpread`, `wingAsymmetry`), and be flat (`ovaryFlattening`).
+- **An ovary can grow in two parts** that lean apart (`carpels`, `carpelSpread`): with a wing each, a maple's keys.
+- **A fruit can grow long** into a pod (`ovaryElongation`).
+- **A flower can be double**: `petalody` is the share of its stamens that have grown into petals.
+- **A wing lets no light through yet**, so it looks dark against the sun.
+
 ### A limb the saw only grazes falls when a cut tree is opened again
 
 This is for a tree that is cut and saved: in C, Unreal and Rust. You change no code, and the cuts you stored stay as they are.

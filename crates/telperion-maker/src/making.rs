@@ -24,6 +24,7 @@ impl Making {
                 flowers: None,
                 fruit: None,
                 wanted: Wanted::default(),
+                bark_kept: false,
                 age: 0.0,
                 heavy: false,
                 barren: false,

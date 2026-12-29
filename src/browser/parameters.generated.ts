@@ -571,6 +571,22 @@ export interface Family {
     ovaryExpansion: number;
     /** Axial growth relative to radial ovary expansion. */
     axialExpansion: number;
+    /** How much longer a fruit grows between its two ends once it is as wide as it gets, in its own half widths: a pod's length. The ends keep their shape and the sides between them run on. */
+    ovaryElongation: number;
+    /** How much less a fruit grows through its thickness than across, as a share: at zero it is round, at 0.9 a flat pod or an elm's seed. */
+    ovaryFlattening: number;
+    /** How far the margin of a fruit's wall grows out into a thin wing, in the fruit's own half widths. Zero grows none. */
+    wing: number;
+    /** Where round the fruit its wing grows most: 0 at the tip as an ash's, 90 at both sides, 180 at the stalk. */
+    wingAt: number;
+    /** How far round the fruit its wing reaches from there: a small share is a blade, one goes all the way round as an elm's. */
+    wingSpread: number;
+    /** How much less the wing grows on one side of the fruit than on the other: at one, on one side alone. */
+    wingAsymmetry: number;
+    /** Parts an ovary grows in: at two each makes a fruit of its own, joined at the stalk as a maple's keys. The fraction is the second one's size. */
+    carpels: number;
+    /** The degrees between an ovary's two parts: at zero they stand side by side, at 180 they point away from each other. */
+    carpelSpread: number;
     /** How long a fruit takes to ripen once its flower fades, as a share of the time to the next year's flower: a cherry's 0.15, an apple's 0.4. */
     fruitRipening: number;
     /** How long a ripe fruit hangs, as a share of the same time. It begins to go halfway, and is gone when the next year's flower opens. */
@@ -639,6 +655,8 @@ export interface Family {
     stamenLength: number;
     /** A stamen's width in metres. */
     stamenWidth: number;
+    /** The share of a flower's stamens that have grown into petals, as in the double flowers of gardens. They leave the stamens' ring and stand in rings of their own inside the first petals, each smaller and more upright than the one round it. */
+    petalody: number;
     /** How far a floret's size varies from one to the next, as a share. */
     scatter: number;
     /** Where in the year the flowering window opens, as a share of the year from its start. */
@@ -1367,6 +1385,14 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/fruitSet", label: "fruit set", kind: "real", optional: false, meaning: "Propensity for a floret to retain its ovary after flowering.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/ovaryExpansion", label: "ovary expansion", kind: "real", optional: false, meaning: "Radial ovary expansion in petal lengths.", unit: "petal lengths", low: 0, high: 12, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/axialExpansion", label: "axial expansion", kind: "real", optional: false, meaning: "Axial growth relative to radial ovary expansion.", unit: "ratio", low: 0.25, high: 4, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/ovaryElongation", label: "ovary elongation", kind: "real", optional: false, meaning: "How much longer a fruit grows between its two ends once it is as wide as it gets, in its own half widths: a pod's length. The ends keep their shape and the sides between them run on.", unit: "half widths", low: 0, high: 80, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/ovaryFlattening", label: "ovary flattening", kind: "real", optional: false, meaning: "How much less a fruit grows through its thickness than across, as a share: at zero it is round, at 0.9 a flat pod or an elm's seed.", unit: "share", low: 0, high: 0.98, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/wing", label: "wing", kind: "real", optional: false, meaning: "How far the margin of a fruit's wall grows out into a thin wing, in the fruit's own half widths. Zero grows none.", unit: "half widths", low: 0, high: 20, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/wingAt", label: "wing at", kind: "real", optional: false, meaning: "Where round the fruit its wing grows most: 0 at the tip as an ash's, 90 at both sides, 180 at the stalk.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "no fruit set, or `wing` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/wingSpread", label: "wing spread", kind: "real", optional: false, meaning: "How far round the fruit its wing reaches from there: a small share is a blade, one goes all the way round as an elm's.", unit: "share", low: 0.1, high: 1, lowOpen: false, zero: false, applies: "no fruit set, or `wing` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/wingAsymmetry", label: "wing asymmetry", kind: "real", optional: false, meaning: "How much less the wing grows on one side of the fruit than on the other: at one, on one side alone.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set, or `wing` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/carpels", label: "carpels", kind: "real", optional: false, meaning: "Parts an ovary grows in: at two each makes a fruit of its own, joined at the stalk as a maple's keys. The fraction is the second one's size.", unit: "parts", low: 1, high: 2, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/carpelSpread", label: "carpel spread", kind: "real", optional: false, meaning: "The degrees between an ovary's two parts: at zero they stand side by side, at 180 they point away from each other.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "no fruit set, or `carpels` one", reach: "mature", group: "flowers" },
   { path: "/bloom/fruitRipening", label: "fruit ripening", kind: "real", optional: false, meaning: "How long a fruit takes to ripen once its flower fades, as a share of the time to the next year's flower: a cherry's 0.15, an apple's 0.4.", unit: "share of the year", low: 0.05, high: 0.95, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/fruitHang", label: "fruit hang", kind: "real", optional: false, meaning: "How long a ripe fruit hangs, as a share of the same time. It begins to go halfway, and is gone when the next year's flower opens.", unit: "share of the year", low: 0.04, high: 0.95, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/displayPhase", label: "display phase", kind: "real", optional: false, meaning: "Annual phase at whole ages, from midwinter through summer at 0.5.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
@@ -1401,6 +1427,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/stamens", label: "stamens", kind: "real", optional: false, meaning: "Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none.", unit: "stamens", low: 0, high: 64, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenLength", label: "stamen length", kind: "real", optional: false, meaning: "A stamen's length in metres, from the floret's centre.", unit: "m", low: 0.0001, high: 0.1, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenWidth", label: "stamen width", kind: "real", optional: false, meaning: "A stamen's width in metres.", unit: "m", low: 0.00001, high: 0.01, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/petalody", label: "petalody", kind: "real", optional: false, meaning: "The share of a flower's stamens that have grown into petals, as in the double flowers of gardens. They leave the stamens' ring and stand in rings of their own inside the first petals, each smaller and more upright than the one round it.", unit: "share of the stamens", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/scatter", label: "scatter", kind: "real", optional: false, meaning: "How far a floret's size varies from one to the next, as a share.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/opens", label: "opens", kind: "real", optional: false, meaning: "Where in the year the flowering window opens, as a share of the year from its start.", unit: "share of the year", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/lasts", label: "lasts", kind: "real", optional: false, meaning: "How long the window lasts, as a share of the year. A floret grows in and shrinks out inside it; zero flowers never.", unit: "share of the year", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
@@ -1595,5 +1622,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "0ad81e5d35cc0f5e";
+export const PARAMETERS_REVISION = "70f33b5244796a27";
 export const CORE_VERSION = "0.1.0";

@@ -28,6 +28,14 @@ Of 30 trees made so far 16 lacked fruit or cones their sheet names, and mostly t
 ## Decision Context
 
 - **No test by species or by build for R2.** All 19 starts were asked for fruit: the 17 with branches bore 70 organs and more, the two palms none. The drawn tree is asked, so a palm that one day flowers is met without a change. A tree that bore at one look and not at the next has lost it to a move, which is said, and is no gap.
+- **A flat spray is marked as needles (host, 29 Dec 2026, #531), an exception to "no engine change".** `build_conifer_frond` sets `FoliageUnit::Needle` whatever the roundness of its needles, since a spray is needles. For a flat spray (hinoki or cedar kind) each reader changes so:
+  - Measures (`species_metrics/leaves.rs`): `leaf_hang_deg` takes each needle's own direction instead of the spray's as one leaf. This was the purpose. The maker reads that number and nothing else here.
+  - Measures (`species_metrics/mod.rs`): `foliage_unit` says needle, `needle_surface_area_m2` and `projected_area_m2` are added and `foliage_geometry_note` is the needles' one, as for a spruce. No code outside the tests reads them.
+  - `geometry_benchmark/metrics.rs`: the report's `unit` says needle. Nothing decides by it.
+  - Wasm (`generate.rs`): `anatomy.unit` says "needle" to a user of the package. No code in the web, `telperion/three`, the Studio or the maker reads it.
+  - Tree wire (`forest/wire.rs`): the tag is 2 instead of 1, written and read back into the element. The renderer, forest and exports never ask for it.
+  - Bake key (`telperion-materials/src/inputs.rs`): the key differs, so the leaf's picture is baked again once. The numbers it is baked from do not hold the unit, so the picture is the same.
+  - No reader changes the picture or the light.
 - **A bunch is told by how many hang together** (`together`). A start of 30 florets would else hang 30 apples on one stalk. A large cluster keeps few of its flowers, a small one gets more.
 - **R5.** On 28 Dec 2026 `--learn` read all 19 starts in 9 minutes and then took 48 more for their one picture, because it queued for the card before every tree. It runs again before the series.
 - **R6.** `begin` hands the newest unfinished tree on by itself, with every look, so the next agent needs to know nothing; its looks and seconds stay counted. Two agents never write one tree, in one process or two, since each holds a lock on its folder: the second waits up to 30 s for a look half done, then begins its own. A tree left by another build of the engine is not taken up, since its measures would not repeat.
