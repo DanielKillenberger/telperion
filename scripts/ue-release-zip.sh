@@ -62,9 +62,9 @@ cp "$WORK/target/$TRIPLE/release/libtelperion_ffi.so" "$STAGE/Binaries/Linux/"
 # UBT_EXTRA_ARGS: wait for another Unreal build on this machine, don't fail.
 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH UBT_EXTRA_ARGS=-WaitMutex \
   bwrap --die-with-parent --dev-bind / / --tmpfs /mnt \
-  --ro-bind "$UE_ROOT" /mnt/UnrealEngine --bind "$WORK" /mnt/build --chdir /mnt/build \
-  /mnt/UnrealEngine/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
-  -Plugin=/mnt/build/stage/Telperion/Telperion.uplugin -Package=/mnt/build/package/Telperion \
+  --ro-bind "$UE_ROOT" /mnt/engine-of-the-zip --bind "$WORK" /mnt/build-of-the-zip --chdir /mnt/build-of-the-zip \
+  /mnt/engine-of-the-zip/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
+  -Plugin=/mnt/build-of-the-zip/stage/Telperion/Telperion.uplugin -Package=/mnt/build-of-the-zip/package/Telperion \
   -TargetPlatforms=Linux -Rocket
 cp "$SRC/LICENSE" "$PACKAGE/LICENSE"
 # BuildPlugin drops EnabledByDefault. A Blueprint project can only be packaged
