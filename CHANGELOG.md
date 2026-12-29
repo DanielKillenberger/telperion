@@ -30,10 +30,10 @@ You change no code, unless yours reads `aAlong` in the steps: [its layout change
 
 ### A cherry in flower keeps its colour as you step back
 
-You change no code. This is for a single tree in Studio.
+You change no code. This is for a single tree in Studio, and for the trees near you in a forest there, which draw the full flower.
 
-- **Far flowers keep the dark red cup under their petals.** It was left out from about 5 m on, so against a low sun a cherry was up to 8.5 % brighter from afar than up close. It is now at most 6.3 % brighter.
-- **Drawing it takes up to 3 ms longer** where a whole tree of 40 years with 135,000 flowers fills the view, 24 ms for 21 at 1080p on an M3 Max, and about 1 ms from nearer.
+- **Far flowers keep the dark red cup under their petals.** It was left out from about 5 m on, so against a low sun a cherry's flowers were up to 8.5 % brighter from afar than up close. They are now at most 6.3 % brighter in the steps between; a flower under four pixels across, from about 13 m on, is still a flat patch of petal colour without a cup.
+- **Close by, drawing it takes longer**: 18.4 ms where it took 14.0 at 6 m from a tree with 135,000 flowers, 9.9 for 8.9 at 10 m, and the same from 12 m on (1080p, M3 Max).
 
 ### Bark breaks into plates and flakes, never into level bands
 

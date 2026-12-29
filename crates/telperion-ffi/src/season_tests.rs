@@ -207,15 +207,19 @@ fn leaves_fall_when_the_core_drops_them() {
             "{species}: {} leaves, {falling} phases while they fall, {last} left",
             clocks.len()
         );
-        // One young tree keeps a third to three fifths by chance: ask sixteen.
-        let trees = (1..=16).map(|seed| Grown::seeded(species, changes, 8, seed));
-        let mean = trees
-            .map(|t| left(falls(&t.seasonal()), winter))
-            .sum::<f32>()
-            / 16.;
+        // A half-evergreen tree this young keeps a third to three fifths by
+        // chance, so sixteen are asked. All or none is every tree's own.
+        let borne = match kept {
+            0. | 1. => last,
+            _ => {
+                let trees = (1..=16).map(|seed| Grown::seeded(species, changes, 8, seed));
+                let shares = trees.map(|t| left(falls(&t.seasonal()), winter));
+                shares.sum::<f32>() / 16.
+            }
+        };
         assert!(
-            (mean - kept).abs() < 0.1,
-            "{species} keeps {mean}, not {kept}"
+            (borne - kept).abs() < 0.1,
+            "{species} keeps {borne}, not {kept}"
         );
         assert!(kept == 1. || falling >= 5, "{species}: {falling} phases");
     }

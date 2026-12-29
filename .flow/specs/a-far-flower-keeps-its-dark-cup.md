@@ -34,6 +34,8 @@ Every step's stalk ends in a three-sided cup, closed under the petals. The three
 | third | +5.5 % | +4.3 % |
 | fourth | +3.2 % | +3.0 % |
 
+The 6.3 % is that of the flower's own coarsest step, which `every_step_keeps_the_cover_and_colour_of_the_finest` draws. A flower under four pixels across, from about 13 m on, is a flat card in the petals' colour alone (`card.rs`), without a cup; no figure here covers it.
+
 ## Acceptance Criteria
 
 - **R1:** A run names the cause before anything is changed.
@@ -45,18 +47,27 @@ Every step's stalk ends in a three-sided cup, closed under the petals. The three
 ## Boundaries
 
 - No parameter, no species branch, no change to a shader or to a bar.
-- The steps of `packages/three` are other meshes and are not touched. A forest in Studio draws petals and fruit alone and no stalks (`forest/tree/blossom.rs`), so it does not change either.
+- The steps of `packages/three` are other meshes and are not touched. In a forest, far trees draw petals and fruit alone (`forest/tree/blossom.rs`) and do not change; trees near you draw the full flower, stalk and cup with it, and do.
 
 ## Decision Context
 
-- **Cost (R4).** A cherry of 40 years with 134,760 flowers at 1920 x 1080, median of 40 pictures, read back included, three runs: 20.6 to 23.8 ms where a metre is 100 pixels, 30.2 to 31.4 at 170, 30.5 to 31.0 at 300, 6.7 to 6.8 at 40. The first is the distance at which nearly every flower is drawn in its coarsest step.
+- **Cost (R4).** A cherry of 40 years, 6.7 m tall with 134,760 flowers, at 1920 x 1080 with a view 38 degrees high on an M3 Max; median of 30 pictures, read back included, two runs that agree to 0.4 ms. Metres are from the crown's near side:
+
+  | from | 4 m | 6 m | 8 m | 10 m | 12 m and more |
+  |---|---|---|---|---|---|
+  | before | 20.5 ms | 14.0 | 11.0 | 8.9 | 7.1 to 5.4 |
+  | after | 23.2 ms | 18.4 | 14.6 | 9.9 | the same |
+
+  A first reading, 20.6 to 23.8 ms for a whole tree in view, was wrong in its distance: it showed a part of the crown.
 - **Cheaper cups were tried.** One triangle for a lid costs 0.7 ms less and leaves +7.5 %; a cup that starts in a point costs 0.7 ms less and leaves +8.7 %. Neither has room under the bar.
 - What is left, 6 %, is a three-sided cup being slimmer than a round one. Widening it by the share it lacks was tried and won 0.4 %; it needs a change to the shader and was left.
 - **From above, `packages/three`** (R5): its groups of 1.6 m and wider are still 16 to 19 % brighter than the tree, mean of ten trees. That is another fault: the groups of 0.8 m and less are within 4 %, so it grows with the width of the groups and is not the cup.
 
+- **A stalk that is all cup, declined (review, 29 Dec 2026).** Where a stalk is shorter than 7.5 times its width, or bends under a fruit and is shorter than 30 times, a ring of the stem falls on the calyx's foot and six triangles have no area. They draw nothing, so the picture is right, and the finest levels always did this. Run on the card through `stalk_vertex`, over 512 stalks of 0 to 12 cm, 0.01 to 20 mm wide, at every stage of growth, bare and loaded: no position or normal is NaN and every normal has length one. Shipped flowers do meet it: the maker's witch hazel (2.5 mm long, 0.4 mm wide), and a cherry's flowers while under three tenths of their stalk is out. They pay for six empty triangles; a mesh of their own to save them is not worth its code.
+
 ## Open Questions
 
-- **A cheaper far flower.** The cost of a cherry in full view is its flowers' far steps, not the cup alone: about 24 ms at 1080p on an M3 Max with 135,000 flowers, each 27 triangles in the coarsest step (petals 10, stamens 2, stalk and cup 15). Nine triangles more cost 3.3 ms, six 2.6 ms, and three vertices fewer nothing, so the count of triangles is what to cut. None of these is tried:
+- **A cheaper far flower.** From 4 to 10 m the flowers' far steps are what a cherry costs, not the cup alone: 18 ms at 6 m, each flower 27 triangles in the coarsest step (petals 10, stamens 2, stalk and cup 15). In one and the same view nine triangles more cost 3.3 ms, six 2.6 ms, and three vertices fewer nothing, so the count of triangles is what to cut. None of these is tried:
   - The flat card that already stands for a flower under 4 pixels, taken from nearer, with the cup's share of dark red in its colour. It would replace all 27.
   - A step for a whole cluster of flowers, between the single flower and the card.
   - A bare stalk of fewer than six triangles where it is thinner than a pixel.
