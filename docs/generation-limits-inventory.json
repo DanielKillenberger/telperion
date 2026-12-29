@@ -9390,6 +9390,24 @@
     "reason": "A scale near the cone's foot rises less, so its own foot stays on the axis; it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A scale's face swells between its sides and not past them; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A scale's end turns in from its thickest place on, not before it; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A scale's face swells up to its thickest place, not past it; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/years.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",

@@ -58,7 +58,7 @@ const LEVELS: [(Rows, Round, usize); 6] = [
 
 /// What a cone's scale keeps near by: it bends across its middle and lies
 /// round the cone from there on, and its end is round.
-pub(super) const SCALE: Rows = &[(4, &[0, 2, 6, 8]), (6, HALF), (ALONG, EVERY)];
+pub(super) const SCALE: Rows = &[(4, &[0, 2, 6, 8]), (7, HALF), (ALONG, EVERY)];
 const HALF: &[usize] = &[0, 2, 4, 6, 8];
 
 pub(super) struct Petal {

@@ -20,6 +20,11 @@ const WIDEST: f64 = 2.2;
 /// How far under the cone's outline a closed scale bends, for its length: its
 /// end lies on the feet of the scales above.
 const UNDER: f64 = 0.12;
+/// The face a closed scale shows swells with its cup: how far its middle
+/// stands out and its end falls in, for half its width, and how far along the
+/// face it is thickest.
+const SWELL: (f64, f64) = (0.6, 0.5);
+const THICKEST: f64 = 0.75;
 /// How much less than the others a cone's last scales open, and from how far
 /// up: they are small and hold each other.
 const TIED: (f64, f64) = (0.75, 0.6);
@@ -43,6 +48,9 @@ pub(super) struct Stand {
     end: [f64; 2],
     /// How far out of the straight between those the cone's outline stands.
     bulge: f64,
+    /// How far its face swells, and half its width.
+    swell: f64,
+    half: f64,
     /// The share of the way open it goes.
     tied: f64,
 }
@@ -74,6 +82,8 @@ pub(super) fn stand(p: &BloomParams, (at, count): (f64, f64), petal: [f64; 3]) -
             bent: 0.,
             bend: [0.; 2],
             bulge: 0.,
+            swell: 0.,
+            half: 1.,
             end: [0.; 2],
             tied: 1.,
         };
@@ -118,12 +128,23 @@ pub(super) fn stand(p: &BloomParams, (at, count): (f64, f64), petal: [f64; 3]) -
         bent: kept * p.axis_growth,
         bend,
         bulge,
+        swell: p.petal_cup * 0.5 * p.stamen_width * size,
+        half: 0.5 * p.stamen_width * size,
         end: [out, rise],
         tied,
     }
 }
 
 impl Stand {
+    /// How far out the face of a closed scale swells `along` it and `side` off
+    /// its middle: to a blunt point near its end, which turns in as thick.
+    fn swollen(&self, along: f64, side: f64) -> f64 {
+        let middle = SWELL.0 * (1. - side.abs() / self.half).max(0.);
+        let out = middle * (along / THICKEST).min(1.);
+        let end = ((along - THICKEST) / (1. - THICKEST)).max(0.);
+        self.swell * (out + (-SWELL.1 - middle) * end)
+    }
+
     /// Where the point `long` up a closed scale and `side` off its middle
     /// lies, `in_by` in from its back: out from the axis, up from its foot and
     /// to the side.
@@ -135,7 +156,7 @@ impl Stand {
         };
         let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
         let bulge = match past > 0. {
-            true => self.bulge * 4. * share * (1. - share),
+            true => self.bulge * 4. * share * (1. - share) + self.swollen(share, side),
             false => 0.,
         };
         let [x, y] = [from[0] + dx * share + bulge, from[1] + dy * share];

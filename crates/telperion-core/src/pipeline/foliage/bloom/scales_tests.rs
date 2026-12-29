@@ -154,3 +154,38 @@ fn a_cone_near_by_and_far_off_keeps_the_budget() {
     });
     assert!(far(&element(&cone()).unwrap()) <= far(&berry.unwrap()) + 22);
 }
+
+/// The face a closed scale shows swells with its cup, from a thin scale to a
+/// pine's thick one, and costs no triangle more.
+#[test]
+fn a_cupped_scale_is_thick_by_degree() {
+    // How far the middle of a scale's face stands out over its end.
+    let at = |petal_cup: f64| {
+        let p = BloomParams {
+            petal_cup,
+            ..cone()
+        };
+        let e = element(&p).unwrap();
+        let mut middles = std::collections::BTreeMap::<_, Vec<_>>::new();
+        for i in e.indices.iter().map(|&i| i as usize) {
+            let [foot, turn] = e.hinges[i];
+            if turn != [0.; 3] && e.coords[2 * i + 1] == 0. {
+                let v = e.posed(i, 0.);
+                let row = (e.coords[2 * i], v.x.hypot(v.z));
+                middles.entry(foot.map(f32::to_bits)).or_default().push(row);
+            }
+        }
+        let relief = |rows: &Vec<(f32, f64)>| {
+            let end = rows.iter().max_by(|a, b| a.0.total_cmp(&b.0)).unwrap().1;
+            rows.iter().map(|r| r.1).fold(0., f64::max) - end
+        };
+        let all: f64 = middles.values().map(relief).sum();
+        (all / middles.len() as f64, e.indices.len())
+    };
+    let cups: Vec<_> = (0..=10).map(|k| at(k as f64 * 0.05)).collect();
+    for w in cups.windows(2) {
+        assert!((0.0..0.0006).contains(&(w[1].0 - w[0].0)), "{cups:?}");
+        assert_eq!(w[0].1, w[1].1);
+    }
+    assert!(cups[10].0 - cups[0].0 > 0.0015, "{cups:?}");
+}
