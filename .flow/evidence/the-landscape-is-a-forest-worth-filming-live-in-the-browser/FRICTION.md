@@ -117,3 +117,13 @@
 29 Dec 2026. The fog and reflection probes waited just over two minutes for the card. Combine the two poses, moving water and drawing checks in the next turn. The scratch log guard also blocked a dynamic truncating redirect, costing a few seconds. Use append for new logs.
 
 29 Dec 2026. The combined drawing turn reached 69 seconds, so the timed confirmation waited for its own lock. This cost about 80 seconds behind other work. Splitting kept the two-minute limit and avoided cutting a measurement short.
+
+29 Dec 2026. A temporary half-step fog timing substitution stopped on invalid timestamps after 23 seconds on the card. Isolate that substitution. The measured full pass puts a 0.20 ms ceiling on its saving.
+
+29 Dec 2026. A single changed pixel after sorting three plant layers needed a separate isolation draw. About a minute including the card wait. Have each isolation image return the layer at the differing point when comparing ordering changes.
+
+29 Dec 2026. The browser refused to send an image from a route fulfilled by a script to the local capture server, after 18 seconds of setup. Serve the old page alongside the new one on the same local server to keep its origin.
+
+29 Dec 2026. The corrected three-view check queued behind three holders or waiters on the shared card. The first minute passed before any of them finished. Reserve a short turn for the final timing and keep the untimed comparisons together.
+
+29 Dec 2026. The comparison queued for about nine minutes in total. One advancing page tick between paired captures then moved fine foliage, costing another minute of diagnosis. Compare the two plant buffers on repeat draws of a single stopped page tick.

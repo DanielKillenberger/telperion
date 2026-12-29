@@ -3,7 +3,7 @@
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
-use super::{mesh, UndergrowthData, UndergrowthInstance};
+use super::{mesh, patches, UndergrowthData, UndergrowthInstance};
 use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
@@ -297,6 +297,7 @@ struct Layer {
     kind: Owned,
     group: wgpu::BindGroup,
     instances: Option<(Owned, u32)>,
+    patches: Vec<patches::Patch>,
 }
 
 /// Every layer uploaded, ready to draw.
@@ -356,6 +357,18 @@ impl UndergrowthGpu {
                        placed: &[UndergrowthInstance],
                        name: &str,
                        count| {
+            // Only the woodland grasses. Overlapping herb leaflets
+            // can tie at equal depth, so retain their planting order.
+            let mut grouped;
+            let mut patches = Vec::new();
+            let placed = if litter.is_some() && matches!(layers.len(), 0 | REEDS) {
+                grouped = placed.to_vec();
+                let radius = if layers.len() == REEDS { 2. } else { 1. };
+                patches = patches::group(&mut grouped, kind.fade[1], radius);
+                &grouped[..]
+            } else {
+                placed
+            };
             let instances = (count > 0).then(|| {
                 let bytes = bytemuck::cast_slice(placed);
                 (init(name, bytes, wgpu::BufferUsages::VERTEX), count)
@@ -402,6 +415,7 @@ impl UndergrowthGpu {
                 kind: uniform,
                 group,
                 instances,
+                patches,
             });
         };
         for (i, (shape, mut kind)) in meshes.iter().zip(kinds()).enumerate() {
@@ -448,7 +462,12 @@ impl UndergrowthGpu {
             .sum()
     }
 
-    fn draw_layer(layer: &Layer, pass: &mut wgpu::RenderPass<'_>, stats: &mut ForestStats) {
+    fn draw_layer(
+        layer: &Layer,
+        pass: &mut wgpu::RenderPass<'_>,
+        stats: &mut ForestStats,
+        view: Option<&patches::PatchView>,
+    ) {
         let Some((instances, count)) = layer.instances.as_ref() else {
             return;
         };
@@ -456,16 +475,24 @@ impl UndergrowthGpu {
         pass.set_vertex_buffer(0, layer.vertices.slice(..));
         pass.set_vertex_buffer(1, instances.slice(..));
         pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..layer.index_count, 0, 0..*count);
-        stats.draw_calls += 1;
-        let triangles = (layer.index_count / 3).saturating_mul(*count);
-        stats.triangles = stats.triangles.saturating_add(triangles);
+        let mut send = |range: std::ops::Range<u32>| {
+            let triangles = (layer.index_count / 3).saturating_mul(range.end - range.start);
+            pass.draw_indexed(0..layer.index_count, 0, range);
+            stats.draw_calls += 1;
+            stats.triangles = stats.triangles.saturating_add(triangles);
+        };
+        if let Some(view) = view.filter(|_| !layer.patches.is_empty()) {
+            patches::draw(&layer.patches, view, send);
+        } else {
+            send(0..*count);
+        }
     }
 
     /// Draws every layer lit into the frame, plants then stones, under the
     /// scene's group and the forest's two shadow cascades.
-    pub(crate) fn draw(
+    pub(in crate::forest) fn draw(
         &self,
+        view: &patches::PatchView,
         pipelines: &UndergrowthPipelines,
         pass: &mut wgpu::RenderPass<'_>,
         scene: &wgpu::BindGroup,
@@ -481,7 +508,7 @@ impl UndergrowthGpu {
                 &pipelines.plant
             };
             pass.set_pipeline(pipeline);
-            Self::draw_layer(layer, pass, stats);
+            Self::draw_layer(layer, pass, stats, Some(view));
         }
     }
 
@@ -494,7 +521,7 @@ impl UndergrowthGpu {
     ) {
         pass.set_pipeline(&pipelines.stone_depth);
         for layer in &self.layers[STONES..] {
-            Self::draw_layer(layer, pass, stats);
+            Self::draw_layer(layer, pass, stats, None);
         }
     }
 
@@ -510,9 +537,9 @@ impl UndergrowthGpu {
         pass.set_bind_group(0, scene, &[]);
         pass.set_bind_group(2, shadow, &[]);
         pass.set_pipeline(&pipelines.plant_mirror);
-        Self::draw_layer(&self.layers[REEDS], pass, stats);
+        Self::draw_layer(&self.layers[REEDS], pass, stats, None);
         pass.set_pipeline(&pipelines.stone_mirror);
-        Self::draw_layer(&self.layers[STONES], pass, stats);
+        Self::draw_layer(&self.layers[STONES], pass, stats, None);
     }
 
     /// Stones and the pieces of litter both cast into the near map.

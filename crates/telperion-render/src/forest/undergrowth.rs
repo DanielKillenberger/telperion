@@ -7,6 +7,8 @@
 //! mirror. With no undergrowth set the forest draws exactly as before.
 mod gpu;
 pub(super) mod mesh;
+mod patches;
+pub(super) use patches::PatchView;
 
 pub(crate) use gpu::{UndergrowthGpu, UndergrowthPipelines};
 

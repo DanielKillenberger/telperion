@@ -6,6 +6,7 @@ use crate::{
         csm::{contained_in_near_cascade, NearCascadeUniform},
         passes::FrameContext,
         renderer::{ForestRenderer, ForestStats},
+        undergrowth::PatchView,
     },
     pass::{pass_depth_only, Target},
     view::View,
@@ -360,6 +361,11 @@ impl ForestRenderer {
         // so the ground after it shades only where none covers it.
         if let Some((growth, pipelines)) = self.undergrowth_parts() {
             growth.draw(
+                &PatchView::new(
+                    ctx.camera,
+                    ctx.viewport,
+                    self.scene.pixel_offset == [0.; 2] && ctx.row.wind_strength == 0.,
+                ),
                 pipelines,
                 &mut pass,
                 self.scene.bind_group(),

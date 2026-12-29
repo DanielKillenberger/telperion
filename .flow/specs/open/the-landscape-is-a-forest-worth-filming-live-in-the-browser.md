@@ -95,6 +95,8 @@ The host asks that each fallen blade keep its family’s size and outline, inclu
 
 - After accepting both shores, the host asked for [one timed walk and low-cost refinements](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#patches-reflections-and-light-over-the-facing-bank). Vary height, colour and lean over one to three metres with darker short grass under cover. Check the pattern in reflected crowns with moving water. Identify the dark speckles in the facing haze before changing it. Leave any square shadows from twigs for the separate shadow correction.
 
+- At the accepted picture of 29 Dec, keep the same light, sampling and planting. The host asks to save at least one millisecond without a visible change. Measure candidates, compare full-size differences, then test three walks in one quiet turn. The [grass cost study](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#paying-for-the-grass) includes discarded candidates.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.
