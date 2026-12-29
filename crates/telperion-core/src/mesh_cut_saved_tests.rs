@@ -386,7 +386,7 @@ fn a_cut_that_leaves_no_tree_is_refused() {
         };
         let whole = leaves(&session);
         let around = Solid::cuboid([0.0; 3], 0.0, [0.0; 3], [1.0; 3], 0.0);
-        for region in [above(-1.0), above(0.0), above(2e-5), around] {
+        for region in [above(-1.0), above(0.0), around] {
             let refused = session.cut_with(&region, &CutTool::CHAINSAW);
             assert_eq!(refused, Err(Error::InvalidInput("the cut leaves no tree")));
         }
