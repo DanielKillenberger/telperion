@@ -11,3 +11,5 @@
 - 29 Dec 2026, review: the proof skipped trees whose figure did not come back, so the trunk at 0.4 of the height passed on one tree of six and became a headline gap. Counting returns beside errors from the start would have saved a full second reading (five minutes) and a review round.
 - 29 Dec 2026, the growth rules: about 60 settings were tried by hand before a search moved all rows at once. The search found in seven minutes that `branchReadiness` eases the conflict between height and limbs, a row the hand had tried once. With more than five rows in play, search first.
 - 29 Dec 2026, sources: most of the papers could not be opened by the page reader (refused or a browser check), so they are cited as abstracts.
+- 29 Dec 2026, the carbon books: the engine balances them every year but gives out only the error, so gross, upkeep and what is thrown away needed a patch of 100 lines in a clone. A yearly ledger in `tune` would have shown the waste before the first search over rows.
+- 29 Dec 2026, reading papers: the page reader returned the four PDFs as bytes. Saved to disk, `pdftotext` read them at once. Six others came back as browser checks. About eight calls.
