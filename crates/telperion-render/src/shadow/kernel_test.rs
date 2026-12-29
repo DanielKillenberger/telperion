@@ -341,7 +341,10 @@ fn chance(i: u32) -> f32 { return fract(sin(f32(i) * 12.9898) * 43758.547); }
 
 /// Twigs hardly wider than a texel, a hand's breadth over the bark, whose shadow
 /// is as sharp as it gets. The search for what stands before the sun missed
-/// them from one texel to the next, and their shadow broke into squares.
+/// them from one texel to the next, and their shadow broke into squares. The
+/// last channel is the greatest step the light takes while the eye draws off
+/// from where a texel covers more than two pixels to where it covers less, a
+/// hundredth of a pixel at a time.
 #[test]
 fn a_twigs_shadow_close_by_is_whole() {
     let twigs = r#"
@@ -365,34 +368,50 @@ fn chance(i: u32) -> f32 { return fract(sin(f32(i) * 12.9898) * 43758.547); }
         vec4(0.0, 0.0, 0.0, 1.0),
     );
     let texel = 1.0 / 2048.0;
-    u.shadow_filter = vec4(2.0, texel, 0.015, 0.0);
     // Eight pixels a texel, seen from 7 m.
     u.shadow_offset = vec4(0.0, 0.0, 1.0 / 256.0, 0.0);
     u.view_projection[1].y = 44.8;
-    u.eye = vec4(0.0, 0.0, 3.2, 1.0);
     let uv = vec2(0.5) + (p.xy / 8.0 - 16.0) * texel;
     let xy = vec2(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y) * 10.0;
-    let lit = sunlight_at(vec3(xy, 10.2), vec3(0.0, 0.0, -1.0), p.xy);
+    let place = vec3(xy, 10.2);
+    u.eye = vec4(0.0, 0.0, 3.2, 1.0);
+    u.shadow_filter = vec4(3.0, texel, 0.015, 0.0);
+    let wide = sunlight_at(place, vec3(0.0, 0.0, -1.0), p.xy);
+    u.shadow_filter.x = 2.0;
+    let lit = sunlight_at(place, vec3(0.0, 0.0, -1.0), p.xy);
+    var step = 0.0;
+    var before = lit;
+    for (var i = 0; i < 40; i++) {
+        u.eye.z = place.z - 56.0 / (2.3 - 0.01 * f32(i));
+        let now = sunlight_at(place, vec3(0.0, 0.0, -1.0), p.xy);
+        step = max(step, abs(now - before));
+        before = now;
+    }
     let turned = vogel_rot(vec2(cos(0.37), sin(0.37)), VOGEL_STEP_ROT) * 0.55 * texel;
     var open = 0.0;
     for (var i = 0u; i < 12u; i++) {
         let tap = uv + vogel_rot(VOGEL_12[i], turned);
         open += textureSampleCompareLevel(shadow_map, shadow_sampler, tap, 0.51) / 12.0;
     }
-    return vec4(lit, open, 0.0, 1.0);
+    return vec4(lit, wide, open, step);
 }
 "#;
     let Some(pixels) = probed(stages, 256, Some((twigs, 6 * 12))) else {
         return;
     };
-    let shaded = pixels.iter().filter(|p| p[1] < 240).count();
+    let shaded = pixels.iter().filter(|p| p[2] < 240).count();
     assert!(
         shaded > 5_000,
         "only {shaded} places are in a twig's shadow"
     );
-    let off = pixels.iter().filter(|p| p[0].abs_diff(p[1]) > 2).count();
-    assert!(
-        off * 500 < shaded,
-        "of {shaded} places in a twig's shadow, {off} are lit otherwise than the twig lets through"
-    );
+    for (texels, c) in [(2, 0), (3, 1)] {
+        let off = pixels.iter().filter(|p| p[c].abs_diff(p[2]) > 2).count();
+        assert!(
+            off * 500 < shaded,
+            "of {shaded} places in a twig's shadow, {off} are lit otherwise than the twig lets \
+             through with a filter of {texels}"
+        );
+    }
+    let step = pixels.iter().map(|p| p[3]).max().unwrap();
+    assert!(step < 26, "a shadow changes by {step} of 255 at once");
 }
