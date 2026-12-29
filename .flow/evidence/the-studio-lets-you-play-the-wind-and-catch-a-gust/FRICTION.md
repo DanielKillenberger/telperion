@@ -1,0 +1,1 @@
+- 29 Dec 2026. Building Studio after switching branches took one failed startup after 74 s of reusable compilation. The installed dependencies lacked binaryen. Refreshing them with npm ci on a lockfile change would avoid the failed start.
