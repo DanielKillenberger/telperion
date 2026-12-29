@@ -295,21 +295,18 @@ The leaf mesh is a plain carrier. Where the family lobes or serrates the margin,
 If you draw the raw arrays yourself, use the mask in this way:
 
 ```ts
-import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter } from "three";
+import { BufferAttribute } from "three";
+import { outline } from "telperion/three";
 
 const { mask } = output.foliage!;
 if (mask) {
   geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2)); // beside foliage.positions
-  const outline = new DataTexture(mask.texels, mask.edge, mask.edge); // clamps to its edges
-  outline.magFilter = LinearFilter;
-  outline.minFilter = LinearMipmapLinearFilter;
-  outline.generateMipmaps = outline.needsUpdate = true;
-  material.map = outline; // or in your own shaders, the shadow's too:
+  material.map = outline(mask); // or in your own shaders, the shadow's too:
   material.alphaTest = 0.5; // if (texture2D(outline, vUv).a < 0.5) discard;
 }
 ```
 
-Let the device make the mip levels. The alpha outside a narrow leaf is a little above zero so that the leaf keeps its area when it covers only a few pixels.
+`outline` also makes the smaller copies of the picture that a distant leaf reads. In a renderer of your own make them alike: each texel the mean of the four it stands for, and the last, a single texel, at least one half. A leaf seen edge-on reads that one alone, and vanishes where it falls short. The alpha outside a narrow leaf is a little above zero so that the leaf keeps its area when it covers only a few pixels.
 
 ## Motion
 
