@@ -19,6 +19,13 @@ You change no code, and **trees look different, many conifers much fuller**. The
 - **Norway spruce and Scots pine have finer needles**, 1.5 mm wide as on a real tree. A saved family keeps its own; set `/element/width` to 0.0015 if a saved spruce looks thin.
 - **Far steps cost about the same.** A tree drawn whole, leaf by leaf, has more shoots: a Norway spruce of 40 years half as many again.
 
+### A far tree is as bright as the near one
+
+You change no code, and no tree grows differently. This is for `buildThreeSteps` and `ThreeForest`.
+
+- **A conifer far away no longer goes dark against the sun, or pale with the sun behind you.** Its steps let less than half of the sun through that the tree does, and shone on the side toward you. They now take the shine, the tint and the round needles of the leaf up close, and let through as much sun as the tree. What is still off is [listed](packages/three/README.md#limits-of-distant-trees).
+- **Making the steps takes 0.05 to 0.3 s longer** a tree: 1.7 s for a spruce of 30 years where it took 1.4 s. Drawing them costs the same triangles. In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, a conifer's steps are some 9 % larger in memory, and `telperion/three` is 0.5 kB larger.
+
 ### Bark breaks into plates and flakes, never into level bands
 
 - **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay.

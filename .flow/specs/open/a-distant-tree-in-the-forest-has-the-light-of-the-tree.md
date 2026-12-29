@@ -23,6 +23,8 @@ after: [a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is, a-distant-s
 
 ## Decision Context
 
+- 28 Dec 2026, builder of `a-step-s-needles-are-as-bright-as-the-tree-s-from-both`: the share of the sun a conifer's group lets through, worked out as if its leaves were strewn evenly (`CrownPiece::lit`), is a third to a half of what the tree lets through, here as in the three.js steps, where it is now counted (`Tree::lit`, `pipeline/steps.rs`). Three more causes were found there: the group's leaf needs the leaf's own mean gloss, only the side a needle shows, and a needle's round turn.
+
 - 27 Dec 2026, builder of `a-lobed-leaf-s-steps-cover-what-the-tree-covers`: the oak at 50 m against the sun averages 0.93 over eight seeds (0.84 to 0.98), and 0.94 before its groups were sized by the leaf's outline. Letting all of the sun through a group (`lit` = 1) makes it 1.10 over four seeds, where it is 0.94 with it. So `lit` takes 17 points where about 10 would be right. The oak's bar in `far_cover.rs` goes back from 0.94 to 0.95 with this spec, asked over several seeds.
 
 - Split off by the host on 25 Dec 2026, so that the fuller crowns can land. A trial with one more value per tree for the twigs' share helped birch and oak by about 5 points and cost beech and spruce 1 to 4, so it was not taken.

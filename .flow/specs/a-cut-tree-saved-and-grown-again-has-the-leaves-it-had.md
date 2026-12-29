@@ -56,7 +56,7 @@ Silver birch of 20 years, seed 7, cut level by a chainsaw at half its height (3.
 - Builder, on review finding S1: a tree out of full leaf is cut in its summer pose when it is built again, as every growing tree was before this change. Cutting it as shown needs the fallen leaf remembered as well, so it is a change of its own: parked, "A tree cut out of full leaf opens as it was shown".
 - Host, 29 Dec 2026: the lean of a rebuilt sawn end goes with the limb's foot: parked, "A rebuilt sawn end leans as the saw left it".
 - Builder: a limb that lost any leaf is wounded, however little. A loss under 0.2 % used to round to no wound.
-- Builder: the npm package parts a drawn tree and never cuts a growing one, yet carried the code. It would have passed its ceiling of 2,000,000 bytes by 9,480. The core's new feature `cuts` leaves it out there: 1,994,263 bytes, 339 less than master. It is on by default, for C, Unreal and the renderer.
+- Builder: the npm package parts a drawn tree and never cuts a growing one, yet carried the code. It would have passed its ceiling of 2,000,000 bytes by 9,480. The core's new feature `cuts` leaves it out there: 1,994,263 bytes, 339 less than the master it was built on, and 1,971,457 joined with 4edca72c8. It is on by default, for C, Unreal and the renderer.
 
 ## Acceptance Criteria
 
