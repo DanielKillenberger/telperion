@@ -189,8 +189,17 @@ impl FoliagePipelines {
             wind.clone(),
         ];
         let programs = std::sync::Arc::new(Programs {
-            standard: Draw::compile(gpu, &layouts, surface, output, None, false),
+            standard: Draw::compile(
+                gpu,
+                &layouts,
+                surface,
+                output,
+                None,
+                false,
+                shadow.close_search,
+            ),
             inspecting: false,
+            close_search: shadow.close_search,
             developing: std::sync::OnceLock::new(),
             layouts,
             surface,
@@ -240,7 +249,16 @@ impl Variants {
         self.inspection.get_or_init(|| {
             std::sync::Arc::new(Programs {
                 inspecting: true,
-                standard: Draw::compile(gpu, &p.layouts, p.surface, p.output, None, true),
+                close_search: p.close_search,
+                standard: Draw::compile(
+                    gpu,
+                    &p.layouts,
+                    p.surface,
+                    p.output,
+                    None,
+                    true,
+                    p.close_search,
+                ),
                 developing: Default::default(),
                 layouts: p.layouts.clone(),
                 surface: p.surface,
@@ -252,6 +270,8 @@ impl Variants {
 
 struct Programs {
     inspecting: bool,
+    /// `Shadow::close_search` of the map they read.
+    close_search: bool,
     standard: Draw,
     developing: std::sync::OnceLock<Draw>,
     layouts: [wgpu::BindGroupLayout; 4],
@@ -272,6 +292,7 @@ impl Programs {
                 self.output,
                 light,
                 self.inspecting,
+                self.close_search,
             )
         })
     }
@@ -298,12 +319,16 @@ impl Draw {
         output: crate::pass::Surface,
         light: Option<&wgpu::BindGroupLayout>,
         inspecting: bool,
+        close_search: bool,
     ) -> Self {
         let groups = layouts.each_ref().map(Some);
         let (device, developing) = (gpu.clone(), light.is_some());
         let shader = Module::from(move || {
             let source = crate::shaders::foliage_variant(developing);
-            let source = crate::shaders::inspection(source, inspecting);
+            let mut source = crate::shaders::inspection(source, inspecting);
+            if !close_search {
+                source = crate::shaders::without_close_search(source);
+            }
             crate::shaders::module(&device, "foliage", source)
         });
         let buffers = vertex_layout();
