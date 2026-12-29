@@ -1,5 +1,5 @@
-//! How wide a crown's body is: what it reaches to on most of its sides, so one
-//! bough that juts out is not taken for crown. The full span stands beside it.
+//! How wide a crown's body is: what most of its leaf stands within, so one bough
+//! that juts out is not taken for crown. The full span stands beside it.
 use telperion_core::{
     foliage::{transform_point, Element, Instances},
     math::Vec3,
@@ -7,34 +7,43 @@ use telperion_core::{
 
 /// The height bands a crown is read in.
 pub const BANDS: usize = 10;
-/// The sides it is read towards.
-const SIDES: usize = 12;
-/// The share of a side's leaves its edge holds: one stray leaf is no crown.
-const HELD: f64 = 0.98;
+/// The directions it is read along, evenly over half a turn.
+const WAYS: usize = 12;
+/// The share of the leaf its width along one of them holds.
+const HELD: f64 = 0.99;
+/// How far up its widths in order it is taken. A bough shows along two ways in
+/// three, so the middle one would be the bough's.
+const TAKEN: f64 = 1. / 3.;
+/// The points a crown is read by at the least.
+const POINTS: usize = 6_000;
 
-/// `v` in order, and what stands at `share` of it; zero where it is empty.
+/// What stands at `share` of `v` in order.
 fn at_share(v: &mut [f64], share: f64) -> f64 {
-    if v.is_empty() {
-        return 0.;
-    }
-    let nth = ((v.len() - 1) as f64 * share) as usize;
+    let nth = ((v.len() - 1) as f64 * share).round() as usize;
     *v.select_nth_unstable_by(nth, f64::total_cmp).1
 }
 
-/// The middle of `v`, the mean of the two middle ones.
-fn middle(v: &mut [f64]) -> f64 {
-    v.sort_by(f64::total_cmp);
-    (v[(v.len() - 1) / 2] + v[v.len() / 2]) / 2.
+/// How wide the points `at` lie; zero where there are none.
+fn width(at: &[Vec3]) -> f64 {
+    if at.is_empty() {
+        return 0.;
+    }
+    let mut wide: [f64; WAYS] = std::array::from_fn(|way| {
+        let (s, c) = (way as f64 / WAYS as f64 * std::f64::consts::PI).sin_cos();
+        let mut along: Vec<f64> = at.iter().map(|p| p.x * c + p.z * s).collect();
+        let [from, to] = [-1., 1.].map(|end| at_share(&mut along, 0.5 + end * HELD / 2.));
+        to - from
+    });
+    wide.sort_by(f64::total_cmp);
+    let place = (WAYS - 1) as f64 * TAKEN;
+    let below = place as usize;
+    wide[below] + (wide[below + 1] - wide[below]) * place.fract()
 }
 
-/// The points a crown is read by at the least, some fifty to a side of a band.
-const POINTS: usize = 6_000;
-
 /// The body's width in each of `BANDS` equal bands of `height` over `ground`, in
-/// metres: twice the middle one of its reaches to `SIDES` sides. They are read
-/// from the middle of the crown, for a leaning trunk stands beside it. A leaf
-/// counts at its foot and its tip, and at more of its blade the fewer there are:
-/// a palm's forty stand metres wide.
+/// metres. It asks for no middle of the crown, so two crowns on one trunk are
+/// read as well as one. A leaf counts at its foot and its tip, and at more of
+/// its blade the fewer there are: a palm's forty stand metres wide.
 pub fn widths(leaves: &Instances, element: &Element, ground: f64, height: f64) -> [f64; BANDS] {
     let far = |a: &&Vec3, b: &&Vec3| a.length_squared().total_cmp(&b.length_squared());
     let tip = element.positions.iter().max_by(far);
@@ -47,23 +56,17 @@ pub fn widths(leaves: &Instances, element: &Element, ground: f64, height: f64) -
         .chain(blade)
         .copied()
         .collect();
-    let drawn = |i: &usize| leaves.reference.scale(leaves.leaves[*i]) > 0.;
-    let leaf = |i: usize| {
+    let mut held: [Vec<Vec3>; BANDS] = Default::default();
+    for i in 0..leaves.len() {
+        if leaves.reference.scale(leaves.leaves[i]) == 0. {
+            continue;
+        }
         let placed = leaves.matrix(i);
-        read.iter().map(move |p| transform_point(&placed, *p))
-    };
-    let at: Vec<Vec3> = (0..leaves.len()).filter(drawn).flat_map(leaf).collect();
-    let centre = |of: fn(&Vec3) -> f64| at_share(&mut at.iter().map(of).collect::<Vec<_>>(), 0.5);
-    let (x, z) = (centre(|p| p.x), centre(|p| p.z));
-    let mut held = vec![vec![Vec::new(); SIDES]; BANDS];
-    for p in &at {
-        let turn = (p.z - z).atan2(p.x - x) / std::f64::consts::TAU + 0.5;
-        let band = ((p.y - ground) / height * BANDS as f64).max(0.) as usize;
-        let side = (turn * SIDES as f64) as usize % SIDES;
-        held[band.min(BANDS - 1)][side].push((p.x - x).hypot(p.z - z));
+        for p in &read {
+            let p = transform_point(&placed, *p);
+            let band = ((p.y - ground) / height * BANDS as f64).max(0.) as usize;
+            held[band.min(BANDS - 1)].push(p);
+        }
     }
-    std::array::from_fn(|band| {
-        let edges = held[band].iter_mut().map(|side| at_share(side, HELD));
-        2. * middle(&mut edges.collect::<Vec<_>>())
-    })
+    held.map(|band| width(&band))
 }

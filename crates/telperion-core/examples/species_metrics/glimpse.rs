@@ -64,10 +64,13 @@ pub fn read(tree: &Tree, mesh: &TreeMesh) -> Result<Value, String> {
     if let Some(b) = crown {
         let span = (b.max.x - b.min.x).max(b.max.z - b.min.z);
         m["crown_span_m"] = scalar(span, "measured");
-        let bands = body::widths(kept, element, ground, height);
-        let width = bands.into_iter().fold(0., f64::max);
-        if width > 0. {
-            m["crown_width_m"] = scalar(width, "measured");
+        // Leaves flat on the ground stand no height to read a body in.
+        if height > 0. {
+            let bands = body::widths(kept, element, ground, height);
+            let width = bands.into_iter().fold(0., f64::max);
+            if width > 0. {
+                m["crown_width_m"] = scalar(width, "measured");
+            }
         }
         m["crown_base_m"] = scalar(b.min.y - ground, "measured");
         let middle = (b.min + b.max) * 0.5;

@@ -39,7 +39,8 @@ export const makerTools = (tool: Tool, read: object) => [
       sizes: { type: "object", additionalProperties: false, description: "Published sizes at about that age, grown in the open", properties: {
         height_m: size("metres"), crown_width_m: size("metres"), trunk_diameter_m: size("metres, at breast height"), clear_trunk_open_m: size("metres of bare trunk"),
         leaf_length_m: size("metres of one blade or needle"), leaf_width_m: size("metres of one blade") } },
-      seen, bark: text("The start whose bark is nearest"), leaves: text("The start whose leaves are nearest in shape"),
+      seen, bark: text("The start whose bark is nearest"),
+      keep_bark: { type: "boolean", description: "Only where the user wants that start's bark as it is: no colour and no size fitted, and no bark row can be moved" }, leaves: text("The start whose leaves are nearest in shape"),
       wood: text("The start whose timber is nearest, whatever its habit: the species' kin, or one as hard and heavy. It sets how thick a trunk the crown needs"),
       bark_colour: colour("The bark"), leaf_colour: colour("The leaves' front"),
       leaf_breadth: number("Width of one blade as a share of its length: a needle 0.05, a lime's 0.9"),

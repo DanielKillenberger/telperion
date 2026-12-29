@@ -18,7 +18,7 @@ describe("the tree maker's tools", () => {
     expect(Object.keys(start.properties.seen.properties)).toEqual(seen);
     expect(tool("finish_tree").properties.stands.required).toEqual(listed("belief", "PARTS"));
     const words = maker("tools");
-    for (const name of ["flowers", "fruit", "bark", "leaves", "leaf_breadth", "leaflets", "from", "wood"]) {
+    for (const name of ["flowers", "fruit", "bark", "keep_bark", "leaves", "leaf_breadth", "leaflets", "from", "wood"]) {
       expect(words).toContain(`"${name}"`);
       for (const field of Object.keys(start.properties[name].properties ?? {})) expect(words).toContain(`"${field}"`);
     }

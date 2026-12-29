@@ -1,7 +1,7 @@
 //! The size, the hang and the area of each leaf as it is drawn.
 use super::form;
 use telperion_core::{
-    foliage::{transform_point, Element, Instances},
+    foliage::{transform_point, Element, FoliageUnit, Instances},
     math::Vec3,
 };
 
@@ -97,9 +97,13 @@ pub fn sizes(element: &Element, kept: &Instances, every: usize) -> Result<Sizes,
             let lo = along().reduce(f64::min).unwrap();
             let hi = along().reduce(f64::max).unwrap();
             lengths.push(hi - lo);
-            // Of all its blades, not of one finger of a hand: from where they
-            // meet to the middle of what they draw.
-            let run = transform_point(&mat, whole) - origin;
+            // A leaf hangs with all its blades, not as one finger of a hand:
+            // from where they meet to the middle of what they draw. A spray
+            // is no leaf: its needles each hang for themselves.
+            let run = match anatomy.unit {
+                FoliageUnit::Leaf => transform_point(&mat, whole) - origin,
+                FoliageUnit::Needle => blade,
+            };
             hangs.push(form::hang(run.normalized()));
             let mut width: f64 = 0.;
             for row in &anatomy.sections {
