@@ -38,6 +38,8 @@ A leaf whose main veins leave the stalk together can be drawn as its species has
 - Built, 29 Dec 2026: 676 triangles for the plane's leaf before and after, and the same size of baked picture.
 - Built, 29 Dec 2026, after the host's look at the six leaves: teeth are counted from the middle of the gap, where a tooth ends, and a vein's own edge has none where the blade stands whole. Before, a tooth cut off in the gap stood there as a hook. `nothing_hooks_into_a_gap_or_behind_the_last_vein` fails on the law before.
 - Host, 29 Dec 2026: the Japanese maple's one texel is accepted against R4. The lobes are accepted (R8): plane and sycamore in the engine's picture, near and whole, and six leaves beside their photographs.
+- Host, 29 Dec 2026, on the first review: the one known difference for saved trees. As a leaf becomes a scale (`scaleAppress`) it loses its gaps, those between rays as well as those between lobes. A saved leaf with `palmate` 1, no side lobes, `scaleAppress` 0.5 and no teeth had its rays apart; now their depth is 0.5, the gaps fill and the point where the veins meet moves. None of the 34 presets, starts and family files has both rows above 0. Keeping the rays apart would need one more value through the materials' inputs, both forest wires, wasm and the browser, so it is declined.
+- Built, 29 Dec 2026, after the first review: an old link is read beside the lobes its tree had then, a built-in's or a Library tree's, and always says how blunt the lobes end. A value that is missing or that its row never took stays and is refused by name, in Rust and in the browser.
 
 ## Known gaps
 

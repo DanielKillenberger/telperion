@@ -46,7 +46,7 @@ export function changedRows(family: Family, base: Family): Record<string, string
 /** A link's or a Saved Look's rows on `base` under today's names, each as
  * `params/saved.rs` opens it. */
 export const currentNames = (stated: Record<string, string>, base: GrowerParams) =>
-  neighbourly(keptRays(barkNames(stated, base.family), base.family), base.cleared ?? CLEARED[sourceTree(base)?.id ?? ""]);
+  neighbourly(keptRays(barkNames(stated, base.family), base), base.cleared ?? CLEARED[sourceTree(base)?.id ?? ""]);
 
 /** The curl from which bark is shed as paper, as `params/saved.rs` has it. */
 const PAPERY = 0.08;
@@ -74,16 +74,30 @@ function barkNames(rows: Record<string, string>, family: Family) {
 
 const LOBES = ["/element/palmate", "/element/lobeCount", "/element/lobeDepth"];
 
+/** The three where a built-in's own have changed since. */
+const LOBES_WERE: Record<string, readonly string[]> = { "japanese-maple": ["1", "3", "0.96"] };
+
 /** `keep_the_rays` in `params/saved.rs`: a link that states lobes and no main
- * veins is from before `lobeDepth` cut between those too. */
-function keptRays(rows: Record<string, string>, family: Family) {
+ * veins is from before `lobeDepth` cut between those too. What it leaves unsaid
+ * is what its tree had then, and a value a row never took stays, to be refused. */
+function keptRays(rows: Record<string, string>, base: GrowerParams) {
   if ("/element/mainVeins" in rows || !LOBES.some(path => path in rows)) return rows;
-  const [rays, lobes, depth] = LOBES.map(path => Number(rows[path] ?? readRow(family, path)));
-  if (!(rays >= 0 && rays <= 1 && depth >= 0 && depth <= 1)) return rows;
+  const were = base.lobes ?? LOBES_WERE[sourceTree(base)?.id ?? ""];
+  const stated = LOBES.map((path, i) => rows[path] ?? were?.[i] ?? String(readRow(base.family, path)));
+  const taken = LOBES.every((path, i) => {
+    const row = PARAMETERS.find(p => p.path === path)!;
+    return stated[i].trim() && admit(row, Number(stated[i])) === Number(stated[i]);
+  });
+  if (!taken) return rows;
+  const [rays, lobes, depth] = stated.map(Number);
   const lobed = lobes > 0 && depth > 0, mostly = Math.max(0, 2 * rays - 1);
-  if (!rays) return lobed ? { ...rows, "/element/lobeBluntness": "1" } : rows;
-  if (!lobed) return { ...rows, "/element/lobeDepth": "1", "/element/lobeCount": "0" };
-  return { ...rows, "/element/lobeDepth": String(depth + (1 - depth) * (mostly * mostly * (3 - 2 * mostly))) };
+  const deeper = depth + (1 - depth) * (mostly * mostly * (3 - 2 * mostly));
+  return {
+    ...rows,
+    "/element/lobeCount": String(rays && !lobed ? 0 : lobes),
+    "/element/lobeDepth": String(!rays ? depth : lobed ? deeper : 1),
+    "/element/lobeBluntness": lobed && !rays ? "1" : "0",
+  };
 }
 
 /** How high and how hard each built-in kept its trunk bare while it did: what a
@@ -95,11 +109,16 @@ const CLEARED: Record<string, readonly [string, string]> = {
   telperion: ["0.8", "0"], "weeping-willow": ["0.48", "8"], "yoshino-cherry": ["0.675", "12"],
 };
 
-/** The same two of a tree as it was published, or nothing where it states neither. */
-export function clearedOf(saved: unknown): Pick<GrowerParams, "cleared"> {
-  const form = (saved as { traits?: { form?: Record<string, unknown> } } | null)?.traits?.form;
+/** The same two of a tree as it was published, or nothing where it states
+ * neither, and its lobes where it is from before `mainVeins`. */
+export function asPublished(saved: unknown): Pick<GrowerParams, "cleared" | "lobes"> {
+  const { traits, element } = (saved ?? {}) as { traits?: { form?: Record<string, unknown> }; element?: Record<string, unknown> };
+  const form = traits?.form;
   const { crownClearFrac: high, crownClearStrength: hard } = form ?? {};
-  return high === undefined ? {} : { cleared: [String(high), String(hard ?? 0)] };
+  return {
+    ...(high !== undefined && { cleared: [String(high), String(hard ?? 0)] as const }),
+    ...(element && !("mainVeins" in element) && { lobes: LOBES.map(path => String(element[path.slice(9)])) }),
+  };
 }
 
 /** A tree once stated how high its trunk was kept bare and how hard, and now how
@@ -219,5 +238,5 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     id, name: String(entry.common_name), author: entry.author, licence: entry.licence, provenance: entry.provenance_json,
     ...(Array.isArray(entry.tags_json) && entry.tags_json.includes(FIND) && { found: Number(entry.created_at) }),
   };
-  return { name: library.name, params: { family, seed, library, preset: structuredClone(family), ...clearedOf(family_json) } };
+  return { name: library.name, params: { family, seed, library, preset: structuredClone(family), ...asPublished(family_json) } };
 }

@@ -344,13 +344,21 @@ fn answer_younger(tree: &mut Value) {
 /// apart in it whatever `lobeDepth` said, so the more its leaf was rays the
 /// deeper it opens, all the way where it had no side lobes. A leaf half rays,
 /// half side lobes opens near what it was, no nearer. Side lobes were round,
-/// rays pointed.
+/// rays pointed. A value that is missing or that its row never took stays, and
+/// `open` refuses it by name.
 fn keep_the_rays(tree: &mut Value) {
     if tree.pointer("/element/mainVeins").is_some() {
         return;
     }
-    let row = |name: &str| number(tree, &format!("/element/{name}")).unwrap_or(0.0);
-    let (rays, lobes, depth) = (row("palmate"), row("lobeCount"), row("lobeDepth"));
+    let row = |name: &str| number(tree, &format!("/element/{name}"));
+    let (Some(rays), Some(lobes), Some(depth)) =
+        (row("palmate"), row("lobeCount"), row("lobeDepth"))
+    else {
+        return;
+    };
+    if !(0.0..=64.0).contains(&lobes) || lobes.fract() != 0.0 {
+        return;
+    }
     let lobed = lobes > 0.0 && depth > 0.0;
     if rays > 0.0 && (0.0..=1.0).contains(&depth) {
         let mostly = (2.0 * rays - 1.0).clamp(0.0, 1.0);

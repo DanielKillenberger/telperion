@@ -444,6 +444,31 @@ fn an_older_leaf_keeps_its_rays_apart_and_its_lobes_round() {
     assert_eq!(leaf(0.0, 0, 0.6), [0.0, 0.6, 0.0]);
     let [_, plane, blunt] = leaf(0.52, 2, 0.45);
     assert!((plane - 0.45).abs() < 0.01 && blunt == 0.0);
+    // What was never a leaf is refused by its own name, not put right.
+    let old = put(without(today(), &new), "/element/palmate", json!(1));
+    for (row, value) in [
+        ("lobeCount", json!(-1)),
+        ("lobeCount", json!(2.5)),
+        ("lobeCount", json!(65)),
+        ("lobeCount", json!("three")),
+        ("lobeDepth", json!(-0.1)),
+        ("lobeDepth", json!(1.5)),
+        ("lobeDepth", json!("deep")),
+        ("palmate", json!(2)),
+        ("palmate", json!(-1)),
+    ] {
+        let path = format!("/element/{row}");
+        let refused = refusal(&put(old.clone(), &path, value.clone()));
+        let label = match row {
+            "lobeCount" => "leaf lobe count",
+            "lobeDepth" => "leaf lobe depth",
+            _ => "leaf palmate",
+        };
+        let named = refused.contains(&path) || refused.contains(label);
+        assert!(named, "{row} {value}: {refused}");
+        let refused = refusal(&without(old.clone(), &[&path]));
+        assert!(refused.contains(&format!("states no {path}")), "{refused}");
+    }
     // What today's rows say is taken as it stands.
     let mine = put(today(), "/element/palmate", json!(1));
     assert_eq!(number(&opened(&mine), "/element/lobeDepth"), Some(0.0));
