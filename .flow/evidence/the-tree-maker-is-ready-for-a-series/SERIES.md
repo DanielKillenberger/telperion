@@ -288,8 +288,9 @@ They serve as starts for the others, so they come last.
 Before they are fitted (found on 29 Dec 2026 by the refits of #513):
 
 - A refit may broaden a leaf. `whole_blades` (`crates/telperion-maker/src/free.rs`) lets a shortened blade keep its width up to half its length. That is meant for needles and holds for every slender leaf, so one round shorter and the next longer leaves it broader: ghost gum's went from 0.23 to 0.30 of its length. Only a blade drawn as a needle may keep its width; the test shortens and lengthens a slender leaf and asks for its old proportion.
-- A refit without an aim for the leaf's length shrinks the leaf freely: teak's went from 34 to 11 cm, where its sheet says 15 to 45. Every fit takes the leaf's length from the sheet.
-- Still off: the hawthorn is 5.4 m where its sheet asks 6 to 9, the thorn forks from the foot, ghost gum's crown is narrow.
+- A refit without an aim for the leaf's length shrinks the leaf freely: teak's went from 34 to 11 cm, where its sheet says 15 to 45; fitted again with that aim it is 33. Every fit takes the leaf's length from the sheet.
+- Still off against their sheets (#513): the lowest limbs rise too steeply on teak, thorn, ghost gum and hawthorn; the trunk is clear too high on thorn, hawthorn and London plane; the thorn forks from the foot, London plane is narrow, and ghost gum's crown looks narrow.
+- A fit puts the flowers at midsummer unless it is told their month, counted from midwinter. Every fit takes the months from the sheet.
 
 **192 to 200** come from before the tool. Each is made with it, never from its own earlier tree, and replaces today's tree only if it is at least as good beside the photographs; the owner knows and likes several of them.
 
