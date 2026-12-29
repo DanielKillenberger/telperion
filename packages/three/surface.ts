@@ -58,7 +58,7 @@ const TURN = 250;
 /** Bakes what `bakings` need at `edge` texels a side and turns their surfaces
  * to it, all at once, when what they `also` need has come. `ready` settles
  * when they are drawn whole, or refuses by name where no worker could bake
- * them. */
+ * them: once the others have come all the same, since a cut waits for those. */
 export function dress(bakings: readonly Baking[], edge: number, also: readonly Promise<void>[] = []): { ready: Promise<void>; dispose(): void } {
   let gone = false;
   const plain = bakings.flatMap(({ surface }) => surface.maps.map(map => map.value));
@@ -73,6 +73,9 @@ export function dress(bakings: readonly Baking[], edge: number, also: readonly P
       share = Math.min(1, (performance.now() - from) / TURN);
       for (const { surface } of bakings) surface.shown.value = share;
     }
+  }).catch(async why => {
+    await Promise.allSettled(also);
+    throw why;
   });
   return {
     ready,

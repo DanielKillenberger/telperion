@@ -130,6 +130,34 @@ it("lets a cone fall with its stem, by the attributes it stood by", async () => 
   tree.dispose();
 });
 
+it("waits for the cones before it cuts, though the maps could not be baked", async () => {
+  let send = () => {};
+  const late = new Promise<void>(done => { send = done; });
+  vi.doMock("./cone", async original => { await late; return original(); });
+  vi.stubGlobal("Worker", class extends SameThread {
+    postMessage(data: CutRequest) {
+      if (this.url.href.includes("bake")) setTimeout(() => this.onmessage?.({ data: { error: "no memory" } }));
+      else super.postMessage(data);
+    }
+  });
+  try {
+    const tree = buildThreeTree(outputs.get(pine)!, pine), ready = expect(tree.ready).rejects.toThrow("no memory");
+    let there = false;
+    const cut = tree.cut(above(1.2)).then(fell => { there = true; return fell; });
+    // Longer than it takes to hold the tree and to cut it.
+    await new Promise(done => setTimeout(done, 800));
+    expect(there).toBe(false);
+    send();
+    const fell = await cut, light = meshes(fell).find(mesh => mesh.name === "flowers" && mesh.geometry.hasAttribute("aStem"))!;
+    await ready;
+    const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, IUniform> };
+    (light.material as Material).onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, {} as WebGLRenderer);
+    expect(shader.vertexShader).toContain("if (coneScale()) transformed");
+    free(fell);
+    tree.dispose();
+  } finally { vi.doUnmock("./cone"); }
+});
+
 it("draws both parts from the tree's own vertices, freed with the last of them", async () => {
   const tree = grown(birch), whole = meshes(tree)[0].geometry, vertices = whole.getAttribute("position");
   const listed: boolean[] = [];
