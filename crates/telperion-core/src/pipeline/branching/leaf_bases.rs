@@ -282,7 +282,13 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
             (base.bark, base.cell) = (bark, cell);
             base.heading = base.lean(p);
             let want = top + clothed * base.age - gone;
-            base.swing = swing(tree, &stem, &depth, want, base);
+            let half = averaged(
+                depth[depth.len() - 1],
+                (top - gone).max(0.),
+                want,
+                base.girth,
+            );
+            base.swing = swing(tree, &stem, &depth, [want - half, want + half], base);
         }
     }
     out.retain(|base| base.stands(p) && base.clears(p));
@@ -560,28 +566,34 @@ fn section(
 
 /// How far the stem stands out past its girth under a base. The base is set on
 /// the smoothed centreline, and the trunk turns about that at every node. Only
-/// the stretch the centreline is the mean of there can stand out from it: a
-/// trunk that turns back on itself comes level with the base again metres away.
-fn swing(tree: &Tree, stem: &[usize], depth: &[f64], want: f64, base: &LeafBase) -> f64 {
+/// the stretch `mean` of depths the centreline is averaged over there, and the
+/// base's own height, can stand out from it: a trunk that turns back on itself
+/// comes level with the base again metres away.
+fn swing(tree: &Tree, stem: &[usize], depth: &[f64], mean: [f64; 2], base: &LeafBase) -> f64 {
     let tall = base.cell[0][1].abs().max(base.cell[1][1].abs());
     let broad = base.cell[0][0].abs().max(base.cell[1][0].abs());
     let off = |i: usize| {
         let v = tree.nodes[i].position - base.from;
         (v.dot(base.axis), v - base.axis * v.dot(base.axis))
     };
+    let (first, last) = (mean[0] - tall, mean[1] + tall);
     let mut most = 0_f64;
-    let near = MEAN * base.girth + tall;
     for (pair, run) in stem.windows(2).zip(depth.windows(2)) {
-        if run[1] < want - near || run[0] > want + near {
+        if run[1] < first || run[0] > last {
             continue;
         }
         let ((a, from), (b, to)) = (off(pair[0]), off(pair[1]));
-        if a.min(b) > tall || a.max(b) < -tall {
+        // The share of the segment the stretch begins and ends at.
+        let share = |d: f64| ((d - run[0]) / (run[1] - run[0]).max(1e-12)).clamp(0., 1.);
+        let (begin, end) = (share(first), share(last));
+        let level = |t: f64| a + (b - a) * t;
+        if level(begin).min(level(end)) > tall || level(begin).max(level(end)) < -tall {
             continue;
         }
         for edge in [-tall, tall] {
-            let t = ((edge - a) / (b - a)).clamp(0., 1.);
-            let out = from + (to - from) * if t.is_finite() { t } else { 0. };
+            let t = (edge - a) / (b - a);
+            let t = if t.is_finite() { t } else { 0. }.clamp(begin, end);
+            let out = from + (to - from) * t;
             // As far as it stands the way the base's nearest edge faces.
             let away = out.normalized().dot(base.radial).clamp(-1., 1.);
             let past = (away.acos_fixed() - broad).max(0.);
@@ -642,8 +654,12 @@ pub(crate) fn polyline(tree: &Tree, apex: usize) -> (Vec<usize>, Vec<f64>) {
     (stem, depth)
 }
 
-/// How many girths either way of a depth the centreline is the mean over.
-const MEAN: f64 = 2.;
+/// How far either way of the depth `at` the centreline is the mean over: two
+/// girths, narrowed toward either end of the clothed run, `top` to `run`, so a
+/// base near the crown or the foot stays centred on its own place.
+fn averaged(run: f64, top: f64, at: f64, girth: f64) -> f64 {
+    (2. * girth).min(at - top).min(run - at).max(0.)
+}
 
 /// The stem's centreline about a depth: the mean of its polyline over a
 /// trunk's width either way, and the way that mean runs there. A stem's
@@ -661,12 +677,10 @@ pub(super) fn centreline(
     girth: f64,
 ) -> (Vec3, Vec3) {
     let run = depth[depth.len() - 1];
-    // Symmetric about a depth, narrowed toward either end of the clothed run
-    // so a base near the crown or the foot stays centred on its own place.
     let mean = |at: f64| {
         const SAMPLES: u32 = 9;
         let at = at.clamp(top, run);
-        let half = (MEAN * girth).min(at - top).min(run - at);
+        let half = averaged(run, top, at, girth);
         let mut sum = Vec3::ZERO;
         for k in 0..SAMPLES {
             let d = at - half + 2. * half * f64::from(k) / f64::from(SAMPLES - 1);

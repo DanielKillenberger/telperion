@@ -503,14 +503,21 @@ fn stems(_f: &telperion_core::presets::Family) -> usize {
 }
 
 /// A trunk that turns back on itself runs level with its own bases metres
-/// away. A base stands on the stretch of trunk it is borne on: its outer end
-/// is within its length and two girths of that stretch, whatever the bend.
+/// away. Only the stretch a base's centreline is the mean of can push it out,
+/// two girths of trunk either way and the base's own height, so past the bark
+/// and its own length it ends no farther off than that, whatever the bend.
 #[test]
 fn a_base_stands_on_the_stretch_of_trunk_it_is_borne_on() {
-    for wander in [0.85, 1.2] {
+    // The trunk's own pull upward and its wander: two free trunks, and the
+    // palm the website's opening sheet showed lying with planks on it.
+    for (up, up_hi, wander, wander_hi) in BENDS {
         for seed in 44117..44141 {
-            let mut f = family("date-palm", seed);
-            (f.traits.form.tropism, f.traits.form.wander_rad_per_m) = (0., wander);
+            let mut f = Preset::from_id("date-palm").unwrap().parameters();
+            f.skeleton.seed = seed;
+            let form = &mut f.traits.form;
+            (form.tropism, form.wander_rad_per_m) = (up, wander);
+            form.tropism_hi = up_hi.unwrap_or(form.tropism_hi);
+            form.wander_hi = wander_hi.unwrap_or(form.wander_hi);
             let (off, of, most) = astray(&f);
             assert!(
                 off == 0,
@@ -520,33 +527,27 @@ fn a_base_stands_on_the_stretch_of_trunk_it_is_borne_on() {
     }
 }
 
-/// How many of a palm's bases end off the stretch of trunk within four girths
-/// of where they are borne, of how many, and the farthest of them.
+const BENDS: [(f64, Option<f64>, f64, Option<f64>); 3] = [
+    (0., None, 0.85, None),
+    (0., None, 1.2, None),
+    (-0.15, Some(-0.04), 0.85, Some(2.78)),
+];
+
+/// How many of a palm's bases end farther off than their stretch of trunk can
+/// push them, of how many, and by how far the worst does.
 fn astray(f: &Family) -> (usize, usize, f64) {
     let tree = grow_clothed(f);
     let table = branching::leaf_bases(&tree, &f.canopy);
-    let off = |i: usize| tree.nodes[i].position;
-    let above = |of: usize| {
-        (of + 1..tree.nodes.len())
-            .find(|&i| tree.nodes[i].stem && tree.nodes[i].parent == Some(of as u32))
-    };
-    let below = |of: usize| tree.nodes[of].parent.map(|p| p as usize);
-    let mut astray = (0, table.len(), 0_f64);
-    for (base, drawn) in table.iter().zip(&tree.sections) {
-        let mut near = vec![base.from, off(base.at)];
-        for next in [&above as &dyn Fn(usize) -> Option<usize>, &below] {
-            let (mut at, mut run) = (base.at, 0.);
-            while let Some(to) = next(at).filter(|_| run < 4. * base.girth) {
-                run += off(at).distance(off(to));
-                near.push(off(to));
-                at = to;
-            }
-        }
-        let end = drawn.centre(&drawn.rings[2]);
-        let away = near.iter().map(|p| p.distance(end));
-        let past = away.fold(f64::INFINITY, f64::min) - 2. * base.girth;
-        astray.0 += usize::from(past > f.canopy.leaf_base_length);
-        astray.2 = astray.2.max(past);
-    }
-    astray
+    let past = table.iter().zip(&tree.sections).map(|(base, drawn)| {
+        let height = base.cell[0][1].abs().max(base.cell[1][1].abs());
+        let bark = base.bark.max(base.girth);
+        let most = bark + 2. * base.girth + height + f.canopy.leaf_base_length;
+        drawn.centre(&drawn.rings[2]).distance(base.from) - most
+    });
+    let off: Vec<f64> = past.filter(|past| *past > 1e-9).collect();
+    (
+        off.len(),
+        table.len(),
+        off.iter().fold(0., |a, b| a.max(*b)),
+    )
 }
