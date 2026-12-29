@@ -102,4 +102,6 @@ The last asked whether the limb hit has a capsule, which no limb under 3 cm has:
 
 Unchanged test, but near its bar: an oak's cut faces grown over, at most 2 %, 24 trees: 0.55 % in the mean and 1.6 % at worst, now 0.76 % and 1.9 %.
 
+Known fault: with the sun behind it a far pine is drawn too bright, by 8.0 % in the mean of 24 trees before and by 8.6 % now, against a bar at 10 %. So a few more trees tip over it, and at 15 of 15 the test has no room left. It is how leaves take light from behind and not mended here; a change to that light is to be read against this test (host, 29 Dec 2026).
+
 Unchanged test, bar 0.65: the share of a spruce's long shoots that are ruler straight, each of one internode, rose from 0.54 to 0.59 on the shipped tree and from 0.22 to 0.41 on the control. The next spec takes it up.
