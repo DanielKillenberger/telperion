@@ -4,7 +4,7 @@
 //! years under thick bark (`old`).
 use super::arena::Arena;
 use crate::{
-    math::Vec3,
+    math::{sort_by, Vec3},
     support::{
         contract::{child, draw},
         lineage_keys::WOOD_BUD,
@@ -147,7 +147,7 @@ pub(crate) fn go_with_the_bark(tree: &mut Tree) {
         (nodes[face.at as usize].branch, met..face.at, middle, normal)
     };
     let mut ends: Vec<_> = tree.faces.iter().map(end).collect();
-    ends.sort_by_key(|end| end.0);
+    sort_by(&mut ends, |a, b| a.0.cmp(&b.0));
     tree.wood_blooms.retain(|bud| {
         let on = bud.bloom.node;
         let run = nodes[on as usize].branch;

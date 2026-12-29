@@ -130,7 +130,7 @@ impl Curve {
         let ends = 0..joined.len() as u32;
         let mut end: Vec<_> = ends.filter(|&k| joined[k as usize] == k).collect();
         let volume = |end: u32| bulk[end as usize].volume;
-        end.sort_by(|&a, &b| volume(b).total_cmp(&volume(a)));
+        crate::math::sort_by(&mut end, |&a, &b| volume(b).total_cmp(&volume(a)));
         let mut place = vec![Stems::NONE; joined.len()];
         for (k, &end) in end.iter().enumerate() {
             place[end as usize] = k as u32;
