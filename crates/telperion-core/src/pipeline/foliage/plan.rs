@@ -581,6 +581,7 @@ fn bearing_of(tree: &Tree, p: CanopyParams) -> impl Fn(usize) -> bool + '_ {
         let n = &tree.nodes[i];
         let girth = || micrometres(n.start_radius.max(n.radius));
         n.parent.is_some()
+            && !n.dead
             && !tree.is_clustered(i)
             && !tree.in_clothing(i)
             && (n.kind == NodeKind::Twig || (slender > 0. && girth() <= slender))

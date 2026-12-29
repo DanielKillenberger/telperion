@@ -420,6 +420,50 @@ fn clusters_keep_the_area_of_a_shoot_as_it_forks() {
     }
 }
 
+/// A blade nearly as wide as long, whose surface grows faster than its width.
+#[test]
+fn clusters_of_stout_scales_keep_their_area() {
+    for appress in [0.25, 0.6, 1.] {
+        let mut f = Preset::NorwaySpruce.parameters();
+        let (e, c) = (&mut f.element, &mut f.canopy);
+        (e.length, e.width, e.connector_length) = (0.003, 0.0023, 1e-6);
+        (e.axial_segments, e.cross_segments) = (2, 4);
+        (e.widest_at, e.base_fullness, e.tip_sharpness) = (0.5, 1., 1.);
+        (e.section_roundness, e.curl, e.scale_appress) = (1., 0., appress);
+        (c.opposite_leaves, c.leaf_splay, c.forward_lean) = (1., 0., 1.);
+        (c.upward, c.outward, c.lean_rise) = (0., 0., 0.);
+        let shoot = grown(f);
+        // This blade has no simpler shape, so the clusters come next.
+        let fine = shoot.levels.len() - 1;
+        let kept = level_optical_area(&shoot, fine - 1) / level_optical_area(&shoot, fine);
+        assert!((0.85..=1.25).contains(&kept), "{kept} at {appress}");
+    }
+}
+
+/// A species is measured by the first leaf of its shoot.
+#[test]
+fn the_measured_leaf_keeps_its_size_as_the_shoot_forks() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    (f.element.length, f.element.width) = (0.004, 0.0015);
+    let mut long = |appress: f64| {
+        f.element.scale_appress = appress;
+        let shoot = grown(f.clone());
+        let leaf = &shoot.anatomy.as_ref().unwrap().vertices;
+        let leaf = &shoot.positions[leaf.start..leaf.end];
+        let from = |a: &Vec3| leaf.iter().map(|b| a.distance(*b)).fold(0., f64::max);
+        leaf.iter().map(from).fold(0., f64::max)
+    };
+    let mut last = long(0.);
+    for step in 1..=60 {
+        let now = long(f64::from(step) / 200.);
+        assert!(
+            (now / last - 1.).abs() < 0.03,
+            "{last} to {now} m at {step}"
+        );
+        last = now;
+    }
+}
+
 /// Exact mirror of `select::frame::thin_radius` in `telperion-render` so core
 /// coverage sweeps exercise the real standalone thinning & enlargement math.
 fn cpu_thin_radius(elem: &Element) -> f64 {

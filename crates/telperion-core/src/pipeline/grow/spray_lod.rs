@@ -29,8 +29,8 @@ pub(super) struct ShootNeedle {
     pub roll_up: Vec3,
     pub scale: f64,
     pub rad_scale: f64,
-    /// How many needles its cluster stands for.
-    pub stands_for: f64,
+    /// How much longer and wider its cluster is than itself.
+    pub cluster: (f64, f64),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -90,6 +90,56 @@ pub(super) fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
         area += 0.5 * (p1 - p0).cross(p2 - p0).length();
     }
     area
+}
+
+/// How much wider a needle's cluster is than itself when it stands for `count`
+/// needles, drawn with `coarse` triangles where they have `fine` ones.
+pub(super) fn needle_cluster(base: &Element, coarse: &[u32], fine: &[u32], count: f64) -> f64 {
+    let [coarse, fine] = [coarse, fine].map(|list| slice_area(&base.positions, list));
+    let finer = if coarse > 1e-12 && fine > coarse {
+        fine / coarse
+    } else {
+        1.0
+    };
+    count * finer
+}
+
+/// How much longer and wider the cluster is that stands for `count` leaves of
+/// a forked shoot, each `stout` times as thick as `base`. For more than three
+/// it is longer too, so it lies along its branch as they do. Its width is
+/// solved for their surface: a stout blade gains more by it than in proportion.
+pub(super) fn leaf_cluster(
+    base: &Element,
+    coarse: &[u32],
+    fine: &[u32],
+    count: f64,
+    stout: f64,
+) -> (f64, f64) {
+    let surface = |list: &[u32], long: f64, wide: f64| -> f64 {
+        let at = |i: u32| {
+            let p = base.positions[i as usize];
+            Vec3::new(p.x * wide, p.y * long, p.z * wide)
+        };
+        let triangles = list.as_chunks::<3>().0.iter();
+        triangles
+            .map(|t| {
+                let [a, b, c] = t.map(at);
+                0.5 * (b - a).cross(c - a).length()
+            })
+            .sum()
+    };
+    let long = (count / 3.).max(1.).sqrt();
+    let due = count * surface(fine, 1., stout);
+    let (mut low, mut high) = (0., 4. * count);
+    for _ in 0..30 {
+        let wide = 0.5 * (low + high);
+        if surface(coarse, long, stout * wide) < due {
+            low = wide;
+        } else {
+            high = wide;
+        }
+    }
+    (long, low)
 }
 
 /// A needle's surface with its section closed over that surface as built. A
@@ -342,19 +392,9 @@ pub(super) fn build_conifer_levels(
 
     let mid_start = level_indices.len() as u32;
     if mid_dev > coarse_dev && mid_dev < far_dev {
-        // Conserve optical area across needle stride and coarse 1-ring vs fine 2-ring topology.
-        let base_fine_area = slice_area(&base.positions, fine_indices);
-        let base_coarse_area = slice_area(&base.positions, coarse_indices);
-        let topo_ratio = if base_coarse_area > 1e-12 && base_fine_area > base_coarse_area {
-            base_fine_area / base_coarse_area
-        } else {
-            1.0
-        };
         let mut raw_mid = room(mid)?;
         for needle in mid_needles {
-            // A cluster stands for three leaves by its width. Where it stands
-            // for more it is longer too, so it lies along its branch as they do.
-            let long = (needle.stands_for / 3.0).max(1.0).sqrt();
+            let (long, wide) = needle.cluster;
             let v_start = positions.len();
             append_transformed_aniso(
                 base,
@@ -363,7 +403,7 @@ pub(super) fn build_conifer_levels(
                 needle.dir,
                 needle.roll_up,
                 needle.scale * long,
-                needle.rad_scale * (needle.stands_for * topo_ratio / long),
+                needle.rad_scale * wide,
                 positions,
                 &mut raw_mid,
                 coords,

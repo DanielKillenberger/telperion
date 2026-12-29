@@ -5,7 +5,9 @@
 //! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
-use super::spray_lod::{build_conifer_levels, slice_area, ShootNeedle, FAR};
+use super::spray_lod::{
+    build_conifer_levels, leaf_cluster, needle_cluster, slice_area, ShootNeedle, FAR,
+};
 use super::spray_sparse::SPARSE;
 use super::traits::Traits;
 use crate::math::{smoothstep, Transcendental, Vec3};
@@ -514,17 +516,22 @@ fn build_conifer_frond(
     let forks = forks.flatten();
     let forked = open * forks.as_ref().map_or(0., |f| smoothstep(0., 0.2, f.share));
     // The leaves of the bare shoot pass, by area, into those of the forked one:
-    // each shrinks or grows where it stands, so none ever moves.
-    if forks.is_some() {
+    // each shrinks or grows where it stands. Only the first keeps its size and
+    // turns into its like, for it is the leaf a species is measured by.
+    let mut own = stand.len();
+    if let Some(forks) = &forks {
+        let first = forks.leaves(&fan).next();
+        let first = first.map(|new| stand[0].toward(&new, forked));
         for leaf in &mut stand {
             *leaf = leaf.sized(1. - forked);
         }
+        if let Some(first) = first {
+            stand[0] = first;
+        }
         stand.retain(|leaf| leaf.size > least);
-    }
-    let own = stand.len();
-    if let Some(forks) = &forks {
+        own = stand.len();
         reserve(&mut stand, forks.count(), "leaf spray")?;
-        let new = forks.leaves(&fan).map(|leaf| leaf.sized(forked));
+        let new = forks.leaves(&fan).skip(1).map(|leaf| leaf.sized(forked));
         stand.extend(new.filter(|leaf| leaf.size > least));
     }
     let n_needles = stand.len();
@@ -532,6 +539,15 @@ fn build_conifer_frond(
     // many, have about as many clusters as a needled shoot.
     let clusters = [(own, 3), (n_needles - own, ((n_needles - own) / 48).max(3))];
     let n_clusters: usize = clusters.iter().map(|(n, by)| n.div_ceil(*by)).sum();
+    let stout = 0.92 + 0.14 * sa;
+    let [of_needles, of_leaves] = clusters.map(|(n, by)| n as f64 / n.div_ceil(by).max(1) as f64);
+    let widened = [
+        (
+            1.,
+            needle_cluster(base, coarse_indices, fine_indices, of_needles),
+        ),
+        leaf_cluster(base, coarse_indices, fine_indices, of_leaves, stout * full),
+    ];
     // Every needle, the mid level's again, the sparse level's spikes, the far
     // level's quads and the cores: each store at its final size, so none grows
     // past its reserve.
@@ -549,7 +565,7 @@ fn build_conifer_frond(
             roll_up,
             size: sc_len,
         } = leaf;
-        let sc_rad = sc_len * (0.92 + 0.14 * sa);
+        let sc_rad = sc_len * stout;
         leaves += sc_len * sc_rad;
         let v_off = positions.len() as u32;
         let (use_fine, sc_rad) = if i == 0 {
@@ -581,19 +597,15 @@ fn build_conifer_frond(
         for &idx in use_coarse {
             coarse.push(v_off + idx);
         }
-        let (k, (n, by)) = if i < own {
-            (i, clusters[0])
-        } else {
-            (i - own, clusters[1])
-        };
-        if k % by == 0 {
+        let (k, set) = if i < own { (i, 0) } else { (i - own, 1) };
+        if k % clusters[set].1 == 0 {
             mid_needles.push(ShootNeedle {
                 origin: orig,
                 dir,
                 roll_up,
                 scale: sc_len,
                 rad_scale: sc_rad,
-                stands_for: n as f64 / n.div_ceil(by) as f64,
+                cluster: widened[set],
             });
         }
     }

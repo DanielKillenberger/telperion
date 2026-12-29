@@ -107,7 +107,9 @@ impl Collar {
 pub(crate) fn shoot_volume(tree: &Tree) -> f64 {
     let mut vol = 0.0_f64;
     for (i, node) in tree.nodes.iter().enumerate().skip(1) {
-        let Some(p) = node.parent else { continue };
+        let Some(p) = node.parent.filter(|_| !node.dead) else {
+            continue;
+        };
         let start = tree.cane_foot(i).unwrap_or(tree.nodes[p as usize].position);
         let len = start.distance(node.position);
         if len <= 0.0 {
@@ -821,8 +823,7 @@ pub(crate) fn layout_roots_on_ground(
         return Ok(Vec::new());
     }
     let trunk_height = tree
-        .nodes
-        .iter()
+        .living()
         .map(|n| n.position.y - origin.y)
         .fold(tree.stood.height - origin.y, f64::max)
         .max(r0);
