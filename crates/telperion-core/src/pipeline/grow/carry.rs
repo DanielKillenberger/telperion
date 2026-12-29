@@ -79,7 +79,7 @@ plain! {
     Scar { parent, station, heading, radius, year }
     Trim { seg, share }
     TwigEnd { seg, length, run, saw }
-    Hung { key, lever, length }
+    Hung { key, lever, length, order }
     Stroke { plane, year, tool, grain }
     Taper { reach, lost }
     Drawn { girth, aside }
