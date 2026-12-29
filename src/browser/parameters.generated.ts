@@ -571,6 +571,8 @@ export interface Family {
     ovaryExpansion: number;
     /** Axial growth relative to radial ovary expansion. */
     axialExpansion: number;
+    /** How much longer a fruit grows between its two ends once it is as wide as it gets, in its own half widths: a pod's length. The ends keep their shape and the sides between them run on. */
+    ovaryElongation: number;
     /** How much less a fruit grows through its thickness than across, as a share: at zero it is round, at 0.9 a flat pod or an elm's seed. */
     ovaryFlattening: number;
     /** How far the margin of a fruit's wall grows out into a thin wing, in the fruit's own half widths. Zero grows none. */
@@ -1375,6 +1377,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/fruitSet", label: "fruit set", kind: "real", optional: false, meaning: "Propensity for a floret to retain its ovary after flowering.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/ovaryExpansion", label: "ovary expansion", kind: "real", optional: false, meaning: "Radial ovary expansion in petal lengths.", unit: "petal lengths", low: 0, high: 12, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/axialExpansion", label: "axial expansion", kind: "real", optional: false, meaning: "Axial growth relative to radial ovary expansion.", unit: "ratio", low: 0.25, high: 4, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/ovaryElongation", label: "ovary elongation", kind: "real", optional: false, meaning: "How much longer a fruit grows between its two ends once it is as wide as it gets, in its own half widths: a pod's length. The ends keep their shape and the sides between them run on.", unit: "half widths", low: 0, high: 80, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/ovaryFlattening", label: "ovary flattening", kind: "real", optional: false, meaning: "How much less a fruit grows through its thickness than across, as a share: at zero it is round, at 0.9 a flat pod or an elm's seed.", unit: "share", low: 0, high: 0.98, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/wing", label: "wing", kind: "real", optional: false, meaning: "How far the margin of a fruit's wall grows out into a thin wing, in the fruit's own half widths. Zero grows none.", unit: "half widths", low: 0, high: 20, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/wingAt", label: "wing at", kind: "real", optional: false, meaning: "Where round the fruit its wing grows most: 0 at the tip as an ash's, 90 at both sides, 180 at the stalk.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "no fruit set, or `wing` zero", reach: "mature", group: "flowers" },
@@ -1607,5 +1610,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "426c9f05471b934a";
+export const PARAMETERS_REVISION = "355817fb7448da50";
 export const CORE_VERSION = "0.1.0";

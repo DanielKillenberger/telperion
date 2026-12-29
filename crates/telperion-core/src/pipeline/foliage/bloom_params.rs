@@ -64,6 +64,16 @@ crate::catalogue::rows! {
             applies: "no fruit set",
             dial: crate::catalogue::FLOWERS,
         },
+        /// How much longer a fruit grows between its two ends once it is as wide
+        /// as it gets, in its own half widths: a pod's length. The ends keep
+        /// their shape and the sides between them run on.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub ovary_elongation: f64 = "ovaryElongation" "half widths" Bounds::closed(0.0, 80.0) => [Plan] {
+            wire: 511,
+            check: input(Site::Bloom, 50, "ovary elongation"),
+            applies: "no fruit set",
+            dial: FLOWERS,
+        },
         /// How much less a fruit grows through its thickness than across, as a
         /// share: at zero it is round, at 0.9 a flat pod or an elm's seed.
         #[cfg_attr(feature = "json", serde(default))]
@@ -493,6 +503,7 @@ impl Default for BloomParams {
             fruit_set: 0.0,
             ovary_expansion: 1.0,
             axial_expansion: 1.0,
+            ovary_elongation: 0.0,
             ovary_flattening: 0.0,
             wing: 0.0,
             wing_at: 0.0,

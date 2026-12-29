@@ -34,3 +34,13 @@ f['bloom'].update(fruitRipening=.12)
 f['bloom']['displayPhase'] = .58
 f['material'].update(fruitRed=.38, fruitGreen=.4, fruitBlue=.1)
 json.dump(f, open(R + 'maple-summer.family.json', 'w'))
+# 4-7.5 cm long, 7.5 mm broad, flattened (sheet: golden-chain-tree).
+chain = S + 'golden-chain-tree/made/2/family.json'
+make('pod', chain, (.34, .40, .16), petalLength=.0038, ovaryExpansion=1., axialExpansion=1.1, ovaryElongation=12.5,
+     ovaryFlattening=.45, fruitRipening=.2, fruitHang=.3, florets=12, scatter=.25)
+# 30-60 cm long, 1.5-2.5 cm broad, round (sheet: golden-shower-tree).
+make('long', chain, (.05, .03, .02), petalLength=.01, ovaryExpansion=1., axialExpansion=1.1, ovaryElongation=43.,
+     fruitRipening=.2, fruitHang=.3, florets=1, scatter=.25, flowering=.3)
+f = json.load(open(R + 'pod.family.json'))
+f['bloom'].update(ovaryElongation=0, ovaryFlattening=0, ovaryExpansion=2., axialExpansion=4.)
+json.dump(f, open(R + 'pod-round.family.json', 'w'))

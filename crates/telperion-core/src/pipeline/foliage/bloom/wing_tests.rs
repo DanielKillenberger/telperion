@@ -77,6 +77,28 @@ fn a_flat_fruit_loses_only_its_thickness() {
 }
 
 #[test]
+fn a_pod_grows_longer_and_no_wider() {
+    let bare = spans(&seed());
+    for ovary_elongation in [0.5, 14., 80.] {
+        let pod = spans(&BloomParams {
+            ovary_elongation,
+            ..seed()
+        });
+        assert!((pod[2] - bare[2] - 0.004 * ovary_elongation).abs() < 0.003);
+        assert!([0, 1, 3].iter().all(|k| pod[*k] < 1.05 * bare[*k]));
+    }
+    // A long one keeps its width along most of it.
+    let (_, at) = skin(&BloomParams {
+        ovary_elongation: 60.,
+        ..seed()
+    });
+    let wide: Vec<_> = at.iter().filter(|v| v.x.abs() > 0.75 * 0.004).collect();
+    let most = wide.iter().map(|v| v.y).fold(0., f64::max);
+    let least = wide.iter().map(|v| v.y).fold(1., f64::min);
+    assert!(most - least > 0.6 * 60. * 0.004, "{least} {most}");
+}
+
+#[test]
 fn a_second_part_grows_in_from_nothing_and_the_two_lean_apart() {
     let at = |carpels, carpel_spread| {
         spans(&BloomParams {
@@ -125,6 +147,7 @@ fn every_level_of_a_winged_pair_is_closed_and_as_cheap_far_off() {
                     wing_spread,
                     carpels,
                     ovary_flattening: 0.5,
+                    ovary_elongation: 3.,
                     ..seed()
                 };
                 let (e, _) = skin(&p);
@@ -161,4 +184,36 @@ fn rows_of_a_wing_that_is_not_there_change_nothing() {
     };
     assert_eq!(pair.solid(), 2. * p.solid());
     assert!(fruit::active(&pair));
+}
+
+/// Two sides of a sheet on the same corners cancel each other's normals, and
+/// the renderer has nothing left to light it by.
+#[test]
+fn no_corner_of_a_far_pair_faces_both_ways() {
+    let (e, _) = skin(&BloomParams {
+        wing: 7.5,
+        wing_spread: 0.42,
+        wing_asymmetry: 0.6,
+        ovary_flattening: 0.3,
+        carpels: 2.,
+        ..seed()
+    });
+    for level in &e.levels {
+        let drawn = &e.level_indices[level.indices.start as usize..level.indices.end as usize];
+        let mut facing = std::collections::BTreeMap::new();
+        for t in drawn.as_chunks::<3>().0 {
+            if e.coords[2 * t[0] as usize] != 2. {
+                continue;
+            }
+            let [a, b, c] = t.map(|i| e.positions[i as usize]);
+            let face = (b - a).cross(c - a);
+            for i in t {
+                let sum = facing.entry(*i).or_insert((Vec3::ZERO, 0.));
+                *sum = (sum.0 + face, sum.1 + face.length());
+            }
+        }
+        for (i, (sum, all)) in facing {
+            assert!(sum.length() > 1e-3 * all, "corner {i} faces both ways");
+        }
+    }
 }

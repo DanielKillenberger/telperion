@@ -2761,6 +2761,16 @@ Axial growth relative to radial ovary expansion.
 - dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/ovaryElongation`
+
+How much longer a fruit grows between its two ends once it is as wide as it gets, in its own half widths: a pod's length. The ends keep their shape and the sides between them run on.
+
+- real, half widths, [0, 80], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 50, as invalid input `ovary elongation`
+- dormant: no fruit set
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/ovaryFlattening`
 
 How much less a fruit grows through its thickness than across, as a share: at zero it is round, at 0.9 a flat pod or an elm's seed.

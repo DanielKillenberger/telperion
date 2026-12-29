@@ -1,7 +1,10 @@
 //! The ovary and corolla share a floret's lineage, pedicel and placement.
 use super::{cover, presence, smooth, unit, wing, BloomParams, Element, Vec3, OPENING};
 use crate::{math::Transcendental, support::lineage_keys::FRUIT_SET};
-use std::f64::consts::{PI, TAU};
+use std::{
+    collections::BTreeMap,
+    f64::consts::{PI, TAU},
+};
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Ovary {
@@ -116,7 +119,8 @@ impl BloomParams {
     /// not its wing, which weighs next to nothing.
     pub(super) fn solid(&self) -> f64 {
         let parts = 1. + (self.carpels - 1.).powi(3);
-        self.axial_expansion * (1. - self.ovary_flattening) * parts
+        let long = self.axial_expansion + 0.5 * self.ovary_elongation;
+        long * (1. - self.ovary_flattening) * parts
     }
 }
 
@@ -166,8 +170,10 @@ impl Skin {
         let neck = stretch * (1. - 0.34 * lateral);
         let ribs = stretch * lateral;
         let order = p.petals.floor();
-        // The whorls leave no mark on a wall that grows out flat.
-        let marked = 1. - (p.ovary_flattening + p.wing).min(1.);
+        // The whorls leave no mark on a wall that grows out flat or long.
+        let marked = 1. - (p.ovary_flattening + p.wing + p.ovary_elongation).min(1.);
+        // A short pod tapers all along; a long one keeps its width.
+        let even = p.ovary_elongation / (p.ovary_elongation + 8.);
         // Meridian samples in radial and axial growth units, followed
         // by their additional displacement under shoulder expansion.
         const SECTION: [[f64; 4]; 13] = [
@@ -192,6 +198,8 @@ impl Skin {
             let narrow = 1. - smooth((t - 0.20) / 0.49);
             let width = (width + shoulders * dw) * (1. - 0.73 * neck * narrow);
             let height = height + shoulders * dh + 0.34 * neck * narrow * smooth((t - 0.09) / 0.24);
+            let along = smooth(t) + even * (smooth(2.5 * t - 0.75) - smooth(t));
+            let along = r * p.ovary_elongation * along;
             for k in 0..if pole { 1 } else { SIDES } {
                 let theta = TAU * k as f64 / SIDES as f64;
                 let (z, x) = theta.sin_cos_fixed();
@@ -209,7 +217,7 @@ impl Skin {
                 let rim = 0.16 * shoulders * latitude.powi(3) * width;
                 let y = height + rim * lobe + 0.034 * width * z + 0.061 * remnant * lobe;
                 let thin = w * z * (1. - p.ovary_flattening);
-                let at = wing::grown(p, r, (t, theta), Vec3::new(w * x, a * y, thin));
+                let at = wing::grown(p, r, (t, theta), Vec3::new(w * x, a * y + along, thin));
                 e.positions.push(at);
                 // A flat wall has no withered calyx at its tip to colour.
                 e.coords.extend([2., (latitude * marked) as f32]);
@@ -264,8 +272,31 @@ impl Skin {
                 cover::over(e, &mut own, &whole, (ends[0] + ends[1]) * 0.5);
                 farthest = farthest.max(cover::off(e, &own, &whole));
             }
+            if steps[halved].1 == SIDES / 2 {
+                two_sided(e, &mut own);
+            }
             indices.append(&mut own);
         }
         farthest
+    }
+}
+
+/// Gives the back of a flat sheet corners of its own, so each side is lit by
+/// the way it faces.
+fn two_sided(e: &mut Element, sheet: &mut [u32]) {
+    let mut back = BTreeMap::new();
+    for t in sheet.as_chunks_mut::<3>().0 {
+        let [a, b, c] = t.map(|i| e.positions[i as usize]);
+        if (b - a).cross(c - a).z >= 0. {
+            continue;
+        }
+        for i in t {
+            *i = *back.entry(*i).or_insert_with(|| {
+                let k = *i as usize;
+                e.positions.push(e.positions[k]);
+                e.coords.extend_from_within(2 * k..2 * k + 2);
+                e.positions.len() as u32 - 1
+            });
+        }
     }
 }
