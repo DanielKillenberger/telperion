@@ -108,9 +108,9 @@ export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, r
       if (typing.current || stage.current !== live) return;
       const free = covered(main);
       const find = main.classList.contains("finding");
-      // On a wide stage a spreading mix can fill the space above the bar.
-      // Only the gallery needs the square crop of its cards.
-      const area = !on && subject === "blend" ? free : margin(frame(main, free), main.clientWidth);
+      // The wind sheet leaves the whole space above it to the moving crown.
+      const useStage = subject === "tree" && sheet === "motion" || !on && subject === "blend";
+      const area = useStage ? free : margin(frame(main, free), main.clientWidth);
       live.setFree(hidden ? null : area, glide && !find);
     };
     say();
