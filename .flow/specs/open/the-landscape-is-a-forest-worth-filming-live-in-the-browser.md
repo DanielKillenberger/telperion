@@ -91,6 +91,8 @@ The host asks that each fallen blade keep its family’s size and outline, inclu
 
 - Preserve the growing valley's original water calculation outside the woodland. Validate supplied plants before thinning as well as after generating the floor. The host approved the shared scattering correction on single trees on 28 Dec. Each shadow sample already attenuates the direct energy, so leave that correction shared.
 
+- After the joined 0.7 views the host kept the prepared ferns and asked for an uneven sward in open light and along both shores, with litter under closed crowns. Thin grass past about 25 m and in the dark. Break up the paper-white shoreline. Reconsider the facing leaf groups only within the measured budget. Keep the two desktop poses, compare full-size draws side by side and take one quiet reading of the resulting walk. [Both shores](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#both-shores) records this comparison.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.

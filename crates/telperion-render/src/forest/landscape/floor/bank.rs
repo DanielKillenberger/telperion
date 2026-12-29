@@ -85,24 +85,37 @@ pub(in super::super) fn dress_bank(
     // Both sowings share one waterline. Cut channels after planting so
     // the second set of clumps cannot fill the openings in the first.
     break_reeds(data, centre);
+    // Keep the original meadow in clearings, but thin its scattered
+    // shoots where little sky reaches the ground.
+    data.tufts.retain(|plant| {
+        let [x, _, z, _] = plant.pos_scale.map(f64::from);
+        let dark = smoothstep(0.24, 0.47, floor.shade(x, z));
+        let key = u64::from((x as f32).to_bits()) << 32 | u64::from((z as f32).to_bits());
+        unit(key, 1530) >= 0.95 * dark
+    });
     // Herbs and shade grasses share the first sowing. Two lighter
     // sowings follow the sky above the water and breaks in the canopy.
     const SOWING: u64 = 7200;
     let side = (cx - creek_x(cz)).signum();
-    for i in 0..3 * SOWING + 2100 {
+    const SHORE: u64 = 4900;
+    for i in 0..3 * SOWING + 2 * SHORE {
         let (a, b) = r2(i + (5 << 22));
         // Continue the colonies around the bend where the circular bed
         // falls away. Follow the waterline, including on the outside turn.
         let bend = i >= 3 * SOWING;
         let (x, z, near) = if bend {
             let z = cz + 44. * (b - 0.5);
-            let x = creek_x(z) + side * (SHORE_M + 0.78 + 4.8 * a);
-            let d = (x - cx).hypot(z - cz);
-            (
-                x,
-                z,
-                smoothstep(3.5, 7., d) * (1. - smoothstep(16., 22., d)),
-            )
+            let facing = i >= 3 * SOWING + SHORE;
+            let bank = if facing { -side } else { side };
+            let x = creek_x(z) + bank * (SHORE_M + 0.45 + 5.2 * a);
+            // On the far shore only the length along the creek matters.
+            // The whole channel lies between that shore and the bed.
+            let join = if facing {
+                0.86
+            } else {
+                0.30 + 0.58 * smoothstep(4., 9., (x - cx).hypot(z - cz))
+            };
+            (x, z, join * (1. - smoothstep(14., 22., (z - cz).abs())))
         } else {
             let x = cx + 24. * (a - 0.5);
             let z = cz + 24. * (b - 0.5);
@@ -113,27 +126,34 @@ pub(in super::super) fn dress_bank(
             continue;
         }
         let dark = floor.shade(x, z);
-        let open = 1. - smoothstep(0.07, 0.52, dark);
-        let wet = 1. - smoothstep(1., 5., bank);
+        let open = 1. - smoothstep(0.16, 0.47, dark);
+        let wet = (1. - smoothstep(1.8, 5.6, bank)) * (1. - smoothstep(0.41, 0.65, dark));
         let herb = unit(i, 1502) < 0.055 + 0.14 * dark;
         let exposure = open.max(1. - smoothstep(3.5, 7., bank));
         if i >= SOWING && !bend && (herb || unit(i, 1506) >= 0.9 * exposure) {
             continue;
         }
-        let patch = smoothstep(0.31, 0.68, fbm(x / 1.3, z / 1.8, 3, 1510));
-        let vigour = (0.14 + 0.86 * patch) * (0.23 + 0.77 * open.max(wet));
+        let island = fbm(x / 1.3, z / 1.8, 3, 1510);
+        let patch = smoothstep(0.37, 0.59, island);
+        let hollow = smoothstep(0.31, 0.55, fbm(x / 0.76, z / 0.93, 2, 1533));
+        let growth = if (x - creek_x(z)) * side < 0. {
+            0.28 + 0.72 * patch
+        } else {
+            (0.07 + 0.93 * patch) * (0.42 + 0.58 * hollow)
+        };
+        let vigour = growth * (0.05 + 0.95 * open.max(wet));
         let chance = if herb { 0.18 + 0.28 * patch } else { vigour };
         if unit(i, 1503) >= chance {
             continue;
         }
 
         let age = 0.58 * unit(i, 1504) + 0.42 * fbm(x / 2., z / 3., 2, 1515);
-        let size = (0.29 + 0.33 * unit(i, 1505)) * (0.78 + 0.55 * vigour);
+        let size = (0.35 + 0.39 * unit(i, 1505)) * (0.72 + 0.66 * vigour);
         let count = if herb { 4 } else { 5 + (6. * patch) as u64 };
         for j in 0..count {
             let draw = |salt| unit(i * 16 + j, salt);
             let turn = TAU * draw(1520);
-            let r = 0.24 * draw(1521);
+            let r = 0.26 * draw(1521).sqrt();
             let (x, z) = (x + r * turn.cos(), z + r * turn.sin());
             if x.abs().max(z.abs()) >= super::super::EXTENT_M / 2.
                 || water(x, z) > 0.46
@@ -142,11 +162,16 @@ pub(in super::super) fn dress_bank(
             {
                 continue;
             }
-            let scale = size * (0.61 + 0.69 * draw(1522));
-            let tint = 0.72 * age + 0.28 * draw(1523);
+            let scale = size * (0.51 + 0.84 * draw(1522));
+            let tint = 0.68 * age + 0.32 * draw(1523) - 0.09 * wet;
             let plant = instance(
                 [x, mesh_height(x, z), z, scale],
-                [TAU * draw(1524), 0.54 * (draw(1525) - 0.5), dark, tint],
+                [
+                    TAU * draw(1524),
+                    0.80 * (draw(1525) - 0.5),
+                    dark,
+                    tint.max(0.),
+                ],
             );
             if herb {
                 data.fronds.push(plant);
@@ -273,4 +298,25 @@ fn woodland_facing_shore_grows_tall_and_short_reeds_in_separate_groups() {
     }
     assert!(stems.contains(&0) && stems.iter().any(|&n| n > 8));
     assert!(low > 0 && high > 0);
+}
+
+#[test]
+fn grass_gathers_in_colonies_on_both_shores() {
+    let mut data = UndergrowthData::default();
+    dress_bank(&mut data, [29.12, 54.], 1., &[]);
+    for side in [-1., 1.] {
+        let mut density = [0; 16];
+        for tuft in &data.tufts {
+            let [x, _, z, _] = tuft.pos_scale.map(f64::from);
+            let bank = side * (x - creek_x(z)) - SHORE_M;
+            if (0.5..3.5).contains(&bank) && (38.0..54.0).contains(&z) {
+                density[(z - 38.) as usize] += 1;
+            }
+        }
+        assert!(density.iter().sum::<usize>() > 800, "{density:?}");
+        assert!(
+            density.iter().max().unwrap() > &(3 * density.iter().min().unwrap()),
+            "{density:?}"
+        );
+    }
 }

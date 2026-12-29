@@ -408,7 +408,7 @@ impl UndergrowthGpu {
             if i == 0 && litter.is_some() {
                 // Beyond the bank, let the ground carry the colour of
                 // fine grass before even the seed heads drop below a pixel.
-                kind.fade[..2].copy_from_slice(&[21., 44.]);
+                kind.fade[..2].copy_from_slice(&[19., 28.]);
                 kind.accent[3] = if pipelines.multisampled { 1. } else { 0. };
             }
             add(shape, kind, data.layers()[i], NAMES[i], counts[i]);

@@ -42,8 +42,8 @@ pub(crate) fn woodland_tuft() -> GrowthMesh {
     for i in 0..4 {
         let spread = (i as f32 + 0.5 * jitter(i, 71)) / 4.;
         let h = 0.45 - 0.19 * spread + 0.09 * jitter(i, 72);
-        let r = 0.05 + 0.26 * spread;
-        let w = 0.008 + 0.004 * jitter(i, 73);
+        let r = 0.066 + 0.33 * spread;
+        let w = 0.013 + 0.008 * jitter(i, 73);
         ribbon(
             &mut mesh,
             2.4 * i as f32,
@@ -51,9 +51,9 @@ pub(crate) fn woodland_tuft() -> GrowthMesh {
             0.68 + 0.37 * spread,
             &[
                 [0.017, -0.05, w, 0.],
-                [0.24 * r, h * 0.57, w, 0.36],
-                [0.61 * r, h * 0.89, w * 0.69, 0.72],
-                [r, h * (1. - 0.51 * spread * spread), 0., 1.],
+                [0.18 * r, h * 0.57, w, 0.36],
+                [0.53 * r, h * 0.91, w * 0.78, 0.72],
+                [r, h * (1. - 0.71 * spread * spread), 0., 1.],
             ],
         );
     }

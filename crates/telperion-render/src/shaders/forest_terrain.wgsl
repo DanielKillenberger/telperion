@@ -325,7 +325,8 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     var tilt = vec2f(0);
     // Flood debris and moss extend beyond the shade of the last crown.
     let bank = 1.0 - smoothstep(1.6, 4.8, from_water + tufts);
-    let woods = max(smoothstep(0.06, 0.42, gathered), bank) * (1.0 - rocky) * (1.0 - deep_wood)
+    let debris = select(bank, bank * (0.54 + 0.46 * smoothstep(0.13, 0.41, gathered)), u.ground_colour.w != 0.0);
+    let woods = max(smoothstep(0.06, 0.42, gathered), debris) * (1.0 - rocky) * (1.0 - deep_wood)
         * (1.0 - trodden) * smoothstep(0.06, 0.84, from_water);
     if (woods > 0.0) {
         // Beyond a four-to-one footprint the four strips can no longer
