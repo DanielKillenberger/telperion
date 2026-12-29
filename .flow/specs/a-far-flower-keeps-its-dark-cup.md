@@ -56,4 +56,9 @@ Every step's stalk ends in a three-sided cup, closed under the petals. The three
 
 ## Open Questions
 
+- **A cheaper far flower.** The cost of a cherry in full view is its flowers' far steps, not the cup alone: about 24 ms at 1080p on an M3 Max with 135,000 flowers, each 27 triangles in the coarsest step (petals 10, stamens 2, stalk and cup 15). Nine triangles more cost 3.3 ms, six 2.6 ms, and three vertices fewer nothing, so the count of triangles is what to cut. None of these is tried:
+  - The flat card that already stands for a flower under 4 pixels, taken from nearer, with the cup's share of dark red in its colour. It would replace all 27.
+  - A step for a whole cluster of flowers, between the single flower and the card.
+  - A bare stalk of fewer than six triangles where it is thinner than a pixel.
+  Each has to pass `every_step_keeps_the_cover_and_colour_of_the_finest` over the twelve trees with its bars as they are.
 - Why a wide group of a cherry's flowers is too bright from above in `packages/three`. Not looked for.
