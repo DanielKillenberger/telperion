@@ -40,7 +40,7 @@ kg of carbon a year.
 
 ## Correction
 
-SPACE.md, the report on it and the private page said that only one side tip in ten to twenty grows. That was wrong: the script counted dead tips too. About half of the living ones grow. The rest of SPACE.md does not use the count.
+SPACE.md and the report on it said that only one side tip in ten to twenty grows. That was wrong: the script counted dead tips too. About half of the living ones grow. The rest of SPACE.md does not use the count.
 
 ## Weak points
 

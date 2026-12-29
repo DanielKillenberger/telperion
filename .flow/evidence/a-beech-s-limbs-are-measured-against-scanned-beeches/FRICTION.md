@@ -19,3 +19,5 @@
 - 29 Dec 2026, reading limb ends from the points of 18 trees took almost two minutes at four threads. The lines are fitted anew each time; keeping them would make every later question cost seconds.
 - 29 Dec 2026, the space trial: the machine ran at load 50 to 65, so growing 12 trees took seconds and reading them as points minutes. Splitting the reading by arm kept each part under two minutes.
 - 29 Dec 2026, a wrong count: `tips.py` counted every place where a tip had once stood as a living tip, so a merged file and a report said one in ten to twenty grows instead of about half. Checking the count against the tree's living tips, one line, would have caught it.
+- 29 Dec 2026, the climb: the first score hardly saw the crown's outline and not at all that growth had stopped at 26 m. A picture after ten minutes showed both. Looking at trees before a long search, not after it, would have saved about 30 minutes of climbing.
+- 29 Dec 2026, drawing: a picture takes one or two seconds at the card, and waiting for the card took up to 15 minutes.
