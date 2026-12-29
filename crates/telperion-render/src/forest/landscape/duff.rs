@@ -360,7 +360,7 @@ fn bed([cx, cz]: [f64; 2], leaves: &[Blade]) -> Result<GrowthMesh> {
     Ok(mesh)
 }
 
-// Sparse drifts along the bank beyond the dense bed. At a grazing angle
+// Drifts along the bank beyond the dense bed. At a grazing angle
 // the raised edges still show when a whole flat leaf fits in a pixel.
 fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut UndergrowthData) {
     let side = (cx - creek_x(cz)).signum();
@@ -385,15 +385,15 @@ fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut
                 .push(super::floor::stone(x, z, size, 0.34, turn));
             continue;
         }
-        let beyond = smoothstep(4., 9., distance).max(gravel);
-        let density = edge * beyond * smoothstep(0.25, 1.2, bank) * (0.06 + 0.56 * patch);
+        let beyond = smoothstep(3.5, 6.5, distance).max(gravel);
+        let density = edge * beyond * smoothstep(0.25, 1.2, bank) * (0.18 + 0.68 * patch);
         if draw(7) >= density {
             continue;
         }
         let at = Vec3::new(x, mesh_height(x, z), z);
         let tone = draw(8) as f32;
         let leaf = &leaves[(draw(10) * leaves.len() as f64) as usize];
-        if draw(9) < 0.13 {
+        if draw(9) < 0.055 {
             stick(
                 mesh,
                 at,
@@ -403,7 +403,19 @@ fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut
                 tone * 0.24,
             );
         } else if leaf.params.section_roundness < 0.5 {
-            pick(draw(12)).lay(mesh, at, yaw, draw(11), 0.16 + 0.81 * tone, true);
+            // Last year's litter gathers in pockets between the roots.
+            // Thin the pockets out both at the shoal and into the distance.
+            let cover = (1. - gravel) * (1. - smoothstep(15., 23., distance));
+            let count = 1 + (cover * (3. + 5. * patch) + draw(13)) as u64;
+            for j in 0..count {
+                let k = 14 + 6 * j;
+                let (s, c) = (TAU * draw(k)).sin_cos();
+                let r = 0.19 * draw(k + 1).sqrt();
+                let (x, z) = (x + r * s, z + r * c);
+                let p = Vec3::new(x, mesh_height(x, z), z);
+                let age = 0.10 + 0.29 * tone + 0.54 * draw(k + 5) as f32;
+                pick(draw(k + 2)).lay(mesh, p, yaw + 5.4 * draw(k + 3), draw(k + 4), age, true);
+            }
         }
     }
 }

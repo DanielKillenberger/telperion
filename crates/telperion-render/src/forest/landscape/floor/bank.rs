@@ -78,11 +78,22 @@ pub(in super::super) fn dress_bank(
     // Herbs and shade grasses share the first sowing. Two lighter
     // sowings follow the sky above the water and breaks in the canopy.
     const SOWING: u64 = 7200;
-    for i in 0..3 * SOWING {
+    let side = (cx - creek_x(cz)).signum();
+    for i in 0..3 * SOWING + 2100 {
         let (a, b) = r2(i + (5 << 22));
-        let x = cx + 24. * (a - 0.5);
-        let z = cz + 24. * (b - 0.5);
-        let near = 1. - smoothstep(6., 12., (x - cx).hypot(z - cz));
+        // Continue the colonies around the bend where the circular bed
+        // falls away. Follow the waterline, including on the outside turn.
+        let bend = i >= 3 * SOWING;
+        let (x, z, near) = if bend {
+            let z = cz + 44. * (b - 0.5);
+            let x = creek_x(z) + side * (SHORE_M + 0.78 + 4.8 * a);
+            let d = (x - cx).hypot(z - cz);
+            (x, z, smoothstep(3.5, 7., d) * (1. - smoothstep(16., 22., d)))
+        } else {
+            let x = cx + 24. * (a - 0.5);
+            let z = cz + 24. * (b - 0.5);
+            (x, z, 1. - smoothstep(6., 12., (x - cx).hypot(z - cz)))
+        };
         let bank = (x - creek_x(z)).abs() - SHORE_M;
         if bank < 0.2 || unit(i, 1501) >= near * density {
             continue;
@@ -92,7 +103,7 @@ pub(in super::super) fn dress_bank(
         let wet = 1. - smoothstep(1., 5., bank);
         let herb = unit(i, 1502) < 0.055 + 0.14 * dark;
         let exposure = open.max(1. - smoothstep(3.5, 7., bank));
-        if i >= SOWING && (herb || unit(i, 1506) >= 0.9 * exposure) {
+        if i >= SOWING && !bend && (herb || unit(i, 1506) >= 0.9 * exposure) {
             continue;
         }
         let patch = smoothstep(0.31, 0.68, fbm(x / 1.3, z / 1.8, 3, 1510));
@@ -140,6 +151,11 @@ fn woodland_colonies_thin_in_place_above_the_waterline() {
     dress_bank(&mut full, [29.12, 54.], 1., &[]);
     dress_bank(&mut half, [29.12, 54.], 0.5, &[]);
     full.validate().unwrap();
+    let bend = full.tufts.iter().filter(|p| {
+        let [x, _, z, _] = p.pos_scale.map(f64::from);
+        (37. ..42.).contains(&z) && (1. ..4.).contains(&(x - creek_x(z) - SHORE_M))
+    });
+    assert!(bend.count() > 100);
     for (dense, sparse) in [(&full.tufts, &half.tufts), (&full.fronds, &half.fronds)] {
         assert!(!sparse.is_empty() && sparse.len() < dense.len());
         let mut all = dense.iter();
