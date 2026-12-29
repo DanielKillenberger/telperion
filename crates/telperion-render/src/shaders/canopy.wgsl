@@ -7,7 +7,7 @@
 // around them beside it (`crown_light.wgsl`).
 
 // Replace the grey crown factor in leaf_open_light with the light
-// through the same opening. Keep the material and lobe factors there.
+// through the same opening. Keep the material and local mass factors there.
 // Only recorded sky uses this ratio: its overhead is at least 0.12
 // and ambient at least 0.48. A geometric chord has no such bounds.
 fn leaf_access(shade: LeafShade, overhead: f32, bounce: vec3f, strength: f32, recorded: bool) -> vec3f {

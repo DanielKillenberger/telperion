@@ -442,6 +442,57 @@ There is no new hole in the opposite crown, but the shadow above its
 fork looks flatter. These pictures and the timings precede the next
 join with master. The timing also predates the sky correction.
 
+The four results repeated after joining master at f92a45908
+(forked shoots and the complete outline of lobed leaves). On
+e451b2e44 the approach had the same mean, p95, maximum and evictions.
+The initial join failed to compile where the forest floor followed
+the former margin API. The stack now uses the full outline there.
+The litter thickness and falloff test passed. The selection vocabulary
+test failed on a comment about local mass. It passed after rewording
+the comment, with the same test and shader calculations.
+
+### The opening below and beside a leaf
+
+A leaf's recorded sky averages nine or thirteen upward rays. The
+mature density grid stays on the CPU. Both draws know the resting
+position and crown ellipsoid. Measure how far the ray to the ground
+and each of four horizontal rays must go inside that ellipsoid.
+The material sets the loss per crown radius. A second trial uses the
+leaf's recorded opening as a local estimate of how much low sky and
+nearby foliage the surrounding spray screens. Apply that extra factor
+to the sides only. The two trials keep direct light, transmitted sun,
+sky, reflection and the material settings fixed.
+
+The browser trials used the same packed stand as the sky correction,
+before the join. The control repeated byte for byte at both poses.
+The two image columns give the fifth percentile and mean of display luma.
+
+| Light | Opening, left bank | End, opposite beech | Approach maximum | Spruce 50 m far ×2 |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier shade | 33.86 / 54.12 | 32.80 / 75.39 | 17.4902 | 0.66 / 0.62 |
+| Single sky weight | 35.44 / 63.15 | 39.72 / 83.84 | 15.0413 | 0.77 / 0.81 |
+| Chords | 35.37 / 59.25 | 38.76 / 79.83 | 16.1229 | 0.73 / 0.75 |
+| Chords and local side opening | 35.14 / 57.02 | 37.38 / 77.72 | 16.7842 | 0.68 / 0.69 |
+
+The last two columns are separate drawing tests. Spruce is the ratio
+to the full and enlarged references with the sun ahead. The earlier
+shade used 760494c7d. The other three runs used the joined stand on
+e451b2e44. Both directional trials stored two five-bit shares in
+spare bits in the leaf record. Both passed the distant beech test.
+Both failed the approach (maximum below 15.6630 required) and the
+spruce (one ratio at least 0.80 required). The pine with the sun
+behind at 50 m far ×2 also failed both trials at 0.894 / 0.874
+and 0.887 / 0.861 respectively. No limit moved.
+
+**Known gap, 29 December 2026.** The host preferred the chord picture
+at the opening. It left the boughs readable beneath lit sprays. The
+local side term did not help enough to keep. Neither trial held the
+distance and motion limits. Keep the single sky weight. It leaves
+shallower hollows above the fork across the river. The remaining
+question is how to measure the leaves around a point consistently for
+individual leaves and groups. The host deferred that work until after
+the page ships. Neither directional trial is in the renderer.
+
 ## Cost
 
 ### Matched walks on 29 December 2026
