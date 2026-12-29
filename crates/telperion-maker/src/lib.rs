@@ -86,6 +86,9 @@ pub struct Setting {
     pub fruit: Option<f64>,
     /// How its bark and leaves shall look.
     pub wanted: Wanted,
+    /// Whether its bark stays as the start named for it has it: no colour is
+    /// fitted, no length and no row moved.
+    pub bark_kept: bool,
     /// The years it is grown to.
     pub age: f64,
     /// Whether its trees are read without their finest twigs.

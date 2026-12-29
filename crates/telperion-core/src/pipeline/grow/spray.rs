@@ -11,7 +11,7 @@ use super::traits::Traits;
 use crate::math::{ranked, Transcendental, Vec3};
 use crate::memory::reserve;
 use crate::pipeline::foliage::{
-    by_shoot, AnatomyGeometry, CanopyParams, Element, ElementParams, Level,
+    by_shoot, AnatomyGeometry, CanopyParams, Element, ElementParams, FoliageUnit, Level,
 };
 use crate::Result;
 
@@ -930,6 +930,8 @@ fn build_conifer_frond(
     let mut anatomy = base.anatomy.clone();
     if let Some(a) = &mut anatomy {
         a.share.side *= leaves * base.surface() / slice_area(&positions, &indices);
+        // However flat, it is one of many on a shoot.
+        a.unit = FoliageUnit::Needle;
     }
     let (level_indices, levels) = build_conifer_levels(
         base,
