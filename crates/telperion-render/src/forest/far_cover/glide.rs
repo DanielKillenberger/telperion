@@ -208,3 +208,30 @@ pub(super) fn apart(a: &Seen, b: &Seen) -> f64 {
     let pairs = a.black.iter().zip(b.black.iter());
     pairs.map(|(a, b)| (a[1] - b[1]).abs()).sum()
 }
+
+#[test]
+fn scratch_step() {
+    let (scene, distance) = (under(SUNS[0]), 14.0);
+    let far = TierPolicy { max_heroes: 0, ..gliding() };
+    let subject = Subject::grown(Preset::SilverBirch, 15.0).unwrap();
+    let empty = subject.bare(scene, distance);
+    let mut f = subject.stood(0.0, far, scene);
+    let start = drawn(&mut f, &subject, distance);
+    println!("far prefix {} norm {}", f.trees[0].active_prefix, f.trees[0].norm_px);
+    let mut forest = subject.stood(0.0, gliding(), scene);
+    for (hero, page) in [(1, "on"), (0, "on"), (1, "far"), (0, "far")] {
+        std::env::set_var("TWDBG", page);
+        let mut before = None;
+        for t in [0, 1, 2, 3, 5] {
+            settle(&mut forest, &subject, distance);
+            let b = t as f32 / 20.0;
+            forest.trees[0].detail_blend = b;
+            if hero == 0 { forest.trees[0].hero_blend = b; }
+            else { forest.trees[0].hero_blend = 1.0; }
+            let after = drawn(&mut forest, &subject, distance);
+            let s = apart(before.as_ref().unwrap_or(&start), &after) / apart(&start, &empty);
+            println!("hero {hero} {page} {t}: step {s:.3} prefix {} hero {}", forest.trees[0].active_prefix, forest.trees[0].hero_blend);
+            before = Some(after);
+        }
+    }
+}
