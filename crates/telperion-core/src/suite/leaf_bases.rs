@@ -501,3 +501,53 @@ fn the_lowest_bases_stand_on_the_flared_trunk() {
 fn stems(_f: &telperion_core::presets::Family) -> usize {
     1
 }
+
+/// A trunk that turns back on itself runs level with its own bases metres
+/// away. Only the stretch a base's centreline is the mean of can push it out,
+/// two girths of trunk either way and the base's own height, so past the bark
+/// and its own length it ends no farther off than that, whatever the bend.
+#[test]
+fn a_base_stands_on_the_stretch_of_trunk_it_is_borne_on() {
+    // The trunk's own pull upward and its wander: two free trunks, and the
+    // palm the website's opening sheet showed lying with planks on it.
+    for (up, up_hi, wander, wander_hi) in BENDS {
+        for seed in 44117..44141 {
+            let mut f = Preset::from_id("date-palm").unwrap().parameters();
+            f.skeleton.seed = seed;
+            let form = &mut f.traits.form;
+            (form.tropism, form.wander_rad_per_m) = (up, wander);
+            form.tropism_hi = up_hi.unwrap_or(form.tropism_hi);
+            form.wander_hi = wander_hi.unwrap_or(form.wander_hi);
+            let (off, of, most) = astray(&f);
+            assert!(
+                off == 0,
+                "wander {wander}, seed {seed}: {off} of {of} bases end off their trunk, by up to {most:.2} m"
+            );
+        }
+    }
+}
+
+const BENDS: [(f64, Option<f64>, f64, Option<f64>); 3] = [
+    (0., None, 0.85, None),
+    (0., None, 1.2, None),
+    (-0.15, Some(-0.04), 0.85, Some(2.78)),
+];
+
+/// How many of a palm's bases end farther off than their stretch of trunk can
+/// push them, of how many, and by how far the worst does.
+fn astray(f: &Family) -> (usize, usize, f64) {
+    let tree = grow_clothed(f);
+    let table = branching::leaf_bases(&tree, &f.canopy);
+    let past = table.iter().zip(&tree.sections).map(|(base, drawn)| {
+        let height = base.cell[0][1].abs().max(base.cell[1][1].abs());
+        let bark = base.bark.max(base.girth);
+        let most = bark + 2. * base.girth + height + f.canopy.leaf_base_length;
+        drawn.centre(&drawn.rings[2]).distance(base.from) - most
+    });
+    let off: Vec<f64> = past.filter(|past| *past > 1e-9).collect();
+    (
+        off.len(),
+        table.len(),
+        off.iter().fold(0., |a, b| a.max(*b)),
+    )
+}

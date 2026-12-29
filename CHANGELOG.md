@@ -238,6 +238,7 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 ### Fixed
 
 - **Each tree wears its own bark under `WebGPURenderer`.** Of several trees built without bark maps, all wore the bark and the light of the first one drawn: a birch beside a cherry stood in the cherry's bark. Seen in 0.6.2.
+- **A palm whose trunk winds back on itself no longer grows planks.** With `tropism` near 0 and `wanderRadPerM` of 0.85 or more, leaf bases could stand metres out of the trunk. Tested on the date palm up to a wander of 3, at 48 seeds each; in a tight hairpin a base can still stand out by up to two trunk radii. The date palm as shipped moves by up to 0.013 mm.
 - **No twig leaps round its limb as a tree grows.** On trees whose sprays lie more or less flat (spruce, Japanese maple, beech, willow, pine, Telperion, Laurelin and the ordinary tree), a twig could jump to another side of its limb from one year to the next: some 36 twigs of a 30-year-old spruce each year. Now each keeps its side. The whole tree looks the same; single twigs stand elsewhere than in 0.6.2.
 
 ### Not in the npm package
