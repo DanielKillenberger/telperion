@@ -440,7 +440,7 @@ fn build_conifer_frond(
                 let free = free.lerp(open, splay).normalized();
                 // A flattened or paired blade can depart from the free
                 // axis. Ease in the projection before roll can cross it.
-                roll - free * (free.dot(roll) * crate::math::smoothstep(0., 0.1, sa))
+                roll - free * (free.dot(roll) * smoothstep(0., 0.1, sa))
             } else {
                 roll
             };
@@ -465,7 +465,9 @@ fn build_conifer_frond(
             let (out, up) = (open_pitch(station) + 0.06 * j).sin_cos_fixed();
             let mut paired = law(c, s);
             paired.y += 0.30 * station * station + 0.06 * j;
-            let paired = paired * (1. - splay) + Vec3::new(c * out, up, s * out) * splay;
+            let paired = Vec3::new(paired.x * close, paired.y + 1.45 * sa, paired.z * close);
+            let spread = splay * (1. - sa);
+            let paired = paired * (1. - spread) + Vec3::new(c * out, up, s * out) * spread;
             (
                 y_pos + opp * (station * len - y_pos),
                 dir_0.lerp(paired, opp),
@@ -511,23 +513,18 @@ fn build_conifer_frond(
     let kept = (spiral * share).max(count);
     let forks = (sa > 0.).then(|| Forks::new(len, base_len, kept, open, &fan));
     let forks = forks.flatten();
+    let forked = open * forks.as_ref().map_or(0., |f| smoothstep(0., 0.2, f.share));
     if let Some(forks) = &forks {
-        let forked = smoothstep(0., 0.2, forks.share);
-        let (seated, open) = (forked * smoothstep(0., 0.05, sa), forked * open);
+        let seated = smoothstep(0., 0.2, forks.share) * smoothstep(0., 0.05, sa);
+        let open = forked;
         let order = forks.order((kept.ceil() as usize).max(n_needles));
         reserve(&mut stand, order.len() - n_needles, "leaf spray")?;
         for (i, seat) in order.into_iter().enumerate() {
             let seat = seat.map(|s| forks.leaf(s, &fan));
             let leaf = match (stand.get(i).copied(), seat) {
                 (Some(was), Some(is)) => was.toward(&is, seated, open),
-                (Some(was), None) => Leaf {
-                    size: was.size * (1. - open),
-                    ..was
-                },
-                (None, Some(is)) => Leaf {
-                    size: is.size * open,
-                    ..is
-                },
+                (Some(was), None) => was.sized(1. - open),
+                (None, Some(is)) => is.sized(open),
                 (None, None) => continue,
             };
             match stand.get_mut(i) {
@@ -603,11 +600,12 @@ fn build_conifer_frond(
     let shoot = [fork::Branch::shoot(len)];
     let branches = forks.as_ref().map_or(&shoot[..], |f| &f.branches);
     for (k, branch) in branches.iter().enumerate().filter(|_| sa > 0.) {
-        // Thinner than the shoot it stands on, and out as it opens.
+        // Slimmer where it forks, its branches more so, and out as they open:
+        // thick ones hide the scales and stall the levels between.
         let (full, out) = if k == 0 {
-            (core_r, 1.)
+            (core_r * (1. - 0.5 * forked), 1.)
         } else {
-            (0.75 * core_r, open)
+            (0.25 * core_r, open)
         };
         let full = full * branch.grown;
         let coords = has_coords.then_some(&mut coords);

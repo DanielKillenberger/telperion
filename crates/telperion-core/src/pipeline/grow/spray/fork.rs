@@ -165,13 +165,23 @@ pub(super) struct Leaf {
 }
 
 impl Leaf {
-    /// On its way to `seat`: first the place, then the size it has there.
+    /// The same with `share` of its area.
+    pub fn sized(&self, share: f64) -> Self {
+        Self {
+            size: self.size * share.sqrt(),
+            ..*self
+        }
+    }
+
+    /// On its way to `seat`: first the place, then the size it has there. The
+    /// size passes by area, so a shoot has as much leaf whichever of its
+    /// leaves takes which seat.
     pub fn toward(&self, seat: &Self, seated: f64, open: f64) -> Self {
         Self {
             origin: self.origin.lerp(seat.origin, seated),
             dir: self.dir.normalized().lerp(seat.dir.normalized(), seated),
             roll_up: self.roll_up.lerp(seat.roll_up, seated),
-            size: self.size + open * (seat.size - self.size),
+            size: self.sized(1. - open).size.hypot(seat.sized(open).size),
         }
     }
 }
@@ -195,10 +205,15 @@ impl Forks {
         let lap = OVERLAP * leaf;
         let long = |k: usize| length * fork(k).share;
         let room = |k: usize| smoothstep(7., 13., long(k) / lap);
-        let all = length + (0..BRANCHES - 1).map(|k| long(k) * room(k)).sum::<f64>();
+        let all = length
+            + (0..BRANCHES - 1)
+                .map(|k| long(k) * room(k).powi(2))
+                .sum::<f64>();
         let share = (0..BRANCHES - 1).map(room).fold(0., f64::max);
         // A shoot loses no leaf by forking: they stand closer where the
-        // branches give each more room than it covers.
+        // branches give each more room than it covers. A bud bears as many as
+        // its branch will, each as much smaller as the bud is, so it counts by
+        // the square.
         let step = lap.min(all / n);
         let shoot = Branch {
             leaves: (length / step + 1.).max(1. + law.opposite),
@@ -250,15 +265,23 @@ impl Forks {
     }
 
     /// The seats in the order of a shoot that had `n` leaves before it forked:
-    /// one for each of those, `None` where two would share, then the rest.
+    /// one for each of those, `None` where two would share, then the rest. A
+    /// seat in a bud counts for as little of the shoot as its leaf is large.
     pub fn order(&self, n: usize) -> Vec<Option<usize>> {
-        let all = self.seats.len();
-        let mut taken = vec![false; all];
-        let mut order: Vec<Option<usize>> = (0..n)
-            .map(|i| i * all / n)
-            .map(|s| (!std::mem::replace(&mut taken[s], true)).then_some(s))
-            .collect();
-        order.extend((0..all).filter(|&s| !taken[s]).map(Some));
+        let weight = |seat: &Seat| self.branches[seat.branch].grown.powi(2);
+        let pace = n as f64 / self.seats.iter().map(weight).sum::<f64>();
+        let mut order = vec![None; n];
+        let (mut from, mut rest) = (0., Vec::new());
+        for (s, seat) in self.seats.iter().enumerate() {
+            let to = from + pace * weight(seat);
+            let leaf = f64::ceil(from) as usize;
+            match order.get_mut(leaf).filter(|_| (leaf as f64) < to) {
+                Some(place) => *place = Some(s),
+                None => rest.push(Some(s)),
+            }
+            from = to;
+        }
+        order.append(&mut rest);
         order
     }
 
