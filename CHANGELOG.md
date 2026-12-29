@@ -89,9 +89,9 @@ This is for a tree that is cut and grows on, or is saved and opened again: in C,
 - **It keeps the ends the saw showed.** Built again, a cut limb ended thinner, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps its width and place: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood.
 - **A saved cut tree opens as it was shown**, with `ApplyCuts` in Unreal and `telperion_session_cut` in C: but for a few, the same leaves stand in the same places, and sawn twigs show their wood. The cuts you stored stay as they are.
 - **The limbs lift in the year after the cut.** A limb that had lost weight jumped up at once. It now rises as the tree grows its next year.
+- **A tree that loses its top gets a new leader while a living tip is left.** Now and then a spruce stayed headless for good. When the new leader is cut in a later year, the next branch follows it.
 - **What still differs when it is opened again.** The face of a leaning limb can lean another way, and is then longer or shorter. A tree out of full leaf, as a cherry on its birthday, can lack up to 1 leaf in 25. A drooping limb that the saw only grazed stands again, and a palm cut below its crown loses its lowest fronds.
 - **In Rust**, a crate that uses `telperion-core` without its default features asks for `cuts` to call `GrowthSession::cut`.
-- **A topped tree always finds a new leader while a living tip is left.** 2 of 36 cut spruces stayed headless, because the tree sprang up under the saw and lost its new leader too. Its limbs now wait for the next year, and when a leader is cut years after it took over, the next branch follows it.
 
 ### Thin shoots no longer stand as dark dots
 
@@ -203,7 +203,7 @@ Trees of one species no longer carry the same bark marks. You change no code and
 
 **A maple far away is as full as the maple it stands for.** You change no code and no saved family.
 
-- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Under `WebGPURenderer` on a graphics card it gains as well but still covers 5 to 14 % too little. Oak, beech, birch and willow change by a few percent; trees with plain leaves or needles are the same to the byte. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
+- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Oak, beech, birch and willow change by a few percent; trees with plain leaves or needles are the same to the byte. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
 - **A maple in our own forest no longer thins out half way.** While its leaves turned into simpler ones, around 60 m at the usual detail, each was cut out in the wrong place and the tree covered 88 % of what it should. It now covers about 100 %. Memory stays as it is.
 
 ### A saved tree opens with one call
