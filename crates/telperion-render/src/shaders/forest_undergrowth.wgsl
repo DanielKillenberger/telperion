@@ -68,11 +68,22 @@ fn growth_empty() -> GrowthVarying {
     return out;
 }
 
+// Only multisampled grass supplies blade edges. Keep the projected-width
+// calculation out of the compiled vertex code for all other plants.
+@vertex
+fn vertex(in: GrowthVertex) -> GrowthVarying {
+    return place_plant(in, vec3f(0.0));
+}
+
+@vertex
+fn ribbon(in: GrowthVertex, @location(6) edge: vec3f) -> GrowthVarying {
+    return place_plant(in, edge);
+}
+
 /// A plant placed, shrunk over its fade band, leant and swayed: travelling
 /// gusts along the wind bend each tip by the square of its height share,
 /// so roots stay planted while tips bow, with a faster flutter across.
-@vertex
-fn vertex(in: GrowthVertex, @location(6) edge: vec3f) -> GrowthVarying {
+fn place_plant(in: GrowthVertex, edge: vec3f) -> GrowthVarying {
     let base = in.pos_scale.xyz;
     let dist = length(base - u.eye.xyz);
     if (dist >= kind.fade.y) {

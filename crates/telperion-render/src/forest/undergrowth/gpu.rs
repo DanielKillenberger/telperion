@@ -96,6 +96,7 @@ pub(crate) struct UndergrowthPipelines {
     multisampled: bool,
     kind_layout: wgpu::BindGroupLayout,
     plant: Later<wgpu::RenderPipeline>,
+    ribbon: Later<wgpu::RenderPipeline>,
     plant_mirror: Later<wgpu::RenderPipeline>,
     stone: Later<wgpu::RenderPipeline>,
     stone_mirror: Later<wgpu::RenderPipeline>,
@@ -103,8 +104,7 @@ pub(crate) struct UndergrowthPipelines {
     stone_caster: Later<wgpu::RenderPipeline>,
 }
 
-// Only the small, instanced plants need the distance from their blade axis.
-// The much larger litter bed and the stone caster keep their old stride.
+// Only multisampled grass needs the distance from the blade axis.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PlantVertex {
@@ -144,8 +144,8 @@ fn lit(
         gpu,
         label,
         Box::new(move |told| {
-            let plants = stage.vertex == "vertex";
-            let buffers = if plants {
+            let plants = matches!(stage.vertex, "vertex" | "ribbon");
+            let buffers = if stage.vertex == "ribbon" {
                 layouts(&PLANT_ATTRS, size_of::<PlantVertex>() as u64)
             } else {
                 layouts(&VERTEX_ATTRS, STRIDE)
@@ -240,6 +240,15 @@ impl UndergrowthPipelines {
                 None,
                 "undergrowth",
             ),
+            ribbon: lit(
+                gpu,
+                &layout,
+                &module,
+                surface,
+                stage("ribbon", "fragment"),
+                None,
+                "undergrowth ribbons",
+            ),
             plant_mirror: lit(
                 gpu,
                 &layout,
@@ -291,6 +300,7 @@ impl UndergrowthPipelines {
 
 /// One layer on the device: its shared mesh, its kind and its instances.
 struct Layer {
+    ribbon: bool,
     vertices: Owned,
     indices: Owned,
     index_count: u32,
@@ -387,12 +397,9 @@ impl UndergrowthGpu {
                 }],
             });
             let upload = |bytes| init("undergrowth mesh", bytes, wgpu::BufferUsages::VERTEX);
-            let vertices = if layers.len() < STONES {
-                let edges = if layers.is_empty() && litter.is_some() && pipelines.multisampled {
-                    mesh::woodland_edges(shape)
-                } else {
-                    vec![[0.; 3]; shape.vertices.len()]
-                };
+            let ribbon = kind.accent[3] > 0.;
+            let vertices = if ribbon {
+                let edges = mesh::woodland_edges(shape);
                 assert_eq!(shape.vertices.len(), edges.len());
                 let plants: Vec<_> = shape
                     .vertices
@@ -405,6 +412,7 @@ impl UndergrowthGpu {
                 upload(bytemuck::cast_slice(&shape.vertices))
             };
             layers.push(Layer {
+                ribbon,
                 vertices,
                 indices: init(
                     "undergrowth mesh indices",
@@ -504,6 +512,8 @@ impl UndergrowthGpu {
         for (i, layer) in self.layers.iter().enumerate() {
             let pipeline = if i >= STONES {
                 &pipelines.stone
+            } else if layer.ribbon {
+                &pipelines.ribbon
             } else {
                 &pipelines.plant
             };

@@ -325,9 +325,11 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     // twigs. Share the tree floor's scatter, at twice the fragment size.
     let to_eye = normalize(u.eye.xyz - world);
     var tilt = vec2f(0);
-    // Flood debris and moss extend beyond the shade of the last crown.
+    // Flood debris stays under the canopy. On open, gentle banks grass
+    // can grow right to the wet gravel.
+    let shelter = smoothstep(0.0, 0.05, shade);
     let bank = 1.0 - smoothstep(1.6, 4.8, from_water + tufts);
-    let debris = select(bank, bank * (0.54 + 0.46 * smoothstep(0.13, 0.41, gathered)), u.ground_colour.w != 0.0);
+    let debris = bank * shelter * (0.54 + 0.46 * smoothstep(0.13, 0.41, gathered));
     let woods = max(smoothstep(0.06, 0.42, gathered), debris) * (1.0 - rocky) * (1.0 - deep_wood)
         * (1.0 - trodden) * smoothstep(0.06, 0.84, from_water);
     if (woods > 0.0) {
@@ -357,14 +359,15 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
 
     // The gravel runs out in tongues of wet sand between patches of litter.
     let up_shore = from_water + 0.57 * (fine - 0.5) + 0.32 * (grit - 0.5);
-    let shore = select(1.0 - smoothstep(0.10, 1.28, up_shore), 0.0, cover.x <= 0.0);
+    let width = mix(0.42, 1.28, max(shelter, smoothstep(0.035, 0.16, steep)));
+    let shore = select(1.0 - smoothstep(0.10, width, up_shore), 0.0, cover.x <= 0.0);
     var film = 0.0;
     if (shore > 0.0) {
         let grain = ground_grain(place, dx.xz, dy.xz, 0.027, vec2f(5.2, -1.3));
         let gravel = creek_bed(place, texel);
         let sand = mix(SOIL, gravel, smoothstep(0.28, 0.74, grit + 0.22 * grain));
         let damp = 1.0 - smoothstep(0.0, 0.61, up_shore + (grain - 0.5) * 0.38);
-        albedo = mix(albedo, sand * (0.12 + 0.49 * grain + 0.18 * fine) * (1.0 - 0.45 * damp), shore);
+        albedo = mix(albedo, sand * (0.12 + 0.49 * grain + 0.18 * fine) * (1.0 - 0.225 * damp), shore);
         tilt += shore * 0.72 * (vec2f(grain, grit) - 0.5);
         film = shore * damp * (0.24 + 0.76 * smoothstep(0.22, 0.78, grain));
     }
