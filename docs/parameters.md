@@ -920,7 +920,7 @@ How readily the side buds of a forked shoot open, as the share of them that do. 
 - real, share, [0, 1], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 22, as invalid input `side bud break`
-- dormant: `cauline` zero, or every shoot ends in fronds, or broad leaves, or no leaf pressed to its shoot (`scaleAppress` zero)
+- dormant: `cauline` zero, or every shoot ends in fronds, or broad leaves, or no leaf pressed to its shoot (`scaleAppress` zero), or a card
 - note: Leaves too long for a branch of the shoot keep its buds closed at any value.
 - blend: linear; tuning: `canopy_side_bud_break` (how readily the side buds of a shoot of scales or awls open, from a single cord at zero to every branch at one), window its bounds (validated bound), steps 0.15 and 0.3
 
@@ -1168,7 +1168,7 @@ Flat blade at 0, four-sided shaft at 1, or its open lower half on a blade of two
 
 ### `/element/scaleAppress`
 
-Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap). A shoot whose leaves close on it forks, fully from 0.25, where they are short enough to clothe a branch of it.
+Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap). A shoot whose leaves close on it forks, fully from 0.25, where they are short enough to clothe a branch of it and its side buds open (`sideBudBreak`).
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
