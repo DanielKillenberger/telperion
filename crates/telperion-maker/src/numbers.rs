@@ -159,7 +159,7 @@ const ROUND: f64 = 270.0;
 /// roundness of section from which one is a needle.
 const NARROW: f64 = 0.01;
 const WIDE: f64 = 3.0;
-const NEEDLE: f64 = 0.5;
+pub(super) const NEEDLE: f64 = 0.5;
 
 /// The aims a target sheet's `numbers` support.
 pub fn of_sheet(sheet: &Value) -> Vec<Aim> {

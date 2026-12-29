@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 use telperion_core::{catalogue::Entry, Family};
 
 use super::aims::read;
+use super::numbers::NEEDLE;
 use super::sweep::{Known, Row, Sweep};
 use crate::rows::{self, Change};
 
@@ -99,10 +100,12 @@ pub fn whole_blades(mut changes: Vec<Change>, family: &Family) -> Vec<Change> {
         let was = |e: &Entry| e.get(family).number();
         if let Some((l, w)) = was(&length).filter(|l| *l > 0.0).zip(was(&width)) {
             let b = width.info().bounds;
+            let needle = family.element.section_roundness >= NEEDLE;
+            let least = if needle { w.min(to / 2.0) } else { 0.0 };
             changes.push(Change {
                 path: WIDTH.to_string(),
                 kind: width.get(family).kind(),
-                value: Some((w * to / l).max(w.min(to / 2.0)).clamp(b.low, b.high)),
+                value: Some((w * to / l).max(least).clamp(b.low, b.high)),
             });
         }
     }
@@ -123,21 +126,32 @@ mod tests {
     }
 
     #[test]
-    fn a_blade_is_never_made_a_thread_and_a_palm_is_shaped_by_its_fronds() {
+    fn a_needle_is_never_made_a_thread_and_a_leaf_keeps_its_proportion() {
         let mut tree = params::by_identity("oregon-white-oak").unwrap();
-        (tree.element.length, tree.element.width) = (0.02, 0.002);
-        let width = |to: f64| {
+        let width = |tree: &Family, to: f64| {
             let length = Change {
                 path: LENGTH.to_string(),
                 kind: Kind::Real,
                 value: Some(to),
             };
-            whole_blades(vec![length], &tree)[1].value.unwrap()
+            whole_blades(vec![length], tree)[1].value.unwrap()
         };
-        assert!((width(0.2) - 0.02).abs() < 1e-6);
-        assert!((width(0.005) - 0.002).abs() < 1e-6);
-        assert!((width(0.002) - 0.001).abs() < 1e-6);
+        // A slender leaf shortened in one round and lengthened in the next.
+        (tree.element.length, tree.element.width) = (0.11, 0.025);
+        tree.element.width = width(&tree, 0.06);
+        tree.element.length = 0.06;
+        assert!((width(&tree, 0.11) - 0.025).abs() < 1e-6);
 
+        (tree.element.length, tree.element.width) = (0.02, 0.002);
+        tree.element.section_roundness = 1.0;
+        assert!((width(&tree, 0.2) - 0.02).abs() < 1e-6);
+        assert!((width(&tree, 0.005) - 0.002).abs() < 1e-6);
+        assert!((width(&tree, 0.002) - 0.001).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_palm_is_shaped_by_its_fronds() {
+        let mut tree = params::by_identity("oregon-white-oak").unwrap();
         assert!(!measured("/canopy/size", &tree) && !measured("/material/ridgeScale", &tree));
         assert!(measured(*LENGTH, &tree));
         tree.canopy.leaflet_count = 9.0;
