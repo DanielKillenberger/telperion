@@ -151,7 +151,11 @@ impl<H: Hands> Maker<'_, H> {
             return Err(Stop::Usage("flowers.at is a share of the year".into()));
         }
         let age = target["age_asked"].as_f64().unwrap_or(40.0);
-        let mut family = starts::between(&self.shelf.starts, from, age)?;
+        let wood = args["wood"].as_str().ok_or_else(|| {
+            let why = "name under `wood` the start whose timber is nearest the species': its kin, or one as hard and heavy";
+            refuse("no-wood", why)
+        })?;
+        let mut family = starts::between(&self.shelf.starts, from, wood, age)?;
         // Halfway between two barks or two flower heads stands neither.
         let bloom = &args["flowers"];
         for (named, name, of) in [

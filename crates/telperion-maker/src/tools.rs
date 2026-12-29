@@ -61,6 +61,7 @@ pub fn list() -> Value {
                 "bark": {"type": "string", "description": "The start whose bark is nearest"},
                 "keep_bark": {"type": "boolean", "description": "Only where you are told to keep a bark: it stays as that start has it, no colour and no size fitted, and no bark row can be moved"},
                 "leaf_breadth": number("Width of one blade, leaflet or needle as a share of its length, off the leaf photograph: a needle 0.05, a willow's 0.12, a lime's 0.9"),
+                "wood": {"type": "string", "description": "The start whose timber is nearest, whatever its habit: the species' kin, or one as hard and heavy. It sets how thick a trunk the crown needs"},
                 "leaves": {"type": "string", "description": "The start whose leaves, or leaflets, are nearest in shape"},
                 "leaflets": {"type": "object", "required": ["count", "axis_m", "long_m"], "properties": {
                     "count": number("Leaflets of one leaf"),
@@ -70,8 +71,8 @@ pub fn list() -> Value {
                     "description": "Only for compound leaves; read off the leaf photograph and the sheet. A leaf divided twice comes only by `leaves` from a start that has such: then leave this out"},
                 "from": {"type": "object",
                 "additionalProperties": {"type": "number"},
-                "description": "Names of starts with their weights, never two alike: the heaviest lends its wood, which sets how thick a trunk its leaves ask for; the sheet's own where left out"}}),
-            &["species", "seen", "fruit"]
+                "description": "Names of starts with their weights; the sheet's own where left out"}}),
+            &["species", "seen", "fruit", "wood"]
         ),
         tool(
             "causes",

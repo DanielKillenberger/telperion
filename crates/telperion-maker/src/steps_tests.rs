@@ -176,3 +176,21 @@ fn a_kept_bark_is_neither_coloured_nor_sized_nor_moved() {
         assert!(matches!(refused, Err(Stop::Refused(why)) if why.code == "bark-kept"));
     }
 }
+
+#[test]
+fn a_start_that_names_no_timber_is_asked_for_it() {
+    let tree = params::by_identity(params::CATALOGUE[0].1).unwrap();
+    let starts = vec![Start::new("a-tree", tree)];
+    let shelf = &Shelf {
+        starts,
+        rows: Vec::new(),
+    };
+    let maker = Maker {
+        shelf,
+        hands: &Plain,
+    };
+    let mut making = Making::new("a-tree", json!({}), Vec::new(), 0.0);
+    let said = json!({"from": {"a-tree": 1}, "fruit": {"none": "season"}});
+    let refused = block_on(maker.start(&mut making, &said));
+    assert!(matches!(refused, Err(Stop::Refused(why)) if why.code == "no-wood"));
+}
