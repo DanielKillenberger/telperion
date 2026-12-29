@@ -558,7 +558,10 @@ fn section(
 }
 
 /// How far the stem stands out past its girth under a base. The base is set on
-/// the smoothed centreline, and the trunk turns about that at every node.
+/// the smoothed centreline, and the trunk turns about that at every node. Only
+/// the stretch it is borne on is under it: from its node either way, as far as
+/// the stem stays level with it. A trunk that turns back on itself comes level
+/// again metres away.
 fn swing(tree: &Tree, stem: &[usize], base: &LeafBase) -> f64 {
     let tall = base.cell[0][1].abs().max(base.cell[1][1].abs());
     let broad = base.cell[0][0].abs().max(base.cell[1][0].abs());
@@ -566,22 +569,25 @@ fn swing(tree: &Tree, stem: &[usize], base: &LeafBase) -> f64 {
         let v = tree.nodes[i].position - base.from;
         (v.dot(base.axis), v - base.axis * v.dot(base.axis))
     };
-    let mut most = 0_f64;
-    for pair in stem.windows(2) {
+    let past = |pair: &[usize]| {
         let ((a, from), (b, to)) = (off(pair[0]), off(pair[1]));
-        if a.min(b) > tall || a.max(b) < -tall {
-            continue;
-        }
-        for edge in [-tall, tall] {
-            let t = ((edge - a) / (b - a)).clamp(0., 1.);
-            let out = from + (to - from) * if t.is_finite() { t } else { 0. };
-            // As far as it stands the way the base's nearest edge faces.
-            let away = out.normalized().dot(base.radial).clamp(-1., 1.);
-            let past = (away.acos_fixed() - broad).max(0.);
-            most = most.max(out.length() * past.sin_cos_fixed().1);
-        }
-    }
-    most
+        let level = a.min(b) <= tall && a.max(b) >= -tall;
+        level.then(|| {
+            let out = [-tall, tall].map(|edge| {
+                let t = ((edge - a) / (b - a)).clamp(0., 1.);
+                let out = from + (to - from) * if t.is_finite() { t } else { 0. };
+                // As far as it stands the way the base's nearest edge faces.
+                let away = out.normalized().dot(base.radial).clamp(-1., 1.);
+                let past = (away.acos_fixed() - broad).max(0.);
+                out.length() * past.sin_cos_fixed().1
+            });
+            out[0].max(out[1])
+        })
+    };
+    let borne = stem.iter().position(|&node| node == base.at).unwrap_or(0);
+    let above = stem[..=borne].windows(2).rev().map_while(past);
+    let below = stem[borne..].windows(2).map_while(past);
+    above.chain(below).fold(0., f64::max)
 }
 
 /// The crown's own frame carried down to the axis a base leaves on: the

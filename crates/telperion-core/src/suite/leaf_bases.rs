@@ -504,12 +504,26 @@ fn stems(_f: &telperion_core::presets::Family) -> usize {
 
 /// A trunk that turns back on itself runs level with its own bases metres
 /// away. A base stands on the stretch of trunk it is borne on: its outer end
-/// is within its length and a girth of that stretch's bark.
+/// is within its length and two girths of that stretch, whatever the bend.
 #[test]
 fn a_base_stands_on_the_stretch_of_trunk_it_is_borne_on() {
-    let mut f = family("date-palm", 44117);
-    (f.traits.form.tropism, f.traits.form.wander_rad_per_m) = (0., 0.85);
-    let tree = grow_clothed(&f);
+    for wander in [0.85, 1.2] {
+        for seed in 44117..44141 {
+            let mut f = family("date-palm", seed);
+            (f.traits.form.tropism, f.traits.form.wander_rad_per_m) = (0., wander);
+            let (off, of, most) = astray(&f);
+            assert!(
+                off == 0,
+                "wander {wander}, seed {seed}: {off} of {of} bases end off their trunk, by up to {most:.2} m"
+            );
+        }
+    }
+}
+
+/// How many of a palm's bases end off the stretch of trunk within four girths
+/// of where they are borne, of how many, and the farthest of them.
+fn astray(f: &Family) -> (usize, usize, f64) {
+    let tree = grow_clothed(f);
     let table = branching::leaf_bases(&tree, &f.canopy);
     let off = |i: usize| tree.nodes[i].position;
     let above = |of: usize| {
@@ -517,7 +531,7 @@ fn a_base_stands_on_the_stretch_of_trunk_it_is_borne_on() {
             .find(|&i| tree.nodes[i].stem && tree.nodes[i].parent == Some(of as u32))
     };
     let below = |of: usize| tree.nodes[of].parent.map(|p| p as usize);
-    let mut astray = (0, 0_f64);
+    let mut astray = (0, table.len(), 0_f64);
     for (base, drawn) in table.iter().zip(&tree.sections) {
         let mut near = vec![base.from, off(base.at)];
         for next in [&above as &dyn Fn(usize) -> Option<usize>, &below] {
@@ -532,13 +546,7 @@ fn a_base_stands_on_the_stretch_of_trunk_it_is_borne_on() {
         let away = near.iter().map(|p| p.distance(end));
         let past = away.fold(f64::INFINITY, f64::min) - 2. * base.girth;
         astray.0 += usize::from(past > f.canopy.leaf_base_length);
-        astray.1 = astray.1.max(past);
+        astray.2 = astray.2.max(past);
     }
-    assert!(
-        astray.0 == 0,
-        "{} of {} bases end off their trunk, by up to {:.2} m",
-        astray.0,
-        table.len(),
-        astray.1
-    );
+    astray
 }
