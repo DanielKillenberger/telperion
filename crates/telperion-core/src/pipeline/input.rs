@@ -109,9 +109,8 @@ impl<'f> GrowInput<'f> {
 /// removes both rows. A tree with no wood off the stem has its crown at
 /// its top.
 pub(crate) fn grown_envelope(tree: &Tree) -> Envelope {
-    let nodes = &tree.nodes;
-    let folds = Folds::of(nodes, |_| true);
-    envelope(folds, nodes.iter().map(|n| n.position))
+    let folds = Folds::of(&tree.nodes, |i| !tree.nodes[i].dead);
+    envelope(folds, tree.living().map(|n| n.position))
 }
 
 /// The envelope of a tree whose nodes fold to `folds` and whose crown's
