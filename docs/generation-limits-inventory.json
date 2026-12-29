@@ -8785,7 +8785,25 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": ". clamp ( - 3 . 0 , 3 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
     "site": ". clamp ( 0 . 3 , 1 . 5 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": ". max ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
   },
@@ -8846,6 +8864,42 @@
   {
     "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
     "site": "if short [ 0 ] . abs ( ) < self . close [ 0 ] & & short [ 1 ] . abs ( ) < self . close [ 1 ] {",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": ". clamp ( 0 . 0 , ( BANDS - 1 ) as f64 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": ". min ( BANDS - 2 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": "const TRIES : usize = 5 ;",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": "for _ in 0 . . TRIES {",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": "if ( all - whole ) . abs ( ) < CLOSE_ENOUGH [ 1 ] * whole {",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/solve.rs",
+    "site": "if off < CLOSE_ENOUGH [ 0 ] * whole {",
     "classification": "algorithm",
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
   },
