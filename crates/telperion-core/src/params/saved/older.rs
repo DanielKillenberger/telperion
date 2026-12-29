@@ -125,6 +125,8 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/bloom/spreadVariation", 0.0),
     ("/bloom/stalkBranching", 0.0),
     ("/bloom/petalody", 0.0),
+    ("/bloom/axisGrowth", 0.0),
+    ("/bloom/persistence", 0.0),
     ("/bloom/fruitSet", 0.0),
     ("/bloom/ovaryExpansion", 1.0),
     ("/bloom/axialExpansion", 1.0),
@@ -239,6 +241,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/element/mainVeins", 7.0),
     // Round side lobes are answered with the older leaf (`keep_the_rays`).
     ("/element/lobeBluntness", 0.0),
+    ("/element/cordation", 0.0),
     ("/element/scaleAppress", 0.0),
 ];
 

@@ -140,6 +140,7 @@ pub(crate) fn place(
                 radius,
                 heading: or(heading, Vec3::Y),
                 opening: Some(opening),
+                stay: None,
             });
         }
     }

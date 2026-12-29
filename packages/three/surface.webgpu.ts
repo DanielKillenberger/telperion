@@ -19,6 +19,9 @@ interface Builder { geometry: BufferGeometry; object: InstancedMesh; material: o
  * its furrows leave it. */
 export interface Close { shown: Node; colour: Node; rough: Node; mirror: Node; sheen: Node; thick: Node; open: Node; self: Node }
 
+/** The first three columns of a placement, where they are attributes. */
+export const COLUMNS = ["aSide", "aUp", "aFront"];
+
 /** GLSL as Three.js's own reader takes it, which knows a square matrix by its
  * short name alone. */
 export const readable = (glsl: string) => glsl.replaceAll("mat4x4", "mat4");
@@ -36,18 +39,20 @@ function barkFunction(t: Record<string, Node>, wgpu: boolean, { marks }: Bark): 
 }
 
 /** The columns of an instance's matrix, of whichever mesh is drawn: Three.js
- * draws the pieces of a cut tree by the nodes of the first. */
-export function placedColumns(t: Record<string, Node>): Node[] {
+ * draws the pieces of a cut tree by the nodes of the first. A cone has them
+ * among its attributes (`develop` of `./fruit`), and so as few as it needs. */
+export function placedColumns(t: Record<string, Node>, geometry: BufferGeometry): Node[] {
+  if (geometry.hasAttribute(COLUMNS[0])) return [...COLUMNS.map(name => t.attribute(name, "vec4")), t.vec4(t.attribute("aOrigin", "vec4").xyz, 1)];
   const placed = t.referenceAttribute("instanceMatrix", "mat4");
   return [0, 1, 2, 3].map(column => placed.element(column));
 }
 
 /** Where the tree stands and its size, which its bark is measured from. */
-function stand(t: Record<string, Node>, { object }: Builder): Node {
+function stand(t: Record<string, Node>, { geometry, object }: Builder): Node {
   const { modelWorldMatrix: world } = t;
   let turned = world.mul(t.vec4(1, 0, 0, 0)).xyz, foot = world.mul(t.vec4(0, 0, 0, 1)).xyz;
   if (object.isInstancedMesh) {
-    const placed = placedColumns(t);
+    const placed = placedColumns(t, geometry);
     turned = world.mul(t.vec4(placed[0].xyz, 0)).xyz;
     foot = world.mul(t.vec4(placed[3].xyz, 1)).xyz;
   }

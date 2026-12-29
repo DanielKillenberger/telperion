@@ -446,13 +446,11 @@ impl TelperionMesh {
         };
 
         let element = &built.foliage.element;
-        let sheets = telperion_materials::frame::sheets(
-            &element.positions,
-            &element.coords,
-            &element.indices,
-            &element.level_indices,
-        );
-        let leaf_element = OwnedElement::from_element(element);
+        let (coords, sheets) = telperion_materials::frame::template(element);
+        let mut leaf_element = OwnedElement::from_element(element);
+        if element.basal() > 0. {
+            leaf_element.uvs = coords;
+        }
         let organ_element = built.organ.as_ref().map_or_else(OwnedElement::empty, |o| {
             OwnedElement::from_element(&o.element)
         });

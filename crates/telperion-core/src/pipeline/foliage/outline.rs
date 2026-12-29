@@ -3,7 +3,7 @@
 //! continuous in the element's own traits, so the lobed blade and the
 //! four-sided needle are two rows of one table and every point between them is
 //! an element in its own right.
-use super::element::ElementParams;
+use super::{element::ElementParams, margin};
 use crate::math::Transcendental;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -37,7 +37,7 @@ pub(super) fn carrier(p: &ElementParams) -> f64 {
         0.
     };
     let fan = p.palmate * keep;
-    (10. * teeth.max(lobes).max(fan)).min(1.) * open(p)
+    (10. * teeth.max(lobes).max(fan).max(10. * basal(p))).min(1.) * open(p)
 }
 
 /// How flat the blade still is: 1 for a strip, 0 from half round on, where a
@@ -46,10 +46,16 @@ pub(super) fn open(p: &ElementParams) -> f64 {
     (1. - 2. * p.section_roundness).max(0.)
 }
 
+/// How much of the blade's length lies behind its stalk's end: `cordation`, as
+/// far as the leaf is a flat free blade.
+pub(super) fn basal(p: &ElementParams) -> f64 {
+    p.cordation * (1. - p.scale_appress) * open(p)
+}
+
 /// The rows that say where the margin is cut (`AnatomyGeometry::outline`).
 /// Lobes, rays and teeth fade as `scale_appress` rises: an appressed scale
 /// has an entire margin.
-pub(super) fn cut(p: &ElementParams) -> [f32; 10] {
+pub(super) fn cut(p: &ElementParams) -> [f32; 11] {
     let keep = if p.scale_appress == 0.0 {
         1.
     } else {
@@ -66,6 +72,7 @@ pub(super) fn cut(p: &ElementParams) -> [f32; 10] {
         p.serration_count,
         p.main_veins,
         p.lobe_bluntness,
+        basal(p),
     ]
     .map(|v| v as f32)
 }
@@ -119,7 +126,14 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
     let natural = envelope * (1. - sinus * p.lobe_depth * (1. - MIDRIB));
     // Fit the carrier to the swept outline. The small allowance covers
     // curvature between stations and avoids counting empty corners as leaf.
-    let axial = (1.07 * envelope + 0.025).min(1.);
+    let basal = basal(p);
+    let wide = if basal > 0. && t < basal.max(p.widest_at) {
+        let leaf = margin::outline(p.section_roundness, cut(p));
+        f64::from(margin::blade_envelope(t as f32, &leaf))
+    } else {
+        envelope
+    };
+    let axial = (1.07 * wide + 0.025).min(1.);
     // Blunt rays need it wide nearly to the tip.
     let fan = ((4.6 + 5.4 * p.lobe_bluntness) * (1. - t)).min(1.);
     let support = axial + p.palmate * (fan - axial);

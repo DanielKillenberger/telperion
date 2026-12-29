@@ -442,7 +442,10 @@ mod tests {
         (bloom.stalk_branching, bloom.pedicel, bloom.spread) = (1., 0.03, 0.6);
         let mesh = mesh::drawn(&family).unwrap();
         let organ = &mesh.organ.as_ref().unwrap().instances;
-        assert!(crate::select::CrownHead::of(organ).developing);
+        assert!(
+            crate::select::CrownHead::of(organ).develops
+                == telperion_core::foliage::Develops::Stage
+        );
         forest.policy.forced = Some(ForestTier::Hero);
         forest
             .add_tree_with_recipe(&mesh, family, place(3))

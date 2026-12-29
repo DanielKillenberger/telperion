@@ -92,6 +92,16 @@ FTelperionStrikeOutcome UTelperionTreeComponent::ApplyAxeStrike(
     return Strike(WorldPoint, WorldDir, ImpulseNs, CutWidthMeters, ETelperionCutTool::Axe);
 }
 
+bool UTelperionTreeComponent::TreeStands(const TCHAR* Asked) const
+{
+    if (!Mesh.IsValid())
+    {
+        UE_LOG(LogTelperion, Warning, TEXT("%s: %s has no tree yet. Ask IsTreeReady, or wait for OnTreeReady."), *GetPathName(), Asked);
+        return false;
+    }
+    return true;
+}
+
 bool UTelperionTreeComponent::PruneAtPoint(FVector WorldPoint, FVector WorldDir, float RadiusMeters)
 {
     const float ThroughM = FMath::Max(RadiusMeters * 2.5f, 0.25f);
@@ -102,7 +112,7 @@ FTelperionStrikeOutcome UTelperionTreeComponent::Strike(
     const FVector& WorldPoint, const FVector& WorldDir, float ImpulseNs, float CutWidthMeters, ETelperionCutTool Tool)
 {
     FTelperionStrikeOutcome Out;
-    if (!Solver.IsValid())
+    if (!TreeStands(TEXT("A strike")) || !Solver.IsValid())
     {
         return Out;
     }
@@ -199,7 +209,7 @@ void UTelperionTreeComponent::BreakAgain(const FTelperionCut& Cut)
 
 bool UTelperionTreeComponent::CutTree(FVector WorldPoint, FVector WorldNormal, ETelperionCutTool Tool)
 {
-    if (bIsDetachedPiece || !Mesh.IsValid() || (!Session.IsValid() && YearBuilds.IsEmpty()))
+    if (!TreeStands(TEXT("CutTree")) || bIsDetachedPiece || (!Session.IsValid() && YearBuilds.IsEmpty()))
     {
         return false;
     }

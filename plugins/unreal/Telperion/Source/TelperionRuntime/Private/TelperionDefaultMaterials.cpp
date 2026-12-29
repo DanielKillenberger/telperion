@@ -237,29 +237,42 @@ namespace
     TMap<uint64, FCachedAtlasEntry> GBarkAtlasCache;
     TMap<uint64, FCachedAtlasEntry> GLeafAtlasCache;
 
-    UTexture2D* CreateRuntimeLinearMipAtlas(
-        uint32 Edge,
-        uint32 MipCount,
-        const uint8* MipChainBytes,
-        uint32 TotalBytes,
-        TextureAddress AddrMode,
-        const TCHAR* DebugBaseName
-    )
+    /** An atlas with its whole mip chain, laid out as a texture holds it. */
+    TUniquePtr<FTexturePlatformData> LayOutAtlas(const TelperionBakedMapsView& View, const uint8* MipChain)
     {
-        if (Edge == 0u || MipCount == 0u || !MipChainBytes || TotalBytes < Edge * Edge * 4u)
+        if (View.edge == 0u || View.mip_count == 0u || !MipChain || View.total_bytes < View.edge * View.edge * 4u)
         {
             return nullptr;
         }
-
-        const FName UniqueName = MakeUniqueObjectName(
-            GetTransientPackage(), UTexture2D::StaticClass(), FName(DebugBaseName));
-        UTexture2D* Tex = UTexture2D::CreateTransient(
-            static_cast<int32>(Edge), static_cast<int32>(Edge), PF_R8G8B8A8, UniqueName);
-        if (!Tex)
+        TUniquePtr<FTexturePlatformData> Out = MakeUnique<FTexturePlatformData>();
+        Out->SizeX = static_cast<int32>(View.edge);
+        Out->SizeY = static_cast<int32>(View.edge);
+        Out->SetNumSlices(1);
+        Out->PixelFormat = PF_R8G8B8A8;
+        size_t Offset = 0;
+        uint32 Dim = View.edge;
+        for (uint32 Level = 0u; Level < View.mip_count; ++Level)
         {
-            return nullptr;
+            const size_t LevelBytes = static_cast<size_t>(Dim) * static_cast<size_t>(Dim) * 4u;
+            if (Offset + LevelBytes > static_cast<size_t>(View.total_bytes))
+            {
+                break;
+            }
+            FTexture2DMipMap* Mip = new FTexture2DMipMap(Dim, Dim, 1u);
+            Mip->BulkData.Lock(LOCK_READ_WRITE);
+            FMemory::Memcpy(Mip->BulkData.Realloc(static_cast<int64>(LevelBytes)), MipChain + Offset, LevelBytes);
+            Mip->BulkData.Unlock();
+            Out->Mips.Add(Mip);
+            Offset += LevelBytes;
+            Dim = FMath::Max(1u, Dim >> 1u);
         }
+        return Out;
+    }
 
+    UTexture2D* MakeAtlas(TUniquePtr<FTexturePlatformData> Texels, TextureAddress AddrMode, const FString& Name)
+    {
+        UTexture2D* Tex = NewObject<UTexture2D>(GetTransientPackage(),
+            MakeUniqueObjectName(GetTransientPackage(), UTexture2D::StaticClass(), FName(*Name)), RF_Transient);
         Tex->SRGB = false;
         Tex->CompressionSettings = TC_VectorDisplacementmap;
         Tex->Filter = TF_Trilinear;
@@ -267,40 +280,11 @@ namespace
         Tex->AddressY = AddrMode;
         Tex->LODGroup = TEXTUREGROUP_World;
         Tex->NeverStream = true;
+        Tex->bNotOfflineProcessed = true;
 #if WITH_EDITORONLY_DATA
         Tex->MipGenSettings = TMGS_LeaveExistingMips;
 #endif
-
-        FTexturePlatformData* PlatformData = Tex->GetPlatformData();
-        if (!PlatformData)
-        {
-            return nullptr;
-        }
-
-        PlatformData->SizeX = static_cast<int32>(Edge);
-        PlatformData->SizeY = static_cast<int32>(Edge);
-        PlatformData->PixelFormat = PF_R8G8B8A8;
-        PlatformData->Mips.Empty();
-
-        size_t Offset = 0;
-        uint32 Dim = Edge;
-        for (uint32 Level = 0u; Level < MipCount; ++Level)
-        {
-            const size_t LevelBytes = static_cast<size_t>(Dim) * static_cast<size_t>(Dim) * 4u;
-            if (Offset + LevelBytes > static_cast<size_t>(TotalBytes))
-            {
-                break;
-            }
-            FTexture2DMipMap* Mip = new FTexture2DMipMap(Dim, Dim, 1u);
-            Mip->BulkData.Lock(LOCK_READ_WRITE);
-            void* Dst = Mip->BulkData.Realloc(static_cast<int64>(LevelBytes));
-            FMemory::Memcpy(Dst, MipChainBytes + Offset, LevelBytes);
-            Mip->BulkData.Unlock();
-            PlatformData->Mips.Add(Mip);
-            Offset += LevelBytes;
-            Dim = FMath::Max(1u, Dim >> 1u);
-        }
-
+        Tex->SetPlatformData(Texels.Release());
         Tex->UpdateResource();
         return Tex;
     }
@@ -2042,68 +2026,76 @@ namespace
         const TCHAR* Name;
         bool bLeaf;
 
-        FTelperionBakedMaps BakeMaps(const TelperionMesh* Mesh) const
+        FTelperionAtlasMaps BakeOnce(const TelperionMesh* Mesh, uint64 Hash) const
         {
+            FTelperionAtlasMaps Out;
+            if (TakeMade(Hash, Out))
+            {
+                return Out;
+            }
             TelperionBakedMaps* Raw = nullptr;
             if (Mesh && Bake(Mesh, 0u, 1u, &Raw) != TELPERION_OK)
             {
                 UE_LOG(LogTelperion, Warning, TEXT("Baking the %s atlas failed: %s"), Name, *FTelperionSession::LastError());
             }
-            return FTelperionBakedMaps(Raw);
+            const FTelperionBakedMaps Baked(Raw);
+            TelperionBakedMapsView View{};
+            if (telperion_baked_maps_view(Baked.Get(), &View) == TELPERION_OK)
+            {
+                Out.A = LayOutAtlas(View, View.atlas_a);
+                Out.B = LayOutAtlas(View, View.atlas_b);
+                Out.AlphaCoverage = bLeaf ? LeafMapCoverage(View) : 1.0f;
+                Out.Key = View.param_hash != 0ull ? View.param_hash : Hash;
+            }
+            return Out;
         }
 
-        FTelperionBakedMaps BakeOnce(const TelperionMesh* Mesh, uint64 Hash, float& OutCoverage) const
+        FTelperionAtlasTexturePair Textures(const TelperionMesh* Mesh, uint64 Hash, FTelperionAtlasMaps Maps) const
         {
+            // Another tree of the species may have been shown while this one was built.
+            TakeMade(Hash, Maps);
+            if (!Maps.MadeA && !Maps.A)
             {
-                FScopeLock Lock(&GAtlasLock);
-                if (const FCachedAtlasEntry* Found = Hash != 0ull ? Cache.Find(Hash) : nullptr)
-                {
-                    OutCoverage = Found->AlphaCoverage;
-                    return FTelperionBakedMaps();
-                }
+                Maps = BakeOnce(Mesh, Hash);
             }
-            FTelperionBakedMaps Maps = BakeMaps(Mesh);
-            TelperionBakedMapsView View{};
-            OutCoverage = bLeaf && telperion_baked_maps_view(Maps.Get(), &View) == TELPERION_OK ? LeafMapCoverage(View) : 1.0f;
-            return Maps;
-        }
-
-        FTelperionAtlasTexturePair Textures(const TelperionMesh* Mesh, uint64 Hash, FTelperionBakedMaps Maps) const
-        {
-            FTelperionAtlasTexturePair Out;
-            const FCachedAtlasEntry* Found = Hash != 0ull ? Cache.Find(Hash) : nullptr;
-            if (Found && Found->AtlasA.IsValid() && Found->AtlasB.IsValid())
+            if (Maps.MadeA)
             {
-                Out.AtlasA = Found->AtlasA.Get();
-                Out.AtlasB = Found->AtlasB.Get();
-                Out.AlphaCoverage = Found->AlphaCoverage;
-                return Out;
+                return { Maps.MadeA.Get(), Maps.MadeB.Get(), Maps.AlphaCoverage };
             }
-            if (!Maps.IsValid())
+            if (!Maps.A || !Maps.B)
             {
-                Maps = BakeMaps(Mesh);
+                return FTelperionAtlasTexturePair();
             }
-            TelperionBakedMapsView View{};
-            if (telperion_baked_maps_view(Maps.Get(), &View) != TELPERION_OK)
-            {
-                return Out;
-            }
-            UTexture2D* TexA = CreateRuntimeLinearMipAtlas(View.edge, View.mip_count, View.atlas_a, View.total_bytes,
-                Address, *FString::Printf(TEXT("Telperion%sAtlasA"), Name));
-            UTexture2D* TexB = CreateRuntimeLinearMipAtlas(View.edge, View.mip_count, View.atlas_b, View.total_bytes,
-                Address, *FString::Printf(TEXT("Telperion%sAtlasB"), Name));
-            if (!TexA || !TexB)
-            {
-                return Out;
-            }
-            Out = { TexA, TexB, bLeaf ? LeafMapCoverage(View) : 1.0f };
-            const uint64 Key = View.param_hash != 0ull ? View.param_hash : Hash;
+            const FTelperionAtlasTexturePair Out{
+                MakeAtlas(MoveTemp(Maps.A), Address, FString::Printf(TEXT("Telperion%sAtlasA"), Name)),
+                MakeAtlas(MoveTemp(Maps.B), Address, FString::Printf(TEXT("Telperion%sAtlasB"), Name)), Maps.AlphaCoverage };
             FScopeLock Lock(&GAtlasLock);
             PruneExpiredAtlasCache(Cache);
-            Cache.Add(Key, FCachedAtlasEntry{ TexA, TexB, Out.AlphaCoverage });
-            UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B %s atlas (%ux%u, %u mips, cov=%.3f, hash=0x%016llx)."),
-                Name, View.edge, View.edge, View.mip_count, Out.AlphaCoverage, static_cast<unsigned long long>(Key));
+            Cache.Add(Maps.Key, FCachedAtlasEntry{ Out.AtlasA, Out.AtlasB, Out.AlphaCoverage });
+            UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B %s atlas (%dx%d, cov=%.3f, hash=0x%016llx)."),
+                Name, Out.AtlasA->GetSizeX(), Out.AtlasA->GetSizeY(), Out.AlphaCoverage, static_cast<unsigned long long>(Maps.Key));
             return Out;
+        }
+
+    private:
+        /** The textures a tree of the species wears. Not those of a tree that is gone, which the garbage collector took. */
+        bool TakeMade(uint64 Hash, FTelperionAtlasMaps& Out) const
+        {
+            FScopeLock Lock(&GAtlasLock);
+            const FCachedAtlasEntry* Found = Hash != 0ull ? Cache.Find(Hash) : nullptr;
+            if (!Found)
+            {
+                return false;
+            }
+            TStrongObjectPtr<UTexture2D> A = Found->AtlasA.Pin(), B = Found->AtlasB.Pin();
+            if (!A || !B)
+            {
+                return false;
+            }
+            Out.MadeA = MoveTemp(A);
+            Out.MadeB = MoveTemp(B);
+            Out.AlphaCoverage = Found->AlphaCoverage;
+            return true;
         }
     };
 
@@ -2111,36 +2103,37 @@ namespace
     const FAtlasKind GLeafAtlases{ GLeafAtlasCache, &telperion_bake_leaf_maps, TA_Clamp, TEXT("Leaf"), true };
 }
 
-FTelperionBakedMaps FTelperionDefaultMaterials::BakeBarkMapsOnce(const TelperionMesh* Mesh, uint64 BarkParamHash)
+FTelperionAtlasMaps FTelperionDefaultMaterials::BakeBarkMapsOnce(const TelperionMesh* Mesh, uint64 BarkParamHash)
 {
-    float Coverage = 1.0f;
-    return GBarkAtlases.BakeOnce(Mesh, BarkParamHash, Coverage);
+    return GBarkAtlases.BakeOnce(Mesh, BarkParamHash);
 }
 
-FTelperionBakedMaps FTelperionDefaultMaterials::BakeLeafMapsOnce(
+FTelperionAtlasMaps FTelperionDefaultMaterials::BakeLeafMapsOnce(
     const TelperionMesh* Mesh, uint64 LeafParamHash, float& OutAlphaCoverage)
 {
-    return GLeafAtlases.BakeOnce(Mesh, LeafParamHash, OutAlphaCoverage);
+    FTelperionAtlasMaps Maps = GLeafAtlases.BakeOnce(Mesh, LeafParamHash);
+    OutAlphaCoverage = Maps.AlphaCoverage;
+    return Maps;
 }
 
 FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeBarkAtlases(const TelperionMesh* Mesh, uint64 BarkParamHash)
 {
-    return BarkAtlasesFrom(FTelperionBakedMaps(), Mesh, BarkParamHash);
+    return BarkAtlasesFrom(FTelperionAtlasMaps(), Mesh, BarkParamHash);
 }
 
 FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(const TelperionMesh* Mesh, uint64 LeafParamHash)
 {
-    return LeafAtlasesFrom(FTelperionBakedMaps(), Mesh, LeafParamHash);
+    return LeafAtlasesFrom(FTelperionAtlasMaps(), Mesh, LeafParamHash);
 }
 
 FTelperionAtlasTexturePair FTelperionDefaultMaterials::BarkAtlasesFrom(
-    FTelperionBakedMaps&& Maps, const TelperionMesh* Mesh, uint64 BarkParamHash)
+    FTelperionAtlasMaps&& Maps, const TelperionMesh* Mesh, uint64 BarkParamHash)
 {
     return GBarkAtlases.Textures(Mesh, BarkParamHash, MoveTemp(Maps));
 }
 
 FTelperionAtlasTexturePair FTelperionDefaultMaterials::LeafAtlasesFrom(
-    FTelperionBakedMaps&& Maps, const TelperionMesh* Mesh, uint64 LeafParamHash)
+    FTelperionAtlasMaps&& Maps, const TelperionMesh* Mesh, uint64 LeafParamHash)
 {
     return GLeafAtlases.Textures(Mesh, LeafParamHash, MoveTemp(Maps));
 }

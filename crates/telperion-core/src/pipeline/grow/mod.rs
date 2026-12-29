@@ -24,6 +24,7 @@ pub(crate) mod foliage_pack;
 mod lean_year;
 pub(crate) mod light;
 mod limb_account;
+mod limb_ends;
 mod mechanics;
 mod pass2;
 mod propose;
@@ -97,7 +98,7 @@ pub(crate) use foliage_pack::CarriedCrown;
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
-pub(crate) use wood_buds::{go_with_the_bark, Buds};
+pub(crate) use wood_buds::{go_with_the_bark, seat, Buds};
 
 #[cfg(all(test, feature = "geometry"))]
 mod attachment_tests;

@@ -9,7 +9,29 @@ You change no code. The same seed grows a slightly different tree, a saved one t
 - **A branch bears a few long, stout shoots among many short, thin ones**, and their ends are not all one width. All used to be nearly alike. Strength follows the light a shoot grows into, its place on its branch and its own draw. One that stands upright or grows out beyond the crown strays little from its species' length, so trees stay about as tall and as wide as they were, young ones too.
 - **A tree carries the same leaf area on about as much wood**, within 5 % of what it had. The Japanese maple has 5 to 7 % more leaves and the weeping willow 7 to 8 %, each a little smaller.
 - **A twig whose foot only grazes a cut stays**, on the tree you see and on the one grown again. The live cut took it and the regrown tree had it back.
+- **A slim tree keeps its breadth from afar.** In a forest a distant Italian cypress was drawn up to a third too narrow in the middle and too wide at its tip, so its bark showed through. Leaf groups are now sized height by height.
 - **Line of sight allows for leaves that crowd.** `telperion/sight` took the leaves in each cell of its grid as spread evenly, and so hid a little too much. Behind a birch at half its height the mean error falls from 0.070 to 0.064. Making a sight object takes 0.05 to 0.1 s longer for most trees, once a model, and less time than before for a palm; a question takes as long as before.
+
+### Play starts at once in Unreal
+
+**A level with trees no longer stands still while they are made.** This is for the Unreal plugin. The trees are the same.
+
+- **Each tree appears when it is ready**, the one nearest the player first.
+- **A game that reads a tree right after `BeginPlay` has to wait for it.** Ask `IsTreeReady`, or bind the new event `OnTreeReady`, which also says when a tree cannot be made. [What to change](docs/migration-next.md).
+- **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
+- **New in C: `telperion_start_threads(count)`** sets how many threads bake and cut. Until now it was one for every core of the computer, and a game that ran meanwhile had to wait for one. The plugin starts as many as Unreal has background workers, two fewer than the computer has threads, and they give way to the game.
+
+### Trees bear woody cones that stay for years
+
+You change no code, and every tree you have looks as before. Two new rows under `/bloom` do nothing until you set them.
+
+- **A flower's inner petals can become a cone's scales.** `/bloom/axisGrowth`, from 0 to 1, spreads them up the fruit in a spiral. `/bloom/stamenLength` and `/bloom/stamenWidth` are a scale's size, `/bloom/open` how far it leans out when the cone opens.
+- **They can stay when the petals fall.** `/bloom/persistence` is how long, in years, up to 30. A cone is green and shut, then brown, then opens. Above one year last year's cones stand on the older wood, beside this year's.
+- **One set of rows makes many kinds**: a pine's, spruce's or larch's cone, an alder's, a sugar pine's of 40 cm, a tulip tree or magnolia with a flower and then a cone, and the leafy bract a hornbeam's nut hangs by.
+- **`/bloom/stamenWidth` goes to 5 cm** instead of 1 cm.
+- **Three.js, the Studio, line of sight and glTF files show the cones.** Three.js turns the scales on the card, with one more file of 7 KB, `three-cone.js`, fetched only for a tree with cones. A glTF file holds each cone as it stands that day, in the nearest of three openings and three colours. Unreal shows no fruit yet, and no cones.
+- **Keep the fruit thin inside a cone** with a low `/bloom/ovaryExpansion`: a thick one hides short scales.
+- Not yet: the three points of a hornbeam's bract, which has two at most, and purple young cones. An open pine cone is a little hollow at its foot.
 
 ### Shoots can harden into thorns
 
@@ -45,6 +67,7 @@ You change no code. The plane is the only shipped tree that looks different: its
 - **A palmate leaf has as many main veins as its species**: `mainVeins`, 1 to 11, under `/element`. It was always seven.
 - **`lobeDepth` cuts between those veins too**: at 0 the blade is whole, as a redbud's, at 1 it is separate rays, as a Japanese maple's.
 - **Lobes end pointed or round**: `lobeBluntness`, 0 to 1. If you write parameters by hand and use `lobeCount` with round lobes, set it to 1; at its default of 0 they are pointed, as a red oak's.
+- **New: `cordation`** grows the blade back past the end of its stalk, in two lobes with a notch between them, as a lime's or a redbud's: the share of the blade's length behind the stalk, 0 to 0.3. From 0.03 on it also takes away the round knob a palmate leaf has at its stalk. A pointed base grows broad with it. At 0, where every shipped tree stands, no leaf changes.
 - **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A leaf with rays that is also pressed to its twig (`palmate` and `scaleAppress` both above 0), as no shipped tree has, now loses the gaps between its rays as it becomes a scale. A link you shared opens the same way.
 
 ### Cedars, cypresses, sugi and giant sequoias bear forked shoots

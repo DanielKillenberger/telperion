@@ -51,6 +51,8 @@ mod steps;
 use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
 #[cfg(feature = "geometry")]
+pub(crate) use bloom::place_stays;
+#[cfg(feature = "geometry")]
 pub(super) use bloom::RACHIS;
 #[cfg(feature = "geometry")]
 pub(crate) use bloom::{
@@ -60,17 +62,18 @@ pub(crate) use bloom::{
 };
 #[cfg(feature = "geometry")]
 pub use bloom::{
-    packing_box as bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
+    packing_box as bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Develops,
+    Section,
 };
-pub(crate) use bloom_params::recruited;
 pub use bloom_params::BloomParams;
+pub(crate) use bloom_params::{limb_share, recruited};
 /// Every canopy rail `place` judges, with no tree to place against.
 pub(crate) use canopy::rows as canopy_rows;
 pub use canopy::{CanopyParams, TwigPlacement};
 #[cfg(feature = "geometry")]
 pub(crate) use compound::{compound, hand};
 pub use crown::{blade, establishment, waited, Crown};
-pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
+pub use element::{build_element, stalk_end, AnatomyGeometry, Element, ElementParams, FoliageUnit};
 pub use lamina::LeafShare;
 #[cfg(feature = "geometry")]
 pub(crate) use leaflet::drawn;
@@ -188,6 +191,9 @@ pub struct Instances {
     /// UNORM8 petal scale, skin scale, ripeness and emerging stalk share.
     /// Empty for ordinary foliage and unmodified flowers.
     pub development: Vec<[u8; 4]>,
+    /// UNORM8 size of a cone's scales and how far they stand open. Empty
+    /// where the organ has none (`Element::hinges`).
+    pub scales: Vec<[u8; 2]>,
     /// Every transform handed to `push`, kept only in test builds and only
     /// while a test records them, so a round trip can be measured against
     /// what the constructor actually produced rather than against a
@@ -224,6 +230,7 @@ impl Instances {
             overlap: 0.0,
             sky_visibility: Vec::new(),
             development: Vec::new(),
+            scales: Vec::new(),
             #[cfg(test)]
             unquantised: Vec::new(),
         }
@@ -309,6 +316,9 @@ impl Instances {
         if !self.development.is_empty() && self.development.len() != self.len() {
             return Err(Error::InvalidInput("organ development out of step"));
         }
+        if !self.scales.is_empty() && self.scales.len() != self.development.len() {
+            return Err(Error::InvalidInput("organ scales out of step"));
+        }
         if !self.sky_visibility.is_empty() && self.sky_visibility.len() != self.leaves.len() {
             return Err(Error::InvalidInput("foliage sky visibility out of step"));
         }
@@ -317,11 +327,20 @@ impl Instances {
     /// CPU reference for a petal or skin vertex in the organ element.
     /// Stalks have their own procedural vertex contract.
     pub fn organ_vertex(&self, element: &Element, instance: usize, vertex: usize) -> Vec3 {
-        let factor = self.development.get(instance).map_or(1., |value| {
-            let skin = element.coords[2 * vertex] == 2.;
-            f64::from(value[usize::from(skin)]) / 255.
-        });
-        transform_point(&self.matrix(instance), element.positions[vertex] * factor)
+        let hinge = element.hinges.get(vertex);
+        let scale = self.scales.get(instance);
+        let scale = scale.filter(|_| hinge.is_some_and(|h| h[1] != [0.; 3]));
+        let share = |byte: u8| f64::from(byte) / 255.;
+        let (factor, open) = match (scale, self.development.get(instance)) {
+            (Some(&[size, open]), _) => (share(size), share(open)),
+            (_, Some(value)) => {
+                let skin = element.coords[2 * vertex] == 2.;
+                (share(value[usize::from(skin)]), 1.)
+            }
+            _ => (1., 1.),
+        };
+        let at = element.posed(vertex, open) * factor;
+        transform_point(&self.matrix(instance), at)
     }
 
     /// Exact bounds of transformed leaf vertices. For developing organs use

@@ -254,8 +254,8 @@ fn a_bearer_keeps_its_stalk_before_its_own_flower_opens() {
         let florets: Vec<_> = cluster.iter().filter(|(m, _)| !m.1).collect();
         let seat = cluster.last().unwrap().0;
         let seat = ends(&p, &(seat, 0.)).1;
-        let line = |f: &(Matrix, [u8; 4])| ends(&p, &(f.0, f64::from(f.1[3]) / 255.));
-        let size = |f: &(Matrix, [u8; 4])| {
+        let line = |f: &(Matrix, [u8; 6])| ends(&p, &(f.0, f64::from(f.1[3]) / 255.));
+        let size = |f: &(Matrix, [u8; 6])| {
             Vec3::new(f.0 .0[4].into(), f.0 .0[5].into(), f.0 .0[6].into()).length()
         };
         for (i, f) in florets.iter().enumerate() {
@@ -339,11 +339,11 @@ fn a_fruiting_cluster_hangs_from_its_forks() {
     for cluster in staged(&p) {
         let florets: Vec<_> = cluster.iter().filter(|(m, _)| !m.1).collect();
         let ends =
-            |p: &BloomParams, f: &(Matrix, [u8; 4])| ends(p, &(f.0, f64::from(f.1[3]) / 255.));
+            |p: &BloomParams, f: &(Matrix, [u8; 6])| ends(p, &(f.0, f64::from(f.1[3]) / 255.));
         let seat = ends(&p, cluster.last().unwrap()).1;
         assert!(florets.len() > 40);
         // Each bearer is drawn bent under its own fruit (`organ.wgsl`).
-        let curve = |f: &(Matrix, [u8; 4])| -> Vec<Vec3> {
+        let curve = |f: &(Matrix, [u8; 6])| -> Vec<Vec3> {
             let (foot, tip) = ends(&p, f);
             let way = (tip - foot).normalized();
             let up = Vec3::Y - way * way.y;

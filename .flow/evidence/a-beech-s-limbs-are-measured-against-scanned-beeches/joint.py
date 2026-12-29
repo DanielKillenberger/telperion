@@ -7,7 +7,7 @@ import beech as B, climb as C, yardstick as Y
 import numpy as np
 from search import Search
 OUT, READ = "/var/tmp/beech-open/out/", "/var/tmp/beech-open/read/"; os.makedirs(OUT, exist_ok=True)
-SEEN = ("74_000164", "74_000045", "74_000138", "64_000016", "64_000186", "64_000196"); PLACES = {"forest": .968, "open": 0.}
+LONE = float(os.environ.get("LONE", 0)); SEEN = ("74_000164", "74_000045", "74_000138", "64_000016", "64_000186", "64_000196"); PLACES = {"forest": .968, "open": 0.}
 W = {"bough": 1, "reach": 2, "lowest": float(os.environ.get('LOW', 1)), "sides": 1, "angles": float(os.environ.get('ANG', 2)), "thick": 3, "around": .5, "winding": .5, "limbs": 1, "forks": 1, "outline": 3, "full": 1.5}
 FIGS = {n: B.COUNTS[n][1] for n in ("bough", "reach", "lowest", "sides", "angles", "around", "winding", "outline")} | {
     "thick": ("limb over trunk, low crown", "limb over trunk, middle crown"), "limbs": ("limbs a metre of crown",), "forks": ("thinner way over thicker",), "full": ("twigs in a crown's cube",)}
@@ -39,7 +39,7 @@ for p, v in json.load(open(HAS)).items():
 SCALE = {p: scaled(t) for p, t in SCANS.items()}
 def loss(trees, place, against=None):
     B.SCALE = SCALE[place]; ag = against or SCANS[place]
-    use = {n: w for n, w in W.items() if not (place == "open" and n == "lowest")}
+    use = {n: w for n, w in W.items() if not (place == "open" and n in (("lowest", "outline") if LONE else ("lowest",)))}
     told = {n: float(np.mean([B.far(trees, ag, f) for f in FIGS[n] if SCALE[place][f] == SCALE[place][f]])) for n in use}
     return sum(use[n] * v for n, v in told.items()) / sum(use.values()), told
 def size(t, place):
@@ -47,10 +47,11 @@ def size(t, place):
     h = t["tree"]["height"]; lo, hi = (30, 37) if place == "forest" else (17, 25); off = max(lo - h, h - hi, 0) / 3
     if place == "open":
         r = h * max(np.median(t["figures"][f]) if len(t["figures"][f]) else 0 for f in C.FAMILIES["crown"]); d = 100 * t["tree"]["breast"]
+        if LONE: return off + max(LONE - r / h, 0) * 8 if r > 0 else off + 2  # the lone beech's crown is about as wide as it is tall
         off += max(abs(np.log(r / np.exp(.0111 + .471 * np.log(max(d, 5))))) - .12, 0) * 3 if d == d and r > 0 else 1
     return off
 ROWS = {k: v for k, v in B.ROWS.items() if k != "neighbourCloseness"} | {"lateralAngleTarget": (-.6, 1.5), "lateralPitchHi": (-1, 1.5), "paAgingRate": (0, .025), "shootMaxM": (.4, 2), "shootOrthotropy": (0, .15), "apicalControl": (.05, .7)}
-HELD = ('wanderRadPerM', 'wanderHi', 'sympodialAbort', 'sympodialOrderDecay', 'budStockPerM', 'budDecayRate', 'heightScale')
+HELD = tuple(os.environ['HELD'].split(',')) if 'HELD' in os.environ else ('wanderRadPerM', 'wanderHi', 'sympodialAbort', 'sympodialOrderDecay', 'budStockPerM', 'budDecayRate', 'heightScale')
 AGE = {'forest': 100, 'open': 70}
 def climb(minutes, seed, start):
     free = {k: v for k, v in ROWS.items() if k not in HELD}; names = list(free); lo, hi = np.array(list(free.values())).T; first = B.preset() | {"insertionRad": .8, "shootOrthotropy": 0} | start
