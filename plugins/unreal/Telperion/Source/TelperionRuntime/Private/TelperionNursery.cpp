@@ -21,7 +21,7 @@ void UTelperionNursery::Tick(float)
 {
     // Shown from here and not only by the tree's own tick, which a game may have turned off or paused.
     UTelperionTreeComponent* Tree = Growing.Get();
-    if (Tree && !Tree->IsTreeReady() && !Tree->CommitGrowthBuild(false) && Tree->IsGrowthBuildRunning())
+    if (Tree && Tree->IsBeingPlanted() && !Tree->CommitGrowthBuild(false))
     {
         return;
     }

@@ -8,9 +8,9 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
 #include "HAL/PlatformMemory.h"
 #include "HAL/PlatformTime.h"
-#include "HAL/ThreadManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/CoreMisc.h"
 #include "Misc/FileHelper.h"
@@ -148,12 +148,29 @@ namespace
         return Count;
     }
 
-    /** Threads of builds, ended ones too until the next build throws them out. */
+    /** The build threads that still run, by the system's own list. */
     int32 Workers()
     {
         int32 Count = 0;
-        FThreadManager::Get().ForEachThread([&Count](uint32, FRunnableThread* Thread) { Count += Thread->GetThreadName() == TEXT("TelperionYearBuild") ? 1 : 0; });
+        IFileManager::Get().IterateDirectory(TEXT("/proc/self/task"), [&Count](const TCHAR* Task, bool)
+        {
+            FString Name;
+            FFileHelper::LoadFileToString(Name, *(FString(Task) / TEXT("comm")), FFileHelper::EHashOptions::None, FILEREAD_Silent);
+            Count += Name.StartsWith(TEXT("TelperionYearBu")) ? 1 : 0;
+            return true;
+        });
         return Count;
+    }
+
+    /** Whether the last worker ends within a time that is long for one tree. */
+    bool WorkersEnd()
+    {
+        const double Give = FPlatformTime::Seconds() + 30.0;
+        while (Workers() > 0 && FPlatformTime::Seconds() < Give)
+        {
+            FPlatformProcess::Sleep(0.05f);
+        }
+        return Workers() == 0;
     }
 
     /** Runs what is expected to log an error, which the engine otherwise ends the run for. */
@@ -170,6 +187,7 @@ namespace
         TStrongObjectPtr<UTelperionReadyListener> Heard{ NewObject<UTelperionReadyListener>() };
         mutable int32 Told = 0;
         mutable bool Grew = false;
+        mutable bool Ended = false;
 
         UTelperionTreeComponent& Sow(const FTelperionSpecimen& Specimen, const FVector& At = FVector::ZeroVector) const
         {
@@ -289,9 +307,17 @@ namespace
                     const bool bHit = Tree.ApplyAxeStrike(FVector(0.0, 0.0, 100.0), FVector::DownVector, 5.0f).bHit;
                     Stage.Check(!bCut && !bHit && !Tree.IsTreeReady() && Tree.IsGrowthBuildRunning(),
                         FString::Printf(TEXT("%s: a cut and a strike are refused"), When));
+                    Tree.GrowthYearsAhead = 2;
+                    if (bGrowing)
+                    {
+                        WorkersEnd();
+                    }
+                    Stage.Check(!Tree.StepGrowthYearAsync(1), TEXT("  and so is another year, also once the worker is done"));
                     Stage.Check(Tree.SetSeason(0.4f), TEXT("  the season is taken"));
+                    const FString Family = Tree.GetFamilyJson();
                     Until(1);
                     const uint32 Turned = DrawnCrc(Tree);
+                    Stage.Check(!Family.IsEmpty() && Family == Tree.GetFamilyJson(), TEXT("  the family is already the tree's"));
                     Forget();
                     UTelperionTreeComponent& Twin = AtOnce(Birch);
                     Twin.SetSeason(0.4f);
@@ -314,6 +340,17 @@ namespace
                     UTelperionTreeComponent& Twin = AtOnce(Birch);
                     Twin.StepYears(1);
                     Stage.Check(bGrew && DrawnCrc(Twin) == Older, TEXT("  StepYears waits for it and grows on"));
+                    Forget();
+                }
+                {
+                    UTelperionTreeComponent& Twin = AtOnce(Birch);
+                    Twin.CutTree(FVector(0.0, 0.0, 150.0), FVector::UpVector);
+                    FinishBuilds(Twin);
+                    const TArray<FTelperionCutRecord> Cuts = Twin.GetCuts();
+                    const uint32 Stump = DrawnCrc(Twin);
+                    Forget();
+                    UTelperionTreeComponent& Tree = Early();
+                    Stage.Check(Cuts.Num() == 1 && Tree.ApplyCuts(Cuts) && Tree.IsTreeReady() && DrawnCrc(Tree) == Stump, TEXT("  saved cuts bring the cut tree at once"));
                     Forget();
                 }
                 {
@@ -354,7 +391,7 @@ namespace
                 Stage.Check(Heard->Stood == TArray<bool>{ false, false, true } && Heard->Trees[0] == &None && Heard->Trees[1] == &Lost &&
                     !None.IsTreeReady() && !None.IsGrowthBuildRunning(), TEXT("  but by OnTreeReady, and the next one still comes"));
                 Stage.Frame();
-                Stage.Check(Heard->Stood.Num() == 3, TEXT("  once"));
+                Stage.Check(None.SetPreset(Birch.Species) && Heard->Stood.Num() == 3, TEXT("  once, also when another preset then stands"));
             });
             Forget();
         }
@@ -406,13 +443,11 @@ namespace
                 Told += Heard->Stood.Num();
                 Forget();
             }
+            Ended = WorkersEnd();
             // A build begun later throws out what the ones that have ended left.
-            for (int32 Try = 0; Try < 20 && (Try == 0 || Workers() > 1); ++Try)
-            {
-                Sow(Birch);
-                Grew = Until(1) >= 0.0 && Heard->Stood[0];
-                Forget();
-            }
+            Sow(Birch);
+            Grew = Until(1) >= 0.0 && Heard->Stood[0];
+            Forget();
         }
 
         void Removed() const
@@ -422,8 +457,50 @@ namespace
             const uint64 Before = FPlatformMemory::GetStats().UsedPhysical;
             RemoveTen();
             const double MoreMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
-            Stage.Check(Grew && Told == 0 && AtlasCount() == 0 && Workers() <= 1 && MoreMb < 200.0, FString::Printf(
+            Stage.Check(Grew && Told == 0 && AtlasCount() == 0 && Ended && MoreMb < 200.0, FString::Printf(
                 TEXT("oaks removed on the way are never told of, and ten leave no atlas, no worker and no tree behind (%.0f MB more)"), MoreMb));
+        }
+
+        /** Play is stopped with one tree in work and one waiting. */
+        void Stopped() const
+        {
+            bool bWorked = false;
+            {
+                FTelperionCheckStage Play;
+                for (int32 Seed : { 7, 8 })
+                {
+                    Play.Sow({ TEXT("oregon-white-oak"), Seed, 14 }, [&](UTelperionTreeComponent& Tree) { Tree.OnTreeReady.AddDynamic(Heard.Get(), &UTelperionReadyListener::Hear); });
+                }
+                Play.Frame();
+                FPlatformProcess::Sleep(0.1f);
+                bWorked = Workers() == 1;
+            }
+            Stage.Check(bWorked && WorkersEnd() && AtlasCount() == 0 && Heard->Stood.IsEmpty(), TEXT("stopping Play ends the one worker, begins no other tree and leaves no atlas"));
+            Forget();
+        }
+
+        /** An actor that is streamed out and in again before the garbage collector came is planted anew. */
+        void Again() const
+        {
+            UTelperionTreeComponent& Tree = Sow(Birch);
+            Until(1);
+            const uint32 Whole = DrawnCrc(Tree);
+            const bool bCut = Tree.CutTree(FVector(0.0, 0.0, 150.0), FVector::UpVector);
+            FinishBuilds(Tree);
+            Stage.Check(bCut && Tree.GetCuts().Num() == 1 && DrawnCrc(Tree) != Whole, TEXT("a tree is cut"));
+            auto Replant = [&Tree]
+            {
+                Tree.GetOwner()->RouteEndPlay(EEndPlayReason::RemovedFromWorld);
+                Tree.GetOwner()->DispatchBeginPlay();
+            };
+            Replant();
+            Stage.Check(Tree.GetCuts().IsEmpty() && !Tree.IsTreeReady(), TEXT("  streamed out and in it waits again, without its cuts"));
+            Stage.Frame();
+            // Taken away while it is made, and back before the next frame: the tree behind it must not wait for it.
+            Replant();
+            Sow({ Birch.Species, 8, 7 });
+            Stage.Check(Until(3) >= 0.0 && Heard->Stood == TArray<bool>{ true, true, true } && DrawnCrc(Tree) == Whole, TEXT("  and stands whole, and so does the next"));
+            Forget();
         }
     };
 }
@@ -437,5 +514,7 @@ void CheckStart(FTelperionCheckStage& Stage)
     Checks.Fails();
     Checks.Heeded();
     Checks.Collected();
+    Checks.Again();
     Checks.Removed();
+    Checks.Stopped();
 }

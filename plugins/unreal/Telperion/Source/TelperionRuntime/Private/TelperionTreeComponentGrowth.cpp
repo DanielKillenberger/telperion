@@ -50,9 +50,8 @@ bool UTelperionTreeComponent::RebuildSession(const FString& Family, int32 Target
     CurrentFamily = MoveTemp(Kept);
     CutRecords = Cuts;
     bIsDetachedPiece = false;
-    const bool bFirst = !Mesh.IsValid();
     CommitYear(MoveTemp(Year), false, false);
-    TellReady(bFirst, true);
+    TellReady(true);
     return true;
 }
 
@@ -63,6 +62,7 @@ bool UTelperionTreeComponent::Plant()
     int32 NewSeed = Seed, NewAgeYears = InitialAgeYears;
     const bool bOpened = FamilyJsonPath.IsEmpty() ? TelperionFamily::OfPreset(PresetId, Family)
         : TelperionFamily::OpenFile(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), FamilyJsonPath), Family, NewSeed, NewAgeYears);
+    bToldReady = false;
     Planting = MakeShared<FTelperionPlanting>();
     if (!bOpened || !TelperionFamily::At(Family, NewSeed, NewAgeYears, Planting->Family))
     {
@@ -73,7 +73,14 @@ bool UTelperionTreeComponent::Plant()
     Planting->AgeYears = FMath::Max(NewAgeYears, 1);
     Planting->MaxAgeYears = FMath::Max(MaxAgeYears, Planting->AgeYears);
     CurrentFamily = Planting->Family;
+    MeshAge = static_cast<uint32>(Planting->AgeYears);
+    CutRecords.Empty();
     return true;
+}
+
+bool UTelperionTreeComponent::IsBeingPlanted() const
+{
+    return !YearBuilds.IsEmpty() && YearBuilds[0]->Request.Planting.IsValid();
 }
 
 void UTelperionTreeComponent::StartPlanting()
@@ -86,7 +93,7 @@ void UTelperionTreeComponent::StartPlanting()
     Planting.Reset();
     if (Now->Family.IsEmpty())
     {
-        TellReady(true, false);
+        TellReady(false);
         return;
     }
     // Drawn as the component stands now: what a game set since BeginPlay counts.
@@ -96,10 +103,11 @@ void UTelperionTreeComponent::StartPlanting()
     LaunchBuild(None, MoveTemp(Request));
 }
 
-void UTelperionTreeComponent::TellReady(bool bFirst, bool bStands)
+void UTelperionTreeComponent::TellReady(bool bStands)
 {
-    if (bFirst)
+    if (!bToldReady)
     {
+        bToldReady = true;
         OnTreeReady.Broadcast(this, bStands);
     }
 }
@@ -156,9 +164,8 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(int32 Years, bool bFastGrowth
     {
         return false;
     }
-    const bool bFirst = !Mesh.IsValid();
     CommitYear(MoveTemp(Year), true, bFastGrowthStep);
-    TellReady(bFirst, true);
+    TellReady(true);
     return true;
 }
 
@@ -218,7 +225,7 @@ bool UTelperionTreeComponent::StepGrowthYearAsync(int32 Years, bool bFastGrowthS
 {
     // The newest build hands its session on once its year is grown, so the years are built one after the other.
     const TSharedPtr<FTelperionYearBuild> Newest = YearBuilds.IsEmpty() ? nullptr : YearBuilds.Last();
-    if (Years < 0 || !WaitingCuts.IsEmpty() || YearBuilds.Num() >= FMath::Max(GrowthYearsAhead, 1) ||
+    if (Years < 0 || IsBeingPlanted() || !WaitingCuts.IsEmpty() || YearBuilds.Num() >= FMath::Max(GrowthYearsAhead, 1) ||
         (Newest && !(Newest->IsDone() && Newest->bBuilt)))
     {
         return false;
@@ -320,7 +327,6 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         }
     }
     FTelperionWindSolver Whole;
-    const bool bFirst = !Mesh.IsValid();
     if (Build->bBuilt)
     {
         CommitYear(MoveTemp(Build->Year), true, bFast, Fallen.Cuts.IsEmpty() ? nullptr : &Whole);
@@ -334,7 +340,7 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
     FreeLater(MoveTemp(Build->Year));
     FreeLater(MoveTemp(Build->Request));
     // Last: whoever hears it may cut the tree or destroy it.
-    TellReady(bFirst, Build->bBuilt);
+    TellReady(Build->bBuilt);
     return Build->bBuilt;
 }
 

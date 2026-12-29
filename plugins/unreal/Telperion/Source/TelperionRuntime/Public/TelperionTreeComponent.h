@@ -353,8 +353,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "Telperion")
     bool IsTreeReady() const { return Mesh.IsValid(); }
 
-    /** Called once, when a component without a tree gets its first: bStands is true and the tree is on screen. Where
-     *  the tree cannot be made, bStands is false and the log says why.
+    /** Called once after BeginPlay, when the first tree is on screen (bStands is true) or cannot be made (bStands is
+     *  false, and the log says why). Later rebuilds answer by what they return.
      *  The tree BeginPlay plants is never answered before BeginPlay has ended, so an event bound there is in time. */
     UPROPERTY(BlueprintAssignable, Category = "Telperion")
     FTelperionTreeReady OnTreeReady;
@@ -433,7 +433,11 @@ private:
     bool Plant();
     /** Begins the tree that waits its turn, if one does. */
     void StartPlanting();
-    void TellReady(bool bFirst, bool bStands);
+    /** Whether the worker has the tree BeginPlay asked for. */
+    bool IsBeingPlanted() const;
+    void TellReady(bool bStands);
+    /** OnTreeReady has been called since BeginPlay. */
+    bool bToldReady = false;
     /** False, with a line in the log, before the first tree. */
     bool TreeStands(const TCHAR* Asked) const;
     /** The tree BeginPlay asked for, until its build begins. Its family is empty where it could not be opened. */
@@ -531,6 +535,7 @@ private:
     /** The tree on screen: its rest geometry, and the keys of the element meshes it is drawn with. */
     TSharedPtr<FTelperionTreeDraft> Drawn;
 
+    /** The age of the tree on screen, or of the one BeginPlay planted until that stands. */
     uint32 MeshAge = 0;
     bool bGrowthTransitionActive = false;
     float GrowthFold = 0.f;

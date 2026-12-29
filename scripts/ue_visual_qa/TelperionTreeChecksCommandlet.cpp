@@ -48,8 +48,8 @@ FTelperionCheckStage::FTelperionCheckStage()
 
 FTelperionCheckStage::~FTelperionCheckStage()
 {
-    Clear();
     World->EndPlay(EEndPlayReason::Quit);
+    Clear();
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);
     UE_LOG(LogTelperionChecks, Display, TEXT("CHECKS passed=%d failed=%d skipped=%d"), Passed, Failed, Skipped);

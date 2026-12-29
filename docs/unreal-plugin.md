@@ -271,16 +271,17 @@ else { Tree->OnTreeReady.AddDynamic(this, &AMyGame::OnTree); }   // void OnTree(
 ```
 
 `bStands` is `false` when the tree cannot be made, for a preset or file that does not exist,
-say. The log has the reason, and the next tree is made all the same. A loading screen that
-waits for every tree counts these answers too.
+say. The log has the reason, and the next tree is made all the same. Each tree answers once
+after `BeginPlay`, so a loading screen can count the answers.
 
 | Call before the tree stands | What happens |
 |---|---|
 | `CutTree`, `PruneAtPoint`, `ApplyAxeStrike` | Returns `false`, or an outcome without a hit, and logs that there is no tree yet. |
 | `SetSeason`, `SetGrowthObstacles` | Kept. The tree appears in that season, and the years after it grow beside those neighbours. |
 | `CommitGrowthBuild(true)`, `StepYears`, `FinalizeGrowthMesh`, `StepGrowthYearOnly` | Waits for this tree and shows it, ahead of its turn. The game stands still meanwhile, a few seconds for a species that is not baked yet. |
-| `SetPreset`, `ChangeParameters`, `LoadFamilyJson`, `InitializeEmptySession*` | Replaces the tree, on the game thread as always. |
-| `StepGrowthYearAsync`, `CommitGrowthBuild(false)` | Returns `false`. |
+| `SetPreset`, `ChangeParameters`, `LoadFamilyJson`, `ApplyCuts`, `InitializeEmptySession*` | Replaces the tree, on the game thread as always. |
+| `StepGrowthYearAsync` | Returns `false`. |
+| `CommitGrowthBuild(false)` | Shows the tree if it is ready to be shown, else returns `false`. |
 | `GetFamilyJson`, `Seed`, `InitialAgeYears` | Already those of the tree to come. |
 | `GetTelperionMesh`, `GetWindSolver`, `GetCrownSummary` | Nothing yet: a null pointer or `false`. |
 | Destroying the component or its actor, or ending play | The tree is given up. What the worker has in hand ends in the background and frees itself. |
