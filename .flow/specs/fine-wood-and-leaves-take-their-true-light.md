@@ -27,6 +27,9 @@ differences the grown leaves already carry, for every tree.
   controls to the display before reading. Use the same pixels for the
   pair and all three views. A shoot that cannot fit fails. Reject an
   extra jump of about 0.009 at the centre and across a pixel border.
+  Require positive loss on every expected row in all three images.
+  Check a taper across the minimum width, dead wood and a twig split
+  between two gathered levels against the same physical control.
 - R2. At every distance use each leaf's sky opening and the light passed
   through neighbouring foliage for indirect illumination. Preserve the
   direct light. Read form in the nearer beech and the crowns on the right,
@@ -61,6 +64,9 @@ review, in the slot reserved by the host.
 After the gust failed, the host approved the common measurement window
 on 29 Dec 2026. The trace and both earlier readings are in the evidence.
 The zero excess limit and the brightness and width checks stand.
+
+Three.js uses mesh widths and neighbour light. Missing the new sky weighting is a known gap.
+Unreal uses mesh widths, native light and subsurface scattering, with sky occlusion bounded below at 0.12.
 
 | Check | Evidence |
 | --- | --- |

@@ -183,13 +183,16 @@ fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32)
     ring_valley = share.w;
     let drawn = twig.half * behind.w * share.xyz;
     let aside = twig_aside(drawn, twig, view, blend);
+    // Both levels hit the same pixel. The composite counts the hits
+    // together, so each reports its place across the unsplit stroke.
+    let whole = max(drawn.z + (aside - drawn.y), 1e-12);
     let faced = ribbon_facing(p, tg, eye);
     for (var k = 0u; k < 2u; k++) {
         let edge = 2.0 * f32(k) - 1.0;
         let out = faced.side * edge;
         let n = normalize(faced.crest * 0.25 + out);
         let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
-        strip_lane = 1u + 2u * k;
+        strip_lane = strip_code((edge * drawn.x + aside) / whole);
         write_vertex(v_dst + 2u * emit_lane + k, p.centre + faced.side * (edge * drawn.x + aside), n, p.along, angle,
             twig.radius, true, job.tree_id, twig.limb, p.sky_vis);
     }

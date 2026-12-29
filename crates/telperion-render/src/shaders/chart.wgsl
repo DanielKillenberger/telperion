@@ -61,14 +61,20 @@ fn unpack_low(word: f32) -> f32 {
     return f32(bitcast<u32>(word) & 127u) * (1.0 / 127.0);
 }
 
-// A root valley and a widened ribbon never occupy the same section.
-// On a strip, the lane holding the root valley carries the signed
-// extra width. The bark relief lane interpolates the across coordinate.
-fn section_relief(z: f32, lift: f32, held: f32) -> vec3f {
-    let lane = extractBits(bitcast<u32>(z), 7u, 2u);
+// A strip carries its excess in the root valley's place and its
+// position across the whole strip in four more bits per component.
+fn section_lane(yz: vec2f) -> u32 {
+    let words = bitcast<vec2u>(yz);
+    return extractBits(words.x, 7u, 4u) | (extractBits(words.y, 7u, 4u) << 4u);
+}
+
+fn section_across(lane: u32) -> f32 {
+    return (f32(lane) - 128.0) / 127.0;
+}
+
+fn section_relief(z: f32, lift: f32, held: f32, lane: u32) -> vec3f {
     let share = unpack_low(z);
-    let strip = lane != 0u && share > 0.0;
-    return vec3f(select(share, -share, strip), lift, select(held, f32(lane) - 2.0, strip));
+    return vec3f(select(share, -share, lane != 0u), lift, held);
 }
 
 // Intersect the physical strip with this pixel along the shorter axis.

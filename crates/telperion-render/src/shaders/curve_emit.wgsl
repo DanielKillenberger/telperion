@@ -34,11 +34,10 @@ fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, 
     let y = select(position.y, 0.0, clear && position.y < 0.0);
     var nx = normal.x;
     nx = pack_maturity(normal.x, ring_maturity); // BURL
-    let ny = pack_low(normal.y, ring_hold);
-    let nz = pack_section(normal.z, ring_valley);
+    let yz = pack_section(normal.yz, ring_hold, ring_valley);
     put_pair(b, vec2f(position.x, y));
     put_pair(b + 1u, vec2f(position.z, nx));
-    put_pair(b + 2u, vec2f(ny, nz));
+    put_pair(b + 2u, yz);
     put_pair(b + 3u, vec2f(along, angle));
     put_pair(b + 4u, vec2f(select(radius, dead_wood(radius), dead), bitcast<f32>(ring_run)));
 }
@@ -466,7 +465,7 @@ fn emit_ring(r: u32,lane:u32) {
         for (var k = lane; k < 3u; k+=LANES) {
             let n = normals[k];
             let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
-            strip_lane = k + 1u;
+            strip_lane = strip_code(f32(k) - 1.0);
             put(v + k, p.centre + side * (width * (f32(k) - 1.0)), n, p.along, angle, p.radius);
         }
         if ((flags & QUAD) != 0u) {
@@ -476,6 +475,7 @@ fn emit_ring(r: u32,lane:u32) {
                 a + 1u, a + 2u, c + 1u, c + 1u, a + 2u, c + 2u);
             for (var k = lane; k < 12u; k+=LANES) { put_index(q + k, order[k]); }
         }
+        strip_lane = 0u;
         ring_valley = 0.0;
         v += 3u;
     }

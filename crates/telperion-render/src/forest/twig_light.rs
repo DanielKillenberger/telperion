@@ -9,6 +9,7 @@ use telperion_core::{math::Vec3, surface::Curve};
 
 #[path = "../../tests/twig_coverage/shoot.rs"]
 mod shoot;
+mod transitions;
 use shoot::{camera, shoot};
 
 thread_local! {
@@ -180,63 +181,7 @@ fn excess_jump(page: &[Rows], a: &[Rows], b: &[Rows]) -> f64 {
     excess
 }
 
-fn planted_jump(split: bool) {
-    compare(
-        |draw| {
-            let mut first = [linear(180); 13];
-            let last = if split { 7 } else { 6 };
-            first[6..=last].fill(linear(154));
-            let mut second = first;
-            let code = match draw {
-                Draw::Page if split => 153,
-                Draw::Page => 152,
-                Draw::First | Draw::Second => display((linear(153) + linear(155)) / 2.),
-            };
-            second[6..=last].fill(linear(code));
-            let mut centre = 128;
-            if split {
-                // Track the other half of the same border in the second frame.
-                second.rotate_left(1);
-                centre += 1;
-            }
-            vec![
-                vec![Row {
-                    centre: 128,
-                    light: first,
-                }],
-                vec![Row {
-                    centre,
-                    light: second,
-                }],
-            ]
-        },
-        true,
-    );
-}
-
-#[test]
-#[should_panic(expected = "excess <= 0.")]
-fn a_two_code_jump_at_the_centre_is_rejected() {
-    planted_jump(false);
-}
-
-#[test]
-#[should_panic(expected = "excess <= 0.")]
-fn a_jump_split_at_a_pixel_border_is_rejected() {
-    planted_jump(true);
-}
-
-#[test]
-#[should_panic(expected = "shoot outside common window")]
-fn an_escaping_shoot_fails_the_pan() {
-    let frames = [128, 131].map(|centre| {
-        vec![Row {
-            centre,
-            light: [0.; 13],
-        }]
-    });
-    excess_jump(&frames, &frames, &frames);
-}
+mod controls;
 
 fn compare(mut draw: impl FnMut(Draw) -> Vec<Rows>, moving: bool) {
     let page = draw(Draw::Page);
@@ -254,13 +199,13 @@ fn compare(mut draw: impl FnMut(Draw) -> Vec<Rows>, moving: bool) {
         let mut missing = 0;
         for ((x, y), r) in aa.iter().zip(bb).zip(rr) {
             let want = (x.own() + y.own()) / 2.;
-            missing += usize::from(want > 0. && r.own() <= 0.);
+            missing += usize::from(![r, x, y].iter().all(|row| row.own() > 0.));
             worst = worst.max((want - r.own()).abs());
         }
         eprintln!("pose {pose}, blank {missing}, spread {noise:.4}, most {worst:.4}");
         // At most two occupied pixels. Allow one sRGB code at each of
         // their two endpoints (sky and wood), even at white.
-        assert_eq!(missing, 0);
+        assert_eq!(missing, 0, "blank row");
         assert!(worst <= noise + 4. * 0.009);
     }
     if moving {

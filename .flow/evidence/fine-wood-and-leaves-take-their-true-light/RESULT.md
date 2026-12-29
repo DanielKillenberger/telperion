@@ -17,9 +17,10 @@ on a wide lens is a duplicate, so both draws lose that sliver. No additional tar
 
 Only the excess from the minimum screen width is discounted. A group of
 twigs still stands for the full area of the shoots it represents. During
-promotion, apply the share of the whole stroke to its parts. The signed
-fraction uses seven bits and two tag bits of the normal, in the lane that
-holds the root valley on a tube. A cut face still reads its own seven bits.
+promotion, apply the share of the whole stroke to its parts. The
+fraction uses the seven bits of the normal that hold the root valley
+on a tube. Four further bits in each of two components carry a ribbon
+coordinate. Zero marks a tube. A cut face still reads its own seven bits.
 
 The scene contains only the nearest surface at each sample. A covered
 sample therefore needs an estimate. Prefer an uncovered sample at or
@@ -255,6 +256,52 @@ branch passed in 54.85 seconds. That includes the three scheduled pans
 above. The generation limit, shader size, validation and CPU stroke
 checks passed as well.
 
+### Coverage after the first review
+
+The physical draws still remove only the stroke minimum. They share
+the live material and lighting. Keep both jitter patterns, the five
+pixels, the display resolve and all limits. Require positive integrated
+loss on every expected row of each draw, even if all three agree.
+Before the assertion a completely blank band and a band missing the
+same row in every draw both passed. Now the check finds three and one
+blank rows respectively. The two planted jumps still fail at 0.00915
+and 0.00919.
+
+Worst absolute difference in row loss from the two controls' mean.
+The bound is their greatest disagreement plus 0.036. A single blank
+row also fails. Before the fix the first failure stopped each case.
+
+| Case | Before | After | Bound after |
+| --- | ---: | ---: | ---: |
+| Taper through minimum, Studio | 0.2032 | 0.0455 | 0.0676 |
+| Same, forest | — | 0.0449 | 0.0656 |
+| Dead shoot, Studio | 0.2744 | 0.0107 | 0.0515 |
+| Same, forest | — | 0.0096 | 0.0531 |
+| One shoot shared between levels at 13 pixels | 0.1093 | 0.0219 | 0.0680 |
+
+The taper retains the strip coordinate at its full-width end. During
+a handoff each part carries its place across the whole stroke. Dead
+wood initially had two blank rows. Returning the coverage from the
+full bark path alone left ten. The large material radius made a point
+on that unresolved surface stand for its whole round, even in the
+control. Use physical radius for resolving sides and material radius
+for bark age. All five draws above now have zero blanks. Two floats
+pass from vertex to fragment. Vertex sizes and allocations are unchanged.
+
+All 11 focused tests and the four-sample composite test passed. The
+three scheduled pans at 0, 0.10 and 0.44 gave zero excess jump on
+the corrected shader. Generation, shader validation, size and the
+stroke comparison against the CPU also passed.
+
+The opening and end at 2560 × 1440 held the same appearance, including
+the hanging spray in front of the sun. Respectively 0.018% and 0.039%
+of pixels changed by more than ten codes in any channel. Both poses
+repeated exactly. On the same moving spray as above the mean bias
+became −0.758% in still air and −0.717% in wind. Flicker was 5.579
+and 6.095. Discarded one calm run whose repeat reused the reference
+geometry. After refreshing the geometry on each switch the live
+pixels repeated exactly at all 32 poses.
+
 ## Cost
 
 Provisional. One paired moving creek walk at 2560 × 1440, four samples,
@@ -272,6 +319,15 @@ one lock hold. System load 21.3 → 19.0 → 14.8. Same headless browser.
 
 The code adds no resources or bytes to either vertex format. The
 driver's higher transient peak needs a quiet repeat before a verdict.
+
+The short repeat after the coverage fixes missed the timing targets.
+At system load 71.75 → 83.25 the page took 16.6 ms median and 66.615 ms
+at p95, with 102 of 298 intervals over 20 ms (34.23%). The card took
+16.941 and 19.444 ms, with 6 of 180 frames over 20 ms (3.33%). The
+composite took 0.459 ms median. The driver reported 2432.0 MB at peak
+and 1961.5 MB at rest. Renderer allocations reached 1596.9 MB. These
+figures come from a separate launch at a much higher system load.
+Both timing and memory remain unverified pending the paired quiet run.
 
 ## Other live views
 

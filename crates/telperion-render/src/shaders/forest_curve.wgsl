@@ -758,8 +758,9 @@ fn write_vertex(
     out_vertices[b + 1u] = y;
     out_vertices[b + 2u] = on.z;
     out_vertices[b + 3u] = n.x;
-    out_vertices[b + 4u] = pack_low(n.y, held);
-    out_vertices[b + 5u] = pack_section(n.z, ring_valley);
+    let yz = pack_section(n.yz, held, ring_valley);
+    out_vertices[b + 4u] = yz.x;
+    out_vertices[b + 5u] = yz.y;
     out_vertices[b + 6u] = along;
     out_vertices[b + 7u] = angle;
     // A cut's face carries its radius negated (`forest_wood.wgsl`).
@@ -832,19 +833,21 @@ fn emit_ribbon_end(
     // While the two strips share a twig they must share its opacity
     // too. Its part of a split is narrower, but no more translucent.
     var centre = p.centre;
+    var fraction = 1.0;
     ring_valley = strip.y;
     if (detail_scale < 1.0) {
         // The gathered twig draws the remaining width beside it (twig_aside).
         let whole = ribbon_profile(p.radius, pixels, side, local_forward, full,
             ribbon_weight(p.radius, pixels, true));
         ring_valley = whole.y;
+        fraction = saturate(drawn_r / max(whole.x, 1e-12));
         centre -= side * max(whole.x - drawn_r, 0.0);
     }
-    strip_lane = 1u;
+    strip_lane = strip_code(-1.0);
     write_vertex(v_at + 0u, centre - side * drawn_r, n_left, p.along, a_left, material_r, clear, tree_id, local_limb, p.sky_vis);
-    strip_lane = 2u;
+    strip_lane = strip_code(fraction - 1.0);
     write_vertex(v_at + 1u, centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, material_r, clear, tree_id, local_limb, p.sky_vis);
-    strip_lane = 3u;
+    strip_lane = strip_code(2.0 * fraction - 1.0);
     write_vertex(v_at + 2u, centre + side * drawn_r, n_right, p.along, a_right, material_r, clear, tree_id, local_limb, p.sky_vis);
 }
 

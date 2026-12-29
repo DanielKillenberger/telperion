@@ -117,14 +117,19 @@ fn pack_low(z: f32, v: f32) -> f32 {
     return bitcast<f32>((bitcast<u32>(safe) & ~127u) | u32(round(127.0 * clamp(v, 0.0, 1.0))));
 }
 
-// The same seven bits in normal.z, with the next two bits distinguishing
-// a widened ribbon (negative missing area) from a root valley.
-// Lane 1, 2 or 3 marks the left, middle or right of the strip.
+// A ribbon needs an across coordinate even at an end with zero excess.
+// Code zero belongs to tubes. Split the other eight bits across the
+// normal so that each component loses at most four more mantissa bits.
 var<private> strip_lane: u32;
 
-fn pack_section(z: f32, share: f32) -> f32 {
-    let word = bitcast<u32>(pack_low(z, abs(share)));
-    return bitcast<f32>((word & ~384u) | select(0u, strip_lane << 7u, share < 0.0));
+fn strip_code(across: f32) -> u32 {
+    return u32(128.0 + round(127.0 * clamp(across, -1.0, 1.0)));
+}
+
+fn pack_section(yz: vec2f, held: f32, share: f32) -> vec2f {
+    let words = bitcast<vec2u>(vec2f(pack_low(yz.x, held), pack_low(yz.y, abs(share))));
+    let parts = vec2u(strip_lane & 15u, strip_lane >> 4u);
+    return bitcast<vec2f>((words & vec2u(~1920u)) | (parts << vec2u(7u)));
 }
 
 // The radius dead wood carries to its bark (`chart.wgsl`): times 2^24, which

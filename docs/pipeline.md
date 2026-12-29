@@ -227,7 +227,11 @@ The width that gets a shoot onto the sample pattern and the width that
 colours the picture can differ. In a four-sample lit view, `ribbon.wgsl`
 records the excess over physical width. For a gathered twig, all the wood
 in its box counts toward that physical width. The strip stores its excess
-in the bits of the normal that a tube uses for the root valley. The wood
+in the bits of the normal that a tube uses for the root valley. Four
+more bits on each of two normal components give the position across
+the whole strip, even where two levels share it. On dead wood the
+physical radius determines whether the sides are visible. The larger
+radius that gives it mature bark affects the material alone. The wood
 shader measures how far the real strip crosses the pixel and sends that
 area minus one in the colour's alpha. `hdr_post.wgsl` shares the area
 between the samples hit and estimates the light behind them from a free
