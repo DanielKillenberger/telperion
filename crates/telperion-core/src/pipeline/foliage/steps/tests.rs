@@ -216,6 +216,8 @@ fn a_leaf_alone_starts_at_its_share_of_a_shoot() {
     let mut f = Preset::EuropeanBeech.parameters();
     f.age = 8.;
     (f.element.length, f.element.width) = (0.03, 0.008);
+    // Its axil's blades too: one plain blade is below its share already.
+    f.canopy.axillary_flush = 1.;
     let own = own_element(&f);
     let counts = |mates| -> Vec<_> {
         let e = complete(own.clone(), mates);
