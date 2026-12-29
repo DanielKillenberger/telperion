@@ -8,7 +8,8 @@ const IN_BUD: f64 = 0.01;
 
 /// The share of their length the year's shoots have at the time `phase` of it.
 pub(super) fn elongation(p: &BloomParams, phase: f64) -> f64 {
-    let t = ((phase - p.budburst + 0.04) / 0.18).clamp(0., 1.);
+    let (from, to) = (p.budburst - 0.04, p.budburst + 0.14);
+    let t = ((phase - from) / (to - from)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
 
