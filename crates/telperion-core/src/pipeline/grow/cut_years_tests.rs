@@ -195,6 +195,8 @@ fn misplaced(tree: Specimen) -> f64 {
 fn no_wood_stirs_in_the_year_of_a_cut_whatever_leaf_hangs() {
     for tree in [
         (Preset::YoshinoCherry, 20., 3),
+        // Here the branch that is given the lead bears its share of leaf.
+        (Preset::YoshinoCherry, 20., 57),
         (Preset::SilverBirch, 20., 7),
     ] {
         let mut cut = grown(tree);
@@ -444,11 +446,10 @@ fn cover(tree: Specimen, region: Option<&Solid>) -> [f64; 2] {
     })
 }
 
-/// The leaf drawn grows with the shoots kept. A shoot is not divided, so a
-/// limb left one short leafy stub keeps a shoot whose leaves do not all fit
-/// it: up to 18% of the leaf left in the year of the cut, and none that shows
-/// ten years on. Kept needles are not drawn by their area, cut or whole, so no
-/// spruce stands here. 14 of 24 cherries keep the bar.
+/// The leaf drawn is the leaf kept. In the year of the cut a little goes with
+/// the twigs' ends, where the saw meets the leaves standing over them; ten
+/// years on none that shows. Kept needles are not drawn by their area, cut or
+/// whole, so no spruce stands here. 41 of 48 cherries keep the bar.
 #[test]
 fn a_cut_tree_is_drawn_with_the_leaf_it_grew() {
     assert!(lost_leaf(TREES[1]) <= 1.);

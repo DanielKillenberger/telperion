@@ -88,6 +88,7 @@ This is for a tree that is cut and grows on, or is saved and opened again: in C,
 
 - **It keeps the ends the saw showed.** Built again, a cut limb ended thinner, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps its width and place: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood.
 - **A saved cut tree opens as it was shown**, with `ApplyCuts` in Unreal and `telperion_session_cut` in C: but for a few, the same leaves stand in the same places, and sawn twigs show their wood. The cuts you stored stay as they are.
+- **A tree cut in spring opens as it stood.** A pine's or a cherry's new shoot, cut while it was still growing out, came back shorter and thinner. A cut limb also drew less leaf than it kept, and a few flowers stood up to a centimetre in front of a slanted cut.
 - **The limbs lift in the year after the cut.** A limb that had lost weight jumped up at once. It now rises as the tree grows its next year.
 - **A tree that loses its top gets a new leader while a living tip is left.** Now and then a spruce stayed headless for good. When the new leader is cut in a later year, the next branch follows it.
 - **What still differs when it is opened again.** The face of a leaning limb can lean another way, and is then longer or shorter. A tree cut when it is not in full leaf can lack up to 1 leaf in 25. A drooping limb that the saw only grazed stands again, and a palm cut below its crown loses its lowest fronds.

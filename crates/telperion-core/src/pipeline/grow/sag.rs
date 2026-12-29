@@ -332,7 +332,7 @@ fn sag_into(
     refill(q_dist_tip, n, [0.0f64; 3], needed)?;
     refill(w_local, n, 0.0f64, needed)?;
 
-    let before = arena.uncut().filter(|_| year.is_none() && leaf_load < 1.0);
+    let before = arena.uncut().filter(|_| year.is_none());
 
     // Bottom-up 3D mass & first-moment gather on unsagged geometry.
     for i in (0..n).rev() {
@@ -428,6 +428,9 @@ fn sag_into(
 
         let reit = arena.seg_reiter(i);
         let was = before.and_then(|before| before.hung(s.key));
+        // One that is given the lead stands as it did until the next year.
+        let order = was.map_or(s.order, |was| was.order);
+        let was = was.filter(|_| leaf_load < 1.0);
         let (lever, length) = match was {
             // What is left of it lies along the chord of the whole.
             Some(was) => {
@@ -443,14 +446,14 @@ fn sag_into(
         // Storage parenchyma bears nothing, yet the fibres run all through it:
         // they bear as thinned wood of the whole width does.
         let wood = s.section.max(0.0) / std::f64::consts::PI;
-        let radius_now = (wood + traits.first_body_m2(s.order)).sqrt();
+        let radius_now = (wood + traits.first_body_m2(order)).sqrt();
         let fibre = 1.0 - arena.seg_storage(i) / s.section.max(1e-18);
         // The way the segment's far end points.
         let grown = mat_vec(&r_parent, h_v);
         let mut turn = [0.0; 3];
         let mut pitch_laid = 0.0;
         if radius_now > 0.0 && fibre > 0.0 && s.length > 0.0 {
-            let pa = fibre * traits.wood_pa(s.order, reit);
+            let pa = fibre * traits.wood_pa(order, reit);
             let stiff = |r: f64| pa * std::f64::consts::PI * r.powi(4) / 4.0;
             let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
             if let Some(borne) = &mut year {
@@ -526,12 +529,12 @@ fn sag_into(
         // released from the usual clearance for lateral branches.
         let radius = (s.section / std::f64::consts::PI).sqrt();
         let base_clearance = 0.25 * traits.clearance_scale() + radius;
-        let clearance = if s.order == 0 {
+        let clearance = if order == 0 {
             radius
         } else {
             base_clearance * (1. - reit) + radius * reit * traits.basal_decumbency
         };
-        let contact = if s.order == 0 {
+        let contact = if order == 0 {
             traits.basal_decumbency
         } else {
             1.

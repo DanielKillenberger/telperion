@@ -269,9 +269,8 @@ fn foliage(tree: &Tree, limb: &CarriedBearer, traits: &Traits) -> f64 {
 }
 
 /// Leaves limb `i` the share `ratio` of its twigs' shoots, and at least one
-/// where a leafy twig stands, with the same share of its leaf, and the share
-/// `ratio` of its fine wood. The share of its shoots it kept: all, where the
-/// saw had left it none.
+/// where a leafy twig stands, and just that share of its leaf and of its fine
+/// wood. The share of its shoots it kept: all, where the saw had left it none.
 pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
     let before: Vec<Cohort> = arena.seg_cohorts(i).to_vec();
     let whole = arena.seg_shoots(i);
@@ -290,8 +289,8 @@ pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
         };
         arena.segs[i].cohort_len = 1;
     }
-    // Whole shoots of unlike cohorts share the leaf out unevenly, and the wood
-    // goes by the metre: a twig may lose its tip and no shoot.
+    // Leaf and wood go by the metre, shoots only whole: a twig may lose its tip
+    // and no shoot.
     let kept = f64::from(arena.seg_shoots(i)) / f64::from(whole);
     let to = |share: f64, of: fn(&Cohort) -> f64| {
         let sum = |cohorts: &[Cohort]| cohorts.iter().map(of).sum::<f64>();
@@ -302,7 +301,7 @@ pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
             1.0
         }
     };
-    let (even, wood) = (to(kept, |c| c.leaf_area), to(ratio, |c| c.wood_vol));
+    let (even, wood) = (to(ratio, |c| c.leaf_area), to(ratio, |c| c.wood_vol));
     let s = arena.segs[i];
     let from = s.cohort_start as usize;
     for c in &mut arena.cohorts[from..from + usize::from(s.cohort_len)] {

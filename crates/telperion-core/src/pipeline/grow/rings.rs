@@ -124,6 +124,15 @@ impl Taper {
         Self { lost, ..self }
     }
 
+    /// The same wood while the season has drawn the whole shoot out to the share
+    /// `open` of its length, and what a cut left of it to `out`.
+    pub fn opening(self, open: f64, out: f64) -> Self {
+        Self {
+            reach: self.reach * open,
+            lost: self.lost * out / open,
+        }
+    }
+
     /// The radius the share `f` along a segment `length` long, whose own
     /// radius is `own` and that of the wood below it `foot`.
     pub fn radius(self, own: f64, foot: f64, length: f64, f: f64) -> f64 {
