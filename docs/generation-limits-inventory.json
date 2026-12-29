@@ -7855,9 +7855,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
-    "site": "if p . wing < = 0 . {",
+    "site": "if p . wing < = 0 . | | t < = 0 . {",
     "classification": "numeric",
-    "reason": "A fruit without a wing keeps its corners to the bit."
+    "reason": "A fruit without a wing keeps its corners to the bit, and one with a wing its foot on the stalk."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",

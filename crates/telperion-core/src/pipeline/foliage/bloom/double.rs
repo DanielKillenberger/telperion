@@ -2,13 +2,11 @@
 //! into petals (`/bloom/petalody`). Each stands a little further in than the
 //! last, is nearer a stamen still in length and width, and more upright.
 use super::{cover, petal, BloomParams, Cut, Element, ElementParams};
-use std::f64::consts::TAU;
+use std::f64::consts::PI;
 
 /// How much nearer a stamen each ring is than the ring round it: in length,
 /// in width and in how little it opens.
 const INWARD: f64 = 0.17;
-/// How far each ring is turned from the ring round it, in petals.
-const TURN: f64 = 0.38;
 /// By how often a fruit's skin is halved: the petal's level each of these is
 /// drawn at, and whether a few petals stand for all of them there. An inner
 /// petal is half hidden, so its finest is one the outer ones have from afar.
@@ -27,7 +25,9 @@ pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) ->
     }
     let petal = petal::sheet(blade, p.petal_notch);
     let few = count.min((FAR - p.petals).max(0.));
-    // The petals wind inward without a step, so one may stand between two.
+    // A golden angle apart, any number of petals stands round the whole
+    // flower. They wind inward without a step, so one may stand between two.
+    let golden = PI * (3. - 5f64.sqrt());
     for (distant, drawn_of, apart) in [(false, count, 1.), (true, few, count / few)] {
         for i in 0..drawn_of.ceil() as usize {
             let at = i as f64 * apart;
@@ -39,7 +39,7 @@ pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) ->
             let long = of(p.petal_length, p.stamen_length);
             let wide = of(p.petal_width, p.stamen_width) / long;
             let size = long * (drawn_of - i as f64).min(1.);
-            let turn = TAU * (at + TURN * (at / p.petals + 1.)) / p.petals;
+            let turn = PI / p.petals + golden * i as f64;
             let first = petal.lay(e, turn, p.open * share, (wide, size));
             for (out, (level, far)) in drawn.iter_mut().zip(DRAWN) {
                 if far == distant {

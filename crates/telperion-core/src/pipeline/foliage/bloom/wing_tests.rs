@@ -223,11 +223,17 @@ fn no_corner_of_a_far_pair_faces_both_ways() {
 #[test]
 fn two_parts_are_joined_at_the_stalk() {
     for carpel_spread in [0., 15., 45., 90., 120., 180.] {
-        for (wing, ovary_flattening) in [(0., 0.), (7.5, 0.3)] {
+        let winged = |wing_at| [(0.05, wing_at), (0.42, wing_at), (1., wing_at)];
+        let winged = [0., 45., 90., 135., 170., 180.]
+            .into_iter()
+            .flat_map(winged);
+        let forms = winged.map(|(spread, at)| (7.5, 0.3, spread, at));
+        for (wing, ovary_flattening, wing_spread, wing_at) in forms.chain([(0., 0., 0.4, 0.)]) {
             for carpels in [1.3, 2.] {
                 let p = BloomParams {
                     wing,
-                    wing_spread: 0.42,
+                    wing_spread,
+                    wing_at,
                     wing_asymmetry: 0.6,
                     ovary_flattening,
                     carpels,

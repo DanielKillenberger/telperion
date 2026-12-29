@@ -38,9 +38,9 @@ Settled by the host on 29 Dec 2026, before and during the build.
 - Nine new rows, each without effect at its default, and no range widened: `ovaryElongation`, `ovaryFlattening`, `wing`, `wingAt`, `wingSpread`, `wingAsymmetry`, `carpels`, `carpelSpread` and `petalody`, all under `/bloom`.
 - A double flower comes from `petalody`, the share of its stamens that have grown into petals, not from more `petals`: that is the cause R3 names.
 - "Today's largest" in R5 is the free-petalled flower with fruit, 2,198 triangles, the stricter reading. A flower may cost 3,297: twelve petals, 64 stamens all turned into petals and a fruit of two parts cost 3,110. The inner petals are drawn with 8 triangles each near by, half hidden as they are. A flower with a fused tube cost up to 6,070 before this work and is held to half again its own cost.
-- What a far level draws changes by degree with every row: the few petals that stand for the inner ones stand evenly along the spiral they wind in, and a petal grows in or shrinks away.
+- What a far level draws changes by degree with every row: the few petals that stand for the inner ones stand evenly along the spiral they wind in, a golden angle apart so that any number of them goes round the whole flower, and a petal grows in or shrinks away.
 - `carpels` runs from 1 to 2. No species on the list needs more, and a third part would cost more far off than a fruit does today.
-- A maple's two keys hang joined from one stalk and do not split. Both begin at one foot, whatever their angle, and their walls meet above it unless they point more than a right angle apart.
+- A maple's two keys hang joined from one stalk and do not split. Both begin at one foot, whatever their angle and wherever their wing grows, and their walls meet above it unless they point more than a right angle apart.
 - Light through a wing is a spec of its own, for every fruit; the fruit shader is not touched here.
 
 ## Which species need what
@@ -74,4 +74,4 @@ Under `.flow/evidence/fruit-grows-wings-and-flat-pods-and-flowers-fill-with-peta
 - `studio-maple` is the Studio in a browser, `three-maple` and `three-kanzan-and-pod` are three.js.
 - The 12 presets, and 10 starts of the tree maker made to fruit, keep their digest (`same.rs`).
 - From 1 to 50 m the winged fruit changes from frame to frame within about 7 % of a round one, and a double flower less than a single one (`distance.rs`).
-- `dist/telperion.wasm`: 1,987,794 bytes before, 1,991,329 with the wing, 1,993,332 with the pod, 1,996,129 with the double flower; 1,901,702 joined with master, which makes the module smaller.
+- `dist/telperion.wasm`: 1,987,794 bytes before, 1,991,329 with the wing, 1,993,332 with the pod, 1,996,129 with the double flower; 1,911,560 joined with master, which makes the module smaller, and with the palm clusters.

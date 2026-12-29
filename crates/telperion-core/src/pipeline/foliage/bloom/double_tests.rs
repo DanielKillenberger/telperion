@@ -1,4 +1,5 @@
-use super::{element, BloomParams, Element};
+use super::{blade, double, element, BloomParams, Element};
+use std::f64::consts::TAU;
 
 fn flower(petals: f64, stamens: f64, petalody: f64) -> BloomParams {
     BloomParams {
@@ -138,4 +139,44 @@ fn a_far_flower_fills_by_degree() {
         }
     }
     assert!(most.0 < 0.01, "{most:?}");
+}
+
+/// Whatever the counts, the inner petals a level draws stand round the whole
+/// flower: no gap is twice their even share, and no two lie on each other.
+#[test]
+fn inner_petals_spread_round_the_flower() {
+    let shares = (1..=20).map(|k| k as f64 / 20.);
+    let shares: Vec<_> = shares.chain([7500. / 7532., 0.351]).collect();
+    for petals in [1., 1.293, 2.4, 5., 5.5, 6., 8., 11.] {
+        for stamens in [20., 25., 28., 64.] {
+            for &share in &shares {
+                let p = flower(petals, stamens, share);
+                let mut e = Element::default();
+                let drawn = double::append(&p, &blade(&p), &mut e);
+                for (level, triangles) in drawn.iter().enumerate() {
+                    // One petal is one sheet of 73 corners.
+                    let mut tips = std::collections::BTreeMap::new();
+                    for i in triangles {
+                        let at = e.positions[*i as usize];
+                        let sum = tips.entry(i / 73).or_insert(super::Vec3::ZERO);
+                        *sum = *sum + at;
+                    }
+                    let mut round: Vec<_> = tips.values().map(|v| v.z.atan2(v.x)).collect();
+                    if round.len() < 3 {
+                        continue;
+                    }
+                    round.sort_by(f64::total_cmp);
+                    let even = TAU / round.len() as f64;
+                    round.push(round[0] + TAU);
+                    for w in round.windows(2) {
+                        let gap = (w[1] - w[0]) / even;
+                        assert!(
+                            (0.3..2.).contains(&gap),
+                            "{petals} {stamens} {share} level {level}: {gap}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

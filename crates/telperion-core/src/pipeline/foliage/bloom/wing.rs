@@ -15,7 +15,8 @@ const THIN: f64 = 0.1;
 /// Where the corner of a skin `r` wide that would stand at `v` stands, `t` of
 /// the way up it and `theta` round it.
 pub(super) fn grown(p: &BloomParams, r: f64, (t, theta): (f64, f64), v: Vec3) -> Vec3 {
-    if p.wing <= 0. {
+    // The foot stays on its stalk; a wing there grows to either side of it.
+    if p.wing <= 0. || t <= 0. {
         return v;
     }
     let (sin, cos) = theta.sin_cos_fixed();
