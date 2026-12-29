@@ -35,7 +35,7 @@ pub struct Uniforms {
     /// `.y` carries the conservative frustum-only cull radius when form
     /// variation is active (`0.0` when dormant); `.z` is
     /// `Instances::overlap` and `.w` how many levels, behind the rachis's,
-    /// are a prickle's.
+    /// are a prickle's: below nought where the view draws those alone.
     pub thin: [f32; 4],
 }
 

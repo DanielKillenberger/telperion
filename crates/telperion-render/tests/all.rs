@@ -72,6 +72,7 @@ mod path_b_parity;
 mod person_frame;
 mod petal_white;
 mod prefix_lod;
+mod prickles;
 mod rim_at_distance;
 mod rosemary;
 mod shadow;

@@ -35,7 +35,8 @@ struct Selection {
     // Characteristic thinning radius in `.x` for `leaf_kept`, conservative
     // frustum-only cull radius in `.y` when form variation is active (0 dormant),
     // how much the crown's leaves lie over one another in `.z`, and in `.w` how
-    // many levels, behind the rachis's, are a prickle's.
+    // many levels, behind the rachis's, are a prickle's: below nought where the
+    // view draws those alone.
     thin: vec4<f32>,
 };
 
@@ -92,7 +93,7 @@ fn thorn_level(words: vec3<u32>, stems: u32) -> u32 {
     if thorn_shown(words, pixels) <= 0.0 {
         return u.levels;
     }
-    let finest = stems + u32(u.thin.w) - 1u;
+    let finest = stems + u32(abs(u.thin.w)) - 1u;
     if u.forced >= 0 {
         return clamp(u32(u.forced), stems, finest);
     }
@@ -114,8 +115,11 @@ fn level_of(instance: u32) -> u32 {
     var kept = 1.0;
     let unit = u.stalk.x > 0.0;
     let stems = u32(u.stalk.z);
-    if u.thin.w > 0.0 && is_thorn(words) {
+    if u.thin.w != 0.0 && is_thorn(words) {
         return thorn_level(words, stems);
+    }
+    if u.thin.w < 0.0 {
+        return u.levels;
     }
     if (unit) {
         let r = unit_rachis(instance);
