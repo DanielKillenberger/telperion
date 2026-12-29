@@ -56,7 +56,7 @@
 /element/baseFullness = 0.72
 /element/tipSharpness = 1.25
 /element/lobeCount = 3
-/element/lobeDepth = 0.96
+/element/lobeDepth = 1
 /element/axialSegments = 12
 /canopy/sizeVariation = 0.27
 /canopy/scatter = 46.0

@@ -3,12 +3,12 @@ import { PARAMETERS } from "telperion/internal/parameters";
 import type { View } from "@telperion/render";
 import { presetToParams } from "@telperion/render/family";
 import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
-import { admit, readRow, writeRow } from "@telperion/render/rows";
+import { admit, writeRow } from "@telperion/render/rows";
 import { isFindKey } from "./explore/address";
 import { moodOf } from "./explore/moods";
 import { canStep, KEEPS, type Keep } from "./explore/steps";
 import { FEATURED } from "./two-trees";
-import { currentNames, sourceTree } from "./trees";
+import { changedRows, currentNames, sourceTree } from "./trees";
 
 export const STUDIO_TABS = ["Trees", "Blend", "Sculpt", "All Traits", "AI Fit", "Scene"] as const;
 export type StudioTab = (typeof STUDIO_TABS)[number];
@@ -246,15 +246,7 @@ export function diffTraitOverrides(
     ?? (params.library
       ? params.preset
       : presetToParams(presetById(isPresetId(presetId) ? presetId : DEFAULT_PRESET_ID)).family);
-  const out: Record<string, string> = {};
-  for (const p of PARAMETERS) {
-    if (p.path === "/age" || p.path === "/skeleton/seed") continue;
-    const value = readRow(params.family, p.path);
-    if (value !== readRow(baseline, p.path)) {
-      out[p.path] = String(value ?? "");
-    }
-  }
-  return out;
+  return changedRows(params.family, baseline);
 }
 
 export function paramsFromTreeRoute(route: TreeRoute): GrowerParams {
