@@ -4074,6 +4074,12 @@
     "reason": "A twig cut within its thorn keeps all of its leaves, which is a share of one; it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if hard > 0 . & & leafy * len < SLIVER_M {",
+    "classification": "numeric",
+    "reason": "Below the detail floor a twig that is all thorn is thinner than what is drawn and bears no leaf, so its chord has no length; at full detail it is laid."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",

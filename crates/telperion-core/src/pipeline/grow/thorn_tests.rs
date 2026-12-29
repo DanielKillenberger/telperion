@@ -164,6 +164,48 @@ fn a_living_point_moves_on_with_its_shoot() {
     }
 }
 
+/// Nor does it draw back where the year's growth is shorter than the thorn.
+#[test]
+fn a_point_is_never_drawn_back_by_a_short_year() {
+    for row in [0.3, 0.62, 0.9, 1.] {
+        let traits = shrub(row).traits.to_traits();
+        for last in [0.004, 0.02, 0.1, 0.6] {
+            let from = LimbThorn::default().grown_on(&traits, last, 1.);
+            for length in [0.001, 0.005, 0.02, 0.1, 0.6] {
+                let mut before = from.length(&traits);
+                for step in 1..=100 {
+                    let grown = f64::from(step) / 100.;
+                    let thorn = from.grown_on(&traits, length, grown);
+                    let tip = grown * length + thorn.length(&traits);
+                    assert!(tip >= before, "{row}, {last} m, {length} m: {tip}");
+                    before = tip;
+                }
+            }
+        }
+    }
+}
+
+/// Below the detail floor a shoot is drawn as far as it is leafy, so no leaf
+/// stands where its thorn would.
+#[test]
+fn a_chord_ends_where_its_thorn_begins() {
+    let f = shrub(1.);
+    let mut input = GrowInput::of(&f).unwrap();
+    input.min_wood_radius = 0.02;
+    let tree = skeleton(input).unwrap().tree;
+    let spans = tree.carried.as_ref().unwrap().bearers.iter();
+    let chords: Vec<_> = spans
+        .flat_map(|b| &b.spans)
+        .filter(|s| tree.nodes[s.node as usize].kind == NodeKind::Twig)
+        .collect();
+    assert!(!chords.is_empty());
+    for span in chords {
+        let [a, b] = span.endpoints(&tree);
+        let most = (STOPS_AT - 1.) * f.traits.form.thorn_length;
+        assert!(a.distance(b) < most, "{} m", a.distance(b));
+    }
+}
+
 type End = (V3, f64, V3);
 
 /// The radius and the place of the wood `at` metres on through `ends`.

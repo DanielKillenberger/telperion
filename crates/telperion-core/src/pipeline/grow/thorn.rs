@@ -155,6 +155,30 @@ fn free_ends(tree: &Tree) -> Vec<bool> {
     free
 }
 
+/// The point at the end of a limb.
+#[derive(Clone, Copy, Default)]
+struct LimbThorn {
+    hard: f64,
+    /// The length of the axis it ends, in metres.
+    axis: f64,
+}
+
+impl LimbThorn {
+    /// The point once its bud has grown the share `grown` of a year's `length`
+    /// on: the bud takes it along, and it turns by degree into that year's own.
+    fn grown_on(self, traits: &Traits, length: f64, grown: f64) -> Self {
+        Self {
+            hard: self.hard + (traits.hardens(length) - self.hard) * grown,
+            axis: self.axis + length * grown,
+        }
+    }
+
+    /// Its length in metres: no longer than the axis.
+    fn length(self, traits: &Traits) -> f64 {
+        (self.hard * traits.thorn_length).min(self.axis)
+    }
+}
+
 /// Lays the thorn each limb runs out in, as far as it hardened, where no
 /// limb grows on from its last node: the tips `seg_nodes` of the limbs drawn as `spans`.
 #[allow(clippy::too_many_arguments)]
@@ -169,16 +193,16 @@ pub(super) fn end_limbs(
     tree: &mut Tree,
 ) -> Result<()> {
     let free = free_ends(tree);
-    let mut hardened = Vec::with_capacity(arena.segs.len());
+    let mut thorns: Vec<LimbThorn> = Vec::with_capacity(arena.segs.len());
     for (i, s) in arena.segs.iter().enumerate() {
         let grown = spans[i].map_or(1., |span| norm(sub(span.p1, span.p0)) / s.length);
-        // The bud of a limb's end takes its point along as it grows on.
-        let from = arena.segs.get(s.parent as usize).map_or(0., |parent| {
-            let on = s.key == continuation_key(parent.key, s.birth_year);
-            f64::from(on) * hardened[s.parent as usize]
+        let from = arena.segs.get(s.parent as usize).filter(|parent| {
+            // Only its own bud carries a limb's axis on.
+            s.key == continuation_key(parent.key, s.birth_year)
         });
-        let hard = from + (traits.hardens(s.length) - from) * grown.min(1.);
-        hardened.push(hard);
+        let from = from.map_or(LimbThorn::default(), |_| thorns[s.parent as usize]);
+        let thorn = from.grown_on(traits, s.length, grown.min(1.));
+        thorns.push(thorn);
         let last = seg_nodes[i];
         let skipped = shears.as_ref().is_some_and(|s| !s.limbs[i]);
         if skipped || free.get(last as usize) != Some(&true) {
@@ -190,7 +214,7 @@ pub(super) fn end_limbs(
             .parent
             .map_or(position, |p| tree.nodes[p as usize].position);
         let dir = unit_or(to_zup(position - before), pose.headings[i]);
-        let long = (hard * traits.thorn_length).min(s.length);
+        let (hard, long) = (thorn.hard, thorn.length(traits));
         if long < SLIVER_M || floor > radius {
             continue;
         }

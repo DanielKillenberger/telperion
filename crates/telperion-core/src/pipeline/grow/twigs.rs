@@ -1454,8 +1454,13 @@ impl Crown<'_> {
                     stops.meet_chord(shoot_key, p, add(p, scale(straight(), len)));
                 }
                 if floor > r0 {
-                    // One indexed chord per primary. No walk, fork or tip bloom.
+                    // One indexed chord per primary, as far as it is leafy. No
+                    // walk, fork, thorn or tip bloom.
                     let dir = straight();
+                    let leafy = leafy_share(traits, hard, len);
+                    if hard > 0. && leafy * len < SLIVER_M {
+                        return Ok(());
+                    }
                     let base = Joint {
                         at: p,
                         dir,
@@ -1473,9 +1478,9 @@ impl Crown<'_> {
                         * (len - REFERENCE_INTERNODE).max(0.)
                         / len;
                     let end = Joint {
-                        at: add(p, scale(dir, len)),
+                        at: add(p, scale(dir, leafy * len)),
                         radius: r_floor,
-                        bears: (1. + flank) * leafy_share(traits, hard, len),
+                        bears: (1. + flank) * leafy,
                         along: 1.,
                         ..base
                     };
