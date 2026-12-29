@@ -28,6 +28,7 @@
 #include "TextureResource.h"
 #if WITH_EDITOR
 #include "UObject/ObjectSaveContext.h"
+#include "UObject/Package.h"
 #endif
 
 namespace
