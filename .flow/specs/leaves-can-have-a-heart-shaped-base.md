@@ -68,7 +68,7 @@ The plane varies from straight to clearly notched. Lime rests on four sheets of 
   - An entire leaf loses up to 4.3 with 3 to 7 sections, 5.8 with a full base (`baseFullness` 0.25) at 4, and 9.7 with its widest place at 0.3 at 4. At 8 sections one with a full base loses 2.9, at 9 2.1, and from 10 on all are under 2.
   - A leaf with a pointed base grows broad and then loses what a broad leaf does, about 24 to 26 % in all. That is 8 points more than its pointed self at `baseFullness` 1.3 and 21 at 2.5. A second test holds it to a broad leaf without a notch, within 2 points.
 - A pointed base grows broad with the notch (host, 29 Dec 2026): below its widest place the leaf goes from its own fullness to one of 0.5, all the way at 0.06, later on a leaf that gains much area by it, and runs on into the lobes without a corner. A base fuller than 0.5 stays as it is. From 0.01 on no step of 0.002 changes a leaf by 2 %, the most pointed the rows take among them.
-- The module for the web has a ceiling of 2,000,000 bytes. The row brings it from 1,992,248 to 1,998,362; one part of the outline law is kept as a single copy for that.
+- The module for the web has a ceiling of 2,000,000 bytes. The row brings it from 1,992,248 to 1,998,362, and to 1,912,191 on master with the smaller engine; one part of the outline law is kept as a single copy for that.
 - The comparison of shader and CPU never looked at the base of a leaf. A grid of 128 places over the base now does (R6).
 - The edge of a leaf without teeth or lobes is not cut at all; the row turns the cut on within its first hundredth. A lime with teeth of 0.03 stands half way, and that half state draws it a small drip tip. The row takes the tip away, as deeper teeth or none do.
 
