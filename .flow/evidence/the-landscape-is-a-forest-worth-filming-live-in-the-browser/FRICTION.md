@@ -103,3 +103,7 @@
 29 Dec 2026. The combined reed test found no fully open 1.5 m stretch. The distance fade kept short stems even at the centre of a gap and the two beds filled one another in. The focused build took 38 seconds. Check the two sowings together.
 
 29 Dec 2026. The card turn ended with SIGTERM after 35 seconds, just after the first of three micro-pans finished. Its 41 samples and summary are complete. Queue the remaining checks separately behind the drawing tests.
+
+29 Dec 2026. The bare-soil timing pair ran at load 13–18 with an 83 ms page interval and the next turn waited over a minute behind other card work. Compare the same path with an intact control alongside each omission and leave the other timed runs provisional.
+
+29 Dec 2026. After eight minutes waiting for the card the queued left-bank comparison was withdrawn without starting, to avoid overlapping the next drawing-test reservation. Reserve a specific time for repeat measurements when the tests are running.
