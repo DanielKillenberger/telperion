@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 517);
+    assert_eq!(paths.len(), 523);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -203,17 +203,20 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // the bare foot of a flower stalk 504 and when a frond's axil may flower 505,
     // a fruit's flat sides, its wing and its two parts 506 through 512, a pod's length 513,
     // the stamens of a double flower that are petals 514,
-    // how readily a shoot hardens 515, how long its thorn grows 516, how long a dead limb stands 521,
+    // how readily a shoot hardens 515 and how long its thorn grows 516,
+    // how many prickles bark bears 517, their length, hook and life 518 through 520,
+    // how long a dead limb stands 521,
     // how far a flower's inner petals stand along the fruit and how long they stay 522 and 523,
     // the main veins of a palmate leaf 524 and how blunt its lobes end 525,
     // how far a leaf's base grows back past its stalk 526, and how far its tip runs out 535.
-    // 517 through 520 are kept for bark that grows prickles, 527 through 534 for rows being built.
+    // How readily a forked shoot's side buds open is 527,
+    // and how tall a tree's neighbours are 534.
+    // 528 through 533 are kept for other open work.
     // Retired `/canopy/divergence` vacated 24, the two rows of a trunk kept bare to a height 343
     // and 390, and `/traits/form/limbLift` 371.
     let expected: Vec<u16> = (0..=535)
         .filter(|r| {
-            let kept = (517..=520).contains(r) || (527..=534).contains(r);
-            !(13..=15).contains(r) && !kept && ![24, 343, 371, 390].contains(r)
+            !(13..=15).contains(r) && !(528..=533).contains(r) && ![24, 343, 371, 390].contains(r)
         })
         .collect();
     assert_eq!(ranks, expected);

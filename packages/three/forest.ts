@@ -171,7 +171,7 @@ export class ThreeForest extends Group {
       const parts = tree.children as Mesh[], limbs = parts.filter(part => !(part instanceof InstancedMesh)), twigs = steps.steps.pop()!.wood;
       twigs.computeBoundingBox();
       const box = new Box3().setFromObject(tree).union(twigs.boundingBox!);
-      const cells = parts.filter(part => part instanceof InstancedMesh).flatMap(part => cellsOf(part, part.name === "foliage" ? output.foliage! : output.organ!));
+      const cells = parts.filter(part => part instanceof InstancedMesh).flatMap(part => cellsOf(part, { foliage: output.foliage, prickles: output.prickles, flowers: output.organ }[part.name]!));
       for (const geometry of [...limbs.map(l => l.geometry), twigs, ...steps.steps.flatMap(s => [s.foliage, s.wood])]) handOver(geometry);
       return { tree, steps, shade: levels.filter(level => level.far).length, limbs, twigs, cells, box, lists: new Map(), trees: 0 };
     });

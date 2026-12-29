@@ -54,6 +54,7 @@ pub fn ramp() -> TreeMesh {
             instances: Instances::default(),
         },
         organ: None,
+        thorns: None,
         bounds: Bounds {
             min: Vec3::new(-LENGTH / 2.0, AXIS - THICK, -THICK),
             max: Vec3::new(LENGTH / 2.0, AXIS + THICK, THICK),

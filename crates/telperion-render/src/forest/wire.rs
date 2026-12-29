@@ -94,7 +94,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 22;
+const VERSION: u32 = 23;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -588,7 +588,8 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
     }
     cuts::write(w, &c.faces, &c.saws)?;
     write_foliage(w, &mesh.foliage)?;
-    match &mesh.organ {
+    // What reads a tree here draws it, prickles among the flowers.
+    match crate::thorn::borne(mesh).as_deref() {
         Some(organ) => {
             let data = &organ.instances.development;
             if !data.is_empty() && data.len() != organ.instances.len() {
@@ -916,6 +917,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
             curve,
             foliage,
             organ,
+            thorns: None,
             bounds,
             motion,
         },

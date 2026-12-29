@@ -281,6 +281,9 @@ pub struct Outputs {
     /// that flowers nowhere.
     #[cfg(feature = "geometry")]
     pub organ: Option<crate::mesh::Foliage>,
+    /// The prickles on its bark, where it bears any and leaves were asked for.
+    #[cfg(feature = "geometry")]
+    pub thorns: Option<crate::mesh::Thorns>,
     /// Canonical per-floret opening draws in `[0, 1)` (`-1.0` for rachis; up to
     /// 2 for a frond's cluster that flowers all year) in
     /// lockstep with `organ.instances.leaves` when `Request::full_bloom_phenology`
@@ -371,21 +374,8 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
         return Ok(());
     }
     let surface = &inputs.surface;
-    let mut selected = std::collections::BTreeSet::new();
-    for bud in &tree.wood_blooms {
-        let node = tree.nodes.get(bud.bloom.node as usize);
-        let node = node.ok_or(crate::Error::InvalidInput(
-            "old wood bud names a node the tree has not",
-        ))?;
-        selected.insert(node.identity);
-    }
-    let bark = surface::AttachmentSurface::selected_with_extra(
-        tree,
-        surface.height,
-        &surface.params,
-        surface.extra,
-        Some(&selected),
-    )?;
+    let mut nodes = tree.wood_blooms.iter().map(|b| b.bloom.node);
+    let bark = surface::AttachmentSurface::under(tree, surface, &mut nodes)?;
     for bud in &mut tree.wood_blooms {
         bud.seat = bark
             .point(bud.bloom.node as usize, bud.origin, bud.outward, bud.radius)
@@ -502,6 +492,7 @@ fn fitted(tree: &mut Tree) {
     tree.keys.shrink_to_fit();
     tree.grown.shrink_to_fit();
     tree.blooms.shrink_to_fit();
+    tree.prickles.each.shrink_to_fit();
     tree.limb_ends.shrink_to_fit();
     tree.clusters.shrink_to_fit();
     tree.clustered.shrink_to_fit();

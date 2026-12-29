@@ -1483,13 +1483,19 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 2 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". min ( 1 . 5 )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
-    "site": "if v [ 12 ] > 0 . 0 {",
+    "site": "if v [ 12 ] > LEAST_TIP {",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
@@ -10084,6 +10090,54 @@
     "site": ". max ( 8 * self . p . lobe_count )",
     "classification": "numeric",
     "reason": "Stations at which a leaf's area is taken, eight for each lobe; it limits no leaf."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/thorn.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A prickle runs straight through the bark and bends above it alone; it bounds no number of them."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/thorn.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "The skirt under the bark wears the bark's own colour: a surface coordinate never below nought."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/thorn.rs",
+    "site": "const LEVELS : [ ( u32 , & [ usize ] , f64 ) ;",
+    "classification": "algorithm",
+    "reason": "The meshes one prickle is drawn with, by how near it is. They bound no number of prickles."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/thorn.rs",
+    "site": "const RINGS : [ ( f64 , f64 ) ;",
+    "classification": "algorithm",
+    "reason": "The outline of one prickle in shares of its own length. It bounds neither its size nor how many stand."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The ends of the curve a prickle grows in and wears down by; it bounds no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The part of a year whose prickles can be alive: the dead and the unborn are passed over by arithmetic. None that lives is left out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
+    "site": "const CELL : f64 = 0 . 1 ;",
+    "classification": "algorithm",
+    "reason": "The length of limb whose bark is counted by itself, so that a prickle keeps its place as the tree grows. A finer count bears as many."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
+    "site": "for cell in 0 . . ( length / CELL ) . ceil ( ) as u64 {",
+    "classification": "algorithm",
+    "reason": "Visits a limb's whole length, however long it is."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/limb_ends.rs",

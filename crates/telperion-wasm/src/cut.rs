@@ -152,6 +152,7 @@ impl Held {
             "chunks": wood.map(told).collect::<Vec<_>>(),
             "leaves": mesh.foliage.instances.len(),
             "flowers": mesh.organ.as_ref().map_or(0, |organ| organ.instances.len()),
+            "prickles": mesh.thorns.as_ref().map_or(0, |t| t.foliage.instances.len()),
         });
         let held = Self {
             tree,
@@ -186,7 +187,7 @@ impl Held {
         let density = f64::from(WOOD_DENSITY);
         let own = cut.stems.heavy(smallest / density);
         let of = |run: u32| cut.stems.of[run as usize];
-        for hung in [&mut cut.leaves, &mut cut.flowers] {
+        for hung in [&mut cut.leaves, &mut cut.flowers, &mut cut.prickles] {
             hung.iter_mut().for_each(|hung| hung[1] = of(hung[1]));
         }
         self.fell = (cut.wood.iter())
@@ -256,7 +257,7 @@ impl Held {
     /// by stem. Of the whole cut 4 the leaves that fall and 5 the flowers, two
     /// u32 each: which, and its stem; 6 to 10 the faces' positions, f32,
     /// normals, i16, places, f32, indices, u32, and table, f32; and 11 the ways
-    /// of the lighter stems, f32 (`ways`).
+    /// of the lighter stems, f32 (`ways`); and 12 the prickles that fall, as 4.
     pub(crate) fn buffer(&self, field: u32, k: u32) -> (*const u8, usize) {
         fn of<T>(v: &[T]) -> (*const u8, usize) {
             (v.as_ptr().cast(), v.len())
@@ -279,6 +280,7 @@ impl Held {
             (9, _) => of(&faces.indices),
             (10, _) => of(&faces.table),
             (11, _) => of(&self.ways),
+            (12, _) => of(&cut.prickles),
             _ => empty,
         }
     }

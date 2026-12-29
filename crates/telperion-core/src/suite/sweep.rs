@@ -238,6 +238,8 @@ const HELD: &[&str] = &[
     "/skeleton/bias/supernatural/spiralRate",
     "/skeleton/bias/supernatural/writheAmplitude",
     "/skeleton/bias/supernatural/writheWavelength",
+    // Every shipped preset's neighbours stand half as tall as it.
+    "/traits/form/neighbourHeight",
     // No shipped preset keeps its dead limbs yet.
     "/traits/form/deadWoodYearsPerCm",
     // fn-384 Rung 2B: closed-loop physiology rows held constant across the 7
@@ -247,6 +249,10 @@ const HELD: &[&str] = &[
     "/traits/form/secondaryGrowth",
     "/traits/form/shootHardening",
     "/traits/form/thornLength",
+    "/traits/form/prickleDensity",
+    "/traits/form/prickleLength",
+    "/traits/form/prickleHook",
+    "/traits/form/prickleLife",
     "/traits/wood/coarseRootRatio",
     "/traits/wood/fineRootRatio",
     "/traits/wood/growthResp",
@@ -259,6 +265,7 @@ const HELD: &[&str] = &[
     "/traits/wood/sapwoodResp",
     // scale-conifer-sprays: dormant at 0 across all 12 shipped presets.
     "/canopy/sprayFlatten",
+    "/canopy/sideBudBreak",
     "/element/scaleAppress",
     // opposite-attachment: dormant at 0 across all 12 shipped presets.
     "/canopy/oppositeLeaves",

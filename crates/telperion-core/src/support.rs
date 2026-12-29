@@ -191,6 +191,7 @@ pub mod lineage_keys {
     pub const STAYS: u64 = 0x0b10_0005;
     pub const LIMB_END: u64 = 0x0b10_0006;
     pub const OCCUPIED: u64 = 0x0b10_0007;
+    pub const PRICKLE: u64 = 0x0b10_0008;
     pub const FRUIT_SET: u64 = 2;
     pub const FLORET_STALK: u64 = 3;
     pub const FLORET_LEAN: u64 = 4;
