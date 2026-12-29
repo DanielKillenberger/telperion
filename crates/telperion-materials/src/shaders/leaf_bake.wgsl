@@ -114,7 +114,7 @@ fn tooth(along: f32, across: f32, count: f32) -> f32 {
 fn cut_blade(p: BakeInputs) -> f32 {
     let lobes = p.margin.x * min(1.0,p.profile.w);
     let teeth = p.margin.z * min(1.0,p.margin.w);
-    return min(1.0,10.0*max(max(p.margin.y,max(lobes,teeth)),10.0*p.veins.z))*max(0.0,1.0-2.0*p.z.w);
+    return min(1.0,10.0*max(max(p.margin.y,max(lobes,teeth)),10.0*max(p.veins.z,p.veins.w)))*max(0.0,1.0-2.0*p.z.w);
 }
 
 // The blade's width at `s` before lobes and teeth, one at its widest.
@@ -143,6 +143,7 @@ fn notch(s: f32, p: BakeInputs) -> f32 {
 fn profile(s: f32, p: BakeInputs) -> f32 {
     let widest = clamp(p.profile.x,0.05,0.95);
     let rise = max(0.0,sin(1.5707963*min(s/widest,(1.0-s)/(1.0-widest))));
+    if (s >= widest && p.veins.w > 0.0) { return drawn_out(s,widest,p); }
     let width = pow(rise,select(p.profile.z,p.profile.y,s<widest));
     if (s >= widest || p.veins.z == 0.0) { return width; }
     // A base that grows back past the stalk grows broad with it, later the more
@@ -150,6 +151,23 @@ fn profile(s: f32, p: BakeInputs) -> f32 {
     let mean = 1.0/sqrt(1.0+1.5707963*vec3f(p.profile.yz,min(p.profile.y,0.5)));
     let gain = widest*(mean.z-mean.x)/mix(mean.y,mean.x,widest);
     return mix(width,pow(rise,min(p.profile.y,0.5)),min(1.0,p.veins.z/max(0.06,0.14*gain)));
+}
+
+// The upper blade's width where its tip runs out: `drawn_out` in the core.
+fn drawn_out(s: f32, widest: f32, p: BakeInputs) -> f32 {
+    let closes = drip(p);
+    let long = 1.0-closes;
+    let left = max(0.0,1.0-(s-widest)/(closes-widest));
+    let hollow = min(0.2,1.5*long);
+    let blade = pow(max(0.0,sin(1.5707963*left)),p.profile.z)*left*(1.0+hollow)/(left+hollow);
+    let point = min(min(30.0*long,1.5),0.12/long)*(1.0-s)*(1.0-blade);
+    return sqrt(blade*blade+point*point);
+}
+
+// Where along the blade a drip tip begins.
+fn drip(p: BakeInputs) -> f32 {
+    let widest = clamp(p.profile.x,0.05,0.95);
+    return max(1.0-p.veins.w,widest+0.25*(1.0-widest));
 }
 
 // How far out the mesh under a cut blade reaches: `half_width` in the
@@ -194,7 +212,13 @@ fn boundary(s: f32, side: f32, ray: Ray, p: BakeInputs) -> f32 {
     let bulb = sqrt(max(0.0,1.0-pow(abs(2.0*s-1.0),2.0)));
     let contour = mix(envelope,bulb,0.72*lobes*p.veins.y);
     let width = contour*(1.0 - lobes*mix(0.15,0.84-0.88*crest,tip));
-    var axial = width*(1.0-0.115*teeth*tooth(s,r,p.margin.w)) - r;
+    // A drip tip has no teeth.
+    var toothed = teeth;
+    if (p.veins.w > 0.0) {
+        let begins = drip(p);
+        toothed *= 1.0-smoothstep(1.5*begins-0.5,begins,s);
+    }
+    var axial = width*(1.0-0.115*toothed*tooth(s,r,p.margin.w)) - r;
     if (s < p.veins.z) { axial = min(axial,r-notch(s,p)); }
     let whole = 1.0-p.margin.x;
     let own = teeth*max(0.0,1.0-5.0*whole);

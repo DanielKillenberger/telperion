@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 516);
+    assert_eq!(paths.len(), 517);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -206,13 +206,14 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // how readily a shoot hardens 515, how long its thorn grows 516, how long a dead limb stands 521,
     // how far a flower's inner petals stand along the fruit and how long they stay 522 and 523,
     // the main veins of a palmate leaf 524 and how blunt its lobes end 525,
-    // and how far a leaf's base grows back past its stalk 526.
-    // 517 through 520 are kept for bark that grows prickles.
+    // how far a leaf's base grows back past its stalk 526, and how far its tip runs out 535.
+    // 517 through 520 are kept for bark that grows prickles, 527 through 534 for rows being built.
     // Retired `/canopy/divergence` vacated 24, the two rows of a trunk kept bare to a height 343
     // and 390, and `/traits/form/limbLift` 371.
-    let expected: Vec<u16> = (0..=526)
+    let expected: Vec<u16> = (0..=535)
         .filter(|r| {
-            !(13..=15).contains(r) && !(517..=520).contains(r) && ![24, 343, 371, 390].contains(r)
+            let kept = (517..=520).contains(r) || (527..=534).contains(r);
+            !(13..=15).contains(r) && !kept && ![24, 343, 371, 390].contains(r)
         })
         .collect();
     assert_eq!(ranks, expected);

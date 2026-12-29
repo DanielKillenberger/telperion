@@ -396,6 +396,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("mainVeins", 7.0),
             ("lobeBluntness", 0.0),
             ("cordation", 0.0),
+            ("acumination", 0.0),
         ] {
             assert_eq!(element.remove(key).unwrap().as_f64(), Some(value), "{key}");
         }

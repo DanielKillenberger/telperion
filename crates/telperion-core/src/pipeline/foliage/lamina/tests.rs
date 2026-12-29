@@ -18,6 +18,8 @@ fn meshed(p: ElementParams, axial_segments: u32, cross_segments: u32) -> Element
     }
 }
 
+mod tip;
+
 /// What the mesh of a blade draws inside its cut margin, and its stalk's
 /// outline: taken triangle by triangle, apart from `Lamina::area`.
 fn drawn(e: &Element) -> (f64, f64) {

@@ -13,7 +13,7 @@ pub enum FoliageUnit {
 pub struct AnatomyGeometry {
     pub unit: FoliageUnit,
     /// Envelope, axial lobes and fine margin controls for the coverage field.
-    pub outline: [f32; 11],
+    pub outline: [f32; 12],
     pub vertices: std::ops::Range<usize>,
     /// Offsets into Element::indices, not triangle numbers.
     pub indices: std::ops::Range<usize>,
@@ -155,6 +155,17 @@ crate::catalogue::rows! {
             applies: "`card` or needle",
             dial: bounded("leaf_cordation", "how far the blade grows back past the end of its stalk, \
                 in two lobes with a notch between them; zero is no notch", [0.03, 0.06]),
+        },
+        /// How much of the blade's length its tip runs out in a narrow point,
+        /// as a sacred fig's or a lime's: the tip went on growing after the
+        /// blade beside it had stopped. It has no teeth. At zero the blade
+        /// closes as `tipSharpness` says.
+        pub acumination: f64 = "acumination" "share" Bounds::closed(0.0, 0.35) => [Plan, Draw] {
+            wire: 535,
+            check: input(Site::Leaf, 17, "leaf acumination"),
+            applies: "`card`, needle or `palmate` one",
+            dial: bounded("leaf_acumination", "how much of the blade's length its tip runs out in a \
+                narrow point; zero is no such point", [0.04, 0.08]),
         },
         /// How far the blade is laid out about main veins that leave the stalk
         /// together, instead of along one midrib. `mainVeins` counts them and
@@ -300,6 +311,7 @@ impl Default for ElementParams {
             lobe_depth: 0.,
             lobe_bluntness: 0.,
             cordation: 0.,
+            acumination: 0.,
             palmate: 0.,
             main_veins: 7.,
             serration_depth: 0.,
@@ -396,7 +408,7 @@ impl Element {
     /// How much of each blade's length lies behind the end of its stalk.
     pub fn basal(&self) -> f32 {
         let cut = self.anatomy.as_ref().map(|a| a.outline);
-        cut.map_or(0., |[.., basal]| basal)
+        cut.map_or(0., |[.., basal, _]| basal)
     }
 
     /// The surface its finest triangles draw, in square metres.

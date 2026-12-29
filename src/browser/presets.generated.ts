@@ -139,6 +139,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.35
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 5,
         "baseFullness": 0.85,
         "card": false,
@@ -628,6 +629,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.14
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 12,
         "baseFullness": 0.6,
         "card": false,
@@ -1117,6 +1119,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.05
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 5,
         "baseFullness": 0.2,
         "card": false,
@@ -1606,6 +1609,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.35
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 4,
         "baseFullness": 0.2,
         "card": false,
@@ -2095,6 +2099,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.24
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 12,
         "baseFullness": 0.72,
         "card": false,
@@ -2584,6 +2589,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.37
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 6,
         "baseFullness": 0.75,
         "card": false,
@@ -3073,6 +3079,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": -0.35
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 10,
         "baseFullness": 0.3,
         "card": false,
@@ -3562,6 +3569,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": -0.83
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 18,
         "baseFullness": 0.68,
         "card": false,
@@ -4051,6 +4059,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.225
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 13,
         "baseFullness": 0.85,
         "card": false,
@@ -4540,6 +4549,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": -0.12
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 7,
         "baseFullness": 0.37,
         "card": false,
@@ -5029,6 +5039,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.18
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 8,
         "baseFullness": 0.75,
         "card": false,
@@ -5561,6 +5572,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.17
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 6,
         "baseFullness": 0.75,
         "card": false,

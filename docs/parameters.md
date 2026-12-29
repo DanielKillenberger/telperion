@@ -1115,6 +1115,16 @@ How much of the blade's length lies behind the end of its stalk, in two lobes wi
 - dormant: `card` or needle
 - blend: linear; tuning: `leaf_cordation` (how far the blade grows back past the end of its stalk, in two lobes with a notch between them; zero is no notch), window its bounds (validated bound), steps 0.03 and 0.06
 
+### `/element/acumination`
+
+How much of the blade's length its tip runs out in a narrow point, as a sacred fig's or a lime's: the tip went on growing after the blade beside it had stopped. It has no teeth. At zero the blade closes as `tipSharpness` says.
+
+- real, share, [0, 0.35], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 17, as invalid input `leaf acumination`
+- dormant: `card`, needle or `palmate` one
+- blend: linear; tuning: `leaf_acumination` (how much of the blade's length its tip runs out in a narrow point; zero is no such point), window its bounds (validated bound), steps 0.04 and 0.08
+
 ### `/element/palmate`
 
 How far the blade is laid out about main veins that leave the stalk together, instead of along one midrib. `mainVeins` counts them and `lobeDepth` cuts between them.
