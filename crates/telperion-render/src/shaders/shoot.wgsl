@@ -230,16 +230,16 @@ fn joints_on(a:Point,b:Point,start:f32,stop:f32,apart:f32) -> Joints {
         select(EVERYWHERE,a.along+stop*ds,stop<1.0),apart);
 }
 
-// The place on the span of the first of its joints' rings from number `from`
+// The place on the span of the first of its joints' rings from `number`
 // on, and the number after it.
-fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,from:u32) -> vec2f {
+fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> vec2f {
     if (js.apart<=0.0) {return vec2f(1.0,0.0);}
     let ds=max(b.along-a.along,1e-9);
     let clear=joint_half(max(a.radius,b.radius));
     let lo=max(js.lo,a.along-clear);
     let hi=min(js.hi,b.along+clear);
     let first=u32(max(ceil(lo/js.apart-0.5*JOINT_STRAY),0.0));
-    for (var i=from;i<5u*260u;i++) {
+    for (var i=number;i<5u*260u;i++) {
         let at=joint_place(first+i/5u)*js.apart;
         if (at>hi) {break;}
         if (at<lo) {continue;}
