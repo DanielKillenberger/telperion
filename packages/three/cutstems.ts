@@ -96,6 +96,13 @@ export function stemTurned(t: Record<string, Node>, turn: Node, v: Node): Node {
  * hands each the map of the mesh it draws. */
 const SHADOWS = [0, 1].map(() => [new MeshDepthMaterial({ depthPacking: RGBADepthPacking }), new MeshDistanceMaterial()] as const);
 
+/** Says once that a file did not come without which something is not drawn as
+ * it should be. The frame that asked is long over, so the page is told as of
+ * any error nothing caught: a throw in a later frame would stop its loop. */
+export const unfetched = (what: string) => (cause: unknown): void => reportError(Error(`Drawing a cut tree failed: ${what}`, { cause }));
+/** `three/tsl`, asked for once in a page. */
+let fetched: Promise<typeof TSL | void> | undefined;
+
 /** Where each of some stems is, and the materials that draw them there. */
 export class Stems {
   private readonly rows: DataTexture;
@@ -148,13 +155,15 @@ export class Stems {
   /** Fetches what `WebGPURenderer` moves them by, for a tree built without: it
    * draws plain materials too, but reads none of the shader code in them. */
   private noded(): void {
-    this.noding ??= import("three/tsl").then(tsl => {
+    fetched ??= import("three/tsl").catch(unfetched("three/tsl could not be fetched, so its light stems hang where they stood. Give buildThreeTree the option tsl"));
+    this.noding ??= fetched.then(tsl => {
+      if (!tsl) return;
       this.tsl = tsl;
       for (const own of this.made.values() as Iterable<Drawn>) {
         own.positionNode = nodes(tsl, own.positionNode);
         own.needsUpdate = true;
       }
-    }).catch(() => {});
+    });
   }
   private noding?: Promise<void>;
 

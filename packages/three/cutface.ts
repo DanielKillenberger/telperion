@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, DataTexture, FloatType, InterleavedBuf
 import type { CutFaces, Family } from "telperion";
 import { bend, type BendUniforms } from "./bend";
 import { stemmed, some } from "./cutmesh";
-import { stemTurned, type Drawn } from "./cutstems";
+import { stemTurned, unfetched, type Drawn } from "./cutstems";
 import { at, chunk, lightTree } from "./light";
 import { readable } from "./surface.webgpu";
 
@@ -15,6 +15,8 @@ export interface Skin {
   family: Family; tsl?: typeof import("three/tsl"); moving?: BendUniforms;
   /** The faces' maths, in the languages the tree was drawn in. */
   glsl?: string; wgsl?: string;
+  /** What a renderer asked for while it drew, each language once. */
+  asked?: Partial<Record<"glsl" | "wgsl", Promise<void>>>;
 }
 /** Fetches the faces' maths in one language, unless `skin` has it. */
 export async function spoken(skin: Skin, wgpu: boolean): Promise<void> {
@@ -27,9 +29,10 @@ const PLAIN = new WeakSet<Material>();
  * renderer, and its faces have the bark's plain colour there until its language is fetched. */
 export const heard = (skin: Skin): Mesh["onBeforeRender"] => (renderer, _scene, _camera, _geometry, material) => {
   const wgpu = (renderer as { backend?: { isWebGPUBackend?: boolean } }).backend?.isWebGPUBackend === true;
-  if (!(wgpu ? skin.wgsl : skin.glsl)) {
+  const language = wgpu ? "wgsl" : "glsl";
+  if (!skin[language]) {
     PLAIN.add(material);
-    spoken(skin, wgpu).catch(() => {});
+    (skin.asked ??= {})[language] ??= spoken(skin, wgpu).catch(unfetched(`the ${language.toUpperCase()} of its cut faces could not be fetched, so they stay plain`));
   } else if (PLAIN.delete(material)) material.needsUpdate = true;
 };
 /** What the bark at each face has for the face to go on with: the colour, and

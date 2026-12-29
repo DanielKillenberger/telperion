@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { BufferGeometry, Mesh, MeshStandardMaterial, Quaternion, ShaderLib, Vector3, type DataTexture, type IUniform, type Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { PRESETS } from "telperion";
 import { faceMaterial, heard, SPECK, type Skin } from "./cutface";
@@ -67,4 +67,47 @@ it("turns a face's pattern as its stem turns after the wind", () => {
   const stem = new Quaternion().setFromAxisAngle(new Vector3(1, 2, 3).normalize(), 1.1), wind = new Quaternion().setFromAxisAngle(new Vector3(-2, 1, 0.5).normalize(), 0.7);
   const got = [0, 1, 2, 3].map(c => read(c < 3 ? way : last)(stem.toArray(), wind.toArray(), c, cross, dot) as number);
   stem.clone().multiply(wind).toArray().forEach((want, c) => expect(got[c]).toBeCloseTo(want, 12));
+});
+
+/* A file that does not come: said once, and not asked for again. */
+const refused = (file: string, reports: Error[]) => {
+  const asked = vi.fn(() => { throw Error("offline"); });
+  vi.resetModules();
+  vi.doMock(file, asked);
+  vi.stubGlobal("reportError", (error: Error) => { reports.push(error); });
+  return asked;
+};
+afterEach(() => {
+  for (const file of ["three/tsl", "./cut.generated", "./cut-wgsl.generated"]) vi.doUnmock(file);
+  vi.unstubAllGlobals();
+});
+
+it("reports once that three/tsl did not come to move light stems", async () => {
+  const reports: Error[] = [], asked = refused("three/tsl", reports), { Stems } = await import("./cutstems");
+  const meshes = [0, 1].map(() => {
+    const mesh = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
+    new Stems(new Float32Array(3)).draw(mesh);
+    return mesh;
+  });
+  for (let frame = 0; frame < 5; frame++) {
+    for (const mesh of meshes) draws(mesh, WEBGPU);
+    await new Promise(done => setTimeout(done, 20));
+  }
+  await vi.waitFor(() => expect(reports.length).toBeGreaterThan(0), 5000);
+  expect(reports.map(({ message }) => message)).toEqual([expect.stringMatching(/^Drawing a cut tree failed: three\/tsl/)]);
+  expect(asked).toHaveBeenCalledTimes(1);
+});
+
+it.each([["glsl", "./cut.generated", WEBGL], ["wgsl", "./cut-wgsl.generated", WEBGPU]] as const)("reports once that the %s of cut faces did not come", async (language, file, renderer) => {
+  const reports: Error[] = [], asked = refused(file, reports), { faceMaterial, heard } = await import("./cutface");
+  const skin: Skin = { family: PRESETS[0] }, mesh = new Mesh(new BufferGeometry(), faceMaterial(SPECK, skin, 1).material);
+  mesh.onBeforeRender = heard(skin);
+  for (let frame = 0; frame < 5; frame++) {
+    draws(mesh, renderer);
+    await new Promise(done => setTimeout(done, 20));
+  }
+  await vi.waitFor(() => expect(reports.length).toBeGreaterThan(0), 5000);
+  expect(reports.map(({ message }) => message)).toEqual([expect.stringContaining(`the ${language.toUpperCase()} of its cut faces`)]);
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(skin[language]).toBeUndefined();
 });

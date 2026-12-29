@@ -314,6 +314,21 @@ it("refuses to hold a tree that was let go of after the worker answered", async 
   }
 });
 
+it("fetches the shader another kind of renderer lacks for a clone of what was left standing", async () => {
+  const [tsl, { DRAWN }] = await Promise.all([import("three/tsl"), import("./light.webgpu")]);
+  const tree = buildThreeTree(outputs.get(birch)!, birch, { maps: false, tsl });
+  // As native WebGPU left it: its cuts have WGSL alone.
+  DRAWN.set(meshes(tree).find(mesh => mesh.name.startsWith("wood"))!.material as Material, true);
+  const pieces = await tree.cut(above(1));
+  for (const piece of pieces) piece.removeFromParent();
+  const face = meshes(tree.clone()).find(mesh => mesh.name === "cut")!, material = face.material as Material;
+  expect(uniforms(material)).not.toHaveProperty("cut_rows");
+  face.onBeforeRender({} as WebGLRenderer, null!, null!, face.geometry, material, null!);
+  await vi.waitFor(() => expect(uniforms(material)).toHaveProperty("cut_rows"), 5000);
+  free(pieces);
+  tree.dispose();
+});
+
 interface Stem { bark: Vector3[]; face: Vector3[]; faces: number; feet: Vector3[] }
 /** Each stem of a piece as it is drawn: where the points of its wood's and its
  * faces' triangles are, and the feet of its leaves. */
