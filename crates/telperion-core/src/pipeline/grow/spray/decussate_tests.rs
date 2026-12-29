@@ -111,28 +111,41 @@ fn paired_fan_keeps_its_slots_as_blades_dwindle() {
     check_blend(1., 1.);
 }
 
+/// While the shoot only begins to fork, its old leaves stand among the new.
+#[test]
+fn a_shoot_that_begins_to_fork_blends_without_a_jump() {
+    check_blend(0.05, 0.);
+    check_blend(0.15, 1.);
+}
+
+/// The old pairs as they dwindle, the new ones as they grow, and the lowest.
+#[test]
+fn a_pair_shares_its_foot_while_the_shoot_forks() {
+    for appress in [0.05, 0.125, 0.2, 0.3] {
+        let leaves = frond(1., appress, 0.);
+        for (i, [foot, ..]) in leaves.iter().enumerate() {
+            let mut others = leaves.iter().enumerate().filter(|(k, _)| *k != i);
+            let paired = others.any(|(_, [other, ..])| foot.distance(*other) < 1e-6);
+            assert!(paired, "leaf {i} stands alone at {appress}");
+        }
+    }
+}
+
 fn check_blend(appress: f64, flatten: f64) {
-    let alt = needles(0.);
-    let mid = needles(0.5);
-    let opp = needles(1.);
+    let [alt, mid, opp] = [0., 0.5, 1.].map(needles);
     assert!(alt.len() > mid.len() && mid.len() > opp.len());
     // Check every change of count as well as the middle of the blend.
     let steps = alt.len() - opp.len();
     for t in (0..=steps).map(|i| i as f64 / steps as f64).chain([0.5]) {
-        // Sheath triangles follow the blades when scales are appressed.
-        let blades = |share| {
-            let mut f = frond(share, appress, flatten);
-            f.truncate(needles(share).len());
-            f
-        };
-        let a = blades((t - 1e-7).max(0.));
-        let b = blades((t + 1e-7).min(1.));
-        if a.len() > b.len() {
-            let [p, _, y] = a[a.len() - 1];
-            assert!(p.distance(y) < 1e-5, "blade popped at {t}");
-        }
-        for (p, q) in a.iter().flatten().zip(b.iter().flatten()) {
-            assert!(p.distance(*q) < 1e-5, "jump at {t}");
+        let a = frond((t - 1e-7).max(0.), appress, flatten);
+        let b = frond((t + 1e-7).min(1.), appress, flatten);
+        // A leaf too small to see may come or go. Every other has its like on
+        // the other side.
+        let near = |p: &[Vec3; 3], q: &[Vec3; 3]| (0..3).all(|i| p[i].distance(q[i]) < 1e-5);
+        for (from, to) in [(&a, &b), (&b, &a)] {
+            for leaf in from.iter().filter(|[p, _, y]| p.distance(*y) > 1e-5) {
+                assert!(to.iter().any(|l| near(leaf, l)), "{leaf:?} jumps at {t}");
+            }
         }
     }
 }
