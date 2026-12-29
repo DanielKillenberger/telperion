@@ -9502,5 +9502,23 @@
     "site": ". max ( 8 * self . p . lobe_count )",
     "classification": "numeric",
     "reason": "Stations at which a leaf's area is taken, eight for each lobe; it limits no leaf."
+  },
+  {
+    "path": "crates/telperion-wasm/src/cut.rs",
+    "site": "const FRAMES : f32 = 30 . 0 ;",
+    "classification": "algorithm",
+    "reason": "How often a second the fall of a twig too light to be a piece is written down for a page. It limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-wasm/src/cut.rs",
+    "site": "const LONGEST : f32 = 30 . 0 ;",
+    "classification": "algorithm",
+    "reason": "Seconds after which a falling twig is told no more, where a page's ground lies nowhere under it; one over ground lies long before."
+  },
+  {
+    "path": "crates/telperion-wasm/src/cut.rs",
+    "site": "for frame in 0 . . = ( FRAMES * LONGEST ) as u32 {",
+    "classification": "algorithm",
+    "reason": "Writes down how the light twigs of a cut fall until all of them lie."
   }
 ]
