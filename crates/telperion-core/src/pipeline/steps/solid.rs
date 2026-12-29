@@ -75,9 +75,9 @@ impl<'a> Solid<'a> {
         self.branches[at].past = self.branches.len() as u32;
     }
 
-    /// Whether the line through `from` along `to` meets a triangle more than
-    /// `past` times `to` along it.
-    pub(super) fn meets(&self, from: Vec3, to: Vec3, past: f64) -> bool {
+    /// Tells `ends` how many times `to` along the line through `from` each
+    /// triangle it meets lies, until it has heard enough, and whether it had.
+    pub(super) fn meets(&self, from: Vec3, to: Vec3, ends: &mut dyn FnMut(f64) -> bool) -> bool {
         let across = Vec3::new(to.x.abs(), to.y.abs(), to.z.abs());
         let mut at = 0;
         while let Some(b) = self.branches.get(at) {
@@ -85,15 +85,12 @@ impl<'a> Solid<'a> {
                 at = b.past as usize;
                 continue;
             }
-            let held = b.first as usize..(b.first + b.count) as usize;
-            let met = |t: &Face| {
-                let met = pierces(&t.at, from, to).filter(|(at, _)| *at > past);
-                met.is_some_and(|(_, near)| {
-                    self.cut.is_none_or(|cut| cut.holds(between(&t.on, near)))
-                })
-            };
-            if self.triangles[held].iter().any(met) {
-                return true;
+            for t in &self.triangles[b.first as usize..(b.first + b.count) as usize] {
+                let held = |near| self.cut.is_none_or(|cut| cut.holds(between(&t.on, near)));
+                let met = pierces(&t.at, from, to).filter(|(_, near)| held(*near));
+                if met.is_some_and(|(at, _)| ends(at)) {
+                    return true;
+                }
             }
             at += 1;
         }
@@ -151,10 +148,10 @@ mod tests {
             let to = Vec3::new(at(i, 0.319), 0.2, 1.0);
             let met_at = |t: &Face| pierces(&t.at, from, to).map(|m| m.0);
             let last = solid.triangles.iter().filter_map(met_at).reduce(f64::max);
-            assert_eq!(solid.meets(from, to, f64::NEG_INFINITY), last.is_some());
+            assert_eq!(solid.meets(from, to, &mut |_| true), last.is_some());
             if let Some(last) = last {
-                assert!(solid.meets(from, to, last - 1e-9));
-                assert!(!solid.meets(from, to, last + 1e-9));
+                assert!(solid.meets(from, to, &mut |at| at > last - 1e-9));
+                assert!(!solid.meets(from, to, &mut |at| at > last + 1e-9));
                 met += 1;
             }
         }

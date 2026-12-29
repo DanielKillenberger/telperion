@@ -172,7 +172,7 @@ impl<'a> Crown<'a> {
     fn faced(&self) -> Option<Facing> {
         let whole = self.piece([255, 255], self.meshes[0].len());
         let along = Spread::of(&whole).axes(Vec3::Y, Vec3::Z).0[0];
-        Facing::of(self.element, along, self.meshes[0].looks(&whole))
+        Facing::of(self.element, along, &self.meshes[0], &whole)
     }
 
     /// Its outline over the element's own vertices.
@@ -251,10 +251,8 @@ impl<'a> Crown<'a> {
             let (middle, half) = self.held;
             let half = [sides[0] * half.x, sides[1] * half.y, sides[2] * half.z];
             for cover in &mut *covers {
-                cover.sights(transform_point(m, middle), half, |to| {
-                    let (to, own) = (own(to), &own);
-                    move |from, past| solid.meets(own(from - at), to, past)
-                });
+                let middle = transform_point(m, middle);
+                cover.sights(middle, half, solid, &own, &|p| own(p - at));
             }
         }
     }
@@ -341,7 +339,7 @@ impl<'a> Crown<'a> {
         &self,
         pieces: &Pieces,
         wide: f64,
-        mut each: impl FnMut(&[u32], (&[u32], &[u32]), &[Vec3], &Fit),
+        each: &mut dyn FnMut(&[u32], (&[u32], &[u32]), &[Vec3], &Fit),
     ) {
         let largest = pieces.lies.iter().map(|l| l.sum.largest);
         self.each(pieces, largest, |k, group, (mesh, parts), share, own| {
@@ -428,7 +426,7 @@ impl<'a> Crown<'a> {
 
     pub(super) fn cover_pieces(&self, pieces: &Pieces, wide: f64, cover: &mut Cover) {
         let (mut points, mut on) = (Vec::new(), Vec::new());
-        self.fitted(pieces, wide, |_, (sources, indices), own, fit| {
+        self.fitted(pieces, wide, &mut |_, (sources, indices), own, fit| {
             points.clear();
             points.extend(own.iter().map(|&p| fit.point(p)));
             let cut = self.cutout().map(|(cut, all)| {
@@ -440,18 +438,35 @@ impl<'a> Crown<'a> {
         });
     }
 
-    /// Writes the pieces after what `out` holds.
-    pub(super) fn write(&self, pieces: &Pieces, wide: f64, out: &mut StepFoliage) {
+    /// The area of each piece, and the share of the sun behind it that its
+    /// leaves would let through alone.
+    pub(super) fn lit(&self, pieces: &Pieces, wide: f64) -> Vec<(f64, f64)> {
+        let mut out = Vec::with_capacity(pieces.len());
+        self.fitted(pieces, wide, &mut |group, _, _, fit| {
+            out.push((fit.by[0] * fit.by[1], fit.lit(group.len())));
+        });
+        out
+    }
+
+    /// Writes the pieces after what `out` holds, with what `lit` makes of the
+    /// share of the sun each lets through.
+    pub(super) fn write(
+        &self,
+        pieces: &Pieces,
+        wide: f64,
+        lit: &dyn Fn(f64) -> f64,
+        out: &mut StepFoliage,
+    ) {
         let sky = &self.instances.sky_visibility;
         let mut blades = 0u32;
-        self.fitted(pieces, wide, |group, (sources, indices), own, fit| {
+        self.fitted(pieces, wide, &mut |group, (sources, indices), own, fit| {
             let first = out.placements.len() as u32;
             let largest = self.largest(group);
             let seen: u32 = group
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
                 .sum();
-            let lit = fit.lit(group.len());
+            let lit = lit(fit.lit(group.len()));
             let parts = self.meshes[0].part(own.len() - 1) as u32 + 1;
             let smooth = match self.facing {
                 Some(_) => Vec::new(),
@@ -463,7 +478,7 @@ impl<'a> Crown<'a> {
                 let part = self.meshes[0].part(v);
                 let next = (f64::from(blades + part as u32) * GOLDEN).fract();
                 let n = match &self.facing {
-                    Some(f) => fit.face(f.at(part, next)),
+                    Some(f) => fit.face(f.at(v, next)),
                     None => fit.normal(smooth[v]),
                 };
                 super::push_normal(&mut out.normals, n, lit);
