@@ -1,12 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/Texture2D.h"
 #include "TelperionFFIWrappers.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
 
 class UMaterialInterface;
-class UTexture2D;
 
 struct FTelperionAtlasTexturePair
 {
