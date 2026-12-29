@@ -488,7 +488,9 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     var mean = vec3f(0.0);
     if (resolved < 1.0) {
         let skin = mix(pigment.base, carved_colour(pigment.base, carve), carve.amount) * pigment.mottle;
-        mean = wood_thin(whole, skin, crown_occ, mat.leaf_front.rgb, shadow, ss.x, ibl_diffuse(whole.xyz));
+        // Integrate the same strip of sky over a shoot as over its bearer.
+        mean = wood_thin(whole, skin, crown_occ, mat.leaf_front.rgb, shadow, ss.x, ibl_diffuse(whole.xyz))
+            + skin * bank_fill(in.world, whole.xyz, ss.x);
         if (resolved <= 0.0) {
             return vec4f(tone(forest_haze(in.world, mean)), 1.0);
         }

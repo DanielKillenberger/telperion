@@ -48,6 +48,10 @@ Keep the near ground rich within 6 m. Use overlapping curled blades of local tre
 
 At normal brightness the shaded stones and open bank should read clearly. Reserve display values below about 8 of 255 for actual crevices. Keep the opening over the water as a source of sky and the opposite bank as a source of warm reflected light. Ferns run from yellow green to olive. Check for a dark hole in the birch near the sun. The light and detail settings belong to the live woodland. Keep the close trunk and the divisions of the spruce against the sky. A speed improvement that breaks these is rejected. Record the paired results, the limits of the motion test and unfinished work in the [creek measurements](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#choosing-the-distant-groups).
 
+### Second pass at the bank, 29 Dec 2026
+
+The host asks that each fallen blade keep its family’s size and outline, including the lobes of the plane. Aim at 12–20 cm for plane, 8–12 for oak and 4–6 for birch. At least five times as many, mainly small, should partly cover one another, with folded faces, ribs and brown to ochre tones. Grey-brown stones have patches of lichen, a damp foot and no blue veil. Add two to three times as many grass blades near the water and the gap by the plane, thinning in shade. Keep a broken reed fringe on the opposite bank. Identify the upright dark form at the opening fern. At the creek edge see down to the gravel, with darker brown-green water in the channel. Preserve the reflected crowns and sunlight. Measure the mirror and test lower detail there. Check the subpixel grass and birch against the moving camera. Both remain open until their fine edges hold still at 1440p.
+
 ## Boundaries
 
 - No change to how trees grow. Presets and saved trees stay.
