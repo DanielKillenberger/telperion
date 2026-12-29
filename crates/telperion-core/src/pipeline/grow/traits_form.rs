@@ -128,6 +128,14 @@ crate::catalogue::rows! {
             wire: 498, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// How tall the neighbours stand that `neighbourCloseness` sets round the tree, as a share of its own height, every year of its life. It describes the place and not the species: at 1 they reach the tree's own top, and a tree alone has none. The taller they are, the higher the light begins, so the higher the crown and the shorter the limbs under it.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_neighbour_height"))]
+        pub neighbour_height: f64 = "neighbourHeight" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 534, check: value(Site::Traits, 52, "neighbourHeight"), growth: Growth::Same,
+            applies: "`neighbourCloseness` zero",
+            blend: Blend::Linear,
+            dial: Dial::Excluded("The place a tree grew up in, set by eye and not a species' trait."),
+        },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
         pub primary_radius_m: f64 = "primaryRadiusM" "m" Bounds::closed(0.001, 1.0) => [Grow] {
             wire: 344, check: value(Site::Traits, 24, "primaryRadiusM"), growth: Growth::Same,
@@ -344,6 +352,7 @@ impl Default for FormTraits {
             upturn_half_m: 1.0,
             twig_radial_scale: 0.0,
             neighbour_closeness: 0.1,
+            neighbour_height: crate::ranges::default_neighbour_height(),
             primary_radius_m: 0.006,
             secondary_growth: 1.0,
             cauline_frac: 1.0,
