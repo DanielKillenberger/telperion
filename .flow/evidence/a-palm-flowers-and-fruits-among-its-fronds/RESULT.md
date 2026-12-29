@@ -42,7 +42,18 @@ An axis starts between the stalks it grows from and leans on them, as a real one
 
 ## Live
 
-Taken after the join with master; see below.
+Taken on the joined head, 29 Dec 2026, in a headless browser on the real card (the session browser has no WebGPU).
+
+| | Coconut | Date palm | Fan palm |
+|---|---|---|---|
+| Studio, whole and close | clusters in the axils, flowers and fruit | the same | the same |
+| three.js, close | flowers, green and ripe nuts on one crown | strands of ripe dates, stalks bent | forked clusters with small fruit |
+| three.js, trunk cut below the crown | the clusters leave with the crown | the same | the same |
+| three.js, its four farthest steps | drawn | drawn | the strands thin out, dots remain |
+
+- The far steps draw fruit in the petals' colour, as on every tree (`packages/three/README.md`).
+- Over the fan palm's stump a few tips of old leaf bases hang in the air. The same cut of the same palm with `/bloom/flowering` at 0 leaves the same tips, so they do not come from the clusters. Not mended here.
+- Unreal was not run: it shows flowers and no fruit today, and `trees-in-unreal-bear-their-fruit` waits for this part.
 
 ## Same to the byte
 
@@ -50,7 +61,7 @@ Taken after the join with master; see below.
 
 ## Size
 
-`dist/telperion.wasm`: 1,903,084 bytes, 96,916 under the ceiling.
+`dist/telperion.wasm`: 1,903,442 bytes, 96,558 under the ceiling.
 
 ## Pictures
 
