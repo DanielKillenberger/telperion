@@ -120,19 +120,22 @@ impl<'a> Crown<'a> {
             stages: Vec::new(),
             looks: Vec::new(),
         };
-        let mut stages = match instances.development.is_empty() {
-            true => vec![[255; 4]],
+        // As numbers, which the module sorts elsewhere too: arrays would bring
+        // nine kilobytes of a sort of their own.
+        let mut stages: Vec<u32> = match instances.development.is_empty() {
+            true => vec![u32::MAX],
             false => crown
                 .drawn
                 .iter()
-                .map(|&i| crown.stage(i as usize))
+                .map(|&i| u32::from_be_bytes(crown.stage(i as usize)))
                 .collect(),
         };
         stages.sort_unstable();
         stages.dedup();
         let all = crown.meshes[0].len();
         let lies = |stage| (stage, Spread::of(&crown.piece(stage, all)));
-        crown.stages = stages.into_iter().map(lies).collect();
+        let stages = stages.into_iter().map(u32::to_be_bytes);
+        crown.stages = stages.map(lies).collect();
         let whole = crown.piece([255; 4], all);
         crown.looks = crown.meshes[0].faces(&whole).collect();
         if bare == 0 {
