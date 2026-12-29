@@ -147,7 +147,13 @@ pub(in super::super) fn dress_bank(
             continue;
         }
 
-        let age = 0.58 * unit(i, 1504) + 0.42 * fbm(x / 2., z / 3., 2, 1515);
+        // In the lee of a tree keep the darker short growth. At the
+        // water a stand of taller blades ripens and bends together.
+        let bed = fbm(x / 2., z / 3., 2, 1515);
+        let edge = (1. - smoothstep(1., 4., bank)) * (1. - smoothstep(0.22, 0.56, dark));
+        let flush = 0.52 * smoothstep(0.32, 0.67, bed) + 0.36 * edge + 0.12 * open;
+        let age = 0.58 * unit(i, 1504) + 0.42 * bed;
+        let lay = smoothstep(0.67, 0.95, unit(i, 1507));
         let size = (0.35 + 0.39 * unit(i, 1505)) * (0.72 + 0.66 * vigour);
         let count = if herb { 4 } else { 5 + (6. * patch) as u64 };
         for j in 0..count {
@@ -164,14 +170,19 @@ pub(in super::super) fn dress_bank(
             }
             let scale = size * (0.51 + 0.84 * draw(1522));
             let tint = 0.68 * age + 0.32 * draw(1523) - 0.09 * wet;
+            let lean = 0.80 * (draw(1525) - 0.5);
+            let (scale, lean, tint) = if herb {
+                (scale, lean, tint)
+            } else {
+                (
+                    scale * (0.57 + 0.68 * flush),
+                    lean * (1. + 1.65 * lay),
+                    0.57 * tint + 0.43 * flush,
+                )
+            };
             let plant = instance(
                 [x, mesh_height(x, z), z, scale],
-                [
-                    TAU * draw(1524),
-                    0.80 * (draw(1525) - 0.5),
-                    dark,
-                    tint.max(0.),
-                ],
+                [TAU * draw(1524), lean, dark, tint.max(0.)],
             );
             if herb {
                 data.fronds.push(plant);
@@ -298,6 +309,29 @@ fn woodland_facing_shore_grows_tall_and_short_reeds_in_separate_groups() {
     }
     assert!(stems.contains(&0) && stems.iter().any(|&n| n > 8));
     assert!(low > 0 && high > 0);
+}
+
+#[test]
+fn wet_margin_grows_taller_and_riper_than_the_upper_bank() {
+    let mut data = UndergrowthData::default();
+    dress_bank(&mut data, [29.12, 54.], 1., &[]);
+    let means = |range: std::ops::Range<f64>| {
+        let (mut count, mut height, mut tint) = (0, 0., 0.);
+        for tuft in &data.tufts {
+            let [x, _, z, scale] = tuft.pos_scale.map(f64::from);
+            if range.contains(&((x - creek_x(z)).abs() - SHORE_M)) {
+                count += 1;
+                height += scale;
+                tint += f64::from(tuft.rot_tint[3]);
+            }
+        }
+        assert!(count > 100);
+        (height / count as f64, tint / count as f64)
+    };
+    let (height, tint) = means(0. ..1.5);
+    let (short, green) = means(4. ..8.);
+    assert!(height > 1.1 * short && tint > green + 0.05);
+    assert!(data.tufts.iter().any(|p| p.rot_tint[1].abs() > 0.7));
 }
 
 #[test]

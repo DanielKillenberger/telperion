@@ -111,3 +111,9 @@
 29 Dec 2026. The matched fern promotion trials waited over a minute behind another card job. Build both variants before taking the lock, then compare in the same turn. A quiet slot is still needed for a final budget verdict.
 
 29 Dec 2026. The first paired comparison started after about 40 seconds in the shared card queue. The combined final drawing checks waited over a minute, still behind two other jobs. Keeping the grown packets for the next build saved a second 95-second growth pass. Schedule the final quiet reading after collecting the pictures.
+
+29 Dec 2026. The accepted bank timing waited over a minute behind the release and drawing jobs. Waiting outside the timed region keeps the reading clean. Batch the independent detail probes together on the next turn.
+
+29 Dec 2026. The fog and reflection probes waited just over two minutes for the card. Combine the two poses, moving water and drawing checks in the next turn. The scratch log guard also blocked a dynamic truncating redirect, costing a few seconds. Use append for new logs.
+
+29 Dec 2026. The combined drawing turn reached 69 seconds, so the timed confirmation waited for its own lock. This cost about 80 seconds behind other work. Splitting kept the two-minute limit and avoided cutting a measurement short.

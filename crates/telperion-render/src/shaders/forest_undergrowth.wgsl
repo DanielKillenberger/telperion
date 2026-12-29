@@ -214,7 +214,12 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
             let age = in.tint + 0.42 * (in.hint - 0.91);
             let dry = smoothstep(0.53, 0.81, age + 0.19 * (rise - 0.6));
             let straw = mix(vec3<f32>(0.093, 0.059, 0.018), vec3<f32>(0.46, 0.32, 0.12), rise);
-            albedo = mix(albedo, straw, dry);
+            // Pale stands at the water, cooler blades in short patches.
+            // Spent outer blades retain a brown sheath at the base.
+            let ripe = smoothstep(0.20, 0.65, in.tint);
+            albedo *= mix(vec3f(0.46, 0.64, 0.77), vec3f(1.14, 1.08, 1.0), ripe);
+            let sheath = smoothstep(0.43, 0.58, age) * (1.0 - smoothstep(0.05, 0.42, rise));
+            albedo = mix(albedo, straw, max(dry, sheath));
             if (in.hint < 0.0) {
                 albedo = straw * (0.57 + 0.73 * smoothstep(0.81, 0.91, rise));
             }

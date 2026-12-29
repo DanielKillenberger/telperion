@@ -93,6 +93,8 @@ The host asks that each fallen blade keep its family’s size and outline, inclu
 
 - After the joined 0.7 views the host kept the prepared ferns and asked for an uneven sward in open light and along both shores, with litter under closed crowns. Thin grass past about 25 m and in the dark. Break up the paper-white shoreline. Reconsider the facing leaf groups only within the measured budget. Keep the two desktop poses, compare full-size draws side by side and take one quiet reading of the resulting walk. [Both shores](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#both-shores) records this comparison.
 
+- After accepting both shores, the host asked for [one timed walk and low-cost refinements](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#patches-reflections-and-light-over-the-facing-bank). Vary height, colour and lean over one to three metres with darker short grass under cover. Check the pattern in reflected crowns with moving water. Identify the dark speckles in the facing haze before changing it. Leave any square shadows from twigs for the separate shadow correction.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.

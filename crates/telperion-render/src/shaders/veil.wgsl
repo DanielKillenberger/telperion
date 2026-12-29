@@ -69,7 +69,18 @@ fn march(pixel: vec2u, z: f32) {
         let fbm = fruit_noise(v, 0.0) + 0.5 * fruit_noise(2.13*v, 0.0);
         let density = exp(-max(0.0, p.y) / u.volumetric.y) * (1.0 + 0.22 * fbm);
         let next = transmission * exp(-density * step_m * u.volumetric.x * 0.022);
-        direct += (transmission - next) * veil_visibility(p + offset);
+        // A small gap in the bank canopy can fall between all 24 probes.
+        // Split visibility alone into two strata and move the pair along
+        // each successive interval. Keep the same density and extinction.
+        var visible: f32;
+        if (u.ground_colour.w != 0.0) {
+            let phase_in_step = fract(jitter + f32(i) * 0.618034);
+            let first = p + dir * ((phase_in_step - 1.0) * 0.5 * step_m);
+            visible = 0.5 * (veil_visibility(first) + veil_visibility(first + dir * (0.5 * step_m)));
+        } else {
+            visible = veil_visibility(p + offset);
+        }
+        direct += (transmission - next) * visible;
         transmission = next;
         p += dir * step_m;
     }

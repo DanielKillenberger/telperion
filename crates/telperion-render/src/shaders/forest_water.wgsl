@@ -64,6 +64,35 @@ fn terrain_ripple(place: vec2<f32>, time: f32, texel: f32, current: f32) -> vec3
     return vec3<f32>(slope, focus);
 }
 
+// A reflected sky hole must leave one soft spot, not four separate
+// highlights. Move the binomial weights (1,4,6,4,1) with the rippled ray.
+// Each linear read takes a pair of neighbours in both dimensions.
+fn creek_reflection(uv: vec2f, blur: f32) -> vec3f {
+    let size = vec2f(textureDimensions(reflection_tex));
+    let pos = uv * size - 0.5;
+    let f = fract(pos);
+    let origin = floor(pos) + 0.5;
+    // Pull the outer weights back into the centre pair near the shore.
+    let spread = smoothstep(0.0, 1.65, blur) / 16.0;
+    let left = 5.0 - 4.0 * f;
+    let right = 1.0 + 4.0 * f;
+    let centre = 1.0 - 6.0 * spread;
+    let weights = array<vec2f,3>(left * spread, vec2f(centre), right * spread);
+    let offsets = array<vec2f,3>(
+        -1.0 - (1.0 - f) / left,
+        (f + (4.0 - 14.0 * f) * spread) / centre,
+        2.0 + f / right);
+    var seen = vec3f(0.0);
+    for (var y = 0; y < 3; y++) {
+        for (var x = 0; x < 3; x++) {
+            let p = (origin + vec2f(offsets[x].x, offsets[y].y)) / size;
+            let sample = textureSampleLevel(reflection_tex, reflection_sampler, p, 0.0).rgb;
+            seen += sample * (weights[x].x * weights[y].y);
+        }
+    }
+    return seen;
+}
+
 /// What the creek mirrors along `mirrored`: the valley's own reflected
 /// picture where one was drawn this frame, read at this pixel and nudged by
 /// the ripples by at most 0.018 of the frame, `calm` less near the shore
@@ -81,7 +110,9 @@ fn terrain_mirror(clip: vec2<f32>, slope: vec2<f32>, mirrored: vec3<f32>, shade:
     // Filter fine canopy gaps in the half-resolution reflection.
     // The calm edge can still take a single sharp sample.
     var seen: vec3<f32>;
-    if (blur > 0.0) {
+    if (u.ground_colour.w != 0.0 && blur > 0.0) {
+        seen = creek_reflection(uv, blur);
+    } else if (blur > 0.0) {
         // Rotate the kernel off the texel grid to avoid repeating square gaps.
         let texel = vec2<f32>(blur) / vec2<f32>(textureDimensions(reflection_tex));
         let d = vec2<f32>(0.75, 0.35) * texel;
