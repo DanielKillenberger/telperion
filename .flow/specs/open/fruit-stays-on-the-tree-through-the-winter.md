@@ -1,7 +1,7 @@
 ---
 id: fruit-stays-on-the-tree-through-the-winter
 title: Fruit stays on the tree through the winter
-after: a-cone-s-scales-stand-along-its-axis-and-stay-for-years
+after: [a-cone-s-scales-stand-along-its-axis-and-stay-for-years]
 ---
 
 ## Goal
