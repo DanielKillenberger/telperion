@@ -29,6 +29,6 @@ A limb that arches over and droops can touch the saw with its crest alone. The t
 
 **Measured (29 Dec 2026).** On master with the changes of #519, the spruce at 2.683 m has 48 needles too many instead of 854, and none instead of 193 at 2.69 m. Of the 56 cuts 47 keep every leaf, 46 before. Two changed: the same spruce at the height the sweep takes, 2.69 m rounded, has 39 needles too many instead of 232, and a pine none instead of 28. No cut is worse. Of 1,702 small boxes laid on limbs of a birch, an oak and a cherry of ten years the opened tree differs in 63, in the same leaves as on master. On trees of 40 years, fifteen cuts each, a cut takes as long as before within the machine's noise: about 160 ms for the spruce, 24 ms for the oak. Seven uncut trees are the same to the bit.
 
-**The root's collar.** A side limb keeps the millimetre it is drawn within its bearer. A trunk stands on nothing, so a cut that takes its foot is refused before any line is asked, by the test there was.
+**The root's collar.** A side limb keeps the millimetre it is drawn within its bearer. A trunk stands on nothing, so a cut that takes its foot, or leaves nothing of its first piece, is refused as before.
 
 **Found beside it.** Two stems sawn at one height: the grower calls the highest tip the main stem, so a few millimetres decide which of the two that is. On one oak of four the thin stem now wins in the year of the cut, not a year later, and the thick one dies back a year sooner and a joint lower. The rule is older than this change and stays as it is.

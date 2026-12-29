@@ -407,6 +407,10 @@ fn a_sliver_of_a_stump_is_cut_again() {
                 println!("scale {scale}, {height} m: {cut:?}");
                 let refused = Err(Error::InvalidInput("the cut leaves no tree"));
                 assert!(cut.is_ok() || cut == refused);
+                // Less than the grower's sliver of wood would go.
+                if (scale, height) == (10.0, 1.2e-3) {
+                    assert_eq!(cut, Ok(Default::default()));
+                }
             }
         }
     }
