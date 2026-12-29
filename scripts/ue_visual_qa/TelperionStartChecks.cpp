@@ -148,6 +148,14 @@ namespace
         return Count;
     }
 
+    /** Threads of builds, ended ones too until the next build throws them out. */
+    int32 Workers()
+    {
+        int32 Count = 0;
+        FThreadManager::Get().ForEachThread([&Count](uint32, FRunnableThread* Thread) { Count += Thread->GetThreadName() == TEXT("TelperionYearBuild") ? 1 : 0; });
+        return Count;
+    }
+
     /** Runs what is expected to log an error, which the engine otherwise ends the run for. */
     void Quietly(TFunctionRef<void()> Do)
     {
@@ -160,6 +168,8 @@ namespace
     {
         FTelperionCheckStage& Stage;
         TStrongObjectPtr<UTelperionReadyListener> Heard{ NewObject<UTelperionReadyListener>() };
+        mutable int32 Told = 0;
+        mutable bool Grew = false;
 
         UTelperionTreeComponent& Sow(const FTelperionSpecimen& Specimen, const FVector& At = FVector::ZeroVector) const
         {
@@ -380,37 +390,40 @@ namespace
             Forget();
         }
 
-        void Removed() const
+        /** Ten oaks, each removed at another moment: waiting, growing, meshed, baked, sent to the card. */
+        void RemoveTen() const
         {
-            const FTelperionSpecimen Oak{ TEXT("oregon-white-oak"), 7, 14 };
-            const uint64 Before = FPlatformMemory::GetStats().UsedPhysical;
-            // Waiting, growing, meshing, baking, uploading.
             for (const float Seconds : { -1.0f, 0.0f, 0.02f, 0.1f, 0.3f, 0.6f, 1.0f, 1.5f, 2.0f, 2.5f })
             {
-                UTelperionTreeComponent& Tree = Sow(Oak);
+                UTelperionTreeComponent& Tree = Sow({ TEXT("oregon-white-oak"), 7, 14 });
                 if (Seconds >= 0.0f)
                 {
                     Stage.Frame();
                     FPlatformProcess::Sleep(Seconds);
                 }
-                if (Heard->Stood.IsEmpty())
-                {
-                    Seconds == 0.1f ? Tree.DestroyComponent() : static_cast<void>(Tree.GetOwner()->Destroy());
-                }
+                Seconds == 0.1f ? Tree.DestroyComponent() : static_cast<void>(Tree.GetOwner()->Destroy());
+                Stage.Frame();
+                Told += Heard->Stood.Num();
                 Forget();
             }
-            // The next build throws out what the last ones left, and is itself gone with its tree.
-            Sow(Birch);
-            Until(1);
-            const bool bGrows = Heard->Stood == TArray<bool>{ true };
-            Forget();
-            FPlatformProcess::Sleep(1.0f);
-            Stage.Clear();
-            int32 Workers = 0;
-            FThreadManager::Get().ForEachThread([&Workers](uint32, FRunnableThread* Thread) { Workers += Thread->GetThreadName() == TEXT("TelperionYearBuild") ? 1 : 0; });
-            const double GrownMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
-            Stage.Check(bGrows && Heard->Stood.IsEmpty() && AtlasCount() == 0 && Workers <= 1 && GrownMb < 600.0, FString::Printf(
-                TEXT("ten oaks removed on the way leave no atlas, no worker (%d) and no tree behind (%.0f MB more), and none is told"), Workers, GrownMb));
+            // A build begun later throws out what the ones that have ended left.
+            for (int32 Try = 0; Try < 20 && (Try == 0 || Workers() > 1); ++Try)
+            {
+                Sow(Birch);
+                Grew = Until(1) >= 0.0 && Heard->Stood[0];
+                Forget();
+            }
+        }
+
+        void Removed() const
+        {
+            // The first ten fill what the allocators keep.
+            RemoveTen();
+            const uint64 Before = FPlatformMemory::GetStats().UsedPhysical;
+            RemoveTen();
+            const double MoreMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
+            Stage.Check(Grew && Told == 0 && AtlasCount() == 0 && Workers() <= 1 && MoreMb < 200.0, FString::Printf(
+                TEXT("oaks removed on the way are never told of, and ten leave no atlas, no worker and no tree behind (%.0f MB more)"), MoreMb));
         }
     };
 }
