@@ -193,7 +193,8 @@ takes its starts and their readings from `apps/studio/maker/starts/`.
 
 1. `bash scripts/tree-maker.sh --learn --ship apps/studio/maker/starts` is all the starts need, also after a new
    rule of growth: it reads what each parameter does to each of them anew and
-   draws the picture of them all, in about ten minutes (27 Dec 2026) and one wait for the card. Until it has, the
+   draws the picture of them all, in about ten minutes (27 Dec 2026) and one wait
+   for the card per row of five starts. Until it has, the
    solver begins from the older reading and corrects itself as it goes.
 2. `bash scripts/tree-maker.sh --refit all` fits every finished tree to its own
    aims again, without an agent, and writes a new making beside the old one with

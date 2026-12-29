@@ -13,3 +13,8 @@
 - 29 Dec 2026, sources: most of the papers could not be opened by the page reader (refused or a browser check), so they are cited as abstracts.
 - 29 Dec 2026, the carbon books: the engine balances them every year but gives out only the error, so gross, upkeep and what is thrown away needed a patch of 100 lines in a clone. A yearly ledger in `tune` would have shown the waste before the first search over rows.
 - 29 Dec 2026, reading papers: the page reader returned the four PDFs as bytes. Saved to disk, `pdftotext` read them at once. Six others came back as browser checks. About eight calls.
+- 29 Dec 2026, trial A on all presets: two runs started at once, own age and twice the age, wrote to the same scratch names and broke each other. One was run again, about a minute lost. Scratch names that carry the run would have prevented it.
+- 29 Dec 2026, side shoots: reading nine trees as points took two minutes for two sets while the machine ran at load 25. Reading three seeds from their own wood takes seconds, but counts side branches about half higher. Points were kept for the sets that went to pictures.
+- 29 Dec 2026, a stacked pull request: #544 was opened on #542's branch. #542 was merged first and #544 then went into that old branch, not into master, so its files had to be carried over again. Changing its base as soon as #542 was in would have prevented it.
+- 29 Dec 2026, reading limb ends from the points of 18 trees took almost two minutes at four threads. The lines are fitted anew each time; keeping them would make every later question cost seconds.
+- 29 Dec 2026, the space trial: the machine ran at load 50 to 65, so growing 12 trees took seconds and reading them as points minutes. Splitting the reading by arm kept each part under two minutes.

@@ -238,6 +238,8 @@ const HELD: &[&str] = &[
     "/traits/form/caulineFrac",
     "/traits/form/rosetteLeafCap",
     "/traits/form/secondaryGrowth",
+    "/traits/form/shootHardening",
+    "/traits/form/thornLength",
     "/traits/wood/coarseRootRatio",
     "/traits/wood/fineRootRatio",
     "/traits/wood/growthResp",
