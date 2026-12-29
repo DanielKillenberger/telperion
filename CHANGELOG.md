@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Play starts at once in Unreal
+
+**A level with trees no longer stands still while they are made.** This is for the Unreal plugin. The trees are the same.
+
+- **Each tree appears when it is ready**, the one nearest the player first.
+- **A game that reads a tree right after `BeginPlay` has to wait for it.** Ask `IsTreeReady`, or bind the new event `OnTreeReady`, which also says when a tree cannot be made. [What to change](docs/migration-next.md).
+- **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
+- **New in C: `telperion_start_threads(count)`** sets how many threads bake and cut. Until now it was one for every core of the computer, and a game that ran meanwhile had to wait for one. The plugin starts as many as Unreal has background workers, two fewer than the computer has threads, and they give way to the game.
+
 ### Shoots can harden into thorns
 
 You change no code, and no tree changes until you ask for it.

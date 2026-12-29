@@ -754,6 +754,12 @@ TelperionStatus telperion_mesh_material_params(
     TelperionUnifiedMaterialParams* out_params
 );
 
+/* Baking and cutting share threads. Without this call the first of either starts one for each
+ * logical core, which leaves none free for a game that runs meanwhile. Call it once, before
+ * them; a later call is refused with TELPERION_ERR_INVALID_ARG. On Linux the threads take the
+ * priority of the thread that calls. */
+TelperionStatus telperion_start_threads(uint32_t count);
+
 /* ---- Runtime Path B Procedural PBR Map Synthesis (zero static bitmaps) ---- */
 /*
  * Synthesizes canonical Path B 4-pass fracture bark or 1024^2 SDF leaf linear RGBA8
