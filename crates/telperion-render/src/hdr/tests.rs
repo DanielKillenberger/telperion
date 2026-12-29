@@ -315,6 +315,8 @@ fn filled(
 enum Leaving {
     /// Two samples of black widened wood, each a quarter covered.
     FineWood,
+    /// The same coverage when the caller also needs a depth copy.
+    FineWoodWithDepth,
     /// Resolved by the composite into the caller's picture.
     Resolved,
     /// Under an overlay of this value over those same two samples, or of
@@ -341,19 +343,19 @@ fn half_white(grade: Grade, leaving: Leaving) -> Option<Vec<u8>> {
     let over = fill_pipeline(&gpu, output.format, output.samples, two);
     let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor::default());
     let mut background = wgpu::Color::BLACK;
-    if matches!(leaving, Leaving::FineWood) {
+    if matches!(leaving, Leaving::FineWood | Leaving::FineWoodWithDepth) {
         background.a = -0.875; // The stroke covers one eighth of the pixel.
     }
     let black = wgpu::LoadOp::Clear(background);
     let picture = hdr.scene().colour;
     filled(&mut encoder, &scene, picture, None, black, Some(1.0));
     let (target, overlay, last) = match leaving {
-        Leaving::Resolved | Leaving::FineWood => (whole, false, None),
+        Leaving::Resolved | Leaving::FineWood | Leaving::FineWoodWithDepth => (whole, false, None),
         Leaving::Overlaid(value) => (whole, true, Some(value)),
         Leaving::Unresolved => (whole.kept(), false, Some(None)),
     };
     let out = Output {
-        depth: overlay.then_some(target.depth),
+        depth: (overlay || matches!(leaving, Leaving::FineWoodWithDepth)).then_some(target.depth),
         ..target.into()
     };
     hdr.present(&mut encoder, out, overlay, None);
@@ -385,6 +387,10 @@ fn widened_wood_covers_only_its_share_of_the_four_samples() {
     // Half of the pixel is white and the other half still lets 3/4
     // of that white through. The readback is sRGB.
     assert!(frame.iter().all(|v| v.abs_diff(240) <= 2), "{}", frame[0]);
+    assert_eq!(
+        half_white(grade, Leaving::FineWoodWithDepth).unwrap(),
+        frame
+    );
 }
 
 /// A frame of several samples is toned a sample at a time and resolved

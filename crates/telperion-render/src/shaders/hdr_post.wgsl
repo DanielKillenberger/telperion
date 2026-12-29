@@ -177,8 +177,7 @@ fn colour(in: PostVarying) -> @location(0) vec4f {
 
 @fragment
 fn colour_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> @location(0) vec4f {
-    let scene = textureLoad(samples_tex, vec2<i32>(in.clip.xy), sample).rgb;
-    return finished(scene, in.uv);
+    return composite_sample(in, sample).colour;
 }
 
 struct CompositeOut {
@@ -201,6 +200,12 @@ fn composite(in: PostVarying) -> CompositeOut {
 /// depth-tested draw meets at each sample what stands there.
 @fragment
 fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> CompositeOut {
+    return composite_sample(in, sample);
+}
+
+// A canvas can drop the depth write, but fine wood still needs the
+// scene's depths to find the surface behind a widened stroke.
+fn composite_sample(in: PostVarying, sample: u32) -> CompositeOut {
     let xy = vec2<i32>(in.clip.xy);
     let scene = textureLoad(samples_tex, xy, sample);
     let d = textureLoad(depth_samples_tex, xy, sample);
