@@ -85,7 +85,7 @@ The plane varies from straight to clearly notched. Lime rests on four sheets of 
 - With few sections the first strip of the mesh clips the lobes' lowest corners.
 - A drip tip needs a row of its own. The lime's was never one (host, 29 Dec 2026: filed apart).
 - Drawn, the notch moved off the stalk's end on deeply notched leaves, since the renderer turned each leaf about the bottom of its lobes. Mended in `a-notched-leaf-turns-about-the-end-of-its-stalk`.
-- A single leaf seen close may be drawn at a level without its stalk, since the choice of level weighs only the blade. It was so before.
+- Narrow leaves drawn as one shoot hung free of the twig, all but the first. Mended in `a-single-leaf-seen-close-keeps-its-stalk`.
 
 ## Open Questions
 None.

@@ -19,9 +19,11 @@ use crate::Result;
 
 mod broad;
 mod fork;
+mod seat;
 use broad::grouped_leaves;
 pub(crate) use broad::Shoot;
 use fork::{Forks, Leaf};
+pub(super) use seat::Seat;
 
 /// The optical area one composite twiglet or shootlet groups, in square metres
 /// at a scale of one (75 cm²). A grouping scale for the spray builder and the
@@ -302,7 +304,8 @@ fn build_conifer_frond(
         }
         &base.indices
     };
-    let coarse_indices = level_slice(0);
+    let seat = Seat::new(base);
+    let coarse_indices = &*seat.drawn(level_slice(0));
     // Skip any disjoint strips before the first level that still draws
     // the blade. Otherwise only copy zero would ever show its pinnules.
     let fine_indices = (1..base.levels.len())
@@ -313,6 +316,7 @@ fn build_conifer_frond(
                 .is_none_or(|a| slice.iter().any(|&i| a.vertices.contains(&(i as usize))))
         })
         .unwrap_or(&base.indices);
+    let fine_indices = &*seat.drawn(fine_indices);
     // Those needles have fewer sections than their leaf, whose area they keep.
     let full = base.anatomy.as_ref().map_or(1., |a| {
         let blade = |list: &[u32]| {
@@ -585,8 +589,8 @@ fn build_conifer_frond(
             &mut coords,
             has_coords,
         );
-        if i != 0 && stands_on_peg(base) {
-            positions[v_off as usize] = orig;
+        if i != 0 {
+            seat.place(&mut positions[v_off as usize..], orig);
         }
         let use_coarse = if i == 0 {
             &base.indices[..]
@@ -633,6 +637,7 @@ fn build_conifer_frond(
     }
     let (level_indices, levels) = build_conifer_levels(
         base,
+        &seat,
         coarse_indices,
         fine_indices,
         &mid_needles,
@@ -663,7 +668,7 @@ fn build_conifer_frond(
 /// vertices), nothing more. A compound leaf's leaflets stand on their own
 /// stalks and its rachis, which every level of it draws down to the twig,
 /// and stay there.
-pub(super) fn stands_on_peg(base: &Element) -> bool {
+fn stands_on_peg(base: &Element) -> bool {
     let simple = |a: &AnatomyGeometry| base.positions.len() == a.vertices.end + 10;
     base.anatomy.as_ref().is_some_and(simple)
 }
@@ -828,5 +833,7 @@ fn copies(base: Element, k: usize, at: &mut dyn FnMut(usize) -> (Vec3, f64)) -> 
 
 #[cfg(test)]
 mod decussate_tests;
+#[cfg(test)]
+mod seat_tests;
 #[cfg(test)]
 mod share_tests;
