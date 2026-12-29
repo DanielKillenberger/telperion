@@ -49,7 +49,7 @@ pub(super) fn open(p: &ElementParams) -> f64 {
 /// The rows that say where the margin is cut (`AnatomyGeometry::outline`).
 /// Lobes, rays and teeth fade as `scale_appress` rises: an appressed scale
 /// has an entire margin.
-pub(super) fn cut(p: &ElementParams) -> [f32; 8] {
+pub(super) fn cut(p: &ElementParams) -> [f32; 10] {
     let keep = if p.scale_appress == 0.0 {
         1.
     } else {
@@ -64,6 +64,8 @@ pub(super) fn cut(p: &ElementParams) -> [f32; 8] {
         p.palmate * keep,
         p.serration_depth * keep,
         p.serration_count,
+        p.main_veins,
+        p.lobe_bluntness,
     ]
     .map(|v| v as f32)
 }
@@ -118,7 +120,8 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
     // Fit the carrier to the swept outline. The small allowance covers
     // curvature between stations and avoids counting empty corners as leaf.
     let axial = (1.07 * envelope + 0.025).min(1.);
-    let fan = (4.6 * (1. - t)).min(1.);
+    // Blunt rays need it wide nearly to the tip.
+    let fan = ((4.6 + 5.4 * p.lobe_bluntness) * (1. - t)).min(1.);
     let support = axial + p.palmate * (fan - axial);
     let base_hw = p.width / 2. * (natural + cover * (support - natural));
     let s = p.scale_appress;

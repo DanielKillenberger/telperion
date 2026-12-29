@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { loadModule } from "@telperion/render/module";
+import { loadModule, openTree } from "@telperion/render/module";
 import { PRESETS, presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { OPENING_PARAMS } from "@telperion/render/params";
@@ -30,7 +30,7 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
-import { fromRecipe, libraryTree } from "./trees";
+import { fromRecipe, libraryTree, recipe } from "./trees";
 
 // The core blends, in the renderer's module.
 beforeAll(loadModule);
@@ -564,6 +564,24 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(opened("&/traits/form/crownClearFrac=0.25")).toBeCloseTo(0.09);
   });
 
+  it("reads an old link's lobes beside those its Library tree was published with", async () => {
+    const saved = structuredClone(presetToParams(presetById("japanese-maple")).family) as { element: Record<string, unknown> };
+    Object.assign(saved.element, { lobeDepth: 0.8 });
+    delete saved.element.mainVeins;
+    delete saved.element.lobeBluntness;
+    const { seed, age } = { seed: presetById("japanese-maple").skeleton.seed, age: presetById("japanese-maple").age };
+    vi.stubGlobal("fetch", async () => Response.json({ family_json: saved, seed, age, common_name: "Old maple" }));
+    const { params } = await libraryTree("?tree=comm-9", new AbortController().signal, (async () => ({ buildMs: 0 })) as never)
+      .finally(() => vi.unstubAllGlobals());
+    expect(params.family.element.lobeDepth).toBe(1);
+    const { route } = parseEncoded("/?tree=comm-9&/element/palmate=0");
+    if (route.mode !== "tree") throw Error("No tree");
+    const { params: tree, warning } = applyBaselineRouteOverrides(params, route, { seed: false, age: false });
+    expect(warning).toBeNull();
+    Object.assign(saved.element, { palmate: 0 });
+    expect(tree.family.element).toEqual(openTree(saved).element);
+  });
+
   it("reads the old shedding row as far as the bark's curl let it show", () => {
     const shed = (rows: string) => fromRecipe("?species=scots-pine&/material/exfoliation=0.5" + rows).family.material.barkShedding;
     expect([0, 0.04, 0.5, 1].map(curl => shed("&/material/peelCurl=" + curl))).toEqual([0, 0, 0.25, 0.5]);
@@ -572,6 +590,76 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(route.mode === "tree" && paramsFromTreeRoute(route).family.material.barkShedding).toBe(0.25);
     expect(() => shed("&/material/barkShedding=0.5")).toThrow("is now /material/barkShedding");
     expect(() => fromRecipe("?species=scots-pine&/material/exfoliation=2")).toThrow("Invalid value");
+  });
+
+  it("opens a link from before lobes had main veins with the leaf it had, and a new one as written", () => {
+    const leaf = (rows: string) => {
+      const { palmate, lobeCount, lobeDepth, lobeBluntness, mainVeins } = fromRecipe("?species=ordinary" + rows).family.element;
+      return [palmate, lobeCount, lobeDepth, lobeBluntness, mainVeins];
+    };
+    expect(leaf("&/element/lobeCount=5&/element/lobeDepth=0.6")).toEqual([0, 5, 0.6, 1, 7]);
+    expect(leaf("&/element/palmate=1")).toEqual([1, 0, 1, 0, 7]);
+    expect(leaf("&/element/palmate=1&/element/lobeCount=3&/element/lobeDepth=0.3")).toEqual([1, 3, 1, 0, 7]);
+    expect(leaf("&/element/palmate=0.75&/element/lobeCount=3&/element/lobeDepth=0.5")).toEqual([0.75, 3, 0.75, 0, 7]);
+    expect(() => leaf("&/element/palmate=2")).toThrow("Invalid value");
+    // One made now says what its veins are, so nothing is read into it.
+    const base = presetToParams(presetById("ordinary"));
+    for (const rows of [{ palmate: 1, lobeDepth: 0.4 }, { lobeCount: 5, lobeDepth: 0.6 }]) {
+      const params = { ...base, family: { ...base.family, element: { ...base.family.element, ...rows } } };
+      expect(fromRecipe(recipe(params)).family.element).toEqual(params.family.element);
+      expect(diffTraitOverrides(params, "ordinary")).toHaveProperty("/element/mainVeins", "7");
+    }
+  });
+
+  it("refuses an old link's lobes that were never a leaf, and does not put them right", () => {
+    for (const rows of ["lobeCount=-1", "lobeCount=2.5", "lobeCount=65", "lobeCount=", "lobeDepth=", "lobeDepth=1.5", "lobeDepth=deep", "palmate="])
+      for (const species of ["ordinary", "japanese-maple"])
+        expect(() => fromRecipe(`?species=${species}&/element/palmate=1&/element/${rows}`), rows).toThrow("Invalid value");
+  });
+
+  it("reads an old link to any lobed tree as the engine reads that tree saved then", () => {
+    const were: Record<string, object> = { "japanese-maple": { lobeDepth: 0.96 } };
+    const lobed = PRESETS.filter(tree => tree.element.lobeCount > 0 || tree.element.palmate > 0);
+    expect(lobed.length).toBeGreaterThan(2);
+    const links = [{ palmate: 0 }, { palmate: 1 }, { palmate: 0.7 }, { lobeCount: 0 }, { lobeCount: 3 }, { lobeDepth: 0 }, { lobeDepth: 0.5 },
+      { palmate: 1, lobeCount: 0 }, { palmate: 0, lobeDepth: 0.3 }, { palmate: 0.6, lobeCount: 5, lobeDepth: 0.4 }];
+    for (const tree of lobed) for (const rows of links) {
+      const old = structuredClone(presetToParams(tree).family) as { element: Partial<typeof tree.element> };
+      Object.assign(old.element, were[tree.id], rows);
+      delete old.element.mainVeins;
+      delete old.element.lobeBluntness;
+      const query = Object.entries(rows).map(([row, value]) => `&/element/${row}=${value}`).join("");
+      expect(fromRecipe(`?species=${tree.id}` + query).family.element, tree.id + query).toEqual(openTree(old).element);
+    }
+  });
+
+  it("reads an old link's lobes as the engine reads an old saved tree's", () => {
+    const { family } = presetToParams(presetById("ordinary"));
+    for (const palmate of [0, 0.3, 0.5, 0.62, 0.75, 0.9, 1]) for (const lobeCount of [0, 3]) for (const lobeDepth of [0, 0.3, 1]) {
+      const old = structuredClone(family) as { element: Partial<typeof family.element> };
+      Object.assign(old.element, { palmate, lobeCount, lobeDepth });
+      delete old.element.mainVeins;
+      delete old.element.lobeBluntness;
+      const link = fromRecipe(`?species=ordinary&/element/palmate=${palmate}&/element/lobeCount=${lobeCount}&/element/lobeDepth=${lobeDepth}`);
+      expect(link.family.element, `${palmate} ${lobeCount} ${lobeDepth}`).toEqual(openTree(old).element);
+    }
+  });
+
+  it("takes a stated lobe bluntness as written, in a link as in a file, and refuses a wrong one", () => {
+    const { family } = presetToParams(presetById("ordinary"));
+    const both = (rows: Record<string, number>) => {
+      const file = structuredClone(family) as { element: Partial<typeof family.element> };
+      Object.assign(file.element, rows);
+      delete file.element.mainVeins;
+      const query = Object.entries(rows).map(([row, value]) => `&/element/${row}=${value}`).join("");
+      return [() => fromRecipe("?species=ordinary" + query).family.element, () => openTree(file).element];
+    };
+    for (const lobes of [{ palmate: 1 }, { lobeCount: 5, lobeDepth: 0.6 }]) {
+      const [link, file] = both({ ...lobes, lobeBluntness: 0.4 });
+      expect(link()).toMatchObject({ ...lobes, lobeBluntness: 0.4, mainVeins: 7 });
+      expect(link()).toEqual(file());
+      for (const read of both({ ...lobes, lobeBluntness: 2 })) expect(read).toThrow();
+    }
   });
 
   it("extracts trait overrides from live edited Studio state", () => {

@@ -92,7 +92,7 @@ const MEAN_EDGE: u32 = 32;
 thread_local! {
     /// The last leaf's outline and roundness, and its mask: a tree built
     /// again, a year older or with another seed, draws the same leaf.
-    static MASK: RefCell<([f32; 9], Vec<u8>)> = const { RefCell::new(([0.0; 9], Vec::new())) };
+    static MASK: RefCell<([f32; 11], Vec<u8>)> = const { RefCell::new(([0.0; 11], Vec::new())) };
 }
 /// An element's levels as the metadata names them.
 fn ladder(element: &foliage::Element) -> Value {
@@ -100,9 +100,9 @@ fn ladder(element: &foliage::Element) -> Value {
     element.levels.iter().map(level).collect()
 }
 
-fn mask(outline: &[f32; 8], roundness: f32) -> Vec<u8> {
-    let mut leaf = [roundness; 9];
-    leaf[..8].copy_from_slice(outline);
+fn mask(outline: &[f32; 10], roundness: f32) -> Vec<u8> {
+    let mut leaf = [roundness; 11];
+    leaf[..10].copy_from_slice(outline);
     MASK.with(|held| {
         let mut held = held.borrow_mut();
         if held.0 != leaf {

@@ -49,7 +49,8 @@ export interface Stages {
 /** Half-open prototype ranges exclude connectors; indices are scalar offsets. */
 export interface FoliageAnatomy {
   outline: [widestAt: number, baseFullness: number, tipSharpness: number, lobeCount: number,
-    lobeDepth: number, palmate: number, serrationDepth: number, serrationCount: number];
+    lobeDepth: number, palmate: number, serrationDepth: number, serrationCount: number,
+    mainVeins: number, lobeBluntness: number];
   unit: "leaf" | "needle"; vertices: [number, number]; indices: [number, number]; sections: [number, number][];
 }
 /** The leaf's outline as a square texture, `edge` texels a side: white RGBA

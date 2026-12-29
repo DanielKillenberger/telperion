@@ -78,7 +78,10 @@ pub mod wgsl {
     pub fn leaf_bake_module() -> String {
         format!(
             "{}\n{LEAF_BAKE}",
-            MATERIAL_BAKE.replace("z: vec4f }", "z: vec4f, profile: vec4f, margin: vec4f }")
+            MATERIAL_BAKE.replace(
+                "z: vec4f }",
+                "z: vec4f, profile: vec4f, margin: vec4f, veins: vec4f }"
+            )
         )
     }
 }
