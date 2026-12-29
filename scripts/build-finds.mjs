@@ -4,9 +4,9 @@
  * each with the generator and renderer of this checkout, and writes the
  * pictures and the measures back, with what tells a tree from the known ones.
  * Run it before a release, and whenever the pictures should show the trees as
- * they grow now. The command builds that checkout first and runs
- * apps/studio/explore/opening.test.ts last. Needs a graphics card and
- * Playwright's Chromium. */
+ * they grow now; a tree that did not change gives the same file. The command
+ * builds that checkout first and runs apps/studio/explore/opening.test.ts
+ * last. Needs a graphics card and Playwright's Chromium. */
 
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -32,13 +32,15 @@ try {
   const { opening, unlike, pictures, wind } = await page.evaluate(async recipes =>
     (await import("/apps/studio/explore/bake.ts")).bake(recipes), finds.map(find => find.recipe));
   if (!wind?.data) throw Error("The opening tree has no wind recording.");
-  await writeFile(at(wind.key + ".webm"), Buffer.from(wind.data.split(",")[1], "base64"));
   let bytes = 0;
   const other = opening.finds.filter((find, i) => find.shape !== finds[i].shape).map(find => find.key);
   const gallery = [...opening.finds, ...opening.known.map(tree => ({ key: "t_" + tree.id }))];
   for (const [i, { key }] of gallery.entries()) {
     const picture = Buffer.from(pictures[i].split(",")[1], "base64");
     bytes += picture.length;
+    // The film is recorded as it plays and never comes out the same twice, so it stays while its tree does.
+    if (key === wind.key && !picture.equals(await readFile(at(key + ".webp"))))
+      await writeFile(at(key + ".webm"), Buffer.from(wind.data.split(",")[1], "base64"));
     await writeFile(at(key + ".webp"), picture);
   }
   const short = (_, value) => typeof value === "number" ? Number(value.toPrecision(5)) : value;
