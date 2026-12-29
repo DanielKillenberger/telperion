@@ -151,6 +151,8 @@ export function reserveValleyMaterials(
   ]);
 }
 
+export class IncompleteForest extends Error {}
+
 export async function loadValleyForest(
   renderer: WebForestRenderer,
   pool: LandscapeWorkerPool,
@@ -177,33 +179,51 @@ export async function loadValleyForest(
   reserveValleyMaterials(renderer, specs, planted);
   let nextIdx = 0;
   let completed = 0;
-  let failed: unknown = null;
+  let stopped = false;
   const concurrency = Math.max(2, pool.size * 2);
 
+  // Count silence across the whole stand, not time spent on any one tree.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let arrived: () => void;
+  const stalled = new Promise<never>((_, reject) => {
+    arrived = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const placed = new Set(Array.from(specIdsOut.values(), tree => tree.id));
+        const missing = Array.from({ length: total }, (_, id) => id)
+          .filter(id => !placed.has(id))
+          .map(id => id < specs.length
+            ? `${STAND_PRESET[specs[id].stand].label} (seed ${specs[id].seed})`
+            : `gift ${planted[id - specs.length].gift.id}`);
+        reject(new IncompleteForest(`No tree arrived for 20 seconds. Missing ${missing.join(", ")}.`));
+      }, 20_000);
+    };
+    arrived();
+  });
   const runSlot = async () => {
-    while (nextIdx < total && isCurrent() && !failed) {
+    while (nextIdx < total && isCurrent() && !stopped) {
       const specId = nextIdx++;
       const gift = planted[specId - specs.length];
       const tree = gift ? valleyGiftTree(gift) : nativeTree(specs[specId]);
       const { familyJson, age, label } = tree;
       const [x, y, z, yaw] = tree.placement;
-      try {
-        const bytes = await pool.growPacked(specId, familyJson);
-        if (!isCurrent() || failed) return;
-        const index = renderer.addPackedTree(bytes, familyJson, x, y, z, yaw);
-        specIdsOut.set(index, { id: specId, age });
-        if (gift) void carveGift(renderer, index, gift.gift, isCurrent);
-        completed += 1;
-        onProgress({ current: completed, total, label });
-      } catch (err) {
-        if (isCurrent()) failed = err;
-        return;
-      }
+      const bytes = await pool.growPacked(specId, familyJson);
+      if (!isCurrent() || stopped) return;
+      const index = renderer.addPackedTree(bytes, familyJson, x, y, z, yaw);
+      specIdsOut.set(index, { id: specId, age });
+      arrived();
+      if (gift) void carveGift(renderer, index, gift.gift, isCurrent);
+      completed += 1;
+      onProgress({ current: completed, total, label });
     }
   };
 
-  await Promise.all(Array.from({ length: Math.min(concurrency, total) }, runSlot));
-  if (failed) throw failed;
+  try {
+    await Promise.race([Promise.all(Array.from({ length: Math.min(concurrency, total) }, runSlot)), stalled]);
+  } finally {
+    stopped = true;
+    clearTimeout(timer);
+  }
   if (!isCurrent()) return false;
 
   onProgress(null);

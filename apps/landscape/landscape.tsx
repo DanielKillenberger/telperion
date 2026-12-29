@@ -38,6 +38,7 @@ import {
   MOVE_KEYS,
   applyPose,
   clampAboveTerrain,
+  IncompleteForest,
   loadValleyForest,
   sampleSplinePose,
   stepBlendPose,
@@ -119,7 +120,8 @@ function LandscapeViewer() {
   const windTimeRef = useRef<number>(0);
   const buildTokenRef = useRef<number>(0);
   const growthRef = useRef(growthMetrics());
-  const loadingRef = useRef<boolean>(true);
+  const loadingRef = useRef<boolean | "incomplete">(true);
+  const [missing, setMissing] = useState("");
   const tourPlayingRef = useRef(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   const tourTimeRef = useRef(opening);
   const durationRef = useRef<number>(DEFAULT_DURATION_S);
@@ -233,6 +235,7 @@ function LandscapeViewer() {
       if (!renderer || !pool) return;
       const token = ++buildTokenRef.current;
       loadingRef.current = true;
+      setMissing("");
       growthRef.current = growthMetrics();
       inFlightRef.current.clear();
       readyMeshesRef.current.length = 0;
@@ -249,9 +252,15 @@ function LandscapeViewer() {
           : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined, gifts);
         if (done && isCurrent()) loadingRef.current = false;
       } catch (e) {
-        if (isCurrent()) {
-          failFatal(e instanceof Error ? e.message : String(e));
-        }
+        if (!isCurrent()) return;
+        if (e instanceof IncompleteForest) {
+          // Show what arrived, without starting the benchmark or requesting
+          // more work from the stalled pool.
+          loadingRef.current = "incomplete";
+          pool.clear();
+          setProgress(null);
+          setMissing(e.message);
+        } else failFatal(e instanceof Error ? e.message : String(e));
       }
     },
     [benchEnabled, failFatal],
@@ -375,7 +384,7 @@ function LandscapeViewer() {
           // Drawing even an empty frame makes the entire opening stand
           // fade in as late arrivals. Keep the still until placement. A
           // growing stand must show its first year before it can advance.
-          if (loadingRef.current && growthRef.current.treesSprouted === 0) {
+          if (loadingRef.current === true && growthRef.current.treesSprouted === 0) {
             lastPresentedMs = now;
             rafIdRef.current = requestAnimationFrame(tick);
             return;
@@ -441,7 +450,7 @@ function LandscapeViewer() {
             }
 
             const tWanted0 = performance.now();
-            const maxInFlight = heroRequestLimit(loadingRef.current, pool.size, ready.length);
+            const maxInFlight = heroRequestLimit(!!loadingRef.current, pool.size, ready.length);
             if (
               (!loadingRef.current || (!benchEnabled && specIdsRef.current.size > 0)) &&
               inFlightRef.current.size < maxInFlight
@@ -616,7 +625,7 @@ function LandscapeViewer() {
                 ...growthRef.current,
                 gpuMb: lastGpuMb,
                 ready: readyRef.current,
-                loading: loadingRef.current,
+                loading: !!loadingRef.current,
                 tourPlaying: tourPlayingRef.current,
                 tourTime: tourTimeRef.current,
                 inFlight: inFlightRef.current.size,
@@ -728,6 +737,11 @@ function LandscapeViewer() {
       {finderGift && <a href={"/tree/gift/" + encodeURIComponent(finderGift)}>Gift tree</a>}
     </Header><div className="ls-root">
       <canvas ref={canvasRef} className="ls-canvas" />
+      {presented && missing && (
+        <div role="alert" className="ls-error-body ls-missing">
+          <details><summary>Forest incomplete. Show missing trees</summary> {missing}</details>
+        </div>
+      )}
 
       {!error && (
         <LandscapeHud

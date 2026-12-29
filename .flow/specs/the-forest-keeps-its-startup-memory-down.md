@@ -26,6 +26,10 @@ peaked at 2,130–2,363 MB. The wider 1,500 MB goal remains separate.
   the opening trees are placed. For annual growth start at the first
   saplings, so no year waits for a draw that cannot happen. Preserve
   fading for trees that arrive after the first frame.
+- R5. Keep caller depth on all platforms, including a target whose
+  resolve is deferred. Only the page's canvas can omit the copy.
+  If the benchmark gets no tree for 20 seconds, show what stands and
+  name the missing trees. Never time an incomplete stand.
 
 No near wood resizing, new leaf bound, vertex format or detail change.
 [Evidence](../evidence/the-forest-keeps-its-startup-memory-down/RESULT.md)

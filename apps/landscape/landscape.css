@@ -297,6 +297,12 @@
 .ls-error-card { max-width: 440px; padding: 22px 24px; }
 .ls-error-title { margin: 0 0 8px; font-size: 16px; font-weight: 600; color: #f8fafc; }
 .ls-error-body { margin: 0; font-size: 13.5px; color: #cbd5e1; line-height: 1.5; }
+.ls-missing {
+  position: absolute; inset: 13% 6% auto; z-index: 5; padding: 0 14px;
+  max-height: 30%; overflow: auto; font-size: 16px; border-radius: 12px;
+  background: #101b19; color: #f9f9ed;
+}
+.ls-missing summary { cursor: pointer; padding: 14px 0; }
 
 .ls-mobile-only { display: none; }
 

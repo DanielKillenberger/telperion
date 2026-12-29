@@ -10,3 +10,8 @@ and native binaries before the reserved time and keep paired runs
 under the same lock for the comparison. A first candidate launch
 missed two static page assets. Reject that run and copy both assets
 alongside the next test build.
+
+29 Dec 2026. The package test and typecheck hooks started unrelated
+WebAssembly builds during the first review fixes. Stopped both after
+about half a minute combined. Use the local Vitest and TypeScript
+binaries directly when the required modules are already built.

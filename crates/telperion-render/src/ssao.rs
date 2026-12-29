@@ -635,6 +635,19 @@ mod tests {
         assert_eq!(studio.frame_error(), None, "studio rejected external depth");
         probe_depth(studio.gpu(), &s_frame, &s_depth, studio.samples(), "studio");
 
+        // A caller can postpone the resolve until after its own geometry.
+        // Use a fresh depth attachment so a prior draw cannot mask omission.
+        let kept = make_depth_only(&studio.gpu().device, studio.samples());
+        studio.draw(
+            &cam,
+            size,
+            Target {
+                depth: &kept,
+                ..s_t.kept()
+            },
+        );
+        probe_depth(studio.gpu(), &s_frame, &kept, studio.samples(), "kept");
+
         let f_frame = forest.frame("forest ext depth", size);
         let f_depth = make_depth_only(&forest.gpu().device, forest.samples());
         let f_t = f_frame.target();

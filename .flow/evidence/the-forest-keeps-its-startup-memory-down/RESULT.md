@@ -97,3 +97,23 @@ took close uploads from four to eight. Orbiting the Studio beech changed
 the canvas. Both pages reported no browser errors. The smaller viewport
 runs on a desktop GPU. This checks interaction and streaming, not a
 phone's hardware or the full 256-tree browser gate.
+
+## First review
+
+The public timed and untimed paths now request depth on every platform.
+The private canvas paths alone can omit it when there is no overlay.
+The hardware test drew into a kept target with fresh external depth,
+then drew a plane at depth 0.9999. The sky admitted it and the floor
+occluded it. The Studio beech changed on orbit in the browser.
+
+The benchmark waits for at most 20 seconds of silence across the stand.
+With one worker request deliberately withheld, the phone viewport showed
+five of eight trees, named the missing birch, oak and beech by seed,
+and recorded zero benchmark frames. The desktop probe also recorded
+zero frames and showed the partial stand. The missing list is expandable
+to leave room for the view. The annual eight-tree check reached 391
+steps, resized, paused and resumed.
+
+Seventeen tour and competition tests passed, including a timer test with
+out-of-order arrivals and late replies. TypeScript, the generation guard,
+shader validation, compile size and the WebAssembly build passed.

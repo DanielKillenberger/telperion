@@ -188,7 +188,7 @@ pub fn render_pair(
     let frame = Frame::new(first, "pair", size);
     first.wood.whole_faces(true);
     second.wood.whole_faces(true);
-    let drawn = crate::pair::draw(first, second, delta, camera, size, frame.target());
+    let drawn = crate::pair::draw(first, second, delta, camera, size, frame.target(), false);
     first.wood.whole_faces(false);
     second.wood.whole_faces(false);
     let mut stats = drawn?;

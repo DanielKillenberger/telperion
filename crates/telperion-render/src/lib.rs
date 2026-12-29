@@ -917,7 +917,7 @@ impl Renderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> FrameStats {
-        self.draw_with(camera, viewport, target, None, Layer::Solo)
+        self.draw_with(camera, viewport, target, None, Layer::Solo, false)
     }
 
     /// The programs the next frame draws this tree through, and the room
@@ -978,7 +978,7 @@ impl Renderer {
         target: Target<'_>,
         timed: Timed<'_>,
     ) -> FrameStats {
-        self.draw_with(camera, viewport, target, Some(timed), Layer::Solo)
+        self.draw_with(camera, viewport, target, Some(timed), Layer::Solo, false)
     }
 
     /// The statistics are the picture's: the room and the vegetation. The
@@ -991,6 +991,7 @@ impl Renderer {
         target: Target<'_>,
         timed: Option<Timed<'_>>,
         layer: Layer<'_>,
+        canvas: bool,
     ) -> FrameStats {
         // A frame's errors are its own: its scopes keep them out of a build
         // awaiting its readbacks meanwhile, and a frame that failed has its
@@ -1411,11 +1412,10 @@ impl Renderer {
                 };
                 hdr.scatter(&self.gpu, &mut encoder, &owner.scene, &owner.shadow, None);
             }
-            // A native caller can draw again into its Target. The web
-            // canvas has no depth consumer after the editor overlay.
-            #[cfg(target_arch = "wasm32")]
+            // Only our own canvas ends here. On every platform the owner
+            // of a public Target can add depth-tested geometry afterwards.
             let target = hdr::Output {
-                depth: overlay.then_some(target.depth),
+                depth: (!canvas || overlay).then_some(target.depth),
                 ..target.into()
             };
             hdr.present(&mut encoder, target, overlay, end);
