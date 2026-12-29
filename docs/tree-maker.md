@@ -106,7 +106,8 @@ seen by somebody before it is published.
 - **Two seeds, two trees.** `seeds_apart` is held above 0.03 like any other aim.
 - **The solver.** It first grows one tree towards each other start, unless the
   tree is heavy, and begins from the best. It knows from a sweep what each parameter does to each start,
-  steps to where all aims should be met, grows two seeds, corrects itself and
+  steps to where all aims should be met, grows two seeds, proves the two best tries
+  at four more, since the best of many at two is mostly the luckiest, corrects itself and
   repeats for about 16 seconds, 8 after a move, and three times that for a heavy tree;
   after 190 seconds of its own time, waits for the card not counted, no further look is begun;
   the first three rounds may take twice as long on a busy computer, but for a heavy tree. It stays near
@@ -115,6 +116,8 @@ seen by somebody before it is published.
   a leaf is made of, and any row whose first step from zero changes the trunk or
   the number of leaves by more than half, as a palm's rosette does to an oak, is
   the agent's to open.
+- **Lowest limbs.** A start whose lowest limbs stand steeper than asked has its young
+  side shoots opened before the first fit; a fit alone hardly brings them down.
 - **Colours.** Bark and leaves are matched to the photographs, or to the colour
   the agent names, as they come out in the drawn picture.
 - **Physiology** (`/traits/wood`) is never moved, since the maker holds no
