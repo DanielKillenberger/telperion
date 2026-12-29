@@ -5,13 +5,16 @@ edition = "2021"
 license = "MIT"
 
 [features]
-default = ["geometry", "threads"]
+default = ["geometry", "threads", "cuts"]
 # Native threading toggle; kept for compatibility with single-threaded Wasm builds.
 threads = []
 # The wood surface, leaf placement and the mesh. Off,
 # the crate is the solved tree, the leaf plan and the field: what a consumer
 # that draws its own geometry needs, and nothing it does not.
 geometry = []
+# A growing tree can be cut and grows on (`GrowthSession::cut`). Off, only a
+# drawn tree can be parted: what the npm package does.
+cuts = ["geometry"]
 # Counts crown radius queries by purpose for `growth_profile`; off, every
 # count compiles to nothing.
 query-count = []

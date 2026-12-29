@@ -2298,6 +2298,18 @@
     "reason": "How far lone leaves stand in opposite pairs, as a share."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1 . )",
+    "classification": "numeric",
+    "reason": "How far along its length of twig the last leaf stands, of what stands of it; it limits no leaf."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". min ( last . max ( 1 . ) )",
+    "classification": "numeric",
+    "reason": "How far along its length of twig the last leaf stands, of what stands of it; it limits no leaf."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
@@ -2878,12 +2890,6 @@
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "The sine of an arm's lean kept above zero before it divides; it caps nothing."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". min ( d_unbent [ 2 ] / s . length )",
-    "classification": "algorithm",
-    "reason": "In a cut the ground keeps wood from sinking below the pitch it had, and lifts it no further; it caps no growth."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
@@ -3685,19 +3691,25 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A share of a length is whole or nothing where only rounding parts it from that (a-cut-tree-saved-and-grown-again-has-the-leaves-it-had)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". clamp ( 0 . 08 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( r_least , b_info . r_par . min ( 0 . 0038 ) . max ( r_least ) )",
+    "site": ". clamp ( r_least , limb . radius . min ( 0 . 0038 ) . max ( r_least ) )",
     "classification": "numeric",
     "reason": "A shoot's base radius stays between a living tip's and its bearer's, so no shoot thickens outward (smooth-organic-twigs R2)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( ( len * bearing . stout ) . min ( 0 . 7 * b_info . r_par ) )",
+    "site": ". max ( ( len * bearing . stout ) . min ( 0 . 7 * limb . radius ) )",
     "classification": "algorithm",
     "reason": "A shoot off a limb is no thinner than its length needs to carry it, which sizes one shoot and refuses none (organic-sympodial-twigs)."
   },
@@ -3787,7 +3799,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". min ( 0 . 7 * b_info . r_par )",
+    "site": ". min ( 0 . 7 * limb . radius )",
     "classification": "algorithm",
     "reason": "The wood a shoot's length asks for stays within seven tenths of its bearer's radius, so no shoot leaves thicker than the limb it stands on (organic-sympodial-twigs)."
   },
@@ -3835,6 +3847,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "What stands of a length of twig is at most all of it; it sizes no growth (a-cut-tree-saved-and-grown-again-has-the-leaves-it-had)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "What stands of a length of the limb's own wood is at most all of it; it sizes no growth (a-cut-tree-saved-and-grown-again-has-the-leaves-it-had)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". min ( 1 . 5 * own )",
     "classification": "algorithm",
     "reason": "A shoot's flare out of thicker wood is bounded by half again its own radius; it sizes one node and limits no growth (smooth-organic-twigs R2)."
@@ -3865,7 +3889,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if bearers . is_empty ( ) | | tree_total_leaf < = 0 . 0 {",
+    "site": "if limbs . is_empty ( ) | | ( tree_total_leaf < = 0 . 0 & & ! stubs ) {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -3898,6 +3922,12 @@
     "site": ". max ( SLIVER_M )",
     "classification": "numeric",
     "reason": "The buried start of a fading shoot stays long enough to be a piece of wood, so its joints keep their numbers; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if known | | out . total_leaf < = 0 . 0 | | out . limbs . iter ( ) . any ( | b | ! b . limb . bare ) {",
+    "classification": "numeric",
+    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
@@ -8968,6 +8998,18 @@
     "site": ". max ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "Bark is looked for at least as far from a cut as its tool's marks reach on the thickest limb it touches; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The foot of a way onto a piece of a limb stays on that piece."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": ". max ( f64 : : MIN_POSITIVE )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard for a piece of a limb without length."
   },
   {
     "path": "crates/telperion-wasm/src/cut.rs",

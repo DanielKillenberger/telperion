@@ -1178,6 +1178,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
         let crown = CarriedCrown {
             traits: sp.traits.to_traits(),
             bearers: vec![CarriedBearer {
+                whole: None,
                 seg_key: 12345,
                 node_idx: 1,
                 pa: 0.0,

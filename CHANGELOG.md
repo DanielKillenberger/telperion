@@ -76,7 +76,10 @@ This changes how pruning and felling behave in Unreal. A tree you never cut is d
 
 You change no code, and a tree never cut stays as it is.
 
-- **A tree grown on after a cut keeps the ends the saw showed.** A tree cut in a growth session, from the browser, C or Unreal, ended thinner once it was built again, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps the width and the place it was drawn with: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood. A limb the cut frees of its load still springs up a little, and more so in soft wood.
+- **A tree grown on after a cut keeps the ends the saw showed.** A tree cut in a growth session, from the browser, C or Unreal, ended thinner once it was built again, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps the width and the place it was drawn with: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood.
+- **A saved cut tree opens as it was shown.** `ApplyCuts` in Unreal and `telperion_session_cut` in C grow the tree again and cut it. The tree then had up to a third more leaves than the one you had seen, and thin sawn twigs had no cut face. Now, but for a few, the same leaves stand in the same places. A palm cut below its crown still loses its lowest fronds when it is opened again. The cuts you stored stay as they are and open this way too.
+- **The limbs of a cut tree lift in the year after the cut.** A limb that has lost weight used to jump up at once, which the tree on screen had never done. It now rises when the tree grows its next year.
+- **In Rust**, a crate that uses `telperion-core` without its default features asks for `cuts` to call `GrowthSession::cut`.
 
 ### Thin shoots no longer stand as dark dots
 

@@ -249,8 +249,10 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
   Tree->LoadFamilyJson(Save->Family);     Tree->ApplyCuts(Save->Cuts);
   ```
 
-  The tree grows again with each cut in its year. It stands within a few centimetres of the one
-  that was saved. Neighbours set by `SetGrowthObstacles` are not remembered, and pieces on the ground are not saved.
+  The tree grows again with each cut in its year. It is the one that was saved: but for a
+  few, the same leaves stand in the same places, and the limbs are cut as wide. In its next year the limbs
+  that lost weight lift. Neighbours set by `SetGrowthObstacles` are not remembered, and pieces on the ground
+  are not saved.
 - A tree grows on from its cuts. A fallen piece cannot be cut again, and a cut where no wood is does nothing.
 
 ### Build the next year on a worker
