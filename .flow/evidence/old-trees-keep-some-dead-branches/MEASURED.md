@@ -14,3 +14,15 @@ Seed 1, one build after another at 4 threads, the machine under a load of about 
 | | 8 | 6.6, 6.8 | 0.99, 1.32 | 9.58 | 75,101 | 199, 199 |
 
 At nought nothing is held and nothing is slower than the noise. At 8 the oak grows about 8 % longer and is held 7 % larger.
+
+# What was looked at (PR 1)
+
+Stills on the card, seed 1, looked at by the builder; the pictures stay in `raw/stills/` on the machine that drew them.
+
+- **Scots pine of 150 years at 0 and 4, beside two photographs of old Scots pines** (a pine on the Gotland coast, and iNaturalist 49151846). What fits: long bare curved limbs under the living crown, short stubs below them, ends that taper to a break. What does not: the real ones keep more fine side branching, and one has dead tops, which stay out. The colour is still that of living bark.
+- **The same pine at 140 to 150 years, year by year.** Each dead limb stays where it was and shortens a little a year.
+- **The same pine at the values 0 to 8.** Each step adds a little length to the limbs of the step before and some lower ones.
+- **The white oak at 190, 210, 230 and 250 years at 3.** Its two lowest long dead limbs shorten to stout stubs over those 60 years. This is what was asked of the very thick limbs.
+- **The silver birch of 70 years.** Almost nothing changes at 4 or 8: it gives up few limbs.
+
+**A palm's dead fronds.** Their stalks stay green today because the shaders are told only that a piece is dead. The grower knows how long each frond has been dead (`foliage/rosette.rs`), so the share of time used up that PR 2 brings to the shaders can colour them by the same means. Read in the code, not tried.
