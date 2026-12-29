@@ -158,6 +158,21 @@ fn every_flowers_stalks_reach_the_wood_its_petals_do_not() {
     }
 }
 
+/// The turn of the clock at which each leaf of `mesh` falls.
+fn falls(mesh: &TelperionMesh) -> &[f32] {
+    let (mut clocks, mut count) = (ptr::null(), 0);
+    unsafe {
+        let read = telperion_mesh_leaf_fall_clocks(mesh, &mut clocks, &mut count);
+        assert_eq!(read, TelperionStatus::Ok);
+        std::slice::from_raw_parts(clocks, count as usize)
+    }
+}
+
+/// The share of leaves that a tree still bears once the clock reads `clock`.
+fn left(clocks: &[f32], clock: f32) -> f32 {
+    clocks.iter().filter(|&&falls| falls > clock).count() as f32 / clocks.len() as f32
+}
+
 #[test]
 fn leaves_fall_when_the_core_drops_them() {
     // A leaf life of 1.4 years carries two leaves in five through the winter.
@@ -170,12 +185,7 @@ fn leaves_fall_when_the_core_drops_them() {
     ] {
         let grown = Grown::new(species, changes, 8);
         let mesh = grown.seasonal();
-        let (mut clocks, mut count) = (ptr::null(), 0);
-        let clocks = unsafe {
-            let read = telperion_mesh_leaf_fall_clocks(&*mesh, &mut clocks, &mut count);
-            assert_eq!(read, TelperionStatus::Ok);
-            std::slice::from_raw_parts(clocks, count as usize)
-        };
+        let clocks = falls(&mesh);
         // From midsummer, when shoots and leaves are full grown, to midwinter.
         let mut year: Vec<_> = (1..=100)
             .map(|k| grown.at(f64::from(k) / 100.))
@@ -183,6 +193,7 @@ fn leaves_fall_when_the_core_drops_them() {
             .filter(|(season, _)| season.season_now >= 0.5)
             .collect();
         year.sort_by(|a, b| a.0.season_now.total_cmp(&b.0.season_now));
+        let winter = year.last().unwrap().0.leaf_phase[0];
         let mut shares = Vec::new();
         for (season, at) in year {
             let clock = season.leaf_phase[0];
@@ -196,9 +207,15 @@ fn leaves_fall_when_the_core_drops_them() {
             "{species}: {} leaves, {falling} phases while they fall, {last} left",
             clocks.len()
         );
+        // One young tree keeps a third to three fifths by chance: ask sixteen.
+        let trees = (1..=16).map(|seed| Grown::seeded(species, changes, 8, seed));
+        let mean = trees
+            .map(|t| left(falls(&t.seasonal()), winter))
+            .sum::<f32>()
+            / 16.;
         assert!(
-            (last - kept).abs() < 0.1,
-            "{species} keeps {last}, not {kept}"
+            (mean - kept).abs() < 0.1,
+            "{species} keeps {mean}, not {kept}"
         );
         assert!(kept == 1. || falling >= 5, "{species}: {falling} phases");
     }

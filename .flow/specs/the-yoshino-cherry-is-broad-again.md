@@ -67,6 +67,7 @@ At other ages, width / height and flowers in thousands:
 - **What did not come back: the height of the first limb.** It starts 0.82 to 0.85 m up on average, where it was 1.5 m, and under 0.9 m in more than half of the trees. The low limbs together carry as much of the crown as they did. Limb feet stand where the yearly shoots of the young stem end, about 0.4, 1.0, 1.7 and 2.6 m, and with still fewer buds seeds 1, 12 and 42 stand bare to 2.6 m. Nearly every other form row was tried. The best with a higher first limb (1.0 to 1.2 m) had a third fewer leaves and a stem of 0.22 m instead of 0.31 m. No form row says how long a sapling stays unbranched; the old bare half-metre stem did that by accident, and it would be an engine change.
 - 29 Dec 2026, host: a check is not moved to another crown because the shipped one shows a real fault in it.
 - 29 Dec 2026, builder: the check that planted trees and the parameter's wood are not counted twice asks four woods of nine trees instead of one, for all three of its species. Its bars are as they were. The cherry's bare share differs by 0.01 to 0.09 from wood to wood by chance, against a bar of 0.08.
+- 29 Dec 2026, builder: `leaves_fall_when_the_core_drops_them` asks sixteen young half-evergreen trees for the share of leaf they keep in winter instead of one, with its bar of 0.4 ± 0.1. Over 48 seeds that share is 0.46 on average (before: 0.45), and one tree alone misses the bar in 15 of 48 (before: 9).
 
 ## Open Questions
 
