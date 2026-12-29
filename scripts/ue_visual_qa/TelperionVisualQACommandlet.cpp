@@ -38,6 +38,7 @@
 #include "RenderUtils.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "TelperionBarkView.h"
 #include "TelperionCoords.h"
 #include "TelperionDefaultMaterials.h"
 #include "TelperionTreeActor.h"
@@ -45,6 +46,8 @@
 #include "TextureResource.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+
+#include <cmath>
 
 DEFINE_LOG_CATEGORY_STATIC(LogTelperionVisualQA, Log, All);
 
@@ -77,7 +80,8 @@ namespace
 {
     // Dispatch the material's actual clearance function against the live upload.
     // The synchronous readback is confined to QA, outside both timing windows.
-    bool CheckGpuPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, const FVector& Expected, int32 Count)
+    bool CheckGpuPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, const FVector& Expected, int32 Count,
+        double CarriedCm = 1e-4)
     {
         Tree.UpdateGpuPosesNow();
         UTexture2D* Pose = Tree.GetLimbPoseTexture();
@@ -119,12 +123,36 @@ namespace
         });
         FlushRenderingCommands();
         const FVector Actual(Output.X, Output.Y, Output.Z);
-        if (Output.W != 1 || !Actual.Equals(Expected, 0.0001))
+        if (Output.W != 1 || !Actual.Equals(Expected, CarriedCm))
         {
-            UE_LOG(LogTelperionVisualQA, Error, TEXT("LiveCount %d GPU=%s CPU=%s"), Count, *Actual.ToString(), *Expected.ToString());
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("LiveCount %d GPU=%s CPU=%s, %.7f cm apart where %.7f are carried"),
+                Count, *Actual.ToString(), *Expected.ToString(), (Actual - Expected).GetAbsMax(), CarriedCm);
             return false;
         }
         return true;
+    }
+
+    // How far the CPU's own answer moves when one coordinate of one contact moves by one float step: what a point
+    // squeezed between two contacts carries. There a last digit grows, on the GPU as here, and 1e-4 cm is below it.
+    double SqueezeCarriesCm(UTelperionTreeComponent& Tree, const float Rest[3], const TArray<TelperionContact>& Contacts,
+        const TArray<float>& Radii, const FVector& Answer)
+    {
+        double Carried = 1e-4;
+        for (int32 Coordinate = 0; Coordinate < Contacts.Num() * 3; ++Coordinate)
+        {
+            for (float Toward : {-FLT_MAX, FLT_MAX})
+            {
+                TArray<TelperionContact> Moved = Contacts;
+                float& Value = Moved[Coordinate / 3].center[Coordinate % 3];
+                Value = std::nextafter(Value, Toward);
+                Tree.SetCustomWindContacts({});
+                Tree.SetCustomWindContacts(Moved, Radii);
+                Carried = FMath::Max(Carried, (Tree.EvaluateDeformedPointLocal(0, Rest) - Answer).GetAbsMax());
+            }
+        }
+        Tree.SetCustomWindContacts({});
+        Tree.SetCustomWindContacts(Contacts, Radii);
+        return Carried;
     }
 
     // A fixed pose isolates clearance from spring motion. The contact must work
@@ -243,8 +271,10 @@ namespace
             TelperionCoords::PositionToTelperion(Right, B.center);
             Tree.SetCustomWindContacts({A, B}, {0.35f, 0.35f});
             const FVector Pinched = Tree.EvaluateDeformedPointLocal(0, Rest);
+            const double Carried = SqueezeCarriesCm(Tree, Rest, {A, B}, {0.35f, 0.35f}, Pinched);
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("Pinched gap %.2f carries %.7f cm"), Gap, Carried);
             if ((Pinched - Left).Size() < Radius - 0.001 || (Pinched - Right).Size() < Radius - 0.001 ||
-                (Pinched - Pivot).Size() > 10 || !CheckGpuPivot(Tree, Pivot, Pinched, 2))
+                (Pinched - Pivot).Size() > 10 || !CheckGpuPivot(Tree, Pivot, Pinched, 2, Carried))
             {
                 UE_LOG(LogTelperionVisualQA, Error, TEXT("Pinched gap %.2f moved %.4f"), Gap, (Pinched - Pivot).Size());
                 return false;
@@ -1721,42 +1751,18 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
 
             // Shot 8: Tight sunlit macro close-up of the Japanese Maple lower trunk (smooth grey-brown bark parity).
             const double MTrunkFocusZ = FMath::Clamp(MHeight * 0.14, 38.0, 75.0);
-            double MTrunkRadiusCm = 10.0;
-            FVector MTrunkAxisXY = FVector::ZeroVector;
-            if (MapleWoodPositions.Num() > 0)
+            TArray<FVector> MapleLeaves;
+            for (int32 i = 0; i < MapleLeafCount; ++i)
             {
-                FVector MSumXY = FVector::ZeroVector;
-                int32 MBandCount = 0;
-                for (const FVector& Pos : MapleWoodPositions)
-                {
-                    if (Pos.Z >= MTrunkFocusZ - 18.0 && Pos.Z <= MTrunkFocusZ + 18.0)
-                    {
-                        MSumXY.X += Pos.X;
-                        MSumXY.Y += Pos.Y;
-                        ++MBandCount;
-                    }
-                }
-                if (MBandCount > 0)
-                {
-                    MTrunkAxisXY = MSumXY / static_cast<double>(MBandCount);
-                    double MMaxR = 0.0;
-                    for (const FVector& Pos : MapleWoodPositions)
-                    {
-                        if (Pos.Z >= MTrunkFocusZ - 18.0 && Pos.Z <= MTrunkFocusZ + 18.0)
-                        {
-                            const double R = FVector2D(Pos.X - MTrunkAxisXY.X, Pos.Y - MTrunkAxisXY.Y).Size();
-                            MMaxR = FMath::Max(MMaxR, R);
-                        }
-                    }
-                    if (MMaxR > 2.0 && MMaxR < 100.0)
-                    {
-                        MTrunkRadiusCm = MMaxR;
-                    }
-                }
+                FTransform Leaf;
+                if (MLeaf->GetInstanceTransform(i, Leaf, true)) MapleLeaves.Add(Leaf.GetLocation());
             }
-            const FVector MShot8Target(MTrunkAxisXY.X, MTrunkAxisXY.Y, MTrunkFocusZ);
-            const FVector MShot8Loc = MShot8Target + Shot3Dir * (MTrunkRadiusCm + 58.0) + FVector(0.0, 0.0, 4.0);
-            bAllSaved &= CaptureShot(MShot8Loc, MShot8Target, 36.0f, TEXT("08_maple_bark_closeup.png"), false);
+            const FTelperionBarkView MBark = FTelperionBarkView::Find(MapleWoodPositions, MapleLeaves, MapleActor->GetActorLocation(),
+                MTrunkFocusZ, Shot3Dir, 58.0);
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("Maple bark: trunk %s, radius %.1f cm, side %s for %s, %d leaves or twigs before it"),
+                *MBark.Trunk.ToString(), MBark.RadiusCm, *MBark.Side.ToString(), *Shot3Dir.ToString(), MBark.Hiding);
+            const FVector MShot8Loc = MBark.Trunk + MBark.Side * (MBark.RadiusCm + 58.0) + FVector(0.0, 0.0, 4.0);
+            bAllSaved &= CaptureShot(MShot8Loc, MBark.Trunk, 36.0f, TEXT("08_maple_bark_closeup.png"), false);
 
             // Shot 7 & 7b: Japanese Maple A/B masked palmate leaf shadow proof.
             const FVector MShadowCenter = MCenterXY + ShadowDirXY * (MRadius * 0.72);

@@ -5,6 +5,15 @@
 
 namespace
 {
+    /** What to do with a file that states only some parameters: the library names the first one it misses. */
+    const TCHAR* WayOut(const FString& Why)
+    {
+        return Why.Contains(TEXT("states no /"))
+            ? TEXT(". Family JSON states every parameter of a tree. To change only some, set PresetId to the preset nearest to it, ")
+              TEXT("such as oregon-white-oak, leave FamilyJsonPath empty, and call ChangeParameters with them once the tree stands")
+            : TEXT("");
+    }
+
     /** Asks the library for a text and takes it, or logs why it handed out none. */
     bool Take(const FString& Asked, FString& Out, TFunctionRef<TelperionStatus(char**)> Ask)
     {
@@ -15,7 +24,8 @@ namespace
         }
         if (Ask(&Text) != TELPERION_OK)
         {
-            UE_LOG(LogTelperion, Error, TEXT("%s refused: %s"), *Asked, *FTelperionSession::LastError());
+            const FString Why = FTelperionSession::LastError();
+            UE_LOG(LogTelperion, Error, TEXT("%s refused: %s%s"), *Asked, *Why, WayOut(Why));
             return false;
         }
         Out = UTF8_TO_TCHAR(Text);

@@ -92,7 +92,7 @@ All 12 shots are rendered at `1280x720` into a 16-bit float render target (`RTF_
 | `06b_maple_leaf_grazing.png` | Grazing-angle close-up of the same outer Japanese Maple leaf cluster to permanently regression-test against double-Fresnel blue-cyan / purple metallic foil at shallow viewing angles. |
 | `07_maple_ground_shadow_with_leaves.png` | Elevated view of the Japanese Maple cast canopy shadow with masked palmate leaves casting shadows. |
 | `07b_maple_ground_shadow_trunk_only.png` | Exact A/B counterpart to `07` toggling only `LeafInstances` shadow casting to prove masked palmate leaves cast real VSM shadows. |
-| `08_maple_bark_closeup.png` | Tight macro close-up of the sunlit Age-20 Japanese Maple lower trunk verifying smooth grey-brown periderm bark with fine micro-fibre and zero oak-style coarse ridges. |
+| `08_maple_bark_closeup.png` | Tight macro close-up of the sunlit Age-20 Japanese Maple lower trunk, from the side nearest the sun view where the fewest leaves and twigs hang before it, verifying smooth grey-brown periderm bark with fine micro-fibre and zero oak-style coarse ridges. |
 
 ## 4. Quantitative Pass / Fail Gates (`scripts/check-ue-visual-qa.py`)
 
