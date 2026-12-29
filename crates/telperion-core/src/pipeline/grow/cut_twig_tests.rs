@@ -297,3 +297,29 @@ fn only_the_flowers_at_the_cut_go_with_its_bark() {
     ];
     assert_eq!(left_on(dips, (0., 1.), &buds), [0, 2, 3]);
 }
+
+/// A saw takes thorns as it takes the twig they end, and those it misses keep
+/// their points.
+#[test]
+fn a_saw_goes_through_thorns() {
+    let mut family = family((Preset::EuropeanBeech, 10., 42), 0.);
+    let form = &mut family.traits.form;
+    (form.height_scale, form.shoot_max_m) = (4., 0.3);
+    form.shoot_hardening = 1.;
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(10.).unwrap();
+    let whole = session.drawn_growth(10.).unwrap();
+    let pointed = |tree: &TreeMesh| {
+        let end = |run| points(&tree.curve, run).last().unwrap().radius;
+        tree.curve.runs.iter().filter(|r| end(r) < 0.000_29).count()
+    };
+    for (name, region) in regions(&whole) {
+        let mut session = session.clone();
+        session.cut(&region).unwrap();
+        let left = session.drawn_growth(10.).unwrap();
+        let (wood, foot) = overshoot(&left, &region, 0.);
+        assert!(wood.max(foot) <= STEP, "{name}: {wood} m, {foot} m");
+        let (before, after) = (pointed(&whole), pointed(&left));
+        assert!(0 < after && after < before, "{name}: {after} of {before}");
+    }
+}
