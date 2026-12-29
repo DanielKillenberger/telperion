@@ -9,7 +9,7 @@ use crate::{
         contract::{child, draw},
         lineage_keys::WOOD_BUD,
     },
-    tree::{Bloom, CutFace, Node, NodeKind, Tree, WoodBloom},
+    tree::{Bloom, CutFace, NodeKind, Tree, WoodBloom},
     Result,
 };
 use std::f64::consts::TAU;
@@ -130,17 +130,14 @@ pub(crate) fn go_with_the_bark(tree: &mut Tree) {
         let (middle, normal) = (Vec3::new(x, y, z), face.plane.normal);
         let middle = nodes[face.at as usize].position + middle;
         // Farther down the saw met no wood that stands clear of its plane, nor
-        // any whose middle lies past it.
-        let near = |n: &Node| {
-            let behind = (middle - n.position).dot(normal);
-            0.0 < behind && behind < 2.0 * n.radius
-        };
+        // any that comes back from past it.
+        let behind = |n: u32| (middle - nodes[n as usize].position).dot(normal);
         let mut met = face.at;
-        while let Some(below) = nodes[met as usize].parent {
-            if met != face.at && !near(&nodes[met as usize]) {
+        while let Some(below) = nodes[met as usize].parent.filter(|&n| behind(n) > 0.0) {
+            met = below;
+            if behind(met) > 2.0 * nodes[met as usize].radius {
                 break;
             }
-            met = below;
         }
         (nodes[face.at as usize].branch, met..face.at, middle, normal)
     };

@@ -49,3 +49,7 @@ The four checks, over seeds 1 to 48 of the cherry with the broader crown:
 - 24 trees that were never cut, twelve presets with two seeds each, are the same to the bit.
 - The checks also ask three trees that are red without this change: a cherry of 26 years, seed 40 (inside the cut), one of 20 years, seed 57 (stirring), and Scots pines, seeds 1 to 3 (width).
 - Not cured: twigs on a cut shoot that is still growing out are set as far apart as in summer.
+
+## Open Questions
+
+- A shoot that is cut in spring by a slanted saw, close to a ring the cut gave it, and is drawn beside the wood it grew as: its face then stands where a saw square to the shoot would leave it, off by the sideways distance times the slant (review, S1). No sampled tree has it. In 80 cuts of twelve-year-old pines, cherries, birches and spruces no such shoot was drawn more than 0.02 mm to the side, which moves a face by 0.1 mm at most. Twigs are drawn to the side, about 60 of 12,600 by over 0.1 mm, but a cut gives a twig no ring but its end.

@@ -66,7 +66,7 @@ fn twig_as_drawn(tree: &Tree, params: &SurfaceParams, path: &[usize], samples: &
     let from = samples.len() - path.len();
     let foot = samples[from].d;
     let mut before = (samples[from], tree.nodes[path[0]].position);
-    let bearer = tree.nodes[path[0]].radius;
+    let (bearer, mut last) = (tree.nodes[path[0]].radius, 0.0);
     for (ring, &node) in samples[from..].iter_mut().zip(path).skip(1) {
         let place = tree.nodes[node].position;
         let known = tree.past.binary_search_by_key(&(node as u32), |p| p.0);
@@ -74,7 +74,8 @@ fn twig_as_drawn(tree: &Tree, params: &SurfaceParams, path: &[usize], samples: &
             let ([on, radius], (was, stood)) = (tree.past[at].1, before);
             let radius = radius * swelling(params, ring.d + on - foot, bearer);
             // Its foot follows the bearer's bark, so it is drawn from there to
-            // the next ring, and ends where the saw goes through that line.
+            // the next ring, and ends where the saw goes through that line, but
+            // never before the ring before it.
             let way = (place - stood).normalized();
             let next = place + way * on;
             let across = |n: Vec3| (place - was.p).dot(n) / (next - was.p).dot(n);
@@ -82,12 +83,13 @@ fn twig_as_drawn(tree: &Tree, params: &SurfaceParams, path: &[usize], samples: &
             let sawn = face.map(|k| across(tree.faces[k].plane.normal));
             let share = sawn
                 .ok()
-                .filter(|share| (0.0..=1.0).contains(share))
+                .filter(|share| (last..=1.0).contains(share))
                 .unwrap_or_else(|| across(way));
             ring.r = was.r + (radius - was.r) * share;
             ring.p = was.p.lerp(next, share);
+            last = share;
         } else {
-            before = (*ring, place);
+            (before, last) = ((*ring, place), 0.0);
         }
     }
 }

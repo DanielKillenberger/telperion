@@ -3972,6 +3972,18 @@
     "reason": "Visits each bud the species' stock seats along a twig's segment, until the segment ends."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": "while let Some ( below ) = nodes [ met as usize ] . parent . filter ( | & n | behind ( n ) > 0 . 0 ) {",
+    "classification": "algorithm",
+    "reason": "The walk down from a cut end stops at wood past the saw's plane, which stands and so was not met; it limits nothing grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": "if behind ( met ) > 2 . 0 * nodes [ met as usize ] . radius {",
+    "classification": "algorithm",
+    "reason": "A saw's plane meets no bark of a ring that stands clear of it by twice its radius: where the walk down from a cut end stops, not a limit on what grows."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/input/folds.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
