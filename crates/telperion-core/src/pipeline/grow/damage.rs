@@ -376,6 +376,13 @@ fn taper(arena: &Arena, limbs: &LimbWood, i: usize) -> Taper {
     before.map_or_else(|| limbs.taper(i, &arena.segs[i]), |face| face.taper)
 }
 
+/// The radius of the heartwood of segment `i`, in metres.
+pub(super) fn heartwood(arena: &Arena, i: usize) -> f64 {
+    let s = &arena.segs[i];
+    let heartwood = s.section - s.sapwood - arena.seg_storage(i);
+    radius(heartwood.max(0.0))
+}
+
 /// The face a cut in `year` leaves on segment `end`, narrowing by `taper`, along `plane`.
 pub(super) fn sawn(
     arena: &Arena,
@@ -384,17 +391,16 @@ pub(super) fn sawn(
     plane: ([f64; 3], f64),
     (year, tool, grain): (u32, &CutTool, Grain),
 ) -> Sawn {
-    let s = &arena.segs[end];
-    let heartwood = s.section - s.sapwood - arena.seg_storage(end);
+    let key = arena.segs[end].key;
     Sawn {
         seg: end as u32,
         year,
-        heartwood: radius(heartwood.max(0.0)),
+        heartwood: heartwood(arena, end),
         taper,
         drawn: Drawn::default(),
         plane,
         tool: *tool,
-        seed: cut_seed(s.key, year, &plane),
+        seed: cut_seed(key, year, &plane),
         grain,
     }
 }

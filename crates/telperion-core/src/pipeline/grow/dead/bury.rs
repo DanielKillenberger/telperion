@@ -1,6 +1,7 @@
 //! How a limb that the year gave up becomes dead wood.
 use super::{DeadPiece, Turned, JOINT_M, UNCUT};
 use crate::pipeline::grow::arena::{Arena, Segment, FLAG_SEVERED};
+use crate::pipeline::grow::damage::heartwood;
 use crate::pipeline::grow::rings::{radius, tip_radius};
 use crate::pipeline::grow::rng::{add, norm, scale, sub};
 use std::collections::BTreeMap;
@@ -152,10 +153,8 @@ impl<'a> Burial<'a> {
     fn rings(&mut self, i: usize) -> ([u32; 2], f32) {
         let from = self.rings.len() as u32;
         self.rings.extend(self.arena.rings.kept(i));
-        let s = &self.arena.segs[i];
-        let heartwood = s.section - s.sapwood - self.arena.seg_storage(i);
         let to = self.rings.len() as u32;
-        ([from, to], radius(heartwood.max(0.0)) as f32)
+        ([from, to], heartwood(self.arena, i) as f32)
     }
 
     /// The living limbs on which dead wood stands past the end they are drawn

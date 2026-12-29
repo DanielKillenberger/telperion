@@ -5143,6 +5143,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/rings.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A dead cane's foot beside its bearer's own stands no further back than the root collar; a length along the wood is not negative."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/rings.rs",
     "site": ". min ( samples . len ( ) - 1 )",
     "classification": "algorithm",
     "reason": "The two cap vertices follow the run's last ring, and take that ring's radius for the age of their bark; it limits no generated population."
