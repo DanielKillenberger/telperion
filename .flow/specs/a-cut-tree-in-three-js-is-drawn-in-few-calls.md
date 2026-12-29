@@ -52,11 +52,13 @@ The host's conditions: the targets below are the acceptance, on a quiet card in 
 2. **All leaves are parted in one go.** Where that is less than patching the gaps, each stem's are written into one new mesh, 4.3 MB for this oak.
 3. **A piece that uses few of the tree's vertices gets its own copy of them**, in the frames before it is handed over: the twelve lighter pieces 263,000 vertices, about 15 MB of memory. The heaviest goes on drawing from the tree's.
 4. **Finer faces are made ready in the worker**, and each is charged what it weighs.
-5. **The wood's shader is a file of its own in each language**, and a page fetches the one its tree is drawn in: 36.1 KB with WebGL and 35.6 KB with WebGPU, where the one file had a ceiling of 40,000 bytes. The owner on 29 Dec 2026: "Yes, allow the extra file for WebGPU", so `three-cut-wgsl.js` has a ceiling of its own, 16,000, and is fetched only with `WebGPURenderer`. The 40,000 stay for what a WebGL page fetches: 26,000 for `three-cut.js` and 14,000 for `three-cut-glsl.js`. A tree on `WebGPURenderer` that no frame drew before the worker had grown it fetches both, 47.7 KB, since that renderer may fall back to WebGL.
+5. **The wood's shader is a file of its own in each language**, and a page fetches the one its tree is drawn in: 36.8 KB with WebGL and 36.3 KB with WebGPU, where the one file had a ceiling of 40,000 bytes. The owner on 29 Dec 2026: "Yes, allow the extra file for WebGPU", so `three-cut-wgsl.js` has a ceiling of its own, 16,000, and is fetched only with `WebGPURenderer`. The 40,000 stay for what a WebGL page fetches: 26,000 for `three-cut.js` and 14,000 for `three-cut-glsl.js`. A tree on `WebGPURenderer` that no frame drew before the worker had grown it fetches both, 48.5 KB, since that renderer may fall back to WebGL. Where a second kind of renderer draws the tree, it fetches its own language then, and the faces have the bark's plain colour until it is there.
 6. **The programs a cut needs are built at `prepareCut()`**, by meshes without extent that are drawn once.
 7. **A mesh is freed before the vertices it shares.** `WebGPURenderer` otherwise frees them for every mesh that draws from them, and the oak's wood went to the card again in one frame, at the cut and with each piece disposed of. Found while measuring; it was so before.
 8. **A cut face asks for its own side.** `WebGPURenderer` draws all of them by the nodes of the first, which had its side built in. The warm-up is a stump's face, so every piece's would have been lit as one. Before, a piece's face came first and the stump's was lit as one: its rim black where WebGL shows white bark, its grain lit from below ([before and now](../evidence/a-cut-tree-in-three-js-is-drawn-in-few-calls/stump-webgpu-before-now.jpg)).
 9. **A frame gets up to 6.5 ms of work and 3 MB to upload.** It ends early where another step as long as the last would not fit, and none is waited out between the wood and the leaves.
+
+10. **A tree built without `three/tsl` lets its twigs fall in `WebGPURenderer` too.** Such a tree is drawn there as Three.js draws plain materials, which no shader code of ours moves. The first frame that draws its twigs fetches `three/tsl`, and they hang until it is there.
 
 A flower that becomes fruit has no attribute left for its stem's name in WebGPU, so `aOrigin` carries it as a fourth number.
 
@@ -84,9 +86,18 @@ Pictures, checked on 29 Dec 2026: against the code before, 1 to 278 of 1.44 mill
 
 ## Friction
 
+The host read the four entries on 29 Dec 2026: none needs a change in this repository.
+
 - Looks at the card waited up to 20 minutes for its lock: shader builds and uploads were counted on the software renderer instead. Nothing to change here.
 - Times swung twofold with the machine's load. The figures that decide are taken in a slot the host keeps quiet, by one command.
+- A quiet slot's flag was gone for less than a second, and a bench of 7 seconds started in between. The watcher waits until it has stayed away.
 - A message that arrives stops a background command: runs were kept short and started again. That is the tool's, not this repository's.
+
+## Review
+
+Round 1, at f3e67ea91, found six things; five were faults here and are fixed, each with a test that failed before (`packages/three/cutpiece.test.ts`, `cut.test.ts`): the last step of a twig's path was read beyond its end where rounding said so; twigs hung in `WebGPURenderer` without `three/tsl`; a second kind of renderer had no language for the faces; a face's pattern turned wrongly while its twig sprang back from the wind; a tree let go of while the shader was fetched counted as held. The sixth is the outstanding quiet run. Found beside them: a tree built with `three/tsl` and drawn by `WebGLRenderer` left its twigs' shadows hanging.
+
+Looked at on the card, a birch: without `three/tsl` in `WebGPURenderer` its twigs fall as in the code before (88 of 1.44 million pixels differ), and in wind, a tenth of a second into the spring-back, 176 (WebGPU) and 204 (WebGL) do. A tree cut under one renderer and then drawn by another of the three kinds shows its grain there within a second.
 
 ## Boundaries
 

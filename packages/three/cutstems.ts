@@ -50,8 +50,9 @@ const POSITION = /* glsl */ `
 		transformed = stemTurned(transformed) + stemWay;
 	#endif
 `;
-/** The pattern of a face turns with its stem, after the wind's turn. */
-const FACE = "vCutTurn = vec4(stemTurned(vCutTurn.xyz) + vCutTurn.w * stemTurn.xyz, stemTurn.w * vCutTurn.w - dot(stemTurn.xyz, vCutTurn.xyz));";
+/** The pattern of a face turns with its stem, after the wind's turn: the two as
+ * one, as `telperionCompose` has it (`./bend`), which only a tree in the wind has. */
+const FACE = "vCutTurn = vec4(stemTurn.w * vCutTurn.xyz + vCutTurn.w * stemTurn.xyz + cross(stemTurn.xyz, vCutTurn.xyz), stemTurn.w * vCutTurn.w - dot(stemTurn.xyz, vCutTurn.xyz));";
 /** Bark is measured from the foot of the tree, turned as its stem is. */
 const FOOT = "mat4 barkStand = modelMatrix;", PLACE = "* transformed / barkSize";
 
@@ -102,7 +103,7 @@ export class Stems {
   private readonly made = new Map<Material, Material>();
   constructor(
     /** The middle of each, which it turns about, one after another. */
-    private readonly middles: Float32Array, readonly tsl?: typeof TSL) {
+    private readonly middles: Float32Array, public tsl?: typeof TSL) {
     const high = Math.ceil(middles.length / (3 * WIDE)), texels = new Float32Array(8 * WIDE * high);
     for (let k = 3; k < texels.length; k += 8) texels[k] = 1;
     this.rows = new DataTexture(texels, 2 * WIDE, high, RGBAFormat, FloatType);
@@ -123,8 +124,7 @@ export class Stems {
       shader.uniforms.stemRows = { value: rows };
       shader.vertexShader = vertex(shader.vertexShader);
     };
-    const key = `${material.customProgramCacheKey()}:stems`;
-    own.customProgramCacheKey = () => key;
+    own.customProgramCacheKey = () => `${material.customProgramCacheKey()}:stems`;
     made.set(material, own);
     return own;
   }
@@ -132,13 +132,31 @@ export class Stems {
   draw(mesh: Mesh): void {
     const material = mesh.material as MeshStandardMaterial, [depth, distance] = SHADOWS[+(material.alphaTest > 0)];
     mesh.material = this.of(material);
+    mesh.customDepthMaterial = this.of(mesh.customDepthMaterial ?? depth);
+    mesh.customDistanceMaterial = this.of(mesh.customDistanceMaterial ?? distance);
     if (!this.tsl) {
-      mesh.customDepthMaterial = this.of(mesh.customDepthMaterial ?? depth);
-      mesh.customDistanceMaterial = this.of(mesh.customDistanceMaterial ?? distance);
+      const before = mesh.onBeforeRender;
+      mesh.onBeforeRender = (...drawn) => {
+        before.apply(mesh, drawn);
+        if ("isWebGPURenderer" in drawn[0]) this.noded();
+      };
     }
     // They fall out of the bounds they stood in.
     mesh.frustumCulled = false;
   }
+
+  /** Fetches what `WebGPURenderer` moves them by, for a tree built without: it
+   * draws plain materials too, but reads none of the shader code in them. */
+  private noded(): void {
+    this.noding ??= import("three/tsl").then(tsl => {
+      this.tsl = tsl;
+      for (const own of this.made.values() as Iterable<Drawn>) {
+        own.positionNode = nodes(tsl, own.positionNode);
+        own.needsUpdate = true;
+      }
+    }).catch(() => {});
+  }
+  private noding?: Promise<void>;
 
   /** Puts each where `ways` has it from `at` on, its middle and its turn, or
    * `share` of the way from there to the next such row. */

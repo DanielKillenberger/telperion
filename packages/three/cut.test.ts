@@ -290,6 +290,30 @@ it("holds a tree again that was let go of while it was being held", async () => 
   expect(tree.children).toEqual([]);
 });
 
+it("refuses to hold a tree that was let go of after the worker answered", async () => {
+  let fetched!: () => void, asked = false;
+  const gate = new Promise<void>(done => { fetched = done; });
+  vi.doMock("./cut.generated", async original => {
+    asked = true;
+    await gate;
+    return original();
+  });
+  try {
+    const tree = grown(birch), first = expect(tree.prepareCut()).rejects.toThrow("released");
+    // By then the worker has long said that it holds it.
+    await vi.waitFor(() => expect(asked).toBe(true), 5000);
+    await new Promise(done => setTimeout(done, 1500));
+    await tree.releaseCut();
+    fetched();
+    await first;
+    free(await tree.cut(above(1)));
+    tree.dispose();
+    expect(tree.children).toEqual([]);
+  } finally {
+    vi.doUnmock("./cut.generated");
+  }
+});
+
 interface Stem { bark: Vector3[]; face: Vector3[]; faces: number; feet: Vector3[] }
 /** Each stem of a piece as it is drawn: where the points of its wood's and its
  * faces' triangles are, and the feet of its leaves. */

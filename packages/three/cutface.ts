@@ -13,9 +13,25 @@ import { readable } from "./surface.webgpu";
 /** What a face reads of the tree it is on. */
 export interface Skin {
   family: Family; tsl?: typeof import("three/tsl"); moving?: BendUniforms;
-  /** The faces' maths, in the language the tree is drawn in. */
+  /** The faces' maths, in the languages the tree was drawn in. */
   glsl?: string; wgsl?: string;
 }
+/** Fetches the faces' maths in one language, unless `skin` has it. */
+export async function spoken(skin: Skin, wgpu: boolean): Promise<void> {
+  if (wgpu) skin.wgsl ??= (await import("./cut-wgsl.generated")).CUT_WGSL;
+  else skin.glsl ??= (await import("./cut.generated")).CUT_GLSL;
+}
+/** Those a renderer drew before there was its language. */
+const PLAIN = new WeakSet<Material>();
+/** What a face asks before it is drawn: a tree may be drawn by a second kind of
+ * renderer, and its faces have the bark's plain colour there until its language is fetched. */
+export const heard = (skin: Skin): Mesh["onBeforeRender"] => (renderer, _scene, _camera, _geometry, material) => {
+  const wgpu = (renderer as { backend?: { isWebGPUBackend?: boolean } }).backend?.isWebGPUBackend === true;
+  if (!(wgpu ? skin.wgsl : skin.glsl)) {
+    PLAIN.add(material);
+    spoken(skin, wgpu).catch(() => {});
+  } else if (PLAIN.delete(material)) material.needsUpdate = true;
+};
 /** What the bark at each face has for the face to go on with: the colour, and
  * the limb it rides on. */
 export interface Ends { colours: number[][]; limbs?: number[] }
@@ -53,27 +69,29 @@ const LOOK = /* glsl */ `
 
 /** The wood of the faces in `rows`: the stump's, whose normals the core's are,
  * or with `side` -1 the piece's, which looks back at it. */
-function timber({ family, tsl, moving, glsl, wgsl }: Skin, rows: DataTexture, side: 1 | -1): Material {
+function timber(skin: Skin, rows: DataTexture, side: 1 | -1): Material {
+  const { family, tsl, moving } = skin;
   const made = new MeshStandardMaterial({ vertexColors: true });
   if (moving) bend(made, moving);
   lightTree(made, family, tsl);
   const lit = made.onBeforeCompile.bind(made), key = `${made.customProgramCacheKey()}:cut`;
-  made.customProgramCacheKey = () => key;
+  made.customProgramCacheKey = () => `${key}${+!!skin.glsl}${+!!skin.wgsl}`;
   made.onBeforeCompile = (shader, renderer) => {
     lit(shader, renderer);
+    if (!skin.glsl) return;
     Object.assign(shader.uniforms, { cut_rows: { value: rows }, cutSide: { value: side } });
     const turn = moving ? "telperionTurned" : "vec4(0, 0, 0, 1)";
     shader.vertexShader = `attribute vec4 aCut;\n${VARYING}` + at(at(shader.vertexShader, chunk("begin_vertex"),
       `vCut = aCut;\nvCutAt = position;\nvCutForm = normal;\nvCutTurn = ${turn};`), chunk("project_vertex"), NEARER);
-    shader.fragmentShader = at(at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), `${VARYING}uniform float cutSide;\nuniform mat3 normalMatrix;\n${glsl}`),
+    shader.fragmentShader = at(at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), `${VARYING}uniform float cutSide;\nuniform mat3 normalMatrix;\n${skin.glsl}`),
       chunk("lights_physical_fragment"), `${LOOK}\n${chunk("lights_physical_fragment")}`, false);
   };
-  if (tsl) nodes(made, tsl, { glsl, wgsl }, rows, side);
+  if (tsl) nodes(made, tsl, skin, rows, side);
   return made;
 }
 
 /** The same for `WebGPURenderer`. */
-function nodes(material: Drawn, tsl: typeof import("three/tsl"), { glsl, wgsl }: Pick<Skin, "glsl" | "wgsl">, rows: DataTexture, side: 1 | -1): void {
+function nodes(material: Drawn, tsl: typeof import("three/tsl"), skin: Skin, rows: DataTexture, side: 1 | -1): void {
   const t = tsl as unknown as Record<string, Node>;
   const place = t.attribute("aCut", "vec4"), rest = t.varying(t.positionGeometry), form = t.varying(t.normalGeometry);
   // Three.js draws every cut of a tree by the nodes of the first, so they ask for the rows and the side of the one they draw.
@@ -82,8 +100,8 @@ function nodes(material: Drawn, tsl: typeof import("three/tsl"), { glsl, wgsl }:
   const map = t.texture(rows).setName("cut_rows").onObjectUpdate(({ material }: { material: Drawn }) => material.cutRows);
   const asked = (wgpu: boolean): Node => {
     const [entry, handed] = wgpu ? ["fn tree_cut(", "cutRows:texture_2d<f32>,"] : ["mat4 tree_cut(", "sampler2D cutRows,"];
-    const given = wgpu ? wgsl : glsl && readable(glsl);
-    if (!given) throw Error("A cut tree is drawn by the kind of renderer that first drew it");
+    const given = wgpu ? skin.wgsl : skin.glsl && readable(skin.glsl);
+    if (!given) return (...[, , , looks, , , colour]: Node[]) => t.mat4(t.vec4(colour, 1), t.vec4(looks, 0), t.vec4(0), t.vec4(0));
     // Three.js declares the texture by its name.
     const source = given.replace(/(@group\(0\)\s*@binding\(0\)\s*var|uniform[^;]*sampler2D)\s*cut_rows[^;]*;/, ""), from = source.indexOf(entry);
     // In GLSL a texture is its own sampler (`barkFunction`).

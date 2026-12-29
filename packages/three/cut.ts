@@ -8,7 +8,7 @@
  * in every frame. Once all of it is there the old leaves in one frame. */
 import { BufferAttribute, InstancedMesh, Mesh, type BufferGeometry, type Group, type InterleavedBufferAttribute, type Object3D } from "three";
 import type { CutAnswer, CutFaces, CutHeld, CutMade, CutOptions, CutPlane, CutRegion, CutRequest, CutTool } from "telperion";
-import { faceGeometries, faceMaterial, SPECK, type Ends, type Skin } from "./cutface";
+import { faceGeometries, faceMaterial, heard, SPECK, spoken, type Ends, type Skin } from "./cutface";
 import { byRow, bytes, copied, dealt, filled, frame, free, like, numbered, parted, pieces, rows, some, spread, type Crown, type Part } from "./cutmesh";
 import { DRAWN } from "./light.webgpu";
 import { falling, still, take, type CutPiece, type Fall } from "./cutpiece";
@@ -103,8 +103,10 @@ export class Cutter {
     // A tree that was not drawn yet mostly is once the worker has grown it.
     const ready = (async () => {
       if (drawn() === undefined) await told;
-      const wgpu = drawn(), [glsl, wgsl] = await Promise.all([wgpu ? undefined : import("./cut.generated"), wgpu === false ? undefined : import("./cut-wgsl.generated")]);
-      Object.assign(skin, { glsl: glsl?.CUT_GLSL, wgsl: wgsl?.CUT_WGSL });
+      const wgpu = drawn();
+      await Promise.all([true, false].map(one => wgpu === !one || spoken(skin, one)));
+      // Let go of meanwhile: what the tree is held by now is another's.
+      if (this.worker !== worker) throw failed(RELEASED);
       this.readied(skin);
     })();
     const [answer] = await Promise.all([told, ready]);
@@ -235,7 +237,7 @@ export class Cutter {
     const [stump, others] = ([1, -1] as const).map(side => {
       const { material, own } = faceMaterial(faces, skin, side);
       (side > 0 ? materials : fall.own).push(...own);
-      return faceGeometries(faces, ends, side).map(([to, geometry]) => [to, Object.assign(like(new Mesh(geometry, material), from), { name: "cut" })] as const);
+      return faceGeometries(faces, ends, side).map(([to, geometry]) => [to, Object.assign(like(new Mesh(geometry, material), from), { name: "cut", onBeforeRender: heard(skin) })] as const);
     });
     const [[, mesh]] = stump;
     this.gain(mesh);

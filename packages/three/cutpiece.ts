@@ -41,8 +41,9 @@ export class CutPiece extends Group {
     if (!stems) return false;
     this.seconds = Math.min(this.seconds + seconds, last / 30);
     this.springs?.(Math.min(this.seconds / SPRING, 1));
-    const at = Math.min(Math.floor(30 * this.seconds), last);
-    stems.lay(ways, row * at, 30 * this.seconds - at);
+    // 31 / 30 * 30 is a little more than 31, past the last row there is.
+    const now = Math.min(30 * this.seconds, last), at = Math.floor(now);
+    stems.lay(ways, row * at, now - at);
     return this.seconds < last / 30;
   }
   /** Three.js clones through here. A clone is drawn with this piece's meshes,
@@ -51,7 +52,7 @@ export class CutPiece extends Group {
   copy(from: this, recursive?: boolean): this {
     super.copy(from, recursive);
     const meshes = from.children.filter(child => child instanceof Mesh), copies = this.children.filter(child => child instanceof Mesh);
-    for (const [k, { customDepthMaterial, customDistanceMaterial }] of meshes.entries()) Object.assign(copies[k] ?? {}, { customDepthMaterial, customDistanceMaterial });
+    for (const [k, { customDepthMaterial, customDistanceMaterial, onBeforeRender }] of meshes.entries()) Object.assign(copies[k] ?? {}, { customDepthMaterial, customDistanceMaterial, onBeforeRender });
     this.own.push(...copies.filter(mesh => mesh instanceof InstancedMesh));
     const stems = from.stems?.twin(copies);
     if (stems) this.own.push(stems);
