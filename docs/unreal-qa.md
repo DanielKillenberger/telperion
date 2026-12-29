@@ -23,7 +23,7 @@ scripts/ue-visual-qa.sh
 What this does:
 1. Builds release `libtelperion_ffi.so` (`cargo build --release -p telperion-ffi`; pass `--skip-cargo` if already current).
 2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/var/tmp/telperion-ue-qa-project/`.
-3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
+3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9. Then it compiles the plugin alone for a packaged game, Development and Shipping, without unity builds and shared headers: the editor's headers hide a missing include that stops a game from being packaged. `--tree-checks` does the same; `--only` and the runs that take single views leave it out. It takes about two minutes.
 4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
 5. Captures 14 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
 6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.

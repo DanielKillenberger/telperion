@@ -14,6 +14,7 @@
 #include "TelperionRuntimeModule.h"
 #include "TelperionTreeDraft.h"
 #include "TelperionYearBuild.h"
+#include "TextureResource.h"
 
 namespace
 {
