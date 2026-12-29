@@ -67,9 +67,5 @@ The 6.3 % is that of the flower's own coarsest step, which `every_step_keeps_the
 
 ## Open Questions
 
-- **A cheaper far flower.** From 4 to 10 m the flowers' far steps are what a cherry costs, not the cup alone: 18 ms at 6 m, each flower 27 triangles in the coarsest step (petals 10, stamens 2, stalk and cup 15). In one and the same view nine triangles more cost 3.3 ms, six 2.6 ms, and three vertices fewer nothing, so the count of triangles is what to cut. None of these is tried:
-  - The flat card that already stands for a flower under 4 pixels, taken from nearer, with the cup's share of dark red in its colour. It would replace all 27.
-  - A step for a whole cluster of flowers, between the single flower and the card.
-  - A bare stalk of fewer than six triangles where it is thinner than a pixel.
-  Each has to pass `every_step_keeps_the_cover_and_colour_of_the_finest` over the twelve trees with its bars as they are.
+- **A cheaper far flower** is its own spec, with what was measured and tried: `parked/a-flower-a-few-metres-away-costs-less-and-looks-the-same.md`.
 - Why a wide group of a cherry's flowers is too bright from above in `packages/three`. Not looked for.
