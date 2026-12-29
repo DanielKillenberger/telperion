@@ -68,8 +68,11 @@ function leaf(draw: Draw, dyes: Draw): boolean {
   put("/element/curl", lin(-0.1, 0.6));
   const lobes = needle || cut ? 0 : asleep(0.6, () => 3 + Math.floor(next() * 6));
   put("/element/lobeCount", lobes);
-  put("/element/lobeDepth", lobes ? lin(0.2, 0.95) : 0);
-  put("/element/palmate", lobes ? asleep(0.5, () => lin(0.5, 1)) : 0);
+  const depth = lobes ? lin(0.2, 0.95) : 0, rays = lobes ? asleep(0.5, () => lin(0.5, 1)) : 0;
+  // The more the leaf is rays, the deeper they are parted; rays end pointed, side lobes round.
+  put("/element/lobeDepth", rays ? depth + (1 - depth) * (2 * rays - 1) : depth);
+  put("/element/palmate", rays);
+  put("/element/lobeBluntness", lobes && !rays ? 1 : 0);
   const teeth = needle || lobes ? 0 : asleep(0.5, () => 6 + Math.floor(next() * 30));
   put("/element/serrationCount", teeth);
   put("/element/serrationDepth", teeth ? lin(0.1, 0.6) : 0);

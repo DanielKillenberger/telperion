@@ -50,6 +50,7 @@
     "curl": 0.04,
     "length": 0.039,
     "lobeCount": 2,
+    "lobeBluntness": 1,
     "lobeDepth": 0.1,
     "serrationCount": 2,
     "serrationDepth": 0.074,
