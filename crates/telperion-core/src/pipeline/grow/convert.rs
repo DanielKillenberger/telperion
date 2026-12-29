@@ -1047,7 +1047,8 @@ pub(super) fn limb_wood(
                     stations.push(at.min(1.0));
                 }
             }
-            if face_shown {
+            // A shoot that opens is straight there.
+            if face_shown && whole_shoot.is_none() {
                 let behind = 1.0 - BEHIND_FACE * r / p1.distance(p0);
                 stations.extend((behind > 0.0).then_some(behind));
             }
