@@ -6,14 +6,14 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TreeEngine, presetById } from "telperion";
-import { buildThreeTree, type TelperionThreeTree } from "telperion/three";
+import { buildThreeTree, type CutPiece, type TelperionThreeTree } from "telperion/three";
 
 const TREES: [preset: string, age: number, x: number][] = [["silver-birch", 25, -3.4], ["scots-pine", 25, 0], ["yoshino-cherry", 20, 3.4]];
 const TOOLS = ["chainsaw", "handsaw", "axe", "break"] as const;
 const say = (text: string) => { document.querySelector("#status")!.textContent = text; };
 
-/** What falls: a piece on a hinge at its cut, and how far and how fast it has turned. */
-interface Fall { hinge: Group; axis: Vector3; height: number; turned: number; speed: number }
+/** A stem that falls: on a hinge, how far and how fast it has turned, and how far it turns until it lies. */
+interface Fall { hinge: Group; axis: Vector3; height: number; turned: number; speed: number; most: number }
 
 async function start() {
   const webgpu = new URLSearchParams(location.search).get("api") === "webgpu", tsl = webgpu ? await import("three/tsl") : undefined;
@@ -51,7 +51,7 @@ async function start() {
 
   let tool: typeof TOOLS[number] = "chainsaw";
   const ready = () => say(`Click a trunk to cut it there. Keys 1 to 4: ${TOOLS.map(name => name === tool ? `[${name}]` : name).join(", ")}`);
-  const falls: Fall[] = [], ray = new Raycaster(), away = new Vector3();
+  const falls: Fall[] = [], light: CutPiece[] = [], ray = new Raycaster(), away = new Vector3();
 
   async function chop(event: MouseEvent) {
     ray.setFromCamera(new Vector2(2 * event.clientX / innerWidth - 1, 1 - 2 * event.clientY / innerHeight), camera);
@@ -64,14 +64,21 @@ async function start() {
     ray.set(hit.point.clone().addScaledVector(away, 3), away.clone().negate());
     const far = ray.intersectObjects(wood.filter(part => part.parent === tree), false)[0] ?? hit;
     const point = tree.worldToLocal(hit.point.clone());
-    const piece = await tree.cut([{ point: point.toArray(), normal: [0, -1, 0] }], tool);
-    if (!piece) return;
-    // It turns about the far edge of the cut, as a tree does on its last wood.
-    const hinge = new Group(), axis = new Vector3(away.z, 0, -away.x);
-    hinge.position.copy(far.point);
-    scene.add(hinge);
-    hinge.attach(piece);
-    falls.push({ hinge, axis, height: far.point.y, turned: 0.06, speed: 0 });
+    for (const [k, piece] of (await tree.cut([{ point: point.toArray(), normal: [0, -1, 0] }], tool)).entries()) {
+      if (piece.twigs.length) {
+        light.push(piece);
+        continue;
+      }
+      // The trunk turns about the far edge of the cut, as a tree does on its last
+      // wood. A limb beside it falls the way it leans, about its own middle, until
+      // it is level.
+      const hinge = new Group(), middle = tree.localToWorld(piece.centre.clone()), out = middle.clone().sub(tree.position).setY(0);
+      const lean = k ? out.clone().normalize() : away, most = k ? Math.atan2(middle.y - far.point.y, out.length()) : Math.PI / 2;
+      hinge.position.copy(k ? middle : far.point);
+      scene.add(hinge);
+      hinge.attach(piece);
+      falls.push({ hinge, axis: new Vector3(lean.z, 0, -lean.x), height: hinge.position.y, turned: 0.06, speed: 0, most: Math.max(most, 0.1) });
+    }
   }
   let pressed = [0, 0];
   renderer.domElement.addEventListener("pointerdown", event => { pressed = [event.clientX, event.clientY]; });
@@ -96,13 +103,15 @@ async function start() {
   renderer.setAnimationLoop(now => {
     const passed = Math.min((now - last) / 1000, 0.05);
     last = now;
+    for (const piece of light) piece.fall(passed);
     for (const fall of falls) {
-      if (fall.turned >= Math.PI / 2) continue;
-      // A rod on its end: it starts slowly and lands fast. The cut slides down to the ground with it.
+      if (fall.turned >= fall.most) continue;
+      // A rod on its end: it starts slowly and lands fast. The hinge comes down to the ground with it.
       fall.speed += 1.8 * Math.sin(fall.turned) * passed;
-      fall.turned = Math.min(fall.turned + fall.speed * passed, Math.PI / 2);
+      fall.turned = Math.min(fall.turned + fall.speed * passed, fall.most);
       fall.hinge.setRotationFromAxisAngle(fall.axis, fall.turned);
-      fall.hinge.position.y = fall.height * Math.cos(fall.turned) + 0.3 * Math.sin(fall.turned);
+      const down = (1 - Math.cos(fall.turned)) / (1 - Math.cos(fall.most));
+      fall.hinge.position.y = fall.height * (1 - down) + 0.3 * Math.sin(fall.turned) / Math.sin(fall.most);
     }
     controls.update();
     renderer.render(scene, camera);

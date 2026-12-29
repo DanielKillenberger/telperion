@@ -20,7 +20,7 @@ import {
   type Contact, type ElementLevel, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
 import type { Bark } from "./bark";
-import type { Cutter, Standing, CutPiece, CutRegion, CutTool } from "./cut";
+import type { Cutter, Standing, CutOptions, CutPiece, CutRegion, CutTool } from "./cut";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
@@ -29,7 +29,7 @@ import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light
 import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
 
-export type { CutPiece, CutRegion, CutTool } from "./cut";
+export type { CutOptions, CutPiece, CutPlane, CutRegion, CutTool } from "./cut";
 export { buildThreeSteps, type ThreeTreeStep, type ThreeTreeSteps } from "./steps";
 
 type Rows = Family["material"];
@@ -114,10 +114,10 @@ export class TelperionThreeTree extends Group {
     return this.cutter ??= import("./cut").then(({ Cutter }) => new Cutter({ tree: this, skin, parts, meshes, instanced, materials, ready, gone: () => !!this.disposed }));
   }
   /** Cuts off all that lies behind every plane of `region`, in the tree's own
-   * space, as `tool` cuts, and answers with the piece, or null where no wood
-   * was in it. The piece hangs on the tree until the game takes it:
-   * `scene.attach(piece)`. */
-  async cut(region: CutRegion, tool: CutTool = "chainsaw"): Promise<CutPiece | null> { return (await this.cuts).cut(region, tool); }
+   * space, as `tool` cuts, and answers with the pieces that fall, the heaviest
+   * first: none where no wood was in it. They hang on the tree until the game
+   * takes them: `scene.attach(piece)`. */
+  async cut(region: CutRegion, tool: CutTool = "chainsaw", { smallest, ground }: CutOptions = {}): Promise<CutPiece[]> { return (await this.cuts).cut({ region, tool, smallest, ground }); }
   /** Readies the tree to be cut, so that a cut is there at once. It holds the
    * tree a second time, until `releaseCut`. */
   async prepareCut(): Promise<void> { return (await this.cuts).prepare(); }
