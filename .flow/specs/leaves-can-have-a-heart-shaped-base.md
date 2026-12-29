@@ -78,13 +78,13 @@ The plane varies from straight to clearly notched. Lime rests on four sheets of 
 - Where a palmate leaf is cut to its stalk, a neck no wider than a vein holds its veins on it, from the first value on.
 
 **Known weak spots.**
-- Leaflets joined to each other (`leafletJoin` above 0) still stand on the bottom of their lobes. Moved to the notch, their far levels break. A known gap with a spec of its own (host, 29 Dec 2026).
+- Leaflets joined to each other (`leafletJoin` above 0) still stand on the bottom of their lobes. Moved to the notch, their far levels break. A known gap: `parked/joined-leaflets-stand-on-their-notch` (host, 29 Dec 2026).
 - At 0.3 the notch of a palmate leaf is about 0.16 to 0.20 deep, less than the row says.
 - How far apart the two lobes hang, and how open the notch is, follow from the leaf's width. No row sets them.
 - With a `baseFullness` near its most, 8, the base is a neck before it is broad: up to 0.04 with the widest place at 0.4, up to about 0.2 with it at 0.95.
 - With few sections the first strip of the mesh clips the lobes' lowest corners.
 - A drip tip needs a row of its own. The lime's was never one (host, 29 Dec 2026: filed apart).
-- The renderer tilts and stretches each leaf a little by itself, about the blade's lowest place, which was the stalk's end. On a notched leaf that is the bottom of the lobes, so the notch moves off the stalk's end. The mesh is right (R8). Drawn, it was not seen on the leaves looked at up to 0.15, and was about a twentieth of the leaf's length at 0.3.
+- Drawn, the notch moved off the stalk's end on deeply notched leaves, since the renderer turned each leaf about the bottom of its lobes. Mended in `a-notched-leaf-turns-about-the-end-of-its-stalk`.
 - A single leaf seen close may be drawn at a level without its stalk, since the choice of level weighs only the blade. It was so before.
 
 ## Open Questions

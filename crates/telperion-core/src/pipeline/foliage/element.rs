@@ -338,6 +338,7 @@ pub struct Element {
     /// `positions`, so bounds add it about each origin. Zero on a leaf.
     pub stalk: f64,
 }
+
 /// Where a blade standing on `base` meets its stalk: `basal` of the way along
 /// its midrib as it is drawn, straight between the two sections about there.
 /// `blade` is its vertices with their coordinates.

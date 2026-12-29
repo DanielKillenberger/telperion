@@ -77,6 +77,7 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
         &elem.coords,
         &elem.indices,
         &elem.level_indices,
+        elem.basal(),
     );
     let mut blades: Vec<([f32; 4], [f32; 4])> = Vec::new();
     for (&fr, &pv) in frames.iter().zip(&pivots) {
@@ -249,6 +250,7 @@ fn multi_scale_color_spread_and_surface_variation() {
         &elem.coords,
         &elem.indices,
         &elem.level_indices,
+        elem.basal(),
     );
     let mut blades: Vec<([f32; 4], [f32; 4])> = Vec::new();
     for (&fr, &pv) in frames.iter().zip(&pivots) {

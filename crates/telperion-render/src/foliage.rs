@@ -58,6 +58,7 @@ pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
         &element.coords,
         &element.indices,
         &element.level_indices,
+        element.basal(),
     );
     let uv = buffer::attributes(&element.coords, element.positions.len() * 2);
     uv.chunks_exact(2)
