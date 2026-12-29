@@ -200,12 +200,11 @@ fn a_physiology_row_moves_only_with_a_source() {
 fn sources(dir: &std::path::Path) -> Vec<(String, String)> {
     let entries = std::fs::read_dir(dir).expect("the source folder");
     let paths = entries.map(|entry| entry.expect("a readable entry").path());
-    // A module's own tests may grow a species by name.
-    let paths = paths.filter(|path| !path.to_string_lossy().ends_with("_tests.rs"));
     let read = |path: std::path::PathBuf| match path.is_dir() {
         true => sources(&path),
         false => {
             let text = std::fs::read_to_string(&path).expect("a source file");
+            // A module's own tests may grow a species by name.
             let own = text.split("#[cfg(test)]").next().unwrap_or_default();
             vec![(path.display().to_string(), own.to_string())]
         }
