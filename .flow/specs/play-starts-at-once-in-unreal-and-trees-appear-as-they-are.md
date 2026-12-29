@@ -51,5 +51,5 @@ Who asked: the host, 29 Dec 2026, after the plugin's trial for 0.7.0. The owner 
   | Editor, empty driver cache | 8,466 + 2,823 ms | 3,147 ms | 8.5 s | 13.9 s | |
 
 - **R3 is not met in the game**: the last tree stands 29 % later in both passes. The steps take longer on the worker than they did with the game halted: 14.3 s against 10.8 s in pass 2.
-- **R1 is not met in the game either.** The longest frame is the second one, before any tree stands, and holds the driver's halts. Besides it, frames of 101 to 218 ms fall while the worker meshes, bakes or uploads, without a halt of the driver: ten in pass 1 and seven in pass 2. How much of that is the other load is not known.
+- **R1 is not met in the game either.** The longest frame is the second one, before any tree stands, and holds the driver's halts. Besides it, frames of 103 to 218 ms fall while the worker meshes, bakes or uploads, without a halt of the driver: ten in pass 1 and seven in pass 2. How much of that is the other load is not known.
 - **The driver, with an empty cache.** The level without a single tree halts 15.6 s, so the long halt at the start is the engine's own. New for the player are shorter halts after the picture is there: 236 and 545 ms in the game and 3.1 s in the editor, where 0.7.0 has one of 2.8 s in its sixth frame.
