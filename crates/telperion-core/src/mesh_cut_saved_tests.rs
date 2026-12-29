@@ -189,6 +189,21 @@ fn a_cherry_not_in_full_leaf_keeps_still_when_it_is_cut() {
     }
 }
 
+/// A branch that is given the lead bears its needles as a side branch until the
+/// next year. As a leader it would lay some 20 of them elsewhere at once.
+#[test]
+fn a_new_leader_keeps_its_needles_for_the_year() {
+    let mut family = presets::by_identity("norway-spruce").unwrap();
+    (family.age, family.skeleton.seed) = (25.0, 3);
+    for height in [2.34, 3.12, 4.68] {
+        let tree = StandingTree::grow(family.clone()).unwrap();
+        let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
+        let (new, lost) = (alone(&again, &parted, 1e-3), alone(&parted, &again, 1e-3));
+        assert!(parted.len() > 5000);
+        assert_eq!((new, lost), (0, 0), "cut at {height} m");
+    }
+}
+
 /// Which limbs are too thick and shaded to bear a leaf is not told anew by a
 /// cut that takes the last leafy one: this oak would put out 42 leaves.
 #[test]

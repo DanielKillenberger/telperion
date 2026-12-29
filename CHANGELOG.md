@@ -91,6 +91,7 @@ This is for a tree that is cut and grows on, or is saved and opened again: in C,
 - **The limbs lift in the year after the cut.** A limb that had lost weight jumped up at once. It now rises as the tree grows its next year.
 - **What still differs when it is opened again.** The face of a leaning limb can lean another way, and is then longer or shorter. A tree out of full leaf, as a cherry on its birthday, can lack up to 1 leaf in 25. A drooping limb that the saw only grazed stands again, and a palm cut below its crown loses its lowest fronds.
 - **In Rust**, a crate that uses `telperion-core` without its default features asks for `cuts` to call `GrowthSession::cut`.
+- **A topped tree always finds a new leader while a living tip is left.** 2 of 36 cut spruces stayed headless, because the tree sprang up under the saw and lost its new leader too. Its limbs now wait for the next year, and when a leader is cut years after it took over, the next branch follows it.
 
 ### Thin shoots no longer stand as dark dots
 

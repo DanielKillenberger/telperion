@@ -37,12 +37,14 @@ pub struct Unfolded {
 /// What the leaf a limb held up, with all it bore, bends it by: the arm it hung
 /// on, in kilogram metres, and the limb's length. Out of full leaf wood stands
 /// higher by the leaf that is not there, and it keeps so until the next year,
-/// whatever a cut took.
+/// whatever a cut took. And the limb's order: one that is given the lead keeps
+/// the twigs it has until then.
 #[derive(Debug, Clone, Copy)]
 pub struct Hung {
     pub key: u64,
     pub lever: [f32; 3],
     pub length: f32,
+    pub order: u8,
 }
 
 /// A limb before a cut of this year met it or what it bore.
