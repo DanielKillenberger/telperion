@@ -13,8 +13,8 @@ The nine: Canary Island date palm, coconut, queen palm, Cuban royal palm, Califo
 
 ## Background
 
-- Since #358 a flower stalk forks into smaller stalks. Whether that organ can stand in a frond's axil is not checked: unknown.
-- Whether anything in the grower forbids flowers on a stem that bears fronds, and why, is not checked: unknown. If a restriction is all that stands in the way, it is relaxed and nothing is added.
+- Since #358 a flower stalk forks into smaller stalks. Whether that organ can stand in a frond's axil was not checked before the build. It can: an old bud on wood already carries that organ at a seat of its own, and a frond's axil is such a seat.
+- Whether anything in the grower forbids flowers on a stem that bears fronds was not checked either. Nothing forbids them, but nothing makes them: a palm has no leafy shoots, so none of the three places a flower could stand in (shoot tips, leaf axils, old buds) exists on it. Probed on 9cb5ea5da: a palm with every flowering row raised carries no flower.
 
 ## Acceptance Criteria
 
@@ -29,3 +29,15 @@ The nine: Canary Island date palm, coconut, queen palm, Cuban royal palm, Califo
 
 - No branch on species. No new sort of organ if the forking stalk can be let into the axil.
 - The palm species themselves are made in the series, not here.
+
+## Decision Context
+
+- **The seat is the only new part** (host, 29 Dec 2026). A frond's axil hands the existing cluster a seat, a heading and the time it opens. The chance is `/bloom/flowering` times `/bloom/axillaryShare`; no new row says how many.
+- **`/bloom/axilDelay`** (host). How old a frond is when its axil may flower, as a share of a frond's life. It may pass 1: the cluster then hangs below the living fronds.
+- **`/bloom/peduncle`** (host). The bare share of any cluster's axis. At 0 every tree is as it was.
+- **`/bloom/rachis` to 5 m and `/bloom/pedicel` to 2 m** (host), read at the source: RESULT.md of this spec.
+- **A cluster's axis bends as a beam of its own thickness** (build). Under the old law any load hung it plumb, inside the trunk. It keeps the bend of the most it has carried, so an emptied stalk does not spring up. Only a cluster with both a `rachis` and fruit feels it; no shipped tree has both.
+- **Nuts on an unforked axis press each other aside** (build), by the contact open petals already have. Fruit of a forked cluster is not solved for contact.
+- **In a drawn cut a cluster goes with its seat** (build), however low its fruit hangs, so none stays in the air.
+- **The crownshaft stays out** (host). A royal palm's clusters come to hang below its fronds, but the green sheath they stand under is missing. Whether that is built is the host's later decision.
+- **Unreal shows the flowers and not the fruit**, as on every tree there today: the C interface hands over no growth or ripeness of a fruit. Its material also holds a flower's opening to 1, so on a palm that flowers all year some clusters flower in the wrong month there. Left to a spec of its own (build, put to the host 29 Dec 2026).
