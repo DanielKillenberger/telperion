@@ -38,6 +38,7 @@
 #include "RenderUtils.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "TelperionBarkView.h"
 #include "TelperionCoords.h"
 #include "TelperionDefaultMaterials.h"
 #include "TelperionTreeActor.h"
@@ -1721,42 +1722,18 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
 
             // Shot 8: Tight sunlit macro close-up of the Japanese Maple lower trunk (smooth grey-brown bark parity).
             const double MTrunkFocusZ = FMath::Clamp(MHeight * 0.14, 38.0, 75.0);
-            double MTrunkRadiusCm = 10.0;
-            FVector MTrunkAxisXY = FVector::ZeroVector;
-            if (MapleWoodPositions.Num() > 0)
+            TArray<FVector> MapleLeaves;
+            for (int32 i = 0; i < MapleLeafCount; ++i)
             {
-                FVector MSumXY = FVector::ZeroVector;
-                int32 MBandCount = 0;
-                for (const FVector& Pos : MapleWoodPositions)
-                {
-                    if (Pos.Z >= MTrunkFocusZ - 18.0 && Pos.Z <= MTrunkFocusZ + 18.0)
-                    {
-                        MSumXY.X += Pos.X;
-                        MSumXY.Y += Pos.Y;
-                        ++MBandCount;
-                    }
-                }
-                if (MBandCount > 0)
-                {
-                    MTrunkAxisXY = MSumXY / static_cast<double>(MBandCount);
-                    double MMaxR = 0.0;
-                    for (const FVector& Pos : MapleWoodPositions)
-                    {
-                        if (Pos.Z >= MTrunkFocusZ - 18.0 && Pos.Z <= MTrunkFocusZ + 18.0)
-                        {
-                            const double R = FVector2D(Pos.X - MTrunkAxisXY.X, Pos.Y - MTrunkAxisXY.Y).Size();
-                            MMaxR = FMath::Max(MMaxR, R);
-                        }
-                    }
-                    if (MMaxR > 2.0 && MMaxR < 100.0)
-                    {
-                        MTrunkRadiusCm = MMaxR;
-                    }
-                }
+                FTransform Leaf;
+                if (MLeaf->GetInstanceTransform(i, Leaf, true)) MapleLeaves.Add(Leaf.GetLocation());
             }
-            const FVector MShot8Target(MTrunkAxisXY.X, MTrunkAxisXY.Y, MTrunkFocusZ);
-            const FVector MShot8Loc = MShot8Target + Shot3Dir * (MTrunkRadiusCm + 58.0) + FVector(0.0, 0.0, 4.0);
-            bAllSaved &= CaptureShot(MShot8Loc, MShot8Target, 36.0f, TEXT("08_maple_bark_closeup.png"), false);
+            const FTelperionBarkView MBark = FTelperionBarkView::Find(MapleWoodPositions, MapleLeaves, MapleActor->GetActorLocation(),
+                MTrunkFocusZ, Shot3Dir, 58.0);
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("Maple bark: trunk %s, radius %.1f cm, side %s for %s, %d leaves or twigs before it"),
+                *MBark.Trunk.ToString(), MBark.RadiusCm, *MBark.Side.ToString(), *Shot3Dir.ToString(), MBark.Hiding);
+            const FVector MShot8Loc = MBark.Trunk + MBark.Side * (MBark.RadiusCm + 58.0) + FVector(0.0, 0.0, 4.0);
+            bAllSaved &= CaptureShot(MShot8Loc, MBark.Trunk, 36.0f, TEXT("08_maple_bark_closeup.png"), false);
 
             // Shot 7 & 7b: Japanese Maple A/B masked palmate leaf shadow proof.
             const FVector MShadowCenter = MCenterXY + ShadowDirXY * (MRadius * 0.72);

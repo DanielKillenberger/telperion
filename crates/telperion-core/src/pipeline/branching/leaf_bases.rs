@@ -225,6 +225,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         let oldest = f64::from(bases.saturating_sub(1));
         let spacing = clothed / oldest.max(1.);
         let first = out.len();
+        let highest = (top - gone).max(0.);
         for k in 0..bases {
             let age = if oldest > 0. {
                 f64::from(k) / oldest
@@ -237,7 +238,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
                 continue;
             }
             let (at, _, _, girth) = along(tree, &stem, &depth, want);
-            let (from, axis) = centreline(tree, &stem, &depth, (top - gone).max(0.), want, girth);
+            let (from, axis) = centreline(tree, &stem, &depth, highest, want, girth);
             let (sin, cos) = ((crown.rosette_fronds + f64::from(k))
                 * p.rosette_divergence.to_radians())
             .sin_cos_fixed();
@@ -281,7 +282,9 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         for base in bases {
             (base.bark, base.cell) = (bark, cell);
             base.heading = base.lean(p);
-            base.swing = swing(tree, &stem, base);
+            let want = top + clothed * base.age - gone;
+            let half = averaged(depth[depth.len() - 1], highest, want, base.girth);
+            base.swing = swing(tree, &stem, &depth, [want - half, want + half], base);
         }
     }
     out.retain(|base| base.stands(p) && base.clears(p));
@@ -558,23 +561,36 @@ fn section(
 }
 
 /// How far the stem stands out past its girth under a base. The base is set on
-/// the smoothed centreline, and the trunk turns about that at every node.
-fn swing(tree: &Tree, stem: &[usize], base: &LeafBase) -> f64 {
+/// the smoothed centreline, and the trunk turns about that at every node. Only
+/// the stretch `mean` of depths the centreline is averaged over there, and the
+/// base's own height, can stand out from it: a trunk that turns back on itself
+/// comes level with the base again metres away.
+fn swing(tree: &Tree, stem: &[usize], depth: &[f64], mean: [f64; 2], base: &LeafBase) -> f64 {
     let tall = base.cell[0][1].abs().max(base.cell[1][1].abs());
     let broad = base.cell[0][0].abs().max(base.cell[1][0].abs());
     let off = |i: usize| {
         let v = tree.nodes[i].position - base.from;
         (v.dot(base.axis), v - base.axis * v.dot(base.axis))
     };
+    let (first, last) = (mean[0] - tall, mean[1] + tall);
     let mut most = 0_f64;
-    for pair in stem.windows(2) {
+    for (pair, run) in stem.windows(2).zip(depth.windows(2)) {
+        if run[1] < first || run[0] > last {
+            continue;
+        }
         let ((a, from), (b, to)) = (off(pair[0]), off(pair[1]));
-        if a.min(b) > tall || a.max(b) < -tall {
+        // The share of the segment the stretch begins and ends at.
+        let share = |d: f64| ((d - run[0]) / (run[1] - run[0]).max(1e-12)).clamp(0., 1.);
+        let (begin, end) = (share(first), share(last));
+        let level = |t: f64| a + (b - a) * t;
+        if level(begin).min(level(end)) > tall || level(begin).max(level(end)) < -tall {
             continue;
         }
         for edge in [-tall, tall] {
-            let t = ((edge - a) / (b - a)).clamp(0., 1.);
-            let out = from + (to - from) * if t.is_finite() { t } else { 0. };
+            // Along a level segment the two edges are its two ends.
+            let t = ((edge - a) / (b - a)).clamp(begin, end);
+            let t = if t.is_nan() { begin } else { t };
+            let out = from + (to - from) * t;
             // As far as it stands the way the base's nearest edge faces.
             let away = out.normalized().dot(base.radial).clamp(-1., 1.);
             let past = (away.acos_fixed() - broad).max(0.);
@@ -635,6 +651,13 @@ pub(crate) fn polyline(tree: &Tree, apex: usize) -> (Vec<usize>, Vec<f64>) {
     (stem, depth)
 }
 
+/// How far either way of the depth `at` the centreline is the mean over: two
+/// girths, narrowed toward either end of the clothed run, `top` to `run`, so a
+/// base near the crown or the foot stays centred on its own place.
+fn averaged(run: f64, top: f64, at: f64, girth: f64) -> f64 {
+    (2. * girth).min(at - top).min(run - at).max(0.)
+}
+
 /// The stem's centreline about a depth: the mean of its polyline over a
 /// trunk's width either way, and the way that mean runs there. A stem's
 /// polyline turns at every node by its crookedness, and a lattice laid on each
@@ -651,12 +674,10 @@ pub(super) fn centreline(
     girth: f64,
 ) -> (Vec3, Vec3) {
     let run = depth[depth.len() - 1];
-    // Symmetric about a depth, narrowed toward either end of the clothed run
-    // so a base near the crown or the foot stays centred on its own place.
     let mean = |at: f64| {
         const SAMPLES: u32 = 9;
         let at = at.clamp(top, run);
-        let half = (2. * girth).min(at - top).min(run - at);
+        let half = averaged(run, top, at, girth);
         let mut sum = Vec3::ZERO;
         for k in 0..SAMPLES {
             let d = at - half + 2. * half * f64::from(k) / f64::from(SAMPLES - 1);
@@ -710,4 +731,41 @@ pub(crate) fn along(
     // the common fork. Stem clothing retains its original parent.
     let owner = if tree.nodes[upper].stem { at } else { upper };
     (owner, above + (below - above) * t, axis, girth)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tree::Node;
+
+    #[test]
+    fn a_stem_level_with_a_base_is_asked_at_both_its_ends() {
+        let ends = [0.5, 3.].map(|x| {
+            let mut node = Node::root();
+            node.position = Vec3::new(x, 0., 0.);
+            node
+        });
+        let tree = Tree {
+            nodes: ends.to_vec(),
+            ..Default::default()
+        };
+        let base = LeafBase {
+            at: 0,
+            from: Vec3::ZERO,
+            radial: Vec3::new(1., 0., 0.),
+            heading: Vec3::new(1., 0., 0.),
+            age: 0.,
+            establishment: 1.,
+            girth: 0.2,
+            axis: Vec3::new(0., 1., 0.),
+            swing: 0.,
+            bark: 0.2,
+            cell: [[0.1; 2]; 2],
+            under: None,
+        };
+        let asked = |last: f64| swing(&tree, &[0, 1], &[0., 2.5], [0., last], &base);
+        assert!((asked(2.5) - 3.).abs() < 1e-9);
+        // The stretch and the base's height of 0.1 end within the segment.
+        assert!((asked(1.) - 1.6).abs() < 1e-9);
+    }
 }
