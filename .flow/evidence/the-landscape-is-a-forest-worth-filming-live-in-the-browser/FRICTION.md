@@ -109,3 +109,5 @@
 29 Dec 2026. After eight minutes waiting for the card the queued left-bank comparison was withdrawn without starting, to avoid overlapping the next drawing-test reservation. Reserve a specific time for repeat measurements when the tests are running.
 
 29 Dec 2026. The matched fern promotion trials waited over a minute behind another card job. Build both variants before taking the lock, then compare in the same turn. A quiet slot is still needed for a final budget verdict.
+
+29 Dec 2026. The first paired comparison started after about 40 seconds in the shared card queue. The combined final drawing checks waited over a minute, still behind two other jobs. Keeping the grown packets for the next build saved a second 95-second growth pass. Schedule the final quiet reading after collecting the pictures.
