@@ -156,7 +156,7 @@ type Grid = Vec<[u32; SIDES + 1]>;
 /// stalk is and how many times the fruit's skin is halved.
 const COARSE: [(usize, usize, Round, usize); 4] = [
     (8, 8, Round::Far, 3),
-    (4, 8, Round::Bare, 2),
+    (4, 8, Round::Plain, 2),
     (2, 4, Round::Cup, 1),
     (2, 2, Round::Cup, 1),
 ];

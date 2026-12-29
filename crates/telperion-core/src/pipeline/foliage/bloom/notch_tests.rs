@@ -1,14 +1,15 @@
 use super::*;
 
 /// The triangles a flower of five petals takes at each level, its stalk
-/// with it, coarsest first.
+/// with it, coarsest first. A far one spends nine on its calyx: without it
+/// the crown is up to 8 % too bright.
 const FIVE: [usize; 6] = [
-    5 * 2 + 6,
-    5 * 4 + 6,
-    5 * 6 + 6,
-    5 * 8 + 18,
-    5 * 18 + 72,
-    5 * 120 + 72,
+    5 * 2 + 15,
+    5 * 4 + 15,
+    5 * 6 + 15,
+    5 * 8 + 21,
+    5 * 18 + 66,
+    5 * 120 + 66,
 ];
 
 fn yoshino(petal_notch: f64) -> BloomParams {

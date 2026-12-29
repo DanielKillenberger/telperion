@@ -28,8 +28,8 @@ const EVERY: &[usize] = &[0, 1, 2, 3, 4, 5, 6, 7, ACROSS];
 /// least and keeps the fewest columns. The end keeps the notch's floor.
 const LEVELS: [(Rows, Round, usize); 6] = [
     (&[(ALONG, &[0, 4, 8])], Round::Far, 3),
-    (&[(ALONG, &[0, 3, 4, 5, 8])], Round::Bare, 2),
-    (&[(3, &[0, 8]), (ALONG, &[0, 2, 4, 6, 8])], Round::Bare, 2),
+    (&[(ALONG, &[0, 3, 4, 5, 8])], Round::Plain, 2),
+    (&[(3, &[0, 8]), (ALONG, &[0, 2, 4, 6, 8])], Round::Plain, 2),
     (&[(5, &[0, 4, 8]), (ALONG, &[0, 3, 4, 5, 8])], Round::Cup, 1),
     (
         &[

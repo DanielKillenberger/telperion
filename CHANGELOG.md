@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
-The npm package.
+29 Dec 2026 · Against 0.6.2. The npm package.
 
 **A saved tree opens with one call, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses five old names: two of bark, two of the clear trunk and `limbLift`. In npm the rest of most games' code stays as it is; C and Unreal change more. The same seed grows a different tree of the same character, a saved one too. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
 
@@ -27,6 +27,13 @@ You change no code, unless yours reads `aAlong` in the steps: [its layout change
 - **Drawing them takes the same triangles and a little more time.** In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, and the steps of a spruce are some 9 % larger in memory.
 - **Making the steps of a tree takes about twice as long as in 0.6.2**, with all that changed for them in this release: on a Mac 0.5 s for an oak of 40 years where it took 0.24, and 0.95 s for a spruce of 30 years, which has two and a half times the leaves, where it took 0.38.
 - **`output.steps.leaf`**, of the new type `FarLeaf`, holds what a leaf shows from afar. Steps you stored with 0.6.2 lack it and are drawn as before.
+
+### A cherry in flower keeps its colour as you step back
+
+You change no code. This is for a single tree in Studio, and for the trees near you in a forest there, which draw the full flower.
+
+- **Far flowers keep the dark red cup under their petals.** It was left out from about 5 m on, so against a low sun a cherry's flowers were up to 8.5 % brighter from afar than up close. They are now at most 6.3 % brighter in the steps between; a flower under four pixels across, from about 13 m on, is still a flat patch of petal colour without a cup.
+- **Close by, drawing it takes longer**: 18.4 ms where it took 14.0 at 6 m from a tree with 135,000 flowers, 9.9 for 8.9 at 10 m, and the same from 12 m on (1080p, M3 Max).
 
 ### Bark breaks into plates and flakes, never into level bands
 

@@ -6,10 +6,10 @@ use crate::tree::{Node, NodeIdentity};
 /// A floret's transform before packing.
 type Matrix = [f32; 16];
 /// The vertices of the element's stalks (`stalk.rs`): the pedicel seen from
-/// far off, the bare one, the one that ends in the calyx's three rings and the whole one with all six,
-/// the rachis's three ribbons (three rings, five and nine) and its tube.
+/// far off and the plain one, whose calyx has three rings, the one with four
+/// and the whole one with all six, the rachis's three ribbons (three rings, five and nine) and its tube.
 const STALKS: usize = PEDICELS + (2 * (3 + 5 + RINGS) + SIDES / 2 * RINGS) as usize;
-const PEDICELS: usize = (SIDES / 2 * (2 + 2 + 4) + SIDES * 7) as usize;
+const PEDICELS: usize = (SIDES / 2 * (4 + 4 + 5) + SIDES * 7) as usize;
 
 /// A stem of `count` nodes a metre apart, each a tip bloom of `share`.
 fn stem(count: u32, share: f64) -> Tree {
@@ -432,10 +432,12 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
             .filter(|&&i| (first..rachis).contains(&(i as usize)))
             .count()
     };
-    // Bare, ending in the calyx, then round with all of the calyx's rings.
+    // Three sides that widen straight to the petals, three with the calyx's
+    // waist, then six with all of its rings. A quad is two triangles, and the
+    // last ring, a point, leaves one of them.
     let mut round: Vec<_> = florets.iter().map(|l| pedicels(&level(l))).collect();
     round.dedup();
-    assert_eq!(round, [3, 3 * 3, 6 * 6].map(|quads| quads * SIDES as usize));
+    assert_eq!(round, [3 * 5, 3 * 7, 6 * 11].map(|triangles| 3 * triangles));
     let stalk = |i: &u32| !(rachis..first + STALKS).contains(&(*i as usize));
     assert!(florets.iter().all(|l| level(l).iter().all(stalk)));
     assert!(e.indices.iter().all(|&i| (i as usize) < rachis));
@@ -810,6 +812,33 @@ fn maturing_fruit_keeps_a_closed_skin_inside_the_fused_floret() {
             .chunks_exact(2)
             .any(|c| c[0] == corolla_fusion as f32));
         e.validate().unwrap();
+    }
+}
+
+/// Every level draws the calyx, closed under the petals: it is darker than
+/// they are, and a level without it stood 8 % too bright in a cherry's crown.
+#[test]
+fn every_level_closes_its_calyx_under_the_petals() {
+    let cherry = crate::presets::Preset::YoshinoCherry.parameters().bloom;
+    let fused = BloomParams {
+        corolla_fusion: 0.7,
+        ..cherry
+    };
+    for shape in [cherry, fused] {
+        let e = element(&shape).unwrap();
+        for l in &e.levels[RACHIS_LEVELS..] {
+            let drawn = &e.level_indices[l.indices.start as usize..l.indices.end as usize];
+            let ring = |i: &u32| {
+                let at = &e.coords[2 * *i as usize..][..2];
+                (at[0] == PEDICEL).then(|| at[1] as u32 / SIDES)
+            };
+            let has = |wanted| drawn.iter().filter_map(ring).any(|r| r == wanted);
+            // Its foot, its brim and the point that closes it.
+            assert!(
+                [RINGS, RINGS + 3, RINGS + 5].map(has).iter().all(|h| *h),
+                "{l:?}"
+            );
+        }
     }
 }
 

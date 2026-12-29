@@ -16,14 +16,18 @@
 # Tuned with `tune`: session yoshino, iteration 8 (species-yoshino-cherry).
 # Form, canopy, leaf, material, bloom and root rows are fitted by eye on GPU
 # stills at seeds 42, 1, 2 and 3; the four `/traits/wood` rows are cited.
+# Seven form rows were fitted again over seeds 1 to 35 and 42: session
+# cherry-habit, iteration 2 (the-yoshino-cherry-is-broad-again).
 
 # The age the harness opens the tree at; the engine grows the tree to it.
 /age = 40.0
 
-# Unified shoot law, spring habit checked at seeds 1, 2 and 3. Relax
-# leadership low in the crown and let relay forks diminish with order.
-# Laterals lift first and level out as the axis ages. Partial crown arrest
-# keeps the vase spreading while individual shoots still rise above it.
+# Unified shoot law, habit checked at seeds 1 to 11 and 42. Few side buds
+# sprout on a year's shoot, and a side shoot is hardly older in character than
+# its parent, so a few limbs win early and carry the crown outward from the
+# lower stem. Four in ten young tips end each year and leave the growth to side
+# shoots, which keeps the crown low and broad; older orders do so less.
+# Partial crown arrest lets single shoots rise above the vase.
 /radii/trunkRadius = 0.018
 /traits/form/heightScale = 32.0
 /traits/form/shootMaxM = 0.95
@@ -31,29 +35,30 @@
 # kept the first limbs off the ground. Begun small, a sapling at 0.13 grew one
 # into a second stem; a leader that holds it back is set by eye.
 /traits/form/apicalControl = 0.35
-/traits/form/branchReadiness = 3.6
-/traits/form/paStepBranch = 0.23
+/traits/form/branchReadiness = 1.8
+/traits/form/paStepBranch = 0.05
 /traits/form/paAgingRate = 0.0047
+/traits/form/insertionRad = 0.85
 /traits/form/insertionPaSlope = 0.35
-/traits/form/lateralAngleTarget = 1.1
+/traits/form/lateralAngleTarget = 0.83
 /traits/form/lateralPitchHi = -0.06
 /traits/form/tropism = 0.3
 /traits/form/tropismHi = 0.05
 /traits/form/phototropism = 0.26
 /traits/form/wanderRadPerM = 0.25
 /traits/form/wanderHi = 0.88
-/traits/form/sympodialAbort = 0.25
+/traits/form/sympodialAbort = 0.4
 /traits/form/phyllotaxisRad = 2.51327412
 /traits/form/lateralPlanarity = 0.0
 /traits/form/neighbourCloseness = 0.7
-/traits/form/budStockPerM = 60.0
+/traits/form/budStockPerM = 70.0
 /traits/form/budDecayRate = 0.025
 /traits/form/fineShootLeafM2 = 0.032
 /traits/form/twigDroopLo = 0.15
 /traits/form/twigDroopHi = 0.48
 /traits/form/twigReachM = 1.26
 /traits/form/apicalRelax = 1.0
-/traits/form/sympodialOrderDecay = 0.53
+/traits/form/sympodialOrderDecay = 0.33
 /traits/form/apicalRelaxHeightM = 6.5
 /traits/form/crownArrest = 0.28
 
