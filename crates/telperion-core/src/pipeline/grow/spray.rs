@@ -6,7 +6,7 @@
 
 use super::rng::{key_mix, unit_f64};
 use super::spray_lod::{
-    build_conifer_levels, leaf_cluster, needle_cluster, slice_area, ShootNeedle, FAR,
+    build_conifer_levels, keep_solid, leaf_cluster, needle_cluster, slice_area, ShootNeedle, FAR,
 };
 use super::spray_sparse::SPARSE;
 use super::traits::Traits;
@@ -305,10 +305,11 @@ fn build_conifer_frond(
         &base.indices
     };
     let seat = Seat::new(base);
-    let coarse_indices = &*seat.drawn(level_slice(0));
+    let coarse_blade = level_slice(0);
+    let coarse_indices = &*seat.drawn(coarse_blade);
     // Skip any disjoint strips before the first level that still draws
     // the blade. Otherwise only copy zero would ever show its pinnules.
-    let fine_indices = (1..base.levels.len())
+    let fine_blade = (1..base.levels.len())
         .map(level_slice)
         .find(|slice| {
             base.anatomy
@@ -316,7 +317,7 @@ fn build_conifer_frond(
                 .is_none_or(|a| slice.iter().any(|&i| a.vertices.contains(&(i as usize))))
         })
         .unwrap_or(&base.indices);
-    let fine_indices = &*seat.drawn(fine_indices);
+    let fine_indices = &*seat.drawn(fine_blade);
     // Those needles have fewer sections than their leaf, whose area they keep.
     let full = base.anatomy.as_ref().map_or(1., |a| {
         let blade = |list: &[u32]| {
@@ -540,13 +541,14 @@ fn build_conifer_frond(
     let n_clusters: usize = clusters.iter().map(|(n, by)| n.div_ceil(*by)).sum();
     let stout = 0.92 + 0.14 * sa;
     let [of_needles, of_leaves] = clusters.map(|(n, by)| n as f64 / n.div_ceil(by).max(1) as f64);
+    // By the blades alone: a notch lets the stalks grow in at every width.
     let widened = [
         (
             1.,
-            needle_cluster(base, coarse_indices, fine_indices, of_needles),
+            needle_cluster(base, coarse_blade, fine_blade, of_needles),
         ),
         if n_needles > own {
-            leaf_cluster(base, coarse_indices, fine_indices, of_leaves, stout * full)
+            leaf_cluster(base, coarse_blade, fine_blade, of_leaves, stout * full)
         } else {
             (1., 1.)
         },
@@ -571,6 +573,7 @@ fn build_conifer_frond(
         let sc_rad = sc_len * stout;
         leaves += sc_len * sc_rad;
         let v_off = positions.len() as u32;
+        let first = [indices.len(), coarse.len()];
         let (use_fine, sc_rad) = if i == 0 {
             (&base.indices[..], sc_rad)
         } else {
@@ -599,6 +602,10 @@ fn build_conifer_frond(
         };
         for &idx in use_coarse {
             coarse.push(v_off + idx);
+        }
+        if i != 0 {
+            seat.keep(&positions, &mut indices, first[0]);
+            seat.keep(&positions, &mut coarse, first[1]);
         }
         let (k, set) = if i < own { (i, 0) } else { (i - own, 1) };
         if k % clusters[set].1 == 0 {
