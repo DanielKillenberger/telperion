@@ -196,7 +196,8 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     let shadowed = select(0.0, 1.0 - map_sun, kind.fade.w < 0.5);
     occlusion = mix(occlusion, 0.6 + 0.4 * occlusion, 0.7 * shadowed) * (1.0 + 0.2 * shadowed);
     let contact = smoothstep(0.48, 0.8, in.shade) * (1.0 - rise);
-    let sky_light = ambient(n) * occlusion * (1.0 - 0.42 * contact) * ss.x;
+    let sky_light = ambient(n) * occlusion * (1.0 - 0.42 * contact) * ss.x
+        + bank_fill(in.world, n, ss.x) * (occlusion * 0.48);
     let behind = clamp(dot(-to_eye, towards), 0.0, 1.0);
     let back = max(dot(-facing, towards), 0.0);
     let scatter = (0.12 + 0.82 * behind * behind * behind) * (0.28 + 0.72 * back);
@@ -275,7 +276,8 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     let terminator = smoothstep(-0.05, 0.12, dot(n_geo, towards));
     let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen;
     let under = smoothstep(-0.7, 0.4, n_geo.y) * smoothstep(0.08, 0.39, in.rise);
-    let sky_light = ambient(n) * (1.0 - 0.4 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * under) * ss.x;
+    let sky_light = ambient(n) * (1.0 - 0.4 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * under) * ss.x
+        + bank_fill(p, n, ss.x) * (0.46 + 0.78 * under);
     let half_way = normalize(towards + to_eye);
     let lit = max(dot(n, half_way), 0.0);
     let gloss = pow(lit, 22.0) * (0.009 + 0.042 * wet) * (1.0 - 0.8 * moss);
@@ -341,7 +343,8 @@ fn stone_fragment(in: GrowthVarying) -> @location(0) vec4<f32> {
         }
         // Both sides take diffuse bounce from the bank under the leaf.
         let bounce = u.sun.rgb * vec3f(1.0, 0.82, 0.6) * 0.012;
-        let sky = (ambient(n) * (0.75 + 0.20 * n.y) + bounce) * ss.x;
+        let sky = (ambient(n) * (0.75 + 0.20 * n.y) + bounce) * ss.x
+            + bank_fill(in.world, n, ss.x) * 0.71;
         let sun = u.sun.rgb * light * max(dot(n, u.sun_direction.xyz), 0.0);
         return vec4f(tone(aerial_haze(in.world, litter * (sky + sun))), 1.0);
     }

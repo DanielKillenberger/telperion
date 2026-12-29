@@ -46,6 +46,8 @@ Working allocations in order of expected gain per millisecond, using the earlier
 
 Keep the near ground rich within 6 m. Use overlapping curled blades of local trees, twigs, flakes of bark, cones, moss cushions, seedlings and small herbs. Let fine tufts bend under their weight. Vary age, dry straw and seed heads. Concentrate grass at the water and in gaps. Break the line of reeds. Check warm bounce on lower trunks, relief in bark furrows and the contact at roots and stones. Check the depth of crowns and fronds, the soft sheen above a leaf, paler duller undersides, visible veins, varied pigment, and transmission only under incident sun.
 
+At normal brightness the shaded stones and open bank should read clearly. Reserve display values below about 8 of 255 for actual crevices. Keep the opening over the water as a source of sky and the opposite bank as a source of warm reflected light. Ferns run from yellow green to olive. Check for a dark hole in the birch near the sun. The light and detail settings belong to the live woodland. Keep the close trunk and the divisions of the spruce against the sky. A speed improvement that breaks these is rejected. Record the paired results, the limits of the motion test and unfinished work in the [creek measurements](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#choosing-the-distant-groups).
+
 ## Boundaries
 
 - No change to how trees grow. Presets and saved trees stay.

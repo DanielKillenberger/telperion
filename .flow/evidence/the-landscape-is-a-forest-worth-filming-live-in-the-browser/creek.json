@@ -70,7 +70,14 @@
         "lichenStrength": 0.35,
         "lichenCoverage": 0.19,
         "barkGrainStrength": 0.16,
-        "cavityStrength": 0.31
+        "cavityStrength": 0.31,
+        "interiorDarkening": 0.78,
+        "skyOcclusionStrength": 0.65,
+        "canopyNormal": 0.4,
+        "leafChromaVariation": 0.52,
+        "veinContrast": 0.69,
+        "bladeGrainScale": 60,
+        "bladeGrainStrength": 0.11
       }
     },
     "83007": {
@@ -108,7 +115,10 @@
         "lichenScale": 0.066,
         "lichenRed": 0.44,
         "lichenGreen": 0.45,
-        "lichenBlue": 0.29
+        "lichenBlue": 0.29,
+        "skyOcclusionStrength": 0.65,
+        "canopyNormal": 0.43,
+        "interiorDarkening": 0.76
       }
     },
     "83035": {
@@ -120,7 +130,10 @@
         "barkMoss": 0.75,
         "lichenCoverage": 0.14,
         "lichenStrength": 0.37,
-        "lichenScale": 0.051
+        "lichenScale": 0.051,
+        "canopyNormal": 0.37,
+        "interiorDarkening": 0.59,
+        "skyOcclusionStrength": 0.62
       }
     }
   },
@@ -134,18 +147,25 @@
   "swordFernMaterial": {
     "leafFrontRed": 0.0066,
     "leafFrontGreen": 0.015,
-    "leafFrontBlue": 0.013,
+    "leafFrontBlue": 0.006,
     "leafBackRed": 0.011,
     "leafBackGreen": 0.026,
-    "leafBackBlue": 0.021,
+    "leafBackBlue": 0.012,
     "transmissionRed": 0.086,
     "transmissionGreen": 0.224,
-    "transmissionBlue": 0.111,
+    "transmissionBlue": 0.06,
     "transmissionStrength": 0.125,
     "leafDeadRed": 0.094,
     "leafDeadGreen": 0.054,
     "leafDeadBlue": 0.011,
-    "leafChromaVariation": 0.68,
+    "leafChromaVariation": 0.73,
+    "cuticleGloss": 0.24,
+    "leafReflectance": 0.012,
+    "leafSheen": 0.033,
+    "veinContrast": 0.65,
+    "bladeMottleStrength": 0.13,
+    "bladeGrainScale": 44,
+    "bladeGrainStrength": 0.11,
     "marginWidth": 0.035,
     "marginRed": 0.012,
     "marginGreen": 0.004,
@@ -297,7 +317,8 @@
       29.12,
       54.0
     ],
-    "presetId": "european-beech"
+    "presetIds": ["european-beech", "oregon-white-oak", "silver-birch", "scots-pine"],
+    "familySeeds": [83005]
   },
   "bankStones": {
     "centreXZ": [
