@@ -12,16 +12,15 @@ A tree is cut where it hangs in summer, in full leaf. One that is shown with few
 
 ## What is known
 
-Measured in the core on 28 and 29 Dec 2026 on the Yoshino cherry, parted and built again:
+Measured in the core on 29 Dec 2026 on the Yoshino cherry of 20 years, four seeds, parted and built again:
 
-- The wood stands up to 4 mm off.
-- Up to 1 leaf in 25 is missing, and up to a quarter of the faces of its thin twigs. One cut has 10 % less face in all.
-- Read in the code, not run: the lift comes from the leaf that is not there (`sag_into`, `leaf_load`). A cut takes leaf, so it changes the lift of what stays.
-- This is older than the change that found it: a growing tree was always cut in its summer pose (`engine.rs`, `cut`).
+- What stands after both keeps its place to a millimetre: the lift of the leaf a cut took is remembered since the change before this one.
+- Near the saw up to 1 leaf in 25 is missing, and up to a third of the faces of its thin twigs. One cut has 7 % less face in all.
+- The written contract of `GrowthSession::cut` says it: "as the committed year draws it in summer". `mesh_pick.rs` aims by the same pose. It is older than the change that found it.
 
 ## Decision Context
 
-- Builder, 29 Dec 2026: cutting in the shown pose alone does not cure it. The leaf that fell has to be remembered too, for the rest of the year, or the wood moves once it is gone. That is a second thing to remember and touches how every cut is aimed, so it is its own change.
+- Builder, 29 Dec 2026: a growing tree does not know at which day of the year it was shown. Aiming by the shown pose needs that day from the caller, in Rust, C and Unreal, and the pick has to follow. A tree shown in summer is cut rightly today, so the birthday must not simply be taken instead.
 
 ## Acceptance Criteria
 
@@ -34,4 +33,5 @@ Measured in the core on 28 and 29 Dec 2026 on the Yoshino cherry, parted and bui
 
 ## Open questions
 
+- How the caller names the day, and what a saved file without one means.
 - Which other species are out of full leaf at their birthday. Not counted.

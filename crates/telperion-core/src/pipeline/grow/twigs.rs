@@ -253,7 +253,9 @@ pub(super) fn bearing(arena: &Arena, light: &LightField, traits: &Traits) -> Res
                 level,
             });
         }
-        if out.all || out.total_leaf <= 0.0 || out.limbs.iter().any(|b| !b.limb.bare) {
+        // Which limbs are bare stays as it was before a cut of this year.
+        let known = out.all || before.is_some();
+        if known || out.total_leaf <= 0.0 || out.limbs.iter().any(|b| !b.limb.bare) {
             break;
         }
         // The leaf of a crown whose every limb is thick and shaded still hangs.
@@ -1683,10 +1685,12 @@ pub(super) fn append_carried_twigs(
         spread_whole,
         ..
     } = bearing(arena, light, traits)?;
-    if limbs.is_empty() || tree_total_leaf <= 0.0 {
+    let before = arena.uncut();
+    // A tree this year's cuts left no leaf still has the stubs of its twigs.
+    let stubs = before.is_some_and(|before| !before.limbs.is_empty());
+    if limbs.is_empty() || (tree_total_leaf <= 0.0 && !stubs) {
         return Ok(None);
     }
-    let before = arena.uncut();
     let mut shears = shears.filter(|_| CUTS);
     let crown = Crown {
         traits,

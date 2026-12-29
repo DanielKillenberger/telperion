@@ -53,7 +53,8 @@ Silver birch of 20 years, seed 7, cut level by a chainsaw at half its height (3.
 - Builder: without the spring a cut end showed a fault of "A cut limb keeps its width". A limb's drawn run goes on past a dead tip into a side shoot that bears leaves. The tree a cut is measured on has no twigs, so there nothing bore any, and the shoot was read as a side limb, 0.3 mm of 1.8 too thin. It is now told which joints bear (`Tree::bearing`).
 - Builder: a twig is drawn from ring to ring, first from its foot inside the limb. Built again, the sawn one ended at its wood's own radius, up to half again too thick. It now ends on the line to the ring its internode went on to (`Tree::past`). It ends on a straight line there, and the shown twig on the curve of the whole one.
 - Builder, after review round 1: leaves on a limb's own wood are matched by how far from its foot they stood (S2), a twig's width holds on a tree drawn larger (S3), and a cut tree drawn with a part of its leaves says that part of what stands, not of what fell (S5).
-- Builder, on review finding S1: a tree out of full leaf is cut in its summer pose when it is built again, as every growing tree was before this change. Cutting it as shown needs the fallen leaf remembered as well, so it is a change of its own: parked, "A tree cut out of full leaf opens as it was shown".
+- Builder, after review round 2 (S1): out of full leaf, a tree's wood stands higher by the leaf that is not there, and a cut took some of that too, so a cherry at its birthday sank by up to 4 mm when it was built again. A cut now also remembers what leaf each limb held up, 24 bytes a limb, until the next year (`Unfolded::hung`). The cut itself is still made on the tree as it hangs in summer, which is how a growing tree is cut and picked by its written contract. That part is parked: "A tree cut out of full leaf opens as it was shown".
+- Builder, after review round 2 (S4, S7): which limbs are too thick and shaded to bear a leaf is no longer told anew within the year. A cut that took the last leafy limb of an oak made 42 leaves appear on others. A tree left without any leaf keeps its stubs for the year, and a limb without a shoot has none to thin.
 - Host, 29 Dec 2026: the lean of a rebuilt sawn end goes with the limb's foot: parked, "A rebuilt sawn end leans as the saw left it".
 - Builder: a limb that lost any leaf is wounded, however little. A loss under 0.2 % used to round to no wound.
 - Builder: the npm package parts a drawn tree and never cuts a growing one, yet carried the code. It would have passed its ceiling of 2,000,000 bytes by 9,480. The core's new feature `cuts` leaves it out there: 1,994,263 bytes, 339 less than the master it was built on, and 1,971,457 joined with 4edca72c8. It is on by default, for C, Unreal and the renderer.
@@ -86,7 +87,7 @@ The birch of the Unreal check, 20 years, seed 7, cut at half its height, saved, 
 - **R4:** `a_cut_tree_loads_as_it_was_seen` in the C library: the same count, none lost and none new within a centimetre.
 - **R5:** the birch's faces together are within 1 %. Over 18 cuts in six species each face shown was looked for by itself (`every_twig_the_saw_met_shows_its_face`): each is there, or lies inside a thicker limb's face or, on a stub under 2 mm, inside the wood it stands in.
 - **R6:** the tests of the years after a cut pass, two of them on other seeds: a stump keeps its face as often as before, 16 of 24 over twelve seeds of birch and oak, and an oak that loses its own does so a year later.
-- **Wider:** 56 more cuts: seven species, two seeds, at a quarter, a third, a half and 0.7 of the height. In 39 the same leaves stand to a millimetre.
+- **Wider:** 56 more cuts: seven species, two seeds, at a quarter, a third, a half and 0.7 of the height. In 40 the same leaves stand to a millimetre.
 
 What still differs, by its cause:
 
@@ -96,7 +97,7 @@ What still differs, by its cause:
 - **A drooping limb that only grazes the saw** falls when the tree is parted and stands when it is built again: 247 needles of 14,151 and three faces on one spruce.
 - **A needle at a sawn twig's end** may go either way: on a spruce up to 3 in 1,000 stand elsewhere.
 - **A twig that leaves its limb just at the cut** is taken when the tree is parted and stays when it is built again, or the other way round: 28 needles on one pine of 547 and on one oak of 14,915.
-- **A cherry at its birthday** is not in full leaf, and its wood stands up to 4 mm off, since the cut is made on the tree as it hangs in summer. Up to 1 leaf in 25 is missing, and up to a quarter of its thin twigs' faces, by which one cut has 10 % less face.
+- **A cherry at its birthday** is not in full leaf and stands a few millimetres higher than in summer, where it is cut when it is built again. What stands keeps still, but near the saw up to 1 leaf in 25 is missing, and up to a third of its thin twigs' faces, by which one cut has 7 % less face.
 - **A date palm cut below its crown** keeps its lowest fronds when it is parted (775 leaflets), and none when it is built again. So it was before: the grower takes all fronds from a palm that lost its top.
 - **An old oak's limb that runs almost level** is met 0.4 m further along on its own wood. The earlier change draws it a little off where it grew.
 - **In the year after,** twigs of a shortened limb take new places along it.

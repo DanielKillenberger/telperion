@@ -10,7 +10,7 @@ use super::rings::{Rings, Sawn, Taper};
 use super::storage::Scar;
 use super::trim::{Stroke, Trim, TwigEnd};
 use super::twigs::{Limb, SegSpan};
-use super::unfolded::{Uncut, Unfolded};
+use super::unfolded::{Hung, Uncut, Unfolded};
 use super::wood::Wood;
 use crate::tree::{Before, Coat, CutTool, Drawn, Grain, Stood};
 use crate::{Error, Result};
@@ -79,6 +79,7 @@ plain! {
     Scar { parent, station, heading, radius, year }
     Trim { seg, share }
     TwigEnd { seg, length, run, saw }
+    Hung { key, weight, arm }
     Stroke { plane, year, tool, grain }
     Taper { reach, lost }
     Drawn { girth, aside }
@@ -225,11 +226,13 @@ fn put_unfolded(out: &mut Vec<u8>, leaves: Option<&Unfolded>) -> Result<()> {
         spread_whole,
         all,
         limbs,
+        hung,
     }) = leaves
     else {
         return Ok(());
     };
     put_all(out, leaf)?;
+    put_all(out, hung)?;
     put_one(out, &[*reach, *spread, *spread_whole])?;
     put_one(out, all)?;
     put_one(out, &limbs.len())?;
@@ -264,6 +267,7 @@ fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
         return Ok(None);
     }
     let leaf = get_all(from)?;
+    let hung = get_all(from)?;
     let [reach, spread, spread_whole] = Plain::get(from);
     let all = Plain::get(from);
     let count = usize::get(from);
@@ -294,6 +298,7 @@ fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
         spread_whole,
         all,
         limbs,
+        hung,
     }))
 }
 

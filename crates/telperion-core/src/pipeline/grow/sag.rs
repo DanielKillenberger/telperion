@@ -1,12 +1,13 @@
 //! Pass 5 integrated Euler-Bernoulli cantilever sag (`sag/turn.rs` hanging-settle map)
 //! and pre-vs-post-sag moment/stress delta measurement.
 
-use super::arena::Arena;
+use super::arena::{Arena, Segment};
 use super::mechanics::stress_of_section;
 use super::rng::{
     add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, Mat3, MAT3_ID, V3,
 };
 use super::traits::{Traits, GRAVITY};
+use super::unfolded::Hung;
 use crate::math::{sort_by, Transcendental};
 
 /// Hardware-sqrt `hypot` for normal finite magnitudes, falling back to `hypot_fixed`
@@ -102,6 +103,32 @@ pub fn try_sag_tree_at_load(
     let mut scratch = SagScratch::default();
     sag_into(&mut scratch, arena, traits, leaf_load, None)?;
     Ok(scratch.pose)
+}
+
+/// The leaf each limb of a tree no cut has met holds up, by key.
+pub(super) fn hung(arena: &Arena, traits: &Traits) -> crate::Result<Vec<Hung>> {
+    let mut scratch = SagScratch::default();
+    sag_into(&mut scratch, arena, traits, 0.0, None)?;
+    let SagScratch {
+        w_dist,
+        q_dist_tip,
+        w_local,
+        ..
+    } = &scratch;
+    let limbs = arena.segs.iter().enumerate().filter(|(_, s)| s.alive());
+    let limb = |(i, s): (usize, &Segment)| {
+        let (beyond, own) = (w_dist[i], w_local[i]);
+        let way = sub(s.tip_v3(), s.base_v3());
+        let arm = add(q_dist_tip[i], scale(way, beyond + 0.5 * own));
+        Hung {
+            key: s.key,
+            weight: (beyond + own) as f32,
+            arm: arm.map(|x| x as f32),
+        }
+    };
+    let mut out: Vec<Hung> = limbs.map(limb).collect();
+    sort_by(&mut out, |a, b| a.key.cmp(&b.key));
+    Ok(out)
 }
 
 /// What each segment last bore: the level part of its bending moment, in
@@ -303,6 +330,8 @@ fn sag_into(
     refill(q_dist_tip, n, [0.0f64; 3], needed)?;
     refill(w_local, n, 0.0f64, needed)?;
 
+    let before = arena.uncut().filter(|_| year.is_none() && leaf_load < 1.0);
+
     // Bottom-up 3D mass & first-moment gather on unsagged geometry.
     for i in (0..n).rev() {
         let s = &segs[i];
@@ -325,6 +354,18 @@ fn sag_into(
             q_dist_tip[i],
             add(scale(d, w_dist[i]), scale(d, 0.5 * w_local[i])),
         );
+        let (w_here, q_about_base) = match before.and_then(|before| before.hung(s.key)) {
+            Some(was) => {
+                let gone = 1.0 - leaf_load;
+                let all = gone * f64::from(was.weight);
+                let arm = was.arm.map(|x| gone * f64::from(x));
+                w_dist[i] = (all - w_local[i]).max(0.0);
+                let own = scale(d, w_dist[i] + 0.5 * w_local[i]);
+                q_dist_tip[i] = sub(arm, own);
+                (all, arm)
+            }
+            None => (w_here, q_about_base),
+        };
 
         if s.parent != u32::MAX {
             let p = s.parent as usize;

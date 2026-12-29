@@ -7,7 +7,7 @@ use super::convert::{LimbWood, BEHIND_FACE};
 use super::light::LightField;
 use super::pass2::collect_sagged_light_deposits;
 use super::rng::{norm, sub, V3};
-use super::sag::SaggedPose;
+use super::sag::{hung, SaggedPose};
 use super::traits::{ModelConstants, Traits};
 use super::trim::TwigEnd;
 use super::twigs::{bearing, crown_reach, Limb, SegSpan};
@@ -30,6 +30,18 @@ pub struct Unfolded {
     pub all: bool,
     /// The limbs a cut met, by key.
     pub limbs: Vec<Uncut>,
+    /// The leaf each limb of the tree held up, by key.
+    pub hung: Vec<Hung>,
+}
+
+/// The leaf a limb held up, with all it bore: its weight, and that times where
+/// it hung from the limb's foot. Out of full leaf wood stands higher by what is
+/// not there, and what a cut took is not lifted off again until the next year.
+#[derive(Debug, Clone, Copy)]
+pub struct Hung {
+    pub key: u64,
+    pub weight: f32,
+    pub arm: [f32; 3],
 }
 
 /// A limb before a cut of this year met it or what it bore.
@@ -136,6 +148,7 @@ impl Unfolded {
             spread_whole: bearers.spread_whole,
             all: bearers.all,
             limbs: Vec::new(),
+            hung: hung(arena, traits)?,
         })
     }
 
@@ -144,11 +157,17 @@ impl Unfolded {
         at.ok().map(|at| &self.limbs[at])
     }
 
+    pub(super) fn hung(&self, key: u64) -> Option<&Hung> {
+        let at = self.hung.binary_search_by_key(&key, |h| h.key);
+        at.ok().map(|at| &self.hung[at])
+    }
+
     /// The bytes it holds beyond its own.
     pub(super) fn held(&self) -> usize {
         let limb = |l: &Uncut| size_of_val(&*l.joints) + size_of_val(&*l.held);
         let limbs = self.limbs.iter().map(limb).sum::<usize>();
-        size_of_val(&*self.leaf) + size_of_val(&*self.limbs) + limbs
+        let whole = size_of_val(&*self.leaf) + size_of_val(&*self.hung);
+        whole + size_of_val(&*self.limbs) + limbs
     }
 }
 

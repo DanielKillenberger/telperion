@@ -3,10 +3,10 @@
 use super::arena::{compute_arena_stocks, Arena};
 use super::convert::{summer_limbs, tree_from_parts, tree_with_owners, SeasonPose};
 use super::cut_twig_tests::{depth, Specimen, TREES};
-use super::damage::{borne_leaf, margin, released};
+use super::damage::{borne_leaf, margin, released, thin};
 use super::environment_tests::{above, height, sprouts};
 use super::rng::key_mix;
-use super::trim::Trim;
+use super::trim::{thin_twigs, Trim};
 use super::{GrowthSession, ModelConstants, Solid};
 use crate::math::Vec3;
 use crate::over_seeds::{over_seeds, worst_of, UNDER_ONE};
@@ -187,6 +187,27 @@ fn misplaced(tree: Specimen) -> f64 {
     println!("{tree:?}: {all} nodes whole, {same} to the byte, {faces} faces of {count}, radius {wider:.1e}");
     assert!(faces > 0 && faces <= count);
     worst.max(wider / 1e-5)
+}
+
+/// Cuts of one year may take every leaf of a tree. The stubs of its twigs stand
+/// on, and a limb that has no shoot left has none to thin.
+#[test]
+fn a_leafless_tree_keeps_its_stubs_for_the_year() {
+    let mut cut = grown((Preset::SilverBirch, 20., 7));
+    cut.cut(&above(0.5 * height(&cut.session)));
+    let mut arena = cut.session.arena().clone();
+    let stubs = |arena: &Arena| {
+        let tree = cut.drawn(arena);
+        let twigs = tree.nodes.iter().filter(|n| n.kind == NodeKind::Twig);
+        twigs.filter(|n| n.cut).count()
+    };
+    let had = stubs(&arena);
+    for i in 0..arena.segs.len() {
+        thin(&mut arena, i, 0.);
+        assert_eq!(thin_twigs(&mut arena, i, 0.5), 1.);
+    }
+    assert!(had > 10);
+    assert_eq!(stubs(&arena), had);
 }
 
 #[test]
