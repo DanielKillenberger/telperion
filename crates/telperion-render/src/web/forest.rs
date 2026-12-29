@@ -234,6 +234,8 @@ impl WebForestRenderer {
 
     /// Generates one tree from `family_json` and places it at `(x, y, z)`
     /// rotated by `yaw_rad` around Y, returning `{"index","leaves","woodPoints"}`.
+    /// For small plants, `retain_detail` trades host memory and placement
+    /// time for avoiding growth and packing during close-up promotion.
     #[wasm_bindgen(js_name = addTree)]
     pub fn add_tree(
         &self,
@@ -242,6 +244,7 @@ impl WebForestRenderer {
         y: f64,
         z: f64,
         yaw_rad: f64,
+        retain_detail: Option<bool>,
     ) -> std::result::Result<String, JsValue> {
         let family = parsed(family_json).map_err(JsValue::from)?;
         let built = mesh::drawn(&family).map_err(|e| js_val(e.into()))?;
@@ -249,10 +252,12 @@ impl WebForestRenderer {
         let wood_points = built.curve.points.len();
         let placement = TreePlacement::new(Vec3::new(x, y, z), yaw_rad);
         let mut live = self.borrow()?;
-        let index = live
-            .forest
-            .add_tree_with_recipe(&built, family, placement)
-            .map_err(js_val)?;
+        let index = if retain_detail.unwrap_or(false) {
+            live.forest.add_prepared_tree(built, &family, placement)
+        } else {
+            live.forest.add_tree_with_recipe(&built, family, placement)
+        }
+        .map_err(js_val)?;
         Ok(json!({
             "index": index,
             "leaves": leaves,

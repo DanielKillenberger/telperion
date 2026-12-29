@@ -87,6 +87,8 @@ The host asks that each fallen blade keep its family’s size and outline, inclu
 
 - On 29 Dec the host accepted the layered litter, clear shallows, grass and reed changes. Stage the standing wood's close meshes to reduce the start's memory peak without delaying growth. Ease the streaks on bare soil beyond the plane at grazing angles. Check the distance and cost of one finer level of leaf groups at the left bank and reduce the remaining bright pulses of the grass stems. Keep the same light, camera and composition.
 
+- To check the cause of long page intervals, the host asked for three intact walks against three with enough work removed to reach about 15.3 ms GPU p95. Compare in one card turn. Keep the full picture in the product. The [headroom trials](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#frame-headroom-and-long-main-thread-draws) also isolate the CPU cost of promoting close plants. Prepare retained detail only where placement requests it, keeping ordinary recipe and worker behaviour.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.

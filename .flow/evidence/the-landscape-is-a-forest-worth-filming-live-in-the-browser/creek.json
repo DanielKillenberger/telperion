@@ -173,6 +173,7 @@
     "hueRangeLow": -0.034,
     "hueRangeHigh": 0.017
   },
+  "swordFernRetainDetail": true,
   "swordFernFirstSeed": 85209,
   "swordFernXZ": [
     [

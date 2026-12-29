@@ -451,6 +451,26 @@ impl ForestRenderer {
         )
     }
 
+    /// Hold the tree's encoded detail in host memory. Use only where a
+    /// synchronous placement is cheap and rebuilding on promotion is not.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn add_prepared_tree(
+        &mut self,
+        mesh: TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+    ) -> Result<usize> {
+        let mesh = Arc::new(mesh);
+        let source = HeroSource::prepared(Arc::clone(&mesh), &self.gpu.device.limits())?;
+        self.add_tree_inner(
+            &mesh,
+            family,
+            placement,
+            source,
+            crate::material_atlas::anatomy(&mesh.foliage.element)?,
+        )
+    }
+
     /// Adds a tree whose `mesh` was built directly from `mesh::drawn(&family)`,
     /// storing only the lightweight `Family` recipe for lazy LRU Hero promotion
     /// instead of retaining the full `TreeMesh` in CPU RAM.

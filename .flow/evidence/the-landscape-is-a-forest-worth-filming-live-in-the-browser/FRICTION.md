@@ -107,3 +107,5 @@
 29 Dec 2026. The bare-soil timing pair ran at load 13–18 with an 83 ms page interval and the next turn waited over a minute behind other card work. Compare the same path with an intact control alongside each omission and leave the other timed runs provisional.
 
 29 Dec 2026. After eight minutes waiting for the card the queued left-bank comparison was withdrawn without starting, to avoid overlapping the next drawing-test reservation. Reserve a specific time for repeat measurements when the tests are running.
+
+29 Dec 2026. The matched fern promotion trials waited over a minute behind another card job. Build both variants before taking the lock, then compare in the same turn. A quiet slot is still needed for a final budget verdict.

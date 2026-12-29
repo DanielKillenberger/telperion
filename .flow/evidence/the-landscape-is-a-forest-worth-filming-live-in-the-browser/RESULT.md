@@ -841,3 +841,28 @@ Probe one level finer on the broad sheets by doubling their projected group widt
 At 1440p, repeat the forty 0.10-pixel steps with the same growth packets. The widened grass alone (1.15 px half-width, up to 8 times the physical width, earlier taper to the tip) took the rate of luma reversals over 24 in the straw window from 0.0429% to 0.0393%. A single out of four sunlit samples can still outshine the entire unresolved stem. In the next matched trial ease direct, transmitted and specular sunlight down as the covered fraction falls from 0.86 to 0.13. Keep ambient light. This applies only to the multisampled woodland grass. The mean step in the straw window fell from 1.839 to 1.314, p99 from 26 to 18. Strong reversals fell from 0.0429% to 0.0304% in straw, 0.0173% to 0.0133% in the blades and 0.0212% to 0.0178% over the bank. The birch and spruce windows held at 0.4407% and 0.0087%. The grass is slightly darker. Fine stalks and a few bright dots remain.
 
 An empty 2560 × 1440 canvas in the same headless shell used 35 MB of card memory before WebGPU. With the same adapter, timestamp feature and preferred canvas format, doing only a clear at each refresh for 150 frames, peak and rest both measured 78 MB. Removing the entire 78 MB from the staged walks leaves 1739–1827 MB at rest, and up to 2311 MB during preparation. This subtraction is indicative. It does not tell how much of the additional charge is persistent backing storage, upload memory or allocator retention. The empty page alone cannot explain the excess.
+
+## Frame headroom and long main-thread draws
+
+Keep the stand, four samples, full page size and the six-second walk. For this diagnostic only suppress draws in the mirror. In the same browser interleave three controls and three omissions (A B B A A B), warming up at the opening. Time 60 GPU poses per walk separately. With GPU p95 at 17.70 / 17.98 / 17.92 ms, 6.33 / 12.94 / 14.14% of page intervals exceeded 20 ms. Without the 1.64–1.66 ms reflection, p95 fell to 16.20 / 16.11 / 16.23 ms and the late shares to 4.17 / 2.94 / 4.50%. In the second and subsequent walks, returning to the opening could carry two uploads into a walk.
+
+Repeat the interleaving in one turn, draining pending work at the opening. Omit the grass as well as the reflection to reach the proposed 15.3 ms p95. Count 48 GPU poses per walk. No in-walk uploads. One-minute load 16.86 to 10.98.
+
+| Walk | GPU median / p95 ms | Page median / p95 ms | Over 20 ms | Max page ms |
+| --- | ---: | ---: | ---: | ---: |
+| Control 1 | 16.75 / 17.38 | 16.7 / 16.8 | 3.22% | 50.1 |
+| Omission 1 | 14.11 / 14.81 | 16.7 / 16.8 | 2.94% | 50.0 |
+| Omission 2 | 14.10 / 14.77 | 16.7 / 16.8 | 3.25% | 66.6 |
+| Control 2 | 17.01 / 17.67 | 16.7 / 33.4 | 14.01% | 50.1 |
+| Control 3 | 17.01 / 17.63 | 16.7 / 33.4 | 14.01% | 50.0 |
+| Omission 3 | 14.22 / 14.92 | 16.7 / 33.3 | 5.42% | 66.7 |
+
+Headroom helps, but even 14.8 ms does not bring the late share down to 1–2%. The gaps near 2.25, 2.67, 3.05, 3.62, 4.20, 4.55 and 4.90 seconds correspond to 36–91 ms CPU draws. In a 180-pose follow-up, tracing the calls around the draw isolated nine stalls at indices 66, 67, 79, 90, 106, 125, 131, 135 and 145. The CPU spent 36–46 ms before the first graphics command, immediately before preparing curve or foliage buffers.
+
+Only the 34 ground ferns used synchronous recipes. On admission to a close slot, each recipe passes through the full grower again. In the first pair change only these placements to the worker stream. Worst draw on the CPU 59.5 → 10.4 ms, longest page interval 83.3 → 33.4 ms. At load 16–17, GPU median / p95 17.04 / 17.62 → 17.39 / 17.69 ms and page above 20 ms 16.6 → 17.3%. The two extra prewarm candidates compete for sixteen places. The streamed version made 14 additional uploads during the move, still had a pending mesh after 60 more draws and held 1540 MB. Reject it.
+
+Retaining only each fern's generated mesh preserved every byte of the two endpoint pictures. The nine long CPU draws fell from 35–42 to 22–29 ms. Packing each promoted crown still happens on the draw thread. GPU median / p95 16.46 / 17.07 → 16.49 / 17.08 ms. Longest page interval 50 → 33.4 ms, share above 20 ms 2.6 → 2.9%. Both made 13 streamed uploads before the walk and none during it.
+
+In a third pair keep just the encoded detail and the leaf element alongside the resident plant. Use the optional sixth argument of WebForestRenderer.addTree only for these 34 ferns. With load 8.23 → 10.27, the nine long draws (38–48 ms) disappeared. Worst CPU draw 47.7 → 4.9 ms across 180 poses. Page median / p95 16.7 / 33.4 → 16.7 / 16.8 ms, longest interval 83.4 → 33.4 ms, above 20 ms 24/315 → 10/350 (7.6 → 2.9%). GPU median / p95 16.62 / 17.15 → 16.55 / 17.15 ms. Both endpoint RGB readbacks match byte for byte. No pending work after the walk and 13 streamed uploads each, all before the walk.
+
+This moves work to placement. The probe reported the stand ready after 6.97 → 8.65 seconds, a cost of about 1.68 s in this pair, including all other startup variation. Sparse browser peak samples were 1081 → 1067 MB, renderer allocation at rest 1464 → 1465 MB. The sampling does not bound retained host bytes or driver usage. This pair supports the removal of CPU stalls. It cannot settle the quiet budget.

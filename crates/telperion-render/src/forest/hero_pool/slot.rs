@@ -25,26 +25,58 @@ use crate::{
     wind::WindSolver,
 };
 
-/// Backing source for detail promotion: a retained `Arc<TreeMesh>`, a
+/// Backing source for detail promotion: a retained mesh, its encoded detail, a
 /// lightweight `Family` recipe regenerated on demand via `mesh::drawn`, or
 /// nothing at all for a streamed tree, whose detail is made ready off the
 /// render thread and handed in through `ForestRenderer::submit_hero_mesh`.
 #[derive(Clone)]
 pub(crate) enum HeroSource {
     Mesh(Arc<TreeMesh>),
+    #[cfg(any(test, target_arch = "wasm32"))]
+    Prepared {
+        bytes: Arc<[u8]>,
+        element: Box<Element>,
+        flowers: Option<bool>,
+    },
     Recipe(Box<Family>),
-    Streaming { full_wood: bool },
+    Streaming {
+        full_wood: bool,
+    },
 }
 
 impl HeroSource {
-    pub(super) fn resolve(&self) -> Result<Arc<TreeMesh>> {
-        match self {
-            Self::Mesh(mesh) => Ok(Arc::clone(mesh)),
-            Self::Recipe(family) => Ok(Arc::new(mesh::drawn(family)?)),
-            Self::Streaming { .. } => Err(RenderError::InvalidInput(
-                "a streamed tree is promoted only from a submitted Hero mesh".into(),
-            )),
-        }
+    /// Pay the cost of packing once at placement for a small, fixed plant
+    /// which will enter and leave close slots during a walk.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn prepared(mesh: Arc<TreeMesh>, limits: &wgpu::Limits) -> Result<Self> {
+        crate::submit::fits(limits, &mesh)?;
+        let flowers = mesh
+            .organ
+            .as_ref()
+            .map(|organ| crate::select::CrownHead::of(&organ.instances).developing);
+        Ok(Self::Prepared {
+            element: Box::new(mesh.foliage.element.clone()),
+            bytes: encode_detail(&mesh.into())?.into(),
+            flowers,
+        })
+    }
+
+    pub(super) fn resolve(&self, tree_id: usize, limits: &wgpu::Limits) -> Result<NearDetail> {
+        let mesh = match self {
+            Self::Mesh(mesh) => Arc::clone(mesh),
+            Self::Recipe(family) => Arc::new(mesh::drawn(family)?),
+            #[cfg(any(test, target_arch = "wasm32"))]
+            Self::Prepared { bytes, element, .. } => {
+                return NearDetail::retained(tree_id, Arc::clone(bytes), element);
+            }
+            Self::Streaming { .. } => {
+                return Err(RenderError::InvalidInput(
+                    "a streamed tree is promoted only from a submitted Hero mesh".into(),
+                ))
+            }
+        };
+        crate::submit::fits(limits, &mesh)?;
+        NearDetail::of(tree_id, &mesh.into())
     }
 
     /// Whether the detail bears flowers or fruit, and then whether they carry
@@ -56,6 +88,7 @@ impl HeroSource {
                 let organ = mesh.organ.as_ref()?;
                 Some(crate::select::CrownHead::of(&organ.instances).developing)
             }
+            Self::Prepared { flowers, .. } => *flowers,
             Self::Recipe(family) => family.applied().bloom.flowers(),
             Self::Streaming { .. } => None,
         }
@@ -140,9 +173,17 @@ impl NearDetail {
 
     /// The detail of a mesh at hand.
     pub(crate) fn of(tree_id: usize, hero: &HeroMesh) -> Result<Self> {
-        let bytes = PacketBytes::Here(encode_detail(hero)?.into());
+        Self::retained(
+            tree_id,
+            encode_detail(hero)?.into(),
+            &hero.mesh.foliage.element,
+        )
+    }
+
+    fn retained(tree_id: usize, bytes: Arc<[u8]>, element: &Element) -> Result<Self> {
+        let bytes = PacketBytes::Here(bytes);
         Ok(Self {
-            element: Some(hero.mesh.foliage.element.clone()),
+            element: Some(element.clone()),
             ..Self::new(tree_id, DetailPacket::read(bytes)?, false, 0)
         })
     }

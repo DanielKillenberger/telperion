@@ -229,9 +229,7 @@ impl HeroPool {
             let Some(index) = self.slot_for(tree_id, wanted, |_| true) else {
                 break;
             };
-            let mesh = source.resolve()?;
-            crate::submit::fits(&with.gpu.device.limits(), &mesh)?;
-            let item = NearDetail::of(tree_id, &mesh.into())?;
+            let item = source.resolve(tree_id, &with.gpu.device.limits())?;
             self.place(with, item, stalk, index)?;
             promoted.push(tree_id);
         }
