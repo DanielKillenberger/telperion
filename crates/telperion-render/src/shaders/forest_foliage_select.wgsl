@@ -80,6 +80,7 @@ const WORDS: u32 = WORKGROUP / 32u;
 const FLAG_CULLING: u32 = 1u;
 const FLAG_FORCE_COARSEST: u32 = 2u;
 const FLAG_STILL_AIR: u32 = 4u;
+const FLAG_WOODLAND: u32 = 8u;
 const CLUSTER_BIT: u32 = 0x80000000u;
 /// Its level is the finest this pass draws: none of its groups split.
 const JOB_FINEST: u32 = 8u;
@@ -148,7 +149,17 @@ fn forest_world_seat(local_p: vec3<f32>, tree: ForestTreeGpu) -> vec3<f32> {
 fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu, prefix_mod: f32) -> f32 {
     let world_p = forest_world_seat(cluster_pos(c, tree), tree);
     let d = max(dot(world_p - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
-    return size * (cfg.forward.w / d) * prefix_mod;
+    let width = size * (cfg.forward.w / d) * prefix_mod;
+    if ((cfg.counts_b.w & FLAG_WOODLAND) == 0u) { return width; }
+    // The smaller mirror sees groups through ripples. On the bank,
+    // retain the fine outer sprays against the sky. In the hazy lower
+    // canopy let more leaves stay together as their distance increases.
+    // Use elevation above the eye so turning in place never changes it.
+    if ((cfg.counts_b.w & FLAG_FORCE_COARSEST) != 0u) { return width * 0.45; }
+    let range_m = distance(world_p, cfg.eye.xyz);
+    let elevation = (world_p.y - cfg.eye.y) / max(range_m, 0.1);
+    let sky = smoothstep(0.192, 0.24, elevation);
+    return width * mix(1.0, mix(0.08, 1.0, sky), smoothstep(26.0, 40.0, range_m));
 }
 
 /// The place in the page of the group `c` lies in, or NO_PARENT, under its

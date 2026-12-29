@@ -78,6 +78,17 @@ fn vertex(in: GrowthVertex, @location(6) edge: vec3f) -> GrowthVarying {
     if (dist >= kind.fade.y) {
         return growth_empty();
     }
+    // All rows of a tuft can be behind the eye or past the same edge.
+    // Include lean, wind and the extra width of unresolved blades. Skip
+    // their bends and lighting only if the whole clump is out of view.
+    if (kind.fade.w == 0.0 && u.ground_colour.w != 0.0) {
+        let p = u.view_projection * vec4f(base, 1.0);
+        let radius = in.pos_scale.w * (2.0 + abs(in.rot_tint.y) + abs(u.wind.z) * 2.5);
+        let slope = vec2f(length(u.ray_right.xyz), length(u.ray_up.xyz));
+        if (any(abs(p.xy) > p.ww + radius * (1.0 + 1.0 / slope))) {
+            return growth_empty();
+        }
+    }
     let grown = 1.0 - smoothstep(kind.fade.x, kind.fade.y, dist);
     let scale = in.pos_scale.w;
     let s = sin(in.rot_tint.x);

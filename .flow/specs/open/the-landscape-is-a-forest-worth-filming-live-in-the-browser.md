@@ -83,6 +83,8 @@ The host asks that each fallen blade keep its family’s size and outline, inclu
 
 - The next comparison keeps that birch, reflection and portrait framing. Check the ground at a grazing angle, extend real litter down the bank, give the moss and wet edge more definition, and mute the ferns with some yellow-brown wear on older tips. Compare the desktop opening and both end views. [Grain on the bank](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#grain-on-the-bank) records the diagnosis and the limits of the available frond colours.
 
+- Keep the framing and lighting of the dressed bank. The [near materials and cost study](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#indirect-light-and-the-moving-budget) tests indirect light, bark, foliage, the bed and motion. The host then asked for [per-pass and distance measurements](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#where-each-endpoint-spends-the-frame) and a faster live draw at full resolution, followed by litter and grass at the bend, breaks in the far reeds, softer reflections and steadier tips. The quiet timing check stays open.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.

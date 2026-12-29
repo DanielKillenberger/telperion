@@ -43,6 +43,7 @@ thread_local! {
 const FLAG_CULLING: u32 = 1;
 const FLAG_FORCE_COARSEST: u32 = 2;
 const FLAG_STILL_AIR: u32 = 4;
+const FLAG_WOODLAND: u32 = 8;
 
 /// Top-level GPU foliage selector owned by `ForestRenderer`: holds compiled
 /// compute pipelines and steady + fading pass states.

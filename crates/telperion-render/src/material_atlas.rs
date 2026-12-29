@@ -120,6 +120,16 @@ impl<const N: usize> Cache<N> {
         self.stale.clear();
     }
 
+    fn refit(&mut self, gpu: &Gpu, count: u32) -> bool {
+        if self.pair.layers() == count {
+            return false;
+        }
+        self.resize(gpu, count);
+        let live = self.slots.iter().enumerate().filter(|(_, s)| s.users > 0);
+        self.stale = live.map(|(i, s)| (i as u32, s.inputs.values)).collect();
+        true
+    }
+
     fn bake(&mut self, gpu: &Gpu) {
         for (layer, inputs) in std::mem::take(&mut self.stale) {
             if let Some(graph) = &self.bark_graph {
@@ -163,10 +173,7 @@ impl<const N: usize> Cache<N> {
         let count = (self.slots.len() as u32)
             .next_power_of_two()
             .min(gpu.device.limits().max_texture_array_layers);
-        if self.pair.layers() != count {
-            self.resize(gpu, count);
-            let live = self.slots.iter().enumerate().filter(|(_, s)| s.users > 0);
-            self.stale = live.map(|(i, s)| (i as u32, s.inputs.values)).collect();
+        if self.refit(gpu, count) {
             return true;
         }
         if dirty {
@@ -274,6 +281,17 @@ impl MaterialAtlas {
         let leaf = self
             .leaf
             .commit(gpu, a.leaf, a.old.map(|v| v[1]), a.layers[1]);
+        if leaf {
+            self.cutout = Self::cutout_group(gpu, &self.leaf);
+        }
+        bark || leaf
+    }
+
+    /// After a stand has grown, return the unused tail of each array.
+    /// Keep the indices of the live layers, including any holes among them.
+    pub fn trim(&mut self, gpu: &Gpu) -> bool {
+        let bark = self.bark.refit(gpu, self.bark.slots.len().max(1) as u32);
+        let leaf = self.leaf.refit(gpu, self.leaf.slots.len().max(1) as u32);
         if leaf {
             self.cutout = Self::cutout_group(gpu, &self.leaf);
         }

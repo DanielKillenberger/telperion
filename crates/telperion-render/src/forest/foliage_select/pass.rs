@@ -703,6 +703,9 @@ impl FoliagePassState {
         self.cache_key = None;
 
         let mut base_cfg = frame_config(camera, viewport, culling, force_coarsest);
+        if gpu_table.woodland {
+            base_cfg.counts_b[3] |= super::FLAG_WOODLAND;
+        }
         if gpu_table.still_air {
             base_cfg.counts_b[3] |= super::FLAG_STILL_AIR;
         }

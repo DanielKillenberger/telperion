@@ -91,3 +91,11 @@
 29 Dec 2026. Checking the new floor with eight growing trees reached the last of 444 years in 398 frames. The first loaded frame had one upload and no active detail tree. The check for promotion during growth failed after ten seconds. Sampling every 50 ms loses the order of draw and upload, and growth completion does not wait for all workers. Trace every draw with the camera moving and keep the loaded view until worker and upload queues settle, checking both times.
 
 29 Dec 2026. The new 41-position micro-pan wrote all 41 luma planes in a half-minute turn and then the scratch recorder checked for 180. Give the pan its own length check and repeat the full triplet. The path still requires 180.
+
+29 Dec 2026. The fixed-view timing probe hit the renderer’s selection cache. Even the empty band returned all 9.25 million triangles and no selection dispatches. The first sample census also returned no IDs in the same 65-second turn. Move by a short, repeatable step between draws, check the empty and full counts and record device validation near the diagnostic draw.
+
+29 Dec 2026. The diagnostic fragment ID was missing parentheses around two WGSL shifts. The wrapped device consumed the compiler error, costing two 25-second captures to identify it. Read shader compilation info and intercept the error scope at creation in future probes.
+
+29 Dec 2026. The new skyline and atlas checks passed. The existing wind restoration test failed in the same four-second run, 867 against 1025. Its control had the ordinary group scale and its wind restored the woodland one. Compare all three wind states with the same grouping, and check the return to the ordinary count separately.
+
+29 Dec 2026. The queued browser streaming check exited 143 after a minute waiting behind the drawing gates, without taking the card. Keep a separate wait log so a cancelled wait is distinct from a browser failure.

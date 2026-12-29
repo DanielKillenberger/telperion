@@ -699,3 +699,50 @@ Over the 180 poses the motion-compensated full-frame residual went from 3.99 to 
 Narrow tests passed, including folded margins, grass centres, clumps, shade, gaps, drift, the generation limit guard, shader size and shader validation. Two inventory and measurement helpers are outside these checks.
 
 At two samples the opening birch median was still 110.1. Some hanging shoots disappeared into the sky. The paired live GPU median changed from 21.82 to 22.19 ms, with 33.2% to 37.4% of page intervals above 20 ms. Keep the grass correction. Leave both wood trials out, since the lost connections and the extra cost need addressing together.
+
+### Where each endpoint spends the frame
+
+Local build 086ce9352, one RTX 3080, 2560 × 1440, four samples, still air, same grown trees. Provisional hardware timestamps in a locked turn. Two groups of fifteen draws about each endpoint, separated by the omissions in forward then reverse order. Alternate a 0.0001 step of the path with the endpoint to avoid measuring a stationary selection cache. The shadow maps were already current. The moving view updates the curve output of individual groups, so the particular group rebuilt at either endpoint affects curve time.
+
+| GPU work, ms | Opening | End |
+| --- | ---: | ---: |
+| Selection and packing | 1.44 | 1.33 |
+| Curve tessellation | 1.74 | 1.28 |
+| Cached shadows | 0 | 0 |
+| Reflections | 1.75 | 1.76 |
+| Solid depth | 1.21 | 1.13 |
+| Leaf depth | 4.01 | 4.53 |
+| Ambient occlusion | 0.21 | 0.22 |
+| Lit vegetation | 10.42 | 10.92 |
+| ↳ leaves | 4.95 | 5.26 |
+| ↳ wood | 3.40 | 3.65 |
+| ↳ terrain and ground cover | 1.84 | 1.95 |
+| ↳ of that, grass | 1.03 | 1.04 |
+| Shafts and reconstruction | 0.62 | 0.62 |
+| Glow and final composite | 0.51 | 0.51 |
+| Whole span including gaps | 22.58 | 22.89 |
+
+Within the shared lit pass, estimate each contribution by omitting just those draws, keeping their depth. Their sum need not equal the intact pass. The multisample resolve is part of the shared pass. With only the sky left in it, that pass took 0.14 / 0.12 ms.
+
+| Distance | Opening triangles | Depth + lit, ms | Hidden | End triangles | Depth + lit, ms | Hidden |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Below 15 m | 792978 | 0.52 | 57.9% | 2081904 | 2.15 | 41.5% |
+| 15 to 40 m | 1931660 | 1.80 | 64.7% | 2137554 | 1.68 | 71.7% |
+| 40 to 100 m | 5687150 | 5.79 | 89.0% | 4859224 | 5.18 | 91.7% |
+| Beyond 100 m | 841464 | 0.85 | 95.9% | 755950 | 0.78 | 95.7% |
+
+Read the indirect arguments on the actual main leaf draws. Count each instance's triangles once. Both zero-cut controls returned zero triangles. Measure cumulative distance limits on the leaf centres, subtract the earlier band and keep the mirror intact. At each limit subtract the lit pass without leaf colour from the same pass with it, and add leaf depth. A separate replay against the final depth, tagging each draw and packed leaf, read all four samples at each pixel. Hidden here means all the triangles in an instance for which no sample survived. Triangles in partly visible instances are counted on the visible side. This includes instances falling between samples or outside the view, so it overstates the potential savings from testing depth alone. The complete opening had 333470, 682300, 623268 and 34124 triangles in contributing groups. At the end these counts were 1217994, 604864, 403336 and 32644.
+
+Start with the 40–100 m band. The renderer already draws the finest levels of each element first and prepasses all but blossoms and heavy elements. Trees excluded from the view submit no main leaf geometry, yet may affect shadow or reflection and a visitor can turn around. Reprojected depth alone would also miss what the moving eye reveals. For the first trial, smoothly reduce how large a group counts for opening into its children from 40 to 52 m. At half size this took 18.50 / 19.22 ms. At 15% it took 17.07 / 17.89 ms. A path trial at 15% reached 16.53 ms GPU median, 16.7 / 16.8 ms page median / p95 and 3.2% above 20 ms. It retained 1626 MB and broke the silhouette of sprays against the sky into straight bars. Reject this setting.
+
+### Keeping the spruce outline
+
+Keep the ordinary projected size for the first 26 m. Ease the apparent size used in the existing group split down to 8% by 40 m through the haze. Leave the upper sprays fine from 0.24 vertical rise per metre of range, tapering the effect down to 0.192. Use 45% for the mirror. Turning the head does not rotate that elevation test. This is an approximation to the skyline. A lower hill or a view from above may put coarse sprays against the sky. The four-sample draw, the actual grown trees and the resolution stay the same. The new costs and settings apply to the woodland floor view.
+
+At the earlier 34–45 m transition and a lower start for protecting the sky, the median was 17.12 ms, 7.3% of intervals above 20 ms and 1504 MB allocated at rest. Saving the whole needle class had cost 20.90 ms and 29.8%. Pushing protection up to 0.207–0.255 got to 16.29 ms and 2.6% but lost the fine lower third of the sprays. Inspecting both browser sizes at both ends, the selected setting keeps their irregular outline. Some lower groups are still denser and simpler in the haze.
+
+Cull whole offscreen grass clumps before bending them. After loading, trim the unused tail of the atlas arrays and rebind the cutout view, keeping all occupied slots where they were. The atlas went from 268 to 190 MB. Allow 1/32 spare in wood output buffers and keep standing groups for small camera steps inside their margin. A larger demand still grows the buffer. The growth guard, shader size and validation, standing group and leaf tests passed. Three drawing tests passed on the card, including pixel equality across the atlas trim and the split counts near and against the sky. The wind restoration check now holds woodland grouping constant before comparing the calm and windy views, then returns to the ordinary grouping and checks the original count too.
+
+Provisional RTX 3080 at 2560 × 1440 on the shared host. Before, 21.83 / 25.72 ms GPU median / p95, 16.7 / 33.4 ms page, 34.7% above 20 ms. After, 16.53 / 17.12 ms GPU for 180 draws and 16.7 / 16.8 ms over 341 page intervals, 3.5% above 20 ms, worst 50 ms. Load average 3.98 to 3.76. Browser PSS peak 1289 MB, renderer allocations 1443 MB on the path and 1481 MB after settling. This leaves little room for further additions. This comparison is between separate locked turns and needs a quiet repeat.
+
+On the same 180 positions the mean motion-compensated residual fell from 4.083 to 4.008 out of 255. The share above 32 fell from 0.983% to 0.948%, from 0.778% to 0.707% in the crown and 1.330% to 1.258% in the mist. The reeds and bank were unchanged at 0.007% and 0.762%. This includes disocclusions and tracking error. The separate live eight-tree asynchronous check applied and presented all 444 steps, with seven uploads and near trees visible while others still grew.
