@@ -156,3 +156,29 @@ fn a_carved_trunk_is_whole_in_the_first_picture_of_a_forest() {
     assert!(triangles > 25_000, "{triangles} triangles carry no carving");
     assert!(!cut_off, "the carved trunk is cut off");
 }
+
+/// After grouping the stand, turn from the empty sky behind the oak to its
+/// bark and back. Read each first draw, before a second one can repair it.
+#[test]
+fn abrupt_turn_keeps_the_first_draw_whole() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let (mut forest, mut eye) = clearing(gpu.clone());
+    forest.policy.max_heroes = 0;
+    let size = (1280, 720);
+    let frame = forest.frame("turn", size);
+    let mut draws = Vec::new();
+    for z in [40., -40., 40., -40.] {
+        eye.target.z = z;
+        forest.draw(&eye, size, frame.target());
+        let (count, clipped) = forest
+            .curve_arena
+            .read_drawn_triangles_blocking(&gpu)
+            .unwrap();
+        assert!(!clipped, "a turn to {z} ran out of wood");
+        draws.push(count);
+    }
+    assert!(draws[1] > draws[0]);
+    assert_eq!(draws[..2], draws[2..]);
+}

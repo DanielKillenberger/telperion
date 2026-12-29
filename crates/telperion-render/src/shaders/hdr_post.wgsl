@@ -168,6 +168,18 @@ fn finished(scene: vec3<f32>, uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(colour, 1.0);
 }
 
+// Without another draw the canvas consumes only colour. Keep the same
+// per-sample shading and resolve order as the depth-writing entries below.
+@fragment
+fn colour(in: PostVarying) -> @location(0) vec4f {
+    return finished(post_source(in.uv), in.uv);
+}
+
+@fragment
+fn colour_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> @location(0) vec4f {
+    return composite_sample(in, sample).colour;
+}
+
 struct CompositeOut {
     @location(0) colour: vec4<f32>,
     @builtin(frag_depth) depth: f32,
@@ -188,6 +200,12 @@ fn composite(in: PostVarying) -> CompositeOut {
 /// depth-tested draw meets at each sample what stands there.
 @fragment
 fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> CompositeOut {
+    return composite_sample(in, sample);
+}
+
+// A canvas can drop the depth write, but fine wood still needs the
+// scene's depths to find the surface behind a widened stroke.
+fn composite_sample(in: PostVarying, sample: u32) -> CompositeOut {
     let xy = vec2<i32>(in.clip.xy);
     let scene = textureLoad(samples_tex, xy, sample);
     let d = textureLoad(depth_samples_tex, xy, sample);

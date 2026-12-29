@@ -960,9 +960,14 @@ impl FoliagePassState {
         }
         let cur_cap = self.out_packed.as_ref().map_or(0, |b| b.size());
         if needed_bytes > cur_cap {
-            // `est_out` is already a proven conservative upper bound, so allocate
-            // directly without multiplying a second 1.25x headroom factor onto it.
-            let alloc_bytes = needed_bytes.max(256).min(aligned_limit);
+            // Reserve for the first wave of near crowns once. Later growth
+            // keeps the conservative bound without multiplying every step.
+            let reserve = if self.recorded && cur_cap == 0 {
+                (needed_bytes * 2 / 5).div_ceil(256) * 256
+            } else {
+                0
+            };
+            let alloc_bytes = (needed_bytes + reserve).min(aligned_limit);
             self.out_packed = Some(Owned::create(
                 gpu,
                 &wgpu::BufferDescriptor {
