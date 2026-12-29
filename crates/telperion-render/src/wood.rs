@@ -207,10 +207,20 @@ impl Wood {
         self.curve.as_ref()
     }
 
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn camera_grew(&mut self) -> bool {
         self.curve
             .as_mut()
             .is_some_and(crate::curve::CurveGpu::camera_grew)
+    }
+
+    /// The wood of the frame just drawn that the next has more room for.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn short(
+        &mut self,
+        drawn: [Option<crate::curve::CurveReport>; 2],
+    ) -> Option<crate::curve::CurveReport> {
+        self.curve.as_mut()?.short(drawn)
     }
 
     /// Whether the next frame has more of the cut faces to show.

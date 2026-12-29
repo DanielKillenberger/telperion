@@ -251,15 +251,26 @@ fn pack_sections(curve: &Curve, cuts: &mut Cuts) -> Vec<[f32; SECTION_FLOATS]> {
 impl CurveGpu {
     /// Consume the camera's completed demand before an idle canvas or still
     /// settles. Only a larger learned capacity can recover a missing cluster.
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn camera_grew(&mut self) -> bool {
-        let feedback = &mut self.feedback[0];
-        let previous = feedback.capacity();
-        feedback.read();
-        feedback
-            .capacity()
-            .iter()
-            .zip(previous)
-            .any(|(&new, old)| new > old)
+        self.feedback[0].grew()
+    }
+
+    /// The camera's wood of the frame just drawn, or the sun's, as `drawn`
+    /// says, where it is coarser than asked or lacks some for room that the
+    /// next frame has. A view past what the device holds stays coarse.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn short(&mut self, drawn: [Option<CurveReport>; 2]) -> Option<CurveReport> {
+        let views = self.feedback.iter_mut().zip(drawn);
+        let short = views.filter_map(|(feedback, wood)| {
+            let wood = wood.filter(|w| w.scale > 1. || w.overrun != 0)?;
+            let grew = feedback.grew();
+            let held = feedback.capacity().into_iter().zip(wood.demand);
+            let unread = held.into_iter().any(|(has, asked)| has < u64::from(asked));
+            (grew || unread).then_some(wood)
+        });
+        // Both views' readings are taken, whichever is short.
+        short.fold(None, |first, wood| first.or(Some(wood)))
     }
 
     /// Whether the next frame has more of its cut faces to show.
