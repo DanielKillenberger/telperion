@@ -1,6 +1,10 @@
 //! Closed-loop carbon, hydraulic, and mechanical tree grower (`fn-384` Rung 2B).
 #![allow(dead_code)]
 
+/// Whether a growing tree can be cut in this build. What follows a cut asks
+/// this first, so a build without cuts keeps none of it.
+pub(crate) const CUTS: bool = cfg!(feature = "cuts");
+
 pub(crate) mod arena;
 mod bloom_light;
 mod bough;
@@ -27,6 +31,7 @@ pub(crate) mod rings;
 pub(crate) mod rng;
 pub(crate) mod sag;
 mod setting;
+#[cfg(feature = "cuts")]
 pub(crate) use setting::Setting;
 mod shoot;
 mod sinks;
@@ -48,6 +53,7 @@ mod traits_wood;
 pub(crate) mod trim;
 mod twig_steer;
 pub(crate) mod twigs;
+pub(crate) mod unfolded;
 mod whole;
 mod wood;
 mod wood_buds;

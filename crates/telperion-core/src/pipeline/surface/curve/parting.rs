@@ -307,11 +307,16 @@ impl Parting {
         }
         let run = &curve.runs[limb as usize];
         let points = &curve.points[run.first as usize..][..run.count as usize];
-        let away = |centre: Vec3| (centre - at).dot(centre - at);
-        let nearest = points
-            .iter()
-            .min_by(|a, b| away(a.centre).total_cmp(&away(b.centre)));
-        nearest.is_some_and(|point| point.along > kept)
+        // The foot of the way from `at` to the run's middle, and how far it is.
+        let feet = points.windows(2).map(|pair| {
+            let [a, b] = [&pair[0], &pair[1]];
+            let way = b.centre - a.centre;
+            let share = (at - a.centre).dot(way) / way.dot(way).max(f64::MIN_POSITIVE);
+            let foot = between(a, b, share.clamp(0.0, 1.0));
+            (foot.centre.distance(at), foot.along)
+        });
+        let nearest = feet.min_by(|a, b| a.0.total_cmp(&b.0));
+        nearest.is_some_and(|(_, along)| along > kept)
     }
 }
 

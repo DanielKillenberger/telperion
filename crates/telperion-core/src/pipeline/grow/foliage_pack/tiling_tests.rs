@@ -69,6 +69,7 @@ fn specimen(
         season_leaf_keep: 1.,
         season_leaf_scale: 1.,
         bearers: vec![CarriedBearer {
+            whole: None,
             seg_key: 123,
             node_idx: 0,
             pa: 0.5,
@@ -309,6 +310,9 @@ fn a_pair_of_leaves_is_sized_for_the_twig_it_stands_on() {
             pair,
         };
         let mut pieces = [0.3, 0.2, 0.5].map(|share| limb::Piece {
+            span: None,
+            stands: 1.,
+            weight: 1.,
             wood: share,
             hold: 1.,
             shade: 1.,

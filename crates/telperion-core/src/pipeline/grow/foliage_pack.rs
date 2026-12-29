@@ -102,6 +102,30 @@ impl CarriedSpan {
     }
 }
 
+/// A length of twig that bore leaf before a cut of this year met its limb.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Length {
+    /// Which of the bearer's spans is what stands of it, and what share of its
+    /// `wood` that is, in grown metres; none where it is gone.
+    pub span: Option<u32>,
+    pub stands: f64,
+    pub wood: f64,
+    /// Its middle from the foot of its limb, in grown metres, Y up.
+    pub middle: crate::math::Vec3,
+    pub weight: f64,
+    pub pair_retention: f32,
+}
+
+/// A limb's lengths of twig as they were before the cut, those on its twigs
+/// first. Its leaves had unfolded on them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Whole {
+    pub lengths: Vec<Length>,
+    pub twigs: usize,
+    /// The limb's first node.
+    pub foot: u32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CarriedBearer {
     pub seg_key: u64,
@@ -110,6 +134,14 @@ pub struct CarriedBearer {
     pub eff_leaf: f64,
     pub sd: V3,
     pub spans: Vec<CarriedSpan>,
+    /// What bore `eff_leaf`, where a cut of this year took some of it.
+    pub whole: Option<Whole>,
+}
+
+impl CarriedBearer {
+    pub(crate) fn whole(&self) -> Option<&Whole> {
+        self.whole.as_ref().filter(|_| super::CUTS)
+    }
 }
 
 /// Carried cauline crown prepared by Stage 2 for Stage 4 optical foliage packing.
@@ -290,7 +322,11 @@ pub fn place_carried_sprays(
             let kept =
                 |i: usize| !thinning || unit_f64(key_mix(leaf_key(k, i), 53, 59, 61)) < prefix;
             let omit = shed || !(0..leaves).any(kept);
-            let early = thinning && tile <= 0.0 && zone == 0. && canopy.cauline >= 1.;
+            let early = thinning
+                && tile <= 0.0
+                && zone == 0.
+                && canopy.cauline >= 1.
+                && b.whole().is_none();
             if early {
                 placed.full += leaves * usize::from(!shed);
                 if omit && !budding && !resolve_cohort {
@@ -303,13 +339,21 @@ pub fn place_carried_sprays(
             let target_w = law.station(slot, use_inst);
             let sp_idx = limb::under(pieces, target_w);
             let piece = pieces[sp_idx];
-            let sp = &b.spans[sp_idx];
+            let Some(sp) = piece.span.map(|at| &b.spans[at]) else {
+                continue;
+            };
             if !crate::pipeline::foliage::plan::bears(tree, canopy, sp.node) {
                 continue;
             }
             let u_f = unit_f64(k);
             let f_broad_raw = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
-            let [start, end] = sp.endpoints(tree);
+            let [start, mut end] = sp.endpoints(tree);
+            if piece.stands < 1. {
+                end = start.lerp(end, 1. / piece.stands);
+            }
+            // A leaf past the cut fell with the wood that bore it.
+            let fell =
+                |at: Vec3| piece.stands < 1. && at.distance(start) > piece.stands * piece.wood;
             let span_world = piece.wood;
             if zone == 0. && !early {
                 placed.full += leaves * usize::from(!shed);
@@ -380,6 +424,9 @@ pub fn place_carried_sprays(
                 sc *= 1. - 0.55 * tuft;
                 p = p.lerp(end, tuft * 0.55);
             }
+            if leaves == 1 && fell(p) {
+                continue;
+            }
             if zone > 0. {
                 let basal = crate::pipeline::foliage::shoot::basal(
                     zone,
@@ -401,6 +448,7 @@ pub fn place_carried_sprays(
             if let Some(reach) = &mut coverage {
                 if sc > 0. && span_world > 0. {
                     let last = (p.distance(start) + sc * axis_length) / span_world;
+                    let last = (last / piece.stands).min(last.max(1.));
                     let at = &mut reach[sp.node as usize];
                     *at = at.max(last as f32);
                 }
@@ -490,6 +538,9 @@ pub fn place_carried_sprays(
                 let at = p + tangent * (seat.along * axis_length * sc);
                 let side = x_ax * seat.side.x + tangent * seat.side.y + z_ax * seat.side.z;
                 let omit = shed || !kept(i);
+                if fell(at) {
+                    continue;
+                }
                 if omit && !resolve_cohort {
                     continue;
                 }

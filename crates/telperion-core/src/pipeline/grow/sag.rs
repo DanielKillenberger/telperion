@@ -115,15 +115,6 @@ pub type Borne = [f32; 4];
 /// 99:487, abstract).
 const FULL_LEAN: f64 = std::f64::consts::FRAC_PI_6;
 
-/// A pass over what each segment last bore, and whether the wood gives to
-/// what changed since.
-struct Year<'a> {
-    borne: &'a mut Vec<Borne>,
-    bends: bool,
-    /// Whether the wood only springs, with no year going by.
-    springs: bool,
-}
-
 /// Bends the living wood by one year. The load the year added bends the wood
 /// that is there to bear it, and the bend stays, since the next ring is laid
 /// round a limb already bent. The ring laid this year pulls as it matures, by
@@ -140,17 +131,6 @@ pub fn bend_year(
     borne: &mut Vec<Borne>,
     scratch: &mut SagScratch,
 ) -> crate::Result<()> {
-    bend(arena, traits, borne, scratch, false)
-}
-
-/// `bend_year`, or where the wood only `springs` the same with no year in it.
-fn bend(
-    arena: &mut Arena,
-    traits: &Traits,
-    borne: &mut Vec<Borne>,
-    scratch: &mut SagScratch,
-    springs: bool,
-) -> crate::Result<()> {
     if arena.segs.is_empty() {
         return Ok(());
     }
@@ -162,12 +142,7 @@ fn bend(
             needed: (n * std::mem::size_of::<Borne>()) as u64,
         })?;
     borne.resize(n, [0.; 4]);
-    let year = Year {
-        borne,
-        bends: true,
-        springs,
-    };
-    sag_into(scratch, arena, traits, 1.0, Some(year))?;
+    sag_into(scratch, arena, traits, 1.0, Some(borne))?;
     let pose = &scratch.pose;
     for (i, s) in arena.segs.iter_mut().enumerate() {
         if !s.alive() {
@@ -176,45 +151,6 @@ fn bend(
         s.base = pose.bases[i].map(|x| x as f32);
         s.tip = pose.tips[i].map(|x| x as f32);
         s.face(pose.headings[i], pose.sides[i]);
-    }
-    Ok(())
-}
-
-/// What each segment bears as it stands, after `borne`. Nothing moves.
-pub(super) fn weigh(
-    arena: &Arena,
-    traits: &Traits,
-    borne: &[Borne],
-    scratch: &mut SagScratch,
-) -> crate::Result<Vec<Borne>> {
-    let mut now = Vec::new();
-    let n = arena.segs.len();
-    let needed = (n * std::mem::size_of::<Borne>()) as u64;
-    refill(&mut now, n, [0.; 4], needed)?;
-    now[..borne.len()].copy_from_slice(borne);
-    let year = Year {
-        borne: &mut now,
-        bends: false,
-        springs: true,
-    };
-    sag_into(scratch, arena, traits, 1.0, Some(year))?;
-    Ok(now)
-}
-
-/// Springs the wood back from what a cut took off it. `held` is what each
-/// segment left bore just before the cut (`weigh`).
-pub(super) fn spring_back(
-    arena: &mut Arena,
-    traits: &Traits,
-    borne: &mut Vec<Borne>,
-    held: Vec<Borne>,
-    scratch: &mut SagScratch,
-) -> crate::Result<()> {
-    let mut bears = held.clone();
-    bend(arena, traits, &mut bears, scratch, true)?;
-    for ((b, now), was) in borne.iter_mut().zip(bears).zip(held) {
-        b[0] += now[0] - was[0];
-        b[1] += now[1] - was[1];
     }
     Ok(())
 }
@@ -342,13 +278,13 @@ fn righted(off: f64, lift: f64) -> f64 {
     turned.copysign(off)
 }
 
-/// The sag pass written into `scratch.pose`, every buffer refilled before it is read.
+/// The sag pass, of a year where it is given what each segment last bore, written into `scratch.pose`, every buffer refilled before it is read.
 fn sag_into(
     scratch: &mut SagScratch,
     arena: &Arena,
     traits: &Traits,
     leaf_load: f64,
-    mut year: Option<Year>,
+    mut year: Option<&mut Vec<Borne>>,
 ) -> crate::Result<()> {
     let segs = &arena.segs;
     let n = segs.len();
@@ -480,7 +416,7 @@ fn sag_into(
             let pa = fibre * traits.wood_pa(s.order, reit);
             let stiff = |r: f64| pa * std::f64::consts::PI * r.powi(4) / 4.0;
             let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
-            if let Some(Year { borne, bends, .. }) = &mut year {
+            if let Some(borne) = &mut year {
                 let [mx, my, was, laid] = borne[i].map(f64::from);
                 let laid = if was > 0.0 {
                     laid
@@ -506,9 +442,6 @@ fn sag_into(
                     let up = unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3]);
                     turn = add(turn, scale(up, righted(off, lift)));
                 }
-                if !*bends {
-                    turn = [0.0; 3];
-                }
             } else if w_local[i] + w_dist[i] > 0.0 {
                 // What was gathered is the leaves that are gone.
                 let gone = scale(moment, -1.0);
@@ -523,7 +456,7 @@ fn sag_into(
             MAT3_ID
         };
 
-        if let Some(Year { borne, .. }) = &mut year {
+        if let Some(borne) = &mut year {
             // A limb that sank bears its load on a shorter arm from now on.
             // Its chord takes half the turn its tip does.
             let arm = add(lever, mat_vec(&d_rot, lever));
@@ -576,13 +509,7 @@ fn sag_into(
             };
             let raw_need = -room / reach;
             // A need below -1 already clears the plane at every angle.
-            let mut need_z = if raw_need > 1.0 { 1.0 } else { raw_need };
-            // A year on the ground turns wood up towards its clearance. Wood
-            // that springs from a cut is only kept from sinking: each pass of
-            // the cut would else turn a leaning foot up by one year more.
-            if year.as_ref().is_some_and(|year| year.springs) {
-                need_z = need_z.min(d_unbent[2] / s.length);
-            }
+            let need_z = if raw_need > 1.0 { 1.0 } else { raw_need };
             let cur_z = if cur_dir[2] < -1.0 {
                 -1.0
             } else if cur_dir[2] > 1.0 {

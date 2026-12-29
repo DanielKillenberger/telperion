@@ -327,14 +327,14 @@ fn a_stump_is_as_tall_as_it_was_cut() {
 
 #[test]
 fn a_stump_grows_on_from_below_its_face() {
-    for (preset, age, height) in [
-        (Preset::SilverBirch, 6.0, 1.0),
-        (Preset::OregonWhiteOak, 20.0, 3.0),
+    for (preset, age, height, seed) in [
+        (Preset::SilverBirch, 6.0, 1.0, 3),
+        (Preset::OregonWhiteOak, 20.0, 3.0, 1),
     ] {
         let mut family = preset.parameters();
-        // Stumps that keep their face. The oak of seed 7 loses its own
+        // Stumps that keep their face. The oak of seed 120 loses its own
         // (`a_stem_that_does_not_pay_falls_back_to_a_closed_end`).
-        (family.age, family.skeleton.seed) = (age + 3.0, 1);
+        (family.age, family.skeleton.seed) = (age + 3.0, seed);
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
         session.cut(&level(height)).unwrap();
@@ -363,13 +363,13 @@ fn a_stump_grows_on_from_below_its_face() {
 
 /// This oak stood on two stems at the cut. A shoot on the thinner one becomes
 /// the tree's highest, so the thicker is no longer its main stem and owes for
-/// its wood as any limb does. Its top half metre bears one shoot, does not pay
-/// for two years and falls, and the stem ends blunt at the joint below, over a
+/// its wood as any limb does. Its top three decimetres do not pay
+/// for two years and fall, and the stem ends blunt at the joint below, over a
 /// living shoot. The other stem keeps its face.
 #[test]
 fn a_stem_that_does_not_pay_falls_back_to_a_closed_end() {
     let mut family = Preset::OregonWhiteOak.parameters();
-    (family.age, family.skeleton.seed) = (23.0, 7);
+    (family.age, family.skeleton.seed) = (24.0, 120);
     let mut session = GrowthSession::begin(family).unwrap();
     session.grow_to(20.0).unwrap();
     session.cut(&level(3.0)).unwrap();
@@ -383,23 +383,23 @@ fn a_stem_that_does_not_pay_falls_back_to_a_closed_end() {
     };
     let [(thick, sawn, wide), (thin, _, narrow)] = [0, 1].map(stem_of);
     assert!(wide > 2.0 * narrow && narrow > 0.03);
-    session.grow_to(21.0).unwrap();
+    session.grow_to(22.0).unwrap();
     let stand = faces(&drawn(&session).1);
     assert!(stand.contains(&thick) && stand.contains(&thin));
-    for age in [22.0, 23.0] {
+    for age in [23.0, 24.0] {
         session.grow_to(age).unwrap();
         let curve = drawn(&session).1;
         let stand = faces(&curve);
         assert!(!stand.contains(&thick) && stand.contains(&thin), "{age}");
 
-        // The thick stem ends half a metre under where it was sawn.
+        // The thick stem ends three decimetres under where it was sawn.
         let line = curve.run_points(&curve.runs[0]);
         let [.., below, end] = line else {
             unreachable!("a stem has two points")
         };
         let aside = (end.centre.x - sawn.x).hypot(end.centre.z - sawn.z);
         assert!(curve.runs[0].cut && aside < 0.2, "{aside} m aside");
-        assert!((2.4..2.6).contains(&end.centre.y), "{} m", end.centre.y);
+        assert!((2.6..2.8).contains(&end.centre.y), "{} m", end.centre.y);
         let way = (end.centre - below.centre).normalized();
         let under = |run: &crate::surface::CurveRun| {
             let down = (end.centre - curve.run_points(run)[0].centre).dot(way);

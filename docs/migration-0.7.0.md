@@ -61,6 +61,9 @@ No function, class, type or import of the npm package was removed or renamed. Th
 
 - If you corrected for that yourself, by the tree's scale or by moving the plane, take the correction out. Hand over the place you see, in the tree's own space.
 - Cuts you stored for such a tree now land elsewhere. Every other tree is cut where it was.
+- Stored cuts need no change. A tree you grow again and cut now has, but for a few, the leaves and the cut faces it was shown with.
+- The limbs of a cut tree lift in the year after the cut, no longer at once. If you waited for that jump, grow the tree one year.
+- In Rust without default features, add the feature `cuts` to call `GrowthSession::cut` or `cut_with`.
 - A stump keeps the foot and roots of the tree that stood there. It used to get those of a tree as short as itself.
 - In Rust, `GrowthSession::pick_wood` answers in the same space. `WoodHit` has lost `structural`: its other fields now say it.
 

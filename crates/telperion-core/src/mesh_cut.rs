@@ -46,6 +46,11 @@ impl StandingTree {
         let age = family.age;
         let mut session = GrowthSession::begin(family)?;
         session.grow_to(age)?;
+        Self::of(session, age)
+    }
+
+    /// The tree of `session` as it stands at `age`.
+    fn of(session: GrowthSession, age: f64) -> Result<Self> {
         let mut owners = Vec::new();
         let season = session.season_at(age)?;
         let detail = pipeline::Detail::FULL;
@@ -245,6 +250,9 @@ fn fallen(
     out
 }
 
+#[cfg(test)]
+#[path = "mesh_cut_saved_tests.rs"]
+mod saved_tests;
 #[cfg(test)]
 #[path = "mesh_cut_tests.rs"]
 mod tests;

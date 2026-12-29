@@ -56,11 +56,23 @@ pub(super) fn drawn_end(tree: &Tree, path: &[usize]) -> Option<(Vec3, f64)> {
     (drawn.girth > 0.0).then_some((middle, node.radius * drawn.girth))
 }
 
+/// A twig is drawn from ring to ring: where a cut ended it, its radius lies
+/// between the ring before and the one its internode went on to.
+fn twig_as_drawn(tree: &Tree, path: &[usize], samples: &mut [Sample]) {
+    let end = path[path.len() - 1] as u32;
+    let known = tree.past.binary_search_by_key(&end, |p| p.0);
+    if let ([.., before, last], Ok(at)) = (samples, known) {
+        let ([on, radius], step) = (tree.past[at].1, last.d - before.d);
+        last.r = before.r + (radius - before.r) * step / (step + on);
+    }
+}
+
 /// A cut run ends where and as wide as the whole limb was drawn there. What
 /// thickens a limb and moves its middle is read from the wood on both sides,
 /// and one side is gone.
 pub(super) fn end_as_drawn(tree: &Tree, path: &[usize], samples: &mut [Sample]) {
     let Some((middle, radius)) = drawn_end(tree, path) else {
+        twig_as_drawn(tree, path, samples);
         return;
     };
     let (first, last) = (samples[0].d, samples[samples.len() - 1]);

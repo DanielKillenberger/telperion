@@ -2,6 +2,7 @@
 //! twigs share them and how large they are, so that what is drawn is what the
 //! grower counted there. No leaf moves to another limb, and none is left out.
 use super::{key_mix, unit_f64, CarriedBearer, TAG_LEAF};
+use crate::math::Vec3;
 use crate::tree::Tree;
 
 /// The shortest a needle shoot grows where a limb has fewer whole ones than
@@ -36,6 +37,10 @@ pub(super) struct Piece {
     /// The largest scale at which a shoot's axis still stands on it.
     pub hold: f64,
     pub shade: f64,
+    pub weight: f64,
+    /// The span of its limb that stands of it, if any does, and what share.
+    pub span: Option<usize>,
+    pub stands: f64,
     /// The limb's shoots, in order, that stand on it.
     pub first: usize,
     pub last: usize,
@@ -93,38 +98,66 @@ impl Law<'_> {
         alone + self.pair * (place * count as f64 - alone)
     }
 
-    /// Sets out the leaf of `b` on `pieces`, one for each of its spans:
+    /// Sets out the leaf of `b` on `pieces`, one for each length that bore it:
     /// how many shoots, and the size of them before each one's own.
     pub fn set_out(&self, b: &CarriedBearer, pieces: &mut Vec<Piece>) -> (usize, f64) {
         pieces.clear();
-        for span in &b.spans {
-            let [start, end] = span.endpoints(self.tree);
-            let wood = start.distance(end);
+        let piece = |wood: f64, middle: Vec3, weight: f64| {
             let hold = match self.axis > 0. {
                 true => wood / (self.axis * self.unit),
                 false => f64::INFINITY,
             };
             // A limb in the sun has more shoots, and smaller ones.
             let shade = match self.tree.has_sky_visibility() {
-                true => shade(self.tree.sample_sky_visibility(start.lerp(end, 0.5))),
+                true => shade(self.tree.sample_sky_visibility(middle)),
                 false => 1.,
             };
-            pieces.push(Piece {
+            Piece {
                 wood,
                 hold,
                 shade,
+                weight,
+                span: None,
+                stands: 1.,
                 first: 0,
                 last: 0,
                 from: 0.,
                 to: 0.,
-            });
+            }
+        };
+        let drawn = |at: usize| {
+            let [start, end] = b.spans[at].endpoints(self.tree);
+            let drawn = piece(
+                start.distance(end),
+                start.lerp(end, 0.5),
+                b.spans[at].weight,
+            );
+            let span = Some(at);
+            Piece { span, ..drawn }
+        };
+        match b.whole() {
+            None => pieces.extend((0..b.spans.len()).map(drawn)),
+            Some(whole) => {
+                let foot = self.tree.nodes[whole.foot as usize].position;
+                pieces.extend(whole.lengths.iter().map(|l| match l.span {
+                    Some(at) if l.stands == 1. => Piece {
+                        weight: l.weight,
+                        ..drawn(at as usize)
+                    },
+                    span => Piece {
+                        span: span.map(|at| at as usize),
+                        stands: l.stands,
+                        ..piece(l.wood * self.unit, foot + l.middle * self.unit, l.weight)
+                    },
+                }));
+            }
         }
         // A piece shorter than a shoot is that much less of a place for one.
         let (mut living, mut length, mut room) = (0., 0., 0.);
-        for (p, span) in pieces.iter().zip(&b.spans) {
-            living += span.weight * p.hold.min(1.);
-            length += span.weight * p.hold.min(1.) * p.wood;
-            room += span.weight * p.hold;
+        for p in pieces.iter() {
+            living += p.weight * p.hold.min(1.);
+            length += p.weight * p.hold.min(1.) * p.wood;
+            room += p.weight * p.hold;
         }
         if living <= 1e-12 || length <= 0. || b.eff_leaf <= 0. {
             return (0, 0.);
@@ -133,16 +166,16 @@ impl Law<'_> {
         // too short for a whole shoot counts by its length. What is over
         // stands by length. How much is over turns on the shoots' size, and
         // that on where they stand.
-        let share = |p: &Piece, weight: f64, over: f64| {
+        let share = |p: &Piece, over: f64| {
             let by_length = 1. - over + over * p.wood * living / length;
-            weight * p.hold.min(1.) * (1. - self.tile + self.tile * by_length)
+            p.weight * p.hold.min(1.) * (1. - self.tile + self.tile * by_length)
         };
         let (mut over, mut whole, mut free) = (0., 0., 0.);
         for _ in 0..3 {
             let (mut sum, mut area) = (0., 0.);
             free = 0.;
-            for (p, span) in pieces.iter().zip(&b.spans) {
-                let w = share(p, span.weight, over);
+            for p in pieces.iter() {
+                let w = share(p, over);
                 sum += w;
                 area += w * mean_area(p.hold, p.shade, self.vary);
                 free += w * mean_area(f64::INFINITY, p.shade, self.vary);
@@ -162,9 +195,9 @@ impl Law<'_> {
         let mut count = (whole - TIE).ceil().max((short + TIE).floor()).max(1.);
         over = over.max((1. - living / count) * self.tile);
         let mut sum = 0.;
-        for (p, span) in pieces.iter_mut().zip(&b.spans) {
+        for p in pieces.iter_mut() {
             p.from = sum;
-            sum += share(p, span.weight, over);
+            sum += share(p, over);
             p.to = sum;
         }
         // No shoot grows past its species' own size to make up for one that

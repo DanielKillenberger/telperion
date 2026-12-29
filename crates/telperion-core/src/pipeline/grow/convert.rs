@@ -623,7 +623,18 @@ pub(super) fn limb_wood(
             }
             side_seat(pose, i, s.parent as usize)
         };
-        let count = total_basal + (0..n).filter(|&i| side_bud(i).is_some()).count();
+        // A limb keeps its joints for the year in which a cut took what grew there.
+        let mut joints: Vec<(u32, f64, f64)> = Vec::new();
+        if let Some(before) = arena.uncut() {
+            for (i, s) in segs.iter().enumerate().filter(|(_, s)| s.alive()) {
+                let length = to_yup(pose.tips[i]).distance(to_yup(pose.bases[i]));
+                let stood = before.limb(s.key).into_iter().flat_map(|l| l.stations());
+                let stand = stood.filter(|at| length - at > JOINT_M);
+                joints.extend(stand.map(|at| (i as u32, at / length, 0.)));
+            }
+        }
+        let sides = (0..n).filter(|&i| side_bud(i).is_some()).count();
+        let count = total_basal + sides + joints.len();
         if count > 0 {
             attachments.try_reserve(count).map_err(|_| Error::Memory {
                 store: "skeleton",
@@ -646,6 +657,10 @@ pub(super) fn limb_wood(
                     t_station,
                     segs[i].section * segs[i].bearer_share(traits),
                 ));
+            }
+            for joint in joints {
+                station_count[joint.0 as usize] += 1;
+                attachments.push(joint);
             }
             sort_by(&mut attachments, |a, b| {
                 a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1))
@@ -1391,14 +1406,21 @@ fn convert_parts(
     };
     let area_scale = (season.leaf_keep * season.leaf_scale * season.leaf_scale).max(0.0);
     let mut deposits = Vec::new();
-    super::pass2::collect_sagged_light_deposits(
-        arena,
-        &|i| seg_spans[i].as_ref().map(|s| (s.p0, s.p1)),
-        traits,
-        &mc,
-        area_scale,
-        &mut deposits,
-    );
+    match arena.uncut() {
+        // The leaves a cut left are as large as they grew in the whole crown.
+        Some(before) if area_scale > 0.0 => {
+            let hung = before.leaf.iter();
+            deposits.extend(hung.map(|&(at, area)| (at, area * area_scale)));
+        }
+        _ => super::pass2::collect_sagged_light_deposits(
+            arena,
+            &|i| seg_spans[i].as_ref().map(|s| (s.p0, s.p1)),
+            traits,
+            &mc,
+            area_scale,
+            &mut deposits,
+        ),
+    }
     let mut scratch = super::light::LightScratch::default();
     let sky_light = LightField::try_build_sky_visibility(
         &deposits,
