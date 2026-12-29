@@ -229,6 +229,23 @@ fn no_density_is_worked_through_for_nothing() {
     let mut f = bark(1e15, 12., 1);
     f.traits.form.prickle_life = 0.;
     assert!(grown(&f).prickles.is_empty());
+    // A life too short for the clock to tell, among more than an integer holds.
+    f.traits.form.prickle_density = 1e25;
+    f.traits.form.prickle_life = 1e-20;
+    assert!(grown(&f).prickles.is_empty());
+    // A moment's worth would fit, but the place in the count does not.
+    f.traits.form.prickle_density = 1e22;
+    f.traits.form.prickle_life = 3e-15;
+    let refused = skeleton(GrowInput::of(&f).unwrap()).map(|_| ());
+    let named = matches!(
+        refused,
+        Err(crate::Error::Memory {
+            store: "prickles",
+            needed: u64::MAX
+        })
+    );
+    assert!(named, "{refused:?}");
+    f.traits.form.prickle_density = 1e15;
     f.traits.form.prickle_life = 10.;
     let refused = skeleton(GrowInput::of(&f).unwrap())
         .map(|_| ())

@@ -123,16 +123,26 @@ fn ends(bark: &Bark, i: usize) -> Option<(usize, usize)> {
     drawn.then_some((first as usize, tip as usize))
 }
 
+/// The part of ring `year` whose prickles can be alive at `now`, as shares of
+/// its year: none is older than the longest life, and none is still to come.
+fn living(year: usize, now: f64, traits: &Traits) -> Option<(f64, f64)> {
+    let since = |time: f64| (time - year as f64).clamp(0., 1.);
+    let (from, to) = (since(now - LIVES[1] * traits.prickle_life), since(now));
+    (from < to).then_some((from, to))
+}
+
 /// About how many prickles of limb `i` can be alive.
 fn most_on(tree: &Tree, bark: &Bark, traits: &Traits, i: usize) -> f64 {
     let Some((first, tip)) = ends(bark, i) else {
         return 0.;
     };
     let length: f64 = tree.grown[first..=tip].iter().sum();
-    let years = bark.arena.rings.of(i).count() as f64;
-    let since = years - 1. + bark.passed - LIVES[1] * traits.prickle_life;
+    let now = bark.arena.rings.of(i).count() as f64 - 1. + bark.passed;
     let rings = bark.arena.rings.of(i).enumerate();
-    let young = rings.map(|(year, ring)| ring * (year as f64 + 1. - since).clamp(0., 1.));
+    let young = rings.map(|(year, ring)| {
+        let (from, to) = living(year, now, traits).unwrap_or_default();
+        ring * (to - from)
+    });
     TAU * bark.scale * young.sum::<f64>() * length * traits.prickle_density
 }
 
@@ -155,7 +165,6 @@ fn on_limb(
     let covered = bearer.map_or(0., |p| tree.nodes[p as usize].radius);
     // A ring's years are counted back from the end of the last.
     let now = bark.arena.rings.of(i).count() as f64 - 1. + bark.passed;
-    let oldest = LIVES[1] * traits.prickle_life;
     let family = child(bark.arena.segs[i].key, PRICKLE);
     for cell in 0..(length / CELL).ceil() as u64 {
         let key = child(family, cell);
@@ -166,10 +175,19 @@ fn on_limb(
             let before = room;
             radius += ring * bark.scale;
             room = start + traits.prickle_density * TAU * radius * CELL;
-            // Those that no life is long enough for are passed over.
-            let gone = (now - oldest - year as f64).clamp(0., 1.);
-            next = next.max((before + gone * (room - before)) as u64);
-            while (next + 1) as f64 <= room {
+            // The dead and the unborn are passed over before any is counted.
+            let Some((from, to)) = living(year, now, traits) else {
+                continue;
+            };
+            let [from, to] = [from, to].map(|share| before + share * (room - before));
+            if to.is_nan() || to >= u64::MAX as f64 {
+                return Err(Error::Memory {
+                    store: "prickles",
+                    needed: u64::MAX,
+                });
+            }
+            next = next.max(from as u64);
+            while (next + 1) as f64 <= to {
                 let own = child(key, next + 1);
                 let born = year as f64 + ((next + 1) as f64 - before) / (room - before);
                 let (up, round) = (uniform(own, 0), uniform(own, 1));
@@ -178,7 +196,7 @@ fn on_limb(
                 let life = LIVES[0] + (LIVES[1] - LIVES[0]) * uniform(own, 2);
                 let life = life * traits.prickle_life;
                 let along = (cell as f64 + up) * CELL;
-                if age <= 0. || age >= life || along > length || along < covered {
+                if age >= life || along > length || along < covered {
                     continue;
                 }
                 let (mut node, mut left) = (first, along);
