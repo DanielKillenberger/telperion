@@ -41,4 +41,4 @@ Every other part (ray, shade, grain, weather, flakes, light) is worth 0.4 ms or 
 
 - Neither R1 nor R2 is built or timed. The two parts together cost about 3.1 ms on the birch and 1.3 ms on the oak, and the targets ask for 2.1 and 0.9 ms of it, so they may be out of reach with the same picture.
 - Not proved: a bare London plane costs 36 ms a frame at 0.9 m, with the old material too, because of its 9.1 million triangles and their shadows.
-- Not proved: a dawn redwood of 20 years and more passes 10 GB in Unreal's commandlet because of its leaves, 618,000 at 20 years against the plane's 79,000.
+- Not proved: a dawn redwood of 60 years passes 10 GB in Unreal's commandlet because of its leaves. The library's own share is 0.7 GB for its wood.

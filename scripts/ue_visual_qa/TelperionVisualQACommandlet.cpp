@@ -714,16 +714,27 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         return 2;
     }
     UTelperionTreeComponent* TreeComp = TreeActor->TreeComponent;
-    (PresetId.EndsWith(TEXT(".json")) ? TreeComp->FamilyJsonPath : TreeComp->PresetId) = PresetId;
+    const bool bFamily = PresetId.EndsWith(TEXT(".json"));
+    if (!bFamily)
+    {
+        TreeComp->PresetId = PresetId;
+    }
     TreeComp->Seed = Seed;
     TreeComp->InitialAgeYears = AgeYears;
     TreeComp->MaxAgeYears = FMath::Max(80, AgeYears + 10);
     TreeComp->SeasonFraction = 1.0f;
-    TreeComp->bAutoGenerateOnBeginPlay = true;
+    TreeComp->bAutoGenerateOnBeginPlay = !bFamily;
     TreeActor->FinishSpawning(FTransform::Identity);
     if (!TreeActor->HasActorBegunPlay())
     {
         TreeActor->DispatchBeginPlay();
+    }
+    // A saved family grows at the seed and age asked for, not at its own.
+    if (bFamily && !TreeComp->LoadFamilyJsonFile(PresetId, false))
+    {
+        UE_LOG(LogTelperionVisualQA, Error, TEXT("%s grew no tree"), *PresetId);
+        TeardownWorld();
+        return 2;
     }
 
     // Secondary blooming yoshino-cherry check to prove FlowerInstances MaterialIndex == 0 as well.

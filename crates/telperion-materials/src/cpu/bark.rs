@@ -1202,6 +1202,13 @@ pub fn bark_relief_metres_cpu(radius: f32, ridge: f32, furrow: f32, strength: f3
     1.8 * strength * bark_relief_cpu(radius, ridge) * smoothstep(0.0, 0.02, ridge) * depth
 }
 
+/// CPU mirror of `skin.wgsl::plate_proud`: how much deeper raised plates stand
+/// where the mesh takes none of the relief, by their size, dome and edge.
+#[inline]
+pub fn plate_proud_cpu(cell: f32, dome: f32, edge: f32) -> f32 {
+    0.2 * smoothstep(0.0, 0.01, cell) * (dome + edge)
+}
+
 /// CPU mirror of `material_math.wgsl::bark_mesh_share`, `shuts` being its
 /// `bark_shuts`.
 #[inline]

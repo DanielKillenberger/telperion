@@ -58,8 +58,12 @@ fn tree_bark(place: vec3f, chart: vec4f, normal: vec3f, eye: vec3f, sun: vec3f,
     let circle = normalize(chart.yz);
     let arc = circle * radius;
     let in = Varying(normal, place, vec3f(chart.x, circle), vec4f(radius, place.y, 1.0, 0.0), vec3f(0.0, 0.0, 1.0)); // ALONE
-    let taken = mesh_share(radius, bark_furrow(bark_age(radius, max(place.y, 0.0)))); // BEARER
-    let held = 1.0 - saturate(stand.z / max(taken, 0.0001)); // BEARER
+    // The mesh mixes what the limb and its bearer are due, so what it leaves is // BEARER
+    // measured against that mix. The limb's own comes last: it sets `bark_shuts`. // BEARER
+    let bearer = weighted.w / max(stand.x, 0.001); // BEARER
+    let lent = mesh_share(bearer, bark_furrow(bark_age(bearer, max(place.y, 0.0)))); // BEARER
+    let own = mesh_share(radius, bark_furrow(bark_age(radius, max(place.y, 0.0)))); // BEARER
+    let held = 1.0 - saturate(stand.z / max(mix(own, lent, stand.x), 0.0001)); // BEARER
     let in = Varying(vec4f(pixel, 0.0, 1.0), normal, place, vec3f(chart.x, circle), // BEARER
         vec4f(radius, place.y, 1.0, stand.x), vec3f(stand.y, 0.0, held)); // BEARER
     let footprint = vec2f(length(dpdx(arc)) + length(dpdy(arc)), fwidth(chart.x));

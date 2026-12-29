@@ -108,4 +108,4 @@ Build the library and the plugin together, then compile your project. A Blueprin
 - Twigs under 1 kg that a cut lets go of come in one actor of their own, without a body, by the event `OnTwigsFell`. The heaviest stem of a cut always comes by `OnPieceFell`, a single pruned twig too. If you clear away what fell, clear that too.
 - `InitializeDetachedPiece` and `GetActiveWoodLocalBounds` are gone.
 - A material of your own that reads `UV0` of the wood: its metres no longer begin at 0 at the foot.
-- A bark material of your own that read `BarkReliefParams`, `BarkMicroParams`, `BarkFinishParams`, `BarkSkinParams` or `BarkLichenColor` gets nothing from them now. The bark's numbers come in twenty vectors instead; [the plugin's page](unreal-plugin.md) lists them. The materials that come with the plugin need nothing.
+- `M_TelperionDefaultBark` has other parameters. If your code sets `BarkReliefParams`, `BarkMicroParams`, `BarkFinishParams`, `BarkSkinParams`, `BarkLichenColor` or `BarkMossStrength` on it, take the new names from [the plugin's page](unreal-plugin.md). A material of your own as `BarkMaterial` is filled in by nobody, as before.

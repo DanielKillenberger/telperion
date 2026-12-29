@@ -119,7 +119,60 @@ fn written(source: &str, change: impl Fn(&mut naga::Module)) -> Result<String, S
     naga::back::hlsl::Writer::new(&mut body, &options, &Default::default())
         .write(&module, &info, None)
         .map_err(|e| format!("HLSL codegen error: {e:?}"))?;
+    let body: String = body.split_inclusive('\n').map(chosen).collect();
+    if body.matches("select(").count() < by_component(&module, &info) {
+        return Err("naga writes a choice by component in a new way".into());
+    }
     filled(&body)
+}
+
+/// How many choices of the module are made for each component of a vector.
+fn by_component(module: &naga::Module, info: &naga::valid::ModuleInfo) -> usize {
+    let of = |(at, function): (naga::Handle<naga::Function>, &naga::Function)| {
+        let is_vector = |condition: naga::Handle<naga::Expression>| {
+            let ty = info[at][condition].ty.inner_with(&module.types);
+            matches!(ty, naga::TypeInner::Vector { .. })
+        };
+        let choices = function.expressions.iter().filter(|(_, e)| {
+            matches!(e, naga::Expression::Select { condition, .. } if is_vector(*condition))
+        });
+        choices.count()
+    };
+    module.functions.iter().map(of).sum()
+}
+
+/// `line` with `select` where naga writes `(a > (b).xxxx ? c : d)`: the shaders
+/// of Unreal's ray tracing take `?` for one number alone.
+fn chosen(line: &str) -> String {
+    let by_component = [".xx) ? ", ".xxx) ? ", ".xxxx) ? "].iter();
+    let Some(asked) = by_component
+        .filter_map(|end| Some(line.find(end)? + end.len() - 3))
+        .min()
+    else {
+        return line.to_owned();
+    };
+    // The first `stop` that stands outside any brackets opened on the way.
+    let upto = |text: &str, stop: char| {
+        let mut depth = 0;
+        text.find(|c| {
+            let found = depth == 0 && c == stop;
+            depth += i32::from(c == '(') - i32::from(c == ')');
+            found
+        })
+    };
+    let mut depth = 0;
+    let open = line[..asked].rfind(|c| {
+        let found = depth == 0 && c == '(';
+        depth += i32::from(c == ')') - i32::from(c == '(');
+        found
+    });
+    let taken = &line[asked + 3..];
+    let (Some(open), Some(colon)) = (open, upto(taken, ':')) else {
+        return line.to_owned();
+    };
+    let condition = &line[open + 1..asked];
+    let (yes, no) = (taken[..colon].trim_end(), &taken[colon + 2..]);
+    chosen(&format!("{}select({condition}, {yes}, {no}", &line[..open]))
 }
 
 /// `source` with every array handed out as an argument. naga returns one by a

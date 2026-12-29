@@ -663,8 +663,12 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
 /// layered bark meet, are the shader's own (`cpu/bark.rs`).
 #[test]
 fn an_engines_mesh_takes_the_relief_the_shader_leaves_to_it() {
-    use telperion_materials::cpu::bark::{bark_layer_share_cpu, bark_mesh_share_cpu, bark_met_cpu};
-    let pine = Preset::ScotsPine.parameters().material;
+    use telperion_materials::cpu::bark::{
+        bark_layer_share_cpu, bark_mesh_share_cpu, bark_met_cpu, bark_relief_metres_cpu,
+        plate_proud_cpu,
+    };
+    let mut pine = Preset::ScotsPine.parameters().material;
+    (pine.plate_dome, pine.plate_edge_lift) = (0.5, 0.5);
     let (shedding, curl) = (pine.bark_shedding, pine.peel_curl);
     let asked = |i: usize| {
         let of = |n: usize, k: usize| ((n * k) % 61) as f32 / 60.0;
@@ -682,8 +686,10 @@ fn an_engines_mesh_takes_the_relief_the_shader_leaves_to_it() {
     let share = bark_mesh_share(0.02 + 0.2 * k.z, u.bark_detail.x, furrow);
     let middle = 128.0 / 255.0;
     let met = bark_met(n.z - 0.5 + middle, k.x - 0.5 + middle, n.y, 3.0 * k.y).x - middle;
-    // The last number keeps the maps this probe is always given in use.
-    result[id.x] = vec4f(bark_shuts, share, met, sample(0.0, 0.0, 0.1));
+    u.bark_structure.z = 1.0;
+    let deep = relief_metres(0.02 + 0.2 * k.z, furrow, share);
+    // The maps this probe is always given must be read.
+    result[id.x] = vec4f(bark_shuts, share, met, deep + min(sample(0.0, 0.0, 0.1) + 1.0, 0.0));
 "#
     );
     let Some(rows) = heights(pine, 256, &body) else {
@@ -695,11 +701,15 @@ fn an_engines_mesh_takes_the_relief_the_shader_leaves_to_it() {
         let shuts = bark_layer_share_cpu(furrow, shedding as f32, curl as f32);
         let share = bark_mesh_share_cpu(radius, pine.ridge_scale as f32, furrow, shuts);
         let met = bark_met_cpu([a, b], blend, along, shuts);
+        let raised = plate_proud_cpu(pine.plate_cell_scale as f32, 0.5, 0.5);
+        let strength = 1.0 + raised * (1.0 - share);
+        let deep = bark_relief_metres_cpu(radius, pine.ridge_scale as f32, furrow, strength);
         layered += usize::from(shuts > 0.0 && shuts < 1.0);
         for (name, cpu, gpu) in [
             ("layers", shuts, row[0]),
             ("share", share, row[1]),
             ("met", met, row[2]),
+            ("centimetres deep", 100.0 * deep, 100.0 * row[3]),
         ] {
             assert!(
                 (cpu - gpu).abs() < 2e-3,

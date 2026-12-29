@@ -18,7 +18,8 @@ use telperion_materials::{
         bark::{
             bark_blend_cpu, bark_coords_collar_cpu, bark_layer_share_cpu, bark_mesh_lod_cpu,
             bark_mesh_share_cpu, bark_met_cpu, bark_relief_cpu, bark_relief_metres_cpu,
-            bark_skirt_lift_cpu, bark_skirt_proud_cpu, bark_tile_size, sample_bark_height_bilinear,
+            bark_skirt_lift_cpu, bark_skirt_proud_cpu, bark_tile_size, plate_proud_cpu,
+            sample_bark_height_bilinear,
         },
         BakedMapPair,
     },
@@ -171,15 +172,15 @@ impl<'a> Relief<'a> {
         bark_layer_share_cpu(furrow, self.shedding, self.mat.peel_curl as f32)
     }
 
+    /// The share of the relief that is the mesh's, as the shader has it.
+    fn due(&self, radius: f64, y: f64) -> f32 {
+        let furrow = self.furrow(radius, y) * self.furrows;
+        bark_mesh_share_cpu(radius as f32, self.ridge, furrow, self.layered(radius, y))
+    }
+
     /// The share of the relief that stands in the mesh.
     fn share(&self, trunk: bool, radius: f64, y: f64) -> f64 {
-        relief_zone(trunk, radius, y)
-            * f64::from(bark_mesh_share_cpu(
-                radius as f32,
-                self.ridge,
-                self.furrow(radius, y) * self.furrows,
-                self.layered(radius, y),
-            ))
+        relief_zone(trunk, radius, y) * f64::from(self.due(radius, y))
     }
 
     /// The sides of a ring: `share` of the way from a plain one's to the
@@ -213,7 +214,14 @@ impl<'a> Relief<'a> {
         let uv = bark_coords_collar_cpu(circle, along, radius, self.tile(), flow);
         let furrow = self.furrow(f64::from(radius), y);
         let tearing = radius * (1.0 + 2.5 * self.fibre);
-        let strength = self.mat.depth_strength as f32;
+        let [cell, dome, edge] = [
+            self.mat.plate_cell_scale,
+            self.mat.plate_dome,
+            self.mat.plate_edge_lift,
+        ];
+        let raised = plate_proud_cpu(cell as f32, dome as f32, edge as f32);
+        let left = 1.0 - self.due(f64::from(radius), y);
+        let strength = self.mat.depth_strength as f32 * (1.0 + raised * left);
         let metres = bark_relief_metres_cpu(tearing, self.ridge, furrow, strength);
         let height = self.height(uv, circle, self.layered(f64::from(radius), y));
         share * f64::from(metres * (height + proud))

@@ -2763,7 +2763,7 @@ skin_Flakes skin_shed_flakes(float3 rest_2, float2 tangent_2, float2 foot_3, flo
         float4 _e143 = gaps;
         float4 _e144 = ages_1;
         float _e145 = top;
-        float4 above_2 = ((_e144 > (_e145).xxxx) ? _e143 : (reach_4).xxxx);
+        float4 above_2 = select((_e144 > (_e145).xxxx), _e143, (reach_4).xxxx);
         float beside = min(min(above_2.x, above_2.y), min(above_2.z, above_2.w));
         const float2 _e158 = skin_twin_strands(q_8, (1.1).xx, near);
         float hold = smoothstep(-0.3, 0.22, _e158.x);
@@ -3647,105 +3647,109 @@ float4x4 tree_bark(Texture2D<float4> bark_atlas_a, Texture2D<float4> bark_atlas_
     float radius_35 = chart.w;
     float2 circle_17 = normalize(chart.yz);
     float2 arc_14 = (circle_17 * radius_35);
-    const float _e93 = skin_bark_age(radius_35, max(place_1.y, 0.0));
-    const float _e94 = skin_bark_furrow(_e93);
-    const float _e95 = skin_mesh_share(radius_35, _e94);
-    float held_1 = (1.0 - saturate((stand.z / max(_e95, 0.0001))));
+    float bearer_1 = (weighted_1.w / max(stand.x, 0.001));
+    const float _e98 = skin_bark_age(bearer_1, max(place_1.y, 0.0));
+    const float _e99 = skin_bark_furrow(_e98);
+    const float _e100 = skin_mesh_share(bearer_1, _e99);
+    const float _e104 = skin_bark_age(radius_35, max(place_1.y, 0.0));
+    const float _e105 = skin_bark_furrow(_e104);
+    const float _e106 = skin_mesh_share(radius_35, _e105);
+    float held_1 = (1.0 - saturate((stand.z / max(lerp(_e106, _e100, stand.x), 0.0001))));
     skin_Varying in_1 = Constructskin_Varying(float4(pixel_7, 0.0, 1.0), normal_2, place_1, float3(chart.x, circle_17), float4(radius_35, place_1.y, 1.0, stand.x), float3(stand.y, 0.0, held_1));
-    float2 _e116 = ddx(arc_14);
-    float2 _e118 = ddy(arc_14);
-    float _e122 = fwidth(chart.x);
-    float2 footprint_17 = float2((length(_e116) + length(_e118)), _e122);
-    float _e127 = skin_u.bark_detail.x;
-    float _e131 = skin_u.moss.w;
-    const float _e132 = skin_bark_flow(_e127, _e131);
-    const float _e133 = skin_papery_gate();
-    float flow_3 = (_e132 * _e133);
-    float _e139 = skin_u.bark_detail.x;
-    float _e143 = skin_u.plate.y;
-    float _e147 = skin_u.bark_detail.x;
-    const float _e148 = skin_bark_relief(radius_35, _e147);
-    const skin_BarkFrame _e150 = skin_bark_frame_collar(place_1, in_1.surface, radius_35, _e139, _e143, (_e148 * flow_3));
+    float2 _e129 = ddx(arc_14);
+    float2 _e131 = ddy(arc_14);
+    float _e135 = fwidth(chart.x);
+    float2 footprint_17 = float2((length(_e129) + length(_e131)), _e135);
+    float _e140 = skin_u.bark_detail.x;
+    float _e144 = skin_u.moss.w;
+    const float _e145 = skin_bark_flow(_e140, _e144);
+    const float _e146 = skin_papery_gate();
+    float flow_3 = (_e145 * _e146);
+    float _e152 = skin_u.bark_detail.x;
+    float _e156 = skin_u.plate.y;
+    float _e160 = skin_u.bark_detail.x;
+    const float _e161 = skin_bark_relief(radius_35, _e160);
+    const skin_BarkFrame _e163 = skin_bark_frame_collar(place_1, in_1.surface, radius_35, _e152, _e156, (_e161 * flow_3));
     float w_11 = stand.x;
-    float _e155 = skin_u.bark_detail.x;
-    float _e159 = skin_u.plate.y;
-    float _e167 = skin_u.bark_detail.x;
-    const float _e168 = skin_bark_relief((weighted_1.w / max(w_11, 0.001)), _e167);
-    const skin_ParentFrame _e170 = skin_parent_frame(place_1, weighted_1, w_11, _e155, _e159, (_e168 * flow_3));
-    const float _e175 = skin_socket_contact(chart.x, _e170.surface.x, radius_35, _e170.radius, w_11);
+    float _e168 = skin_u.bark_detail.x;
+    float _e172 = skin_u.plate.y;
+    float _e180 = skin_u.bark_detail.x;
+    const float _e181 = skin_bark_relief((weighted_1.w / max(w_11, 0.001)), _e180);
+    const skin_ParentFrame _e183 = skin_parent_frame(place_1, weighted_1, w_11, _e168, _e172, (_e181 * flow_3));
+    const float _e188 = skin_socket_contact(chart.x, _e183.surface.x, radius_35, _e183.radius, w_11);
     side = in_1;
-    lay = _e150;
+    lay = _e163;
     foot_4 = footprint_17;
     if ((1.0 > 0.0)) {
         local_26 = (w_11 > 0.001);
     } else {
         local_26 = false;
     }
-    bool _e187 = local_26;
-    if (_e187) {
-        const float _e192 = skin_bark_age(radius_35, max(in_1.radius_height_sky.y, 0.0));
-        const float _e193 = skin_bark_furrow(_e192);
-        const float _e194 = skin_bark_layered(_e193);
+    bool _e200 = local_26;
+    if (_e200) {
+        const float _e205 = skin_bark_age(radius_35, max(in_1.radius_height_sky.y, 0.0));
+        const float _e206 = skin_bark_furrow(_e205);
+        const float _e207 = skin_bark_layered(_e206);
         float3 rest_5 = float3((normalize(in_1.surface.yz) * radius_35), in_1.surface.x);
-        const float _e205 = skin_peel_strands(rest_5, float2(31.0, 23.0), footprint_17);
-        float edge_6 = (0.5 + (0.5 * _e205));
-        const float _e212 = skin_bayer4x4_(in_1.clip_.xy);
-        if ((w_11 > lerp(_e212, clamp(edge_6, 0.05, 0.95), _e194))) {
-            side.surface = _e170.surface;
-            side.radius_height_sky.x = _e170.radius;
-            lay = _e170.frame;
-            foot_4 = _e170.footprint;
+        const float _e218 = skin_peel_strands(rest_5, float2(31.0, 23.0), footprint_17);
+        float edge_6 = (0.5 + (0.5 * _e218));
+        const float _e225 = skin_bayer4x4_(in_1.clip_.xy);
+        if ((w_11 > lerp(_e225, clamp(edge_6, 0.05, 0.95), _e207))) {
+            side.surface = _e183.surface;
+            side.radius_height_sky.x = _e183.radius;
+            lay = _e183.frame;
+            foot_4 = _e183.footprint;
         }
     }
     if ((1.0 > 0.0)) {
-        skin_Varying _e229 = side;
-        skin_BarkFrame _e230 = lay;
-        float2 _e231 = foot_4;
-        const skin_WoodSkin _e232 = skin_hero_skin(bark_atlas_a, bark_atlas_b, bark_repeat, _e229, _e230, _e231, _e175);
-        mat = _e232;
+        skin_Varying _e242 = side;
+        skin_BarkFrame _e243 = lay;
+        float2 _e244 = foot_4;
+        const skin_WoodSkin _e245 = skin_hero_skin(bark_atlas_a, bark_atlas_b, bark_repeat, _e242, _e243, _e244, _e188);
+        mat = _e245;
     }
     skin_WoodSkin skin_6 = mat;
-    float3 _e235 = ddx(place_1);
-    float3 _e236 = ddy(place_1);
-    const float2 _e237 = skin_bark_groove_slope(skin_6.groove, _e235, _e236);
+    float3 _e248 = ddx(place_1);
+    float3 _e249 = ddy(place_1);
+    const float2 _e250 = skin_bark_groove_slope(skin_6.groove, _e248, _e249);
     bent = skin_6.sample_.normal;
     if (skin_SMOOTH_BARK) {
-        float _e247 = skin_u.lenticel.z;
-        if (!((_e247 > 0.0))) {
-            float _e256 = skin_u.peel.w;
-            local_28 = (_e256 > 0.0);
+        float _e260 = skin_u.lenticel.z;
+        if (!((_e260 > 0.0))) {
+            float _e269 = skin_u.peel.w;
+            local_28 = (_e269 > 0.0);
         } else {
             local_28 = true;
         }
-        bool _e260 = local_28;
-        local_27 = _e260;
+        bool _e273 = local_28;
+        local_27 = _e273;
     } else {
         local_27 = false;
     }
-    bool _e262 = local_27;
-    if (_e262) {
-        float3 _e263 = bent;
-        float3 _e264 = ddx(place_1);
-        float3 _e265 = ddy(place_1);
-        const float3 _e268 = skin_relief_normal(_e263, place_1, _e264, _e265, _e237.x, _e237.y);
-        bent = _e268;
+    bool _e275 = local_27;
+    if (_e275) {
+        float3 _e276 = bent;
+        float3 _e277 = ddx(place_1);
+        float3 _e278 = ddy(place_1);
+        const float3 _e281 = skin_relief_normal(_e276, place_1, _e277, _e278, _e250.x, _e250.y);
+        bent = _e281;
     }
-    float3 _e269 = bent;
-    float _e276 = skin_u.reflectance.x;
-    float4 _e285 = skin_u.inner_bark;
-    float _e289 = skin_u.weathering.w;
-    float _e294 = skin_u.bark_detail.x;
-    float _e298 = skin_u.plate.y;
-    const float2 _e299 = skin_bark_tile_size(_e294, _e298);
-    const skin_BarkLight _e301 = skin_bark_light(_e269, place_1, skin_6.colour, skin_6.sample_, skin_6.rough, _e276, 0.0, skin_6.cover, skin_6.ridge, skin_6.uv, skin_6.blend, skin_6.footprint, _e285, _e289, skin_6.moss, _e299, arc_14, chart.x);
+    float3 _e282 = bent;
+    float _e289 = skin_u.reflectance.x;
+    float4 _e298 = skin_u.inner_bark;
+    float _e302 = skin_u.weathering.w;
+    float _e307 = skin_u.bark_detail.x;
+    float _e311 = skin_u.plate.y;
+    const float2 _e312 = skin_bark_tile_size(_e307, _e311);
+    const skin_BarkLight _e314 = skin_bark_light(_e282, place_1, skin_6.colour, skin_6.sample_, skin_6.rough, _e289, 0.0, skin_6.cover, skin_6.ridge, skin_6.uv, skin_6.blend, skin_6.footprint, _e298, _e302, skin_6.moss, _e312, arc_14, chart.x);
     float recess_5 = max(-(skin_6.sample_.height), 0.0);
-    float cosine_5 = max(dot(_e301.normal, sun_1), 0.0);
-    float _e314 = skin_u.bark_structure.y;
-    const float _e315 = skin_bark_recess_loss(recess_5, cosine_5);
-    float floor_shade = (1.0 - (_e314 * _e315));
-    float _e332 = skin_u.bark_colour_detail.w;
-    const float _e333 = skin_wood_occlusion(stand.w, _e332);
-    return float4x4(float4(_e301.pigment, _e301.rough), float4(_e301.normal, skin_6.visibility), float4((skin_6.shade * floor_shade), _e301.specular, (1.0 - _e333), 0.0), none);
+    float cosine_5 = max(dot(_e314.normal, sun_1), 0.0);
+    float _e327 = skin_u.bark_structure.y;
+    const float _e328 = skin_bark_recess_loss(recess_5, cosine_5);
+    float floor_shade = (1.0 - (_e327 * _e328));
+    float _e345 = skin_u.bark_colour_detail.w;
+    const float _e346 = skin_wood_occlusion(stand.w, _e345);
+    return float4x4(float4(_e314.pigment, _e314.rough), float4(_e314.normal, skin_6.visibility), float4((skin_6.shade * floor_shade), _e314.specular, (1.0 - _e346), 0.0), none);
 }
 
 #endif // TELPERION_BARK_USH

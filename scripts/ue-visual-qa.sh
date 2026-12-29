@@ -26,8 +26,8 @@ readonly QA_PROJECT_DIR="/var/tmp/telperion-ue-qa-project"
 readonly QA_STAGE_LOCK="/var/tmp/telperion-ue-qa-stage.lock"
 OUT_DIR="${OUT_DIR:-/tmp/telperion-gallery/ue-visual-qa}"
 PRESET_ID="${PRESET_ID:-oregon-white-oak}"
-AGE_YEARS="${AGE_YEARS:-40}"
-SEED="${SEED:-42}"
+AGE_YEARS="${AGE_YEARS:-}"
+SEED="${SEED:-}"
 
 RECOOK_DEFAULTS=0
 TREE_CHECKS=()
@@ -235,6 +235,14 @@ if (( ${#TREE_CHECKS[@]} )); then
   fi
   exit 0
 fi
+
+# A saved family has an age and a seed of its own, which it keeps unless others are asked for.
+if [[ "$PRESET_ID" == *.json ]]; then
+  saved() { python3 -c 'import json, sys; f = json.load(open(sys.argv[1])); print(int(f["age"]), int(f["skeleton"]["seed"]))' "$PRESET_ID"; }
+  read -r SAVED_AGE SAVED_SEED < <(saved)
+fi
+AGE_YEARS="${AGE_YEARS:-${SAVED_AGE:-40}}"
+SEED="${SEED:-${SAVED_SEED:-42}}"
 
 mkdir -p "$OUT_DIR"
 echo "[4/4] Running offscreen UE 5.9 Vulkan Visual QA capture into $OUT_DIR..."
