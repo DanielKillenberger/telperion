@@ -8358,6 +8358,108 @@
     "reason": "A whole shoot is seated as it is, without the arithmetic that seats the leaves of a cut one."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A branch's green core grows from its foot to its tip while its girth rises from nothing to a quarter of full."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 1e - 5 )",
+    "classification": "numeric",
+    "reason": "Positive denominator for the girth of a green core."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 3 )",
+    "classification": "algorithm",
+    "reason": "The clusters of the middle level stand for every third leaf, or for about 48 on a forked shoot. A level for distance; every leaf stays in the finer levels."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "const CORE_STEPS : usize = 4 ;",
+    "classification": "algorithm",
+    "reason": "Segments along the green core inside a cord; it shapes a mesh and limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "for s in 0 . . = CORE_STEPS {",
+    "classification": "algorithm",
+    "reason": "The rings of one green core."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "for s in 0 . . CORE_STEPS as u32 {",
+    "classification": "algorithm",
+    "reason": "The sides between the rings of one green core."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "if reach * branch . length < 1e - 5 {",
+    "classification": "numeric",
+    "reason": "A green core shorter than a hundredth of a millimetre has no surface to draw."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/fork.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The last leaf of a branch grows in from nothing to its full size."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/fork.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The last pair of leaves of a branch grows in from nothing to its full size."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/fork.rs",
+    "site": ". max ( 1 . + law . opposite )",
+    "classification": "algorithm",
+    "reason": "A branch retains one basal leaf, or pair of them, as a shoot does."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/fork.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Positive denominator for the place of a leaf along its branch."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/fork.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A leaf sits at or below the tip of its branch."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/fork.rs",
+    "site": "const BRANCHES : usize = 1 + FIRST + 2 * AGAIN ;",
+    "classification": "algorithm",
+    "reason": "The form of one forked shoot: itself, nine cords and two more on six of them. How many shoots a tree bears, and how many leaves a shoot, it does not limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/fork.rs",
+    "site": "for k in 0 . . BRANCHES - 1 {",
+    "classification": "algorithm",
+    "reason": "Each cord of the forked shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray_lod.rs",
+    "site": ". max ( 1 . )",
+    "classification": "numeric",
+    "reason": "A cluster is never shorter than the leaf it is made of."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 1 )",
+    "classification": "numeric",
+    "reason": "Positive denominator where a shoot has no leaf of one kind, and so no cluster."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray_lod.rs",
+    "site": "for _ in 0 . . 30 {",
+    "classification": "algorithm",
+    "reason": "30-step bisection of a cluster's width, between nothing and four times the leaves it stands for."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": ". min ( side as f64 - 1 . 0 )",
     "classification": "algorithm",
