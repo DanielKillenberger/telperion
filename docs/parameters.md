@@ -4947,13 +4947,31 @@ How little wood a hanging shoot lays down for its length: the length over the di
 - checked: Traits site, rank 48, as invalid value `twigSlenderness`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/shootHardening`
+
+How readily a young shoot's tip dies back into a thorn: its bud gives up, the shoot stops short, and its last `thornLength` turns to bare wood that ends in a point. A short shoot, which had little growth left, hardens first and a long one last; at 1 every shoot ends so, and a limb runs out in a thorn too until its bud grows on. A twig's thorn stays for as long as the twig does. Dormant at zero.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 49, as invalid value `shootHardening`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/thornLength`
+
+The length of a grown thorn, from its foot to its point. Read where `shootHardening` is above zero.
+
+- real, m, [0.0001, ∞], default 0.02
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 50, as invalid value `thornLength`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
 ### `/traits/form/deadWoodYearsPerCm`
 
 How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
 
 - real, yr/cm, [0, ∞], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 49, as invalid value `deadWoodYearsPerCm`
+- checked: Traits site, rank 51, as invalid value `deadWoodYearsPerCm`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

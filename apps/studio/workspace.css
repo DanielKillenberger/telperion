@@ -194,7 +194,7 @@
 }
 .gd .poke-hint { position:fixed;inset:calc(var(--bar) + 102px) auto auto 50%;transform:translateX(-50%);z-index:1 }
 .gd .restore { position:absolute;right:12px;top:12px;z-index:4 }
-.gd.clear :is(.walk,.workspace-title,.find-top) { visibility:hidden }
+.gd.clear :is(.walk,.workspace-title,.find-top,.env-bar,.phone-foot,aside,.poke-hint) { visibility:hidden }
 .gd .find-wait { background:var(--surface);color:var(--text);padding:16px;width:fit-content;margin:auto;border-radius:10px }
 .gd .find-picture { filter:none;object-fit:contain }
 .gd .library .shelf button { white-space:normal }
