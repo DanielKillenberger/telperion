@@ -91,6 +91,11 @@ newest="$(objdump -T "$BIN/libtelperion_ffi.so" | grep -o 'GLIBC_[0-9.]*' | sort
 
 echo "[4/4] $NAME.zip"
 rm -f "$OUT/$NAME.zip" "$OUT/$NAME.zip.sha256"
-(cd "$WORK/package" && zip -q -r -X "$OUT/$NAME.zip" Telperion)
+# Without what the build leaves behind: a project compiles the plugin from its source when it packages a game.
+(cd "$WORK/package" && zip -q -r -X "$WORK/$NAME.zip" Telperion -x '*/Intermediate/*' '*.o' '*.debug' '*.sym')
+held="$(unzip -Z1 "$WORK/$NAME.zip")" || fail "cannot read the zip"
+leftover="$(grep -E '/Intermediate/|\.(o|debug|sym)$' <<< "$held" || true)"
+[[ -z "$leftover" ]] || fail "the zip holds what only the build needs: $leftover"
+mv "$WORK/$NAME.zip" "$OUT/"
 (cd "$OUT" && sha256sum "$NAME.zip" | tee "$NAME.zip.sha256")
 echo "Built from $COMMIT"

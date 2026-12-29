@@ -115,7 +115,30 @@ pub(super) fn place(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
     if buds.lateral > 0. && stock.spacing.is_finite() {
         on_twigs(tree, stock, buds.lateral)?;
     }
+    go_with_the_bark(tree);
     Ok(())
+}
+
+/// A saw that meets a limb at a slant takes more of its bark on one side: the
+/// buds that sat past the face there are gone with it.
+fn go_with_the_bark(tree: &mut Tree) {
+    if tree.faces.is_empty() {
+        return;
+    }
+    let (nodes, faces) = (&tree.nodes, &tree.faces);
+    let run = |node: u32| nodes[node as usize].branch;
+    let mut ends: Vec<_> = faces.iter().map(|face| (run(face.at), face)).collect();
+    ends.sort_by_key(|end| end.0);
+    tree.wood_blooms.retain(|bud| {
+        let on = bud.bloom.node;
+        let Ok(k) = ends.binary_search_by_key(&run(on), |end| end.0) else {
+            return true;
+        };
+        let face = ends[k].1;
+        let [x, y, z] = face.drawn.aside;
+        let middle = nodes[face.at as usize].position + Vec3::new(x, y, z);
+        on > face.at || (bud.seat - middle).dot(face.plane.normal) <= 0.
+    });
 }
 
 /// The buds the grower still counts on each year's wood.

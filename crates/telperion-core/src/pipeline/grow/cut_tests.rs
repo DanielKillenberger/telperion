@@ -98,7 +98,7 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
                 assert!(after.seg_fine_vol(i) < before.seg_fine_vol(old));
                 assert!(!after.seg_twig_ends(i).is_empty());
                 assert_eq!(after.seg_shoots(i), before.seg_shoots(old));
-                assert_eq!(after.seg_leaf_area(i), before.seg_leaf_area(old));
+                assert!(after.seg_leaf_area(i) < before.seg_leaf_area(old));
             } else {
                 let cohorts = |arena: &Arena, i| format!("{:?}", arena.seg_cohorts(i));
                 assert_eq!(cohorts(after, i), cohorts(&before, old));

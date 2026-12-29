@@ -42,7 +42,7 @@ pub(super) fn sample_path(
     if let Some(section) = super::section::standing(tree, height, params, paths, run) {
         super::section::reshape(&section, samples);
     }
-    end_as_drawn(tree, on.nodes(run), samples);
+    end_as_drawn(tree, params, on.nodes(run), samples);
 }
 
 /// The middle and the radius the whole limb was drawn with where a cut ended
@@ -56,23 +56,45 @@ pub(super) fn drawn_end(tree: &Tree, path: &[usize]) -> Option<(Vec3, f64)> {
     (drawn.girth > 0.0).then_some((middle, node.radius * drawn.girth))
 }
 
-/// A twig is drawn from ring to ring: where a cut ended it, its radius lies
-/// between the ring before and the one its internode went on to.
-fn twig_as_drawn(tree: &Tree, path: &[usize], samples: &mut [Sample]) {
-    let end = path[path.len() - 1] as u32;
-    let known = tree.past.binary_search_by_key(&end, |p| p.0);
-    if let ([.., before, last], Ok(at)) = (samples, known) {
-        let ([on, radius], step) = (tree.past[at].1, last.p.distance(before.p));
-        last.r = before.r + (radius - before.r) * step / (step + on);
+/// A twig is drawn from ring to ring, and so is a shoot that still opens: where
+/// a cut gave it a ring, its radius lies between the ring before and the one it
+/// went on to.
+fn twig_as_drawn(tree: &Tree, params: &SurfaceParams, path: &[usize], samples: &mut [Sample]) {
+    if tree.past.is_empty() {
+        return;
     }
+    let from = samples.len() - path.len();
+    let (foot, mut before) = (samples[from].d, samples[0]);
+    let bearer = tree.nodes[path[0]].radius;
+    for (ring, &node) in samples[from..].iter_mut().zip(path).skip(1) {
+        let known = tree.past.binary_search_by_key(&(node as u32), |p| p.0);
+        if let Ok(at) = known {
+            let ([on, radius], step) = (tree.past[at].1, ring.p.distance(before.p));
+            let radius = radius * swelling(params, ring.d + on - foot, bearer);
+            ring.r = before.r + (radius - before.r) * step / (step + on);
+        } else {
+            before = *ring;
+        }
+    }
+}
+
+/// How many times its girth a run is drawn `along` metres from the middle of its
+/// bearer, `bearer` thick.
+fn swelling(params: &SurfaceParams, along: f64, bearer: f64) -> f64 {
+    1.0 + (params.fork_swell - 1.0) * (-along / bearer.max(1e-9)).exp_fixed()
 }
 
 /// A cut run ends where and as wide as the whole limb was drawn there. What
 /// thickens a limb and moves its middle is read from the wood on both sides,
 /// and one side is gone.
-pub(super) fn end_as_drawn(tree: &Tree, path: &[usize], samples: &mut [Sample]) {
+pub(super) fn end_as_drawn(
+    tree: &Tree,
+    params: &SurfaceParams,
+    path: &[usize],
+    samples: &mut [Sample],
+) {
     let Some((middle, radius)) = drawn_end(tree, path) else {
-        twig_as_drawn(tree, path, samples);
+        twig_as_drawn(tree, params, path, samples);
         return;
     };
     let (first, last) = (samples[0].d, samples[samples.len() - 1]);
@@ -366,7 +388,7 @@ fn branch_run(
         sky_vis: tree.node_sky_visibility(attach) as f32,
     });
     for (k, (&i, girth)) in path_nodes.iter().zip(girths).enumerate().skip(1) {
-        let swelling = 1.0 + (swell - 1.0) * (-(distance[i] - base_d) / pr.max(1e-9)).exp_fixed();
+        let swelling = swelling(params, distance[i] - base_d, pr);
         let (mut shift, mut extra) = relief(tree, pinned, path_nodes, distance, swell, k);
         if stool_w > 0.0 {
             let keep = 1.0 - stool_w;

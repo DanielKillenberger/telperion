@@ -409,9 +409,18 @@ fn beyond_the_middle(line: &[crate::surface::CurvePoint]) -> (Vec3, Solid) {
 
 #[test]
 fn a_narrowing_side_shoot_cut_past_its_middle_keeps_its_width() {
+    narrowing("yoshino-cherry", 1..=6);
+}
+
+/// At twelve the pine is drawn in spring, with its new shoots half out.
+#[test]
+fn a_shoot_cut_while_it_opens_keeps_its_width() {
+    narrowing("scots-pine", 1..=3);
+}
+
+fn narrowing(id: &str, seeds: std::ops::RangeInclusive<u32>) {
     let mut asked = 0;
-    let id = "yoshino-cherry";
-    for seed in 1..=6 {
+    for seed in seeds {
         let family = stiff(id, Some(12.0), seed);
         let grown = StandingTree::grow(family.clone()).unwrap();
         let whole = drawn(&grown.session, family.age);

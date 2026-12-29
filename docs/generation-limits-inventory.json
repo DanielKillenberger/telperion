@@ -2034,6 +2034,24 @@
     "reason": "Keeps a share of a piece with no length finite."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A cut leaves at most the whole of a shoot: the share left ends at one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A shoot that opens stands out as far as the season brought it or as the cut left it, whichever is less."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The last ring of a cut shoot lies at its end, not a rounding past it."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -5530,6 +5548,12 @@
     "site": "if n < 2 {",
     "classification": "algorithm",
     "reason": "An edge or fork requires at least two endpoints/stems; empty/root-only topology has no segment to process."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/paths.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Floating-point degeneracy tolerance for the length of a chord; it does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/prepared.rs",
@@ -9052,6 +9076,12 @@
     "site": ". max ( 2 . 0 * radius )",
     "classification": "algorithm",
     "reason": "The rings before a cut end move with it over at least its width; the length of an ease, it limits nothing grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": "for ( ring , & node ) in samples [ from . . ] . iter_mut ( ) . zip ( path ) . skip ( 1 ) {",
+    "classification": "algorithm",
+    "reason": "A run has its foot first, which no cut gave it; every other ring is asked."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",

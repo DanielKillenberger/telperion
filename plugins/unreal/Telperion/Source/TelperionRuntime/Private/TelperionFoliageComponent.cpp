@@ -1,6 +1,7 @@
 #include "TelperionFoliageComponent.h"
 
 #include "Engine/InstancedStaticMesh.h"
+#include "Engine/World.h"
 #include "EngineModule.h"
 #include "RendererInterface.h"
 #include "RenderingThread.h"

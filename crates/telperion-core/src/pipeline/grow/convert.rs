@@ -8,7 +8,7 @@ use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
 use super::rings::Taper;
-use super::rng::V3;
+use super::rng::{norm, sub, V3};
 use super::sag::SaggedPose;
 use super::setting::{writhe, writhes, Setting};
 use super::traits::{ModelConstants, Traits};
@@ -18,7 +18,9 @@ use crate::math::{smoothstep, sort_by, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{burial, establishment, waited, CanopyParams};
 use crate::pipeline::{GrowInput, SLIVER_M};
-use crate::tree::{Before, BudFate, Node, NodeIdentity, NodeKind, ShootState, Stood, Tree, Year};
+use crate::tree::{
+    Before, BudFate, Drawn, Node, NodeIdentity, NodeKind, ShootState, Stood, Tree, Year,
+};
 use crate::{Error, Result};
 use std::sync::Arc;
 
@@ -385,6 +387,15 @@ fn side_seat(pose: &SaggedPose, bud: usize, shoot: usize) -> Option<f64> {
     let length = to_yup(pose.tips[shoot]).distance(foot);
     let seat = to_yup(pose.bases[bud]).distance(foot);
     (length - seat > JOINT_M).then(|| (seat / length).max(0.01))
+}
+
+/// The shoots a cut met that the season is still drawing out, by segment: how
+/// far it has brought them, and what a cut left of them, as shares of the whole.
+type Opening = std::collections::BTreeMap<u32, (f64, f64)>;
+
+/// A tip is a millimetre thick at least, and no thicker than its foot.
+fn tip_radius(tip: f64, foot: f64) -> f64 {
+    tip.max(0.001).min(foot)
 }
 
 /// How far behind a cut face the last twig of a limb stands, in the limb's
@@ -796,6 +807,8 @@ pub(super) fn limb_wood(
     let mut seg_run_id = try_vec(n, 0u32, "skeleton")?;
     let mut seg_spans: Vec<Option<SegSpan>> = try_vec(n, None, "skeleton")?;
     let mut seg_elong = try_vec(n, 0.0_f64, "skeleton")?;
+    let mut opening = Opening::new();
+    let mut past = Vec::new();
     let mut seg_p0 = try_vec(n, Vec3::ZERO, "skeleton")?;
     let mut ended = Vec::new();
     let mut branch_crowns = Vec::new();
@@ -855,19 +868,22 @@ pub(super) fn limb_wood(
         };
         let (mut p0, shifted) = if s.flags & FLAG_STOOL == 0
             && s.parent != u32::MAX
-            && seg_elong[s.parent as usize] < 1.0
+            && (seg_elong[s.parent as usize] < 1.0 || opening.contains_key(&s.parent))
         {
             // Keep same-year children attached strictly along their parent's
             // current shortened span; skip lateral buds not yet reached by the
             // elongating parent shoot.
             let pu = s.parent as usize;
             let t_on_par = seat.unwrap_or_else(|| chord_share(pose, i, pu));
-            if t_on_par >= seg_elong[pu] {
+            // A shoot opens the buds it reaches, cut or whole.
+            let (open, left) = *opening.get(&s.parent).unwrap_or(&(seg_elong[pu], 1.0));
+            let at = t_on_par * left;
+            if at >= open {
                 continue;
             }
-            let rem = 1.0 - t_on_par;
+            let rem = 1.0 - at;
             let child_elong = if rem > 1e-6 {
-                let raw_ce = (seg_elong[pu] - t_on_par) / rem;
+                let raw_ce = (open - at) / rem;
                 if raw_ce > 1.0 {
                     1.0
                 } else {
@@ -952,19 +968,31 @@ pub(super) fn limb_wood(
         } else {
             r_base
         };
+        let (mut taper, mut whole_shoot) = (sawn.get(&(i as u32)).copied(), None);
+        if let (Some(taper), true) = (&mut taper, elong < 1.0) {
+            let whole = arena.uncut().and_then(|before| before.limb(s.key));
+            // One that bore no leaf is not in it, but narrowed to its tip.
+            let lost = 1.0 - tip_radius(0.72 * r_base, r_base) / r_base;
+            let left = whole.map_or(taper.lost / lost, |was| {
+                s.length / norm(sub(was.span.p1, was.span.p0))
+            });
+            let left = if left > 0.0 { left.min(1.0) } else { 1.0 };
+            let whole = s.length / left;
+            opening.insert(i as u32, (elong, left));
+            let out = (elong / left).min(1.0);
+            if out == 1.0 {
+                whole_shoot = Some((elong * whole, r, taper.lost / left));
+            }
+            *taper = taper.opening(elong, out);
+            elong = out;
+        }
         let par_r = nodes[par_node as usize].radius;
         // Wood narrows to the tip it grew, not to the end a saw gave it: a cut
         // piece keeps the taper it had.
-        let taper = sawn.get(&(i as u32));
         let grown_tip = best_child[i] == u32::MAX && taper.is_none();
         let foot_r = if is_lateral { r } else { par_r.max(r) };
         let tip_r = if grown_tip {
-            let floored = (r * 0.72).max(0.001);
-            if floored < r {
-                floored
-            } else {
-                r
-            }
+            tip_radius(r * 0.72, r)
         } else {
             r
         };
@@ -998,8 +1026,11 @@ pub(super) fn limb_wood(
             p0 + h_y.normalized() * SLIVER_M
         };
         let s_y = to_yup(pose.sides[i]);
-        let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
-        let has_extra_stations = station_count[i] > 0;
+        let grown_length = whole_shoot.map_or(s.length, |shoot| shoot.0 / opening[&(i as u32)].0);
+        let steps = seg_steps(grown_length, has_rosette_or_bases && is_main[i]);
+        // How far from its foot a shoot cut while it opens had its rings.
+        let rings = |k: usize| whole_shoot.map(|(long, ..)| long * k as f64 / steps as f64);
+        let has_extra_stations = station_count[i] > 0 || whole_shoot.is_some();
         let mut attachment_range = 0usize..0usize;
         let (mut wood_end, mut end_share) = (p1, 1.0);
         if has_extra_stations {
@@ -1023,8 +1054,9 @@ pub(super) fn limb_wood(
             // A bud near mid-shoot supplies the subdivision itself.
             let has_mid = steps == 2 && stations.iter().any(|&t| (t - 0.5).abs() < 0.25);
             for st in 1..=steps {
-                if !has_mid || st == steps {
-                    stations.push(st as f64 / steps as f64);
+                let at = rings(st).map_or(st as f64 / steps as f64, |ring| ring / s.length);
+                if st == steps || !has_mid && at < 1.0 {
+                    stations.push(at.min(1.0));
                 }
             }
             if faced.get(i) == Some(&true) {
@@ -1146,7 +1178,7 @@ pub(super) fn limb_wood(
                 prev_r_st = r_clamped;
                 r_clamped
             } else if let Some(taper) = taper {
-                taper.radius(r, foot_r, s.length, f)
+                taper.radius(r, foot_r, s.length * elong, f)
             } else {
                 r + (tip_r - r) * f
             };
@@ -1185,7 +1217,10 @@ pub(super) fn limb_wood(
             node.branch = run_branch;
             let is_clump_stem = has_reiter && (s.order == 0 || arena.seg_reiter(i) > 0.0);
             node.stem = is_main[i] || is_clump_stem;
-            node.cut = st == n_emit && s.flags & FLAG_SEVERED != 0 && !s.terminal_alive();
+            node.cut = st == n_emit
+                && s.flags & FLAG_SEVERED != 0
+                && !s.terminal_alive()
+                && !(taper.is_some() && elong < 1.0);
             node.kind = if is_main[i] || is_clump_stem || r_st >= 0.05 * root_r {
                 NodeKind::Structural
             } else {
@@ -1203,6 +1238,19 @@ pub(super) fn limb_wood(
                 max_basal_eff_r = max_basal_eff_r.max(r_st * sf);
             }
             nodes.push(node);
+            // A ring the cut gave it lies between two the whole shoot had.
+            let added = whole_shoot.filter(|_| {
+                let ends = &attachments[attachment_range.clone()];
+                let had = |k: usize| rings(k).is_some_and(|at| (at / s.length - f).abs() < 1e-9);
+                !(1..=steps).any(had) && !ends.iter().any(|a| (a.1 - f).abs() < 1e-9)
+            });
+            past.extend(added.map(|(long, own, lost)| {
+                let at = f * s.length;
+                let next = (1..=steps).filter_map(rings).find(|&ring| ring > at);
+                let next = next.unwrap_or(long).max(at);
+                let tip = own * (1.0 - lost * next / long);
+                (idx, [next - at, tip_radius(tip, own)])
+            }));
             if let Some(owners) = owners.as_deref_mut() {
                 owners.push((i as u32, f / end_share));
             }
@@ -1289,11 +1337,18 @@ pub(super) fn limb_wood(
     let branch = |face: u32| &nodes[face as usize].branch;
     sort_by(&mut faces, |a, b| branch(*a).cmp(branch(*b)));
     let crossover = nodes.len();
+    let mut faces_shown = super::rings::faces(arena, &seg_tip_node);
+    for (node, _) in &past {
+        if let Ok(k) = faces_shown.binary_search_by_key(node, |face| face.at) {
+            faces_shown[k].drawn = Drawn::default();
+        }
+    }
     let tree = Tree {
         nodes,
         crossover,
         frames,
         keys,
+        past,
         grown: lengths,
         ended,
         branch_crowns,
@@ -1306,7 +1361,7 @@ pub(super) fn limb_wood(
         basal_reiters,
         basal_feet,
         stool_spread: traits.basal_stool_spread,
-        faces: super::rings::faces(arena, &seg_tip_node),
+        faces: faces_shown,
         ..Tree::default()
     };
     Ok(LimbWood {
