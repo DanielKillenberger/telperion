@@ -151,5 +151,4 @@ fn instances(flowers: Option<&Instances>, thorns: &Thorns) -> Instances {
 }
 
 #[cfg(test)]
-#[path = "thorn_tests.rs"]
 mod tests;

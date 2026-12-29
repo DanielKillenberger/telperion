@@ -112,7 +112,7 @@ pub(crate) use station::axis;
 pub(crate) use steps::complete;
 #[cfg(feature = "geometry")]
 pub(crate) use thorn::thorns;
-#[cfg(feature = "geometry")]
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {
     pub min: Vec3,

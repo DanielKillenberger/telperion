@@ -4987,7 +4987,7 @@ The length of a grown thorn, from its foot to its point. Read where `shootHarden
 
 ### `/traits/form/prickleDensity`
 
-How many prickles young bark bears, each a cone of cork that stands on the bark and not in the wood, as on a kapok's trunk. A trunk's bark widens as it thickens, and only the bark a year adds brings prickles of its own, so those that stand there move apart: slow old wood ends up nearly bare. Dormant at zero.
+How many prickles young bark bears, each a cone of cork that stands on the bark alone, as on a kapok's trunk. A trunk's bark widens as it thickens, and only the bark a year adds brings prickles of its own, so those that stand there move apart: a slow old trunk ends up nearly bare. Dormant at zero.
 
 - real, /m², [0, ∞], default 0
 - read by expand; removed growth path: as the direct build

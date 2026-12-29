@@ -283,7 +283,7 @@ crate::catalogue::rows! {
             wire: 516, check: value(Site::Traits, 50, "thornLength"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// How many prickles young bark bears, each a cone of cork that stands on the bark and not in the wood, as on a kapok's trunk. A trunk's bark widens as it thickens, and only the bark a year adds brings prickles of its own, so those that stand there move apart: slow old wood ends up nearly bare. Dormant at zero.
+        /// How many prickles young bark bears, each a cone of cork that stands on the bark alone, as on a kapok's trunk. A trunk's bark widens as it thickens, and only the bark a year adds brings prickles of its own, so those that stand there move apart: a slow old trunk ends up nearly bare. Dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub prickle_density: f64 = "prickleDensity" "/m²" Bounds::at_least(0.0) => [Expand] {
             wire: 517, check: value(Site::Traits, 51, "prickleDensity"), growth: Growth::Same,

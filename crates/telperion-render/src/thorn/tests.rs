@@ -111,7 +111,7 @@ fn every_wire_carries_them() {
 fn the_shaders_cork_is_the_cores() {
     let [r, g, b] = Thorns::CORK;
     let line = format!("const THORN_CORK: vec3f = vec3f({r}, {g}, {b});");
-    assert!(include_str!("shaders/thorn.wgsl").contains(&line));
+    assert!(include_str!("../shaders/thorn.wgsl").contains(&line));
 }
 
 /// Wind moves a prickle with the limb it stands on, which a page is told

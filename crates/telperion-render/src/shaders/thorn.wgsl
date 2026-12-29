@@ -37,5 +37,6 @@ fn thorn_shown(words: vec3<u32>, pixels: f32) -> f32 {
 /// How far up a prickle a vertex of surface coordinate `kind` is: below nought
 /// on what is none.
 fn thorn_up(kind: f32) -> f32 {
-    return select(THORN_COORD - kind, -1.0, kind > THORN_COORD + 0.5);
+    if (kind > THORN_COORD + 0.5) { return -1.0; }
+    return THORN_COORD - kind;
 }
