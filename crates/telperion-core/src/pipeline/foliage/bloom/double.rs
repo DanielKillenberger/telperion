@@ -13,6 +13,7 @@ const INWARD: f64 = 0.17;
 const DRAWN: [(usize, bool); 4] = [(3, false), (3, false), (1, true), (0, true)];
 /// How many petals a flower with inner ones draws from afar: with the part of
 /// one that either ring may end on, no more than a single flower may have.
+/// A cone draws ten scales whatever its flower's petals.
 /// The ones it draws are made to hide the sky all of them do.
 const FAR: f64 = 11.;
 
@@ -32,7 +33,8 @@ pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) ->
     }
     let petal = petal::sheet(blade, p.petal_notch);
     let scale = petal::triangles(petal::SCALE);
-    let few = count.min((FAR - p.petals).max(0.));
+    // A cone's scales outlast its petals, however many those were.
+    let few = count.min((FAR - p.petals).max((FAR - 1.) * scales::kept(p)));
     // A golden angle apart, any number of petals stands round the whole
     // flower. They wind inward without a step, so one may stand between two.
     let golden = PI * (3. - 5f64.sqrt());

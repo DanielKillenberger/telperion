@@ -87,12 +87,15 @@ pub(super) fn stay(p: &BloomParams, end: &LimbEnd, year: i64, since: f64) -> Opt
     let gap = (gap as i64 + i64::from(more)).max(1);
     let first = gap.max(2);
     let ended = i64::from(end.last).min(year) - born;
-    let (flowered, kept) = match ended - first {
-        again @ 0.. => (first + again / gap * gap, gap),
-        _ if ended > 0 => (0, first),
-        _ => (0, i64::MAX),
+    let (flowered, kept, before) = match ended - first {
+        again if again >= gap => (first + again / gap * gap, gap, Some(gap)),
+        0.. => (first, gap, Some(first)),
+        _ if ended > 0 => (0, first, None),
+        _ => (0, i64::MAX, None),
     };
     let age = (year - born - flowered) as f64 + since;
-    let falls = p.persistence.min(kept as f64);
-    (age < falls + p.lasts).then_some(Stay { age, falls })
+    let falls = |kept: i64| p.persistence.min(kept as f64);
+    let before = before.map(|years| [years as f64, falls(years)]);
+    let falls = falls(kept);
+    (age < falls + p.lasts).then_some(Stay { age, falls, before })
 }

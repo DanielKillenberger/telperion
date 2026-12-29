@@ -16,10 +16,12 @@ export function drawnPieces({ foliage, organ }: Pick<TreeOutput, "foliage" | "or
   if (!development) return [...pieces, placed(organ, organ, flower)];
   if (hinges && scales) {
     // A cone's scales stand with its body, at a size and an opening of their own.
+    // A body that outgrew them, or outlasts them, shows as much more as it is larger.
     const scale = (v: number) => !!(hinges[6 * v + 3] || hinges[6 * v + 4] || hinges[6 * v + 5]);
     const own = (cone: boolean) => organ.indices.filter((_, k) => (scale(organ.indices[k - k % 3]) || coords[2 * organ.indices[k - k % 3]] === 2) === cone);
     return [...pieces, placed({ positions, indices: own(false) }, organ, i => flower(i) * (development[i] & 255) / 255),
-      placed([0, 0.5, 1].map(open => ({ positions: posed(positions, hinges, open), indices: own(true) })), organ, i => flower(i) * scales[2 * i] / 255, i => scales[2 * i + 1] / 255)];
+      placed([0, 0.5, 1].map(open => ({ positions: posed(positions, hinges, open), indices: own(true) })), organ, i => flower(i) * scales[2 * i] / 255, i => scales[2 * i + 1] / 255),
+      placed({ positions, indices: organ.indices.filter((_, k) => coords[2 * organ.indices[k - k % 3]] === 2) }, organ, i => flower(i) * Math.sqrt(Math.max(0, (development[i] >>> 8 & 255) ** 2 - scales[2 * i] ** 2)) / 255)];
   }
   // A developing flower's petals and its fruit's skin (coords.x = 2) are drawn
   // at scales of their own, the low two bytes of its word.

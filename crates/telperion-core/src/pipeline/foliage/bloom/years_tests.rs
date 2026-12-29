@@ -9,11 +9,12 @@ use std::collections::BTreeMap;
 /// Up to a year, past it, two, past them, and long.
 const STAYS: [f64; 6] = [0.5, 1., 1.3, 2., 2.3, 5.];
 
-/// How large the fruit on a limb's end is and how far open, over eight years:
-/// the limb goes on in year `went`, which none knows before.
-fn life(p: &BloomParams, key: u64, went: u32) -> Vec<[f64; 3]> {
+/// How large the fruit on a limb's end is and how far open, over eight years
+/// of `steps`, its flower opening at `opening` of the spread: the limb goes on
+/// in year `went`, which none knows before.
+fn life(p: &BloomParams, (key, opening): (u64, f64), went: u32, steps: u32) -> Vec<[f64; 3]> {
     let step = |k: u32| {
-        let (year, since) = (k / 200, f64::from(k % 200) / 200.);
+        let (year, since) = (k / steps, f64::from(k % steps) / f64::from(steps));
         let last = if year >= went { went - 1 } else { u32::MAX };
         let end = LimbEnd {
             node: 0,
@@ -23,12 +24,12 @@ fn life(p: &BloomParams, key: u64, went: u32) -> Vec<[f64; 3]> {
             last,
         };
         years::stay(p, &end, year.into(), since).map_or([0.; 3], |stay| {
-            let fruit = fruit::develop(p, (7, 0.), (0., Some(stay)), 1.);
-            let petals = season(p, 0., 0., Some(stay));
+            let fruit = fruit::develop(p, (7, opening), (0., Some(stay)), 1.);
+            let petals = season(p, 0., opening, Some(stay));
             [fruit.scale, fruit.open * fruit.scale, petals]
         })
     };
-    (0..1600).map(step).collect()
+    (0..8 * steps).map(step).collect()
 }
 
 #[test]
@@ -43,7 +44,7 @@ fn fruit_on_a_limb_grows_and_falls_without_a_jump() {
         };
         for key in 0..12 {
             for went in [1, 2, 3, 99] {
-                let life = life(&p, key, went);
+                let life = life(&p, (key, 0.), went, 200);
                 for (k, w) in life.windows(2).enumerate() {
                     let jump = (0..3).map(|i| (w[1][i] - w[0][i]).abs()).fold(0., f64::max);
                     assert!(jump < 0.16, "{persistence} {key} {went}: {jump} at {k}");
@@ -66,6 +67,39 @@ fn fruit_on_a_limb_grows_and_falls_without_a_jump() {
                 let flowers: Vec<_> = life.windows(2).filter(opens).collect();
                 assert!(flowers.iter().all(|w| w[0][0] == 0.));
                 assert!(went == 3 || (flowers.len() > 1) == (went == 99));
+            }
+        }
+    }
+}
+
+/// A flower that opens late in the season stands in its tree's next year still
+/// where the last one's cone does: that one falls by degree all the same.
+#[test]
+fn a_late_flower_lets_its_last_cone_fall_first() {
+    for persistence in [1.3, 2., 2.3, 3.] {
+        let p = BloomParams {
+            persistence,
+            fruit_ripening: 0.6,
+            fruit_hang: 0.04,
+            lasts: 0.4,
+            stagger: 1.,
+            ..cone()
+        };
+        for opening in [0., 0.3, 0.8, 1.] {
+            for key in 0..6 {
+                for went in [1, 2, 3, 99] {
+                    let life = life(&p, (key, opening), went, 4000);
+                    for (k, w) in life.windows(2).enumerate() {
+                        let jump = (0..3).map(|i| (w[1][i] - w[0][i]).abs()).fold(0., f64::max);
+                        assert!(
+                            jump < 0.05,
+                            "{persistence} {opening} {key} {went}: {jump} at {k}"
+                        );
+                    }
+                    let opens = |w: &&[[f64; 3]]| w[0][2] == 0. && w[1][2] > 0.;
+                    let flowers: Vec<_> = life.windows(2).filter(opens).collect();
+                    assert!(flowers.iter().all(|w| w[0][0] == 0.));
+                }
             }
         }
     }

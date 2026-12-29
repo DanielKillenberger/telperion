@@ -30,6 +30,7 @@ pub(super) fn develop(
 ) -> Ovary {
     let life = p.life();
     let offset = opening * (p.lasts - life);
+    let stay = stay.map(|stay| stay.of(offset));
     let elapsed = match stay {
         Some(stay) => stay.age - offset,
         None => (now - p.opens - offset).rem_euclid(1.),

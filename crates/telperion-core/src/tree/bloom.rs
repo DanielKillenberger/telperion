@@ -33,4 +33,22 @@ pub struct Stay {
     pub age: f64,
     /// The age at which it falls.
     pub falls: f64,
+    /// The one before it on the same limb's end: how many years older that is,
+    /// and the age at which it falls.
+    pub before: Option<[f64; 2]>,
+}
+
+impl Stay {
+    /// The fruit of a flower that opens `late` in its tree's season: until it
+    /// does, the one before.
+    pub(crate) fn of(self, late: f64) -> Self {
+        match self.before {
+            Some([years, falls]) if self.age < late => Self {
+                age: self.age + years,
+                falls,
+                before: None,
+            },
+            _ => self,
+        }
+    }
 }

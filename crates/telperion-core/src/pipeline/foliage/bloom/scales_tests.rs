@@ -135,24 +135,44 @@ fn a_cone_lives_by_degree() {
     }
 }
 
+/// The same with the few petals of a pine's flower and a magnolia's many, and
+/// neither is a bare core from afar.
 #[test]
 fn a_cone_near_by_and_far_off_keeps_the_budget() {
-    let e = element(&BloomParams {
-        petals: 12.,
-        carpels: 2.,
-        ..cone()
-    })
-    .unwrap();
-    assert!(e.indices.len() / 3 <= 3297, "{}", e.indices.len() / 3);
-    let far = |e: &super::Element| {
-        let l = e.levels.iter().find(|l| l.deviation < 1.).unwrap();
-        l.indices.len() / 3
-    };
-    let berry = element(&BloomParams {
-        petalody: 0.,
-        ..cone()
-    });
-    assert!(far(&element(&cone()).unwrap()) <= far(&berry.unwrap()) + 22);
+    for petals in [1., 9., 12.] {
+        let p = BloomParams {
+            petals,
+            carpels: 2.,
+            ..cone()
+        };
+        let e = element(&p).unwrap();
+        assert!(e.indices.len() / 3 <= 3297, "{}", e.indices.len() / 3);
+        let far = |e: &super::Element| {
+            let l = e.levels.iter().find(|l| l.deviation < 1.).unwrap();
+            l.indices.len() / 3
+        };
+        let berry = element(&BloomParams { petalody: 0., ..p });
+        assert!(
+            far(&e) <= far(&berry.unwrap()) + 22,
+            "{petals}: {}",
+            far(&e)
+        );
+        for l in &e.levels[super::stalk::RACHIS_LEVELS..] {
+            let own = &e.level_indices[l.indices.start as usize..l.indices.end as usize];
+            let scale = |i: &&u32| e.hinges[**i as usize][1] != [0.; 3];
+            let feet: std::collections::BTreeSet<_> = own
+                .iter()
+                .filter(scale)
+                .map(|&i| e.hinges[i as usize].map(|v| v.map(f32::to_bits)))
+                .collect();
+            assert!(
+                feet.len() >= 10,
+                "{petals}: {} at {}",
+                feet.len(),
+                l.deviation
+            );
+        }
+    }
 }
 
 /// The face a closed scale shows swells with its cup, from a thin scale to a
@@ -248,7 +268,11 @@ fn every_level_of_a_cone_is_as_full() {
         petal_widest: 0.5,
         ..cone()
     };
-    for p in [pine, spruce] {
+    let many = BloomParams {
+        petals: 12.,
+        ..pine
+    };
+    for p in [pine, spruce, many] {
         let e = element(&p).unwrap();
         for l in &e.levels[super::stalk::RACHIS_LEVELS..] {
             let own = &e.level_indices[l.indices.start as usize..l.indices.end as usize];

@@ -38,19 +38,37 @@ pub(crate) fn parts(organ: &Foliage, stalks: &Stalks) -> Vec<Part> {
         let whole = flowers(&|i| state(i)[0].max(state(i)[1]));
         vec![part(flower_triangles(e, stalks), whole)]
     } else {
-        let [petals, wood] = tissues(e);
+        let [petals, skin, scales] = tissues(e);
+        let wood = [&[], &skin[..], &scales, &[&skin[..], &scales].concat()];
         let mut out = vec![part(petals, flowers(&|i| state(i)[0]))];
         let mut cones: BTreeMap<_, Vec<_>> = BTreeMap::new();
-        for (i, size) in flowers(&|i| placed.scales[i][0]) {
-            let key = (material(placed, i), third(placed.scales[i][1]));
-            cones.entry(key).or_default().push((i, size));
+        for (i, _) in flowers(&|_| 255) {
+            let (state, [size, open]) = (state(i), placed.scales[i]);
+            // The scales stand on the fruit, in one piece where they are as
+            // grown as it is, and go before it where they do not stay.
+            let wood = material(placed, i);
+            let parts = match size == state[1] {
+                true => [(SKIN | SCALES, wood, size), (0, 0, 0)],
+                false => [
+                    (SKIN, CONE + third(state[2]), state[1]),
+                    (SCALES, wood, size),
+                ],
+            };
+            for (of, material, size) in parts {
+                if size > 0 {
+                    let turned = if of == SKIN { 0 } else { third(open) };
+                    let key = (material, turned, of);
+                    let member = (i, f32::from(size) / 255.);
+                    cones.entry(key).or_default().push(member);
+                }
+            }
         }
-        out.extend(cones.into_iter().map(|((material, open), members)| {
+        out.extend(cones.into_iter().map(|((material, open, of), members)| {
             Part {
                 points: (0..e.positions.len())
                     .map(|k| e.posed(k, 0.5 * open as f64))
                     .collect(),
-                indices: wood.clone(),
+                indices: wood[of].to_vec(),
                 material,
                 members,
             }
@@ -61,17 +79,24 @@ pub(crate) fn parts(organ: &Foliage, stalks: &Stalks) -> Vec<Part> {
     out
 }
 
-/// The triangles of the petals that fall, and those of the scales that stay
-/// with the body they stand on.
-fn tissues(e: &Element) -> [Vec<u32>; 2] {
+/// What of a cone a part draws.
+const SKIN: usize = 1;
+const SCALES: usize = 2;
+
+/// The triangles of the petals that fall, of the fruit's skin and of the
+/// scales that stand on it.
+fn tissues(e: &Element) -> [Vec<u32>; 3] {
     let along = |t: &[u32]| e.coords[2 * t[0] as usize];
-    let stays = |t: &[u32]| along(t) == 2. || e.hinges[t[0] as usize][1] != [0.; 3];
-    let own = |stay: bool| {
-        let kept = e.indices.chunks_exact(3);
-        let kept = kept.filter(|t| along(t) > -0.5 && stays(t) == stay);
-        kept.flatten().copied().collect()
+    let of = |t: &[u32]| match e.hinges[t[0] as usize][1] != [0.; 3] {
+        true => SCALES,
+        false if along(t) == 2. => SKIN,
+        false => 0,
     };
-    [own(false), own(true)]
+    [0, SKIN, SCALES].map(|tissue| {
+        let kept = e.indices.chunks_exact(3);
+        let kept = kept.filter(|t| along(t) > -0.5 && of(t) == tissue);
+        kept.flatten().copied().collect()
+    })
 }
 
 /// Nought, one or two of the halves of a byte, whichever is nearest.

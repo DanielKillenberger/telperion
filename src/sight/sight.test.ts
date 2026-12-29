@@ -89,6 +89,22 @@ describe("a leaf's mean silhouette", () => {
     expect(drawnPieces({ organ })[0].areas.every(petals => petals === 0)).toBe(true);
   });
 
+  it("keeps a fruit whose scales have fallen", () => {
+    const family = structuredClone(presetById("scots-pine"));
+    family.age = 12;
+    Object.assign(family.bloom, {
+      flowering: 1, florets: 1, rachis: 0, pedicel: 0.006, lasts: 0.05, stagger: 0, fruitSet: 1, ovaryExpansion: 1, ovaryElongation: 20, petals: 1, stamens: 64, petalody: 1,
+      axisGrowth: 1, persistence: 1, fruitRipening: 0.6, fruitHang: 0.4, stamenLength: 0.018, stamenWidth: 0.017, open: 88, displayPhase: (family.bloom.opens + 0.7) % 1,
+    });
+    const organ = engine.build(family, { foliage: true }).organ!, scales = organ.scales!;
+    const area = (size: number) => drawnPieces({ organ: { ...organ, scales: scales.map((v, k) => k % 2 ? v : size) } }).slice(1).reduce((sum, piece) => sum + piece.areas[0], 0);
+    const areas = [0, 64, 128, 192, 254, 255].map(area);
+    expect(areas[0]).toBeGreaterThan(0);
+    areas.slice(1).forEach((more, i) => expect(more).toBeGreaterThan(areas[i]));
+    // The last scale that goes takes no more with it than the ones before.
+    expect(areas[5] - areas[4]).toBeLessThan(0.02 * areas[5]);
+  });
+
   it("is half a flat leaf's area, and a quarter of a cube's surface", () => {
     expect(measureLeaf(square).area).toBeCloseTo(0.5, 1);
     const positions = Float32Array.from({ length: 24 }, (_, i) => (Math.floor(i / 3) >> i % 3) & 1);

@@ -55,13 +55,16 @@ pub(super) struct Stand {
     tied: f64,
 }
 
-impl BloomParams {
-    /// How far the inner petals are scales of the fruit: the share of its time
-    /// they stay, at most all of it.
-    fn kept(&self) -> f64 {
-        self.persistence.min(1.)
+/// How far the inner petals are scales of the fruit: the share of its time
+/// they stay, at most all of it.
+pub(super) fn kept(p: &BloomParams) -> f64 {
+    match p.scaled() {
+        true => p.persistence.min(1.),
+        false => 0.,
     }
+}
 
+impl BloomParams {
     /// Whether the inner petals have a size and a lean of their own.
     pub(super) fn scaled(&self) -> bool {
         let inner = self.petalody * self.stamens > 0. && fruit::active(self);
@@ -88,7 +91,7 @@ pub(super) fn stand(p: &BloomParams, (at, count): (f64, f64), petal: [f64; 3]) -
             tied: 1.,
         };
     }
-    let kept = p.kept();
+    let kept = kept(p);
     let t = ((at + 0.5) / count).min(1.);
     // The first turn up its side, so none ends under its round foot.
     let t = 0.13 + 0.87 * t;
@@ -221,6 +224,6 @@ pub(super) fn hang(
 /// The size of the inner petals and how far open they stand, where the petals
 /// of the flower have come to `petals`.
 pub(super) fn state(p: &BloomParams, petals: f64, fruit: &fruit::Ovary) -> [f64; 2] {
-    let mix = |from: f64, to: f64| from + (to - from) * p.kept();
+    let mix = |from: f64, to: f64| from + (to - from) * kept(p);
     [mix(petals, fruit.scale * fruit.held), mix(1., fruit.open)]
 }

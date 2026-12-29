@@ -76,7 +76,7 @@ fn season(p: &BloomParams, now: f64, u: f64, stay: Option<Stay>) -> f64 {
         return 0.0;
     }
     let offset = u * (p.lasts - life);
-    let x = match stay {
+    let x = match stay.map(|stay| stay.of(offset)) {
         Some(stay) => stay.age - offset,
         None => (now - p.opens - offset).rem_euclid(1.0),
     } / life;

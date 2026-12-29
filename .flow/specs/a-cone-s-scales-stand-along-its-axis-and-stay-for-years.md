@@ -141,7 +141,12 @@ The larch's length and the magnolia's sizes were read in a search's summary of t
 
   A run an hour before gave -0.42, +0.02 and -0.18 %.
 - A flowering Yoshino cherry, which has no cones, was 0.7 % slower at first, for it was drawn through the cones' shader. That now has a variant of its own, and the cherry takes +0.07, +0.03 and +0.06 % over master, within the spread of repeated runs.
-- The Wasm grew by 9 KB over master, to 1,997,487 of the 2,000,000 bytes allowed.
+- The Wasm grew by 9 KB over master. Joined with the forked shoots of #549 it stood 1,679 bytes over the 2,000,000 allowed, so two short lists, neither of them the cones', are now sorted by the core's own sort: 1,990,351 bytes, less than master has without cones.
+
+### Review, round 1
+
+- Five findings, each red in a test first. The portrait drew a shut cone round a thin core without end. A fruit whose scales fall with the petals was missing from model files, line of sight and the portrait. A flower that opens late cut its last cone off at the anniversary. A cone with many petals was a bare core from afar.
+- The packets of a near tree carry a new version, as those of a packed tree did. Keeping the old form for elements without cones is declined (host, 29 Dec 2026): a worker makes these packets, its page reads them in the same build, and none is stored. The Studio's own store holds settings only.
 
 ### What differs from the law above
 
@@ -153,6 +158,7 @@ The larch's length and the magnolia's sizes were read in a search's summary of t
 
 - An open pine cone is a little ragged and hollow at its foot (host, 29 Dec 2026: left as it is).
 - A fruit thicker than its scales reach hides them, and nothing warns. The help text of `axisGrowth` says so (host, 29 Dec 2026).
+- Fruit that hangs past the turn of the year stands on this year's shoots, which have not grown before about March: until then most of it is not drawn. A spruce with cones of one year shows 438 in January and 4,350 in April. Without cones it is the same, and a cherry on master shows 308 of 565.
 - A limb that dies drops its cones, though a dead pine limb keeps them for years.
 - Young cones are green only. A spruce's and a larch's are often purple.
 - Tulip tree, magnolia, hornbeam, alder and larch were drawn on the beech, birch and pine of the presets; no preset bears cones. The magnolia's stalk is too long and thick, by its rows.

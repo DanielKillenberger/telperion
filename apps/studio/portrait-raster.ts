@@ -306,10 +306,12 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
         : turning ? palette.autumn(clock, (position[1] - bottom) / (top - bottom || 1), across) : palette.leaf;
       const light = 1.05 + 0.83 * (y - bottom) / (top - bottom || 1) + 0.42 * axis[1] - 0.35 * axis[0];
       if (state) {
-        const growth = leafScale(words) * (scales ? scales[2 * i] : (state[i] >>> 8) & 255) / 255;
-        const radius = growth * (scales ? shutRadius + (skinRadius - shutRadius) * scales[2 * i + 1] / 255 : skinRadius);
-        // A fruit is one mark, and a cone, longer than wide, a row of them.
-        const row = scales ? Math.ceil(skinHeight * growth / (1.5 * radius)) || 0 : 1;
+        const size = leafScale(words) / 255, ripe = size * (state[i] >>> 8 & 255), scaled = scales ? size * scales[2 * i] : 0;
+        const growth = Math.max(ripe, scaled), open = scales ? scales[2 * i + 1] / 255 : 0;
+        const radius = scales ? Math.max(ripe * shutRadius, scaled * (shutRadius + (skinRadius - shutRadius) * open)) : ripe * skinRadius;
+        // A fruit is one mark, and a cone, longer than wide, a row of them,
+        // no more than the pixels it is long.
+        const row = scales ? Math.ceil(Math.min(skinHeight * growth / (1.5 * radius), skinHeight * growth * scale)) || 0 : 1;
         for (let k = 0; radius && k < row; k++) {
           const centre = (k + 0.5) / row * skinHeight * growth;
           dab(cx + (x + centre * axis[0]) * scale, cy - (y + centre * axis[1]) * scale,

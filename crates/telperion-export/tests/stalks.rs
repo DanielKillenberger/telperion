@@ -515,6 +515,24 @@ fn coned(at: f64) -> Family {
     family
 }
 
+/// Where the scales fall with the petals the fruit they stood round stays: it
+/// is written at its own size.
+#[test]
+fn a_fruit_whose_scales_have_fallen_is_written() {
+    for (persistence, bare) in [(0.0, true), (0.5, false)] {
+        let mut family = coned(0.7);
+        family.bloom.persistence = persistence;
+        let organ = mesh::drawn(&family).unwrap().organ.unwrap();
+        let (state, scale) = (organ.instances.development[0], organ.instances.scales[0]);
+        assert!(state[1] == 255 && scale[0] < 255, "{state:?} {scale:?}");
+        assert_eq!(scale[0] == 0, bare);
+        let g = exported(&family, false);
+        let fruits = whole(&g, "flower.cone.ripe");
+        let each = 1 + usize::from(!bare);
+        assert_eq!(fruits.len(), each * organ.instances.len());
+    }
+}
+
 /// Its scales are written as they stand, in the colour they have come to, and
 /// its stalk runs into it without a cup.
 #[test]
