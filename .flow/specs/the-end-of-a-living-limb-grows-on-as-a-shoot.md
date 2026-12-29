@@ -11,7 +11,7 @@ The host ordered it on 30 Dec 2026, on the finding below.
 
 ## Acceptance Criteria
 
-- **R1:** At a living limb end a shoot goes on within 15° of the limb's way. Over the ends of the Norway spruce, Scots pine, European beech, silver birch and Oregon white oak at ten years, and of hinoki, red cedar and sugi, at least nine in ten do, each species by itself; today it is between none and 11 in 100. `[inferred: the nine in ten]`
+- **R1:** At a living limb end a shoot goes on within 15° of the limb's way. Over the ends of the Norway spruce, Scots pine, European beech, silver birch and Oregon white oak at twenty years, at least nine in ten do, each species by itself (`crates/telperion-core/tests/limb_ends.rs`); today none does. The tree maker's hinoki, red cedar and sugi are measured the same way. `[inferred: the nine in ten]`
 - **R2:** That shoot starts at the limb's own thickness where it leaves and only gets thinner. It stands on the limb's last node, not beside it.
 - **R3:** The tree keeps its leaf area. The shoot takes its leaf from what the side shoots of the same internode shared, so a limb's own sum does not move, and the tree's drawn leaf area stays within one part in a hundred.
 - **R4:** A dead limb end has none, nor has one that was shed, sawn or broken. An end that hardens into a thorn has the less of it the harder it is, and a full thorn none.
