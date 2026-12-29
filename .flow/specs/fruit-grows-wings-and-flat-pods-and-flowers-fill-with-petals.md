@@ -61,3 +61,16 @@ To come later, in this order:
 4. A wing is opaque and goes dark against the light, where a real one glows.
 5. An elm's disc shows faint nested rings close up in the sun. The fruit shader lays its gland pattern by the direction from the fruit's centre, as on a ball, and on a disc the cells crowd into rings: without the pattern they are gone, without shadows they stay.
 6. A wing's end is slightly angular from nearer than about 15 cm, and a wing has no veins, a pod no seeds showing through.
+7. Nobody has looked at the new shapes in the Unreal editor. The native library's tests pass, and Unreal takes the same mesh from it.
+
+The sycamore's keys are a little pinker and more even than a real one's warm brown: colour rows for that species' sheet, nothing to build here.
+
+## Evidence
+
+Under `.flow/evidence/fruit-grows-wings-and-flat-pods-and-flowers-fill-with-petals/`, all from parameters alone; the sources of the sizes are in `families.py`. The photographs are not kept here.
+
+- Close up: `maple-lit`, `ash-lit`, `elm-lit`, `pod-lit`, `long-lit`, `kanzan-lit`. Against the light: `maple-against`, `elm-against`. On the whole tree: `maple-whole`, `pod-whole`, `kanzan-whole`.
+- `studio-maple` is the Studio in a browser, `three-maple` and `three-kanzan-and-pod` are three.js.
+- The 12 presets, and 10 starts of the tree maker made to fruit, keep their digest (`same.rs`).
+- From 1 to 50 m the winged fruit changes from frame to frame within about 7 % of a round one, and a double flower less than a single one (`distance.rs`).
+- `dist/telperion.wasm`: 1,987,794 bytes before, 1,991,329 with the wing, 1,993,332 with the pod, 1,996,129 with the double flower.
