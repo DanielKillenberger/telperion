@@ -4789,7 +4789,7 @@ How tall the neighbours stand that `neighbourCloseness` sets round the tree, as 
 
 - real, share, [0, 1], default 0.5
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 52, as invalid value `neighbourHeight`
+- checked: Traits site, rank 56, as invalid value `neighbourHeight`
 - dormant: `neighbourCloseness` zero
 - blend: linear; tuning: none: The place a tree grew up in, set by eye and not a species' trait.
 
