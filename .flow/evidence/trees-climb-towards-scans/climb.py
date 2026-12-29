@@ -27,36 +27,16 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(HERE + "/../../..")
 sys.path[:0] = [HERE, HERE + "/../a-beech-s-limbs-are-measured-against-scanned-beeches"]
-import figures  # noqa: E402
 import yardstick as Y  # noqa: E402
-from figures import read  # noqa: E402
+from measure import ALWAYS, FAMILIES, FULL, SEEN, celled, filled, measured, sized  # noqa: E402
 from search import Search  # noqa: E402
 from trace import Grown, Traced  # noqa: E402
 
 warnings.filterwarnings("ignore")
-ALL_AXES = figures.axes
 GROW = ROOT + "/target/ci/examples/beech_wood"
 WORK = "/var/tmp/climb/work"
 SEARCH, SHOWN = (1, 2, 3), tuple(range(11, 20))
-# Each family of figures counts once, however many figures it has.
-FAMILIES = {
-    "angles": ("angle at the trunk", "angle, middle third", "angle, last third"),
-    "shoots": ("rise of a shoot, lower crown", "rise of a shoot, upper crown"),
-    "forks": ("side branches a metre of limb", "thinner way over thicker"),
-    "limbs": ("limbs a metre of crown", "gap around the trunk over even"),
-    "lengths": tuple(f"limb length, {k} crown" for k in ("low", "middle", "high")),
-    "thickness": tuple(f"limb over trunk, {k} crown" for k in ("low", "middle", "high")),
-    "course": ("winding", "turning deg/m"),
-    "trunk": tuple(f"trunk at {t / 10:.1f}" for t in range(1, 10)),
-    "crown": tuple(f"crown half width {k / 10:.1f}-{(k + 1) / 10:.1f}" for k in range(10)),
-    "balance": ("crown off its foot", "narrow sides over wide"),
-    "fullness": ("wood a metre of limb",),
-    "bough": ("reach of a lone bough",),
-    "size": ("height", "breast"),
-}
 FAR = 4.0
-
-
 def grown(species, rows, seed, age, how="true"):
     """One tree, read from its own wood or, as a scan is, from points."""
     os.makedirs(WORK, exist_ok=True)
@@ -75,107 +55,19 @@ def grown(species, rows, seed, age, how="true"):
     if len(tree.at) > 1_500_000:
         return None
     if how == "true":
-        return measured(tree, celled(tree.wood()))
+        wood = tree.wood()
+        told = measured(tree, celled(wood))
+        told["figures"][FULL] = [filled(wood) * SEEN]
+        return told
     # A species whose scans show its shoots, and whose own are drawn too thin, says 0.
     p = tree.points(seed, *((species.get("thinnest", 0.005), 0.3) if how == "hard" else ()))
     p -= [0, 0, p[:, 2].min()]
     return measured(Traced(p), p)
 
 
-def celled(wood):
-    """The wood's 20 cm cells, each once and in the reader's order: it keeps no
-    more of the wood than this, and sorts whole rows to get there."""
-    k = np.floor(wood / 0.2).astype(np.int64) + 1000
-    k = np.unique(k @ [100_000_000, 10_000, 1])
-    return (np.stack([k // 100_000_000, k // 10_000 % 10_000, k % 10_000], 1) - 1000 + 0.5) * 0.2
-
-
-def long_axes(parent, at):
-    """The reader's own axes, without those under a metre: no figure uses one,
-    and a tree has tens of thousands."""
-    n, up = len(at), parent.tolist()
-    step = np.zeros(n)
-    step[1:] = np.linalg.norm(at[1:] - at[parent[1:]], axis=1)
-    step, carried = step.tolist(), step.tolist()
-    for i in range(n - 1, 0, -1):
-        carried[up[i]] += carried[i]
-    on = [-1] * n
-    for i in range(1, n):
-        p = up[i]
-        if on[p] < 0 or carried[i] > carried[on[p]]:
-            on[p] = i
-    ahead = step[:]
-    for i in range(n - 1, -1, -1):
-        if on[i] >= 0:
-            ahead[i] += ahead[on[i]]
-    out = long_axes.last = []
-    long_axes.carried = carried
-    for i in range(n):
-        if i and (on[up[i]] == i or ahead[i] < figures.SIDE - 1e-9):
-            continue
-        run = [i] if i == 0 else [up[i], i]
-        while on[run[-1]] >= 0:
-            run.append(on[run[-1]])
-        out.append(np.array(run))
-    return out
-
-
-figures.axes = long_axes
-
-
 def held_small():
     """A tree that runs away is a failed try, not a full computer."""
     resource.setrlimit(resource.RLIMIT_AS, (1_300_000_000,) * 2)
-
-
-def measured(tree, wood):
-    """The reader's figures and the ones it lacks: how steeply the shoots of one
-    to two and a half metres rise from foot to tip, the wood on a metre of limb,
-    how evenly the crown stands over its foot; and height and trunk."""
-    told, top = read(tree, wood), tree.at[:, 2].max()
-    low, high = FAMILIES["shoots"]
-    shoots = {low: [], high: []}
-    for a in long_axes.last[1:]:
-        run = tree.at[a[-1]] - tree.at[a[0]]
-        if np.linalg.norm(run) < figures.LIMB:
-            shoots[high if tree.at[a[0], 2] > 0.6 * top else low].append(figures.rise(run))
-    # How much wood a limb carries for its length: the beech's crown was too thin in it.
-    trunk, wood_a_metre = set(long_axes.last[0].tolist()), []
-    for a in long_axes.last[1:]:
-        length = np.linalg.norm(np.diff(tree.at[a], axis=0), axis=1).sum()
-        if a[0] in trunk and length >= figures.LIMB:
-            wood_a_metre.append(long_axes.carried[a[1]] / length)
-    told["figures"] |= shoots | {"wood a metre of limb": wood_a_metre}
-    told["figures"] |= dict(zip(FAMILIES["balance"], balance(tree.at[0], wood, top)))
-    return sized(told)
-
-
-def balance(foot, wood, top):
-    """The reader's crown width is the middle of twelve sides round the crown's
-    own middle, so a leaning or one-sided tree reads as a round one. Here: the
-    crown's middle off the trunk's foot, over the height; and round that middle
-    the third narrowest side over the third widest, in its lower and upper half."""
-    k = np.unique(np.floor(wood / 0.2).astype(np.int64), axis=0)
-    at = (k + 0.5) * 0.2
-    crown = at[at[:, 2] >= 0.3 * top]
-    middle = crown[:, :2].mean(0)
-    off = crown[:, :2] - middle
-    side = np.floor((np.arctan2(off[:, 1], off[:, 0]) / (2 * np.pi) + 0.5) * 12).astype(int) % 12
-    far, band = np.hypot(*off.T), crown[:, 2] >= 0.6 * top
-    even = []
-    for b in (False, True):
-        here = [far[(band == b) & (side == s)] for s in range(12)]
-        reach = np.sort([np.quantile(h, 0.98) if len(h) else 0 for h in here])
-        even.append(reach[2] / reach[9] if reach[9] else 0)
-    return [float(np.hypot(*(middle - foot[:2])) / top)], [float(np.mean(even))]
-
-
-def sized(tree):
-    """Height and trunk beside the shares, as figures like any other."""
-    for key in FAMILIES["size"]:
-        v = tree["tree"][key]
-        tree["figures"][key] = [v] if v == v else []
-    return tree
 
 
 def scan_job(job):
@@ -258,7 +150,7 @@ def jobs_of(species, bands, point, seeds, how="true"):
     return [(species, rows, s, point["ages"][b.name], how) for b in bands for s in seeds]
 
 
-def score(bands, trees, seeds):
+def score(species, bands, trees, seeds):
     """The bands' mean loss of a point whose trees come in `jobs_of`'s order."""
     told = {}
     for k, b in enumerate(bands):
@@ -266,6 +158,11 @@ def score(bands, trees, seeds):
         if any(t is None for t in mine):
             return FAR, {}
         told[b.name] = b.loss(mine)
+        # A figure points cannot give back is held in the tree's own wood, by a limit.
+        for figure, most in species.get("most", {}).items():
+            v, w = Y.pooled(mine, figure)
+            over = Y.quantiles(v, w, 0.5) / most - 1 if len(v) else 1
+            told[b.name] = told[b.name][0] + max(float(over), 0), told[b.name][1]
     return float(np.mean([t[0] for t in told.values()])), {n: t[1] for n, t in told.items()}
 
 
@@ -303,7 +200,7 @@ def climb(species, minutes, seed, since=None):
             points = [point_of(names, v) for v in x]
             trees = list(pool.map(tree_job, [j for p in points for j in jobs_of(species, bands, p, seeds)]))
             each = len(bands) * len(seeds)
-            losses = [score(bands, trees[k * each : (k + 1) * each], seeds)[0] for k in range(len(x))]
+            losses = [score(species, bands, trees[k * each : (k + 1) * each], seeds)[0] for k in range(len(x))]
             search.tell(x, losses)
             middle = point_of(names, np.clip(search.m, 0, 1))
             log.write(json.dumps({"round": search.round, "loss": losses, "middle": middle}) + "\n")
@@ -320,7 +217,7 @@ def climb(species, minutes, seed, since=None):
         jobs = [j for p in tries for j in jobs_of(species, bands, p, range(21, 29))]
         trees = list(pool.map(tree_job, jobs))
         for k, p in enumerate(tries):
-            got = score(bands, trees[k * 8 * len(bands) : (k + 1) * 8 * len(bands)], range(8))[0]
+            got = score(species, bands, trees[k * 8 * len(bands) : (k + 1) * 8 * len(bands)], range(8))[0]
             print("proved", round(got, 3), p["ages"])
             best = min(best, (got, p), key=lambda b: b[0])
     path = f"{species['out_dir']}/best-{seed}.json"
@@ -357,8 +254,7 @@ def prove(species, points):
                 good = good and len(e) >= Y.MOST * len(whole) and np.mean(e) <= Y.BACK
             kept += [f] * bool(good)
             print(line, "" if good else "  dropped")
-        # Trunk and height match the trees by size, so they stay whatever their spread.
-        kept = [f for f in kept if f not in FAMILIES["size"]] + list(FAMILIES["size"])
+        kept = [f for f in kept if f not in ALWAYS] + list(ALWAYS)
         json.dump(kept, open(f"{species['read']}/kept-{b.name}.json", "w"))
 
 

@@ -1,5 +1,7 @@
 # Trees climb towards scans: result
 
+**The climbed plane below is refused.** Its numbers rose and the tree got worse. Drawn in full leaf it is a thicket: a half-metre cube of its crown holds wood in 29 to 35 of its 10 cm cells, where the scanned planes hold 17 to 18 and today's plane 19 to 23. It has six times today's wood and no figure looked at that. The figure is now part of the search ([measure.py](measure.py), `filled`), and no result is called one before it was seen in leaf in the normal renderer. The next climb, with that figure and a limit on winding, is being read; the rest of this page describes the refused one.
+
 Point clouds: Yazdi et al. 2024, see [SOURCES.md](SOURCES.md) for credit and licence. No shipped preset or start changed; the rows below are proposed.
 
 ## How it is judged

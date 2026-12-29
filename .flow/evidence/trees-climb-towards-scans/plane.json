@@ -199,11 +199,22 @@
   "twigDroopHi": [
    -1.5,
    2.5
+  ],
+  "wanderRadPerM": [
+   0,
+   0.3
+  ],
+  "wanderHi": [
+   0,
+   2.1
   ]
  },
  "incomparable": [
   "lowest limb",
   "crown half width 0.0-0.1",
   "crown half width 0.1-0.2"
- ]
+ ],
+ "most": {
+  "winding": 0.03
+ }
 }
