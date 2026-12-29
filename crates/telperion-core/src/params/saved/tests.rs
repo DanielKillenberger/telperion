@@ -419,3 +419,71 @@ fn what_cannot_be_opened_is_refused_by_name() {
         assert!(refused.contains(why), "{why}: {refused}");
     }
 }
+
+/// Rays stood apart whatever `lobeDepth` said, and side lobes were round.
+#[test]
+fn an_older_leaf_keeps_its_rays_apart_and_its_lobes_round() {
+    let new = ["/element/mainVeins", "/element/lobeBluntness"];
+    let leaf = |rays: f64, lobes: u32, depth: f64| {
+        let mut tree = without(today(), &new);
+        tree = put(tree, "/element/palmate", json!(rays));
+        tree = put(tree, "/element/lobeCount", json!(lobes));
+        tree = put(tree, "/element/lobeDepth", json!(depth));
+        let tree = opened(&tree);
+        assert_eq!(number(&tree, "/element/mainVeins"), Some(7.0));
+        assert_eq!(opened(&tree), tree);
+        ["lobeCount", "lobeDepth", "lobeBluntness"]
+            .map(|row| number(&tree, &format!("/element/{row}")).unwrap())
+    };
+    // A maple, and rays with side lobes that were none.
+    assert_eq!(leaf(1.0, 3, 0.96), [3.0, 1.0, 0.0]);
+    assert_eq!(leaf(0.7, 0, 0.3), [0.0, 1.0, 0.0]);
+    assert_eq!(leaf(0.7, 5, 0.0), [0.0, 1.0, 0.0]);
+    // An oak, a whole blade, and a plane between an oak and a maple.
+    assert_eq!(leaf(0.0, 5, 0.6), [5.0, 0.6, 1.0]);
+    assert_eq!(leaf(0.0, 0, 0.6), [0.0, 0.6, 0.0]);
+    let [_, plane, blunt] = leaf(0.52, 2, 0.45);
+    assert!((plane - 0.45).abs() < 0.01 && blunt == 0.0);
+    // What was never a leaf is refused by its own name, not put right.
+    let old = put(without(today(), &new), "/element/palmate", json!(1));
+    for (row, value) in [
+        ("lobeCount", json!(-1)),
+        ("lobeCount", json!(2.5)),
+        ("lobeCount", json!(65)),
+        ("lobeCount", json!("three")),
+        ("lobeDepth", json!(-0.1)),
+        ("lobeDepth", json!(1.5)),
+        ("lobeDepth", json!("deep")),
+        ("palmate", json!(2)),
+        ("palmate", json!(-1)),
+    ] {
+        let path = format!("/element/{row}");
+        let refused = refusal(&put(old.clone(), &path, value.clone()));
+        let label = match row {
+            "lobeCount" => "leaf lobe count",
+            "lobeDepth" => "leaf lobe depth",
+            _ => "leaf palmate",
+        };
+        let named = refused.contains(&path) || refused.contains(label);
+        assert!(named, "{row} {value}: {refused}");
+        let refused = refusal(&without(old.clone(), &[&path]));
+        assert!(refused.contains(&format!("states no {path}")), "{refused}");
+    }
+    // One that states a bluntness is no older leaf, whatever it leaves unsaid.
+    let blunt = |value: f64| {
+        let tree = without(today(), &["/element/mainVeins"]);
+        let tree = put(tree, "/element/lobeBluntness", json!(value));
+        put(
+            put(tree, "/element/lobeCount", json!(5)),
+            "/element/lobeDepth",
+            json!(0.6),
+        )
+    };
+    let kept = opened(&blunt(0.4));
+    assert_eq!(number(&kept, "/element/lobeBluntness"), Some(0.4));
+    assert_eq!(number(&kept, "/element/mainVeins"), Some(7.0));
+    assert!(refusal(&blunt(2.0)).contains("lobe bluntness"));
+    // What today's rows say is taken as it stands.
+    let mine = put(today(), "/element/palmate", json!(1));
+    assert_eq!(number(&opened(&mine), "/element/lobeDepth"), Some(0.0));
+}

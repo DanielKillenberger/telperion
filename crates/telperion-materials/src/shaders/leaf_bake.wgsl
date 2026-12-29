@@ -27,16 +27,63 @@ fn ridge(x: f32) -> vec2f {
     return vec2f(h*h, x*h);
 }
 
-// A lobe-local frame. Axis, signed transverse distance and the rotation
-// keep the vein bevel and teeth aligned on each of the seven rays.
-fn ray_frame(s: f32, side: f32) -> vec4f {
-    let x = s-0.085;
-    let q = vec2f(x, side*0.61+0.011*sin(7.5*x)+0.004*sin(17.0*x+side));
-    let index = clamp(round(atan2(q.y, max(0.00001,q.x))/0.47),-3.0,3.0);
-    let angle = index*0.47;
+// A place on the blade seen from its nearest main vein: `Ray` in the core's
+// margin.rs, which says what each of these is.
+struct Ray {
+    along: f32, across: f32, axis: vec2f, grown: f32, inner: vec2f,
+    out: f32, turn: f32, place: f32, apart: f32, vein: f32,
+}
+
+fn stalk(p: BakeInputs) -> f32 {
+    return 0.085 + 0.15*(1.0-p.margin.x);
+}
+
+fn reach(i: f32, p: BakeInputs) -> f32 {
+    return (0.91 - 0.038*abs(i) - 0.033*i*i + 0.008*i) * ((0.915-0.15*(1.0-p.margin.x))/0.915);
+}
+
+// Along and across a vein that runs along `axis` and reaches `end`.
+fn from_vein(q: vec2f, axis: vec2f, end: f32) -> vec2f {
+    return vec2f(dot(q,axis)/end,q.y*axis.x-q.x*axis.y);
+}
+
+// Axis, signed transverse distance and the rotation keep the vein bevel and
+// teeth aligned on each of the rays.
+fn ray_frame(s: f32, side: f32, p: BakeInputs) -> Ray {
+    let x = s-stalk(p);
+    let y = side*0.61+0.011*sin(7.5*x)+0.004*sin(17.0*x+side);
+    let pairs = 0.5*(p.veins.x-1.0);
+    let last = ceil(pairs);
+    let spread = min(3.0/max(pairs,0.01),1.67);
+    let apart = 0.47*spread;
+    let turn = atan2(y,x);
+    let index = clamp(round(turn/apart),-last,last);
+    let grown = select(1.0,pairs-(last-1.0),abs(index)==last && last>0.0);
+    let angle = index*apart;
     let axis = vec2f(cos(angle),sin(angle));
-    let reach = 0.91 - 0.038*abs(index) - 0.033*index*index + 0.008*index;
-    return vec4f(dot(q,axis)/reach, dot(q,vec2f(-axis.y,axis.x)), axis);
+    let near = from_vein(vec2f(x,y),axis,reach(index*spread,p));
+    let next = index-select(1.0,-1.0,index<0.0);
+    let inner = from_vein(vec2f(x,y),vec2f(cos(next*apart),sin(next*apart)),reach(next*spread,p));
+    return Ray(near.x, near.y, axis, grown, inner,
+        sqrt(x*x+y*y), turn, abs(turn)/apart, apart, abs(index));
+}
+
+// How far inside its edge a place lies on the blade that stands whole between
+// the main veins.
+fn web(side: f32, ray: Ray, teeth: f32, p: BakeInputs) -> f32 {
+    let turn = abs(ray.turn);
+    let end = reach(min(turn/0.47,3.0)*sign(ray.turn),p);
+    let foot = stalk(p);
+    let rim = mix(foot,end,exp(-0.42*max(turn-1.41,0.0)/max(end-foot,0.05)));
+    let whole = 1.0-p.margin.x;
+    let near = clamp(2.0*abs(ray.place-ray.vein)/clamp(4.0*whole,0.001,1.0),0.0,1.0);
+    let x = mix(1.0,near,ray.grown);
+    let point = pow(1.0-x,0.8);
+    let rounded = sqrt(max(1.0-pow(x,2.6),0.0));
+    let lobe = mix(point,rounded,p.veins.y);
+    let q = fract((0.57*ray.apart*p.margin.w+0.15*side)*(x-1.0)+0.7);
+    let saw = min(q/0.7,(1.0-q)/0.3)*smoothstep(0.1,0.6,x);
+    return rim*mix(whole,1.0,lobe)*(1.0-0.13*teeth*saw)-ray.out;
 }
 
 fn tooth(along: f32, across: f32, count: f32) -> f32 {
@@ -62,13 +109,23 @@ fn blade_envelope(s: f32, p: BakeInputs) -> f32 {
 // core's outline.rs. A whole blade's coordinate is one at its own edge.
 fn mesh_reach(s: f32, p: BakeInputs) -> f32 {
     let axial = min(1.0,1.07*blade_envelope(s,p) + 0.025);
-    return mix(1.0,mix(axial,min(1.0,4.6*(1.0-s)),p.margin.y),cut_blade(p));
+    return mix(1.0,mix(axial,min(1.0,(4.6+5.4*p.veins.y)*(1.0-s)),p.margin.y),cut_blade(p));
+}
+
+// How far inside a ray's own edge a place along and across it lies.
+fn ray_edge(at: vec2f, teeth: f32, p: BakeInputs) -> f32 {
+    let a = clamp(at.x,0.0,1.0);
+    let breadth = (0.047 + 0.106*sin(3.14159265*pow(a,0.85)))*(1.0-0.57*a);
+    let bend = max(0.0,(at.x-0.75)/0.25);
+    let taper = mix(min(1.0,3.3*(1.0-at.x)),sqrt(max(0.0,1.0-bend*bend)),p.veins.y);
+    let saw = tooth(a,abs(at.y)*3.0,p.margin.w);
+    return min(breadth*taper*(1.0-0.35*teeth*saw) - abs(at.y),at.x*0.25);
 }
 
 // Signed margin distance in blade coordinates, positive on the lamina.
 // The rounded lobes meet a continuous axial spine. A smooth minimum
 // rounds their sinuses, including where the petiole meets the blade.
-fn boundary(s: f32, side: f32, ray: vec4f, p: BakeInputs) -> f32 {
+fn boundary(s: f32, side: f32, ray: Ray, p: BakeInputs) -> f32 {
     let n = p.profile.w;
     let lobes = p.margin.x * min(1.0,n);
     let fan = p.margin.y;
@@ -80,19 +137,25 @@ fn boundary(s: f32, side: f32, ray: vec4f, p: BakeInputs) -> f32 {
     let phase = n*(s - 0.04*r + 0.015*sin(10.0*s+side) + 0.014*side) - 0.5;
     let wave = 0.5 + 0.5*cos(6.2831853*phase);
     // A circular flank around each crest, with a narrow fillet at the sinus.
-    let rounded = sqrt(1.0 - pow(1.0-wave,1.42)+0.006)-0.077;
+    // A crest may round to just past one, and a power of less than nought is none.
+    let rounded = sqrt(1.0 - pow(max(1.0-wave,0.0),1.42)+0.006)-0.077;
+    // A pointed lobe leans to the tip and runs straight to its point.
+    let q = fract(n*(s-0.2*r+0.01*side));
+    let pointed = pow(min(q/0.68,(1.0-q)/0.32),1.25);
+    let crest = mix(rounded,pointed,1.0-p.veins.y);
     let tip = 1.0-smoothstep(0.80,0.98,s);
     let bulb = sqrt(max(0.0,1.0-pow(abs(2.0*s-1.0),2.0)));
-    let contour = mix(envelope,bulb,0.72*lobes);
-    let width = contour*(1.0 - lobes*mix(0.15,0.84-0.88*rounded,tip));
+    let contour = mix(envelope,bulb,0.72*lobes*p.veins.y);
+    let width = contour*(1.0 - lobes*mix(0.15,0.84-0.88*crest,tip));
     let axial = width*(1.0-0.115*teeth*tooth(s,r,p.margin.w)) - r;
-    let a = clamp(ray.x,0.0,1.0);
-    let breadth = (0.047 + 0.106*sin(3.14159265*pow(a,0.85)))*(1.0-0.57*a);
-    let taper = min(1.0,3.3*(1.0-ray.x));
-    let saw = tooth(a,abs(ray.y)*3.0,p.margin.w);
-    let finger = breadth*taper*(1.0-0.35*teeth*saw) - abs(ray.y);
+    let whole = 1.0-p.margin.x;
+    let own = teeth*max(0.0,1.0-5.0*whole);
+    var finger = ray_edge(vec2f(ray.along,ray.across),own,p);
+    if (ray.grown < 1.0) { finger = mix(ray_edge(ray.inner,own,p),finger,ray.grown); }
+    finger -= 0.02*whole;
     let base = 0.102-length(vec2f(s-0.102,0.55*side));
-    let palm = max(base,min(finger,min(ray.x*0.25,s-0.055+0.012*sin(side*6.0))));
+    let fingers = max(base,min(finger,s-0.055+0.012*sin(side*6.0)));
+    let palm = fingers + max(web(side,ray,teeth,p)-fingers,0.0)*min(1.0,50.0*whole);
     return mix(1.0-max(s,r),mix(axial, 3.0*palm,fan),carrier);
 }
 
@@ -123,11 +186,12 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
     let axial = mix(slender, 1.0, roundness);
     let camber = p.z.z / max(p.z.y + p.z.z, 0.001);
     let warp = tissue(uv * vec2f(5,3) + 12.0).x;
-    let ray = ray_frame(s,side);
+    let ray = ray_frame(s,side,p);
     let fan = p.margin.y * max(0.0,1.0-2.0*roundness);
-    let along = mix(s,ray.x,fan);
-    let crosswise = mix(side + 0.009*sin(6.28*s),ray.y*4.0,fan);
-    let rib = ridge(crosswise / (0.036 - 0.022*clamp(along,0.0,1.0)));
+    let along = mix(s,ray.along,fan);
+    let crosswise = mix(side + 0.009*sin(6.28*s),ray.across*4.0,fan);
+    // The last pair of veins grows by degree.
+    let rib = ridge(crosswise / (0.036 - 0.022*clamp(along,0.0,1.0))) * mix(1.0,ray.grown,fan);
     let phase = along*p.x.x - abs(crosswise)*(0.85 + 0.36*abs(crosswise)) + 0.19*warp + 0.14*side;
     let branch = fract(phase + 0.5) - 0.5;
     let lateral = ridge(branch / (0.052 - 0.027*r)) *
@@ -150,7 +214,7 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
         * (1.0+0.32*warp+0.16*cos(6.2831853*twig));
     let bevel = 1.18 * vec2f(branch_strength * lateral.y + pillow,
         veins*rib.y + branch_strength*network.y*0.45 + axial*strand.y*0.34);
-    let axis = mix(vec2f(1,0),ray.zw,fan);
+    let axis = mix(vec2f(1,0),ray.axis,fan);
     let slopes = axis*bevel.x + vec2f(-axis.y,axis.x)*bevel.y;
     let cup = vec2f(0.18*(s-0.5), side*(0.09 + 0.45*camber + 0.53*roundness));
     let normal = normalize(vec3f(cup + slopes + cells.yz*0.19, 1.0));
@@ -200,7 +264,7 @@ fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     var share = meshed.x/max(meshed.y,1.0);
     if (meshed.y == 0.0) {
         let side = clamp(2.0*uv.y-1.0,-mesh_reach(uv.x,p),mesh_reach(uv.x,p));
-        share = covered(margin_field(1.0-boundary(uv.x,side,ray_frame(uv.x,side),p),p.z.w));
+        share = covered(margin_field(1.0-boundary(uv.x,side,ray_frame(uv.x,side,p),p),p.z.w));
     }
     b.z = mix(b.z,share,smoothstep(0.01,0.04,footprint.x));
     // E[|n|²] - |E[n]|² for unit normals. Store variance at 8x for

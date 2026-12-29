@@ -31,7 +31,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 20;
+const VERSION: u32 = 21;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -373,6 +373,8 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     let blade = Anatomy {
         span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
         outline: [
+            r.f32()?,
+            r.f32()?,
             r.f32()?,
             r.f32()?,
             r.f32()?,

@@ -1,5 +1,6 @@
 pub(crate) use crate::support::Transcendental;
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -121,7 +122,7 @@ impl SubAssign for Vec3 {
 /// sorts by, so sorts come here. This takes two words more an item, which
 /// `sort_unstable_by` does not, so the longest lists keep that: what `ranked`
 /// ranks, a crown's leaves, its limbs' light and flowers, and the field's cells.
-pub(crate) fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
+pub fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
     let mut order: Vec<usize> = (0..items.len()).collect();
     merge_sort(&mut order, &|a, b| by(&items[a], &items[b]).is_gt());
     // Each round of places that pass their items on, once.
@@ -159,6 +160,14 @@ fn merge_sort(order: &mut Vec<usize>, after: &dyn Fn(usize, usize) -> bool) {
     }
 }
 
+/// `pairs` as a map; of two with one key the later stays. The standard library's
+/// `collect` sorts them first, by a sort of its own for each type.
+pub(crate) fn mapped<K: Ord, V>(pairs: impl IntoIterator<Item = (K, V)>) -> BTreeMap<K, V> {
+    let mut map = BTreeMap::new();
+    map.extend(pairs);
+    map
+}
+
 /// The names of `keyed`, smallest key first and then smallest name, by the
 /// standard library's sort: for lists that may be long.
 pub(crate) fn ranked(keyed: impl IntoIterator<Item = (f64, usize)>) -> Vec<usize> {
@@ -185,6 +194,12 @@ pub fn smoothstep(low: f64, high: f64, x: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_map_made_a_pair_at_a_time_is_the_collected_one() {
+        let pairs = || (0..500u32).map(|i| (i * 7919 % 211, i));
+        assert_eq!(mapped(pairs()), pairs().collect());
+    }
 
     #[test]
     fn a_sort_agrees_with_the_standard_one_and_keeps_equals_in_order() {

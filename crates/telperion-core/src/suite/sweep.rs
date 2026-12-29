@@ -184,6 +184,7 @@ const HELD: &[&str] = &[
     "/canopy/maxInstances",
     "/element/card",
     "/element/curl",
+    "/element/mainVeins",
     "/skeleton/seed",
     "/skeleton/twigs/twig/stationsPerInternode",
     "/surface/flareDepth",

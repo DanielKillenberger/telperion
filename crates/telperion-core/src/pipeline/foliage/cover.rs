@@ -1,6 +1,7 @@
 //! A coarse level's own corners. Chords cut a round outline short, so a
 //! level of few of them would hide less than the flower it stands for.
 use super::{levels::distance_to_triangle, margin::Cut, steps::sky::Sky, Element, Vec3};
+use crate::math::mapped;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The share of a surface that may stand farther off than its error says: a
@@ -196,7 +197,7 @@ pub(super) fn keep(e: &mut Element) {
 
 /// The blade each corner belongs to, by the least corner of it.
 fn blades(triangles: &[u32]) -> BTreeMap<u32, u32> {
-    let mut blade: BTreeMap<u32, u32> = triangles.iter().map(|&i| (i, i)).collect();
+    let mut blade = mapped(triangles.iter().map(|&i| (i, i)));
     fn first(blade: &BTreeMap<u32, u32>, mut i: u32) -> u32 {
         while blade[&i] != i {
             i = blade[&i];
@@ -210,8 +211,7 @@ fn blades(triangles: &[u32]) -> BTreeMap<u32, u32> {
             blade.insert(i, least);
         }
     }
-    let each = blade.keys().map(|&i| (i, first(&blade, i)));
-    each.collect()
+    mapped(blade.keys().map(|&i| (i, first(&blade, i))))
 }
 
 /// A petiole's corners all have the base's coordinates.
@@ -246,7 +246,7 @@ fn middles(e: &Element, triangles: &[u32]) -> BTreeMap<usize, Vec3> {
         true => e.positions[i as usize],
         false => rows[&row(i)].0 / rows[&row(i)].1,
     };
-    blade.keys().map(|&i| (i as usize, at(i))).collect()
+    mapped(blade.keys().map(|&i| (i as usize, at(i))))
 }
 
 /// How far along itself the mean of a surface stands.

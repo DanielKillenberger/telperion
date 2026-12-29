@@ -7,6 +7,7 @@
 /element/tipSharpness = 0.6
 /element/lobeCount = 5
 /element/lobeDepth = 0.7
+/element/lobeBluntness = 1
 /element/axialSegments = 12
 /canopy/forwardLean = 0.25
 /canopy/outward = 0.3

@@ -2,6 +2,7 @@
 //! at a cut end on one plane, seated on the thickest of them as it stands
 //! now: the wood has sprung and swayed a little since the cut.
 use super::{Bounds, CambialSite, Curve, Vec3};
+use crate::math::{ranked, sort_by};
 use crate::tree::{CutFace, CutTool, SawPlane};
 
 /// What a saw's plane does to one run: the limb it ends stops on it, and a
@@ -115,9 +116,8 @@ fn below(bounds: Bounds, saw: &Saw) -> Bounds {
 /// The ends that touch, as the least index of each group.
 fn groups(ends: &[End]) -> Vec<usize> {
     let mut group: Vec<usize> = (0..ends.len()).collect();
-    let mut order = group.clone();
     let least = |i: usize| ends[i].centre.x - ends[i].reach();
-    order.sort_unstable_by(|&a, &b| least(a).total_cmp(&least(b)));
+    let order = ranked((0..ends.len()).map(|i| (least(i), i)));
     for (k, &i) in order.iter().enumerate() {
         let most = ends[i].centre.x + ends[i].reach();
         for &j in order[k + 1..].iter().take_while(|&&j| least(j) <= most) {
@@ -318,7 +318,7 @@ impl Curve {
         };
         let under: Vec<Saw> = self.runs.iter().enumerate().filter_map(leaves).collect();
         self.saws = [ended, under].concat();
-        self.saws.sort_unstable_by_key(|saw| saw.run);
+        sort_by(&mut self.saws, |a, b| a.run.cmp(&b.run));
     }
 }
 
