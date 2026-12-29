@@ -7,7 +7,8 @@
 
 A grown tree is read as points too (`trace.Grown.points`); `true` reads its own
 nodes and radii instead. Readings are kept in one folder: `scan-*.json`,
-`<set>-*.json`, and for the proof `true-*.json`, `plain-*.json`, `hard-*.json`.
+`<set>-*.json`, and for the proof `true-*.json`, `plain-*.json` (all drawn wood)
+and `hard-*.json` (thinnest 0.005, shadow 0.3).
 Needs numpy and scipy. Run with `python -I`.
 """
 
@@ -19,7 +20,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from figures import read  # noqa: E402
+from figures import BOUGH, read  # noqa: E402
 from trace import Grown, Traced  # noqa: E402
 
 # The first three had been looked at and belong here. The other six were drawn
@@ -145,6 +146,11 @@ def course(folder, true):
             )
 
 
+def middle(gaps):
+    gaps = [g for g in gaps if g == g]
+    return np.median(gaps) if gaps else np.nan
+
+
 def table(folder, names):
     kept, scale = json.load(open(f"{folder}/kept.json")), scales(folder)
     against, unseen = held(folder, "scan", AGAINST), held(folder, "scan", UNSEEN)
@@ -154,33 +160,41 @@ def table(folder, names):
         if len(pooled(t, f)[0])
         else "-"
     )
-    print("10/50/90 %, and the gap of one tree to the scans compared against (median tree)")
+    print(
+        "10/50/90 %, and the gap of one tree to the scans compared against (median tree); dropped figures are not in the mean"
+    )
     print(
         f"{'':32}{'scans':>20}{'itself':>7}{'unseen':>20}{'gap':>6}"
         + "".join(f"{n:>22}{'gap':>6}" for n in names)
     )
     total = {n: [] for n in ("itself", "unseen", *names)}
-    for f in kept:
-        single = lambda trees: np.nanmedian([gap([t], against, f, scale[f]) for t in trees] or [np.nan])
+    for f in kept + [f for f in scale if f not in kept]:
+        single = lambda trees: middle([gap([t], against, f, scale[f]) for t in trees])
         rest = [gap([t], against[:k] + against[k + 1 :], f, scale[f]) for k, t in enumerate(against)]
         told = {
-            "itself": np.nanmedian(rest),
+            "itself": middle(rest),
             "unseen": single(unseen),
             **{n: single(t) for n, t in sets.items()},
         }
         for n, g in told.items():
-            total[n].append(g)
+            total[n] += [g] * (f in kept)
         line = f"{f:32}{show(against, f):>20}{told['itself']:7.2f}{show(unseen, f):>20}{told['unseen']:6.2f}"
-        print(line + "".join(f"{show(t, f):>22}{told[n]:6.2f}" for n, t in sets.items()))
+        print(
+            line + "".join(f"{show(t, f):>22}{told[n]:6.2f}" for n, t in sets.items()),
+            "" if f in kept else "  dropped",
+        )
     print("MEAN GAP", {n: round(float(np.nanmean(g)), 2) for n, g in total.items()})
     for n, t in {"against": against, "unseen": unseen, **sets}.items():
         if not t:
             continue
-        m = [x["tree"] for x in t]
-        jut = [x["jut"] for x in m]
+        high, thick, jut = (np.sort([x["tree"][k] for x in t]) for k in ("height", "breast", "jut"))
+        count = np.median([len(x["tree"]["limbs"]) for x in t])
         print(
-            f"{n:10} height {min(x['height'] for x in m):.1f}-{max(x['height'] for x in m):.1f} m, trunk {100 * min(x['breast'] for x in m):.0f}-{100 * max(x['breast'] for x in m):.0f} cm, "
-            f"limbs {np.median([len(x['limbs']) for x in m]):.0f}, a clear bough {sum(j >= 0.4 for j in jut)} of {len(jut)}, juts {np.round(np.sort(jut), 2)}"
+            f"{n:8} height {high[0]:.1f}-{high[-1]:.1f} m, trunk {100 * thick[0]:.0f}-{100 * thick[-1]:.0f} cm,",
+            end=" ",
+        )
+        print(
+            f"limbs {count:.0f}, a clear bough {(jut >= BOUGH).sum()} of {len(jut)}, juts {np.round(jut, 2)}"
         )
 
 
@@ -196,7 +210,7 @@ if __name__ == "__main__":
                 p = ply(path)
                 p -= np.median(p, 0)
             else:
-                seed, thinnest, shadow = (float(m) for m in (more + ["1", "0.005", "0"][len(more) :]))
+                seed, thinnest, shadow = (float(m) for m in (more + ["1", "0", "0"][len(more) :]))
                 p = Grown(path).points(int(seed), thinnest, shadow)
             p -= [0, 0, p[:, 2].min()]
             told = read(Traced(p), p)

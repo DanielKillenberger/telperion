@@ -155,7 +155,7 @@ class Grown:
     def across(self, nodes):
         return 2 * np.median(self.r1[nodes])
 
-    def wood(self, thinnest=0.005):
+    def wood(self, thinnest=0.0):
         """Places along the wood, ten centimetres apart or closer."""
         i = np.flatnonzero((self.parent >= 0) & (2 * self.r1 >= thinnest))
         a, b = self.at[self.parent[i]], self.at[i]
@@ -164,7 +164,7 @@ class Grown:
         t = (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)) / n[k]
         return a[k] + (b - a)[k] * t[:, None]
 
-    def points(self, seed, thinnest=0.005, shadow=0.0):
+    def points(self, seed, thinnest=0.0, shadow=0.0):
         """The tree as a scanner would leave it: its bark with 6 mm of noise on
         a 15 mm grid. `shadow` is the share of 20 cm cells lost above half
         the height; wood thinner than `thinnest` across is not seen."""
