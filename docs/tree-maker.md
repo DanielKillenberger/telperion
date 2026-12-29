@@ -53,8 +53,8 @@ seen by somebody before it is published.
   trees where there are any. A size known only of the grown plant is used as it
   is and told as an estimate. Trunk and crown widths of a forest are left out,
   since the maker's tree stands alone, and so are angles of fronds and inner
-  canes, which no measure reads. A reading of a photograph counts half. A number
-  that is null is left free.
+  canes, which no measure reads. A share read off a photograph counts half; how the
+  limbs stand counts whole. A number that is null is left free.
 - **The age.** A start that stands bare at the age asked is grown younger, at
   an age it is well in leaf at. The reply tells it as a gap, and the record
   keeps both ages.
