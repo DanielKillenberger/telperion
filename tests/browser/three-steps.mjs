@@ -36,6 +36,10 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   // the tree's; these two were not measured since.
   'norway-spruce at 40, groups of 0.07 m': { with: [0.9, 1.13] },
   'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.12] },
+  // Three trees read 1.107, 1.114 and 1.104. The owner's, 29 Dec 2026: "Yes, allow
+  // 12 % for this one step". The cure is parked as
+  // `a-pine-s-finest-steps-hold-back-as-much-sun-as-the-tree`.
+  'scots-pine at 40, webgpu, groups of 0.10 m': { against: [0.9, 1.12] },
   // The steps wider than an eighth of the tree, with either renderer: a hundred
   // triangles or a few hundred, as measured on 26 Dec 2026. Beside a bound that
   // ten trees set: the mean of the ten in the step furthest off, and the worst

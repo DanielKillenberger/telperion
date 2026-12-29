@@ -1,10 +1,10 @@
 # Telperion for Unreal Engine 5.9 (Linux, beta)
 
-The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. There is no download yet: the npm package has no plugin in it, and a Linux zip comes with 1.0. Until then, build the plugin from this repository with sections 1 to 3.
+The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. From 0.7.0 on there is a zip for Linux to download, below. It is early: it was tried on one Linux PC with an RTX 3080, in the editor and in a packaged game. Windows and macOS are not built or tried. The npm package has no plugin in it. To change the plugin, build it from this repository with sections 1 to 3.
 
-## Install the zip (from 1.0 on)
+## Install the zip (Linux, from 0.7.0 on)
 
-You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. Windows and macOS zips are not planned for 1.0. `<version>` below is the release you download.
+You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. `<version>` below is the release you download, such as `0.7.0`.
 
 1. Download `Telperion-<version>-UE5.9-Linux.zip` and its `.sha256` from [Releases](https://github.com/DanielKillenberger/telperion/releases). To check the download, run `sha256sum -c "Telperion-<version>-UE5.9-Linux.zip.sha256"` beside it.
 2. Unzip it into your project, so that `Plugins/Telperion/Telperion.uplugin` sits beside your `.uproject`:
@@ -389,7 +389,7 @@ In Unreal Engine 5:
 
 ## 6. Make the release zip (maintainers)
 
-`scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file, holds object or debug files, or names a folder of the build machine. It needs `bwrap` (the bubblewrap package): Unreal builds in a private `/mnt`, so that no folder of yours ends up in the library. The commit must carry one version in both `package.json` and `Telperion.uplugin`, or the script stops at once. They differ on `master` until the 1.0 release sets both. Keep the output off `/tmp`:
+`scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file, holds object or debug files, or names a folder of the build machine. It needs `bwrap` (the bubblewrap package): Unreal builds in a private `/mnt`, so that no folder of yours ends up in the library. The commit must carry one version in both `package.json` and `Telperion.uplugin`, or the script stops at once. Keep the output off `/tmp`:
 
 ```bash
 taskset -c 0-1 scripts/ue-release-zip.sh HEAD ~/.cache/telperion-release/zip
