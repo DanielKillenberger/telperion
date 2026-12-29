@@ -1,0 +1,25 @@
+# From 0.7.0 to the next version
+
+Everything new is in the [changelog](../CHANGELOG.md), under "Unreleased".
+
+## If you cut trees in three.js
+
+`tree.cut` returns a list of pieces, heaviest first, where it returned one piece or `null`.
+
+```ts
+// before
+const piece = await tree.cut(region, "chainsaw");
+if (piece) scene.attach(piece);
+
+// after
+const pieces = await tree.cut(region, "chainsaw");
+for (const piece of pieces) scene.attach(piece);
+```
+
+- **The list is empty** where the old call gave `null`: no wood was there.
+- **Give each piece a body of its own.** `piece.weight` (kilograms) and `piece.centre` (in the tree's own space) are what a physics engine asks for.
+- **Call `piece.fall(seconds)` on every piece in every frame.** Stems lighter than 1 kg come together in one last piece and fall by this call. Without it they stay in the air where they stood. It does nothing on the other pieces.
+- To give lighter stems a body too, lower the bound: `tree.cut(region, "chainsaw", { smallest: 0.2 })`.
+- `piece.ready` and `piece.dispose()` are as before.
+
+[Cutting a tree](../packages/three/README.md#cutting-a-tree) has the rest.

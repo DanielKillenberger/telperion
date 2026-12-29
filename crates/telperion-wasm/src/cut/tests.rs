@@ -6,14 +6,24 @@ fn hold(id: &str) -> Held {
 }
 
 fn aged(id: &str, age: f64) -> Held {
+    seeded(id, age, 42)
+}
+
+fn seeded(id: &str, age: f64, seed: u32) -> Held {
     let mut family = presets::by_identity(id).unwrap();
     family.age = age;
-    family.skeleton.seed = 42;
+    family.skeleton.seed = seed;
     Held::of(&params::metadata(&family)).unwrap().0
 }
 
+/// All over one metre, off.
 fn felled(tool: Value) -> Value {
-    json!({"region": [{"point": [0, 1, 0], "normal": [0, -1, 0]}], "tool": tool})
+    sawn(json!([{"point": [0, 1, 0], "normal": [0, -1, 0]}]), tool)
+}
+
+fn sawn(region: Value, tool: Value) -> Value {
+    let ground = json!({"point": [0, 0, 0], "normal": [0, 1, 0]});
+    json!({"region": region, "tool": tool, "smallest": 1, "ground": ground})
 }
 
 #[test]
@@ -35,7 +45,7 @@ fn a_tool_is_named_or_numbered_and_anything_else_is_refused() {
         json!(null),
         json!([{"point": [0, 1], "normal": [0, 1, 0]}]),
     ] {
-        assert!(tree.cut(&json!({"region": wrong, "tool": "axe"})).is_err());
+        assert!(tree.cut(&sawn(wrong, json!("axe"))).is_err());
     }
 }
 
@@ -70,7 +80,10 @@ fn a_face_has_a_row_for_every_point_of_it() {
 #[test]
 fn a_cut_through_the_air_takes_nothing() {
     let mut tree = hold("scots-pine");
-    let sky = json!({"region": [{"point": [0, 900, 0], "normal": [0, -1, 0]}], "tool": "axe"});
+    let sky = sawn(
+        json!([{"point": [0, 900, 0], "normal": [0, -1, 0]}]),
+        json!("axe"),
+    );
     assert_eq!(tree.cut(&sky), Ok(Value::Null));
 }
 
@@ -79,9 +92,8 @@ fn a_side_off_leaves_faces_of_whole_numbers_on_every_twig() {
     for (id, age) in [("silver-birch", 20.0), ("scots-pine", 48.0)] {
         for tool in ["chainsaw", "axe", "break"] {
             let mut tree = aged(id, age);
-            let side =
-                json!({"region": [{"point": [0.6, 0, 0], "normal": [-1, 0, 0]}], "tool": tool});
-            tree.cut(&side).unwrap();
+            let side = json!([{"point": [0.6, 0, 0], "normal": [-1, 0, 0]}]);
+            tree.cut(&sawn(side, json!(tool))).unwrap();
             for fine in [false, true] {
                 tree.face(fine).unwrap();
                 let faces = &tree.faces;
@@ -101,5 +113,60 @@ fn a_side_off_leaves_faces_of_whole_numbers_on_every_twig() {
                     .all(|v| v.is_finite()));
             }
         }
+    }
+}
+
+/// Of each chunk every triangle that falls is some stem's, and once.
+#[test]
+fn the_stems_share_out_all_that_falls() {
+    for (id, seed, height) in [("silver-birch", 7, 1.3), ("oregon-white-oak", 42, 3.0)] {
+        let mut tree = seeded(id, 20.0, seed);
+        let level = json!([{"point": [0, height, 0], "normal": [0, -1, 0]}]);
+        let said = tree.cut(&sawn(level, json!("chainsaw"))).unwrap();
+        let cut = tree.cut.as_ref().unwrap();
+        let stems = said["stems"].as_array().unwrap();
+        let weight = |k: usize| stems[k][0].as_f64().unwrap();
+        assert!((1..stems.len()).all(|k| weight(k) <= weight(k - 1)));
+        let own = said["own"].as_u64().unwrap() as usize;
+        println!("{id}: {} stems, {own} of their own", stems.len());
+        assert!(stems.len() > 1 && (1..stems.len()).all(|k| (weight(k) >= 1.0) == (k < own)));
+        for (chunk, fell) in cut.wood.iter().zip(&tree.fell) {
+            let mut had = [chunk.indices[1].clone(), fell.indices.clone()];
+            had.iter_mut().for_each(|had| had.sort_unstable());
+            assert_eq!(had[0], had[1]);
+            assert_eq!(fell.points.len(), chunk.divided[1].len());
+            let sum = |k: usize| fell.stems.iter().map(|stem| stem[k]).sum::<usize>();
+            assert_eq!([sum(1), sum(2)], [fell.indices.len(), fell.points.len()]);
+        }
+        let known = |hung: &[[u32; 2]]| hung.iter().all(|hung| (hung[1] as usize) < stems.len());
+        assert!(!cut.leaves.is_empty() && known(&cut.leaves) && known(&cut.flowers));
+    }
+}
+
+/// No light stem stays in the air: each lies where its last frame has it.
+#[test]
+fn the_light_stems_fall_and_lie_down() {
+    let mut tree = hold("oregon-white-oak");
+    let level = json!([{"point": [0, 3, 0], "normal": [0, -1, 0]}]);
+    let mut request = sawn(level, json!("chainsaw"));
+    request["smallest"] = json!(1e9);
+    let said = tree.cut(&request).unwrap();
+    let twigs = said["stems"].as_array().unwrap().len() - 1;
+    assert_eq!(said["own"], 1, "the heaviest is a piece whatever it weighs");
+    let frames = tree.ways.as_chunks::<7>().0.chunks(twigs);
+    println!("{twigs} twigs, {} frames", frames.len());
+    assert!((2..(FRAMES * LONGEST) as usize).contains(&frames.len()));
+    let (first, last) = (frames.clone().next().unwrap(), frames.last().unwrap());
+    for (k, (from, to)) in first.iter().zip(last).enumerate() {
+        let middle = said["stems"][1 + k][2].as_f64().unwrap() as f32;
+        assert!(
+            (from[1] - middle).abs() < 1e-4 && from[6] == 1.0,
+            "{from:?}"
+        );
+        assert!(to[1] > -0.05 && to[1] < 0.5 * from[1], "{from:?} to {to:?}");
+    }
+    for wrong in [json!(-1), json!(null), json!("1")] {
+        request["smallest"] = wrong;
+        assert!(tree.cut(&request).is_err());
     }
 }

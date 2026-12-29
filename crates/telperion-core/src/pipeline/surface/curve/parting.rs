@@ -42,6 +42,9 @@ pub struct Parted<V = u16> {
     pub indices: [Vec<V>; 2],
     /// Three points to a triangle, of those the cut goes through.
     pub divided: [Vec<Between<V>>; 2],
+    /// Each run with wood that falls, in their order there, and how many of
+    /// those indices and points there are once it is through.
+    pub fell: Vec<(u32, [usize; 2])>,
 }
 
 /// One chunk's.
@@ -283,6 +286,10 @@ impl Parting {
                 divided.add(piece, chunk, &out.divided[0][halves..]);
             } else {
                 out.indices[usize::from(kept == f64::NEG_INFINITY)].extend(indices);
+            }
+            let falls = [out.indices[1].len(), out.divided[1].len()];
+            if out.fell.last().map_or([0; 2], |fell| fell.1) != falls {
+                out.fell.push((piece.run, falls));
             }
             piece.span.first_index = from as u32;
             piece.span.index_count = (out.indices[0].len() - from) as u32;

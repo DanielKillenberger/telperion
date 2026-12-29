@@ -29,6 +29,17 @@ export function some(from: BufferGeometry, index: TypedArray): BufferGeometry {
   return sharing(made, pool);
 }
 
+/** A mesh of cut faces by where each goes, which `ways` tells by its row. */
+export function byRow(geometry: BufferGeometry, ways: ReadonlyMap<number, number>): [way: number, geometry: BufferGeometry][] {
+  const parts = new Map([...ways.values()].map(way => [way, [] as number[]]));
+  if (parts.size === 1) return [[[...parts.keys()][0], geometry]];
+  const row = geometry.getAttribute("aCut").array;
+  for (const vertex of geometry.index!.array) parts.get(ways.get(row[4 * vertex])!)!.push(vertex);
+  const made = [...parts].filter(([, index]) => index.length).map(([way, index]) => [way, some(geometry, Uint32Array.from(index))] as [number, BufferGeometry]);
+  geometry.dispose();
+  return made;
+}
+
 /** `made` drawn as `from` is. */
 export function like<M extends Mesh>(made: M, from: Mesh): M {
   Object3D.prototype.copy.call(made, from, false);

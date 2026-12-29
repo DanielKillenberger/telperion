@@ -336,22 +336,29 @@ What it does not do, by measurement or by design:
 
 ## Cutting a tree
 
-A standing tree can be cut anywhere. The piece that falls and the tree that stays both show the wood inside, with the rings of the tree's own years, the heart, the sapwood and the marks of the tool.
+A standing tree can be cut anywhere. What falls and the tree that stays both show the wood inside, with the rings of the tree's own years, the heart, the sapwood and the marks of the tool.
 
 ```ts
 await tree.prepareCut(); // optional: when the player takes out the saw
 
 // A point on the cut and the way out of what is cut off, in the tree's own space.
-const piece = await tree.cut([{ point: [0, 1.2, 0], normal: [0, -1, 0] }], "chainsaw");
-if (piece) scene.attach(piece); // null: no wood was there
+const pieces = await tree.cut([{ point: [0, 1.2, 0], normal: [0, -1, 0] }], "chainsaw");
+for (const piece of pieces) scene.attach(piece); // empty: no wood was there
+
+// In every frame: the stems too light to be a piece fall by themselves.
+for (const piece of pieces) piece.fall(seconds);
 ```
 
 - **What is cut off** is all that lies behind every plane you give. One plane fells the tree or takes its top; a second one keeps the cut to one side of the crown.
 - **The tool** is `"chainsaw"` (the default), `"handsaw"`, `"axe"`, `"break"` for a tree the wind broke, or eleven numbers of your own, below.
-- **The piece** is a `Group` in the tree's own space, in the pose the tree had. It hangs on the tree until you take it: `scene.attach(piece)` hands it to your physics where it stands. `piece.dispose()` frees it. It is drawn from the tree's vertices and materials, so dispose of the tree after its pieces.
+- **The pieces** come heaviest first, one for each stem the cut lets go of. A level cut also goes through the limbs that stand beside the trunk, and nothing joins those to it: each is a piece of its own. Limbs whose wood touches at the cut stay together.
+- **A piece** is a `Group` in the tree's own space, in the pose the tree had. It hangs on the tree until you take it: `scene.attach(piece)` hands it to your physics where it stands. `piece.weight` is what its green wood weighs in kilograms, `piece.centre` the middle of that. `piece.dispose()` frees it. It is drawn from the tree's vertices and materials, so dispose of the tree after its pieces.
+- **Light stems** need no body of their own. All that weigh less than `smallest` come together in one last piece whose `twigs` hold a group for each. `piece.fall(seconds)` lets them fall, each by itself, and says whether any still does; on every other piece it does nothing, so you can call it on all.
+- **Draw calls.** Each stem has meshes of its own, so a cut through a crown adds many: a 60-year-old oak sawn at 6.7 m comes apart into 13 pieces and 81 twigs, and goes from 72 draw calls to about 1,200 with its shadow. More than half of that is the twigs. When their `fall` returns `false`, all of them lie: `dispose()` that piece, or let it fade, when you need the calls back.
+- **The options** are a third argument, `tree.cut(region, tool, { smallest, ground })`. `smallest` is the lightest stem that is a piece of its own, 1 kg unless you say otherwise; that number was chosen by eye and has no source. `ground` is the plane the light stems come to lie on, a `point` and a `normal` in the tree's own space: level at the foot of the trunk unless you say otherwise. It is one plane for the whole cut, so on uneven ground a twig can end a little above or in it.
 - **More cuts** of the same tree work the same way, one after another. A piece cannot be cut again.
 - **`prepareCut()`** grows the tree a second time in a worker and holds it, which takes about as long as it took to build. Without it the first cut does the same and comes that much later. The held tree takes 25 to 100 MB for most trees and up to 290 MB for a large spruce. `releaseCut()` gives that back; a later cut holds it again. The tree is grown from the family you gave `buildThreeTree`, so leave that as it was, or build from a copy (`structuredClone(family)`). One that would grow another shape by now is refused; one with only other colours or light is cut, and the cut wood takes those it has when the tree is first held. `dispose()` releases it too, and a cut still under way then rejects.
-- **The time.** The page never waits for the worker. What the graphics card needs is handed over a little in every frame, so the tree is seen whole until the piece is ready: about a tenth of a second where a tree is felled, a third to half a second where its crown is split, and up to two seconds for the crown of a large spruce. A break shows a coarser face first and the fine one shortly after; `await piece.ready` waits for it, for a still picture say. It rejects where the tree was disposed of, or released with `releaseCut()`, before the fine face was made; what a release leaves standing keeps its coarser face.
+- **The time.** The page never waits for the worker. What the graphics card needs is handed over a little in every frame, so the tree is seen whole until its pieces are ready: about a tenth to a fifth of a second where a tree is felled, a third of a second to over one where its crown is split, and up to two seconds for the crown of a large spruce. A break shows a coarser face first and the fine one shortly after; `await piece.ready` waits for it, for a still picture say. It rejects where the tree was disposed of, or released with `releaseCut()`, before the fine face was made; what a release leaves standing keeps its coarser face.
 - A clone, and a tree that has clones, share their meshes and refuse to be cut. Build a tree that is to be cut with a `buildThreeTree` of its own. The trees of a `ThreeForest` cannot be cut; put a tree of your own in the place of one.
 - `output` still describes the whole tree, so what you made from it (contacts, colliders, a sight object) still knows the part that fell.
 
