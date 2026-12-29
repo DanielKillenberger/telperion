@@ -128,6 +128,8 @@ None of the three counts age twice. A second count could stand for rank, but the
 
 ## The one proposal
 
+**Tried since, and it does not deliver: [SPACE.md](SPACE.md).**
+
 **Let the wood take space as well as light.** A shoot that grows into a neighbour's crown, beyond the gap and below the wood's top, is knocked back there, as branches in a real wood break each other. The chance rises with depth into the neighbour, so there is no wall. It is one cause, for every species, dormant at `neighbourCloseness` 0, with no new parameter.
 
 It does nothing while the wood ends at half the tree, so **one throwaway trial has to raise it too:** wood at .82 of the height at 40 years to .96 at 100, as in the yield tables of SIDE-SHOOTS.md, and a gap of .13. Slow clock, `lateralPitchHi` 1.15, three seeds; the same wood without the rule beside it.
