@@ -50,6 +50,9 @@ void FTelperionRuntimeModule::StartupModule()
     }
 #endif
 
+    // A tree still in work uploads to the card, which has to be over before the renderer goes.
+    EnginePreExitHandle = FCoreDelegates::OnEnginePreExit.AddStatic(&FTelperionYearBuild::WaitForAll);
+
     if (TelperionFamily::LibraryFits())
     {
         UE_LOG(LogTelperion, Log, TEXT("TelperionRuntime initialized (interface version %u, %u presets)."),
@@ -121,6 +124,7 @@ void FTelperionRuntimeModule::StartupModule()
 
 void FTelperionRuntimeModule::ShutdownModule()
 {
+    FCoreDelegates::OnEnginePreExit.Remove(EnginePreExitHandle);
 #if WITH_EDITOR
     if (PostEngineInitHandle.IsValid())
     {

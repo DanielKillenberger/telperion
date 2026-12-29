@@ -1,6 +1,7 @@
 // Growing a tree and building it, at once or on a worker (TelperionYearBuild.h).
 #include "TelperionTreeComponent.h"
 
+#include "Misc/Paths.h"
 #include "TelperionCoords.h"
 #include "TelperionCuts.h"
 #include "TelperionFamily.h"
@@ -10,18 +11,6 @@
 
 namespace
 {
-    FTelperionSession MakeSession(const FString& Family, int32 Seed, int32 MaxAge)
-    {
-        TelperionSession* Raw = nullptr;
-        if (TelperionFamily::LibraryFits() &&
-            telperion_session_create(TCHAR_TO_UTF8(*Family), static_cast<uint32>(Seed),
-                static_cast<uint32>(FMath::Max(MaxAge, 1)), &Raw) != TELPERION_OK)
-        {
-            UE_LOG(LogTelperion, Error, TEXT("telperion_session_create failed: %s"), *FTelperionSession::LastError());
-        }
-        return FTelperionSession(Raw);
-    }
-
     bool ReadCrown(const FTelperionSession& Session, TelperionCrownSummary& Out)
     {
         return Session.IsValid() && telperion_session_crown_summary(Session.Get(), &Out) == TELPERION_OK;
@@ -42,7 +31,7 @@ bool UTelperionTreeComponent::RebuildSession(const FString& Family, int32 Target
     {
         return false;
     }
-    FTelperionSession NewSession = MakeSession(Kept, Seed, FMath::Max(MaxAgeYears, TargetAge));
+    FTelperionSession NewSession = FTelperionPlanting{ Kept, Seed, TargetAge, FMath::Max(MaxAgeYears, TargetAge) }.MakeSession();
     if (!NewSession.IsValid() || !TelperionCuts::Grow(NewSession.Get(), Cuts, FMath::Max(TargetAge, 1)))
     {
         return false;
@@ -61,8 +50,58 @@ bool UTelperionTreeComponent::RebuildSession(const FString& Family, int32 Target
     CurrentFamily = MoveTemp(Kept);
     CutRecords = Cuts;
     bIsDetachedPiece = false;
+    const bool bFirst = !Mesh.IsValid();
     CommitYear(MoveTemp(Year), false, false);
+    TellReady(bFirst, true);
     return true;
+}
+
+bool UTelperionTreeComponent::Plant()
+{
+    // Opened here, where the seed and age of a file are known at once; grown when it is this tree's turn.
+    FString Family;
+    int32 NewSeed = Seed, NewAgeYears = InitialAgeYears;
+    const bool bOpened = FamilyJsonPath.IsEmpty() ? TelperionFamily::OfPreset(PresetId, Family)
+        : TelperionFamily::OpenFile(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), FamilyJsonPath), Family, NewSeed, NewAgeYears);
+    Planting = MakeShared<FTelperionPlanting>();
+    if (!bOpened || !TelperionFamily::At(Family, NewSeed, NewAgeYears, Planting->Family))
+    {
+        return false;
+    }
+    Seed = Planting->Seed = NewSeed;
+    InitialAgeYears = NewAgeYears;
+    Planting->AgeYears = FMath::Max(NewAgeYears, 1);
+    Planting->MaxAgeYears = FMath::Max(MaxAgeYears, Planting->AgeYears);
+    CurrentFamily = Planting->Family;
+    return true;
+}
+
+void UTelperionTreeComponent::StartPlanting()
+{
+    if (!Planting)
+    {
+        return;
+    }
+    const TSharedPtr<FTelperionPlanting> Now = MoveTemp(Planting);
+    Planting.Reset();
+    if (Now->Family.IsEmpty())
+    {
+        TellReady(true, false);
+        return;
+    }
+    // Drawn as the component stands now: what a game set since BeginPlay counts.
+    FTelperionYearRequest Request = YearRequest(Now->AgeYears, false);
+    Request.Planting = Now;
+    FTelperionSession None;
+    LaunchBuild(None, MoveTemp(Request));
+}
+
+void UTelperionTreeComponent::TellReady(bool bFirst, bool bStands)
+{
+    if (bFirst)
+    {
+        OnTreeReady.Broadcast(this, bStands);
+    }
 }
 
 bool UTelperionTreeComponent::StartEmptySession(const FString& Family, int32 InSeed, int32 InMaxAgeYears)
@@ -72,7 +111,7 @@ bool UTelperionTreeComponent::StartEmptySession(const FString& Family, int32 InS
     {
         return false;
     }
-    FTelperionSession NewSession = MakeSession(Kept, InSeed, InMaxAgeYears);
+    FTelperionSession NewSession = FTelperionPlanting{ Kept, InSeed, 1, InMaxAgeYears }.MakeSession();
     if (!NewSession.IsValid())
     {
         return false;
@@ -117,7 +156,9 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(int32 Years, bool bFastGrowth
     {
         return false;
     }
+    const bool bFirst = !Mesh.IsValid();
     CommitYear(MoveTemp(Year), true, bFastGrowthStep);
+    TellReady(bFirst, true);
     return true;
 }
 
@@ -218,6 +259,10 @@ void UTelperionTreeComponent::LaunchBuild(FTelperionSession& From, FTelperionYea
 
 bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
 {
+    if (bWait)
+    {
+        StartPlanting();
+    }
     if (YearBuilds.IsEmpty() || (!bWait && !YearBuilds[0]->IsDone()))
     {
         return false;
@@ -234,6 +279,7 @@ bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
 
 void UTelperionTreeComponent::CommitNewestGrowthBuild()
 {
+    StartPlanting();
     // A cut asked for while a year was built begins once that year is shown.
     while (!YearBuilds.IsEmpty())
     {
@@ -274,6 +320,7 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         }
     }
     FTelperionWindSolver Whole;
+    const bool bFirst = !Mesh.IsValid();
     if (Build->bBuilt)
     {
         CommitYear(MoveTemp(Build->Year), true, bFast, Fallen.Cuts.IsEmpty() ? nullptr : &Whole);
@@ -286,11 +333,14 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
     StartCuts();
     FreeLater(MoveTemp(Build->Year));
     FreeLater(MoveTemp(Build->Request));
+    // Last: whoever hears it may cut the tree or destroy it.
+    TellReady(bFirst, Build->bBuilt);
     return Build->bBuilt;
 }
 
 void UTelperionTreeComponent::AbandonGrowthBuild()
 {
+    Planting.Reset();
     for (const TSharedPtr<FTelperionYearBuild>& Build : YearBuilds)
     {
         Build->Abandon();
@@ -319,7 +369,7 @@ void UTelperionTreeComponent::PlaceHeldObstacles(const FTelperionSession& On)
 
 bool UTelperionTreeComponent::SetGrowthObstacles(const TArray<TelperionObstacle>& Obstacles)
 {
-    if (YearBuilds.IsEmpty())
+    if (!IsGrowthBuildRunning())
     {
         return PlaceObstacles(Session, Obstacles);
     }
@@ -336,7 +386,7 @@ const FTelperionSession& UTelperionTreeComponent::Seedling()
 {
     if (!SeedlingSession.IsValid())
     {
-        SeedlingSession = MakeSession(CurrentFamily, Seed, 1);
+        SeedlingSession = FTelperionPlanting{ CurrentFamily, Seed, 1, 1 }.MakeSession();
         uint32 Age = 0u;
         telperion_session_step_year(SeedlingSession.Get(), 1u, &Age);
     }
@@ -387,7 +437,7 @@ bool UTelperionTreeComponent::SetSeason(float NewSeasonFraction)
     if (!Mesh.IsValid())
     {
         // A first tree still being built takes the season when it is committed.
-        return !YearBuilds.IsEmpty() || RebuildMeshAndSolver();
+        return IsGrowthBuildRunning() || RebuildMeshAndSolver();
     }
     if (!ReadSeasonState())
     {

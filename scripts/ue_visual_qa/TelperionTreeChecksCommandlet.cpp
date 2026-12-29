@@ -58,6 +58,22 @@ FTelperionCheckStage::~FTelperionCheckStage()
 UTelperionTreeComponent* FTelperionCheckStage::Plant(
     const FTelperionSpecimen& Specimen, TFunctionRef<void(UTelperionTreeComponent&)> Setup)
 {
+    bool bBuilds = false;
+    UTelperionTreeComponent* Tree = Sow(Specimen, [&](UTelperionTreeComponent& Fresh)
+    {
+        Setup(Fresh);
+        bBuilds = Fresh.IsGrowthBuildRunning();
+    });
+    if (!bBuilds)
+    {
+        Tree->CommitGrowthBuild(true);
+    }
+    return Tree;
+}
+
+UTelperionTreeComponent* FTelperionCheckStage::Sow(
+    const FTelperionSpecimen& Specimen, TFunctionRef<void(UTelperionTreeComponent&)> Setup)
+{
     ATelperionTreeActor* Actor = World->SpawnActorDeferred<ATelperionTreeActor>(
         ATelperionTreeActor::StaticClass(), FTransform::Identity, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
     UTelperionTreeComponent* Tree = Actor->TreeComponent;
@@ -336,6 +352,10 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
         GShaderCompilingManager->FinishAllCompilation();
     }
     const FTelperionSpecimen Cherry{ TEXT("yoshino-cherry"), 1616, 26 };
+    if (Wanted(TEXT("Start")))
+    {
+        CheckStart(Stage);
+    }
     if (Wanted(TEXT("Blossoms")))
     {
         CheckBlossoms(Stage, Cherry);

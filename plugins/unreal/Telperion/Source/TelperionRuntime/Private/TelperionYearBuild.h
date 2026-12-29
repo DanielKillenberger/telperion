@@ -53,9 +53,23 @@ struct FTelperionPiece
     FVector ThrowCmPerS = FVector::ZeroVector;
 };
 
+/** What a tree is planted from: its family as TelperionFamily::At gives it, its seed and age, and the last year it may reach. */
+struct FTelperionPlanting
+{
+    FString Family;
+    int32 Seed = 0;
+    int32 AgeYears = 1;
+    int32 MaxAgeYears = 1;
+
+    /** On any thread. Not valid, with the reason logged, where the library refuses it. */
+    FTelperionSession MakeSession() const;
+};
+
 /** What one tree is built from: a session's year, and how the component wants it. */
 struct FTelperionYearRequest
 {
+    /** A tree to plant first: the build then makes its session too. */
+    TSharedPtr<const FTelperionPlanting> Planting;
     /** Years to grow first; 0 builds the year the session stands in. */
     uint32 Years = 0u;
     float SeasonFraction = 1.0f;

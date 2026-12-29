@@ -18,6 +18,8 @@ class UStaticMesh;
 class UTexture2D;
 class ATelperionTreeActor;
 class FTelperionYearBuild;
+class UTelperionTreeComponent;
+struct FTelperionPlanting;
 struct FTelperionCut;
 struct FTelperionDraftSettings;
 struct FTelperionPiece;
@@ -49,6 +51,7 @@ struct TELPERIONRUNTIME_API FTelperionStrikeOutcome
     bool bTrunkFelled = false;
 };
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FTelperionTreeReady, UTelperionTreeComponent*, Tree, bool, bStands);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FTelperionPieceFell, ATelperionTreeActor*, Piece);
 
 /**
@@ -151,7 +154,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics", meta = (ClampMin = "0.0"))
     float TerrainContactFriction = 0.4f;
 
-    /** Whether BeginPlay automatically generates a tree from FamilyJsonPath or PresetId (set false for spawned detached pieces). */
+    /** Whether BeginPlay plants a tree from FamilyJsonPath or PresetId (set false for spawned detached pieces). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species")
     bool bAutoGenerateOnBeginPlay = true;
 
@@ -340,9 +343,21 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Growth", meta = (ClampMin = "1"))
     int32 GrowthYearsAhead = 1;
 
-    /** Whether a StepGrowthYearAsync tree, or a cut, is still to be committed. */
+    /** Whether a tree is still to be shown: the one BeginPlay planted, one of StepGrowthYearAsync, or one with a cut. */
     UFUNCTION(BlueprintPure, Category = "Telperion|Growth")
-    bool IsGrowthBuildRunning() const { return !YearBuilds.IsEmpty(); }
+    bool IsGrowthBuildRunning() const { return Planting.IsValid() || !YearBuilds.IsEmpty(); }
+
+    /** Whether a tree stands here. BeginPlay only plants it: it is made on a worker, one tree of the level after the
+     *  other and the nearest to the player first, and shown when it is ready. CommitGrowthBuild(true) waits for it.
+     *  docs/unreal-plugin.md lists what each call does until then. */
+    UFUNCTION(BlueprintPure, Category = "Telperion")
+    bool IsTreeReady() const { return Mesh.IsValid(); }
+
+    /** Called once, when a component without a tree gets its first: bStands is true and the tree is on screen. Where
+     *  the tree cannot be made, bStands is false and the log says why.
+     *  The tree BeginPlay plants is never answered before BeginPlay has ended, so an event bound there is in time. */
+    UPROPERTY(BlueprintAssignable, Category = "Telperion")
+    FTelperionTreeReady OnTreeReady;
 
     /** Shows the tree StepGrowthYearAsync or a cut built, if it is ready, or once it is when bWait is set. True when one was shown.
      *  Without bWait each call brings one part of a cut's piece into the scene, and the one after the last shows both halves. */
@@ -412,6 +427,18 @@ public:
     );
 
 private:
+    friend class UTelperionNursery;
+
+    /** Opens the family BeginPlay names and lets the tree wait its turn. False where it cannot be opened. */
+    bool Plant();
+    /** Begins the tree that waits its turn, if one does. */
+    void StartPlanting();
+    void TellReady(bool bFirst, bool bStands);
+    /** False, with a line in the log, before the first tree. */
+    bool TreeStands(const TCHAR* Asked) const;
+    /** The tree BeginPlay asked for, until its build begins. Its family is empty where it could not be opened. */
+    TSharedPtr<FTelperionPlanting> Planting;
+
     void EnsureRenderSubcomponents();
     UInstancedStaticMeshComponent* MakeFoliageInstances(const TCHAR* Name);
     UStaticMeshComponent* MakeShadowPiece();

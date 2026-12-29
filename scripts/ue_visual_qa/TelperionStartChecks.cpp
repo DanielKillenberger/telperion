@@ -1,0 +1,428 @@
+// The trees BeginPlay plants, made on a worker one after the other: each against a twin made at once,
+// what a game may ask of one that does not stand yet, and what stays behind when it is removed.
+#include "TelperionCheckStage.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformMemory.h"
+#include "HAL/PlatformTime.h"
+#include "HAL/ThreadManager.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/CoreMisc.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "RHIGPUReadback.h"
+#include "RenderingThread.h"
+#include "StaticMeshResources.h"
+#include "TelperionTreeChecksCommandlet.h"
+#include "TextureResource.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectIterator.h"
+
+namespace
+{
+    const FTelperionSpecimen Birch{ TEXT("silver-birch"), 7, 9 };
+
+    /** Every byte the card holds of a buffer. */
+    uint32 CardCrc(FRHICommandListImmediate& Cmd, FRHIBuffer* Buffer, ERHIAccess Use, uint32 Crc)
+    {
+        if (!Buffer || Buffer->GetSize() == 0u)
+        {
+            return Crc;
+        }
+        const uint32 Bytes = Buffer->GetSize();
+        FRHIGPUBufferReadback Readback(TEXT("TelperionStartCheck"));
+        Cmd.Transition(FRHITransitionInfo(Buffer, ERHIAccess::Unknown, ERHIAccess::CopySrc));
+        Readback.EnqueueCopy(Cmd, Buffer, Bytes);
+        Cmd.Transition(FRHITransitionInfo(Buffer, ERHIAccess::CopySrc, Use));
+        Cmd.SubmitAndBlockUntilGPUIdle();
+        Crc = FCrc::MemCrc32(Readback.Lock(Bytes), Bytes, Crc);
+        Readback.Unlock();
+        return Crc;
+    }
+
+    uint32 CardCrc(FRHICommandListImmediate& Cmd, const UStaticMesh* Mesh, uint32 Crc)
+    {
+        const FStaticMeshRenderData* Data = Mesh ? Mesh->GetRenderData() : nullptr;
+        for (int32 l = 0; Data && l < Data->LODResources.Num(); ++l)
+        {
+            const FStaticMeshLODResources& Level = Data->LODResources[l];
+            const FStaticMeshVertexBuffers& Vertices = Level.VertexBuffers;
+            for (FRHIBuffer* Buffer : { Vertices.PositionVertexBuffer.VertexBufferRHI.GetReference(),
+                    Vertices.StaticMeshVertexBuffer.TangentsVertexBuffer.VertexBufferRHI.GetReference(),
+                    Vertices.StaticMeshVertexBuffer.TexCoordVertexBuffer.VertexBufferRHI.GetReference(),
+                    Vertices.ColorVertexBuffer.VertexBufferRHI.GetReference() })
+            {
+                Crc = CardCrc(Cmd, Buffer, ERHIAccess::VertexOrIndexBuffer | ERHIAccess::SRVMask, Crc);
+            }
+            Crc = CardCrc(Cmd, Level.IndexBuffer.IndexBufferRHI.GetReference(), ERHIAccess::VertexOrIndexBuffer | ERHIAccess::SRVMask, Crc);
+            for (const FStaticMeshSection& Section : Level.Sections)
+            {
+                Crc = FCrc::TypeCrc32(Section.FirstIndex, FCrc::TypeCrc32(Section.NumTriangles, FCrc::TypeCrc32(Section.MaterialIndex, Crc)));
+            }
+        }
+        return Crc;
+    }
+
+    uint32 CardCrc(FRHICommandListImmediate& Cmd, const UTexture2D* Texture, uint32 Crc)
+    {
+        FRHITexture* Texels = Texture && Texture->GetResource() ? Texture->GetResource()->TextureRHI.GetReference() : nullptr;
+        for (uint32 Mip = 0u; Texels && Mip < Texels->GetNumMips(); ++Mip)
+        {
+            TArray<FColor> Read;
+            FReadSurfaceDataFlags Flags(RCM_UNorm);
+            Flags.SetLinearToGamma(false);
+            Flags.SetMip(Mip);
+            const FIntPoint Size(FMath::Max(Texels->GetSizeX() >> Mip, 1u), FMath::Max(Texels->GetSizeY() >> Mip, 1u));
+            Cmd.ReadSurfaceData(Texels, FIntRect(FIntPoint::ZeroValue, Size), Read, Flags);
+            Crc = FCrc::MemCrc32(Read.GetData(), Read.Num() * sizeof(FColor), Crc);
+        }
+        return Crc;
+    }
+
+    const UTexture2D* Atlas(const UPrimitiveComponent* Drawn, const TCHAR* Name)
+    {
+        UTexture* Out = nullptr;
+        Drawn->GetMaterial(0)->GetTextureParameterValue(FMaterialParameterInfo(Name), Out);
+        return Cast<UTexture2D>(Out);
+    }
+
+    /** All a tree is drawn from. */
+    struct FDrawn
+    {
+        uint32 Kept = 0u;
+        uint32 Meshes = 0u;
+        uint32 Bark = 0u;
+        uint32 Leaves = 0u;
+        int32 AtlasEdge = 0;
+
+        bool operator==(const FDrawn&) const = default;
+    };
+
+    FDrawn DrawnOf(const UTelperionTreeComponent& Tree)
+    {
+        FlushRenderingCommands();
+        FDrawn Out;
+        Out.Kept = DrawnCrc(Tree);
+        TArray<const UStaticMesh*> Meshes{ Tree.GetWoodStaticMeshComponent()->GetStaticMesh() };
+        for (const UInstancedStaticMeshComponent* Component :
+            { Tree.GetLeafInstancesComponent(), Tree.GetFlowerInstancesComponent(), Tree.GetRachisInstancesComponent() })
+        {
+            Meshes.Add(Component ? Component->GetStaticMesh() : nullptr);
+        }
+        for (const UStaticMeshComponent* Piece : Tree.GetLeafShadowPieces())
+        {
+            Meshes.Add(Piece->GetStaticMesh());
+        }
+        const UTexture2D* Bark[] = { Atlas(Tree.GetWoodStaticMeshComponent(), TEXT("BarkAtlasA")), Atlas(Tree.GetWoodStaticMeshComponent(), TEXT("BarkAtlasB")) };
+        const UTexture2D* Leaves[] = { Atlas(Tree.GetLeafInstancesComponent(), TEXT("LeafAtlasA")), Atlas(Tree.GetLeafInstancesComponent(), TEXT("LeafAtlasB")) };
+        Out.AtlasEdge = Bark[0] ? Bark[0]->GetSizeX() : 0;
+        ENQUEUE_RENDER_COMMAND(TelperionReadTree)([&](FRHICommandListImmediate& Cmd)
+        {
+            for (const UStaticMesh* Mesh : Meshes)
+            {
+                Out.Meshes = CardCrc(Cmd, Mesh, Out.Meshes);
+            }
+            for (int32 i = 0; i < 2; ++i)
+            {
+                Out.Bark = CardCrc(Cmd, Bark[i], Out.Bark);
+                Out.Leaves = CardCrc(Cmd, Leaves[i], Out.Leaves);
+            }
+        });
+        FlushRenderingCommands();
+        return Out;
+    }
+
+    int32 AtlasCount()
+    {
+        int32 Count = 0;
+        for (TObjectIterator<UTexture2D> It; It; ++It)
+        {
+            const FString Name = It->GetName();
+            Count += Name.StartsWith(TEXT("TelperionBarkAtlas")) || Name.StartsWith(TEXT("TelperionLeafAtlas")) ? 1 : 0;
+        }
+        return Count;
+    }
+
+    /** Runs what is expected to log an error, which the engine otherwise ends the run for. */
+    void Quietly(TFunctionRef<void()> Do)
+    {
+        FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion off"), *GLog);
+        Do();
+        FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion log"), *GLog);
+    }
+
+    struct FStartChecks
+    {
+        FTelperionCheckStage& Stage;
+        TStrongObjectPtr<UTelperionReadyListener> Heard{ NewObject<UTelperionReadyListener>() };
+
+        UTelperionTreeComponent& Sow(const FTelperionSpecimen& Specimen, const FVector& At = FVector::ZeroVector) const
+        {
+            return *Stage.Sow(Specimen, [&](UTelperionTreeComponent& Tree)
+            {
+                Tree.GetOwner()->SetActorLocation(At);
+                Tree.OnTreeReady.AddDynamic(Heard.Get(), &UTelperionReadyListener::Hear);
+            });
+        }
+
+        UTelperionTreeComponent& AtOnce(const FTelperionSpecimen& Specimen) const
+        {
+            UTelperionTreeComponent& Tree = *Stage.Sow(Specimen, [](UTelperionTreeComponent& Fresh) { Fresh.bAutoGenerateOnBeginPlay = false; });
+            Specimen.Species.EndsWith(TEXT(".json")) ? Tree.LoadFamilyJsonFile(Specimen.Species) : Tree.SetPreset(Specimen.Species);
+            return Tree;
+        }
+
+        void Forget() const
+        {
+            Heard->Then = nullptr;
+            Heard->Trees.Reset();
+            Heard->Stood.Reset();
+            Stage.Clear();
+        }
+
+        /** Frames until every tree has answered; the longest of them in ms, or -1 when one never did. */
+        double Until(int32 Answers) const
+        {
+            double Longest = 0.0;
+            const double Give = FPlatformTime::Seconds() + 120.0;
+            while (Heard->Stood.Num() < Answers)
+            {
+                if (FPlatformTime::Seconds() > Give)
+                {
+                    return -1.0;
+                }
+                Longest = FMath::Max(Longest, 1000.0 * Stage.Frame().Tick);
+                FPlatformProcess::Sleep(0.002f);
+            }
+            return Longest;
+        }
+
+        void Same() const
+        {
+            const FString File = FPaths::ProjectSavedDir() / TEXT("StartCheck.family.json");
+            FFileHelper::SaveStringToFile(AtOnce({ TEXT("silver-birch"), 11, 6 }).GetFamilyJson(), *File);
+            Forget();
+            const FTelperionSpecimen Trees[] = { Birch, { TEXT("scots-pine"), 7, 12 }, { TEXT("oregon-white-oak"), 7, 14 },
+                { TEXT("japanese-maple"), 7, 12 }, { TEXT("european-beech"), 7, 12 }, { TEXT("yoshino-cherry"), 7, 14 },
+                { TEXT("date-palm"), 7, 14 }, { TEXT("norway-spruce"), 7, 10 }, { FPaths::ConvertRelativePathToFull(File) } };
+            for (const FTelperionSpecimen& Specimen : Trees)
+            {
+                UTelperionTreeComponent& Tree = Sow(Specimen);
+                const bool bWaited = !Tree.IsTreeReady() && Tree.IsGrowthBuildRunning();
+                const double Longest = Until(1);
+                const bool bStands = Tree.IsTreeReady() && !Tree.IsGrowthBuildRunning() && Heard->Stood == TArray<bool>{ true };
+                const FDrawn Grown = bStands ? DrawnOf(Tree) : FDrawn();
+                const FString Family = Tree.GetFamilyJson();
+                const int32 Seed = Tree.Seed, Age = Tree.InitialAgeYears;
+                // The twin bakes its own maps, not those of the first.
+                Forget();
+                UTelperionTreeComponent& Twin = AtOnce(Specimen);
+                const FDrawn Whole = DrawnOf(Twin);
+                Stage.Check(bWaited && bStands && Grown == Whole && Whole.AtlasEdge > 1 && Family == Twin.GetFamilyJson() && Seed == Twin.Seed && Age == Twin.InitialAgeYears,
+                    FString::Printf(TEXT("%s, %d years: the planted tree is the one made at once (kept %08x meshes %08x bark %08x leaves %08x, longest tick %.1f ms)"),
+                        *FPaths::GetCleanFilename(Specimen.Species), Age, Grown.Kept, Grown.Meshes, Grown.Bark, Grown.Leaves, Longest));
+                if (!(Grown == Whole))
+                {
+                    UE_LOG(LogTelperionChecks, Display, TEXT("  at once: kept %08x meshes %08x bark %08x leaves %08x"), Whole.Kept, Whole.Meshes, Whole.Bark, Whole.Leaves);
+                }
+                Forget();
+            }
+        }
+
+        void Order() const
+        {
+            UTelperionTreeComponent& First = Sow(Birch, FVector(9000.0, 0.0, 0.0));
+            UTelperionTreeComponent& Second = Sow({ Birch.Species, 8, 7 }, FVector(500.0, 0.0, 0.0));
+            UTelperionTreeComponent& Third = Sow({ Birch.Species, 9, 6 }, FVector(3000.0, 0.0, 0.0));
+            int32 Most = 0;
+            Heard->Then = [&](UTelperionTreeComponent&) { Most = FMath::Max(Most, AtlasCount()); };
+            Until(3);
+            Stage.Check(Heard->Trees == TArray<TObjectPtr<UTelperionTreeComponent>>{ &First, &Second, &Third }, TEXT("without a player the trees come in the order of the level"));
+            Stage.Check(Most == 4, FString::Printf(TEXT("  and three of one species share one bark and one leaf atlas (%d textures)"), Most));
+            Forget();
+
+            APlayerController* Player = Stage.GetWorld().SpawnActor<APlayerController>();
+            Stage.GetWorld().AddController(Player);
+            Player->SetInitialLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+            UTelperionTreeComponent& Far = Sow(Birch, FVector(9000.0, 0.0, 0.0));
+            UTelperionTreeComponent& Near = Sow({ Birch.Species, 8, 7 }, FVector(500.0, 0.0, 0.0));
+            UTelperionTreeComponent& Middle = Sow({ Birch.Species, 9, 6 }, FVector(3000.0, 0.0, 0.0));
+            Until(3);
+            Stage.Check(Heard->Trees == TArray<TObjectPtr<UTelperionTreeComponent>>{ &Near, &Middle, &Far }, TEXT("with a player the nearest comes first"));
+            Player->Destroy();
+            Forget();
+        }
+
+        /** What a game may ask of a tree that waits its turn, and of one that is being made. */
+        void Asked() const
+        {
+            for (const bool bGrowing : { false, true })
+            {
+                const TCHAR* When = bGrowing ? TEXT("while it is made") : TEXT("while it waits");
+                auto Early = [&]() -> UTelperionTreeComponent&
+                {
+                    UTelperionTreeComponent& Tree = Sow(Birch);
+                    if (bGrowing)
+                    {
+                        Stage.Frame();
+                    }
+                    return Tree;
+                };
+                {
+                    UTelperionTreeComponent& Tree = Early();
+                    const bool bCut = Tree.CutTree(FVector(0.0, 0.0, 100.0), FVector::UpVector);
+                    const bool bHit = Tree.ApplyAxeStrike(FVector(0.0, 0.0, 100.0), FVector::DownVector, 5.0f).bHit;
+                    Stage.Check(!bCut && !bHit && !Tree.IsTreeReady() && Tree.IsGrowthBuildRunning(),
+                        FString::Printf(TEXT("%s: a cut and a strike are refused"), When));
+                    Stage.Check(Tree.SetSeason(0.4f), TEXT("  the season is taken"));
+                    Until(1);
+                    const uint32 Turned = DrawnCrc(Tree);
+                    Forget();
+                    UTelperionTreeComponent& Twin = AtOnce(Birch);
+                    Twin.SetSeason(0.4f);
+                    Stage.Check(DrawnCrc(Twin) == Turned, TEXT("  and the tree stands in it"));
+                    Forget();
+                }
+                {
+                    UTelperionTreeComponent& Tree = Early();
+                    const bool bShown = Tree.CommitGrowthBuild(true);
+                    Stage.Check(bShown && Tree.IsTreeReady() && Heard->Stood == TArray<bool>{ true }, TEXT("  CommitGrowthBuild(true) waits for it"));
+                    Stage.Frame();
+                    Stage.Check(Heard->Stood.Num() == 1, TEXT("  and it is told once"));
+                    Forget();
+                }
+                {
+                    UTelperionTreeComponent& Tree = Early();
+                    const bool bGrew = Tree.StepYears(1);
+                    const uint32 Older = DrawnCrc(Tree);
+                    Forget();
+                    UTelperionTreeComponent& Twin = AtOnce(Birch);
+                    Twin.StepYears(1);
+                    Stage.Check(bGrew && DrawnCrc(Twin) == Older, TEXT("  StepYears waits for it and grows on"));
+                    Forget();
+                }
+                {
+                    UTelperionTreeComponent& Tree = Early();
+                    Tree.InitialAgeYears = 6;
+                    const bool bSet = Tree.SetPreset(TEXT("scots-pine"));
+                    const uint32 Pine = DrawnCrc(Tree);
+                    for (int32 i = 0; i < 40; ++i)
+                    {
+                        Stage.Frame();
+                        FPlatformProcess::Sleep(0.05f);
+                    }
+                    Stage.Check(bSet && Tree.IsTreeReady() && Heard->Stood == TArray<bool>{ true } && !Tree.IsGrowthBuildRunning() && DrawnCrc(Tree) == Pine,
+                        TEXT("  another preset replaces it, and the first never comes"));
+                    Forget();
+                }
+                {
+                    UTelperionTreeComponent& Tree = Early();
+                    const bool bChanged = Tree.ChangeParameters({ { TEXT("/canopy/scatter"), 40.0 } });
+                    const uint32 Changed = DrawnCrc(Tree);
+                    Stage.Frame();
+                    Stage.Check(bChanged && Heard->Stood == TArray<bool>{ true } && !Tree.IsGrowthBuildRunning() && DrawnCrc(Tree) == Changed,
+                        TEXT("  so does a changed parameter"));
+                    Forget();
+                }
+            }
+        }
+
+        void Fails() const
+        {
+            Quietly([this]
+            {
+                UTelperionTreeComponent& None = Sow({ TEXT("no-such-tree"), 7, 9 });
+                UTelperionTreeComponent& Lost = Sow({ TEXT("/nowhere/lost.json"), 7, 9 });
+                Sow(Birch);
+                Stage.Check(Heard->Stood.IsEmpty(), TEXT("a tree that cannot be made is not answered within BeginPlay"));
+                Until(3);
+                Stage.Check(Heard->Stood == TArray<bool>{ false, false, true } && Heard->Trees[0] == &None && Heard->Trees[1] == &Lost &&
+                    !None.IsTreeReady() && !None.IsGrowthBuildRunning(), TEXT("  but by OnTreeReady, and the next one still comes"));
+                Stage.Frame();
+                Stage.Check(Heard->Stood.Num() == 3, TEXT("  once"));
+            });
+            Forget();
+        }
+
+        /** A tree whose own tick is off, and one that is destroyed by whoever hears of it. */
+        void Heeded() const
+        {
+            UTelperionTreeComponent& Still = Sow(Birch);
+            Still.SetComponentTickEnabled(false);
+            Until(1);
+            Stage.Check(Still.IsTreeReady(), TEXT("a tree that does not tick is shown too"));
+            Forget();
+
+            Heard->Then = [](UTelperionTreeComponent& Tree) { Tree.GetOwner()->Destroy(); };
+            Sow(Birch);
+            Sow({ Birch.Species, 8, 7 });
+            Until(2);
+            Stage.Check(Heard->Stood == TArray<bool>{ true, true } && Stage.TreeCount() == 0, TEXT("a tree may be destroyed by who hears of it"));
+            Forget();
+        }
+
+        /** Maps the garbage collector took with their tree are baked again, and not on the game thread. */
+        void Collected() const
+        {
+            const FTelperionSpecimen Maple{ TEXT("japanese-maple"), 7, 6 };
+            Sow(Maple);
+            Until(1);
+            Forget();
+            Stage.Check(AtlasCount() == 0, TEXT("a tree that is gone leaves no atlas"));
+            Sow(Maple);
+            const double Longest = Until(1);
+            Stage.Check(AtlasCount() == 4 && Longest >= 0.0 && Longest < 200.0, FString::Printf(TEXT("  the next one bakes on the worker (longest tick %.1f ms)"), Longest));
+            Forget();
+        }
+
+        void Removed() const
+        {
+            const FTelperionSpecimen Oak{ TEXT("oregon-white-oak"), 7, 14 };
+            const uint64 Before = FPlatformMemory::GetStats().UsedPhysical;
+            // Waiting, growing, meshing, baking, uploading.
+            for (const float Seconds : { -1.0f, 0.0f, 0.02f, 0.1f, 0.3f, 0.6f, 1.0f, 1.5f, 2.0f, 2.5f })
+            {
+                UTelperionTreeComponent& Tree = Sow(Oak);
+                if (Seconds >= 0.0f)
+                {
+                    Stage.Frame();
+                    FPlatformProcess::Sleep(Seconds);
+                }
+                if (Heard->Stood.IsEmpty())
+                {
+                    Seconds == 0.1f ? Tree.DestroyComponent() : static_cast<void>(Tree.GetOwner()->Destroy());
+                }
+                Forget();
+            }
+            // The next build throws out what the last ones left, and is itself gone with its tree.
+            Sow(Birch);
+            Until(1);
+            const bool bGrows = Heard->Stood == TArray<bool>{ true };
+            Forget();
+            FPlatformProcess::Sleep(1.0f);
+            Stage.Clear();
+            int32 Workers = 0;
+            FThreadManager::Get().ForEachThread([&Workers](uint32, FRunnableThread* Thread) { Workers += Thread->GetThreadName() == TEXT("TelperionYearBuild") ? 1 : 0; });
+            const double GrownMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
+            Stage.Check(bGrows && Heard->Stood.IsEmpty() && AtlasCount() == 0 && Workers <= 1 && GrownMb < 600.0, FString::Printf(
+                TEXT("ten oaks removed on the way leave no atlas, no worker (%d) and no tree behind (%.0f MB more), and none is told"), Workers, GrownMb));
+        }
+    };
+}
+
+void CheckStart(FTelperionCheckStage& Stage)
+{
+    const FStartChecks Checks{ Stage };
+    Checks.Same();
+    Checks.Order();
+    Checks.Asked();
+    Checks.Fails();
+    Checks.Heeded();
+    Checks.Collected();
+    Checks.Removed();
+}

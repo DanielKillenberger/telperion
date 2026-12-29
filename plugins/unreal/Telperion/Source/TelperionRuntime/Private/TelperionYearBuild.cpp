@@ -1,6 +1,7 @@
 #include "TelperionYearBuild.h"
 
 #include "HAL/RunnableThread.h"
+#include "TelperionFamily.h"
 #include "TelperionRuntimeModule.h"
 
 std::atomic<int32> GTelperionFreeing{ 0 };
@@ -60,6 +61,17 @@ namespace
         Out.Size = 1 + static_cast<int64>(Wood.vertex_count) + Foliage.leaf_count + Foliage.organ_count;
         return Out.Draft.Fill(Stem.Get(), Settings, nullptr, 0u);
     }
+}
+
+FTelperionSession FTelperionPlanting::MakeSession() const
+{
+    TelperionSession* Raw = nullptr;
+    if (TelperionFamily::LibraryFits() && telperion_session_create(TCHAR_TO_UTF8(*Family), static_cast<uint32>(Seed),
+            static_cast<uint32>(FMath::Max(MaxAgeYears, 1)), &Raw) != TELPERION_OK)
+    {
+        Failed(TEXT("telperion_session_create"));
+    }
+    return FTelperionSession(Raw);
 }
 
 bool FTelperionYear::BuildMesh(TelperionSession* Session, const FTelperionYearRequest& Request)
@@ -184,7 +196,11 @@ FTelperionYearBuild::~FTelperionYearBuild()
 uint32 FTelperionYearBuild::Run()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(TelperionYearBuild);
-    bBuilt = Year.Build(Session.Get(), Request);
+    if (Request.Planting)
+    {
+        Session = Request.Planting->MakeSession();
+    }
+    bBuilt = Session.IsValid() && Year.Build(Session.Get(), Request);
     // Not for a tree nobody waits for any more.
     if (bBuilt && State.load() == EState::Running)
     {

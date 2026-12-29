@@ -11,8 +11,6 @@
 #include "LandscapeHeightfieldCollisionComponent.h"
 #include "LandscapeProxy.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "ProceduralMeshComponent.h"
 #include "RenderUtils.h"
@@ -21,10 +19,12 @@
 #include "TelperionDefaultMaterials.h"
 #include "TelperionFamily.h"
 #include "TelperionFoliageComponent.h"
+#include "TelperionNursery.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionSubsystem.h"
 #include "TelperionTreeActor.h"
 #include "TelperionTreeDraft.h"
+#include "TelperionYearBuild.h"
 #include "TextureResource.h"
 #if WITH_EDITOR
 #include "UObject/ObjectSaveContext.h"
@@ -254,14 +254,8 @@ void UTelperionTreeComponent::BeginPlay()
     // A fallen piece gets its mesh from the tree it came off (DropPiece).
     if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid() && YearBuilds.IsEmpty())
     {
-        if (FamilyJsonPath.IsEmpty())
-        {
-            SetPreset(PresetId);
-        }
-        else
-        {
-            LoadFamilyJsonFile(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), FamilyJsonPath));
-        }
+        Plant();
+        UTelperionNursery::Of(*this).Add(*this);
     }
 }
 
@@ -395,18 +389,11 @@ bool UTelperionTreeComponent::LoadFamilyJson(const FString& FamilyJson, bool bUs
 
 bool UTelperionTreeComponent::LoadFamilyJsonFile(const FString& FilePath, bool bUseJsonSeedAndAge)
 {
-    FString FamilyJson;
-    if (!FFileHelper::LoadFileToString(FamilyJson, *FilePath))
-    {
-        UE_LOG(LogTelperion, Error, TEXT("Cannot read Family JSON file '%s'"), *FilePath);
-        return false;
-    }
-    if (!LoadFamilyJson(FamilyJson, bUseJsonSeedAndAge))
-    {
-        UE_LOG(LogTelperion, Error, TEXT("Family JSON file '%s' grew no tree"), *FilePath);
-        return false;
-    }
-    return true;
+    FString Family;
+    int32 JsonSeed = 0;
+    int32 JsonAgeYears = 0;
+    return TelperionFamily::OpenFile(FilePath, Family, JsonSeed, JsonAgeYears) &&
+        RebuildAt(Family, bUseJsonSeedAndAge ? JsonSeed : Seed, bUseJsonSeedAndAge ? JsonAgeYears : InitialAgeYears);
 }
 
 bool UTelperionTreeComponent::InitializeEmptySession(const FString& InPresetId, int32 InSeed, int32 InMaxAgeYears)

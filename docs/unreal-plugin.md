@@ -255,6 +255,39 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
   are not saved.
 - A tree grows on from its cuts. A fallen piece cannot be cut again, and a cut where no wood is does nothing.
 
+### Trees appear as they are ready
+
+A tree with `bAutoGenerateOnBeginPlay` is planted when play begins and made while the game
+runs. The level opens at once, and each tree appears when it is ready. One tree is made at a
+time, on a worker: the one nearest the player first, or in the order of the level while there
+is no player. Trees of one species share their bark and leaves, which are baked once.
+
+Code that needs the tree waits for it. Bind `OnTreeReady` in `BeginPlay` at the latest: it is
+never called before the tree's own `BeginPlay` has ended.
+
+```cpp
+if (Tree->IsTreeReady()) { Prepare(Tree); }
+else { Tree->OnTreeReady.AddDynamic(this, &AMyGame::OnTree); }   // void OnTree(UTelperionTreeComponent* Tree, bool bStands)
+```
+
+`bStands` is `false` when the tree cannot be made, for a preset or file that does not exist,
+say. The log has the reason, and the next tree is made all the same. A loading screen that
+waits for every tree counts these answers too.
+
+| Call before the tree stands | What happens |
+|---|---|
+| `CutTree`, `PruneAtPoint`, `ApplyAxeStrike` | Returns `false`, or an outcome without a hit, and logs that there is no tree yet. |
+| `SetSeason`, `SetGrowthObstacles` | Kept. The tree appears in that season, and the years after it grow beside those neighbours. |
+| `CommitGrowthBuild(true)`, `StepYears`, `FinalizeGrowthMesh`, `StepGrowthYearOnly` | Waits for this tree and shows it, ahead of its turn. The game stands still meanwhile, a few seconds for a species that is not baked yet. |
+| `SetPreset`, `ChangeParameters`, `LoadFamilyJson`, `InitializeEmptySession*` | Replaces the tree, on the game thread as always. |
+| `StepGrowthYearAsync`, `CommitGrowthBuild(false)` | Returns `false`. |
+| `GetFamilyJson`, `Seed`, `InitialAgeYears` | Already those of the tree to come. |
+| `GetTelperionMesh`, `GetWindSolver`, `GetCrownSummary` | Nothing yet: a null pointer or `false`. |
+| Destroying the component or its actor, or ending play | The tree is given up. What the worker has in hand ends in the background and frees itself. |
+
+A film or a test that must have every tree in its first frame calls `CommitGrowthBuild(true)`
+on each.
+
 ### Build the next year on a worker
 
 `StepYears` and `FinalizeGrowthMesh` grow and mesh the tree on the game thread. For a
