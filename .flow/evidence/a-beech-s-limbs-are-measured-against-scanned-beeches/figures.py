@@ -70,7 +70,8 @@ def thickness(tree, nodes, lo, hi, line_s):
 
 
 def limbs(tree, top):
-    """The trunk's nodes, and every limb of `LIMB` metres or more with its figures."""
+    """The trunk's nodes, and every limb that runs `LIMB` metres or more
+    outside it, with its figures."""
     at = tree.at
     all_axes = axes(tree.parent, at)
     trunk = all_axes[0]
@@ -87,8 +88,6 @@ def limbs(tree, top):
         if k is None:
             continue
         line, s = smooth(at[nodes])
-        if s[-1] < LIMB:
-            continue
         under = thickness(tree, trunk, trunk_s[k] - 1.0, trunk_s[k] - 0.1, trunk_s)
         clear = 0.5 * under if under == under else 0.1
         near = np.abs(core[:, 2] - line[:, 2, None]).argmin(1)
@@ -96,7 +95,7 @@ def limbs(tree, top):
         out_at = int(np.argmax(off > clear + 0.03)) if (off > clear + 0.03).any() else 0
         foot = s[out_at]
         half = min(int(np.searchsorted(s, foot + 0.5)), len(line) - 1)
-        if half <= out_at or s[-1] - foot < 1:
+        if half <= out_at or s[-1] - foot < LIMB:
             continue
         third = lambda f: int(np.searchsorted(s, foot + (s[-1] - foot) * f).clip(0, len(line) - 1))
         # Only as far as half the length: further out a scanned limb runs into a

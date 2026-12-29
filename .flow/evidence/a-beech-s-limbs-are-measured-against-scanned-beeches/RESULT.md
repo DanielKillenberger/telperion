@@ -2,7 +2,7 @@
 
 Measured on 29 Dec 2026 with [yardstick.py](yardstick.py), which reads [trace.py](trace.py) (points to limbs) and [figures.py](figures.py) (limbs to figures). The scans, their credit and the rule that chose them are in [SOURCES.md](SOURCES.md).
 
-**In a wood, at 100 years, our beech is half as tall as a real one, its crown starts at about half the relative height, its limbs carry a quarter of the side branches and flatten outwards where real ones hold their angle, and every tree has a bough far outside its crown.** Over the 13 figures that every set has, real beeches lie 0.47 of their own spread from each other, the unseen half lies 0.42 from the first, and ours lies 0.66.
+**In a wood, at 100 years, our beech is half as tall as a real one, its crown starts at about half the relative height, its limbs carry a quarter of the side branches and flatten outwards where real ones hold their angle, and every tree has a bough far outside its crown.** Over the 12 figures that every set has, real beeches lie 0.46 of their own spread from each other, the unseen half lies 0.43 from the first, and ours lies 0.68.
 
 ## What stood beside what
 
@@ -20,7 +20,7 @@ The three trees looked at while the reader was built went into the first half; t
 
 - Our trees are read with all their drawn twigs. Before, twigs under 5 mm were left out, 77 % of the wood's length, which made our crowns look emptier than they are.
 - After review, a figure must also come back on four in five of the proof trees, and the mean holds only figures every set has. That took the trunk at 0.4 to 0.7 of the height out. Limb thickness is split by height, and the share of thin limbs is gone, because a thin limb and a hidden one look the same.
-- A limb now starts at 2.5 m, not 2 m. None of our limbs that long is under 3 cm thick, so the length keeps the limit for readable courses on both sides. On a scan 3 cm itself cannot be checked.
+- A limb now starts at 2.5 m outside the trunk, not 2 m. On the proof trees no limb that long is under 3 cm thick, so the length keeps the limit for readable courses on both sides. On a scan 3 cm itself cannot be checked.
 
 The trial is the preset with closeness 1 and two rows moved:
 
@@ -33,9 +33,9 @@ No measured value of either was found for the beech. "Inside the botanical range
 
 Six of our trees, three of the preset and three of the trial, were turned into points as a scanner leaves them (15 mm grid, 6 mm noise), read back and compared with their true figures. Once whole; once with twigs under 5 mm missing and three in ten 20 cm cells lost in the upper half. A figure is kept when both come back within half the scans' own spread, on four in five of the trees that have it. The first limit was set before the proof was run, the second after review.
 
-- **Thickness** is read from 8 cm. **A limb's course** is readable from 3 cm: 83 to 87 % of such limbs are found again, with the middle third's angle off by 1 to 2 degrees (middle limb), the angle at the trunk by 6 to 10 and the last third's by 4 to 10. Those are single limbs; the figures below pool about 200.
-- **Dropped:** limbs a metre of crown, the ways' section over their parent's, limb length high in the crown, limb thickness in the middle and high crown, the trunk from 0.4 of the height up, the reach of a lone bough, and crown width in eight of ten bands. Crown width comes back well when all twigs are seen and not when the fine ones are missing. How many of them the scans hold is not known.
-- Winding and turning are read over a limb's inner half. Further out a scanned limb runs into a plate of twigs where its own line is one of many. This, and the count of side branches, were added after looking at the first limbs, before the unseen half was read.
+- **Thickness** is read from 8 cm. **A limb's course** is readable from 3 cm: 82 to 86 % of such limbs are found again, with the middle third's angle off by 1 to 2 degrees (middle limb), the angle at the trunk by 6 to 10 and the last third's by 4 to 10. Those are single limbs; the figures below pool about 200.
+- **Dropped:** limbs a metre of crown, the ways' section over their parent's, limb length high in the crown, limb thickness in the middle and high crown, the trunk from 0.4 of the height up, the reach of a lone bough, turning along a limb (by a hair), and crown width in eight of ten bands. Crown width comes back well when all twigs are seen and not when the fine ones are missing. How many of them the scans hold is not known.
+- Winding is read over a limb's inner half. Further out a scanned limb runs into a plate of twigs where its own line is one of many. This, and the count of side branches, were added after looking at the first limbs, before the unseen half was read.
 
 ## The figures
 
@@ -44,16 +44,15 @@ Middle value, with the 10 and 90 % marks. The gap is how far one tree lies from 
 | Figure | Scans | Unseen | Ours, closeness 1 | Trial | Real | Ours | Trial |
 |---|---|---|---|---|---|---|---|
 | Lowest limb, share of height † | 0.41 (0.24 to 0.50) | 0.45 | 0.23 (0.18 to 0.27) | 0.21 | 1.15 | 1.75 | 1.99 |
-| Side branches of 1 m, a metre of limb | 1.2 (0.4 to 1.9) | 1.0 | 0.28 (0 to 1.1) | 0.21 | 0.36 | 1.34 | 1.42 |
-| Angle at the trunk, degrees above level | 40 (4 to 66) | 43 | 39 (22 to 54) | 37 | 0.30 | 0.44 | 0.39 |
-| Angle, middle third | 46 (2 to 75) | 45 | 27 (8 to 51) | 25 | 0.25 | 0.70 | 0.70 |
-| Angle, last third | 40 (-14 to 71) | 34 | 18 (-14 to 56) | 19 | 0.28 | 0.56 | 0.58 |
+| Side branches of 1 m, a metre of limb | 1.2 (0.4 to 2.0) | 1.1 | 0.29 (0 to 1.2) | 0.23 | 0.36 | 1.32 | 1.36 |
+| Angle at the trunk, degrees above level | 40 (5 to 67) | 43 | 39 (22 to 55) | 37 | 0.30 | 0.42 | 0.39 |
+| Angle, middle third | 47 (4 to 76) | 45 | 27 (8 to 52) | 25 | 0.25 | 0.69 | 0.71 |
+| Angle, last third | 40 (-11 to 71) | 33 | 18 (-14 to 56) | 19 | 0.25 | 0.62 | 0.63 |
 | Limb thickness over the trunk's, low crown | 0.42 (0.24 to 0.71) | 0.37 | 0.36 (0.22 to 0.42) | 0.31 | 0.97 | 0.73 | 0.75 |
-| Gap around the trunk over an even one | 0.78 (0.12 to 2.3) | 0.74 | 0.90 (0.21 to 1.9) | 0.90 | 0.18 | 0.26 | 0.15 |
-| Limb length low in the crown, share of height | 0.30 (0.12 to 0.54) | 0.22 | 0.33 * | 0.27 | 0.65 | 0.59 * | 0.47 |
-| Limb length, middle of the crown | 0.24 (0.10 to 0.37) | 0.21 | 0.23 * | 0.14 | 0.52 | 0.47 * | 0.83 |
-| Winding, length over the straight line, less 1 | 0.06 (0.02 to 0.30) | 0.05 | 0.03 (0.01 to 0.11) | 0.03 | 0.50 | 0.50 | 0.51 |
-| Turning, degrees a metre | 44 (22 to 108) | 36 | 30 (14 to 74) | 28 | 0.52 | 0.54 | 0.55 |
+| Gap around the trunk over an even one | 0.78 (0.09 to 2.3) | 0.71 | 0.87 (0.21 to 1.9) | 0.92 | 0.12 | 0.26 | 0.16 |
+| Limb length low in the crown, share of height | 0.30 (0.12 to 0.54) | 0.22 | 0.34 * | 0.30 | 0.66 | 0.58 * | 0.47 |
+| Limb length, middle of the crown | 0.24 (0.11 to 0.37) | 0.21 | 0.24 * | 0.14 | 0.51 | 0.54 * | 0.82 |
+| Winding, length over the straight line, less 1 | 0.06 (0.02 to 0.30) | 0.05 | 0.03 (0.01 to 0.11) | 0.03 | 0.50 | 0.47 | 0.51 |
 | *Not in the mean, a set has too few trees:* | | | | | | | |
 | Thinner way over thicker | 0.44 (0.27 to 0.85) | 0.41 | 0.39 (0.24 to 0.58) | 0.37 | 0.87 | 0.79 | 0.73 |
 | Trunk at 0.2 of the height, over 1.3 m † | 0.88 | 0.89 | 0.97 * | 0.89 | 0.91 | 2.16 * | 0.78 |
@@ -62,7 +61,7 @@ Middle value, with the 10 and 90 % marks. The gap is how far one tree lies from 
 \* Not comparable: our tree is half as tall, so 1.3 m stands twice as high on it and the 2.5 m limit cuts off more of it. The trial tree is comparable here.
 † Not comparable in the neighbours' height, for ours and the trial.
 
-Two crown bands that lie under most crowns make up the 13. The mean holds the starred figures too. Closeness 0.7 gives the same picture as 1 (mean 0.63); the trial lies at 0.70.
+Two crown bands that lie under most crowns make up the 12. The mean holds the starred figures too. Closeness 0.7 gives the same picture as 1 (mean 0.66); the trial lies at 0.71.
 
 Crown half width did not pass the proof and is only an indication: at 0.4 to 0.5 of the height the scans have 0.09 of the height and ours 0.21; at 0.8 to 0.9 the scans have 0.13, ours 0.18 and the trial 0.04. The trial's crown is a cone, the scans' a column.
 
@@ -80,7 +79,7 @@ Crown half width did not pass the proof and is only an indication: at 0.4 to 0.5
 
 The yield table is Schober's of 1967. It was read as the height function that the forest research institute NW-FVA fitted to it and publishes in its R package [et.nwfva 0.2.0](https://cran.r-project.org/package=et.nwfva), not in the printed table. As a second source, [Schick et al. 2023](https://doi.org/10.3389/ffgc.2023.1201636) give a mean height of 30.8 m at 100 years on German research plots.
 
-**The leader's clock runs out.** Each year's shoot is the longest shoot times the leader's vigour, and vigour falls to nothing as the leader's physiological age reaches 1 (`Traits::vigor` and `pa_step_yr`, `grow/traits.rs`). That age rises every year by `paAgingRate` × (0.25 + 1.5 × age), whatever the tree's size or light. At the beech's 0.024 it reaches 1 after about 55 years. From then on the leader has no vigour to extend with, and the measured height stands still, 15.85 to 15.88 m from 60 to 120 years, while the trunk thickens. Slowing the clock moves the stop as the formula says: 94 years at 0.014, where growth ends between 80 and 100; at 0.007 the tree still grows at 120. Light, water and the year's carbon also set each shoot's length before that, so the clock explains the stop, not the whole curve. A real beech slows down but still grows at 120. Before that, `crownArrest` damps every leader above 12.1 m (`tip_g`, `grow/pass2.rs`), which takes another 3.4 m. The pull of water up the stem (`heightScale`), which is thought to slow a real tall tree, hardly acts here: set to 60 or 200 instead of 120, it moves the beech without `crownArrest` by 0.4 m or less, and the 30 m trial by 1.2 m at most.
+**The leader's clock runs out.** Each year's shoot is the longest shoot times the leader's vigour, and vigour falls to nothing as the leader's physiological age reaches 1 (`Traits::vigor` and `pa_step_yr`, `grow/traits.rs`). That age rises every year by `paAgingRate` × (0.25 + 1.5 × age), whatever the tree's size or light. At the beech's 0.024 it reaches 1 after about 55 years. From then on the leader has no vigour to extend with, and the measured height stands still, 16.19 to 16.21 m from 60 to 120 years at closeness 1, while the trunk thickens. Slowing the clock moves the stop as the formula says: 94 years at 0.014, where growth ends between 80 and 100; at 0.007 the tree still grows at 120. Light, water and the year's carbon also set each shoot's length before that, so the clock explains the stop, not the whole curve. A real beech slows down but still grows at 120. Before that, `crownArrest` damps every leader above 12.1 m (`tip_g`, `grow/pass2.rs`), which takes another 3.4 m. The pull of water up the stem (`heightScale`), which is thought to slow a real tall tree, hardly acts here: set to 60 or 200 instead of 120, it moves the beech without `crownArrest` by 0.4 m or less, and the 30 m trial by 1.2 m at most.
 
 So a slower clock gives the height, but as a late sprint and a sudden stop, not the table's early rise and slow levelling. A parameter reaches the height at 100 years; the shape of the curve needs a rule.
 
@@ -89,11 +88,11 @@ So a slower clock gives the height, but as a late sprint and a sudden stop, not 
 Checked by moving one row at a time off the trial tree, three seeds each, read from the trees' own wood.
 
 1. **Height: a missing rule, part parameter.** As above: the ageing clock stops the leader; height itself should slow it. `crownArrest` should be 0 in the beech.
-2. **Limbs do not fork: a parameter, `paStepBranch`, tied to a missing rule.** A side branch starts older than its parent by this step. At the beech's 0.28 a branch of a branch has little life left. At 0.14 (our other broadleaves have 0.05 to 0.25) the middle limb goes from 0 to 0.8 side branches a metre, limbs in the middle crown from 0.13 to 0.25 of the height, the angle in the last third from 15 to 31 degrees, and the lone bough from 1.5 to 0.5. All four move onto or towards the scans. **But the tree drops from 28 to 17 m**, and none of ten further settings around it kept both. A likely reason in the code: every bud is rationed each year by one common scale from one carbon store (`s_scale`, `grow/propose.rs`), so more living limbs leave less for the leader. That was not proven. `twigReachM` 1.6 instead of 1.08 also gives 0.9 side branches a metre and keeps the height at 28.6 m, but only because longer twigs pass the 1 m mark; the angles, the limbs' length and the lone bough hardly move.
+2. **Limbs do not fork: a parameter, `paStepBranch`, tied to a missing rule.** A side branch starts older than its parent by this step. At the beech's 0.28 a branch of a branch has little life left. At 0.14 (our other broadleaves have 0.05 to 0.25) the middle limb goes from 0 to 0.9 side branches a metre, limbs in the middle crown from 0.13 to 0.26 of the height, the angle in the last third from 15 to 31 degrees, and the lone bough from 1.5 to 0.5. All four move onto or towards the scans. **But the tree drops from 28 to 17 m**, and none of ten further settings around it kept both. A likely reason in the code: all buds share one carbon store each year, each by a weight of its light, vigour and cost with no place set aside for the leader (`ref_share`, `grow/sinks.rs`), and one scale then fits them all to what is there (`s_scale`, `grow/propose.rs`). So more living limbs leave less for the leader. That was not proven. `twigReachM` 1.6 instead of 1.08 also gives 0.9 side branches a metre and keeps the height at 28.6 m, but only because longer twigs pass the 1 m mark; the angles, the limbs' length and the lone bough hardly move.
 3. **Lone boughs: the same row, at the same price.** Few limbs stay alive long; those that do run on alone, unbranched. `paStepBranch` 0.14 brings the bough to 0.5, `sympodialAbort` 0.8 to 0.8. Both lower the tree, to 17 and 20 m. Since this figure did not pass the proof, these are read from the trees' own wood.
 4. **The crown starts too low: most likely a missing setting.** The neighbours reach half the tree's height, and their leaves only the upper half of that (`TOP` and `BASE`, `grow/wood.rs`). Above it the tree stands in full side light, so little shades its limbs off there. No row tried lifts the lowest limb above 0.21. That a wood as tall as the tree would lift it was not tried, because it needs an engine change. It may also explain why the trial's trunk is a little thin at 0.3 of the height (0.79 against 0.84): limbs already leave below that.
-5. **Limbs flatten outwards: a parameter.** They leave the trunk as real ones do (39 against 40 degrees) and then sink to 18 where real ones hold 34 to 40. `lateralPitchHi` 0.1 to 0.5 gives 12 degrees back in the last third, `paStepBranch` 16.
-6. **Limbs may be a little too straight: a parameter, small.** Real winding is 0.05 to 0.06, ours 0.03. That is no further than real trees lie from each other, and the reader's own error on turning only just passed. Doubling the two wander rows nearly doubles the winding, at 1.3 m of height.
+5. **Limbs flatten outwards: a parameter.** They leave the trunk as real ones do (39 against 40 degrees) and then sink to 18 where real ones hold 33 to 40. `lateralPitchHi` 0.1 to 0.5 gives 12 degrees back in the last third, `paStepBranch` 16.
+6. **Limbs may be a little too straight: a parameter, small.** Real winding is 0.05 to 0.06, ours 0.03. That is no further than real trees lie from each other, and the second measure of it, turning, did not pass the proof. Doubling the two wander rows nearly doubles the winding, at 1.3 m of height.
 
 How evenly limbs stand around the trunk, how thick they are beside it low in the crown and how a fork shares its wood already lie about as close to real beeches as those lie to each other.
 
