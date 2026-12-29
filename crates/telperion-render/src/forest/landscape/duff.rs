@@ -103,8 +103,9 @@ fn dried(p: ElementParams) -> Result<Vec<Blade>> {
     // lobes. Pull the two outer vertices of each row to the same margin
     // the crown uses. A few samples cannot resolve every tooth.
     if let Some(a) = &e.anatomy {
-        use telperion_core::foliage::margin::{margin, ray_frame};
-        let mut outline = [p.section_roundness as f32; 9];
+        use telperion_core::foliage::margin::{margin, ray_frame, Outline};
+        let mut outline = Outline::default();
+        outline[0] = p.section_roundness as f32;
         outline[1..].copy_from_slice(&a.outline);
         for i in a.vertices.clone() {
             let (s, side) = (e.coords[i * 2], e.coords[i * 2 + 1]);
@@ -115,7 +116,7 @@ fn dried(p: ElementParams) -> Result<Vec<Blade>> {
             // a finger again. Trace the outside of the last lobe.
             let inside = |k: f32| {
                 let u = side * k;
-                margin(s, u, ray_frame(s, u), &outline)[1] >= 0.
+                margin(s, u, &ray_frame(s, u, &outline), &outline)[1] >= 0.
             };
             let mut hi = 1.;
             while hi > 0. && !inside(hi) {
