@@ -91,7 +91,7 @@ Measured in Node on a desktop that was also running other builds, 64 cells, a 0.
 | One question among 4,000 spruces, a line of 30 to 200 m | 1.5 to 2.4 us with 8 m from tree to tree, 2.1 to 2.8 us with 5 m |
 | 32 lines of 100 or 200 m in one tick, the same trees | 0.2 ms; 0.3 to 0.4 ms at the 99th percentile |
 | What one viewer sees within 60 m, 709 cells of 4 m | 1.0 ms, about 1.5 us a cell |
-| Making a sight object | 0.2 to 0.55 s, once a model, about 300 KB; 0.5 s and 550 KB for a date palm |
+| Making a sight object | 0.1 to 0.25 s, once a model, about 300 KB; 0.2 s and 550 KB for a date palm |
 | A placed tree in a `SightForest` | about 450 bytes |
 | Making a `SightForest` | 3 to 4 ms for 4,000 trees, 7 ms for 10,000 |
 

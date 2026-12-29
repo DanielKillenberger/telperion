@@ -30,7 +30,7 @@ Peak memory: -3 to +4 %; the birch by -2 to +0.2 % over four seeds. The Wasm mod
 
 ## Time to grow and mesh (against master `6322978c9`, seed 1)
 
-Whole builds in turns of a second or two, before and after, on a machine in use by others, 4 threads; the fastest build, the tenth and the 25th of a hundred. An earlier table read the oak at +12 %: eight builds, to a hundredth of a second.
+Timed before the rule for young trees and the cures of the four tests. Whole builds in turns of a second or two, before and after, on a machine in use by others, 4 threads; the fastest build, the tenth and the 25th of a hundred. An earlier table read the oak at +12 %: eight builds, to a hundredth of a second.
 
 | Tree | Builds each | Fastest, ms | Change | At the tenth | At the 25th |
 |---|---|---|---|---|---|
@@ -65,16 +65,33 @@ Length at the tenth, middle, ninth tenth and longest, in cm; its standard deviat
 
 The source has about 0.75 to 1.0 for a Japanese oak, read off its figures, and a power of 0.12 to 0.5.
 
+## Line of sight (against master `6322978c9`, on a quiet machine)
+
+| Tree | Making a sight object before | Now |
+|---|---|---|
+| Silver birch | 87 ms | 160 ms |
+| Oregon white oak | 47 ms | 97 ms |
+| Norway spruce | 135 ms | 236 ms |
+| Date palm | 318 ms | 188 ms |
+
+Mean error of the share in view behind 12 birches at half their height: 0.070 before, 0.064 now.
+
+## Far birch, 16 trees, outline against the near one, bar 2.5 pixels
+
+Over the bar 5 trees before (worst 3.5), 3 now (worst 3.2). The one tree the suite asks reads 2.3.
+
 ## Tests that ask in a new form (master, then here)
 
 | Test | Master | Here |
 |---|---|---|
 | Control beech's bow, 12 trees at 0.037 or more (owner's yes) | 12, mean 0.0397 | 12, mean 0.0387 |
 | A cut spruce's stubs, 8 trees | 8 | 8 |
-| A willow's first step, 24 trees under 1 % | 21, worst 1.4 % | 21, worst 1.7 % |
-| A birch cut again, 24 trees | 22, worst off by 4 leaves | 21, by 5 |
-| A spruce's leaf at 1.05 leaf years, 24 trees within 5 % | 14, worst 25 % | 16, worst 18 % |
-| A pine's steps in the sun, 8 trees | 7 | 8 |
+| A willow's first step, 24 trees under 1 % | 21, worst 1.4 % | 20, worst 1.1 % |
+| A birch cut again, 24 trees | 22, worst off by 4 leaves | 22, by 5 |
+| The same, 96 trees, not in the suite | 79, 7 off by more than 8, worst 160 | 84, 4 off by more than 8 |
+| A spruce's leaf at 1.05 leaf years, 24 trees within 5 % | 14, worst 25 % | 13, worst 17 % |
+| A pine's steps in the sun, 24 trees, 15 must keep | 19, worst 11 % over | 15, worst 18 % over |
+| Glimpses through 24 birches and 24 cherries, worst, 4000 leaves read | 1.50 and 2.47 degrees | 1.55 and 1.51 |
 | Sun over shade leaves, maple: by light alone, under 0.96 | 0.941 | 0.944 |
 | The same in all, under 1 | 0.945 | 0.969 |
 | Brushed twigs up to a metre out, under 5 % | 4.5 % | 3.9 % |

@@ -3109,6 +3109,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/solid.rs",
+    "site": "if out < 1 . {",
+    "classification": "algorithm",
+    "reason": "Where a line leaves a solid between two of its points, as a share of the stretch; it finds a place on wood already grown and stops no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/solid.rs",
     "site": "if self . attenuation . is_nan ( ) | | self . attenuation < 0 . {",
     "classification": "numeric",
     "reason": "Input validation: an occluder's attenuation is a non-negative optical depth per metre (fn-16)."
@@ -4378,6 +4384,24 @@
     "site": "for w in x0 / 64 . . = x1 / 64 {",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( one . 0 . end )",
+    "classification": "algorithm",
+    "reason": "Joins a far group of leaves to its neighbour, whose range then spans both; every leaf is still grown and counted into a group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". min ( one . 0 . start )",
+    "classification": "algorithm",
+    "reason": "Joins a far group of leaves to its neighbour, whose range then spans both; every leaf is still grown and counted into a group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": "while let Some ( one ) = out . pop_if ( | g | g . 1 < least ) {",
+    "classification": "algorithm",
+    "reason": "A far group with less leaf than one pixel joins its neighbour; every leaf is still grown and counted into a group, so it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
