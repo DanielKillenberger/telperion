@@ -6,3 +6,4 @@
 - 29 Dec 2026: the command guard refuses a Rust file written from the shell and `git checkout --ours`; each cost a few minutes until another way was found. Naming the allowed way in its message would have saved them.
 - 29 Dec 2026: the core's suite took eight minutes beside other builders' work (load 28), and `a_palm_is_whole_a_hair_off_every_limit` passed its 120 s limit; alone it takes 64 s.
 - 29 Dec 2026: two faults showed only on the live page, in wind and in the bare view. A still with wind in the picture example would have shown the first at once.
+- 29 Dec 2026: each turn of a core unit test costs 60 to 140 seconds of rebuilding for a test that runs in one; eleven turns on review round 1 cost about 20 minutes.

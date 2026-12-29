@@ -32,6 +32,11 @@ const SLOWEST: f64 = 0.4;
 const LEAST: f64 = 0.005;
 /// The foot's radius, in lengths.
 pub(crate) const FOOT: f64 = 0.5;
+/// The longest a prickle gets, in radii of its limb: one longer has a foot
+/// wider than the wood it stands in.
+const STANDS: f64 = 0.8;
+/// How long one lives at the least and at the most, in mean lives.
+const LIVES: [f64; 2] = [0.5, 1.5];
 
 /// One prickle: where it stands on its limb and how large it is.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -76,8 +81,8 @@ pub(super) struct Bark<'a> {
     /// The ground under each node.
     pub lifts: &'a [f64],
     pub scale: f64,
-    /// How far the year has drawn its shoots out.
-    pub opened: f64,
+    /// How much of the last year is gone.
+    pub passed: f64,
 }
 
 fn uniform(key: u64, part: u64) -> f64 {
@@ -93,8 +98,15 @@ fn grown(age: f64, life: f64, mean: f64) -> f64 {
 
 pub(super) fn place(tree: &mut Tree, bark: &Bark, traits: &Traits) -> Result<()> {
     let mut each = Vec::new();
-    for i in 0..bark.arena.segs.len() {
-        on_limb(tree, bark, traits, i, &mut each)?;
+    if traits.prickle_life > 0. {
+        // All that may stand are asked for at once, before any is placed.
+        let limbs = 0..bark.arena.segs.len();
+        let most: f64 = limbs.clone().map(|i| most_on(tree, bark, traits, i)).sum();
+        crate::memory::reserve(&mut each, most as usize, "prickles")?;
+        for i in limbs {
+            on_limb(tree, bark, traits, i, &mut each)?;
+        }
+        each.shrink_to_fit();
     }
     tree.prickles = Prickles {
         each,
@@ -102,6 +114,26 @@ pub(super) fn place(tree: &mut Tree, bark: &Bark, traits: &Traits) -> Result<()>
         hook: traits.prickle_hook,
     };
     Ok(())
+}
+
+/// The first node and the last of limb `i` where it is drawn and lives.
+fn ends(bark: &Bark, i: usize) -> Option<(usize, usize)> {
+    let (first, tip) = (bark.first[i], bark.tip[i]);
+    let drawn = bark.arena.segs[i].alive() && first != u32::MAX && tip != u32::MAX;
+    drawn.then_some((first as usize, tip as usize))
+}
+
+/// About how many prickles of limb `i` can be alive.
+fn most_on(tree: &Tree, bark: &Bark, traits: &Traits, i: usize) -> f64 {
+    let Some((first, tip)) = ends(bark, i) else {
+        return 0.;
+    };
+    let length: f64 = tree.grown[first..=tip].iter().sum();
+    let years = bark.arena.rings.of(i).count() as f64;
+    let since = years - 1. + bark.passed - LIVES[1] * traits.prickle_life;
+    let rings = bark.arena.rings.of(i).enumerate();
+    let young = rings.map(|(year, ring)| ring * (year as f64 + 1. - since).clamp(0., 1.));
+    TAU * bark.scale * young.sum::<f64>() * length * traits.prickle_density
 }
 
 /// The prickles of limb `i`, appended to `out`.
@@ -112,12 +144,9 @@ fn on_limb(
     i: usize,
     out: &mut Vec<Prickle>,
 ) -> Result<()> {
-    let limb = &bark.arena.segs[i];
-    let (first, tip) = (bark.first[i], bark.tip[i]);
-    if !limb.alive() || first == u32::MAX || tip == u32::MAX {
+    let Some((first, tip)) = ends(bark, i) else {
         return Ok(());
-    }
-    let (first, tip) = (first as usize, tip as usize);
+    };
     let length: f64 = tree.grown[first..=tip].iter().sum();
     // The wood it leaves covers its foot.
     let node = &tree.nodes[first];
@@ -125,9 +154,9 @@ fn on_limb(
     let bearer = node.parent.filter(|_| own);
     let covered = bearer.map_or(0., |p| tree.nodes[p as usize].radius);
     // A ring's years are counted back from the end of the last.
-    let years = bark.arena.rings.of(i).count() as f64;
-    let family = child(limb.key, PRICKLE);
-    let foot = FOOT * traits.prickle_length;
+    let now = bark.arena.rings.of(i).count() as f64 - 1. + bark.passed;
+    let oldest = LIVES[1] * traits.prickle_life;
+    let family = child(bark.arena.segs[i].key, PRICKLE);
     for cell in 0..(length / CELL).ceil() as u64 {
         let key = child(family, cell);
         // The count starts part of the way to the first prickle.
@@ -137,13 +166,17 @@ fn on_limb(
             let before = room;
             radius += ring * bark.scale;
             room = start + traits.prickle_density * TAU * radius * CELL;
+            // Those that no life is long enough for are passed over.
+            let gone = (now - oldest - year as f64).clamp(0., 1.);
+            next = next.max((before + gone * (room - before)) as u64);
             while (next + 1) as f64 <= room {
                 let own = child(key, next + 1);
                 let born = year as f64 + ((next + 1) as f64 - before) / (room - before);
                 let (up, round) = (uniform(own, 0), uniform(own, 1));
                 next += 1;
-                let age = years - 1. + bark.opened - born;
-                let life = traits.prickle_life * (0.5 + uniform(own, 2));
+                let age = now - born;
+                let life = LIVES[0] + (LIVES[1] - LIVES[0]) * uniform(own, 2);
+                let life = life * traits.prickle_life;
                 let along = (cell as f64 + up) * CELL;
                 if age <= 0. || age >= life || along > length || along < covered {
                     continue;
@@ -164,7 +197,8 @@ fn on_limb(
                 };
                 let pace = SLOWEST + (1. - SLOWEST) * uniform(own, 3);
                 let size = pace * grown(age, life, traits.prickle_life);
-                let size = size * seat.radius / (seat.radius + foot);
+                let wide = size * traits.prickle_length / (STANDS * seat.radius);
+                let size = size / (1. + wide * wide).sqrt();
                 let ground = bark.lifts.get(node).copied().unwrap_or_default();
                 if size < LEAST || seat.seat.y <= ground {
                     continue;

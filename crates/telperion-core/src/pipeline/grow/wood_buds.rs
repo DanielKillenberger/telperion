@@ -2,7 +2,7 @@
 //! unspent keeps its key and its place on the wood when another is recruited
 //! or lost, and has one fate: it flowers on young wood (`lateral`), or after
 //! years under thick bark (`old`).
-use super::{arena::Arena, Prickle};
+use super::arena::Arena;
 use crate::{
     math::{sort_by, Vec3},
     support::{
@@ -120,12 +120,21 @@ pub(super) fn place(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
     Ok(())
 }
 
-/// A saw that meets a limb at a slant takes more of its bark on one side: the
-/// buds and the prickles that sit past the face there are gone with it.
+/// The buds that sit past a saw's face are gone with the bark there.
 pub(crate) fn go_with_the_bark(tree: &mut Tree) {
-    if tree.faces.is_empty() || (tree.wood_blooms.is_empty() && tree.prickles.is_empty()) {
+    if tree.faces.is_empty() || tree.wood_blooms.is_empty() {
         return;
     }
+    let mut buds = std::mem::take(&mut tree.wood_blooms);
+    let left = left_by_the_saws(tree);
+    buds.retain(|bud| left(bud.bloom.node, bud.seat));
+    drop(left);
+    tree.wood_blooms = buds;
+}
+
+/// Whether the saws left the bark at a place on the edge into a node: one that
+/// meets a limb at a slant takes more of it on one side.
+pub(crate) fn left_by_the_saws(tree: &Tree) -> impl Fn(u32, Vec3) -> bool + '_ {
     let nodes = &tree.nodes;
     let end = |face: &CutFace| {
         let [x, y, z] = face.drawn.aside;
@@ -145,20 +154,14 @@ pub(crate) fn go_with_the_bark(tree: &mut Tree) {
     };
     let mut ends: Vec<_> = tree.faces.iter().map(end).collect();
     sort_by(&mut ends, |a, b| a.0.cmp(&b.0));
-    let left = |on: u32, seat: Vec3| {
+    move |on: u32, seat: Vec3| {
         let run = nodes[on as usize].branch;
         let Ok(k) = ends.binary_search_by_key(&run, |end| end.0) else {
             return true;
         };
         let (_, met, middle, normal) = &ends[k];
         on <= met.start || on > met.end || (seat - *middle).dot(*normal) <= 0.
-    };
-    let mut prickles = std::mem::take(&mut tree.prickles);
-    let stands = |p: &Prickle| p.seat(tree).is_some_and(|at| left(p.node, at.seat));
-    prickles.each.retain(stands);
-    let mut buds = std::mem::take(&mut tree.wood_blooms);
-    buds.retain(|bud| left(bud.bloom.node, bud.seat));
-    (tree.prickles, tree.wood_blooms) = (prickles, buds);
+    }
 }
 
 /// The buds the grower still counts on each year's wood.

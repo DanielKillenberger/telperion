@@ -9835,6 +9835,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of a year's bark whose prickles can still live, for the memory asked at once; it bounds no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of a year's prickles that no life is long enough for, passed over by arithmetic. None that lives is left out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
     "site": "const CELL : f64 = 0 . 1 ;",
     "classification": "algorithm",
     "reason": "The length of limb whose bark is counted by itself, so that a prickle keeps its place as the tree grows. A finer count bears as many."

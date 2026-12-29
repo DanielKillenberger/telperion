@@ -1588,7 +1588,7 @@ fn convert_parts(
             tip: &seg_tip_node,
             lifts: &lifts,
             scale,
-            opened: season.shoot_elong,
+            passed: season.passed,
         };
         super::prickles::place(&mut tree, &bark, traits)?;
     }

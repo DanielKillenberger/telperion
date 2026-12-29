@@ -93,12 +93,12 @@ pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
 pub(crate) use foliage_pack::place_carried_sprays;
 #[allow(unused_imports)]
 pub(crate) use foliage_pack::CarriedCrown;
-pub(crate) use prickles::{Prickle, Prickles, FOOT as PRICKLE_FOOT};
+pub(crate) use prickles::{Prickles, FOOT as PRICKLE_FOOT};
 #[cfg(feature = "geometry")]
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
-pub(crate) use wood_buds::{go_with_the_bark, Buds};
+pub(crate) use wood_buds::{go_with_the_bark, left_by_the_saws, Buds};
 
 #[cfg(all(test, feature = "geometry"))]
 mod attachment_tests;

@@ -56,6 +56,13 @@ pub(crate) fn borne(mesh: &TreeMesh) -> Option<Cow<'_, Foliage>> {
     }))
 }
 
+/// How many placements that is, before they are joined.
+pub(crate) fn count(mesh: &TreeMesh) -> usize {
+    let thorns = mesh.thorns.as_ref().map(|t| &t.foliage);
+    let sets = [mesh.organ.as_ref(), thorns].into_iter().flatten();
+    sets.map(|set| set.instances.len()).sum()
+}
+
 /// The run each of its prickles stands on, the last of what it bears.
 pub(crate) fn runs(mesh: &TreeMesh) -> &[u32] {
     mesh.thorns.as_ref().map_or(&[], |t| &t.runs)

@@ -140,3 +140,26 @@ fn a_prickle_moves_with_its_own_limb() {
         assert_eq!(limbs[count..], own[..]);
     }
 }
+
+/// A card that holds the leaves and the wood but not flowers and prickles in
+/// one buffer refuses the tree by name.
+#[test]
+fn a_card_is_asked_for_the_flowers_and_prickles_together() {
+    let mut mesh = grown(Preset::YoshinoCherry, 6., 200.);
+    let all = borne(&mesh).unwrap().instances.len();
+    assert_eq!(count(&mesh), all);
+    mesh.curve = Default::default();
+    mesh.foliage.instances = Instances::default();
+    mesh.foliage.element = Element::default();
+    let limits = |bytes: usize| wgpu::Limits {
+        max_buffer_size: bytes as u64,
+        max_storage_buffer_binding_size: bytes as u64,
+        ..Default::default()
+    };
+    let error = crate::fits(&limits(12 * all), &mesh).unwrap_err();
+    assert!(
+        error.to_string().contains("flowers and prickles"),
+        "{error}"
+    );
+    crate::fits(&limits(24 * all), &mesh).unwrap();
+}

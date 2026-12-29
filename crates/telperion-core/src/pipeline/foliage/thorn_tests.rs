@@ -1,6 +1,6 @@
 //! The shape of one prickle, and where it stands on the bark that is drawn.
 use super::*;
-use crate::presets::Preset;
+use crate::{pipeline::Detail, presets::Preset};
 use std::collections::HashMap;
 
 fn corners(e: &Element, triangle: &[u32]) -> [Vec3; 3] {
@@ -66,33 +66,45 @@ fn no_prickle_floats_and_none_drowns() {
     ] {
         let mut f = preset.parameters();
         f.age = age;
-        f.traits.form.prickle_density = 60.;
-        let mesh = crate::mesh::build(&f).unwrap();
-        let wood = mesh.wood.as_ref().unwrap();
-        let thorns = mesh.thorns.as_ref().unwrap();
-        let instances = &thorns.foliage.instances;
-        assert!(instances.len() > 50, "{preset:?}: {}", instances.len());
-        assert_eq!(thorns.runs.len(), instances.len());
-        let mut triangles = Vec::new();
-        for chunk in &wood.chunks {
-            let vertex = |&i: &u16| {
-                let p = &chunk.positions[3 * usize::from(i)..][..3];
-                Vec3::new(p[0].into(), p[1].into(), p[2].into())
-            };
-            let corners: Vec<Vec3> = chunk.indices.iter().map(vertex).collect();
-            triangles.extend(corners.chunks_exact(3).map(|t| [t[0], t[1], t[2]]));
+        f.traits.form.prickle_density = 90.;
+        let mut session = crate::mesh::GrowthSession::begin(f.clone()).unwrap();
+        session.grow_to(age).unwrap();
+        for cut in [false, true] {
+            if cut {
+                let face = ([0., 1., 0.], [-0.6, -0.8, 0.]);
+                let slant = crate::Solid::from_world([0.; 3], 0., &[face]);
+                session.cut(&slant).unwrap();
+            }
+            let (mesh, _) = session.mesh_with_detail(age, Detail::FULL, None).unwrap();
+            all_stand_on_the_wood(&f, &mesh, preset);
         }
-        for k in (0..instances.len()).step_by(instances.len() / 40) {
-            let at = instances.position(k);
-            let gaps = triangles
-                .iter()
-                .map(|&[a, b, c]| from_triangle(at, a, b, c));
-            let gap = gaps.fold(f64::MAX, f64::min);
-            // The skirt reaches 0.4 of its length under the bark.
-            let length =
-                f.traits.form.prickle_length * instances.reference.scale(instances.leaves[k]);
-            assert!(gap < 0.4 * length, "{preset:?}: {gap} m off its bark");
-        }
+    }
+}
+
+fn all_stand_on_the_wood(f: &crate::Family, mesh: &crate::mesh::TreeMesh, preset: Preset) {
+    let wood = mesh.wood.as_ref().unwrap();
+    let thorns = mesh.thorns.as_ref().unwrap();
+    let instances = &thorns.foliage.instances;
+    assert!(instances.len() > 40, "{preset:?}: {}", instances.len());
+    assert_eq!(thorns.runs.len(), instances.len());
+    let mut triangles = Vec::new();
+    for chunk in &wood.chunks {
+        let vertex = |&i: &u16| {
+            let p = &chunk.positions[3 * usize::from(i)..][..3];
+            Vec3::new(p[0].into(), p[1].into(), p[2].into())
+        };
+        let corners: Vec<Vec3> = chunk.indices.iter().map(vertex).collect();
+        triangles.extend(corners.chunks_exact(3).map(|t| [t[0], t[1], t[2]]));
+    }
+    for k in (0..instances.len()).step_by(instances.len() / 40) {
+        let at = instances.position(k);
+        let gaps = triangles
+            .iter()
+            .map(|&[a, b, c]| from_triangle(at, a, b, c));
+        let gap = gaps.fold(f64::MAX, f64::min);
+        // The skirt reaches 0.7 of its length under the bark.
+        let length = f.traits.form.prickle_length * instances.reference.scale(instances.leaves[k]);
+        assert!(gap < 0.4 * length, "{preset:?}: {gap} m off its bark");
     }
 }
 
@@ -125,4 +137,55 @@ fn a_prickle_is_no_flower() {
     let flowers = |m: &crate::mesh::TreeMesh| m.organ.as_ref().map(|o| o.instances.len());
     assert!(bare.thorns.is_none() && prickly.thorns.is_some());
     assert_eq!(flowers(&bare), flowers(&prickly));
+}
+
+/// The low cone's edge stays in the wood, on a thin limb as on a stout one.
+#[test]
+fn no_foot_is_wider_than_its_wood() {
+    use crate::pipeline::{input::Inputs, skeleton, GrowInput};
+    for (preset, age) in [(Preset::EuropeanBeech, 14.), (Preset::OregonWhiteOak, 20.)] {
+        let mut f = preset.parameters();
+        f.age = age;
+        let form = &mut f.traits.form;
+        (form.prickle_density, form.prickle_length) = (300., 0.08);
+        let tree = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
+        let surface = Inputs::grown(&f, &tree).surface;
+        let thorns = thorns(&tree, &surface, None, 0.).unwrap().unwrap();
+        let mut nodes = tree.prickles.each.iter().map(|p| p.node);
+        let bark = AttachmentSurface::under(&tree, &surface, &mut nodes).unwrap();
+        let (own, shape) = (&thorns.foliage.instances, &thorns.foliage.element);
+        let rim: Vec<Vec3> = shape
+            .positions
+            .iter()
+            .copied()
+            .filter(|p| p.y < 0.)
+            .collect();
+        let (mut asked, mut bare, mut thin) = (0, 0, 0);
+        for (k, p) in tree.prickles.each.iter().enumerate() {
+            let node = p.node as usize;
+            let end = &tree.nodes[node];
+            let start = tree.nodes[end.parent.unwrap() as usize].position;
+            let axis = end.position - start;
+            let m = own.reference.unpack(own.leaves[k]);
+            let column = |c: usize| Vec3::new(m[c].into(), m[c + 1].into(), m[c + 2].into());
+            let place = |v: &Vec3| column(0) * v.x + column(4) * v.y + column(8) * v.z + column(12);
+            for at in rim.iter().map(place) {
+                let share = (at - start).dot(axis) / axis.length_squared();
+                if !(0.0..=1.).contains(&share) {
+                    continue;
+                }
+                let middle = start + axis * share;
+                let radius = end.start_radius + (end.radius - end.start_radius) * share;
+                let out = (at - middle).normalized();
+                let Some(on) = bark.point(node, middle, out, radius) else {
+                    continue;
+                };
+                asked += 1;
+                thin += usize::from(radius < 0.006);
+                bare += usize::from(at.distance(middle) > on.distance(middle));
+            }
+        }
+        assert!(thin > 200, "{thin} of {asked} on thin wood");
+        assert_eq!(bare, 0, "{preset:?}: {bare} of {asked} edges show");
+    }
 }

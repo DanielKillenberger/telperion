@@ -80,6 +80,24 @@ fn prickles_thin_out_with_distance_until_none_is_left() {
     assert_eq!(seen[3], 0, "{seen:?}");
 }
 
+/// One that grows a hair longer looks a hair longer, far off as near: none
+/// comes or goes for it.
+#[test]
+fn a_far_prickle_does_not_flicker_as_it_grows() {
+    let Some(gpu) = common::gpu() else { return };
+    let smooth = trunk(&gpu, &cherry(0.0), false, 5.0);
+    let of = |longer: f64| {
+        let mut family = cherry(800.0);
+        family.traits.form.prickle_length *= longer;
+        trunk(&gpu, &family, false, 5.0)
+    };
+    let (now, soon) = (of(1.0), of(1.01));
+    let (seen, turned) = (apart(&smooth, &now), apart(&now, &soon));
+    println!("{turned} of {seen} pixels turned");
+    assert!(seen > 100, "{seen} pixels show prickles");
+    assert!(turned * 12 < seen, "{turned} of {seen} pixels turned");
+}
+
 /// A tree of a landscape comes with no prickles and takes them with its near
 /// detail, while the wind blows.
 #[test]

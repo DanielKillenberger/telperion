@@ -172,3 +172,108 @@ fn a_saw_takes_the_bark_and_what_stands_on_it() {
     );
     assert_eq!(stay, all - past(&whole));
 }
+
+/// Its time is the year's own, whichever way the years are played: over no
+/// birthday and no midwinter does one lose a year or come back.
+#[test]
+fn a_prickle_ages_with_the_calendar_in_both_ways_to_play_the_years() {
+    let mut f = bark(2000., 13., 5);
+    f.traits.form.prickle_life = 3.;
+    (f.bloom.display_phase, f.bloom.season_advance) = (0.5, 0.);
+    let mut session = GrowthSession::begin(f).unwrap();
+    let low = |mut tree: Tree| {
+        let trunk = tree.nodes[1].branch;
+        let mut each = std::mem::take(&mut tree.prickles.each);
+        each.retain(|p| {
+            let node = &tree.nodes[p.node as usize];
+            node.branch == trunk && node.position.y < 1.
+        });
+        tree.prickles.each = each;
+        stand(&tree)
+    };
+    for at in [9.5, 10., 10.5, 11., 11.5, 12.] {
+        let mut sides = [Vec::new(), Vec::new()];
+        for off in [-0.001, 0., 0.001] {
+            let at = at + off;
+            session.grow_to(at).unwrap();
+            let growth = SeasonPose::growth_unfold(at, session.committed());
+            let seasons = [session.season_pose(at).unwrap(), growth];
+            for (side, season) in sides.iter_mut().zip(seasons) {
+                let (_, tree) = session.tree_at_season(season, Detail::FULL, None).unwrap();
+                side.push(low(tree));
+            }
+        }
+        for (way, side) in sides.iter().enumerate() {
+            for pair in side.windows(2) {
+                // The trunk under them thickens at a birthday, by a tenth here: a
+                // year of age would be a third of a size.
+                assert!(pair[0].len() > 50, "{} in {at}", pair[0].len());
+                for (a, b) in [(&pair[0], &pair[1]), (&pair[1], &pair[0])] {
+                    for (turn, &(_, size)) in a {
+                        let other = b.get(turn).map_or(0., |o| o.1);
+                        assert!(
+                            (size - other).abs() < 0.09,
+                            "way {way}, year {at}: {size} and {other}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A life of nothing bears nothing, whatever the density, and one past the
+/// machine's memory is refused by name before any is placed.
+#[test]
+fn no_density_is_worked_through_for_nothing() {
+    let mut f = bark(1e15, 12., 1);
+    f.traits.form.prickle_life = 0.;
+    assert!(grown(&f).prickles.is_empty());
+    f.traits.form.prickle_life = 10.;
+    let refused = skeleton(GrowInput::of(&f).unwrap())
+        .map(|_| ())
+        .unwrap_err();
+    let named =
+        matches!(refused, crate::Error::Memory { store: "prickles", needed } if needed > 1 << 50);
+    assert!(named, "{refused:?}");
+}
+
+/// On a fluted trunk too a slanted saw leaves just those whose own bark stays.
+#[test]
+fn a_slanted_saw_through_flutes_takes_what_its_bark_bore() {
+    for (preset, age) in [(Preset::OregonWhiteOak, 30.), (Preset::Telperion, 20.)] {
+        let mut f = preset.parameters();
+        f.age = age;
+        f.traits.form.prickle_density = 1500.;
+        let places = |session: &GrowthSession| {
+            let thorns = session.drawn_growth(age).unwrap().thorns.unwrap();
+            let own = thorns.foliage.instances;
+            (0..own.len()).map(|k| own.position(k)).collect::<Vec<_>>()
+        };
+        let mut session = GrowthSession::begin(f).unwrap();
+        session.grow_to(age).unwrap();
+        let whole = places(&session);
+        let up = [0.6, 0.8, 0.];
+        let over = |p: &crate::math::Vec3| up[0] * p.x + up[1] * (p.y - 0.6);
+        let slant = Solid::from_world([0.; 3], 0., &[([0., 0.6, 0.], up.map(|c| -c))]);
+        session.cut(&slant).unwrap();
+        let left = places(&session);
+        let worst = left.iter().map(over).fold(f64::MIN, f64::max);
+        assert!(
+            worst < 0.001,
+            "{preset:?}: one stands {worst} m past the face"
+        );
+        // A writhing trunk is laid anew when it is cut, its bark with it.
+        if preset == Preset::Telperion {
+            continue;
+        }
+        // Above the face's middle its high side was the bark of shoots now gone.
+        let low = whole.iter().filter(|p| p.y < 0.58 && p.x.hypot(p.z) < 0.5);
+        let near = low.filter(|p| (-0.3..-0.001).contains(&over(p)));
+        let near: Vec<_> = near.collect();
+        let kept = |p: &&&crate::math::Vec3| left.iter().any(|q| q.distance(***p) < 0.004);
+        let stay = near.iter().filter(kept).count();
+        assert!(near.len() > 40, "{preset:?}: {}", near.len());
+        assert_eq!(stay, near.len(), "{preset:?}");
+    }
+}

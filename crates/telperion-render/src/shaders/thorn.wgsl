@@ -28,11 +28,10 @@ fn thorn_limb(words: vec3<u32>) -> f32 {
 }
 
 /// The share of its size it is drawn at where a metre spans `pixels`: a foot,
-/// as wide as the prickle is long, is gone before it is a pixel wide. Each goes
-/// at a width of its own, so a trunk's grow fewer and smaller and none pops.
+/// as wide as the prickle is long, is gone before it is a pixel wide. The small
+/// go first, so a trunk's grow fewer and smaller, and none pops or flickers.
 fn thorn_shown(words: vec3<u32>, pixels: f32) -> f32 {
-    let gone = 1.0 + leaf_draw_rank(words);
-    return smoothstep(gone, 2.0 * gone, thorn_length(words) * pixels);
+    return smoothstep(1.5, 3.0, thorn_length(words) * pixels);
 }
 
 /// How far up a prickle a vertex of surface coordinate `kind` is: below nought
