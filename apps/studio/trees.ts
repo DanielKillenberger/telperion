@@ -28,18 +28,25 @@ export function recipe(params: GrowerParams, fallback?: string): string {
   const species = sourceTree(params)?.id ?? (!params.library && fallback || "ordinary");
   const { family } = presetToParams(presetById(species));
   const query = new URLSearchParams({ species, seed: String(params.seed), age: String(params.family.age) });
-  for (const p of PARAMETERS) {
-    if (p.path === "/age" || p.path === "/skeleton/seed") continue;
-    const value = readRow(params.family, p.path);
-    if (value !== readRow(family, p.path)) query.set(p.path, String(value ?? ""));
-  }
+  for (const [path, value] of Object.entries(changedRows(params.family, family))) query.set(path, value);
   return "?" + query;
+}
+
+/** The rows in which a tree differs from its base, as a link states them. One
+ * that changed its lobes states its main veins too: by those it is told from a
+ * link of before they had a row. */
+export function changedRows(family: Family, base: Family): Record<string, string> {
+  const differs = (path: string) => readRow(family, path) !== readRow(base, path);
+  const lobed = [...LOBES, "/element/lobeBluntness"].some(differs);
+  return Object.fromEntries(PARAMETERS.map(p => p.path)
+    .filter(path => path !== "/age" && path !== "/skeleton/seed" && (differs(path) || lobed && path === "/element/mainVeins"))
+    .map(path => [path, String(readRow(family, path) ?? "")]));
 }
 
 /** A link's or a Saved Look's rows on `base` under today's names, each as
  * `params/saved.rs` opens it. */
 export const currentNames = (stated: Record<string, string>, base: GrowerParams) =>
-  neighbourly(barkNames(stated, base.family), base.cleared ?? CLEARED[sourceTree(base)?.id ?? ""]);
+  neighbourly(keptRays(barkNames(stated, base.family), base.family), base.cleared ?? CLEARED[sourceTree(base)?.id ?? ""]);
 
 /** The curl from which bark is shed as paper, as `params/saved.rs` has it. */
 const PAPERY = 0.08;
@@ -63,6 +70,20 @@ function barkNames(rows: Record<string, string>, family: Family) {
     stated["/material/barkShedding"] = shares(sheds, 1) ? String(curl < PAPERY ? 0 : Number(sheds) * curl) : sheds;
   }
   return stated;
+}
+
+const LOBES = ["/element/palmate", "/element/lobeCount", "/element/lobeDepth"];
+
+/** `keep_the_rays` in `params/saved.rs`: a link that states lobes and no main
+ * veins is from before `lobeDepth` cut between those too. */
+function keptRays(rows: Record<string, string>, family: Family) {
+  if ("/element/mainVeins" in rows || !LOBES.some(path => path in rows)) return rows;
+  const [rays, lobes, depth] = LOBES.map(path => Number(rows[path] ?? readRow(family, path)));
+  if (!(rays >= 0 && rays <= 1 && depth >= 0 && depth <= 1)) return rows;
+  const lobed = lobes > 0 && depth > 0, mostly = Math.max(0, 2 * rays - 1);
+  if (!rays) return lobed ? { ...rows, "/element/lobeBluntness": "1" } : rows;
+  if (!lobed) return { ...rows, "/element/lobeDepth": "1", "/element/lobeCount": "0" };
+  return { ...rows, "/element/lobeDepth": String(depth + (1 - depth) * mostly * mostly * (3 - 2 * mostly)) };
 }
 
 /** How high and how hard each built-in kept its trunk bare while it did: what a

@@ -30,7 +30,7 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
-import { fromRecipe, libraryTree } from "./trees";
+import { fromRecipe, libraryTree, recipe } from "./trees";
 
 // The core blends, in the renderer's module.
 beforeAll(loadModule);
@@ -572,6 +572,25 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(route.mode === "tree" && paramsFromTreeRoute(route).family.material.barkShedding).toBe(0.25);
     expect(() => shed("&/material/barkShedding=0.5")).toThrow("is now /material/barkShedding");
     expect(() => fromRecipe("?species=scots-pine&/material/exfoliation=2")).toThrow("Invalid value");
+  });
+
+  it("opens a link from before lobes had main veins with the leaf it had, and a new one as written", () => {
+    const leaf = (rows: string) => {
+      const { palmate, lobeCount, lobeDepth, lobeBluntness, mainVeins } = fromRecipe("?species=ordinary" + rows).family.element;
+      return [palmate, lobeCount, lobeDepth, lobeBluntness, mainVeins];
+    };
+    expect(leaf("&/element/lobeCount=5&/element/lobeDepth=0.6")).toEqual([0, 5, 0.6, 1, 7]);
+    expect(leaf("&/element/palmate=1")).toEqual([1, 0, 1, 0, 7]);
+    expect(leaf("&/element/palmate=1&/element/lobeCount=3&/element/lobeDepth=0.3")).toEqual([1, 3, 1, 0, 7]);
+    expect(leaf("&/element/palmate=0.75&/element/lobeCount=3&/element/lobeDepth=0.5")).toEqual([0.75, 3, 0.75, 0, 7]);
+    expect(() => leaf("&/element/palmate=2")).toThrow("Invalid value");
+    // One made now says what its veins are, so nothing is read into it.
+    const base = presetToParams(presetById("ordinary"));
+    for (const rows of [{ palmate: 1, lobeDepth: 0.4 }, { lobeCount: 5, lobeDepth: 0.6 }]) {
+      const params = { ...base, family: { ...base.family, element: { ...base.family.element, ...rows } } };
+      expect(fromRecipe(recipe(params)).family.element).toEqual(params.family.element);
+      expect(diffTraitOverrides(params, "ordinary")).toHaveProperty("/element/mainVeins", "7");
+    }
   });
 
   it("extracts trait overrides from live edited Studio state", () => {
