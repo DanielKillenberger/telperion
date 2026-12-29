@@ -173,8 +173,13 @@ impl Curve {
         let limb = &self.runs[run];
         let points = &self.points[limb.first as usize..][..limb.count as usize];
         let limb_start = points[0].along;
+        let line = points.iter().map(|p| (p.centre, p.along));
+        let out = region.past_foot(line, points[0].radius);
         points.windows(2).find_map(|pair| {
             let [a, b] = [&pair[0], &pair[1]];
+            if a.along < out {
+                return None;
+            }
             let (share, plane) = region.entered(a.centre, b.centre)?;
             let least = (limb_start + HAIR - a.along) / (b.along - a.along);
             if b.along <= limb_start + HAIR {

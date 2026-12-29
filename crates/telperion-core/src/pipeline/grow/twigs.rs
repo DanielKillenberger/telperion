@@ -155,7 +155,7 @@ pub(super) struct Bearers {
 /// Half the width of the crown whose limbs end at the tips of `pose`, in metres.
 pub(super) fn crown_reach(segs: &[Segment], pose: &SaggedPose) -> f64 {
     let live = segs.iter().zip(&pose.tips).filter(|(s, _)| s.alive());
-    live.fold(0.5, |most, (_, t)| most.max(t[0].hypot_fixed(t[1])))
+    live.fold(0.0, |most, (_, t)| most.max(t[0].hypot_fixed(t[1])))
 }
 
 pub(super) fn bearing(arena: &Arena, light: &LightField, traits: &Traits) -> Result<Bearers> {
@@ -1442,14 +1442,18 @@ impl Crown<'_> {
             };
             let reach = traits.terminal_reach(limb.pa) * rad_scale * (0.55 + 0.45 * wood_factor);
             // Strong towards its bearer's end and the light, by its own draw.
+            // It leads as far as it rises, or its outer half stands out beyond
+            // the limbs of the crown.
             let grown = |key: u64, way: V3| {
                 let there = light.sample(add(p, scale(way, 0.5 * reach)));
                 let u = unit_f64(key_mix(key, 4, 5, 6));
+                let end = add(p, scale(way, reach));
+                let beyond = (end[0].hypot_fixed(end[1]) - r_h_max) / (0.5 * reach);
                 strength::of_primary(
                     u,
                     u_al,
                     (there, level),
-                    rise(traits, limb.pa, r0, way, reach),
+                    rise(traits, limb.pa, r0, way, reach).max(beyond),
                 )
             };
             let Strength { long, broad } = grown(k, d);

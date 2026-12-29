@@ -104,11 +104,13 @@ fn the_sun_reaches_a_spruces_steps_as_the_spruce() {
 
 #[test]
 fn the_sun_reaches_a_pines_steps_as_the_pine() {
-    // 14 of 16 pines were held to the bar, the worst 5 % over it, before shoots
-    // differed in strength, and 15 since, the worst 1 % over. Of the first
-    // eight, asked here, 7 and 8.
-    let pine = |seed| off(&in_the_sun(Preset::ScotsPine, 12.0, seed));
-    over_seeds("a pine's steps in the sun", 8, 1.0, pine).holds(5, 2.1);
+    // The sun from behind lies 8 % too bright on a pine's steps, of the tenth
+    // allowed. It is 8.6 % since shoots differ in strength, and 19 of 24 pines
+    // that were held to the bar are 15; the worst was 11 % over it, now 18 %.
+    let (kind, age) = (Preset::ScotsPine, Some(12.0));
+    let pine = |f: Family| off(&in_the_sun(&aged(kind, age, f.skeleton.seed)));
+    let pine = each_seed((kind, age), 24, pine);
+    over_seeds("a pine's steps in the sun", 24, 1.0, pine).holds(15, 2.1);
 }
 
 #[test]
@@ -120,7 +122,7 @@ fn the_sun_reaches_a_maples_steps_as_the_maple() {
 /// of the sun behind the eye. One step of a few hundred triangles from one side
 /// strays by chance, so a tree is held by the mean of its steps.
 fn as_much_sun_as(preset: Preset, age: f64) {
-    let said = in_the_sun(preset, age, 0);
+    let said = in_the_sun(&aged(preset, Some(age), 0));
     assert!(off(&said) <= 1.0, "{said:.2?}");
 }
 
@@ -136,8 +138,8 @@ fn off(said: &[(String, Vec<f64>)]) -> f64 {
 }
 
 /// What the sun reaches of each step's leaves, over what it does of the tree's.
-fn in_the_sun(preset: Preset, age: f64, seed: u32) -> [(String, Vec<f64>); 2] {
-    let g = grown(&aged(preset, Some(age), seed));
+fn in_the_sun(family: &Family) -> [(String, Vec<f64>); 2] {
+    let g = grown(family);
     let (element, leaves) = g.leaves.as_ref().unwrap();
     let cut = Cut::of(element);
     let wood = |s: &Step| triangles(&points(&s.wood.positions), &s.wood.indices, None);
@@ -173,7 +175,9 @@ fn in_the_sun(preset: Preset, age: f64, seed: u32) -> [(String, Vec<f64>); 2] {
             let lit = lit.sum::<f64>() / 127.0 / f.placements.len() as f64;
             reached(&shown) * (1.0 - aside * (1.0 - lit)) / whole
         };
-        let name = format!("{preset:?} at {age}, the sun {name}");
-        (name, g.steps.iter().map(share).collect())
+        (
+            format!("the sun {name}"),
+            g.steps.iter().map(share).collect(),
+        )
     })
 }

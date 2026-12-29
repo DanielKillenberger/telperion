@@ -23,48 +23,44 @@ export function crown(structure: Structure, leaves: readonly Pieces[], cells: nu
   }
   const long = Math.max(...hi.map((h, a) => h - lo[a]));
   if (!(long < Infinity)) throw RangeError("sight: the tree's foliage has a point that is not finite");
-  // No leaf and no thin wood: an empty grid no line meets.
-  if (!(long >= 0)) return { cell: 1, origin: new Float64Array(3), side: new Int32Array(3), bytes: new Uint8Array(0), density: new Float64Array(256) };
+  // No leaf and no thin wood: one empty cell.
+  if (long < 0) { lo.fill(0); hi.fill(0); }
   // As many cells as a cube of `cells` a side holds, over the crown's own box;
   // a pole's cells are held to twice `cells` along it.
   const volume = hi.reduce((v, h, a) => v * (h - lo[a]), 1), cell = Math.max(Math.cbrt(volume), long / 2, 1e-6) / cells;
   const side = Int32Array.from(hi, (h, a) => Math.floor((h - lo[a]) / cell) + 1);
   // Each cell is filled as eight, so that leaves which crowd in a part of it
   // leave the rest of it open. A piece wider than a cell fills whole ones.
-  const eighths = side.map(n => 2 * n), small = cell / 2, wide = new Float64Array(side[0] * side[1] * side[2]), total = new Float32Array(8 * wide.length);
+  const eighths = side.map(n => 2 * n), wide = new Float64Array(side[0] * side[1] * side[2]), small = new Float32Array(8 * wide.length);
   for (const { positions: P, areas, radii } of held) for (let i = 0; i < areas.length; i++) if (areas[i]) {
-    const [into, sides, size] = radii[i] > cell ? [wide, side, cell] as const : [total, eighths, small] as const;
-    spread(into, sides, (P[3 * i] - lo[0]) / size, (P[3 * i + 1] - lo[1]) / size, (P[3 * i + 2] - lo[2]) / size, radii[i] / size, areas[i] / size ** 3);
+    const broad = radii[i] > cell, size = broad ? cell : cell / 2, at = (a: number) => (P[3 * i + a] - lo[a]) / size;
+    spread(broad ? wide : small, broad ? side : eighths, at(0), at(1), at(2), radii[i] / size, areas[i] / size ** 3);
   }
-  let peak = 0;
-  for (let z = 0, i = 0; z < eighths[2]; z++) for (let y = 0; y < eighths[1]; y++) for (let x = 0; x < eighths[0]; x++, i++) {
-    total[i] += wide[(x >> 1) + side[0] * ((y >> 1) + side[1] * (z >> 1))];
-    if (total[i] > peak) peak = total[i];
-  }
+  const total = asOne(small, eighths, cell / 2).map((d, i) => d + wide[i]);
+  // The root spends the byte's steps on the thin cells, where they show.
+  const peak = total.reduce((a, b) => Math.max(a, b), 0);
   return {
     cell, origin: Float64Array.from(lo), side,
-    // The root spends the byte's steps on the thin cells, where they show.
-    bytes: Uint8Array.from(asOne(eighths, small, i => total[i]), d => Math.round(255 * Math.sqrt(Math.min(1, d / peak)))),
+    bytes: Uint8Array.from(total, d => Math.round(255 * Math.sqrt(d / peak))),
     density: Float64Array.from({ length: 256 }, (_, i) => peak * (i / 255) ** 2),
   };
 }
 
-/** The densities in cells twice as large. Eight cells as one let through what
- * they do on average: leaves that crowd in one leave the others open, so that
- * is more than their mean density would. Eight dark ones let nothing through,
- * which no density says: theirs is infinite. */
-function asOne([wide, tall, deep]: Int32Array, cell: number, density: (cell: number) => number): Float64Array {
+/** The densities `held` in cells twice as large. Eight cells as one let
+ * through what they do on average: leaves that crowd in one leave the others
+ * open, so that is more than their mean density would. */
+function asOne(held: Float32Array, [wide, tall, deep]: Int32Array, cell: number): Float64Array {
   const row = (wide + 1) >> 1, rows = (tall + 1) >> 1, shut = new Float64Array(row * rows * ((deep + 1) >> 1));
-  for (let z = 0, i = 0; z < deep; z++) for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++, i++) {
-    const d = density(i);
-    if (d) shut[(x >> 1) + row * ((y >> 1) + rows * (z >> 1))] -= Math.expm1(-cell * d) / 8;
+  for (let i = 0, z = 0; z < deep; z++) for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++) {
+    shut[(x >> 1) + row * ((y >> 1) + rows * (z >> 1))] -= Math.expm1(-cell * held[i++]) / 8;
   }
-  return shut.map(s => -Math.log1p(-s) / cell);
+  // Eight dark cells let nothing through, which no density says.
+  return shut.map(s => -Math.log1p(-Math.min(s, 1 - 1e-9)) / cell);
 }
 
 /** The crown's bytes in cells twice as large. */
 export function coarser({ cell, side, bytes, density }: Crown): Uint8ClampedArray {
-  return Uint8ClampedArray.from(asOne(side, cell, i => density[bytes[i]]), d => 255 * Math.sqrt(d / density[255]));
+  return Uint8ClampedArray.from(asOne(Float32Array.from(bytes, b => density[b]), side, cell), d => 255 * Math.sqrt(d / density[255]));
 }
 
 /** Adds `amount` about a point, all in cells: to the one cell of a piece that
@@ -73,13 +69,13 @@ export function coarser({ cell, side, bytes, density }: Crown): Uint8ClampedArra
 function spread(total: Float64Array | Float32Array, side: Int32Array, x: number, y: number, z: number, radius: number, amount: number): void {
   const wide = side[0], tall = side[1];
   if (radius <= 1) {
-    total[Math.floor(x) + wide * (Math.floor(y) + tall * Math.floor(z))] += amount;
+    total[(x | 0) + wide * ((y | 0) + tall * (z | 0))] += amount;
     return;
   }
   const from = (at: number) => Math.max(0, Math.floor(at - radius)), to = (at: number, a: number) => Math.min(side[a] - 1, Math.floor(at + radius));
   const each = (add: (cell: number, weight: number) => void) => {
     for (let k = from(z); k <= to(z, 2); k++) for (let j = from(y); j <= to(y, 1); j++) for (let i = from(x); i <= to(x, 0); i++) {
-      const weight = 1 - Math.hypot(i + 0.5 - x, j + 0.5 - y, k + 0.5 - z) / radius;
+      const weight = 1 - Math.sqrt((i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 + (k + 0.5 - z) ** 2) / radius;
       if (weight > 0) add(i + wide * (j + tall * k), weight);
     }
   };
@@ -95,7 +91,7 @@ function thinWood(structure: Structure): Pieces {
   segments(structure, (p, q, r0, r1) => {
     if (Math.max(r0, r1) >= LIMB) return;
     const long = Math.hypot(V[q] - V[p], V[q + 1] - V[p + 1], V[q + 2] - V[p + 2]);
-    positions.push((V[p] + V[q]) / 2, (V[p + 1] + V[q + 1]) / 2, (V[p + 2] + V[q + 2]) / 2);
+    for (let a = 0; a < 3; a++) positions.push((V[p + a] + V[q + a]) / 2);
     areas.push(Math.PI / 4 * (r0 + r1) * long);
     radii.push(long / 2);
   });

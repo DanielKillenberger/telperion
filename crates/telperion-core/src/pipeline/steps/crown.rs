@@ -272,11 +272,16 @@ impl<'a> Crown<'a> {
         boxes
     }
 
-    /// Its groups at most `size` metres across.
-    pub(super) fn pieces(&self, size: f64) -> Pieces {
+    /// Its groups at most `size` metres across, but for those that join one with
+    /// less than `least` square metres.
+    pub(super) fn pieces(&self, size: f64, least: f64) -> Pieces {
         let boxes = self.boxes(self.middles().collect(), size);
+        let mut groups = boxes.groups(size);
+        if least > 0.0 {
+            groups = self.joined(&boxes.order, groups, least);
+        }
         let mut pieces = Pieces {
-            groups: boxes.groups(size),
+            groups,
             order: boxes.order,
             lies: Vec::new(),
         };
@@ -289,6 +294,43 @@ impl<'a> Crown<'a> {
         });
         pieces.lies = lies;
         pieces
+    }
+
+    /// `groups`, each of less than `least` square metres one with the nearer of
+    /// those it was halved from.
+    fn joined(&self, order: &[u32], groups: Vec<Range<usize>>, least: f64) -> Vec<Range<usize>> {
+        let own = self.looks.iter().map(|l| l.length()).sum::<f64>() / 2.0;
+        let of = |group: Range<usize>| {
+            let (mut area, mut at) = (0.0, Vec3::ZERO);
+            for &i in &order[group.clone()] {
+                let leaf = self.amount(i) * own;
+                area += leaf;
+                at += transform_point(&self.matrix(i), self.own(i).middle) * leaf;
+            }
+            (group, area, at)
+        };
+        let mut out: Vec<(Range<usize>, f64, Vec3)> = Vec::with_capacity(groups.len());
+        let mut left = groups.into_iter().map(of).peekable();
+        while let Some(next) = left.next() {
+            out.push(next);
+            // One that has grown enough by joining stays.
+            while let Some(one) = out.pop_if(|g| g.1 < least) {
+                let far = |g: &(Range<usize>, f64, Vec3)| (g.2 / g.1).distance(one.2 / one.1);
+                let [before, after] = [out.last().map(far), left.peek().map(far)];
+                let onto = match (before, after) {
+                    (None, None) => {
+                        out.push(one);
+                        break;
+                    }
+                    (Some(before), after) if after.is_none_or(|after| before <= after) => out.pop(),
+                    _ => left.next(),
+                };
+                let onto = onto.expect("looked at above");
+                let span = onto.0.start.min(one.0.start)..onto.0.end.max(one.0.end);
+                out.push((span, onto.1 + one.1, onto.2 + one.2));
+            }
+        }
+        out.into_iter().map(|g| g.0).collect()
     }
 
     /// The largest of a group, which the piece takes its colour from.

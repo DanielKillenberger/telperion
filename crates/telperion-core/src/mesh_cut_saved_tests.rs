@@ -161,9 +161,8 @@ fn a_tree_cut_twice_grown_again_has_the_leaves_it_had() {
 }
 
 /// A limb an earlier year cut bears on what stands of it what it bore. A limb
-/// near the saw may bear a few leaves more or fewer: of 24 birches 22 kept to
-/// `same`, the worst off by 4 leaves of 23,493, and 21 since shoots differ in
-/// strength, the worst by 5 of 27,781.
+/// near the saw may bear a few leaves more or fewer: of 24 birches 22 keep to
+/// `same`, the worst off by 5 leaves of 27,781.
 #[test]
 fn a_tree_cut_again_in_a_later_year_has_the_leaves_it_had() {
     let birch = |seed| {

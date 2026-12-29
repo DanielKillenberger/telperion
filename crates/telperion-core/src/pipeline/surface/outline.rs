@@ -90,8 +90,12 @@ pub(crate) fn entered(
 /// ended it.
 fn first_entry(line: &[Sample], region: &Solid) -> Option<f64> {
     let (foot, end) = (line.first()?.d + HAIR, line.last()?.d);
+    let out = region.past_foot(line.iter().map(|s| (s.p, s.d)), line.first()?.r);
     let into = line.windows(2).find_map(|pair| {
         let [a, b] = [&pair[0], &pair[1]];
+        if a.d < out {
+            return None;
+        }
         let (share, _) = region.entered(a.p, b.p)?;
         (b.d > foot).then(|| (a.d + (b.d - a.d) * share).max(foot))
     });

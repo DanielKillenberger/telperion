@@ -5,10 +5,10 @@
 //! the light it grows into and its place on its bearer. It averages one, so
 //! a branch's wood is shared out unevenly and not made more.
 
-/// The weakest a shoot that lies over comes out, and one that stands plumb.
-/// A shoot that rises leads and grows its species' length with little stray;
-/// what lies over is held back or let go. So no strong shoot overtops the
-/// crown.
+/// The weakest a shoot that follows comes out, and one that leads. A leading
+/// shoot grows its species' length with little stray; what follows is held
+/// back or let go. So no strong shoot overtops the tree, nor stands far out of
+/// a sapling's crown.
 const WEAKEST: [f64; 2] = [0.45, 0.8];
 /// The mean length of a shoot, as a share of its species' reach.
 const REACH: f64 = 0.875;
@@ -32,9 +32,10 @@ pub(super) struct Strength {
     pub broad: f64,
 }
 
-/// By how much a shoot leads that rises by `rise`, the upward part of its way.
-fn lead(rise: f64) -> f64 {
-    rise.clamp(0., 1.).sqrt()
+/// By how much a shoot leads of whose way the part `of` goes up, or out beyond
+/// the crown.
+fn lead(of: f64) -> f64 {
+    of.clamp(0., 1.).sqrt()
 }
 
 /// A strength from the draw `u` in `[0, 1)`, one on average at a `favour` of
@@ -47,10 +48,11 @@ fn drawn(u: f64, favour: f64, lead: f64) -> f64 {
 }
 
 /// The strength of a shoot off a limb: `place` from the limb's foot, 0, to
-/// its end, 1; `there` the light it grows into and `level` the limb's own.
-pub(super) fn of_primary(u: f64, place: f64, (there, level): (f64, f64), rise: f64) -> Strength {
+/// its end, 1; `there` the light it grows into and `level` the limb's own;
+/// `leads` how much of its way goes up or out.
+pub(super) fn of_primary(u: f64, place: f64, (there, level): (f64, f64), leads: f64) -> Strength {
     let lit = 1. + LIGHT * ((STORED + there) / (STORED + level) - 1.);
-    let s = drawn(u, lit * (1. + PLACE * (2. * place - 1.)), lead(rise));
+    let s = drawn(u, lit * (1. + PLACE * (2. * place - 1.)), lead(leads));
     Strength {
         long: REACH * s,
         broad: s.sqrt(),

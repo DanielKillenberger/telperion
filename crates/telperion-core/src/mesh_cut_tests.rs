@@ -272,3 +272,25 @@ fn a_limb_cut_off_where_it_begins_still_has_a_face() {
         );
     }
 }
+
+/// A twig's foot is drawn within its bearer, a hair into a cut the bearer
+/// stands clear of. The rebuilt tree kept the twig and the parted one lost it.
+#[test]
+fn a_twig_that_leaves_the_cut_at_its_foot_stays() {
+    let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, 3.3, 0.0], [0.0, -1.0, 0.0])]);
+    let past = |heights: [f64; 3], reach| {
+        let line = heights.into_iter().zip([4.0, 4.01, 4.3]);
+        above.past_foot(line.map(|(y, d)| (Vec3::new(0.5, y, 1.7), d)), reach)
+    };
+    // It is out before its second point, and what goes in later is a cut.
+    assert_eq!(past([3.3005, 3.296, 3.15], 0.002), 4.01);
+    assert_eq!(past([3.3005, 3.296, 3.4], 0.002), 4.01);
+    for (heights, reach) in [
+        ([3.3005, 3.296, 3.15], 0.001),
+        ([3.3005, 3.31, 3.4], 0.002),
+        ([3.3005, 3.31, 3.15], 0.002),
+        ([3.29, 3.31, 3.4], 0.002),
+    ] {
+        assert_eq!(past(heights, reach), 4.0, "{heights:?}");
+    }
+}
