@@ -1226,6 +1226,9 @@ export function GrowerDev() {
   const keys = useRef(phone);
   keys.current = phone;
   useEffect(() => {
+    if (!mobile && (!studio || exploring || two.asked)) keys.current.setHidden(false);
+  }, [mobile, studio, exploring, two.asked]);
+  useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); if (media.matches) setOpen(false); };
     const toggle = (event: KeyboardEvent) => {
@@ -1234,7 +1237,7 @@ export function GrowerDev() {
       if (event.target instanceof HTMLTextAreaElement) return;
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
       const { on, hidden, sheet, setHidden, close } = keys.current;
-      if (event.key.toLowerCase() === "h") on ? setHidden(!hidden) : setOpen(value => !value);
+      if (event.key.toLowerCase() === "h") on || hidden ? setHidden(!hidden) : setOpen(value => !value);
       if (event.key === "Escape" && !envRef.current?.escape() && !poke.escape()) sheet ? close() : setOpen(false);
     };
     media.addEventListener("change", resize);
@@ -1384,7 +1387,8 @@ export function GrowerDev() {
     {!two.shown && <ShareButton onBeforeCopy={flushShareUrl}/>}
     <div className="tree-tools" ref={setTools}/>
     {explore.kept.length > 0 && <button onClick={() => { phone.open(null); explore.showKept(true); }}>Kept {explore.kept.length}</button>}
-    {mobile && <button onClick={() => { phone.close(); phone.setHidden(true); }}>Hide controls</button>}
+    {(mobile || studio && !exploring) &&
+      <button onClick={() => { phone.close(); phone.setHidden(true); }}>Hide controls</button>}
     <button onClick={() => { phone.open(null); setLibrary("browse"); }}>Browse Library</button>
     <button className="add-open" disabled={two.asked !== null} onClick={() => { phone.open(null); setLibrary("add"); }}>Add to library</button>
     <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
@@ -1485,11 +1489,11 @@ export function GrowerDev() {
     if (of.picture) rememberPicture(params, of.picture);
     explore.like(of, [], sheetView);
   };
-  const classes = ["gd", mobile && "phone", mobile && phone.hidden && "clear", paired && "pair", !studio && "finding",
+  const classes = ["gd", mobile && "phone", phone.hidden && "clear", paired && "pair", !studio && "finding",
     !paired && studio && open && "open", !paired && exploring && "exploring"].filter(Boolean).join(" ");
   return <div className="over-bar">{bar}<main ref={phone.root} onPointerDownCapture={e => pauseOnEdit(e.target)} onFocusCapture={e => pauseOnEdit(e.target)}
     onChangeCapture={e => pauseOnEdit(e.target)} className={classes}>
-    {mobile && !paired && phone.hidden && <button className="glass restore" onClick={() => phone.setHidden(false)}>Show controls</button>}
+    {!paired && phone.hidden && <button className="glass restore" onClick={() => phone.setHidden(false)}>Show controls</button>}
     <div className="stage-window"><canvas data-built={params === working && !!stats && !refused}
       data-revision={snapshot?.revision} data-foliage={stats?.foliageInstances}
       className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
