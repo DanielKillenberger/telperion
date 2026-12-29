@@ -313,6 +313,8 @@ fn filled(
 
 /// How a frame of white at two samples of every pixel over black leaves.
 enum Leaving {
+    /// Two samples of black widened wood, each a quarter covered.
+    FineWood,
     /// Resolved by the composite into the caller's picture.
     Resolved,
     /// Under an overlay of this value over those same two samples, or of
@@ -338,11 +340,15 @@ fn half_white(grade: Grade, leaving: Leaving) -> Option<Vec<u8>> {
     let scene = fill_pipeline(&gpu, FORMAT, output.samples, two);
     let over = fill_pipeline(&gpu, output.format, output.samples, two);
     let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor::default());
-    let black = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+    let mut background = wgpu::Color::BLACK;
+    if matches!(leaving, Leaving::FineWood) {
+        background.a = -0.75;
+    }
+    let black = wgpu::LoadOp::Clear(background);
     let picture = hdr.scene().colour;
     filled(&mut encoder, &scene, picture, None, black, Some(1.0));
     let (target, overlay, last) = match leaving {
-        Leaving::Resolved => (whole, false, None),
+        Leaving::Resolved | Leaving::FineWood => (whole, false, None),
         Leaving::Overlaid(value) => (whole, true, Some(value)),
         Leaving::Unresolved => (whole.kept(), false, Some(None)),
     };
@@ -361,6 +367,20 @@ fn half_white(grade: Grade, leaving: Leaving) -> Option<Vec<u8>> {
     gpu.submit([encoder.finish()]);
     let still = readback(&gpu, &frame, SIZE.0, SIZE.1, Default::default()).expect("a still");
     Some(still.rgba.chunks(4).map(|p| p[0]).collect())
+}
+
+#[test]
+fn widened_wood_covers_only_its_share_of_the_four_samples() {
+    let grade = Grade {
+        exact: true,
+        cinema: false,
+    };
+    let Some(frame) = half_white(grade, Leaving::FineWood) else {
+        return;
+    };
+    // Half of the pixel is white and the other half still lets 3/4
+    // of that white through. The readback is sRGB.
+    assert!(frame.iter().all(|v| v.abs_diff(240) <= 2), "{}", frame[0]);
 }
 
 /// A frame of several samples is toned a sample at a time and resolved
