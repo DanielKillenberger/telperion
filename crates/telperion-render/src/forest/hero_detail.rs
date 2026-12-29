@@ -2,7 +2,7 @@
 //! its wood packed per run, its crown leaf by leaf, and the solver its sway
 //! comes from. It travels as a packet (`wire::detail`); nothing here needs a
 //! device, so any thread can do it.
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 use telperion_core::{mesh, surface::POINT_WORDS, wind::WindSolver};
 
@@ -22,18 +22,19 @@ use crate::{
 };
 
 /// Wood and leaves are empty where the tree has none.
-pub(super) struct HeroDetail {
+pub(super) struct HeroDetail<'m> {
     pub points: Vec<[u32; POINT_WORDS]>,
     pub segments: Vec<CurveSegmentGpu>,
     /// Its gathered twigs, the last of `points`.
     pub twigs: TwigSpan,
     pub crown: Arc<PackedFoliage>,
     pub wind: WindSolver,
-    pub organ: Option<OrganDetail>,
+    pub organ: Option<OrganDetail<'m>>,
 }
 
-/// The flowers or fruit of the mesh, beside their placements.
-pub(super) struct OrganDetail {
+/// The flowers or fruit of the mesh and its prickles.
+pub(super) struct OrganDetail<'m> {
+    pub foliage: Cow<'m, mesh::Foliage>,
     pub head: CrownHead,
     pub states: Vec<u8>,
     /// The limb each rides, where any moves.
@@ -41,28 +42,31 @@ pub(super) struct OrganDetail {
     pub masses: Vec<f32>,
 }
 
-impl OrganDetail {
-    fn of(foliage: &mesh::Foliage, limbs: Option<Vec<u32>>) -> Self {
+impl<'m> OrganDetail<'m> {
+    fn of(foliage: Cow<'m, mesh::Foliage>, limbs: Option<Vec<u32>>) -> Self {
         Self {
             head: CrownHead::of(&foliage.instances),
             states: states(&foliage.instances),
             limbs: limbs.unwrap_or_default(),
-            masses: crate::mass::grid(&foliage.instances, crate::submit::crown_of(foliage)),
+            masses: crate::mass::grid(&foliage.instances, crate::submit::crown_of(&foliage)),
+            foliage,
         }
     }
 }
 
-impl HeroDetail {
-    pub fn of(hero: &HeroMesh) -> Result<Self> {
+impl<'m> HeroDetail<'m> {
+    pub fn of(hero: &'m HeroMesh) -> Result<Self> {
         let mesh = &hero.mesh;
+        let organ = crate::thorn::borne(mesh);
         let mut wind = WindSolver::default();
         wind.set_tree(
             &mesh.curve,
             mesh.motion,
             mesh.bounds,
             hero.crown.is_none().then_some(&mesh.foliage.instances),
-            mesh.organ.as_ref().map(|o| &o.instances),
+            organ.as_ref().map(|o| &o.instances),
         );
+        wind.stand_on(crate::thorn::runs(mesh));
         let (limbs, organ_limbs) = wind.take_lazy_maps();
         let (crown, twigs) = match &hero.crown {
             Some((crown, twigs)) => (Arc::clone(crown), Arc::clone(twigs)),
@@ -78,7 +82,7 @@ impl HeroDetail {
             (points, segments) = Default::default();
         }
         let twigs = append(&mesh.curve, &twigs, wind.run_to_limb(), &mut points)?;
-        let bearing = mesh.organ.as_ref().filter(|o| !o.instances.is_empty());
+        let bearing = organ.filter(|o| !o.instances.is_empty());
         Ok(Self {
             points,
             segments,

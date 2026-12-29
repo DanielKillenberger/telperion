@@ -126,12 +126,21 @@ pub(super) fn place(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
     Ok(())
 }
 
-/// A saw that meets a limb at a slant takes more of its bark on one side: the
-/// buds that sit past the face there are gone with it.
+/// The buds that sit past a saw's face are gone with the bark there.
 pub(crate) fn go_with_the_bark(tree: &mut Tree) {
     if tree.faces.is_empty() || tree.wood_blooms.is_empty() {
         return;
     }
+    let mut buds = std::mem::take(&mut tree.wood_blooms);
+    let left = left_by_the_saws(tree);
+    buds.retain(|bud| left(bud.bloom.node, bud.seat));
+    drop(left);
+    tree.wood_blooms = buds;
+}
+
+/// Whether the saws left the bark at a place on the edge into a node: one that
+/// meets a limb at a slant takes more of it on one side.
+pub(crate) fn left_by_the_saws(tree: &Tree) -> impl Fn(u32, Vec3) -> bool + '_ {
     let nodes = &tree.nodes;
     let end = |face: &CutFace| {
         let [x, y, z] = face.drawn.aside;
@@ -151,15 +160,14 @@ pub(crate) fn go_with_the_bark(tree: &mut Tree) {
     };
     let mut ends: Vec<_> = tree.faces.iter().map(end).collect();
     sort_by(&mut ends, |a, b| a.0.cmp(&b.0));
-    tree.wood_blooms.retain(|bud| {
-        let on = bud.bloom.node;
+    move |on: u32, seat: Vec3| {
         let run = nodes[on as usize].branch;
         let Ok(k) = ends.binary_search_by_key(&run, |end| end.0) else {
             return true;
         };
         let (_, met, middle, normal) = &ends[k];
-        on <= met.start || on > met.end || (bud.seat - *middle).dot(*normal) <= 0.
-    });
+        on <= met.start || on > met.end || (seat - *middle).dot(*normal) <= 0.
+    }
 }
 
 /// The buds the grower still counts on each year's wood.

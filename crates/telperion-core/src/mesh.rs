@@ -15,6 +15,27 @@ pub struct Foliage {
     pub instances: foliage::Instances,
 }
 
+/// The prickles on a tree's bark: a cone of cork, once for each place one
+/// stands at. The surface coordinate runs along it from 0 at the bark, whose
+/// colour it has there, to 1 at its point.
+#[cfg(feature = "geometry")]
+#[derive(Debug, Clone)]
+pub struct Thorns {
+    pub foliage: Foliage,
+    /// How long one is where its placement's scale is 1, in metres.
+    pub length: f64,
+    /// How thick the limb under each is, in metres: how old its bark looks.
+    pub radii: Vec<f32>,
+    /// The run of the curve each stands on; empty where no curve was asked for.
+    pub runs: Vec<u32>,
+}
+
+#[cfg(feature = "geometry")]
+impl Thorns {
+    /// The colour of its cork: linear red, green and blue.
+    pub const CORK: [f32; 3] = [0.29, 0.255, 0.22];
+}
+
 /// Everything a renderer needs for one tree: the wood as curves, which the
 /// renderer surfaces at the screen's error (fn-208), foliage as one element
 /// plus its instances, and the union bounds. `wood` is the same wood as the
@@ -31,6 +52,9 @@ pub struct TreeMesh {
     /// none where the tree flowers nowhere (fn-216).
     #[cfg(feature = "geometry")]
     pub organ: Option<Foliage>,
+    /// The prickles on its bark; none where it bears none.
+    #[cfg(feature = "geometry")]
+    pub thorns: Option<Thorns>,
     /// The box round the buffers this mesh carries: the wood's, the leaves'
     /// and the flowers'. The wood's is the CPU surface's where `build` made
     /// one and the curve's where `drawn` made none, so `build` and `drawn`
@@ -725,6 +749,11 @@ pub(crate) fn assembled(outputs: pipeline::Outputs) -> Result<TreeMesh> {
         Some(o) => union(bounds, o.instances.bounds(&o.element)?.map(Bounds::from)),
         None => bounds,
     };
+    #[cfg(feature = "geometry")]
+    let bounds = match outputs.thorns.as_ref().map(|t| &t.foliage) {
+        Some(t) => union(bounds, t.instances.bounds(&t.element)?.map(Bounds::from)),
+        None => bounds,
+    };
     let bounds = bounds.ok_or(Error::InvalidInput("mesh has no geometry"))?;
     Ok(TreeMesh {
         wood,
@@ -736,6 +765,8 @@ pub(crate) fn assembled(outputs: pipeline::Outputs) -> Result<TreeMesh> {
         },
         #[cfg(feature = "geometry")]
         organ: outputs.organ,
+        #[cfg(feature = "geometry")]
+        thorns: outputs.thorns,
         bounds,
         motion: outputs.motion_rig,
     })

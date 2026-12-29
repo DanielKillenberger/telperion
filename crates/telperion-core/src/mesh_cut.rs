@@ -17,6 +17,8 @@ pub struct StandingTree {
     /// The run each leaf and each flower hangs on, or none once it fell.
     leaves: Vec<Option<u32>>,
     flowers: Vec<Option<u32>>,
+    /// The run each prickle stands on, or none once it fell.
+    prickles: Vec<Option<u32>>,
     pieces: Vec<WoodPickPiece>,
     /// How far along the wood each run still stands.
     kept: Vec<f64>,
@@ -30,10 +32,11 @@ pub struct Severed {
     pub wood: Vec<PartedChunk>,
     /// What falls by what still holds together, by run.
     pub stems: Stems,
-    /// The leaves and the flowers that fall with it, by their place in the
-    /// mesh, each with the run it hung on.
+    /// The leaves, the flowers and the prickles that fall with it, by their
+    /// place in the mesh, each with the run it was on.
     pub leaves: Vec<[u32; 2]>,
     pub flowers: Vec<[u32; 2]>,
+    pub prickles: Vec<[u32; 2]>,
     /// The limbs an earlier cut ended whose ends it took, the faces there with
     /// them.
     pub bared: Vec<u32>,
@@ -78,10 +81,12 @@ impl StandingTree {
             let seats = crate::wind::seats(&mesh.curve, &held);
             seats.into_iter().map(Some).collect()
         });
+        let runs = mesh.thorns.as_ref().map_or(&[][..], |t| &t.runs);
         Ok(Self {
             pieces: pick::pieces(&tree, &owners),
             leaves: leaves.into_iter().map(Some).collect(),
             flowers,
+            prickles: runs.iter().copied().map(Some).collect(),
             kept: Vec::new(),
             session,
             mesh,
@@ -111,12 +116,22 @@ impl StandingTree {
             end.shape.fit(&edge.pieces);
         }
         let placed = &self.mesh.foliage.instances;
-        let leaves = fallen(&mut self.leaves, |k| placed.position(k), &parting, curve);
+        let leaves = fallen(&mut self.leaves, |k, run| {
+            parting.takes(curve, run, placed.position(k))
+        });
         let organ = self.mesh.organ.as_ref();
         let flowers = organ.map_or(Vec::new(), |organ| {
             // A cluster falls whole, however far below the cut its fruit hangs.
             let held = self.session.held(&organ.instances);
-            fallen(&mut self.flowers, |k| held[k], &parting, curve)
+            fallen(&mut self.flowers, |k, run| {
+                parting.takes(curve, run, held[k])
+            })
+        });
+        let prickles = self.mesh.thorns.as_ref().map_or(Vec::new(), |thorns| {
+            let at = |k| thorns.foliage.instances.position(k);
+            fallen(&mut self.prickles, |k, run| {
+                parting.bares(curve, &ends, run, at(k))
+            })
         });
         let ended = self.kept.iter().zip(&parting.kept).enumerate();
         let bared = ended
@@ -130,6 +145,7 @@ impl StandingTree {
             stems,
             leaves,
             flowers,
+            prickles,
             bared,
             limbs,
             ends,
@@ -257,16 +273,11 @@ impl GrowthSession {
     }
 }
 
-/// The placements that fall, each let go by its limb.
-fn fallen(
-    limbs: &mut [Option<u32>],
-    held: impl Fn(usize) -> Vec3,
-    parting: &Parting,
-    curve: &Curve,
-) -> Vec<[u32; 2]> {
+/// The placements that fall, by which and its limb, each let go by that.
+fn fallen(limbs: &mut [Option<u32>], falls: impl Fn(usize, u32) -> bool) -> Vec<[u32; 2]> {
     let mut out = Vec::new();
     for (k, limb) in limbs.iter_mut().enumerate() {
-        let run = limb.filter(|&run| parting.takes(curve, run, held(k)));
+        let run = limb.filter(|&run| falls(k, run));
         if let Some(run) = run {
             *limb = None;
             out.push([k as u32, run]);

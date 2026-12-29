@@ -1593,6 +1593,17 @@ fn convert_parts(
         };
         super::wood_buds::place(&mut tree, &stock, buds)?;
     }
+    if traits.prickle_density > 0. {
+        let bark = super::prickles::Bark {
+            arena,
+            first: &seg_first_node,
+            tip: &seg_tip_node,
+            lifts: &lifts,
+            scale,
+            passed: season.passed,
+        };
+        super::prickles::place(&mut tree, &bark, traits)?;
+    }
     super::limb_ends::keep(&mut tree, arena, &seg_tip_node, &lit, flowering, buds.stay)?;
     tree.root_wood_radius = root_wood(&tree, collar.wood_radius);
     tree.roots = if traits.roots.adventitious_rooting > 0. && traits.coarse_root_ratio > 0. {

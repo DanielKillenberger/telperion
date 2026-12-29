@@ -660,15 +660,7 @@ fn packed(
 /// The box every floret stands in, a petal's reach round their positions.
 fn reference(matrices: &[Matrix], p: &BloomParams) -> Reference {
     let at = |(m, _): &Matrix| Vec3::new(m[12] as f64, m[13] as f64, m[14] as f64);
-    let first = matrices.first().map_or(Vec3::ZERO, at);
-    let (lo, hi) = matrices.iter().map(at).fold((first, first), |(lo, hi), v| {
-        (
-            Vec3::new(lo.x.min(v.x), lo.y.min(v.y), lo.z.min(v.z)),
-            Vec3::new(hi.x.max(v.x), hi.y.max(v.y), hi.z.max(v.z)),
-        )
-    });
-    let pad = Vec3::new(1.0, 1.0, 1.0) * p.petal_length;
-    Reference::spanning(lo - pad, hi + pad)
+    Reference::round(&mut matrices.iter().map(at), p.petal_length)
 }
 
 /// One node's inflorescence, its florets appended to `out`.
@@ -1140,7 +1132,7 @@ impl Axis {
 
 /// A floret's transform: its axis along the stalk, its first petal's face
 /// toward `face`, at `size` of the element.
-fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
+pub(super) fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
     let side = axis.cross(face);
     let m = [
         side.x * size,

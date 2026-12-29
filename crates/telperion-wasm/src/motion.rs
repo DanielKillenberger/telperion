@@ -23,6 +23,8 @@ pub(crate) struct Motion {
     /// The limb of each leaf and of each floret, in placement order.
     pub(crate) foliage: Vec<u32>,
     pub(crate) organ: Vec<u32>,
+    /// The limb of each prickle: its run's.
+    pub(crate) prickles: Vec<u32>,
     /// Two words a limb: its parent (`u32::MAX` at a root) and its order.
     pub(crate) links: Vec<u32>,
 }
@@ -42,7 +44,7 @@ impl Motion {
     pub(crate) fn of(
         curve: &Curve,
         rig: MotionRig,
-        hierarchy: &MotionHierarchy,
+        (hierarchy, prickles): (&MotionHierarchy, &[u32]),
         wood: Option<&SurfaceMesh>,
         organ: Option<&Instances>,
     ) -> Result<Self> {
@@ -54,6 +56,7 @@ impl Motion {
         let limb = |run: u32| solver.run_to_limb().get(run as usize).copied().unwrap_or(0);
         let mut foliage = reserved(hierarchy.foliage_limbs.len())?;
         foliage.extend(hierarchy.foliage_limbs.iter().map(|&run| limb(run)));
+        let prickles = prickles.iter().map(|&run| limb(run)).collect();
         let mut chunks = reserved(wood.map_or(0, |w| w.chunks.len()))?;
         for (k, chunk) in wood.iter().flat_map(|w| w.chunks.iter().enumerate()) {
             let mut ids = reserved(chunk.positions.len() / 3)?;
@@ -76,6 +79,7 @@ impl Motion {
             wood: chunks,
             foliage,
             organ,
+            prickles,
             links,
         })
     }

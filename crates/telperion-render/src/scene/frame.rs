@@ -657,6 +657,8 @@ fn organ(
     );
     // An organ draws no wood, so the wood's rows carry its stalk's colour,
     // with how far it has left the shoot's, and its cup's.
+    // A prickle's foot is the bark's colour, which its own rows then hold.
+    (u.fissure, u.crest) = (u.bark, u.shoot);
     let [stalk, cup] = m.stalk_colours();
     u.shoot = colour(stalk[0], stalk[1], stalk[2], m.stalk_share as f32);
     u.bark = colour(cup[0], cup[1], cup[2], u.bark[3]);

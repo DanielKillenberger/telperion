@@ -21,6 +21,14 @@ You change no code, unless you draw autumn through the C interface. Every named 
 - **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
 - **New in C: `telperion_start_threads(count)`** sets how many threads bake and cut. Until now it was one for every core of the computer, and a game that ran meanwhile had to wait for one. The plugin starts as many as Unreal has background workers, two fewer than the computer has threads, and they give way to the game.
 
+### Neighbours can be taller
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/neighbourHeight`** is how tall the wood stands that `neighbourCloseness` puts round a tree, as a share of the tree's own height. It was always half; that is the default. At 0.6 or 0.7 a forest tree gets a longer bare trunk, shorter limbs and a narrower crown. The beech starves from about 0.85 up.
+- **It does nothing where `neighbourCloseness` is 0**: a tree alone has no neighbours.
+- In the Studio it is "Height of the neighbours", under Trunk.
+
 ### Trees bear woody cones that stay for years
 
 You change no code, and every tree you have looks as before. Two new rows under `/bloom` do nothing until you set them.
@@ -40,6 +48,16 @@ You change no code, and no tree changes until you ask for it.
 - **New: `/traits/form/shootHardening`**, from 0 to 1, says how readily a young shoot's tip dies back into a thorn, as a blackthorn's do. The shoot stops short and its end is bare wood that comes to a point. Short shoots harden first; at 1 every shoot does, and every limb runs out in a thorn until its bud grows on.
 - **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
 - **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
+
+### Trunks can bear prickles
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/prickleDensity`** is how many cones of cork a square metre of young bark bears, as on a kapok or a silk floss tree. About 300 looks like a lightly armed silk floss trunk, 500 to 800 like a heavily armed one.
+- **`prickleLength`, `prickleHook` and `prickleLife`** beside it say how far an old one stands out in metres, how far their points bend back, and how many years one lasts. Each keeps growing while it lives, so large ones stand among small ones.
+- **They age with the bark.** As a trunk widens, its prickles move apart and new ones grow on the new bark between them. In the end they wear down and drop, so an old trunk is nearly bare while its young limbs are still armed.
+- **Studio, three.js and glTF files carry them.** In three.js they are one more instanced mesh, named `prickles`; `tree.cut` and the wind take them along. A stored tree output has none until you build it again.
+- **Unreal does not draw them yet.**
 
 ### In three.js each stem a cut lets go of falls by itself
 
@@ -77,6 +95,7 @@ Every shipped tree looks as before; only trees of your own with `scaleAppress` a
 - **A shoot whose leaves are pressed to it forks into thin cords**, each clothed to its tip: in one plane as a red cedar's (`sprayFlatten` 1) or all round as a sugi's (0). Leaves too long for it, as a monkey puzzle's, leave the shoot whole.
 - **Scales in pairs keep their fan.** `oppositeLeaves` used to close it.
 - **The number of scales follows from their length**, so a shoot of 3 mm scales draws about 9,000 triangles close up. A 40-year hinoki took 18 ms a frame from 6 m in our measurement, a Norway spruce 19.
+- **`sideBudBreak` says how readily such a shoot's side buds open**, new under `/canopy`, 0 to 1. At 1, the default, it opens all its branches; at 0.3 it is a few long ropes, as a sugi's. The buds near the tip open first.
 
 ### Old trees may keep their dead limbs
 
