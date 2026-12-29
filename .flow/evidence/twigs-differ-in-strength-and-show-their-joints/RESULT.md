@@ -90,7 +90,7 @@ Over the bar 5 trees before (worst 3.5), 3 now (worst 3.2). The one tree the sui
 | A birch cut again, 24 trees | 22, worst off by 4 leaves | 22, by 5 |
 | The same, 96 trees, not in the suite | 79, 7 off by more than 8, worst 160 | 84, 4 off by more than 8 |
 | A spruce's leaf at 1.05 leaf years, 24 trees within 5 % | 14, worst 25 % | 13, worst 17 % |
-| A pine's steps in the sun, 24 trees, 15 must keep | 19, worst 11 % over | 15, worst 18 % over |
+| A pine's steps in the sun, 24 trees, 15 must keep | 19, worst 11 % over | 16, worst 18 % over |
 | Glimpses through 24 birches and 24 cherries, worst, 4000 leaves read | 1.50 and 2.47 degrees | 1.55 and 1.51 |
 | Sun over shade leaves, maple: by light alone, under 0.96 | 0.941 | 0.944 |
 | The same in all, under 1 | 0.945 | 0.969 |
@@ -102,6 +102,6 @@ The last asked whether the limb hit has a capsule, which no limb under 3 cm has:
 
 Unchanged test, but near its bar: an oak's cut faces grown over, at most 2 %, 24 trees: 0.55 % in the mean and 1.6 % at worst, now 0.76 % and 1.9 %.
 
-Known fault: with the sun behind it a far pine is drawn too bright, by 8.0 % in the mean of 24 trees before and by 8.6 % now, against a bar at 10 %. So a few more trees tip over it, and at 15 of 15 the test has no room left. It is how leaves take light from behind and not mended here; a change to that light is to be read against this test (host, 29 Dec 2026).
+Known fault: with the sun behind it a far pine is drawn too bright, by 8.0 % in the mean of 24 trees before and by 8.6 % now, against a bar at 10 %. So a few more trees tip over it, and at 16 of 24, where 15 must keep, the test has little room left. It is how leaves take light from behind and not mended here; a change to that light is to be read against this test (host, 29 Dec 2026).
 
 Unchanged test, bar 0.65: the share of a spruce's long shoots that are ruler straight, each of one internode, rose from 0.54 to 0.59 on the shipped tree and from 0.22 to 0.41 on the control. The next spec takes it up.

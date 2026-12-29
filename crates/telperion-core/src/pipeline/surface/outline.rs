@@ -70,7 +70,7 @@ pub(crate) fn entered(
         samples::sample_path(
             tree, height, params, extra, &paths, run, &distance, &mut line,
         );
-        let at = first_entry(&line, region)?;
+        let at = first_entry(&line, region, run.parent != usize::MAX)?;
         let nodes = &paths.nodes[run.start..run.end];
         let k = (1..nodes.len()).find(|&k| distance[nodes[k]] >= at)?;
         let [below, on] = [nodes[k - 1], nodes[k]];
@@ -87,10 +87,15 @@ pub(crate) fn entered(
 }
 
 /// How far along `line` first goes into `region`, but for a cut that already
-/// ended it.
-fn first_entry(line: &[Sample], region: &Solid) -> Option<f64> {
-    let (foot, end) = (line.first()?.d + HAIR, line.last()?.d);
-    let out = region.past_foot(line.iter().map(|s| (s.p, s.d)), line.first()?.r);
+/// ended it. A limb `borne` by another may have its foot in there and stay.
+fn first_entry(line: &[Sample], region: &Solid, borne: bool) -> Option<f64> {
+    let (first, end) = (line.first()?, line.last()?.d);
+    let foot = first.d + HAIR;
+    let out = if borne {
+        region.past_foot(line.iter().map(|s| (s.p, s.d)), first.r)
+    } else {
+        first.d
+    };
     let into = line.windows(2).find_map(|pair| {
         let [a, b] = [&pair[0], &pair[1]];
         if a.d < out {

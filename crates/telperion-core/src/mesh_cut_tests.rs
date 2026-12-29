@@ -276,6 +276,18 @@ fn a_limb_cut_off_where_it_begins_still_has_a_face() {
 /// A twig's foot is drawn within its bearer, a hair into a cut the bearer
 /// stands clear of. The rebuilt tree kept the twig and the parted one lost it.
 #[test]
+fn a_trunk_whose_foot_is_in_the_cut_goes() {
+    let tree = standing("silver-birch");
+    let curve = &tree.mesh.curve;
+    let foot = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.02, 0.0], [0.0, 1.0, 0.0])]);
+    let trunk = curve.runs.iter().position(|run| run.trunk).unwrap();
+    let points = &curve.points[curve.runs[trunk].first as usize..];
+    assert!(points[0].centre.y < 0.02 && points[0].radius > 0.05);
+    let kept = curve.parting(&foot, &[]).kept;
+    assert!(kept[trunk] < points[0].along + 0.002, "{}", kept[trunk]);
+}
+
+#[test]
 fn a_twig_that_leaves_the_cut_at_its_foot_stays() {
     let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, 3.3, 0.0], [0.0, -1.0, 0.0])]);
     let past = |heights: [f64; 3], reach| {
