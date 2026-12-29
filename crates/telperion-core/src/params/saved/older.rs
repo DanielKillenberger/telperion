@@ -199,7 +199,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/shootHardening", 0.0),
     ("/traits/form/thornLength", 0.02),
     ("/traits/form/prickleDensity", 0.0),
-    ("/traits/form/prickleLength", 0.022),
+    ("/traits/form/prickleLength", 0.04),
     ("/traits/form/prickleHook", 0.0),
     ("/traits/form/prickleLife", 25.0),
     ("/traits/form/deadWoodYearsPerCm", 0.0),

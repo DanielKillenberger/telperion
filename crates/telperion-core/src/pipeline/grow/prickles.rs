@@ -1,12 +1,15 @@
 //! Prickles: cones of cork that stand on the bark of a silk floss or a kapok.
 //! Young bark bears `prickleDensity` of them on every square metre. A limb's
 //! bark widens as its rings pile up, and only the bark a year adds brings
-//! prickles of its own, so those that stand there move apart. Each grows, wears
-//! down and is shed when its time is up.
+//! prickles of its own, so those that stand there move apart. Each lays down
+//! cork at its own pace for as long as it lives, so the old stand large among
+//! the young, then wears down and is shed.
 //!
 //! The limb's yearly rings say how much bark it had in each year. A stretch of
 //! limb bears its next prickle once its bark has room for one more, at a place
-//! that is that prickle's own for good, so none slides along the limb.
+//! that is that prickle's own for good, so none slides along the limb. The
+//! places are random (Lefebvre and others, Annals of Botany 2022), so some stand
+//! in pairs.
 use super::arena::Arena;
 use super::traits::Traits;
 use crate::{
@@ -21,17 +24,12 @@ use std::f64::consts::TAU;
 
 /// The stretch of limb whose bark is counted by itself, in metres.
 const CELL: f64 = 0.1;
-/// The share of its life a prickle takes to grow, and to wear down.
-const GROWS: f64 = 0.3;
+/// The share of its life a prickle takes to wear down.
 const WEARS: f64 = 0.25;
-/// The size of the smallest full-grown one.
-const SMALLEST: f64 = 0.65;
+/// How fast the slowest grows, as a share of the fastest.
+const SLOWEST: f64 = 0.4;
 /// The size below which it is not there yet, or no more.
-const LEAST: f64 = 0.02;
-/// The shares of a cell and of a turn from one prickle to the next, which
-/// spread any number of them evenly, and how far each strays from that.
-const STEPS: [f64; 2] = [0.754_877_666_246_693, 0.569_840_290_998_053];
-const STRAY: f64 = 0.12;
+const LEAST: f64 = 0.005;
 /// The foot's radius, in lengths.
 pub(crate) const FOOT: f64 = 0.5;
 
@@ -86,13 +84,11 @@ fn uniform(key: u64, part: u64) -> f64 {
     draw(child(key, part)) as f64 / (1u64 << 53) as f64
 }
 
-/// The size of a prickle `age` years old that lasts `life`.
-fn grown(age: f64, life: f64) -> f64 {
-    let ease = |x: f64| {
-        let x = x.clamp(0., 1.);
-        x * x * (3. - 2. * x)
-    };
-    ease(age / (GROWS * life)) * ease((life - age) / (WEARS * life))
+/// The size of a prickle `age` years old that lasts `life`, where one lasts
+/// `mean`: a year's cork is as thick in every year.
+fn grown(age: f64, life: f64, mean: f64) -> f64 {
+    let worn = ((life - age) / (WEARS * life)).clamp(0., 1.);
+    age / mean * worn * worn * (3. - 2. * worn)
 }
 
 pub(super) fn place(tree: &mut Tree, bark: &Bark, traits: &Traits) -> Result<()> {
@@ -142,13 +138,9 @@ fn on_limb(
             radius += ring * bark.scale;
             room = start + traits.prickle_density * TAU * radius * CELL;
             while (next + 1) as f64 <= room {
-                let own = child(key, next + 4);
+                let own = child(key, next + 1);
                 let born = year as f64 + ((next + 1) as f64 - before) / (room - before);
-                let place = |axis: usize| {
-                    let even = uniform(key, axis as u64 + 1) + next as f64 * STEPS[axis];
-                    even + STRAY * (uniform(own, axis as u64) - 0.5)
-                };
-                let (up, round) = (place(0).rem_euclid(1.), place(1));
+                let (up, round) = (uniform(own, 0), uniform(own, 1));
                 next += 1;
                 let age = years - 1. + bark.opened - born;
                 let life = traits.prickle_life * (0.5 + uniform(own, 2));
@@ -170,8 +162,9 @@ fn on_limb(
                 let Some(seat) = prickle.seat(tree) else {
                     continue;
                 };
-                let full = SMALLEST + (1. - SMALLEST) * uniform(own, 3);
-                let size = full * grown(age, life) * seat.radius / (seat.radius + foot);
+                let pace = SLOWEST + (1. - SLOWEST) * uniform(own, 3);
+                let size = pace * grown(age, life, traits.prickle_life);
+                let size = size * seat.radius / (seat.radius + foot);
                 let ground = bark.lifts.get(node).copied().unwrap_or_default();
                 if size < LEAST || seat.seat.y <= ground {
                     continue;

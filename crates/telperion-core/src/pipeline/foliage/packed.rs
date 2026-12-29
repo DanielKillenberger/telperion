@@ -55,6 +55,19 @@ impl Default for Reference {
 }
 
 impl Reference {
+    /// The box round `points`, `pad` wider on every side; at the origin where
+    /// there are none.
+    pub(crate) fn round(points: &mut dyn Iterator<Item = Vec3>, pad: f64) -> Self {
+        let first = points.next().unwrap_or(Vec3::ZERO);
+        let (mut low, mut high) = (first, first);
+        for p in points {
+            low = Vec3::new(low.x.min(p.x), low.y.min(p.y), low.z.min(p.z));
+            high = Vec3::new(high.x.max(p.x), high.y.max(p.y), high.z.max(p.z));
+        }
+        let pad = Vec3::new(pad, pad, pad);
+        Self::spanning(low - pad, high + pad)
+    }
+
     /// The box spanning two corners, in either order, with a negative or
     /// unmeasurable side flattened to none.
     pub fn spanning(a: Vec3, b: Vec3) -> Self {

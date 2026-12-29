@@ -14,8 +14,8 @@ You change no code, and no tree changes until you ask for it.
 
 You change no code, and no tree changes until you ask for it.
 
-- **New: `/traits/form/prickleDensity`** is how many cones of cork a square metre of young bark bears, as on a kapok or a silk floss tree. 200 to 300 looks like a young silk floss trunk.
-- **`prickleLength`, `prickleHook` and `prickleLife`** beside it say how far they stand out in metres, how far their points bend back, and how many years one lasts.
+- **New: `/traits/form/prickleDensity`** is how many cones of cork a square metre of young bark bears, as on a kapok or a silk floss tree. About 300 looks like a lightly armed silk floss trunk, 500 to 800 like a heavily armed one.
+- **`prickleLength`, `prickleHook` and `prickleLife`** beside it say how far an old one stands out in metres, how far their points bend back, and how many years one lasts. Each keeps growing while it lives, so large ones stand among small ones.
 - **They age with the bark.** As a trunk widens, its prickles move apart and new ones grow on the new bark between them. In the end they wear down and drop, so an old trunk is nearly bare while its young limbs are still armed.
 - **Studio, three.js and glTF files carry them.** In three.js they are one more instanced mesh, named `prickles`; `tree.cut` and the wind take them along. A stored tree output has none until you build it again.
 - **Unreal does not draw them yet.**

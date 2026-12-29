@@ -127,15 +127,8 @@ pub(crate) fn thorns(
     if stands.is_empty() {
         return Ok(None);
     }
-    let nodes = stands.iter().map(|(p, _)| p.node as usize);
-    let selected = nodes.clone().map(|n| tree.nodes[n].identity).collect();
-    let bark = AttachmentSurface::selected_with_extra(
-        tree,
-        surface.height,
-        &surface.params,
-        surface.extra,
-        Some(&selected),
-    )?;
+    let nodes = stands.iter().map(|(p, _)| p.node);
+    let bark = AttachmentSurface::under(tree, surface, &mut nodes.clone())?;
     let mut placed = Vec::new();
     crate::memory::reserve(&mut placed, stands.len(), "prickle placements")?;
     for (p, seat) in &stands {
@@ -157,17 +150,7 @@ pub(crate) fn thorns(
         placed.push(bloom::matrix(at, axis, face, f64::from(p.size))?);
     }
     let at = |m: &[f32; 16]| Vec3::new(m[12].into(), m[13].into(), m[14].into());
-    let first = placed.first().map_or(Vec3::ZERO, at);
-    let (low, high) = placed
-        .iter()
-        .map(at)
-        .fold((first, first), |(low, high), v| {
-            (
-                Vec3::new(low.x.min(v.x), low.y.min(v.y), low.z.min(v.z)),
-                Vec3::new(high.x.max(v.x), high.y.max(v.y), high.z.max(v.z)),
-            )
-        });
-    let mut instances = Instances::new(Reference::spanning(low, high));
+    let mut instances = Instances::new(Reference::round(&mut placed.iter().map(at), 0.));
     crate::memory::reserve(&mut instances.leaves, placed.len(), "prickle store")?;
     for m in &placed {
         match tree.has_sky_visibility() {
@@ -175,7 +158,7 @@ pub(crate) fn thorns(
             false => instances.push(m),
         }
     }
-    let runs = node_to_run.map(|runs| nodes.map(|n| runs[n]).collect());
+    let runs = node_to_run.map(|runs| nodes.map(|n| runs[n as usize]).collect());
     let radii = stands.iter().map(|(_, seat)| seat.radius as f32).collect();
     Ok(Some(Thorns {
         length: prickles.length,

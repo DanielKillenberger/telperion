@@ -4976,9 +4976,9 @@ How many prickles young bark bears, each a cone of cork that stands on the bark 
 
 ### `/traits/form/prickleLength`
 
-How far a large full-grown prickle stands out of the bark. Others stay down to two thirds of it, and those on wood hardly thicker than their own foot stay smaller. Read where `prickleDensity` is above zero.
+How far a prickle that grows fast stands out of the bark at the age of `prickleLife`. Each adds cork every year at a pace of its own, so the young stand small among the old, and those on wood hardly thicker than their own foot stay smaller. Read where `prickleDensity` is above zero.
 
-- real, m, [0.0001, ∞], default 0.022
+- real, m, [0.0001, ∞], default 0.04
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 52, as invalid value `prickleLength`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.

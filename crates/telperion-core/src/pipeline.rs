@@ -373,21 +373,8 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
         return Ok(());
     }
     let surface = &inputs.surface;
-    let selected = tree
-        .wood_blooms
-        .iter()
-        .map(|b| Some(tree.nodes.get(b.bloom.node as usize)?.identity))
-        .collect::<Option<_>>()
-        .ok_or(crate::Error::InvalidInput(
-            "old wood bud names a node the tree has not",
-        ))?;
-    let bark = surface::AttachmentSurface::selected_with_extra(
-        tree,
-        surface.height,
-        &surface.params,
-        surface.extra,
-        Some(&selected),
-    )?;
+    let mut nodes = tree.wood_blooms.iter().map(|b| b.bloom.node);
+    let bark = surface::AttachmentSurface::under(tree, surface, &mut nodes)?;
     for bud in &mut tree.wood_blooms {
         bud.seat = bark
             .point(bud.bloom.node as usize, bud.origin, bud.outward, bud.radius)

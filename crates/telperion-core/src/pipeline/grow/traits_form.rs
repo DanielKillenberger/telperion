@@ -289,7 +289,7 @@ crate::catalogue::rows! {
             wire: 517, check: value(Site::Traits, 51, "prickleDensity"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// How far a large full-grown prickle stands out of the bark. Others stay down to two thirds of it, and those on wood hardly thicker than their own foot stay smaller. Read where `prickleDensity` is above zero.
+        /// How far a prickle that grows fast stands out of the bark at the age of `prickleLife`. Each adds cork every year at a pace of its own, so the young stand small among the old, and those on wood hardly thicker than their own foot stay smaller. Read where `prickleDensity` is above zero.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_prickle_length"))]
         pub prickle_length: f64 = "prickleLength" "m" Bounds::at_least(crate::ranges::LEAST_THORN) => [Expand] {
             wire: 518, check: value(Site::Traits, 52, "prickleLength"), growth: Growth::Same,
