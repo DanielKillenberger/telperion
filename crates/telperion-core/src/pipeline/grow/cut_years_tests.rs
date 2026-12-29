@@ -433,7 +433,9 @@ fn cover(tree: Specimen, region: Option<&Solid>) -> [f64; 2] {
     let mut inner = grown(tree);
     drawn.grow_to(tree.1).unwrap();
     if let Some(region) = region {
-        assert_eq!(drawn.cut(region), Ok(inner.cut(region)));
+        // The one cuts a limb by its drawn line, the other by its straight wood.
+        let (shown, grown) = (drawn.cut(region).unwrap(), inner.cut(region));
+        assert!((shown.removed_carbon / grown.removed_carbon - 1.0).abs() < 0.01);
     }
     [0., 10.].map(|years| {
         let at = tree.1 + years;

@@ -225,7 +225,10 @@ impl ForestRenderer {
         // every pipeline below draws into at the same sample count.
         let (output, surface) = (hdr.output(), hdr.surface());
         let atlas = crate::material_atlas::MaterialAtlas::new(&gpu);
-        let shadow = Shadow::new(&gpu, &atlas);
+        let mut shadow = Shadow::new(&gpu, &atlas);
+        // The forest's own lookup has no closer search, so what it shares with
+        // the single tree, its flat ground and near flowers, has none either.
+        shadow.close_search = false;
         let csm = ForestShadow::new(&gpu, &shadow, &atlas);
         let scene = Scene::new(&gpu, surface, output, &shadow);
         let wind_layout = WindGpu::make_layout(&gpu);

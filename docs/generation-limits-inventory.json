@@ -721,9 +721,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
-    "site": "if moment < = 0 . {",
+    "site": ". max ( 1e - 12 )",
     "classification": "numeric",
-    "reason": "A stalk with zero load keeps its original heading."
+    "reason": "Keeps the stiffness of a stalk of no thickness above zero, so its bend stays finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": "if share < = 0 . {",
+    "classification": "algorithm",
+    "reason": "A stalk that carries nothing keeps its own way; it limits no population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/ground.rs",
@@ -958,6 +964,42 @@
     "site": "if p . lobe_count > 0 | | p . section_roundness > 0 . {",
     "classification": "algorithm",
     "reason": "Element topology validation and contour construction follow the authored lobe/section anatomy."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/frond_axils.rs",
+    "site": ". clamp ( 0 . , run )",
+    "classification": "numeric",
+    "reason": "A cluster stands on the stem there is, from its tip to its foot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/frond_axils.rs",
+    "site": ". max ( 0 . 5 )",
+    "classification": "numeric",
+    "reason": "A frond that stands nearly upright leaves the stem close above its foot, so its axil is not carried up past it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/frond_axils.rs",
+    "site": ". max ( 1 . )",
+    "classification": "numeric",
+    "reason": "A crown of one frond has no older one to space the seats by; the spacing keeps a positive denominator, as the fronds' own does."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/frond_axils.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "A flowering season as long as the year leaves no wait to rank; the denominator stays positive."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/frond_axils.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A frond past its life leans no farther than the oldest living one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/frond_axils.rs",
+    "site": "if since > = 2 . {",
+    "classification": "algorithm",
+    "reason": "A cluster opens within a year of being ready and is over a year later, so an older axil bears nothing any more; younger ones are all asked."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/lamina.rs",
@@ -2017,6 +2059,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a piece of limb lies between the piece's ends."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( side_seat ( pose , b , i ) . unwrap_or ( 1 . 0 ) )",
     "classification": "algorithm",
     "reason": "The furthest living bud on a shoot whose tip died: the wood ends where it stands. A maximum over buds, no cap."
@@ -2044,6 +2092,12 @@
     "site": ". min ( 1 . 0 )",
     "classification": "numeric",
     "reason": "The last ring of a cut shoot lies at its end, not a rounding past it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
@@ -9300,6 +9354,18 @@
     "reason": "Keeps a share of a piece with no length finite."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/stems.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -9358,5 +9424,23 @@
     "site": ". max ( 8 * self . p . lobe_count )",
     "classification": "numeric",
     "reason": "Stations at which a leaf's area is taken, eight for each lobe; it limits no leaf."
+  },
+  {
+    "path": "crates/telperion-wasm/src/cut.rs",
+    "site": "const FRAMES : f32 = 30 . 0 ;",
+    "classification": "algorithm",
+    "reason": "How often a second the fall of a twig too light to be a piece is written down for a page. It limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-wasm/src/cut.rs",
+    "site": "const LONGEST : f32 = 30 . 0 ;",
+    "classification": "algorithm",
+    "reason": "Seconds after which a falling twig is told no more, where a page's ground lies nowhere under it; one over ground lies long before."
+  },
+  {
+    "path": "crates/telperion-wasm/src/cut.rs",
+    "site": "for frame in 0 . . = ( FRAMES * LONGEST ) as u32 {",
+    "classification": "algorithm",
+    "reason": "Writes down how the light twigs of a cut fall until all of them lie."
   }
 ]

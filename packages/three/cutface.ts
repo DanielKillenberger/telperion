@@ -133,14 +133,3 @@ export function faceGeometry({ positions, normals, places, rows, table, indices 
   geometry.setIndex(new BufferAttribute(side < 0 ? indices.slice().reverse() : indices, 1));
   return geometry;
 }
-
-/** `material` with the tree's pose as it is now: what fell sways no more. */
-export function stilled(material: Material, poses: BendUniforms): Material {
-  const made = material.clone();
-  made.onBeforeCompile = (shader, renderer) => {
-    material.onBeforeCompile(shader, renderer);
-    Object.assign(shader.uniforms, poses);
-  };
-  made.customProgramCacheKey = () => material.customProgramCacheKey();
-  return made;
-}

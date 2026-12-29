@@ -1,6 +1,7 @@
 //! What falls of a cut tree, by what still holds together: a cut through two
 //! limbs side by side lets go of two stems.
 use super::{Curve, Parting, Vec3};
+use crate::wind::LooseTwig;
 
 /// How much wood there is, in cubic metres, and where.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -43,6 +44,48 @@ impl Stems {
     pub fn heavy(&self, least: f64) -> usize {
         let light = self.bulk.iter().skip(1).position(|b| b.volume < least);
         light.map_or(self.bulk.len(), |k| k + 1)
+    }
+
+    /// The stems from `own` on as they fall by themselves, of what `parting`
+    /// took off `curve`, whose runs stood `before` that far. `limb` names the
+    /// limb of the whole tree a run moves by.
+    pub fn twigs(
+        &self,
+        (curve, parting, before): (&Curve, &Parting, &[f64]),
+        own: usize,
+        limb: impl Fn(usize) -> u32,
+    ) -> Vec<LooseTwig> {
+        let light = self.end.iter().zip(&self.bulk).skip(own);
+        let twigs = light.map(|(&end, bulk)| {
+            let end = &parting.ends[end as usize];
+            LooseTwig {
+                ends: [(limb(end.run as usize), end.centre); 2],
+                centre: bulk.centre(),
+                wood: Vec::new(),
+            }
+        });
+        let mut twigs: Vec<_> = twigs.collect();
+        let twig = |run: usize| (self.of[run] as usize).checked_sub(own);
+        for end in &parting.ends {
+            if let Some(twig) = twig(end.run as usize).and_then(|k| twigs.get_mut(k)) {
+                twig.wood.push((end.centre, end.radius));
+            }
+        }
+        for (k, run) in curve.runs.iter().enumerate() {
+            if let Some(twig) = twig(k).and_then(|k| twigs.get_mut(k)) {
+                let stood = before.get(k).copied().unwrap_or(f64::INFINITY);
+                let falls = curve.run_points(run).iter();
+                let falls = falls.filter(|p| p.along > parting.kept[k] && p.along <= stood);
+                for p in falls {
+                    let [foot, tip] = twig.ends.map(|(_, end)| end);
+                    if p.centre.distance(foot) > tip.distance(foot) {
+                        twig.ends[1] = (limb(k), p.centre);
+                    }
+                    twig.wood.push((p.centre, p.radius));
+                }
+            }
+        }
+        twigs
     }
 }
 
