@@ -89,6 +89,62 @@ fn a_blade_closes_between_its_veins_and_its_lobes_grow_blunt() {
     }
 }
 
+/// How far out the leaf reaches `turn` radians from its middle.
+fn edge(turn: f32, v: &Outline) -> f32 {
+    let on = |out: f32| {
+        let (s, side) = (stalk(v) + out * turn.cos(), out * turn.sin() / 0.61);
+        margin(s, side, &ray_frame(s, side, v), v)[1] >= 0.0
+    };
+    (0..2_000)
+        .rev()
+        .map(|k| k as f32 / 2_000.0)
+        .find(|&out| on(out))
+        .unwrap()
+}
+
+/// A tooth cut off in a gap, or a vein's own edge past the blade's, stands
+/// there as a hook: into a gap the edge only falls, and out of it only rises.
+#[test]
+fn nothing_hooks_into_a_gap_or_behind_the_last_vein() {
+    let falls = |edge: &[f32], v: &Outline| {
+        let worst = edge.windows(2).map(|w| w[1] - w[0]).fold(0.0, f32::max);
+        assert!(worst < 0.002, "{v:?}: {worst} out again in {edge:?}");
+    };
+    let walk = |from: f32, to: f32, v: &Outline| -> Vec<f32> {
+        let at = |k: i32| edge(from + (to - from) * k as f32 / 80.0, v);
+        (0..=80).map(at).collect()
+    };
+    for (depth, teeth, count) in [(0.33, 0.8, 5.0), (0.42, 0.4, 12.0), (0.5, 0.8, 7.0)] {
+        let mut leaf = hand(5.0, depth, 0.0);
+        (leaf[7], leaf[8]) = (teeth, count);
+        let apart = 0.47 * 1.5;
+        for gap in [-1.5, -0.5, 0.5, 1.5] {
+            let around = walk((gap - 0.1) * apart, (gap + 0.1) * apart, &leaf);
+            let deepest = (0..=80).min_by(|&a, &b| around[a].total_cmp(&around[b]));
+            // As far as the last tooth on each side reaches.
+            let deepest = deepest.unwrap();
+            let (into, mut out_of) = (
+                around[deepest.saturating_sub(20)..=deepest].to_vec(),
+                around[deepest..=(deepest + 20).min(80)].to_vec(),
+            );
+            out_of.reverse();
+            falls(&into, &leaf);
+            falls(&out_of, &leaf);
+        }
+    }
+    for side in [-1.0, 1.0] {
+        let leaf = hand_without_teeth(7.0);
+        falls(&walk(1.2 * side, 1.8 * side, &leaf), &leaf);
+    }
+}
+
+/// A whole round blade, as a redbud's.
+fn hand_without_teeth(veins: f32) -> Outline {
+    let mut leaf = hand(veins, 0.0, 1.0);
+    leaf[7] = 0.0;
+    leaf
+}
+
 /// Seven pointed rays cut to the stalk and round side lobes are the leaves the
 /// two rows came after: how far inside or outside their edge a few places lie
 /// stands as the law before them said.

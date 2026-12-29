@@ -24,7 +24,7 @@ You change no code. The plane is the only shipped tree that looks different: its
 - **A palmate leaf has as many main veins as its species**: `mainVeins`, 1 to 11, under `/element`. It was always seven.
 - **`lobeDepth` cuts between those veins too**: at 0 the blade is whole, as a redbud's, at 1 it is separate rays, as a Japanese maple's.
 - **Lobes end pointed or round**: `lobeBluntness`, 0 to 1. If you write parameters by hand and use `lobeCount` with round lobes, set it to 1; at its default of 0 they are pointed, as a red oak's.
-- **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 9 % smaller, its edge moved by 4 % of its length on average and 16 % at most, and bears about as many more leaves.
+- **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A link you shared opens the same way.
 
 ### Fruit grows wings and long pods, and flowers can be double
 

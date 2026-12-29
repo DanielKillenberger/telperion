@@ -127,7 +127,7 @@
     "crossSegments": 10,
     "cup": 0.18,
     "curl": 0.12,
-    "length": 0.187,
+    "length": 0.185,
     "lobeBluntness": 0.0,
     "lobeCount": 0,
     "lobeDepth": 0.33,
@@ -140,7 +140,7 @@
     "serrationDepth": 0.8,
     "tipSharpness": 0.89,
     "widestAt": 0.42,
-    "width": 0.218
+    "width": 0.2155
   },
   "material": {
     "barkBlue": 0.135,

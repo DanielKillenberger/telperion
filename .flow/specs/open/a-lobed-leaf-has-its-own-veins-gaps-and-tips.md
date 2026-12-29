@@ -31,9 +31,22 @@ A leaf whose main veins leave the stalk together can be drawn as its species has
 - Host, 29 Dec 2026: two new rows and one row used further, after the builder's half page. The default of `lobeBluntness` is pointed; presets with side lobes carry 1, and a tree saved before opens with 1 where it has side lobes.
 - The first eight broadleaves of the series showed the fault: the fig's leaf was wrong.
 - Host, 29 Dec 2026, on the two questions this spec opened with: the veins' angle follows from their count, and a full `lobeDepth` is today's fan, so the Japanese maple keeps its gaps with `lobeDepth` 1 where its sheet said 0.96.
-- Host, 29 Dec 2026: a leaf with rays opens blunted 0. A leaf with rays and side lobes at once, of the shipped trees only the London plane, opens as near as the law comes, by one formula for all and none for the plane: 9 % smaller, its edge moved by 4 % of its length on average and 16 % at most. The shipped plane is fitted anew.
+- Host, 29 Dec 2026: a leaf with rays opens blunted 0. A leaf with rays and side lobes at once, of the shipped trees only the London plane, opens as near as the law comes, by one formula for all and none for the plane: 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, measured on the law as built. The shipped plane is fitted anew.
 - Host, 29 Dec 2026: the hooks beside the gaps of plane and sycamore, and the step behind the redbud's last vein, are taken out in the law, not in the rows.
-- Known gap: the blade has no notch where the stalk joins it. Redbud, katsura and lime have one.
 - Built, 29 Dec 2026: of the 30 shipped leaves 28 bake the same bytes. The plane's is fitted anew. The Japanese maple's baked picture differs in one texel of 262,144, on the midline behind the point where its veins meet; its mesh and area are the same. Which vein is nearest is now asked by the true angle, behind that point too, without which a walk along `mainVeins` jumps.
 - Built, 29 Dec 2026: a link and a tree kept in the browser state only what differs from their species, so the rule for saved trees is applied to them as well (`keptRays` in `apps/studio/trees.ts`). One that changes its lobes now always states its main veins, which is how a new one is told from an old.
 - Built, 29 Dec 2026: 676 triangles for the plane's leaf before and after, and the same size of baked picture.
+- Built, 29 Dec 2026, after the host's look at the six leaves: teeth are counted from the middle of the gap, where a tooth ends, and a vein's own edge has none where the blade stands whole. Before, a tooth cut off in the gap stood there as a hook. `nothing_hooks_into_a_gap_or_behind_the_last_vein` fails on the law before.
+- Host, 29 Dec 2026: the Japanese maple's one texel is accepted against R4. The lobes are accepted (R8): plane and sycamore in the engine's picture, near and whole, and six leaves beside their photographs.
+
+## Known gaps
+
+- The blade has no notch where the stalk joins it, and a small knob stands there. Redbud, katsura and lime have a notch.
+- The outer veins stand at most about 81 degrees from the middle one, so a fig's and a sweetgum's hand is narrower than the real one.
+- A red oak's end lobe is shaped like an onion: that is the side lobes' law, which only grew pointed here.
+- Below a lobe's end, on the flank towards the stalk, the edge has no teeth.
+- The pattern of the side veins near the stalk may change its frame when a new pair of main veins begins. The outline does not jump.
+- A saved leaf half rays and half side lobes may open with up to about 30 % other area.
+- A leaf with rays that the explorer makes anew looks other than it did.
+- `leaf_area_m2` counts the leaf's mesh, not the outline cut from it, as before, so it says little of a lobed leaf.
+- The rule for old leaves stands in Rust and in `apps/studio/trees.ts`; a test in `router.test.ts` holds the two together.

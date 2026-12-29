@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { loadModule } from "@telperion/render/module";
+import { loadModule, openTree } from "@telperion/render/module";
 import { PRESETS, presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { OPENING_PARAMS } from "@telperion/render/params";
@@ -590,6 +590,18 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
       const params = { ...base, family: { ...base.family, element: { ...base.family.element, ...rows } } };
       expect(fromRecipe(recipe(params)).family.element).toEqual(params.family.element);
       expect(diffTraitOverrides(params, "ordinary")).toHaveProperty("/element/mainVeins", "7");
+    }
+  });
+
+  it("reads an old link's lobes as the engine reads an old saved tree's", () => {
+    const { family } = presetToParams(presetById("ordinary"));
+    for (const palmate of [0, 0.3, 0.5, 0.62, 0.75, 0.9, 1]) for (const lobeCount of [0, 3]) for (const lobeDepth of [0, 0.3, 1]) {
+      const old = structuredClone(family) as { element: Partial<typeof family.element> };
+      Object.assign(old.element, { palmate, lobeCount, lobeDepth });
+      delete old.element.mainVeins;
+      delete old.element.lobeBluntness;
+      const link = fromRecipe(`?species=ordinary&/element/palmate=${palmate}&/element/lobeCount=${lobeCount}&/element/lobeDepth=${lobeDepth}`);
+      expect(link.family.element, `${palmate} ${lobeCount} ${lobeDepth}`).toEqual(openTree(old).element);
     }
   });
 

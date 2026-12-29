@@ -83,7 +83,7 @@ function keptRays(rows: Record<string, string>, family: Family) {
   const lobed = lobes > 0 && depth > 0, mostly = Math.max(0, 2 * rays - 1);
   if (!rays) return lobed ? { ...rows, "/element/lobeBluntness": "1" } : rows;
   if (!lobed) return { ...rows, "/element/lobeDepth": "1", "/element/lobeCount": "0" };
-  return { ...rows, "/element/lobeDepth": String(depth + (1 - depth) * mostly * mostly * (3 - 2 * mostly)) };
+  return { ...rows, "/element/lobeDepth": String(depth + (1 - depth) * (mostly * mostly * (3 - 2 * mostly))) };
 }
 
 /** How high and how hard each built-in kept its trunk bare while it did: what a

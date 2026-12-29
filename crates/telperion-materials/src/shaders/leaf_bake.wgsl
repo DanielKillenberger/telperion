@@ -81,8 +81,8 @@ fn web(side: f32, ray: Ray, teeth: f32, p: BakeInputs) -> f32 {
     let point = pow(1.0-x,0.8);
     let rounded = sqrt(max(1.0-pow(x,2.6),0.0));
     let lobe = mix(point,rounded,p.veins.y);
-    let q = fract(0.57*ray.apart*x*p.margin.w+0.15*side*x);
-    let saw = pow(min(q/0.7,(1.0-q)/0.3),0.7)*smoothstep(0.05,0.4,x);
+    let q = fract((0.57*ray.apart*p.margin.w+0.15*side)*(x-1.0)+0.7);
+    let saw = min(q/0.7,(1.0-q)/0.3)*smoothstep(0.1,0.6,x);
     return rim*mix(whole,1.0,lobe)*(1.0-0.13*teeth*saw)-ray.out;
 }
 
@@ -147,11 +147,14 @@ fn boundary(s: f32, side: f32, ray: Ray, p: BakeInputs) -> f32 {
     let contour = mix(envelope,bulb,0.72*lobes*p.veins.y);
     let width = contour*(1.0 - lobes*mix(0.15,0.84-0.88*crest,tip));
     let axial = width*(1.0-0.115*teeth*tooth(s,r,p.margin.w)) - r;
-    var finger = ray_edge(vec2f(ray.along,ray.across),teeth,p);
-    if (ray.grown < 1.0) { finger = mix(ray_edge(ray.inner,teeth,p),finger,ray.grown); }
+    let whole = 1.0-p.margin.x;
+    let own = teeth*max(0.0,1.0-5.0*whole);
+    var finger = ray_edge(vec2f(ray.along,ray.across),own,p);
+    if (ray.grown < 1.0) { finger = mix(ray_edge(ray.inner,own,p),finger,ray.grown); }
+    finger -= 0.02*whole;
     let base = 0.102-length(vec2f(s-0.102,0.55*side));
     let fingers = max(base,min(finger,s-0.055+0.012*sin(side*6.0)));
-    let palm = fingers + max(web(side,ray,teeth,p)-fingers,0.0)*min(1.0,50.0*(1.0-p.margin.x));
+    let palm = fingers + max(web(side,ray,teeth,p)-fingers,0.0)*min(1.0,50.0*whole);
     return mix(1.0-max(s,r),mix(axial, 3.0*palm,fan),carrier);
 }
 

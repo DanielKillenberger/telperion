@@ -133,9 +133,11 @@ fn web(side: f32, ray: &Ray, teeth: f32, v: &Outline) -> f32 {
     let point = (1.0 - x).powf_fixed(0.8);
     let round = (1.0 - x.powf_fixed(2.6)).max(0.0).sqrt();
     let lobe = mix(point, round, v[10]);
-    // Teeth cut towards the stalk, so the edge never folds back on itself.
-    let q = fract(0.57 * ray.apart * x * v[8] + 0.15 * side * x);
-    let saw = (q / 0.7).min((1.0 - q) / 0.3).powf_fixed(0.7) * smoothstep(0.05, 0.4, x);
+    // Teeth cut towards the stalk, so the edge never folds back on itself, and
+    // are counted from the middle between two veins, the bottom of one, so none
+    // is cut off there.
+    let q = fract((0.57 * ray.apart * v[8] + 0.15 * side) * (x - 1.0) + 0.7);
+    let saw = (q / 0.7).min((1.0 - q) / 0.3) * smoothstep(0.1, 0.6, x);
     rim * mix(open, 1.0, lobe) * (1.0 - 0.13 * teeth * saw) - ray.out
 }
 
@@ -214,10 +216,14 @@ fn boundary(s: f32, side: f32, ray: &Ray, v: &Outline) -> f32 {
     let contour = mix(envelope, bulb, 0.72 * lobes * v[10]);
     let width = contour * (1.0 - lobes * mix(0.15, 0.84 - 0.88 * crest, tip));
     let axial = width * (1.0 - 0.115 * teeth * tooth(s, r, v[8])) - r;
-    let mut finger = ray_edge([ray.along, ray.across], teeth, v);
+    // Where the blade stands whole its own edge has the teeth, and a vein's
+    // stays just inside it.
+    let own = teeth * (1.0 - 5.0 * whole(v)).max(0.0);
+    let mut finger = ray_edge([ray.along, ray.across], own, v);
     if ray.grown < 1.0 {
-        finger = mix(ray_edge(ray.inner, teeth, v), finger, ray.grown);
+        finger = mix(ray_edge(ray.inner, own, v), finger, ray.grown);
     }
+    finger -= 0.02 * whole(v);
     let bx = s - 0.102;
     let by = 0.55 * side;
     let base = 0.102 - (bx * bx + by * by).sqrt();
