@@ -12,15 +12,16 @@ crate::catalogue::rows! {
         pub flowering: f64 = "flowering" "share" Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 438,
             check: input(Site::Bloom, 29, "bloom flowering"),
-            applies: "enabled flowering ages or no shoots",
+            applies: "enabled flowering ages, or neither shoots nor fronds",
             dial: FLOWERS,
         },
-        /// How strongly flower buds develop in distal leaf axils instead of at shoot tips.
+        /// How strongly flower buds develop in distal leaf axils instead of at
+        /// shoot tips. A crown of fronds has no other place for them.
         #[cfg_attr(feature = "json", serde(default))]
         pub axillary_share: f64 = "axillaryShare" "share" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 439,
             check: input(Site::Bloom, 30, "bloom axillary share"),
-            applies: "no flowering shoots",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Surviving buds on aging wood that can initiate flowers.
@@ -63,6 +64,79 @@ crate::catalogue::rows! {
             check: input(Site::Bloom, 24, "axial expansion"),
             applies: "no fruit set",
             dial: crate::catalogue::FLOWERS,
+        },
+        /// How much longer a fruit grows between its two ends once it is as wide
+        /// as it gets, in its own half widths: a pod's length. The ends keep
+        /// their shape and the sides between them run on.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub ovary_elongation: f64 = "ovaryElongation" "half widths" Bounds::closed(0.0, 80.0) => [Plan] {
+            wire: 513,
+            check: input(Site::Bloom, 52, "ovary elongation"),
+            applies: "no fruit set",
+            dial: FLOWERS,
+        },
+        /// How much less a fruit grows through its thickness than across, as a
+        /// share: at zero it is round, at 0.9 a flat pod or an elm's seed.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub ovary_flattening: f64 = "ovaryFlattening" "share" Bounds::closed(0.0, 0.98) => [Plan] {
+            wire: 506,
+            check: input(Site::Bloom, 45, "ovary flattening"),
+            applies: "no fruit set",
+            dial: FLOWERS,
+        },
+        /// How far the margin of a fruit's wall grows out into a thin wing, in the
+        /// fruit's own half widths. Zero grows none.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub wing: f64 = "wing" "half widths" Bounds::closed(0.0, 20.0) => [Plan] {
+            wire: 507,
+            check: input(Site::Bloom, 46, "wing"),
+            applies: "no fruit set",
+            dial: FLOWERS,
+        },
+        /// Where round the fruit its wing grows most: 0 at the tip as an ash's,
+        /// 90 at both sides, 180 at the stalk.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub wing_at: f64 = "wingAt" "degrees" Bounds::closed(0.0, 180.0) => [Plan] {
+            wire: 508,
+            check: input(Site::Bloom, 47, "wing at"),
+            applies: "no fruit set, or `wing` zero",
+            dial: FLOWERS,
+        },
+        /// How far round the fruit its wing reaches from there: a small share is
+        /// a blade, one goes all the way round as an elm's.
+        #[cfg_attr(feature = "json", serde(default = "default_wing_spread"))]
+        pub wing_spread: f64 = "wingSpread" "share" Bounds::closed(0.1, 1.0) => [Plan] {
+            wire: 509,
+            check: input(Site::Bloom, 48, "wing spread"),
+            applies: "no fruit set, or `wing` zero",
+            dial: FLOWERS,
+        },
+        /// How much less the wing grows on one side of the fruit than on the
+        /// other: at one, on one side alone.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub wing_asymmetry: f64 = "wingAsymmetry" "share" Bounds::closed(0.0, 1.0) => [Plan] {
+            wire: 510,
+            check: input(Site::Bloom, 49, "wing asymmetry"),
+            applies: "no fruit set, or `wing` zero",
+            dial: FLOWERS,
+        },
+        /// Parts an ovary grows in: at two each makes a fruit of its own, joined
+        /// at the stalk as a maple's keys. The fraction is the second one's size.
+        #[cfg_attr(feature = "json", serde(default = "unit_expansion"))]
+        pub carpels: f64 = "carpels" "parts" Bounds::closed(1.0, 2.0) => [Plan] {
+            wire: 511,
+            check: input(Site::Bloom, 50, "carpels"),
+            applies: "no fruit set",
+            dial: FLOWERS,
+        },
+        /// The degrees between an ovary's two parts: at zero they stand side by
+        /// side, at 180 they point away from each other.
+        #[cfg_attr(feature = "json", serde(default = "default_carpel_spread"))]
+        pub carpel_spread: f64 = "carpelSpread" "degrees" Bounds::closed(0.0, 180.0) => [Plan] {
+            wire: 512,
+            check: input(Site::Bloom, 51, "carpel spread"),
+            applies: "no fruit set, or `carpels` one",
+            dial: FLOWERS,
         },
         /// How long a fruit takes to ripen once its flower fades, as a share of
         /// the time to the next year's flower: a cherry's 0.15, an apple's 0.4.
@@ -134,10 +208,31 @@ crate::catalogue::rows! {
         },
         /// Metres of the inflorescence's axis the florets stand along: zero
         /// is a cluster at the node, a few centimetres a raceme or catkin.
-        pub rachis: f64 = "rachis" "m" Bounds::closed(0.0, 1.0) => [Expand] {
+        /// A Mexican fan palm's grows to 3.6 m and a California fan palm's to 5 m.
+        pub rachis: f64 = "rachis" "m" Bounds::closed(0.0, 5.0) => [Expand] {
             wire: 177,
             check: input(Site::Bloom, 1, "bloom rachis"),
             applies: "no flowering",
+            dial: FLOWERS,
+        },
+        /// How much of the axis is bare before its first stalk, as a share: a
+        /// date palm's fruit hangs clear of the crown at the end of it.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub peduncle: f64 = "peduncle" "share of the axis" Bounds::closed(0.0, 0.95) => [Expand] {
+            wire: 504,
+            check: input(Site::Bloom, 43, "bloom peduncle"),
+            applies: "no flowering, or `rachis` zero",
+            dial: FLOWERS,
+        },
+        /// How old a frond is when the cluster in its axil may flower, as a
+        /// share of a frond's life; it opens in the next flowering window. The
+        /// share may pass 1: below it the clusters stand among the living
+        /// fronds, above it below them, as a royal palm's do.
+        #[cfg_attr(feature = "json", serde(default = "default_axil_delay"))]
+        pub axil_delay: f64 = "axilDelay" "share of a frond's life" Bounds::closed(0.0, 3.0) => [Expand] {
+            wire: 505,
+            check: input(Site::Bloom, 44, "bloom axil delay"),
+            applies: "no flowering, or `axillaryShare` or `rosetteFronds` zero",
             dial: FLOWERS,
         },
         /// How the axis turns from the bud's side as it grows: 1 hangs
@@ -148,8 +243,9 @@ crate::catalogue::rows! {
             applies: "no flowering",
             dial: FLOWERS,
         },
-        /// Metres of stalk between the axis and each floret.
-        pub pedicel: f64 = "pedicel" "m" Bounds::closed(0.0, 0.5) => [Expand] {
+        /// Metres of stalk between the axis and each floret: a Mexican fan
+        /// palm's longest side stalk is 1.8 m.
+        pub pedicel: f64 = "pedicel" "m" Bounds::closed(0.0, 2.0) => [Expand] {
             wire: 179,
             check: input(Site::Bloom, 3, "bloom pedicel"),
             applies: "no flowering",
@@ -327,6 +423,17 @@ crate::catalogue::rows! {
             applies: "no flowering, or `stamens` zero",
             dial: FLOWERS,
         },
+        /// The share of a flower's stamens that have grown into petals, as in the
+        /// double flowers of gardens. They leave the stamens' ring and stand in
+        /// rings of their own inside the first petals, each smaller and more
+        /// upright than the one round it.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub petalody: f64 = "petalody" "share of the stamens" Bounds::closed(0.0, 1.0) => [Plan] {
+            wire: 514,
+            check: input(Site::Bloom, 53, "bloom petalody"),
+            applies: "no flowering, or `stamens` zero",
+            dial: FLOWERS,
+        },
         /// How far a floret's size varies from one to the next, as a share.
         pub scatter: f64 = "scatter" "share" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 188,
@@ -368,6 +475,15 @@ fn unit_expansion() -> f64 {
 
 fn default_pedicel_width() -> f64 {
     0.0004
+}
+fn default_wing_spread() -> f64 {
+    0.4
+}
+fn default_carpel_spread() -> f64 {
+    90.0
+}
+fn default_axil_delay() -> f64 {
+    0.4
 }
 fn default_fruit_ripening() -> f64 {
     0.5
@@ -424,6 +540,14 @@ impl Default for BloomParams {
             fruit_set: 0.0,
             ovary_expansion: 1.0,
             axial_expansion: 1.0,
+            ovary_elongation: 0.0,
+            ovary_flattening: 0.0,
+            wing: 0.0,
+            wing_at: 0.0,
+            wing_spread: default_wing_spread(),
+            wing_asymmetry: 0.0,
+            carpels: 1.0,
+            carpel_spread: default_carpel_spread(),
             fruit_ripening: default_fruit_ripening(),
             fruit_hang: default_fruit_hang(),
             display_phase: default_display_phase(),
@@ -434,6 +558,8 @@ impl Default for BloomParams {
             season_advance: 0.0,
             florets: 1.0,
             rachis: 0.0,
+            peduncle: 0.0,
+            axil_delay: default_axil_delay(),
             droop: 0.0,
             pedicel: 0.01,
             pedicel_width: default_pedicel_width(),
@@ -456,6 +582,7 @@ impl Default for BloomParams {
             stamens: 0.0,
             stamen_length: 0.008,
             stamen_width: 0.0004,
+            petalody: 0.0,
             scatter: 0.1,
             opens: 0.45,
             lasts: 0.1,

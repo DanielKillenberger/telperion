@@ -40,6 +40,9 @@ pub(crate) struct Inputs {
     /// Flower initiation, placement and development (fn-216).
     #[cfg(feature = "geometry")]
     pub(crate) bloom: BloomParams,
+    /// The share of its seats the tree flowers at, a schedule over the row.
+    #[cfg(feature = "geometry")]
+    pub(crate) flowering: f64,
     /// Wood modulus of elasticity (GPa) for portable motion-rig physics (`fn-388`).
     pub(crate) moe_gpa: f64,
 }
@@ -325,6 +328,8 @@ impl Inputs {
             },
             #[cfg(feature = "geometry")]
             bloom: family.bloom,
+            #[cfg(feature = "geometry")]
+            flowering: super::grow::flowering_share(&family.supernatural, family.bloom.flowering),
             moe_gpa: family.traits.wood.moe_gpa,
         }
     }

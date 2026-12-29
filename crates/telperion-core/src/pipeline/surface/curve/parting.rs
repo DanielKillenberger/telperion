@@ -42,6 +42,9 @@ pub struct Parted<V = u16> {
     pub indices: [Vec<V>; 2],
     /// Three points to a triangle, of those the cut goes through.
     pub divided: [Vec<Between<V>>; 2],
+    /// Each run with wood that falls, in their order there, and how many of
+    /// those indices and points there are once it is through.
+    pub fell: Vec<(u32, [usize; 2])>,
 }
 
 /// One chunk's.
@@ -126,6 +129,10 @@ impl CutEnd {
     }
 }
 
+/// What a limb keeps that starts where the cut goes, in metres: without any
+/// its end would face no way.
+pub(in crate::pipeline::surface) const HAIR: f64 = 0.001;
+
 impl Curve {
     /// Which limbs `region` takes: each is severed where it first enters it and
     /// loses all it bore beyond. `before` says how far each stood already, or
@@ -163,15 +170,12 @@ impl Curve {
 
     /// Where a run first enters `region`.
     fn entry(&self, run: usize, region: &Solid) -> Option<LimbEnd> {
-        const HAIR: f64 = 0.001;
         let limb = &self.runs[run];
         let points = &self.points[limb.first as usize..][..limb.count as usize];
         let limb_start = points[0].along;
         points.windows(2).find_map(|pair| {
             let [a, b] = [&pair[0], &pair[1]];
             let (share, plane) = region.entered(a.centre, b.centre)?;
-            // A limb that starts where the cut goes keeps a hair of its length:
-            // without any its end would face no way.
             let least = (limb_start + HAIR - a.along) / (b.along - a.along);
             if b.along <= limb_start + HAIR {
                 return None;
@@ -282,6 +286,10 @@ impl Parting {
                 divided.add(piece, chunk, &out.divided[0][halves..]);
             } else {
                 out.indices[usize::from(kept == f64::NEG_INFINITY)].extend(indices);
+            }
+            let falls = [out.indices[1].len(), out.divided[1].len()];
+            if out.fell.last().map_or([0; 2], |fell| fell.1) != falls {
+                out.fell.push((piece.run, falls));
             }
             piece.span.first_index = from as u32;
             piece.span.index_count = (out.indices[0].len() - from) as u32;

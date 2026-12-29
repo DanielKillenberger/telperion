@@ -10,7 +10,6 @@ use rayon::prelude::*;
 use telperion_core::{
     colliders::Fit,
     surface::{Bulk, Curve, Stems},
-    wind::LooseTwig,
 };
 
 impl Cut {
@@ -77,7 +76,8 @@ pub(crate) fn part(piece: &TelperionMesh, stems: &Stems, own: usize) -> Option<V
             group(run) == k as u32
         });
         if loose {
-            own_cut.loose = twigs(&piece.curve, fell, stems, own);
+            let fallen = (&*piece.curve, &fell.parting, &fell.stood[..]);
+            own_cut.loose = stems.twigs(fallen, own, |run| fell.run_to_limb[run]);
         }
         let (leaf_limbs, leaves) = gathered(&mut leaves[k..last]);
         let (organ_limbs, organs) = gathered(&mut organs[k..last]);
@@ -152,41 +152,6 @@ fn renumber(wood: &mut OwnedWoodBuffers, limb: impl Fn(u32) -> u32) {
             wood.limb_ids[v as usize] = limb(run);
         }
     }
-}
-
-/// The stems from `own` on as they fall.
-fn twigs(curve: &Curve, fell: &Fell, stems: &Stems, own: usize) -> Vec<LooseTwig> {
-    let light = stems.end.iter().zip(&stems.bulk).skip(own);
-    let twigs = light.map(|(&end, bulk)| {
-        let end = &fell.parting.ends[end as usize];
-        LooseTwig {
-            ends: [(fell.run_to_limb[end.run as usize], end.centre); 2],
-            centre: bulk.centre(),
-            wood: Vec::new(),
-        }
-    });
-    let mut twigs: Vec<_> = twigs.collect();
-    let twig = |run: u32| (stems.of[run as usize] as usize).checked_sub(own);
-    for end in &fell.parting.ends {
-        if let Some(twig) = twig(end.run).and_then(|k| twigs.get_mut(k)) {
-            twig.wood.push((end.centre, end.radius));
-        }
-    }
-    for (k, run) in curve.runs.iter().enumerate() {
-        if let Some(twig) = twig(k as u32).and_then(|k| twigs.get_mut(k)) {
-            let stood = fell.stood.get(k).copied().unwrap_or(f64::INFINITY);
-            let falls = curve.run_points(run).iter();
-            let falls = falls.filter(|p| p.along > fell.parting.kept[k] && p.along <= stood);
-            for p in falls {
-                let [foot, tip] = twig.ends.map(|(_, end)| end);
-                if p.centre.distance(foot) > tip.distance(foot) {
-                    twig.ends[1] = (fell.run_to_limb[k], p.centre);
-                }
-                twig.wood.push((p.centre, p.radius));
-            }
-        }
-    }
-    twigs
 }
 
 /// Each limb once that a wood has.

@@ -5,26 +5,66 @@
  *
  * What is new is added over what it stands for, which looks the same, a little
  * in every frame. Once all of it is there the old leaves in one frame. */
-import { Group, InstancedMesh, Mesh, type Material, type Object3D } from "three";
-import type { CutAnswer, CutFaces, CutHeld, CutMade, CutRegion, CutRequest, CutTool } from "telperion";
-import { poseTexture } from "./bend";
-import { faceGeometry, faceMesh, SPECK, stilled, type Ends, type Skin } from "./cutface";
-import { bytes, BYTES, dealt, divided, like, moved, numbered, pieces, rows, some, spread, type Crown, type Points } from "./cutmesh";
+import { Group, InstancedMesh, Mesh, Quaternion, Vector3, type BufferGeometry, type Material, type Object3D } from "three";
+import type { CutAnswer, CutFaces, CutHeld, CutMade, CutOptions, CutPlane, CutRegion, CutRequest, CutTool } from "telperion";
+import { stilled } from "./bend";
+import { faceGeometry, faceMesh, SPECK, type Ends, type Skin } from "./cutface";
+import { byRow, bytes, BYTES, dealt, divided, like, moved, numbered, pieces, rows, some, spread, type Crown, type Points } from "./cutmesh";
 
-export type { CutRegion, CutTool };
+export type { CutOptions, CutPlane, CutRegion, CutTool };
 
 /** What the adapter lets a cut have of its tree: the lists it frees by. */
 export interface Standing { skin: Skin; tree: Group; parts: Mesh[]; meshes: Object3D[]; instanced: InstancedMesh[]; materials: { dispose(): void }[]; ready: Promise<void>; gone(): boolean }
 
-/** The wood and the leaves a cut took off a tree, standing where they stood, in
- * the tree's own space. It is drawn with the tree's materials, so the tree is
- * disposed of after it; `dispose()` frees what is its own. */
+/** Seconds a twig takes to spring back from the wind once it falls. The ground
+ * it comes to lie on is told for a twig at rest. */
+const SPRING = 0.3;
+
+/** Wood and leaves a cut took off a tree and that still hold together, or all
+ * the stems too light to be a piece, standing where they stood, in the tree's own
+ * space. It is drawn with the tree's materials, so the tree is disposed of
+ * after it; `dispose()` frees what is its own. */
 export class CutPiece extends Group {
   /** Settled once this cut shows its finest faces on both sides, which a break
    * has a moment later than the piece. It refuses where they will not come: the
    * tree was disposed of, or let go of by `releaseCut`, before they were made. */
   ready: Promise<void> = Promise.resolve();
-  constructor(private readonly parts: Mesh[] = [], private readonly own: { dispose(): void }[] = []) { super(); }
+  private seconds = 0;
+  /** Lets the wind's bend out of its twigs, by the share of the way to rest. */
+  springs?: (share: number) => void;
+  constructor(
+    /** What its green wood weighs, in kilograms, and the middle of that. */
+    readonly weight = 0, readonly centre = new Vector3(),
+    /** The stems too light to be a piece, each by itself; none in a piece that is
+     * one stem. */
+    readonly twigs: readonly Group[] = [],
+    private readonly ways: Float32Array = new Float32Array(), private readonly parts: Mesh[] = [], private readonly own: { dispose(): void }[] = []) {
+    super();
+    if (twigs.length) this.add(...twigs);
+  }
+  /** Lets its `twigs` fall for so many seconds more, and says whether any still
+   * does. A piece that is one stem falls as the game has it, not by this. */
+  fall(seconds: number): boolean {
+    const { twigs, ways } = this, row = 7 * twigs.length, last = ways.length / row - 1;
+    if (!row) return false;
+    this.seconds = Math.min(this.seconds + seconds, last / 30);
+    this.springs?.(Math.min(this.seconds / SPRING, 1));
+    const at = Math.min(Math.floor(30 * this.seconds), last - 1), share = 30 * this.seconds - at;
+    twigs.forEach((twig, k) => {
+      const from = row * at + 7 * k, to = from + row;
+      twig.position.fromArray(ways, from).lerp(new Vector3().fromArray(ways, to), share);
+      twig.quaternion.fromArray(ways, from + 3).slerp(new Quaternion().fromArray(ways, to + 3), share);
+    });
+    return this.seconds < last / 30;
+  }
+  /** Three.js clones through here. A clone is drawn with this piece's meshes and
+   * materials, falls by itself, and frees the instance buffers copied for it. The
+   * wind's bend is one for both, and goes out with the first that falls. */
+  copy(from: this, recursive?: boolean): this {
+    super.copy(from, recursive);
+    this.traverse(mesh => { if (mesh instanceof InstancedMesh) this.own.push(mesh); });
+    return Object.assign(this, { weight: from.weight, centre: from.centre.clone(), ways: from.ways, seconds: from.seconds, ready: from.ready, springs: from.springs, twigs: from.twigs.map(twig => this.children[from.children.indexOf(twig)] ?? new Group()) });
+  }
   dispose(): void {
     for (const own of this.own.splice(0)) own.dispose();
     for (const part of this.parts.splice(0)) {
@@ -35,30 +75,49 @@ export class CutPiece extends Group {
     this.removeFromParent();
   }
 }
-/** A piece while it is made, with the lists it frees by. */
-interface Fall { piece: CutPiece; parts: Mesh[]; own: { dispose(): void }[] }
-const take = ({ piece, parts }: Fall, ...meshes: Mesh[]) => {
-  parts.push(...meshes);
-  for (const mesh of meshes) piece.add(mesh);
+/** What falls while it is made: the pieces, with the list each frees its meshes
+ * by, the group each stem's meshes are in, and what the pieces share. */
+interface Fall { pieces: CutPiece[]; parts: Mesh[][]; groups: Group[]; own: { dispose(): void }[] }
+const take = ({ groups, parts }: Fall, stem: number, ...meshes: Mesh[]) => {
+  parts[Math.min(stem, parts.length - 1)].push(...meshes);
+  for (const mesh of meshes) groups[stem].add(mesh);
 };
-/** Holds a piece in the pose the tree has now. */
-function still({ parts, own }: Fall, { moving, tsl }: Skin): void {
+/** The pieces for what `made` says falls, empty yet. */
+function falling({ stems, own: heavy, pieces: all, ways }: CutMade): Fall {
+  const own: Fall["own"] = [], parts: Mesh[][] = [], groups: Group[] = [], pieces: CutPiece[] = [];
+  let left = 0;
+  // The last of them to go frees what they share.
+  const shared = { dispose() { if (!--left) for (const one of own) one.dispose(); } };
+  for (const [k, [kg, ...middle]] of all.entries()) {
+    left++;
+    parts.push([]);
+    const piece = new CutPiece(kg, new Vector3(...middle), k < heavy ? [] : stems.slice(heavy).map(() => new Group()), ways, parts[k], [shared]);
+    pieces.push(piece);
+    if (k < heavy) groups.push(piece);
+    else groups.push(...piece.twigs);
+  }
+  return { pieces, parts, groups, own };
+}
+/** Holds the pieces in the pose the tree has now. */
+function still({ pieces, parts, own }: Fall, { moving, tsl }: Skin): void {
   // `WebGPURenderer` draws every tree at rest, and these materials' nodes with it.
   if (!moving || tsl) return;
-  const poses = poseTexture((moving.telperionPoses.value.image.data as Float32Array).slice());
-  const pose = { telperionPoses: { value: poses }, telperionMoving: { value: moving.telperionMoving.value } };
-  const made = new Map<Material, Material>(), of = <M extends Material | undefined>(material: M): M => {
-    if (material && !made.has(material)) made.set(material, stilled(material, pose));
-    return material && made.get(material) as M;
+  const hold = (parts: Mesh[]) => {
+    const held = stilled(moving);
+    for (const part of parts) {
+      part.material = held.of(part.material as Material);
+      part.customDepthMaterial = held.of(part.customDepthMaterial);
+      part.customDistanceMaterial = held.of(part.customDistanceMaterial);
+    }
+    own.push(held);
+    return held.springs;
   };
-  for (const part of parts) {
-    part.material = of(part.material as Material);
-    part.customDepthMaterial = of(part.customDepthMaterial);
-    part.customDistanceMaterial = of(part.customDistanceMaterial);
-  }
-  own.push(poses, ...made.values());
+  const light = pieces.findIndex(piece => piece.twigs.length);
+  if (light >= 0) pieces[light].springs = hold(parts[light]);
+  hold(parts.filter((_, k) => k !== light).flat());
 }
 
+const failed = (why: string) => Error(`Cutting a tree failed: ${why}`);
 const RELEASED = "the tree held for it was released";
 
 /** The cuts of one tree, one after another. */
@@ -99,14 +158,14 @@ export class Cutter {
   }
 
   private ask(request?: CutRequest): Promise<CutAnswer> {
-    return new Promise((done, failed) => {
-      if (!this.worker) throw Error(`Cutting a tree failed: ${RELEASED}`);
-      this.waits.push({ done, failed });
+    return new Promise((done, refused) => {
+      if (!this.worker) throw failed(RELEASED);
       if (request) this.worker.postMessage(request);
+      this.waits.push({ done, failed: refused });
     });
   }
   private refuse(why: string): void {
-    for (const wait of this.waits.splice(0)) wait.failed(Error(`Cutting a tree failed: ${why}`));
+    for (const wait of this.waits.splice(0)) wait.failed(failed(why));
   }
 
   /** Holds the tree in the worker, unless it is held already. */
@@ -133,14 +192,14 @@ export class Cutter {
     // The literal names the file for a consumer's bundler, as the core's Wasm is named.
     const worker = this.worker = new Worker(new URL("../../src/browser/cut.ts", import.meta.url), { type: "module" });
     worker.onmessage = ({ data }: MessageEvent<CutAnswer>) => {
-      if ("error" in data) this.waits.shift()?.failed(Error(`Cutting a tree failed: ${data.error}`));
+      if ("error" in data) this.waits.shift()?.failed(failed(data.error));
       else this.waits.shift()?.done(data);
     };
     worker.onerror = ({ message }) => this.refuse(message || "its worker did not start");
     const { held } = await this.ask({ hold: skin.family }) as { held: CutHeld };
     // Its shape is compared, not its colours: the wood inside was not seen until now, and shows the family's as it is now.
     const placed = [held.leaves, held.flowers].map((count, k) => this.clad[k] ? count : undefined);
-    if (String([...held.chunks, ...placed]) !== this.whole) throw Error("Cutting a tree failed: its family no longer grows this tree. Leave it as it was, or cut a copy of the tree built from what it is now");
+    if (String([...held.chunks, ...placed]) !== this.whole) throw failed("its family no longer grows this tree. Leave it as it was, or cut a copy of the tree built from what it is now");
     this.skin = skin;
     for (const cut of this.made) await (await this.told(cut)).fine;
   }
@@ -160,7 +219,7 @@ export class Cutter {
 
   /** Refuses to go on with a tree that was disposed of meanwhile. */
   private standing(): void {
-    if (this.of.gone()) throw Error("Cutting a tree failed: the tree was disposed of");
+    if (this.of.gone()) throw failed("the tree was disposed of");
   }
   /** Spreads `work` over the frames, as long as the tree stands. */
   private async spread(work: Iterable<number>): Promise<void> {
@@ -174,33 +233,39 @@ export class Cutter {
     standing();
   }
 
-  cut(region: CutRegion, tool: CutTool): Promise<CutPiece | null> {
+  cut(asked: { region: CutRegion; tool: CutTool } & CutOptions): Promise<CutPiece[]> {
     const cut = this.turn.then(async () => {
       await Promise.all([this.prepare(), this.of.ready.catch(() => {})]);
-      const { made, fine } = await this.told({ region, tool });
-      if (!made) return null;
+      const { made, fine } = await this.told(asked);
+      if (!made) return [];
       // A face changes its mesh for the finer one before anything parts it.
       await this.finer;
       this.standing();
-      this.made.push({ region, tool });
-      const parts: Mesh[] = [], own: Fall["own"] = [], fall: Fall = { piece: new CutPiece(parts, own), parts, own };
-      this.of.tree.add(fall.piece);
+      this.made.push(asked);
+      const fall = falling(made), { pieces } = fall;
+      this.of.tree.add(...pieces);
       const old = this.faces, refine = this.bare(made, fall);
       try {
         await this.part(made, fall);
-        this.drop(old, made.bared, fall);
-        for (const [k, fallen] of [made.leaves, made.flowers].entries()) await this.shed(k, fallen, fall);
+        this.drop(old, new Map(made.bared), fall);
+        await this.spread(this.shed(made, fall));
       } catch (error) {
-        fall.piece.dispose();
+        for (const piece of pieces) piece.dispose();
         throw error;
       }
       still(fall, this.of.skin);
-      if (fine) {
-        fall.piece.ready = fine.then(refine);
-        // Nobody has to wait for it, and the next cut goes on either way.
-        this.finer = fall.piece.ready.catch(() => {});
+      // A twig turns about its own middle.
+      for (const piece of pieces) {
+        for (const [k, twig] of piece.twigs.entries()) for (const mesh of twig.children) mesh.position.fromArray(made.stems[made.own + k], 1).negate();
+        piece.fall(0);
       }
-      return fall.piece;
+      if (fine) {
+        const ready = fine.then(refine);
+        for (const piece of pieces) piece.ready = ready;
+        // Nobody has to wait for it, and the next cut goes on either way.
+        this.finer = ready.catch(() => {});
+      }
+      return pieces;
     });
     this.turn = cut.catch(() => {});
     return cut;
@@ -223,8 +288,8 @@ export class Cutter {
   }
 
   /** Shows the faces on both sides, and returns what puts finer ones there. */
-  private bare({ faces, seats, runs }: CutMade, fall: Fall): (faces: CutFaces) => Promise<void> {
-    const { materials } = this.of, skin = this.skin!;
+  private bare({ faces, seats, runs: ended }: CutMade, fall: Fall): (faces: CutFaces) => Promise<void> {
+    const { materials } = this.of, skin = this.skin!, runs = ended.map(([run]) => run);
     const read = (name: string) => seats.map(([chunk, vertex]) => {
       const attribute = this.wood[chunk]!.geometry.getAttribute(name);
       return Array.from({ length: attribute.itemSize }, (_, c) => attribute.getComponent(vertex, c));
@@ -237,96 +302,110 @@ export class Cutter {
     });
     this.gain(mesh);
     this.faces = [...this.faces, { mesh, rows: faces.rows, runs }];
-    take(fall, other);
+    const split = (geometry: BufferGeometry, rows: readonly number[]) => byRow(geometry, new Map(rows.map((row, k) => [row, ended[k][1]])));
+    const others = split(other.geometry, faces.rows).map(([stem, geometry]) => {
+      const mesh = like(new Mesh(geometry, other.material), other);
+      take(fall, stem, mesh);
+      return [stem, mesh] as const;
+    });
     return finer => this.spread(function* (this: Cutter) {
-      for (const [part, side] of [[mesh, 1], [other, -1]] as const) {
-        if (side > 0 ? !this.of.parts.includes(part) : !fall.parts.includes(part)) continue;
-        part.geometry.dispose();
-        part.geometry = faceGeometry(finer, ends, side);
+      if (this.of.parts.includes(mesh)) {
+        mesh.geometry.dispose();
+        mesh.geometry = faceGeometry(finer, ends, 1);
+        yield BYTES;
+      }
+      const made = new Map(split(faceGeometry(finer, ends, -1), finer.rows));
+      for (const [stem, mesh] of others) {
+        const face = made.get(stem)!;
+        if (mesh.parent) {
+          // A clone may draw it: it goes with the last piece.
+          fall.own.push(mesh.geometry);
+          mesh.geometry = face;
+        } else face.dispose();
         yield BYTES;
       }
     }.call(this));
   }
 
-  /** Gives the piece the faces in `old` whose limbs' ends fall with it. */
-  private drop(old: Cutter["faces"], bared: readonly number[], fall: Fall): void {
+  /** Gives the pieces the faces in `old` whose limbs' ends fall with them. */
+  private drop(old: Cutter["faces"], bared: ReadonlyMap<number, number>, fall: Fall): void {
     for (const face of old) {
-      const { mesh, rows, runs } = face, gone = new Set(rows.filter((_, k) => bared.includes(runs[k])));
-      if (!gone.size) continue;
+      const { mesh, rows, runs } = face;
+      if (!runs.some(run => bared.has(run))) continue;
       this.faces = this.faces.filter(one => one !== face);
-      if (gone.size < rows.length) {
-        const { geometry } = mesh, index = geometry.index!.array, row = geometry.getAttribute("aCut").array, ways: [number[], number[]] = [[], []];
-        for (const vertex of index) ways[gone.has(row[4 * vertex]) ? 1 : 0].push(vertex);
-        const [stay, goes] = ways.map(way => like(new Mesh(some(geometry, Uint32Array.from(way)), mesh.material), mesh));
-        this.gain(stay);
-        const stays = (_: number, k: number) => !gone.has(rows[k]);
-        this.faces.push({ mesh: stay, rows: rows.filter(stays), runs: runs.filter(stays) });
-        take(fall, goes);
-        this.lose(mesh).geometry.dispose();
-      } else take(fall, this.lose(mesh));
+      this.lose(mesh);
+      for (const [stem, geometry] of byRow(mesh.geometry, new Map(rows.map((row, k) => [row, bared.get(runs[k]) ?? -1])))) {
+        const part = like(new Mesh(geometry, mesh.material), mesh);
+        if (stem < 0) {
+          const stays = (_: number, k: number) => !bared.has(runs[k]);
+          this.gain(part);
+          this.faces.push({ mesh: part, rows: rows.filter(stays), runs: runs.filter(stays) });
+        } else take(fall, stem, part);
+      }
     }
   }
 
   /** Parts the wood. */
-  private async part({ chunks, added }: CutMade, fall: Fall): Promise<void> {
-    const { wood } = this, old: Mesh[] = [], falls: Mesh[] = [], gain = this.gain.bind(this);
-    const points = [0, 1].map(side => chunks.flatMap((chunk, k) => typeof chunk === "object" && chunk.divided[side].length
-      ? [[wood[k]!.geometry, chunk.divided[side]] as Points] : []));
-    const from = wood.find(Boolean)!;
+  private async part({ chunks, added, stems }: CutMade, fall: Fall): Promise<void> {
+    const { wood } = this, old: Mesh[] = [], falls: [number, Mesh][] = [], gain = this.gain.bind(this);
+    const stay: Points[] = [], goes: Points[][] = stems.map(() => []);
+    const from = wood.find(Boolean)!, made = (geometry: BufferGeometry, of: Mesh) => like(new Mesh(geometry, of.material), of);
     await this.spread(function* () {
       for (const [k, chunk] of chunks.entries()) {
         const mesh = wood[k]!;
         if (!chunk) continue;
         old.push(mesh);
         wood[k] = undefined;
-        if (chunk === 1) {
-          falls.push(mesh);
+        if (typeof chunk === "number") {
+          falls.push([chunk - 1, mesh]);
           continue;
         }
-        const [stay, goes] = chunk.indices.map(index => index.length ? like(new Mesh(some(mesh.geometry, index), mesh.material), mesh) : undefined);
-        if (stay) gain(wood[k] = stay);
-        if (goes) take(fall, goes);
-        yield chunk.indices[0].byteLength + chunk.indices[1].byteLength;
+        const { geometry } = mesh, { index, points } = chunk.stays;
+        if (index.length) gain(wood[k] = made(some(geometry, index), mesh));
+        stay.push([geometry, points]);
+        yield index.byteLength;
+        for (const { stem, index, points } of chunk.falls) {
+          if (index.length) take(fall, stem, made(some(geometry, index), mesh));
+          goes[stem].push([geometry, points]);
+          yield index.byteLength;
+        }
       }
       // The held tree has the divided triangles that stay in chunks behind its others.
-      for (const some of dealt(points[0], added)) {
-        const mesh = like(new Mesh(divided(some), from.material), from);
+      for (const some of dealt(stay, added)) {
+        const mesh = made(divided(some), from);
         gain(mesh);
         wood.push(mesh);
         yield bytes(mesh.geometry);
       }
-      const all = points[1].reduce((n, [, of]) => n + of.length / 4, 0);
-      for (const some of dealt(points[1], pieces(all))) {
-        const mesh = like(new Mesh(divided(some), from.material), from);
-        take(fall, mesh);
+      for (const [stem, points] of goes.entries()) for (const some of dealt(points, pieces(points.reduce((n, [, of]) => n + of.length / 4, 0)))) {
+        const mesh = made(divided(some), from);
+        take(fall, stem, mesh);
         yield bytes(mesh.geometry);
       }
     }());
     for (const mesh of old) this.lose(mesh);
-    take(fall, ...falls);
-    for (const mesh of old) if (!falls.includes(mesh)) mesh.geometry.dispose();
+    for (const [stem, mesh] of falls) take(fall, stem, mesh);
+    for (const mesh of old) if (!mesh.parent) mesh.geometry.dispose();
   }
 
-  /** Gives the piece the leaves, or the flowers, that fall. Of each mesh the
-   * larger part keeps it, and the smaller one moves out. */
-  private async shed(kind: number, fallen: Uint32Array, fall: Fall): Promise<void> {
-    const stand: Crown[] = [], falls = new Uint8Array((fallen.at(-1) ?? -1) + 1);
-    for (const leaf of fallen) falls[leaf] = 1;
-    for (const crown of this.crowns[kind]) {
-      const { mesh, held } = crown, slots = [new Uint32Array(mesh.count), new Uint32Array(mesh.count)], counts = [0, 0];
-      for (let slot = 0; slot < mesh.count; slot++) {
-        const way = falls[held[slot]] ? 1 : 0;
-        slots[way][counts[way]++] = slot;
+  /** Gives the pieces the leaves and the flowers that fall. Of each mesh the
+   * largest part keeps it, and the others move out. */
+  private *shed({ leaves, flowers }: CutMade, fall: Fall): Iterable<number> {
+    for (const [kind, falls] of [leaves, flowers].entries()) {
+      const stand: Crown[] = [];
+      for (const crown of this.crowns[kind]) {
+        const { mesh, held } = crown, goes = (slot: number) => falls[held[slot]] ?? 0, counts = new Uint32Array(fall.groups.length + 1);
+        for (const slot of numbered(mesh.count)) counts[goes(slot)]++;
+        const keeps = counts.indexOf(Math.max(...counts));
+        for (const [way, count] of counts.entries()) if (count && way !== keeps) yield* moved(crown, numbered(mesh.count).filter(slot => goes(slot) === way), part => {
+          if (way) return take(fall, way - 1, part.mesh);
+          this.gain(part.mesh);
+          stand.push(part);
+        });
+        if (keeps) take(fall, keeps - 1, this.lose(mesh) as Mesh);
+        else stand.push(crown);
       }
-      const keeps = counts[1] <= counts[0];
-      if (counts[1]) await this.spread(moved(crown, slots[+keeps].subarray(0, counts[+keeps]), part => {
-        if (keeps) return take(fall, part.mesh);
-        this.gain(part.mesh);
-        stand.push(part);
-      }));
-      if (keeps) stand.push(crown);
-      else take(fall, this.lose(mesh));
+      this.crowns[kind] = stand;
     }
-    this.crowns[kind] = stand;
   }
 }

@@ -381,16 +381,12 @@ impl GrowthSession {
     #[cfg(test)]
     pub fn cut(&mut self, region: &Solid, canopy: &CanopyParams) -> crate::Result<CutOutcome> {
         let marks = (&CutTool::default(), Grain::default());
-        let bare = |tree: &crate::tree::Tree, places: &[crate::tree::CutPlace]| {
-            let nodes = places.iter().map(|p| &tree.nodes[p.node as usize]);
-            let seen = nodes.map(|n| crate::tree::Seen {
-                middle: n.position,
-                radius: n.radius,
-                plane: None,
-            });
-            Ok(seen.collect())
-        };
-        self.cut_with(region, Setting::plain(canopy), marks, &bare)
+        self.cut_with(
+            region,
+            Setting::plain(canopy),
+            marks,
+            &super::rings::Undrawn,
+        )
     }
 
     /// Removes every part of the tree inside `region`, tested against its
@@ -404,7 +400,7 @@ impl GrowthSession {
         region: &Solid,
         setting: Setting,
         (tool, grain): (&CutTool, Grain),
-        outline: Outline,
+        outline: &dyn Outline,
     ) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
         tool.validate()?;

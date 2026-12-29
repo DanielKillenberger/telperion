@@ -559,7 +559,7 @@ export interface Family {
   bloom: {
     /** Propensity for a leafy shoot to flower. Enabled age overrides take precedence. */
     flowering: number;
-    /** How strongly flower buds develop in distal leaf axils instead of at shoot tips. */
+    /** How strongly flower buds develop in distal leaf axils instead of at shoot tips. A crown of fronds has no other place for them. */
     axillaryShare: number;
     /** Surviving buds on aging wood that can initiate flowers. */
     oldWoodFlowering: number;
@@ -571,6 +571,22 @@ export interface Family {
     ovaryExpansion: number;
     /** Axial growth relative to radial ovary expansion. */
     axialExpansion: number;
+    /** How much longer a fruit grows between its two ends once it is as wide as it gets, in its own half widths: a pod's length. The ends keep their shape and the sides between them run on. */
+    ovaryElongation: number;
+    /** How much less a fruit grows through its thickness than across, as a share: at zero it is round, at 0.9 a flat pod or an elm's seed. */
+    ovaryFlattening: number;
+    /** How far the margin of a fruit's wall grows out into a thin wing, in the fruit's own half widths. Zero grows none. */
+    wing: number;
+    /** Where round the fruit its wing grows most: 0 at the tip as an ash's, 90 at both sides, 180 at the stalk. */
+    wingAt: number;
+    /** How far round the fruit its wing reaches from there: a small share is a blade, one goes all the way round as an elm's. */
+    wingSpread: number;
+    /** How much less the wing grows on one side of the fruit than on the other: at one, on one side alone. */
+    wingAsymmetry: number;
+    /** Parts an ovary grows in: at two each makes a fruit of its own, joined at the stalk as a maple's keys. The fraction is the second one's size. */
+    carpels: number;
+    /** The degrees between an ovary's two parts: at zero they stand side by side, at 180 they point away from each other. */
+    carpelSpread: number;
     /** How long a fruit takes to ripen once its flower fades, as a share of the time to the next year's flower: a cherry's 0.15, an apple's 0.4. */
     fruitRipening: number;
     /** How long a ripe fruit hangs, as a share of the same time. It begins to go halfway, and is gone when the next year's flower opens. */
@@ -589,11 +605,15 @@ export interface Family {
     seasonAdvance: number;
     /** Florets on one inflorescence. The fractional part is the last floret's size, so a walk across counts grows one in by degree. */
     florets: number;
-    /** Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin. */
+    /** Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin. A Mexican fan palm's grows to 3.6 m and a California fan palm's to 5 m. */
     rachis: number;
+    /** How much of the axis is bare before its first stalk, as a share: a date palm's fruit hangs clear of the crown at the end of it. */
+    peduncle: number;
+    /** How old a frond is when the cluster in its axil may flower, as a share of a frond's life; it opens in the next flowering window. The share may pass 1: below it the clusters stand among the living fronds, above it below them, as a royal palm's do. */
+    axilDelay: number;
     /** How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 stands up as a candle, 0 holds the side. */
     droop: number;
-    /** Metres of stalk between the axis and each floret. */
+    /** Metres of stalk between the axis and each floret: a Mexican fan palm's longest side stalk is 1.8 m. */
     pedicel: number;
     /** A stalk's thickness in metres. Under the flower it widens to three times this, the cup its petals stand on. */
     pedicelWidth: number;
@@ -635,6 +655,8 @@ export interface Family {
     stamenLength: number;
     /** A stamen's width in metres. */
     stamenWidth: number;
+    /** The share of a flower's stamens that have grown into petals, as in the double flowers of gardens. They leave the stamens' ring and stand in rings of their own inside the first petals, each smaller and more upright than the one round it. */
+    petalody: number;
     /** How far a floret's size varies from one to the next, as a share. */
     scatter: number;
     /** Where in the year the flowering window opens, as a share of the year from its start. */
@@ -1358,13 +1380,21 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/bastGreen", label: "bast green", kind: "real", optional: false, meaning: "The green channel of `bast_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or `cutBarkShare` zero", reach: "mature", group: "bark", drawn: true },
   { path: "/material/bastBlue", label: "bast blue", kind: "real", optional: false, meaning: "The blue channel of `bast_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or `cutBarkShare` zero", reach: "mature", group: "bark", drawn: true },
   { path: "/material/cutBarkShare", label: "cut bark share", kind: "real", optional: false, meaning: "The bark's share of the radius on a cut.", unit: "share", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
-  { path: "/bloom/flowering", label: "flowering", kind: "real", optional: false, meaning: "Propensity for a leafy shoot to flower. Enabled age overrides take precedence.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "enabled flowering ages or no shoots", reach: "mature", group: "flowers" },
-  { path: "/bloom/axillaryShare", label: "axillary share", kind: "real", optional: false, meaning: "How strongly flower buds develop in distal leaf axils instead of at shoot tips.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering shoots", reach: "mature", group: "flowers" },
+  { path: "/bloom/flowering", label: "flowering", kind: "real", optional: false, meaning: "Propensity for a leafy shoot to flower. Enabled age overrides take precedence.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "enabled flowering ages, or neither shoots nor fronds", reach: "mature", group: "flowers" },
+  { path: "/bloom/axillaryShare", label: "axillary share", kind: "real", optional: false, meaning: "How strongly flower buds develop in distal leaf axils instead of at shoot tips. A crown of fronds has no other place for them.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/oldWoodFlowering", label: "old wood flowering", kind: "real", optional: false, meaning: "Surviving buds on aging wood that can initiate flowers.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no surviving buds", reach: "mature", group: "flowers" },
   { path: "/bloom/lateralFlowering", label: "lateral flowering", kind: "real", optional: false, meaning: "Propensity for an unspent side bud on young wood to open as a flower cluster, as a cherry flowers along last summer's shoots.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no surviving buds", reach: "mature", group: "flowers" },
   { path: "/bloom/fruitSet", label: "fruit set", kind: "real", optional: false, meaning: "Propensity for a floret to retain its ovary after flowering.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/ovaryExpansion", label: "ovary expansion", kind: "real", optional: false, meaning: "Radial ovary expansion in petal lengths.", unit: "petal lengths", low: 0, high: 12, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/axialExpansion", label: "axial expansion", kind: "real", optional: false, meaning: "Axial growth relative to radial ovary expansion.", unit: "ratio", low: 0.25, high: 4, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/ovaryElongation", label: "ovary elongation", kind: "real", optional: false, meaning: "How much longer a fruit grows between its two ends once it is as wide as it gets, in its own half widths: a pod's length. The ends keep their shape and the sides between them run on.", unit: "half widths", low: 0, high: 80, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/ovaryFlattening", label: "ovary flattening", kind: "real", optional: false, meaning: "How much less a fruit grows through its thickness than across, as a share: at zero it is round, at 0.9 a flat pod or an elm's seed.", unit: "share", low: 0, high: 0.98, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/wing", label: "wing", kind: "real", optional: false, meaning: "How far the margin of a fruit's wall grows out into a thin wing, in the fruit's own half widths. Zero grows none.", unit: "half widths", low: 0, high: 20, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/wingAt", label: "wing at", kind: "real", optional: false, meaning: "Where round the fruit its wing grows most: 0 at the tip as an ash's, 90 at both sides, 180 at the stalk.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "no fruit set, or `wing` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/wingSpread", label: "wing spread", kind: "real", optional: false, meaning: "How far round the fruit its wing reaches from there: a small share is a blade, one goes all the way round as an elm's.", unit: "share", low: 0.1, high: 1, lowOpen: false, zero: false, applies: "no fruit set, or `wing` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/wingAsymmetry", label: "wing asymmetry", kind: "real", optional: false, meaning: "How much less the wing grows on one side of the fruit than on the other: at one, on one side alone.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set, or `wing` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/carpels", label: "carpels", kind: "real", optional: false, meaning: "Parts an ovary grows in: at two each makes a fruit of its own, joined at the stalk as a maple's keys. The fraction is the second one's size.", unit: "parts", low: 1, high: 2, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/carpelSpread", label: "carpel spread", kind: "real", optional: false, meaning: "The degrees between an ovary's two parts: at zero they stand side by side, at 180 they point away from each other.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "no fruit set, or `carpels` one", reach: "mature", group: "flowers" },
   { path: "/bloom/fruitRipening", label: "fruit ripening", kind: "real", optional: false, meaning: "How long a fruit takes to ripen once its flower fades, as a share of the time to the next year's flower: a cherry's 0.15, an apple's 0.4.", unit: "share of the year", low: 0.05, high: 0.95, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/fruitHang", label: "fruit hang", kind: "real", optional: false, meaning: "How long a ripe fruit hangs, as a share of the same time. It begins to go halfway, and is gone when the next year's flower opens.", unit: "share of the year", low: 0.04, high: 0.95, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/displayPhase", label: "display phase", kind: "real", optional: false, meaning: "Annual phase at whole ages, from midwinter through summer at 0.5.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
@@ -1374,9 +1404,11 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/anthocyanin", label: "anthocyanin", kind: "real", optional: false, meaning: "Propensity for exposed leaves to accumulate red autumn pigment.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers", drawn: true },
   { path: "/bloom/seasonAdvance", label: "season advance", kind: "real", optional: false, meaning: "Advance from the display phase around the annual cycle.", unit: "years", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
   { path: "/bloom/florets", label: "florets", kind: "real", optional: false, meaning: "Florets on one inflorescence. The fractional part is the last floret's size, so a walk across counts grows one in by degree.", unit: "florets", low: 1, high: Infinity, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
-  { path: "/bloom/rachis", label: "rachis", kind: "real", optional: false, meaning: "Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/rachis", label: "rachis", kind: "real", optional: false, meaning: "Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin. A Mexican fan palm's grows to 3.6 m and a California fan palm's to 5 m.", unit: "m", low: 0, high: 5, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/peduncle", label: "peduncle", kind: "real", optional: false, meaning: "How much of the axis is bare before its first stalk, as a share: a date palm's fruit hangs clear of the crown at the end of it.", unit: "share of the axis", low: 0, high: 0.95, lowOpen: false, zero: false, applies: "no flowering, or `rachis` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/axilDelay", label: "axil delay", kind: "real", optional: false, meaning: "How old a frond is when the cluster in its axil may flower, as a share of a frond's life; it opens in the next flowering window. The share may pass 1: below it the clusters stand among the living fronds, above it below them, as a royal palm's do.", unit: "share of a frond's life", low: 0, high: 3, lowOpen: false, zero: false, applies: "no flowering, or `axillaryShare` or `rosetteFronds` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/droop", label: "droop", kind: "real", optional: false, meaning: "How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 stands up as a candle, 0 holds the side.", unit: "share", low: -1, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
-  { path: "/bloom/pedicel", label: "pedicel", kind: "real", optional: false, meaning: "Metres of stalk between the axis and each floret.", unit: "m", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/pedicel", label: "pedicel", kind: "real", optional: false, meaning: "Metres of stalk between the axis and each floret: a Mexican fan palm's longest side stalk is 1.8 m.", unit: "m", low: 0, high: 2, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/pedicelWidth", label: "pedicel width", kind: "real", optional: false, meaning: "A stalk's thickness in metres. Under the flower it widens to three times this, the cup its petals stand on.", unit: "m", low: 0.00001, high: 0.02, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/pedicelVariation", label: "pedicel variation", kind: "real", optional: false, meaning: "How much shorter than `pedicel` the shortest stalk of a cluster may grow, as a share: each takes its own length between the two.", unit: "share", low: 0, high: 0.9, lowOpen: false, zero: false, applies: "no flowering, or `pedicel` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/spread", label: "spread", kind: "real", optional: false, meaning: "The degrees a floret's stalk leaves the axis: small packs a spike, ninety spreads a raceme, more fans a cluster back.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
@@ -1397,6 +1429,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/stamens", label: "stamens", kind: "real", optional: false, meaning: "Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none.", unit: "stamens", low: 0, high: 64, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenLength", label: "stamen length", kind: "real", optional: false, meaning: "A stamen's length in metres, from the floret's centre.", unit: "m", low: 0.0001, high: 0.1, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenWidth", label: "stamen width", kind: "real", optional: false, meaning: "A stamen's width in metres.", unit: "m", low: 0.00001, high: 0.01, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/petalody", label: "petalody", kind: "real", optional: false, meaning: "The share of a flower's stamens that have grown into petals, as in the double flowers of gardens. They leave the stamens' ring and stand in rings of their own inside the first petals, each smaller and more upright than the one round it.", unit: "share of the stamens", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/scatter", label: "scatter", kind: "real", optional: false, meaning: "How far a floret's size varies from one to the next, as a share.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/opens", label: "opens", kind: "real", optional: false, meaning: "Where in the year the flowering window opens, as a share of the year from its start.", unit: "share of the year", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/lasts", label: "lasts", kind: "real", optional: false, meaning: "How long the window lasts, as a share of the year. A floret grows in and shrinks out inside it; zero flowers never.", unit: "share of the year", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
@@ -1434,9 +1467,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/supernatural/material/marginGreen", label: "margin green", kind: "real", optional: true, meaning: "`/material/marginGreen` while the group is on; unset, the natural row.", unit: "offset", low: -1, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural", drawn: true },
   { path: "/supernatural/material/marginBlue", label: "margin blue", kind: "real", optional: true, meaning: "`/material/marginBlue` while the group is on; unset, the natural row.", unit: "offset", low: -1, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural", drawn: true },
   { path: "/supernatural/bloom/florets", label: "florets", kind: "real", optional: true, meaning: "`/bloom/florets` while the group is on; unset, the natural row.", unit: "florets", low: 1, high: Infinity, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
-  { path: "/supernatural/bloom/rachis", label: "rachis", kind: "real", optional: true, meaning: "`/bloom/rachis` while the group is on; unset, the natural row.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/bloom/rachis", label: "rachis", kind: "real", optional: true, meaning: "`/bloom/rachis` while the group is on; unset, the natural row.", unit: "m", low: 0, high: 5, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/bloom/droop", label: "droop", kind: "real", optional: true, meaning: "`/bloom/droop` while the group is on; unset, the natural row.", unit: "share", low: -1, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
-  { path: "/supernatural/bloom/pedicel", label: "pedicel", kind: "real", optional: true, meaning: "`/bloom/pedicel` while the group is on; unset, the natural row.", unit: "m", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
+  { path: "/supernatural/bloom/pedicel", label: "pedicel", kind: "real", optional: true, meaning: "`/bloom/pedicel` while the group is on; unset, the natural row.", unit: "m", low: 0, high: 2, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/bloom/spread", label: "spread", kind: "real", optional: true, meaning: "`/bloom/spread` while the group is on; unset, the natural row.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/bloom/taper", label: "taper", kind: "real", optional: true, meaning: "`/bloom/taper` while the group is on; unset, the natural row.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
   { path: "/supernatural/bloom/petals", label: "petals", kind: "real", optional: true, meaning: "`/bloom/petals` while the group is on; unset, the natural row.", unit: "petals", low: 1, high: 12, lowOpen: false, zero: false, applies: "`/supernatural/enabled` off", reach: "mature", group: "supernatural" },
@@ -1592,5 +1625,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "299e0dfd6b3ea024";
+export const PARAMETERS_REVISION = "ec65430092b41986";
 export const CORE_VERSION = "0.1.0";
