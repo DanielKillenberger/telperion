@@ -1033,7 +1033,7 @@ fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
 }
 
 #[test]
-fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() {
+fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts() {
     let a = CurvePoint {
         centre: Vec3::ZERO,
         radius: 0.003,
@@ -1048,7 +1048,12 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
         ..a
     };
     let amp = shoot::strength(&a, &b, 32.);
-    let sample = |t| {
+    let joints = shoot::Joints {
+        from: 0.1 * b.along,
+        to: b.along,
+        apart: 0.032,
+    };
+    let shaped = |t, joints: Option<shoot::Joints>| {
         let mut ring = Ring {
             point: plan::hermite(&a, &b, t),
             slope: 0.,
@@ -1060,8 +1065,12 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
             form: [0.; 2],
         };
         shoot::shape(&a, &b, t, 0.1, 1., amp, &mut ring);
+        if let Some(joints) = joints {
+            joints.raise(&mut ring, 32.);
+        }
         ring
     };
+    let sample = |t| shaped(t, Some(joints));
     assert_eq!(shoot::strength(&a, &b, 2.), 0.);
     assert_eq!(
         shoot::strength(&a, &CurvePoint { radius: 0.018, ..b }, 32.),
@@ -1072,10 +1081,11 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
         assert_eq!(r.point.centre, plan::hermite(&a, &b, t).centre);
         assert_eq!(r.form, [0.; 2]);
     }
-    let peak = (10..=100)
-        .map(|i| sample(f64::from(i) / 100.).point.radius)
-        .fold(0., f64::max);
-    assert!((1.06..1.12).contains(&(peak / a.radius)));
+    // The near mesh has a ring on each joint, and one at each foot of it.
+    let marks: Vec<f64> = joints.marks(&a, &b).filter(|t| *t > 0.1 && *t < 1.).collect();
+    let stands = |t: &f64| sample(*t).point.radius / a.radius;
+    let peaks = marks.iter().filter(|t| (stands(t) - 1.2).abs() < 1e-9).count();
+    assert_eq!((marks.len(), peaks), (15, 3));
     let r = sample(0.55);
     let drift = r.point.centre.distance(plan::hermite(&a, &b, 0.55).centre);
     assert!((0.15..0.28).contains(&(drift / a.radius)));
@@ -1084,7 +1094,7 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
     let pieces = (shoot::sag(&a, &b, 32.) * ppm / (8. * 0.25)).sqrt().ceil();
     for i in 0..pieces as usize {
         for theta in [0., 1., 2.] {
-            let at = |u| shoot::vertex(&sample((i as f64 + u) / pieces), theta, 0.).0;
+            let at = |u| shoot::vertex(&shaped((i as f64 + u) / pieces, None), theta, 0.).0;
             let mid = (at(0.) + at(1.)) * 0.5;
             assert!(mid.distance(at(0.5)) * ppm <= 0.25);
         }
@@ -1092,7 +1102,7 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
     let radius = |theta| shoot::vertex(&r, theta, 0.).0.distance(r.point.centre);
     assert!((radius(0.) - radius(1.57)).abs() > 0.01 * a.radius);
     let h = 1e-5;
-    for t in [0.22, 0.47, 0.55, 0.79] {
+    for t in [0.22, 0.47, 0.55, 0.79, marks[1], marks[8]] {
         let r = sample(t);
         let slope = (sample(t + h).point.radius - sample(t - h).point.radius) / (2. * h * b.along);
         assert!((slope - r.slope).abs() < 1e-6);

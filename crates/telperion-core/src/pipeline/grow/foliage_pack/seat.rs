@@ -1,8 +1,16 @@
 //! The joint of its shoot a leaf stands at.
-use crate::math::Vec3;
+use crate::math::{Transcendental, Vec3};
 use crate::pipeline::surface::twig_joint;
 use crate::tree::Tree;
 use crate::Result;
+
+/// `side` turned about the wood along `tangent` by `turn`.
+pub(super) fn about(side: Vec3, tangent: Vec3, turn: f64) -> Vec3 {
+    let (sin, cos) = turn.sin_cos_fixed();
+    let across = tangent.cross(side);
+    let on = tangent * tangent.dot(side);
+    on + (side - on) * cos + across * sin
+}
 
 /// A tree's joints, by the way along its wood from the root.
 pub(super) struct Joints<'a> {
@@ -25,9 +33,12 @@ impl<'a> Joints<'a> {
     /// Where a leaf set at `p` on the span that ends at `node` stands: at the
     /// nearest joint of its shoot. A span too short for one hands its leaf to
     /// the wood before it, and the first of a shoot to its own end.
-    pub fn seat(&self, node: u32, p: Vec3) -> Vec3 {
+    /// And how far it turns about the wood on the way: a whole spacing is a
+    /// whole turn, so leaves that come together stand round their joint as
+    /// they stood along the wood.
+    pub fn seat(&self, node: u32, p: Vec3) -> (Vec3, f64) {
         if self.along.is_empty() {
-            return p;
+            return (p, 0.);
         }
         let nodes = &self.tree.nodes;
         let mut end = node as usize;
@@ -59,6 +70,11 @@ impl<'a> Joints<'a> {
             }
             None => nodes[node as usize].position,
         };
-        p.lerp(seat, self.share)
+        let turn = (at - joint.unwrap_or(at)) / apart * std::f64::consts::TAU;
+        (p.lerp(seat, self.share), turn * self.share)
     }
 }
+
+#[cfg(test)]
+#[path = "seat_tests.rs"]
+mod tests;
