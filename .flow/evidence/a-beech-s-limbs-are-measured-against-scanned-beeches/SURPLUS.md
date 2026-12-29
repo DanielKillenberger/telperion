@@ -49,6 +49,6 @@ Whole trees and eight limbs were looked at beside the scans. A cannot be told fr
 
 Two seeds cannot tell chance from harm. The beech's trunk is the rule's own doing.
 
-## B and C
+## What follows
 
-Not run yet: the longer clock with A in place, and the wood around the tree.
+Decided by the host after looking at the pictures: A is not built, and the longer clock is not tried together with it. The wood around the tree is tried later, by itself.
