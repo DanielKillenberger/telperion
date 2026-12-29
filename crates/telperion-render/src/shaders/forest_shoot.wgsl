@@ -10,6 +10,10 @@ struct ShootPlan {
     len:f32,
     reverse:bool,
     stop:f32,
+    joints:Joints,
+    // The spacing at the two ends, zero where the run itself ends.
+    ends:vec2f,
+    rho:vec2f,
 }
 
 fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
@@ -50,11 +54,22 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         let ppm=max(rho0/max(a.radius,1e-9),rho1/max(b.radius,1e-9));
         if ((seg.flags&FLAG_TRUNK)==0u) {
             plan.amp=shoot_strength(a,b,min(rho0,rho1));
+            let tail=(job_segment(job,job.seg_count-1u).p0+2u)*POINT_WORDS;
+            let apart=bitcast<f32>(points[tail+3u]);
+            plan.joints=joints_on(a,b,contact_end(plan.socket),plan.stop,apart);
+            plan.ends=vec2f(select(apart,0.0,first),select(apart,0.0,last));
+            plan.rho=vec2f(rho0,rho1);
         }
         let sag=bend+3.0*abs(a.radius-b.radius)+0.5*shoot_sag(a,b,plan.amp);
         plan.pieces=clamp(u32(ceil(sqrt(sag*ppm))),1u,256u);
     }
     plan.extra=plan.pieces-1u;
+    let start=contact_end(plan.socket);
+    var node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,0u);
+    while (node.x<1.0) {
+        plan.extra++;
+        node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,u32(node.y));
+    }
     if (plan.socket.weight>0.0) {
         var mark=next_mark(plan.socket,0u,plan.pieces,plan.stop);
         while (mark.x<1.0) {
@@ -93,6 +108,11 @@ fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:For
     }
 }
 
+// A point between two spans is shaped the same from both its sides.
+fn end_rise(apart:f32,rho:f32,scale:f32,p:Point) -> vec2f {
+    return joint_rise(Joints(-EVERYWHERE,EVERYWHERE,apart),rho,p)*vec2f(1.0,scale);
+}
+
 fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
               scale:f32,tree:ForestTreeGpu,
               v_dst:u32,i_dst:u32,id:u32,limb:u32,clear:bool) {
@@ -102,6 +122,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
     var j=0u;
     var mark=next_mark(plan.socket,0u,plan.pieces,plan.stop);
     let start=contact_end(plan.socket);
+    var node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,0u);
     let end=1u+plan.extra;
     for(var i=0u;i<end+plan.bands;i++) {
         var socket:Socket;
@@ -114,6 +135,9 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
             if (mark.x<t) {
                 t=mark.x;
                 mark=next_mark(plan.socket,u32(mark.y),plan.pieces,plan.stop);
+            } else if (node.x<t) {
+                t=node.x;
+                node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,u32(node.y));
             } else {j++;}
             sides=select(max(s0,s1),s0,i==0u);
             p=hermite(a,b,t);
@@ -124,9 +148,22 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
                 slope=m.y;
                 if(t<=start) {socket=plan.socket;}
                 else if(plan.amp>0.0) {form=shoot_shape(a,b,t,start,plan.stop,plan.amp,&p,&slope);}
+                if(t>start) {
+                    let rise=joint_rise(plan.joints,mix(plan.rho.x,plan.rho.y,t),p);
+                    p.radius+=rise.x;
+                    slope+=rise.y;
+                }
                 slope*=scale;
+            } else {
+                let rise=end_rise(plan.ends.x,plan.rho.x,scale,p);
+                p.radius+=rise.x;
+                slope+=rise.y;
             }
-        } else if(plan.bands>1u) {
+        } else if(plan.bands==1u) {
+            let rise=end_rise(plan.ends.y,plan.rho.y,scale,p);
+            p.radius+=rise.x;
+            slope+=rise.y;
+        } else {
             var pole=0.0;
             p=tip_point(a,b,sa/scale,sb/scale,true,plan.len,i-end,plan.bands,plan.reverse,&slope,&pole);
             slope*=scale;

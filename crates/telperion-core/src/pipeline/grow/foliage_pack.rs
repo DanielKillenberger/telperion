@@ -19,6 +19,8 @@ use crate::{Error, Result};
 mod leaf;
 #[cfg(feature = "geometry")]
 mod limb;
+#[cfg(feature = "geometry")]
+mod seat;
 
 const TAG_LEAF: u64 = 0x4C45_4146;
 /// The turn between shoots that share a stretch of twig: the golden angle.
@@ -278,6 +280,8 @@ pub fn place_carried_sprays(
     let scatter_rad = scatter_norm * std::f64::consts::FRAC_PI_2;
     let has_sky = tree.has_sky_visibility();
     let budding = axils.is_some();
+    // A needle stands along its shoot, a leaf at a joint of it.
+    let joints = seat::Joints::of(tree, 1. - tile)?;
     let empty = |leaves: usize| {
         let cohort = resolve_cohort.then_some(leaf::Cohort {
             mixed,
@@ -429,6 +433,10 @@ pub fn place_carried_sprays(
                 sc *= 1. - 0.55 * tuft;
                 p = p.lerp(end, tuft * 0.55);
             }
+            let lone = shoot.seats().next().is_none();
+            if lone {
+                p = joints.seat(sp.node, p);
+            }
             if leaves == 1 && fell(p) {
                 continue;
             }
@@ -437,7 +445,8 @@ pub fn place_carried_sprays(
                 true => {
                     let on = (end - start).normalized() * (axis_length * sc);
                     let seats = shoot.seats();
-                    seats.filter(|seat| !fell(p + on * seat.along)).count()
+                    let at = |seat: super::spray::Seat| joints.seat(sp.node, p + on * seat.along);
+                    seats.filter(|&seat| !fell(at(seat))).count()
                 }
                 false => leaves,
             };
@@ -538,7 +547,7 @@ pub fn place_carried_sprays(
             if let Some(buds) = &mut placed.axils {
                 // A shoot carries its first leaf pair across local X.
                 let first = shoot.seats().next().map_or(0., |s| s.along);
-                let seat = p + tangent * (first * axis_length * sc);
+                let seat = joints.seat(sp.node, p + tangent * (first * axis_length * sc));
                 crate::pipeline::foliage::axil(tree, buds, sp.node, k, seat, z_ax, x_ax, opp)?;
             }
             if omit && !resolve_cohort {
@@ -555,7 +564,7 @@ pub fn place_carried_sprays(
                 tuft,
             };
             for (i, seat) in shoot.seats().enumerate() {
-                let at = p + tangent * (seat.along * axis_length * sc);
+                let at = joints.seat(sp.node, p + tangent * (seat.along * axis_length * sc));
                 let side = x_ax * seat.side.x + tangent * seat.side.y + z_ax * seat.side.z;
                 let omit = shed || !kept(i);
                 if fell(at) {

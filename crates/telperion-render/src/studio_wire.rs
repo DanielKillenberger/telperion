@@ -215,6 +215,7 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
         || !c.furrow_depth.is_finite()
         || !c.height.is_finite()
         || !c.stood_crown.is_finite()
+        || !(0.0..1e9).contains(&c.joints)
     {
         return Err(RenderError::InvalidInput(
             "non-finite curve scalars in studio packet".into(),

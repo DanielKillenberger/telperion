@@ -177,7 +177,7 @@ fn shoot_strength(a:Point,b:Point,rho:f32) -> f32 {
 
 fn shoot_sag(a:Point,b:Point,amp:f32) -> f32 {
     let x=125.0*abs(b.along-a.along);
-    return amp*(48.0+1.2*x+0.16*x*x);
+    return amp*(31.0+0.2*x+0.004*x*x);
 }
 
 // Mirror shoot::shape. The envelope and its derivative vanish at both
@@ -196,12 +196,81 @@ fn shoot_shape(a:Point,b:Point,t:f32,start:f32,end:f32,amp:f32,
     let axis=normalize(tangent(*p)+lateral*(0.19*dw));
     (*p).normal=normalize((*p).normal-axis*dot((*p).normal,axis));
     (*p).binormal=cross(axis,(*p).normal);
-    let slow=(*p).along*27.0;
-    let phase=(*p).along*103.0+0.8*sin(slow);
-    let h=0.5+0.5*cos(phase);
-    (*p).radius+=0.1*w*h*h*h;
-    *slope+=0.1*h*h*(dw*h-1.5*w*sin(phase)*(103.0+21.6*cos(slow)));
     return vec2f(w,dw);
+}
+
+// Mirror surface/twig_joint.rs: where the joints of a shoot stand and the ring
+// of bark each raises.
+const JOINT_STRAY:f32=0.36;
+
+fn joint_place(k:u32) -> f32 {
+    var h=k*0x9E3779B1u;
+    h=(h^(h>>15u))*0x85EBCA77u;
+    return f32(k)+JOINT_STRAY*(f32(h>>16u)/65536.0-0.5);
+}
+
+fn joint_half(radius:f32) -> f32 {
+    return 0.0008+0.5*min(radius,0.004);
+}
+
+// The stretch of a span on which joints raise rings, and how far apart they
+// stand; zero where none does.
+struct Joints {
+    lo:f32,
+    hi:f32,
+    apart:f32,
+}
+
+const EVERYWHERE:f32=1e9;
+
+fn joints_on(a:Point,b:Point,start:f32,stop:f32,apart:f32) -> Joints {
+    let ds=b.along-a.along;
+    if (apart<=0.0 || ds>256.0*apart) {return Joints(0.0,0.0,0.0);}
+    return Joints(select(-EVERYWHERE,a.along+start*ds,start>0.0),
+        select(EVERYWHERE,a.along+stop*ds,stop<1.0),apart);
+}
+
+// The place on the span of the first of its joints' rings from number `from`
+// on, and the number after it.
+fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,from:u32) -> vec2f {
+    if (js.apart<=0.0) {return vec2f(1.0,0.0);}
+    let ds=max(b.along-a.along,1e-9);
+    let clear=joint_half(max(a.radius,b.radius));
+    let lo=max(js.lo,a.along-clear);
+    let hi=min(js.hi,b.along+clear);
+    let first=u32(max(ceil(lo/js.apart-0.5*JOINT_STRAY),0.0));
+    for (var i=from;i<5u*260u;i++) {
+        let at=joint_place(first+i/5u)*js.apart;
+        if (at>hi) {break;}
+        if (at<lo) {continue;}
+        let share=saturate((at-a.along)/ds);
+        let reach=joint_half(a.radius+(b.radius-a.radius)*share);
+        let t=(at+(0.5*f32(i%5u)-1.0)*reach-a.along)/ds;
+        let x=t*f32(n)/end;
+        if (t<=max(start,0.0) || t>=end || abs(x-round(x))<=1e-4) {continue;}
+        return vec2f(t,f32(i+1u));
+    }
+    return vec2f(1.0,0.0);
+}
+
+// How far the ring of the joint next to `p` stands out there, as far as its
+// pixels show it, and how fast that grows along the shoot.
+fn joint_rise(js:Joints,rho:f32,p:Point) -> vec2f {
+    if (js.apart<=0.0 || rho<=2.0) {return vec2f();}
+    let along=p.along;
+    let k=round(along/js.apart);
+    var at=joint_place(u32(max(k,0.0)))*js.apart;
+    for (var d=-1.0;d<=1.0;d+=2.0) {
+        let other=joint_place(u32(max(k+d,0.0)))*js.apart;
+        if (abs(other-along)<abs(at-along)) {at=other;}
+    }
+    let r=p.radius;
+    let reach=joint_half(r);
+    let x=(along-at)/reach;
+    let near=1.0-x*x;
+    if (near<=0.0 || at-reach<js.lo || at+reach>js.hi) {return vec2f();}
+    let high=0.2*r*(1.0-smoothstep(0.004,0.009,r))*smoothstep(2.0,8.0,rho);
+    return high*near*vec2f(near,-4.0*x/reach);
 }
 
 // Width, logarithmic angular derivative and axial slope.

@@ -29,6 +29,7 @@ pub(super) fn append_links(
     }
     let base = points.len();
     points[tail][2] = (base - tail) as u32;
+    points[tail][3] = (curve.joints as f32).to_bits();
     let first = segments[0].p0;
     for (k, (i, range)) in ranges
         .iter()

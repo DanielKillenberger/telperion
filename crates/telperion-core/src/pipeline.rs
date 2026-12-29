@@ -338,6 +338,11 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs, _request: Request) -> Res
     // The stem is drawn wider toward its foot, and its fibre lies on that.
     let drawn = inputs.plan.flare(tree);
     branching::clothe(tree, p, blade, &drawn)?;
+    let spacing = |c: &grow::CarriedCrown| {
+        let scale = if c.scale > 1e-6 { c.scale } else { 1. };
+        grow::spray::joint_spacing(&c.traits) * scale
+    };
+    tree.joints = tree.carried.as_ref().map_or(0., spacing);
     // Even a structure-only request reads this row, before leaf planning.
     if p.apical_tuft != 0. {
         foliage::canopy_rows(*p, None)?;

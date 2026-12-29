@@ -121,6 +121,8 @@ pub(crate) struct CurveGpu {
     demand: Demand,
     shape: [f32; 4],
     bark_relief: [f32; 7],
+    /// How far apart the joints of its shoots stand (`Curve::joints`).
+    joints: f32,
     pub(crate) carving: [f32; 3],
     collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
@@ -316,6 +318,7 @@ impl CurveGpu {
                 curve.furrow_depth as f32,
             ],
             bark_relief: curve.bark_relief,
+            joints: curve.joints as f32,
             collars: curve
                 .collars
                 .iter()
@@ -376,6 +379,7 @@ impl CurveGpu {
             curve.furrow_depth as f32,
         ];
         self.bark_relief = curve.bark_relief;
+        self.joints = curve.joints as f32;
         self.collars.clear();
         self.collars
             .extend(curve.collars.iter().copied().take(MAX_TRUNK_COLLARS));
@@ -756,7 +760,12 @@ impl CurveGpu {
             br[2].to_bits(),
             br[3].to_bits(),
         ]);
-        c[188..192].copy_from_slice(&[br[4].to_bits(), br[5].to_bits(), br[6].to_bits(), 0]);
+        c[188..192].copy_from_slice(&[
+            br[4].to_bits(),
+            br[5].to_bits(),
+            br[6].to_bits(),
+            self.joints.to_bits(),
+        ]);
         c
     }
 }

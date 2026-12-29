@@ -681,12 +681,19 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             }
             let stop=1.0-select(abs(len),0.0,reverse)/max(distance(a.centre,b.centre),1e-9);
             var mark=next_mark(socket,0u,n,stop);
+            let apart=select(0.0,cfg.bark_relief_b.w,fine && shoot);
+            let whole=Joints(-EVERYWHERE,EVERYWHERE,apart);
+            let joints=joints_on(a,b,start,stop,select(0.0,apart,max(rho,rho1)>2.0));
+            var node=joint_mark(joints,a,b,start,n,stop,0u);
             var j=0u;
-            while (j<n || mark.x<1.0) {
+            while (j<n || mark.x<1.0 || node.x<1.0) {
                 var t=stop*f32(j)/f32(n);
                 if (mark.x<t) {
                     t=mark.x;
                     mark=next_mark(socket,u32(mark.y),n,stop);
+                } else if (node.x<t) {
+                    t=node.x;
+                    node=joint_mark(joints,a,b,start,n,stop,u32(node.y));
                 } else { j++; }
                 var pt=hermite(a,b,t);
                 var dr=sa+(sb-sa)*t;
@@ -708,16 +715,30 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                         r.index=0x40000000u|pack2x16float(vec2f(form.y,form.x*32.0));
                     }
                 }
+                if (write && (t>start || (t==0.0 && c.first+ka!=c.run_first))) {
+                    let own=r.p.radius*pixels_at(r.p.centre)*(0.5/error);
+                    let on=select(whole.apart,joints.apart,t>0.0);
+                    let lo=select(whole.lo,joints.lo,t>0.0);
+                    let hi=select(whole.hi,joints.hi,t>0.0);
+                    let rise=joint_rise(Joints(lo,hi,on),own,r.p);
+                    r.p.radius+=rise.x;
+                    r.slope+=rise.y;
+                }
                 push(&w,r,held,write,base);
                 held=true;
             }
             if(kb==last){
-                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief); // WHOLE
+                var endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief); // WHOLE
                 var endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief); // CUT
                 if (c.saw!=0u && (c.flags&2u)!=0u && !shoot) { // CUT
                     let spacing=5.0*max(error,1.0)/pixels_at(b.centre); // CUT
                     endpoint.sides=max(endpoint.sides,relief_steps(TAU*b.radius,spacing,8.0,256u)); // CUT
                 } // CUT
+                if (write && (c.flags&2u)==0u) {
+                    let rise=joint_rise(whole,rho1,endpoint.p);
+                    endpoint.p.radius+=rise.x;
+                    endpoint.slope+=rise.y;
+                }
                 if (abs(len)>=1e-8 && w.pending.tube) {
                     let bands=tip_bands(rho1,len);
                     // All the bands share the endpoint polygon. Count the

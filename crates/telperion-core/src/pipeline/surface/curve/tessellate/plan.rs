@@ -288,6 +288,20 @@ impl Curve {
             })?;
             stretch_pieces.push(pieces);
         }
+        let resolved_at = |p: &CurvePoint| p.radius * viewer.pixels_at(p.centre) * (0.5 / error);
+        let joints = (fine && shoot && self.joints > 0.).then_some(shoot::Joints {
+            from: f64::NEG_INFINITY,
+            to: f64::INFINITY,
+            apart: self.joints,
+        });
+        // A point between two spans is shaped the same from both its sides.
+        let station = |r: &mut Ring, g: usize| {
+            let within = g > run.first as usize && g + 1 < (run.first + run.count) as usize;
+            if let Some(joints) = joints.filter(|_| within) {
+                let rho = resolved_at(&r.point);
+                joints.raise(r, rho);
+            }
+        };
         let mut rings = Vec::new();
         super::reserve_exact(&mut rings, total_rings, "coarse wood rings")?;
         for (pair, pieces) in kept.windows(2).zip(stretch_pieces) {
@@ -337,10 +351,33 @@ impl Curve {
                     t > 0. && t < end && (x - x.round()).abs() > 1e-4
                 })
                 .peekable();
+            let ds = b.along - a.along;
+            // A joint hidden in the bearer or drawn out into the bud has none.
+            let joints = joints
+                .filter(|_| rho.max(rho1) > 2.)
+                .map(|all| shoot::Joints {
+                    from: if start > 0. {
+                        a.along + start * ds
+                    } else {
+                        all.from
+                    },
+                    to: if end < 1. { a.along + end * ds } else { all.to },
+                    ..all
+                });
+            let mut nodes = joints
+                .into_iter()
+                .flat_map(|joints| joints.marks(a, b))
+                .filter(|&t| {
+                    let x = t * pieces as f64 / end;
+                    t > start && t > 0. && t < end && (x - x.round()).abs() > 1e-4
+                })
+                .peekable();
             let mut j = 0;
-            while j < pieces || marks.peek().is_some() {
+            while j < pieces || marks.peek().is_some() || nodes.peek().is_some() {
                 let grid = end * j as f64 / pieces as f64;
-                let t = marks.next_if(|&v| v < grid).unwrap_or_else(|| {
+                let mark = marks.next_if(|&v| v < grid);
+                let mark = mark.or_else(|| nodes.next_if(|&v| v < grid));
+                let t = mark.unwrap_or_else(|| {
                     j += 1;
                     grid
                 });
@@ -359,6 +396,11 @@ impl Curve {
                         1.7,
                     ));
                 }
+                if t == 0. {
+                    station(&mut r, ga);
+                } else if let Some(joints) = joints.filter(|_| t > start) {
+                    joints.raise(&mut r, resolved_at(&p));
+                }
                 if t > 0. && t <= start {
                     r.socket = socket;
                 }
@@ -366,7 +408,9 @@ impl Curve {
             }
         }
         let g = first + kept[kept.len() - 1];
-        rings.push(ring(self.points[g], slope(g), None)?);
+        let mut last = ring(self.points[g], slope(g), None)?;
+        station(&mut last, g);
+        rings.push(last);
         if tip_len != 0. {
             let p = self.points[g];
             let ga = first + kept[kept.len() - 2];
@@ -423,6 +467,15 @@ impl Curve {
             d.stretches += last as u64;
             if self.carries_relief(run) && c.largest_radius > 0.025 {
                 d.relief += span[last].along - span[0].along;
+            }
+            if self.joints > 0. && !run.root && !run.trunk {
+                let long = span[last].along - span[0].along;
+                let thin = span[last].radius < shoot::RINGED;
+                d.joints += if thin {
+                    (long / self.joints) as u64 + 2
+                } else {
+                    0
+                };
             }
             let mut worst = 0.0_f64;
             for k in 0..LEVELS {
@@ -733,6 +786,8 @@ pub struct Demand {
     pub root_sag: f64,
     /// Metres of tube whose mesh may carry the bark's relief.
     pub relief: f64,
+    /// The joints of its shoots.
+    pub joints: u64,
 }
 
 impl Demand {
@@ -751,7 +806,10 @@ impl Demand {
         let spacing = 4.0 * error.max(1.0) / pixels.clamp(1e-9, RELIEF_PIXELS);
         let relief = (2.0 * self.relief / (1.5 * spacing)).ceil() as u64;
         let relief = relief.min(self.stretches * MOST_PIECES as u64);
-        let rings = self.shaped + cut + self.clusters + relief;
+        // A joint shows once its shoot is resolved.
+        let near = shoot::RINGED * pixels * (0.5 / error) > 2.0;
+        let joints = if near { self.joints * shoot::MARKS } else { 0 };
+        let rings = self.shaped + cut + self.clusters + relief + joints;
         let sides = u64::from(if relief > 0 { RELIEF_SIDES } else { MOST_SIDES });
         // A ring writes its polygon, three ribbon vertices and two cap
         // centres; a strip to the last ring and two cap fans, 12 sides of

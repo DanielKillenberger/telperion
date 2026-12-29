@@ -103,6 +103,13 @@ fn broad_axis(traits: &Traits, k: usize) -> f64 {
     (0.032 * k as f64).min(super::twig_steer::spray_run(traits))
 }
 
+/// How far apart the joints of a shoot stand, in metres: its leaves' spacing
+/// on the straight wood it has. It reads the parameters alone, so a tree's
+/// joints keep their place as it ages.
+pub(crate) fn joint_spacing(traits: &Traits) -> f64 {
+    broad_axis(traits, 1)
+}
+
 /// How densely a shoot of needles is set, from its area over a needle's.
 fn needle_density(ratio: f64) -> f64 {
     ((ratio.ln_fixed() - 7.5_f64.ln_fixed()) / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))

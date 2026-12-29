@@ -1,6 +1,7 @@
 //! Topological metadata shared by the two uploads. References are one-based
 //! point offsets. Bit 31 marks a living end. Bit 30 marks a reversed
 //! continuation. GPU point addresses need at most 29 bits (8 words each).
+use super::super::super::twig_joint;
 use super::{plan::hermite, tangent, Curve, CurvePoint, Ring, Vec3};
 use crate::math::{smoothstep, Transcendental};
 
@@ -275,11 +276,11 @@ pub(super) fn strength(a: &CurvePoint, b: &CurvePoint, rho: f64) -> f64 {
 }
 
 // Bound the second derivative of 16 t²(1-t)² (32), its first derivative
-// (3.08), and the phase-modulated scar and lobes. Short windows attenuate
+// (3.08), and the lobes. Short windows attenuate
 // quadratically to cover the cost of compressing the envelope.
 pub(super) fn sag(a: &CurvePoint, b: &CurvePoint, rho: f64) -> f64 {
     let x = 125. * (b.along - a.along).abs();
-    strength(a, b, rho) * (48. + 1.2 * x + 0.16 * x * x)
+    strength(a, b, rho) * (31. + 0.2 * x + 0.004 * x * x)
 }
 
 pub(super) fn shape(
@@ -308,12 +309,48 @@ pub(super) fn shape(
     let axis = (tangent(p) + lateral * (0.19 * dw)).normalized();
     p.normal = (p.normal - axis * p.normal.dot(axis)).normalized();
     p.binormal = axis.cross(p.normal);
-    let (slow, rate) = (p.along * 27.).sin_cos_fixed();
-    let (sn, cs) = (p.along * 103. + 0.8 * slow).sin_cos_fixed();
-    let h = 0.5 + 0.5 * cs;
-    p.radius += 0.1 * w * h * h * h;
-    r.slope += 0.1 * h * h * (dw * h - 1.5 * w * sn * (103. + 21.6 * rate));
     r.form = [w, dw];
+}
+
+/// The thickest shoot that shows its joints, and the rings each takes.
+pub(super) const RINGED: f64 = twig_joint::WOODY;
+pub(super) const MARKS: u64 = twig_joint::MARKS.len() as u64;
+
+/// The stretch of a span, in metres along the wood, on which its joints raise
+/// their rings, and how far apart they stand.
+#[derive(Clone, Copy)]
+pub(super) struct Joints {
+    pub from: f64,
+    pub to: f64,
+    pub apart: f64,
+}
+
+impl Joints {
+    /// The rings the near mesh is given so that each joint shows its own.
+    pub fn marks<'a>(self, a: &'a CurvePoint, b: &'a CurvePoint) -> impl Iterator<Item = f64> + 'a {
+        let ds = (b.along - a.along).max(1e-9);
+        let clear = twig_joint::half(a.radius.max(b.radius));
+        let (from, to) = (self.from.max(a.along - clear), self.to.min(b.along + clear));
+        twig_joint::between(from, to, self.apart).flat_map(move |at| {
+            let share = ((at - a.along) / ds).clamp(0., 1.);
+            let half = twig_joint::half(a.radius + (b.radius - a.radius) * share);
+            twig_joint::MARKS.map(|mark| (at + mark * half - a.along) / ds)
+        })
+    }
+
+    /// Raises the ring of the joint next to `r`, as far as its pixels show it.
+    pub fn raise(self, r: &mut Ring, rho: f64) {
+        let p = &mut r.point;
+        let at = twig_joint::nearest(p.along, self.apart);
+        let half = twig_joint::half(p.radius);
+        if at - half < self.from || at + half > self.to {
+            return;
+        }
+        let shown = smoothstep(2., 8., rho);
+        let [high, slope] = twig_joint::ring(p.radius, p.along - at);
+        p.radius += shown * high;
+        r.slope += shown * slope;
+    }
 }
 
 pub(super) fn vertex(r: &Ring, angle: f64, depth: f64) -> (Vec3, Vec3) {

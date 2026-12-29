@@ -152,6 +152,8 @@ pub struct Curve {
     /// Half the breadth of the crown a cut took, `Stood::crown`: the soil at
     /// the foot stays as it lay under it. Zero on a tree never cut.
     pub stood_crown: f64,
+    /// How far apart the joints of its shoots stand, `Tree::joints`.
+    pub joints: f64,
 }
 
 /// The curve of a solved tree: the sweep's samples and frames, run by run in
@@ -234,6 +236,7 @@ pub(crate) fn traced_with_extra(
     tree.validate()?;
     let mut out = rows(height, params, extra)?;
     out.stood_crown = tree.stood.crown;
+    out.joints = tree.joints;
     let height = out.height;
     let has_aerial = tree.roots.iter().any(|r| r.bearer.is_some());
     // Retain every direct foliage support below the wood floor. Only

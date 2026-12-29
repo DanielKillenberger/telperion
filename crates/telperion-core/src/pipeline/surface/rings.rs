@@ -665,7 +665,7 @@ impl Swept<'_> {
 }
 
 /// Each node's distance along the wood from the root.
-pub(super) fn distances(tree: &Tree) -> Result<Vec<f64>> {
+pub(crate) fn distances(tree: &Tree) -> Result<Vec<f64>> {
     let nodes = &tree.nodes;
     let mut distance = filled(nodes.len(), 0.0)?;
     for i in 1..nodes.len() {

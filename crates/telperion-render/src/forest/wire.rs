@@ -503,6 +503,7 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
     w.u32(c.flute_seed);
     w.f64(c.height);
     w.f64(c.stood_crown);
+    w.f64(c.joints);
 
     w.len(c.points.len())?;
     for p in &c.points {
@@ -683,6 +684,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     let flute_seed = r.u32()?;
     let height = r.f64()?;
     let stood_crown = r.f64()?;
+    let joints = r.f64()?;
 
     let n_points = r.count(92)?;
     let mut points = Vec::with_capacity(n_points);
@@ -884,6 +886,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
         flute_seed,
         height,
         stood_crown,
+        joints,
     };
 
     let foliage = read_foliage(r)?;
