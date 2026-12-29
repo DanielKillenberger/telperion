@@ -531,7 +531,34 @@ above the fork are still visible.
 
 ## Cost
 
-### Matched walks on 29 December 2026
+### Matched walks after the ground correction, 29 December 2026
+
+A is 774ddfa54 and B is c5c9ec752. The later 84b978574 changed only
+a comment. Each pass used a fresh headless browser, the same packed
+stand, four samples and the same 2560 × 1440 path. The page moved
+for six seconds. GPU timestamps covered a separate replay of 180 poses.
+All four passes began with fewer than 12 busy threads over two seconds.
+
+| Measurement | A1 | B1 | A2 | B2 |
+| --- | ---: | ---: | ---: | ---: |
+| Busy threads at start | 6 | 4 | 5 | 7 |
+| Peak one-minute system load | 16.97 | 13.73 | 5.12 | 4.19 |
+| Page median / p95 (ms) | 16.7 / 16.8 | 16.7 / 16.8 | 16.7 / 16.7 | 16.7 / 16.7 |
+| Page intervals over 20 ms, of 361 | 1 (0.28%) | 6 (1.66%) | 3 (0.83%) | 2 (0.55%) |
+| GPU median / p95 (ms) | 15.210 / 17.880 | 15.539 / 16.279 | 15.193 / 16.021 | 15.380 / 16.011 |
+| Renderer peak (MB) | 1651.45 | 1651.16 | 1448.32 | 1453.35 |
+| Driver peak before walk (MB) | 2129.57 | 2097.79 | 2362.81 | 2308.29 |
+| Driver walk peak (MB) | 2089.07 | 2133.31 | 2050.99 | 1898.49 |
+| Driver at rest, median (MB) | 2089.07 | 2087.37 | 1893.25 | 1898.49 |
+
+GPU medians rose 0.329 and 0.187 ms. Both pairs meet the speed
+targets. The browser GPU process exceeded 1500 decimal MB on every
+pass. The driver samples every 50 ms. Three peaks preceded the walk,
+but B1 peaked during it. Renderer peaks changed by −0.29 and +5.03 MB,
+much less than the difference between the two runs of either version.
+The shared shaders added no buffers or textures.
+
+### Earlier matched walks on 29 December 2026
 
 Both walks with the new light met the 16.7 ms page median and 5% limit
 above 20 ms. The median GPU cost rose by 0.368 and 0.307 ms in the two
