@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ProceduralMeshComponent.h"
+#include "TelperionDefaultMaterials.h"
 #include "TelperionElementDraft.h"
 #include "TelperionGrowthTransition.h"
 
@@ -139,9 +140,9 @@ struct FTelperionShadowPiece
  */
 struct FTelperionTreeDraft
 {
-    /** What the atlases are made from, empty where another tree already made them. */
-    FTelperionBakedMaps BarkMaps;
-    FTelperionBakedMaps LeafMaps;
+    /** What the atlases are made from, or those another tree already made. */
+    FTelperionAtlasMaps BarkMaps;
+    FTelperionAtlasMaps LeafMaps;
     float LeafAlphaCoverage = 1.0f;
 
     FTelperionMeshDraft Wood;
