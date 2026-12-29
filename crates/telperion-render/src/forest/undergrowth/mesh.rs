@@ -7,6 +7,9 @@ use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
 
+mod woodland;
+pub(crate) use woodland::{woodland_herb, woodland_tuft};
+
 /// One shared mesh vertex (`32` bytes): its place, how far up the plant it
 /// stands (0 at the root, 1 at the tip; a stone's height share), its normal
 /// and a shade hint for variation.
@@ -392,6 +395,18 @@ mod tests {
             .map(|v| v.pos[1])
             .fold(f32::MAX, f32::min);
         assert!((low - base).abs() < 0.02, "base {low}, wanted {base}");
+    }
+
+    #[test]
+    fn woodland_ribbons_are_whole_and_rooted() {
+        let grass = woodland_tuft();
+        sound(&grass, -0.05);
+        sound(&woodland_herb(), -0.04);
+        assert_eq!(grass.triangles(), tuft().triangles());
+        assert!(grass
+            .vertices
+            .iter()
+            .any(|v| v.color_hint < 0. && v.pos[1] > 0.6));
     }
 
     #[test]

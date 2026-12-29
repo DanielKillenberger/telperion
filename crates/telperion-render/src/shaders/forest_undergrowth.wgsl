@@ -82,6 +82,14 @@ fn vertex(in: GrowthVertex) -> GrowthVarying {
     let s = sin(in.rot_tint.x);
     let c = cos(in.rot_tint.x);
     var local = in.position * scale;
+    // Only mature woodland tufts raise a seed head. Every vertex of
+    // the culm has the same negative hint and moves with its own base.
+    if (u.ground_colour.w != 0.0 && in.hint < 0.0) {
+        if (in.rot_tint.w < 0.62) {
+            return growth_empty();
+        }
+        local.y *= 0.81 + 0.29 * smoothstep(0.62, 0.82, in.rot_tint.w);
+    }
     local.y *= grown;
     local.x += in.rot_tint.y * max(local.y, 0.0);
     let height = max(local.y, 0.0);
@@ -161,9 +169,25 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     let sun_seen = min(map_sun, ss.y);
     let wrap = clamp((dot(n, towards) + 0.3) / 1.3, 0.0, 1.0);
     // The warmest open meadow tufts catch a few pale seed heads.
-    let heads = select(0.0, smoothstep(0.64, 0.78, in.tint), kind.fade.w == 0.0);
+    let meadow = kind.fade.w == 0.0 && u.ground_colour.w == 0.0;
+    let heads = select(0.0, smoothstep(0.64, 0.78, in.tint), meadow);
     let bloom = heads * smoothstep(0.76, 0.92, rise) * map_sun;
     albedo = mix(albedo, vec3<f32>(0.79, 0.53, 0.13), bloom);
+    if (u.ground_colour.w != 0.0) {
+        // Outer blades dry from their tips before the inner shoots.
+        // The ripe spike keeps its straw colour even in shadow.
+        if (kind.fade.w == 0.0) {
+            let age = in.tint + 0.42 * (in.hint - 0.91);
+            let dry = smoothstep(0.53, 0.81, age + 0.19 * (rise - 0.6));
+            let straw = mix(vec3<f32>(0.093, 0.059, 0.018), vec3<f32>(0.46, 0.32, 0.12), rise);
+            albedo = mix(albedo, straw, dry);
+            if (in.hint < 0.0) {
+                albedo = straw * (0.57 + 0.73 * smoothstep(0.81, 0.91, rise));
+            }
+        } else if (kind.fade.w == 1.0) {
+            albedo *= mix(vec3<f32>(0.66, 0.93, 1.16), vec3<f32>(1.28, 1.24, 0.89), in.tint);
+        }
+    }
     let direct = u.sun.rgb * wrap * sun_seen;
     var occlusion = (1.0 - 0.45 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * rise);
     // A grass tuft out of the sun takes a softer, fuller sky fill, so it

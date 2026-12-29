@@ -14,6 +14,9 @@ use super::{
 };
 use crate::forest::{UndergrowthData, UndergrowthInstance};
 
+mod bank;
+pub(super) use bank::dress_bank;
+
 const TUFTS: usize = 105_000;
 const FRONDS: usize = 16_000;
 const REEDS: usize = 11_000;
