@@ -24,6 +24,7 @@
 #include "UObject/UObjectIterator.h"
 
 #include <sys/resource.h>
+#include <unistd.h>
 
 namespace
 {
@@ -153,6 +154,8 @@ namespace
     /** The threads whose name begins like that, by the system's own list, and how many of them have the lowest priority. */
     int32 Threads(const ANSICHAR* Named, int32& OutLow)
     {
+        // The engine counts a thread's priority from the process's own.
+        const int32 Lowest = FMath::Clamp(getpriority(PRIO_PROCESS, static_cast<id_t>(getpid())) + FPlatformProcess::TranslateThreadPriority(TPri_Lowest), -20, 19);
         int32 Count = 0;
         OutLow = 0;
         IFileManager::Get().IterateDirectory(TEXT("/proc/self/task"), [&](const TCHAR* Task, bool)
@@ -165,7 +168,7 @@ namespace
                 {
                     ++Count;
                     const int32 Nice = getpriority(PRIO_PROCESS, static_cast<id_t>(FCString::Atoi(*FPaths::GetCleanFilename(Task))));
-                    OutLow += Nice >= FPlatformProcess::TranslateThreadPriority(TPri_Lowest) ? 1 : 0;
+                    OutLow += Nice == Lowest ? 1 : 0;
                 }
                 fclose(File);
             }

@@ -43,5 +43,5 @@ else { Tree->OnTreeReady.AddDynamic(this, &AMyGame::OnTree); }   // void OnTree(
 - A film, a photo or a test that needs every tree in its first frame calls `CommitGrowthBuild(true)` on each. The game then stands still, as with 0.7.0.
 - `SetPreset`, `LoadFamilyJson`, `ChangeParameters` and `StepYears` work on the game thread, as before.
 - Calling `StepGrowthYearAsync` to get a level going while its trees grow, as the notes to 0.7.0 advised, is no longer needed. It still works.
-- The very first start on a computer can still hang for some seconds while the graphics driver compiles the shaders. That happens once per computer and driver, with 0.7.0 too.
+- The very first start on a computer can still hang for some seconds (15.6 s on our test computer, in a level without a tree) while the graphics driver compiles the shaders. That happens once per computer and driver, with 0.7.0 too.
 - Four C++ functions of `FTelperionDefaultMaterials` give or take the new `FTelperionAtlasMaps` in place of `FTelperionBakedMaps`: `BakeBarkMapsOnce`, `BakeLeafMapsOnce`, `BarkAtlasesFrom` and `LeafAtlasesFrom`. Pass on what the first two return, as before.

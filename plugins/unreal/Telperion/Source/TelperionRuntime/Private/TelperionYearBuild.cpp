@@ -1,5 +1,6 @@
 #include "TelperionYearBuild.h"
 
+#include "HAL/Event.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/RunnableThread.h"
 #include "TelperionFamily.h"
@@ -17,10 +18,12 @@ namespace
     /** Starts the library's threads from one of that priority, which they take over on Linux. */
     struct FThreadStart final : FRunnable
     {
+        /** Create sets the priority only once this runs. */
+        FEventRef PrioritySet;
+
         virtual uint32 Run() override
         {
-            // Create sets the priority only once this runs.
-            FRunnableThread::GetRunnableThread()->SetThreadPriority(BuildPriority);
+            PrioritySet->Wait();
             // As many as the engine's own background workers, which leaves a core or two for the game.
             if (telperion_start_threads(static_cast<uint32>(FPlatformMisc::NumberOfWorkerThreadsToSpawn())) != TELPERION_OK)
             {
@@ -193,6 +196,7 @@ void FTelperionYearBuild::StartThreads()
         const TUniquePtr<FRunnableThread> Thread(FRunnableThread::Create(&Start, TEXT("TelperionBake"), 0u, BuildPriority));
         if (Thread)
         {
+            Start.PrioritySet->Trigger();
             Thread->WaitForCompletion();
         }
     }
