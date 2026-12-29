@@ -51,7 +51,7 @@ At other ages, width / height and flowers in thousands:
 - **R1:** Over the twelve seeds the means of height, crown width, width / height, leaf in the top third, flowers, share of three limbs and rise lie within one standard deviation of 0.6.2's, and hold on seeds that were not fitted.
 - **R2:** It reads as a Yoshino cherry beside photographs, in flower, in leaf and bare, at seeds 42, 1, 2 and 3. The host judges.
 - **R3:** Only rows under `/traits/form` move, through `tune`; no physiology row, no engine code, no other tree.
-- **R4:** The generated tables are current. Every check asks the shipped cherry; the four of the core that are red show faults master has too, and belong to `a-cut-shows-all-the-leaf-and-nothing-inside-it`. A fifth, drawn, is red as well: the fourth step of the cherry's flower is 8 % too bright under a low sun from behind, bar 8 % (`every_step_keeps_the_cover_and_colour_of_the_finest`). Over twelve seeds 9 trees miss it, as 9 did with the cherry before.
+- **R4:** The generated tables are current. Every check asks the shipped cherry; the four of the core that are red show faults master has too, and belong to `a-cut-shows-all-the-leaf-and-nothing-inside-it`. A fifth, drawn, was red as well, on 9 of 12 trees with this cherry and the one before; `a-far-flower-keeps-its-dark-cup` cured it.
 
 ## Boundaries
 
@@ -69,6 +69,8 @@ At other ages, width / height and flowers in thousands:
 - 29 Dec 2026, host: a check is not moved to another crown because the shipped one shows a real fault in it.
 - 29 Dec 2026, builder: the check that planted trees and the parameter's wood are not counted twice asks four woods of nine trees instead of one, for all three of its species. Its bars are as they were. The cherry's bare share differs by 0.01 to 0.09 from wood to wood by chance, against a bar of 0.08.
 - 29 Dec 2026, builder: `leaves_fall_when_the_core_drops_them` asks sixteen young half-evergreen trees for the share of leaf they keep in winter instead of one, with its bar of 0.4 ± 0.1. Over 48 seeds that share is 0.46 on average (before: 0.45), and one tree alone misses the bar in 15 of 48 (before: 9).
+
+- 29 Dec 2026, host: this crown is the one that ships. Limbs that start 0.85 m up on average are right by the photograph from Yokohama; the 1.5 m is dropped.
 
 ## Open Questions
 

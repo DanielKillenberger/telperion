@@ -49,7 +49,7 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.13] }, // With the sun 1.12.
   // From above it covers 0.94, and is 1.05 as bright, any three 1.10.
   'silver-birch at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.11] },
-  'yoshino-cherry at 40, far': { overhead: [0.9, 1.21] }, // 1.14, any three 1.20.
+  'yoshino-cherry at 40, far': { overhead: [0.9, 1.21] }, // 1.19, any three 1.25 (29 Dec 2026).
   'japanese-maple at 40, groups of 1.60 m': { above: [0.93, 1.05] }, // From above it covers 0.94.
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
