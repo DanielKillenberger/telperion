@@ -29,36 +29,48 @@ export function crown(structure: Structure, leaves: readonly Pieces[], cells: nu
   // a pole's cells are held to twice `cells` along it.
   const volume = hi.reduce((v, h, a) => v * (h - lo[a]), 1), cell = Math.max(Math.cbrt(volume), long / 2, 1e-6) / cells;
   const side = Int32Array.from(hi, (h, a) => Math.floor((h - lo[a]) / cell) + 1);
-  const total = new Float64Array(side[0] * side[1] * side[2]);
-  for (const { positions: P, areas, radii } of held) for (let i = 0; i < areas.length; i++) {
-    if (areas[i]) spread(total, side, (P[3 * i] - lo[0]) / cell, (P[3 * i + 1] - lo[1]) / cell, (P[3 * i + 2] - lo[2]) / cell, radii[i] / cell, areas[i] / cell ** 3);
+  // Each cell is filled as eight, so that leaves which crowd in a part of it
+  // leave the rest of it open. A piece wider than a cell fills whole ones.
+  const eighths = side.map(n => 2 * n), small = cell / 2, wide = new Float64Array(side[0] * side[1] * side[2]), total = new Float32Array(8 * wide.length);
+  for (const { positions: P, areas, radii } of held) for (let i = 0; i < areas.length; i++) if (areas[i]) {
+    const [into, sides, size] = radii[i] > cell ? [wide, side, cell] as const : [total, eighths, small] as const;
+    spread(into, sides, (P[3 * i] - lo[0]) / size, (P[3 * i + 1] - lo[1]) / size, (P[3 * i + 2] - lo[2]) / size, radii[i] / size, areas[i] / size ** 3);
   }
-  // The root spends the byte's steps on the thin cells, where they show.
-  const peak = total.reduce((a, b) => Math.max(a, b), 0);
+  let peak = 0;
+  for (let z = 0, i = 0; z < eighths[2]; z++) for (let y = 0; y < eighths[1]; y++) for (let x = 0; x < eighths[0]; x++, i++) {
+    total[i] += wide[(x >> 1) + side[0] * ((y >> 1) + side[1] * (z >> 1))];
+    if (total[i] > peak) peak = total[i];
+  }
   return {
     cell, origin: Float64Array.from(lo), side,
-    bytes: Uint8Array.from(total, d => Math.round(255 * Math.sqrt(d / peak))),
+    // The root spends the byte's steps on the thin cells, where they show.
+    bytes: Uint8Array.from(asOne(eighths, small, i => total[i]), d => Math.round(255 * Math.sqrt(Math.min(1, d / peak)))),
     density: Float64Array.from({ length: 256 }, (_, i) => peak * (i / 255) ** 2),
   };
 }
 
-/** The crown's bytes in cells twice as large. Eight cells as one let through
- * what they do on average: leaves that crowd in one leave the others open, so
- * that is more than their mean density would. */
+/** The densities in cells twice as large. Eight cells as one let through what
+ * they do on average: leaves that crowd in one leave the others open, so that
+ * is more than their mean density would. Eight dark ones let nothing through,
+ * which no density says: theirs is infinite. */
+function asOne([wide, tall, deep]: Int32Array, cell: number, density: (cell: number) => number): Float64Array {
+  const row = (wide + 1) >> 1, rows = (tall + 1) >> 1, shut = new Float64Array(row * rows * ((deep + 1) >> 1));
+  for (let z = 0, i = 0; z < deep; z++) for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++, i++) {
+    const d = density(i);
+    if (d) shut[(x >> 1) + row * ((y >> 1) + rows * (z >> 1))] -= Math.expm1(-cell * d) / 8;
+  }
+  return shut.map(s => -Math.log1p(-s) / cell);
+}
+
+/** The crown's bytes in cells twice as large. */
 export function coarser({ cell, side, bytes, density }: Crown): Uint8ClampedArray {
-  const [wide, tall] = side, half = side.map(n => (n + 1) >> 1), shut = new Float64Array(half[0] * half[1] * half[2]);
-  bytes.forEach((byte, i) => {
-    const x = i % wide, y = Math.floor(i / wide) % tall, z = Math.floor(i / wide / tall);
-    shut[(x >> 1) + half[0] * ((y >> 1) + half[1] * (z >> 1))] -= Math.expm1(-cell * density[byte]) / 8;
-  });
-  // Clamped, as eight dark cells let nothing through, which no density says.
-  return Uint8ClampedArray.from(shut, s => 255 * Math.sqrt(-Math.log1p(-s) / cell / density[255]));
+  return Uint8ClampedArray.from(asOne(side, cell, i => density[bytes[i]]), d => 255 * Math.sqrt(d / density[255]));
 }
 
 /** Adds `amount` about a point, all in cells: to the one cell of a piece that
  * reaches no further than a cell, else to every cell whose middle the piece
  * reaches, less towards its rim. */
-function spread(total: Float64Array, side: Int32Array, x: number, y: number, z: number, radius: number, amount: number): void {
+function spread(total: Float64Array | Float32Array, side: Int32Array, x: number, y: number, z: number, radius: number, amount: number): void {
   const wide = side[0], tall = side[1];
   if (radius <= 1) {
     total[Math.floor(x) + wide * (Math.floor(y) + tall * Math.floor(z))] += amount;

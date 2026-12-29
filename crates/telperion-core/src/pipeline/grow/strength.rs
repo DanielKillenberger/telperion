@@ -14,6 +14,8 @@ const WEAKEST: [f64; 2] = [0.45, 0.8];
 const REACH: f64 = 0.875;
 /// The mean length of a fork, as a share of its bearer's from there on.
 const FORK: f64 = 0.6;
+/// The share of a bearer's length its last fork no longer finds.
+pub(super) const SPENT: f64 = 0.55;
 /// How far the odds follow a shoot's place on its bearer, and its light.
 const PLACE: f64 = 0.25;
 const LIGHT: f64 = 0.2;
@@ -77,6 +79,14 @@ pub(super) fn mean_primary(reach: f64) -> f64 {
     REACH * reach
 }
 
+/// The farthest a limb's twigs get from it, as a share of its reach: the
+/// strongest shoot, the strongest fork off its end and spur off that one's.
+pub(super) fn farthest() -> f64 {
+    let most = 3. - 2. * WEAKEST[0];
+    let fork = FORK * (1. - SPENT);
+    REACH * most * (1. + fork + fork * fork)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,6 +113,26 @@ mod tests {
         assert!(wide > 0.45 && narrow < 0.2, "{wide} {narrow}");
         // The strongest leader is hardly longer than the 1.2 it may reach.
         assert!(of_primary(1., 1., (1., 0.), 1.).long < 1.25);
+    }
+
+    /// Wherever on its bearer each stands, and whatever its draw.
+    #[test]
+    fn no_spur_ends_beyond_the_farthest() {
+        let longest = of_primary(1., 1., (1., 0.), 0.).long;
+        let fork = |mean: f64, left: f64| (mean * of_fork(1., 0.).long).min(left);
+        let tenths = || (0..=10).map(|i| f64::from(i) / 10.);
+        let ends = tenths().flat_map(|a| tenths().map(move |b| (a, b)));
+        let end = |(a, b): (f64, f64)| {
+            let mean = mean_primary(1.) * (1. - SPENT * a);
+            let second = fork(mean, longest * (1. - SPENT * a));
+            let third = fork(
+                mean_fork(mean) * (1. - SPENT * b),
+                second * (1. - SPENT * b),
+            );
+            a * longest + b * second + third
+        };
+        let most = ends.map(end).fold(0., f64::max);
+        assert!((most - farthest()).abs() < 1e-9, "{most} {}", farthest());
     }
 
     #[test]

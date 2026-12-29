@@ -19,7 +19,7 @@ A branch carries a few strong shoots and many short weak ones, and each shows th
 ## Boundaries
 
 - Colour and light of twigs and leaves belong to the follow-up of the forest scene, not here.
-- No more twigs and no fewer: how many a branch bears stays.
+- The number of shoots a limb bears stays; forks follow the shoot's own joints.
 - Published trees are never rewritten.
 
 ## Decision Context
@@ -46,6 +46,7 @@ Decided on the trial's pictures (host, 29 Dec 2026):
 - The light a shoot grows into moves its odds by a fifth. A larger share lifts the mean with the odds, for shoots grow into more light than their branch has, and gave the weeping willow 4 to 5 % more wood.
 - The control beech's bow is asked of twelve trees. The owner, 29 Dec 2026: "Yes, 12 trees with at least 0.037 each". The mean was 0.0396 before and 0.0384 when asked; as built it is 0.0387.
 - Eight tests asked one tree, a few, or the longest twig of each, and turned red. Seven ask many trees now or a twig of like reach; the maple's sun and shade leaves are compared with the same crown without light, because a short twig in the shade holds a smaller spray. Each new form was run on the base too and passes there; the pull request has both results. Nothing in the generator was fitted to them but the light's share, which keeps the control willow under its cap of wood.
+- A longer shoot has more joints, and joints bear forks. A rule that held the number of forks would be an outcome set by hand. The shoots off limbs are the same in number on every tree counted (seed 1: birch 2059, beech 3740, oak 1314, maple 11533, willow 2679, pine 17832, spruce 23114). Their forks: birch 5372 to 5606, beech 8269 to 8224, oak 1855 to 1861, maple 7577 to 7152, pine 4379 to 5116, spruce 28630 to 27281. Boundary reworded to say so (host, 29 Dec 2026).
 - Known fault: a twig brushed by hand stretches with its reach. The solver bends each straight line out from a limb and keeps its length; a side twig that stands across such a line is carried by several, each turned by its own amount, and is drawn out between them. The longest twigs stand 15 % further out now, so theirs rose from 4.1 to 5.3 % over 192 oaks; up to a metre out nothing changed (4.5 %, now 3.9 %). It is how the solver sees a twig and no slip of a line, so it is not mended here (host, 29 Dec 2026).
 - Known fault, on master before this: an oak (seed 14, 30 years, cut at 0.35 of its height) loses the face of a stub 28 mm long when the cut tree is grown again. Here none of 288 cuts lost a stub.
 

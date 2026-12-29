@@ -10,6 +10,7 @@ use super::rings::{face_of, Taper};
 use super::rng::{key_mix, norm, sub, V3};
 use super::setting::Placed;
 use super::solid::Solid;
+use super::strength;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
 use super::twig_steer::{leaf_persistence, node_spacing};
 use super::twigs::{append_carried_twigs, bears_by};
@@ -311,9 +312,9 @@ pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
     kept
 }
 
-/// The limbs whose twigs may reach `region`. A fork is three quarters as long
-/// as its bearer at most, or 0.2 m, and so is its spur; a twig is at most 1.2
-/// times its limb's reach, from the far side of the limb's wood.
+/// The limbs whose twigs may reach `region`: `strength::farthest` of the
+/// limb's reach from the far side of its wood, and 0.2 m each for a fork and a
+/// spur too weak to be shorter.
 fn within_reach(
     arena: &Arena,
     limbs: &LimbWood,
@@ -326,7 +327,7 @@ fn within_reach(
             return true;
         };
         let wood = 2.0 * (s.section / std::f64::consts::PI).sqrt();
-        let twig = 1.2 * traits.terminal_reach(s.pa) * (1.0 + 0.75 + 0.75 * 0.75);
+        let twig = strength::farthest() * traits.terminal_reach(s.pa);
         let points = [span.p0, span.pm, span.p1].map(|p| placed.place(i, p));
         let reach = (wood + twig + 0.4) * placed.scale() + placed.slack();
         !region.clears(&points, reach)

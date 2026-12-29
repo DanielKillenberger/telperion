@@ -1011,7 +1011,7 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
     let up_ax = unit_or(cross(side_ax, d_main), any_perp(d_main));
     let sk = key_mix(fk, si as u64, 0x5355, 0);
     // The bearer's length from here on, its own and the mean shoot's.
-    let [left, mean] = [sh.len, sh.mean].map(|len| len * (1.0 - 0.55 * joint.along));
+    let [left, mean] = [sh.len, sh.mean].map(|len| len * (1.0 - strength::SPENT * joint.along));
     let Strength { long, broad } = strength::of_fork(
         unit_f64(key_mix(sk, 97, 101, 103)),
         rise(traits, b.fork_pa, seat.radius, d_main, mean),
@@ -1460,18 +1460,19 @@ impl Crown<'_> {
             let mut primary = |shoot_key: u64, dir_s: V3, size: [f64; 3]| -> Result<()> {
                 let [len, amp, broad] = size;
                 let tip = r_floor * broad.max(1.0);
+                let own = (r0 * broad).min(limb.radius.max(r_least)).max(tip);
                 let clearance = super::twig_steer::CLEARANCE * traits.clearance_scale();
                 let straight = || level_off(p, dir_s, dir_s, len, 0., clearance);
                 if CUTS && stops.shears.is_some() {
                     stops.meet_chord(shoot_key, p, add(p, scale(straight(), len)));
                 }
-                if floor > r0 {
+                if floor > own {
                     // One indexed chord per primary. No walk, fork or tip bloom.
                     let dir = straight();
                     let base = Joint {
                         at: p,
                         dir,
-                        radius: r0,
+                        radius: own,
                         bears: 0.,
                         along: 0.,
                         forks: 0,
@@ -1485,7 +1486,7 @@ impl Crown<'_> {
                         / len;
                     let end = Joint {
                         at: add(p, scale(dir, len)),
-                        radius: r_floor,
+                        radius: tip,
                         bears: 1. + flank,
                         along: 1.,
                         ..base
@@ -1506,7 +1507,6 @@ impl Crown<'_> {
                 }
                 // A shoot of length has wood to carry it, within its bearer's.
                 let radius = {
-                    let own = (r0 * broad).min(limb.radius.max(r_least)).max(tip);
                     let full = own.max((len * bearing.stout).min(0.7 * limb.radius));
                     if amp < 1.0 {
                         (full * (0.35 + 0.65 * amp)).max(tip)
@@ -1555,7 +1555,7 @@ impl Crown<'_> {
                     bare_from: 3,
                     least: 1 + usize::from(len >= node_spacing(traits)),
                     sooner: 0.0,
-                    bloom: if limb.ends && floor <= r0 {
+                    bloom: if limb.ends {
                         flowering_share * amp
                     } else {
                         0.0

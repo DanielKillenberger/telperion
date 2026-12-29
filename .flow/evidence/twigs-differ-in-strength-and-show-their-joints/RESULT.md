@@ -16,7 +16,32 @@ Against master `c0f3929ff` or, where marked, the branch's first base `a0f0dd668`
 
 Leaf area is the same on each. Of ten starts, three seeds each, no height moves by more than 1.8 %, no wood by more than 3.2 % and no leaf area by more than 0.5 %, but for one witch hazel, 1.5 %.
 
-Time to grow and mesh, least of 8 runs: beech, willow and pine 0 %, spruce +2 %, maple -10 %. The birch and the oak take 0.1 to 0.2 s and stray by more than the change: -7 to +6 %, and +12 % (0.08 to 0.09 s). Peak memory: -3 to +4 %; the birch by -2 to +0.2 % over four seeds. The Wasm module has 1,936,997 bytes.
+Peak memory: -3 to +4 %; the birch by -2 to +0.2 % over four seeds. The Wasm module has 1,936,997 bytes.
+
+## Time to grow and mesh (against master `6322978c9`, seed 1)
+
+Whole builds in turns of a second or two, before and after, on a machine in use by others, 4 threads; the fastest build, the tenth and the 25th of a hundred. An earlier table read the oak at +12 %: eight builds, to a hundredth of a second.
+
+| Tree | Builds each | Fastest, ms | Change | At the tenth | At the 25th |
+|---|---|---|---|---|---|
+| Silver birch | 74 | 142.8, 143.9 | +0.7 % | +3.6 % | +1.8 % |
+| European beech | 67 | 167.1, 163.4 | -2.2 % | -1.3 % | -0.6 % |
+| Oregon white oak | 143 | 75.1, 76.2 | +1.5 % | +0.1 % | -2.2 % |
+| Japanese maple | 28 | 349.7, 351.4 | +0.5 % | +0.3 % | +1.2 % |
+| Weeping willow | 42 | 195.9, 200.0 | +2.1 % | +1.3 % | -5.9 % |
+| Scots pine | 21 | 920.6, 941.6 | +2.3 % | +2.3 % | +0.4 % |
+| Norway spruce | 12 | 770.6, 700.4 | -9.1 % | -9.2 % | -8.8 % |
+
+## Scots pine, whole tree in view (seed 1, against `6322978c9`)
+
+The largest change of the seven: 4379 forks before, 5116 now (+17 %), as longer shoots have more joints; the 17832 shoots off its limbs are the same in number.
+
+| | Before | Now |
+|---|---|---|
+| Wood points | 110,801 | 113,207 (+2.2 %) |
+| Leaves | 54,840 | 56,003 (+2.1 %) |
+| Triangles drawn, 1024 x 1024 | 177.2 M | 181.0 M (+2.1 %) |
+| Frame on an RTX 3080, 1920 x 1080, median of 120, three runs | 8.85, 8.62, 8.62 ms | 8.69, 8.89, 8.75 ms |
 
 ## Spread of the shoots on one branch (seed 1)
 
@@ -44,6 +69,9 @@ The source has about 0.75 to 1.0 for a Japanese oak, read off its figures, and a
 | The same in all, under 1 | 0.945 | 0.969 |
 | Brushed twigs up to a metre out, under 5 % | 4.5 % | 3.9 % |
 | The longest twigs, printed only (192 oaks) | 4.1 % | 5.3 % |
+| Nothing of the other half left to hit, a birch cut in two: asked of the half's wood, no longer of its capsules | 12 of 12 trees | 12 of 12 |
+
+The last asked whether the limb hit has a capsule, which no limb under 3 cm has: 7 of 12 trees failed it on master too, 8 here. Asked of a solver that still holds the whole tree the new form fails on 12 of 12.
 
 Unchanged test, but near its bar: an oak's cut faces grown over, at most 2 %, 24 trees: 0.55 % in the mean and 1.6 % at worst, now 0.76 % and 1.9 %.
 
