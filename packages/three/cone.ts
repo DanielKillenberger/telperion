@@ -78,7 +78,7 @@ export function coneNodes(tsl: typeof TSL, ripened: Node, skin: readonly [number
   };
   const positionNode = t.Fn((builder: Builder) => {
     const own = t.positionLocal.toVar(), { tree_shut: shut } = maths(builder);
-    const [x, y, z, seat] = placedColumns(t, builder.object), placed = (v: Node) => x.xyz.mul(v.x).add(y.xyz.mul(v.y)).add(z.xyz.mul(v.z));
+    const [x, y, z, seat] = placedColumns(t, builder.geometry), placed = (v: Node) => x.xyz.mul(v.x).add(y.xyz.mul(v.y)).add(z.xyz.mul(v.z));
     own.assign(own.sub(seat.xyz).mul(t.mix(stage.x, stage.y, body)).add(seat.xyz));
     t.If(turn.length().greaterThan(0), () => {
       own.assign(placed(shut(t.positionGeometry.sub(foot), turn, open).add(foot).mul(size).toVar()).add(seat.xyz));

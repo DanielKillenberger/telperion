@@ -24,6 +24,10 @@ const SHOWN: f32 = 0.6;
 /// disc, and many a cone.
 const FEWER: f64 = 0.35;
 
+/// The part of a petal too small to have an area, which is left out: a
+/// thousandth of a micrometre of the longest.
+const TRACE: f64 = 1e-9;
+
 /// Appends the petals to `e` and returns their triangles at each of `DRAWN`.
 pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) -> [Vec<u32>; 4] {
     let mut drawn: [Vec<u32>; 4] = Default::default();
@@ -38,9 +42,13 @@ pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) ->
     // A golden angle apart, any number of petals stands round the whole
     // flower. They wind inward without a step, so one may stand between two.
     let golden = PI * (3. - 5f64.sqrt());
-    for (distant, drawn_of, apart) in [(false, count, 1.), (true, few, count / few)] {
-        for i in 0..drawn_of.ceil() as usize {
-            let at = i as f64 * apart;
+    for (distant, drawn_of) in [(false, count), (true, few)] {
+        for i in 0..(drawn_of - TRACE).ceil() as usize {
+            // The share first: a trace of a scale stands for all of them.
+            let at = match distant {
+                true => i as f64 / few * count,
+                false => i as f64,
+            };
             let share = 1. / (1. + INWARD * (at + 1.) / p.petals);
             let of = |petal: f64, stamen: f64| {
                 let least = (stamen / petal).min(1.);

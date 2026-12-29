@@ -33,6 +33,10 @@ export const coneWood = (t: Record<string, Node>): Node => t.attribute("aStage",
 /** How much of the point is a scale's wood. */
 export const scaleWood = (t: Record<string, Node>): Node => t.varying(t.select(t.attribute("aTurn", "vec3").length().greaterThan(0), coneWood(t), 0));
 
+/** Which language a material was drawn in, once it was: WGSL, or GLSL where
+ * the renderer fell back. What is fetched later comes in that one alone. */
+export const DRAWN = new WeakMap<object, boolean>();
+
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
   const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : readable(LIGHT_GLSL).split(/^(?=(?!return)\w+ \w+\()/m);
@@ -131,7 +135,8 @@ export function lightNodes(
     })(),
     setupLightingModel(this: object, builder: Builder): LightingModel {
       const model: LightingModel = Object.getPrototypeOf(this).setupLightingModel.call(this, builder);
-      const ask = asked(builder.renderer.backend.isWebGPUBackend === true);
+      const wgpu = builder.renderer.backend.isWebGPUBackend === true, ask = asked(wgpu);
+      DRAWN.set(material, wgpu);
       const { normalView, positionViewDirection: eye, diffuseContribution: colour } = t;
       const { start, direct, indirect } = Object.getPrototypeOf(model) as LightingModel;
       let passed: Node, sunlit: Node;
@@ -162,7 +167,7 @@ export function lightNodes(
         const inside = ask.tree_within(within, eye, lightDirection);
         const lightColor = input.lightColor.mul(share ? share.mul(inside) : inside).toVar();
         direct.call(model, { ...input, lightColor }, b);
-        const through = ask.tree_through(kind, colour, passed, normalView, eye, lightDirection, row.treeRows.w, row.treeTissue.y, shoot(builder.renderer.backend.isWebGPUBackend === true));
+        const through = ask.tree_through(kind, colour, passed, normalView, eye, lightDirection, row.treeRows.w, row.treeTissue.y, shoot(wgpu));
         reflectedLight.directDiffuse.addAssign(through.mul(lightColor).mul(1 / Math.PI));
         sunlit.addAssign(normalView.dot(lightDirection).clamp().mul(lightColor));
       };

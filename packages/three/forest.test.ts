@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Box3, type BufferAttribute, Group, InstancedMesh, type Material, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from "three";
+import { Box3, type BufferAttribute, Group, InstancedMesh, type InterleavedBufferAttribute, type Material, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { TreeEngine, presetById } from "telperion";
 import { buildThreeSteps, buildThreeTree } from "telperion/three";
 import { ThreeForest, type ForestModel, type ForestOptions, type ForestQuality } from "telperion/forest";
@@ -222,6 +222,21 @@ describe("a forest", () => {
     });
     expect(drawn.sort()).toEqual(own.sort());
     whole.dispose();
+    forest.dispose();
+  });
+
+  it("keeps the turn of each cone in its cell", async () => {
+    const family = structuredClone(presetById("scots-pine"));
+    family.age = 10;
+    Object.assign(family.bloom, { flowering: 1, florets: 1, rachis: 0, fruitSet: 1, petals: 1, stamens: 64, petalody: 1, axisGrowth: 1, persistence: 1, displayPhase: (family.bloom.opens + 0.8) % 1 });
+    const output = engine.build(family, { surface: true, foliage: true, steps: true });
+    const forest = new ThreeForest([{ family, output }], { maps: false, tsl: await import("three/tsl") });
+    forest.plant(0, at(0, -7));
+    forest.update(new PerspectiveCamera(170, 1, 0.01, 5000), 20 * HEIGHT);
+    const drawn = shown(forest).filter(m => isCell(m) && m.geometry.hasAttribute("aSide"));
+    expect(drawn.reduce((n, m) => n + m.count, 0)).toBe(output.organ!.development!.length);
+    // A view of the matrices of its own cell, and of no other's.
+    for (const { geometry: { attributes: { aSide } }, instanceMatrix } of drawn) expect((aSide as InterleavedBufferAttribute).data).toBe(instanceMatrix);
     forest.dispose();
   });
 

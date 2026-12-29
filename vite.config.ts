@@ -64,7 +64,9 @@ function tightShaders(): Plugin {
  * fetches when it meets one. `bake.js` is the worker the main entry starts to
  * bake a tree's maps (src/browser/bake.ts). What cuts a tree is
  * `three-cut.js`, fetched for the first cut, with its worker `cut.js`
- * (src/browser/cut.ts); both it and the entry read `three-bend.js`. */
+ * (src/browser/cut.ts) and the wood inside in the language the page draws in,
+ * `three-cut-glsl.js` or `three-cut-wgsl.js`; both it and the entry read
+ * `three-bend.js`. */
 const EXTERNAL = [/^three($|\/)/, "telperion", "telperion/three"];
 const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
 /* The presets compute their constants and touch nothing else; marked so,
@@ -77,8 +79,10 @@ const MARKS = /\/packages\/three\/marks(-\w+\.generated)?\.ts$/;
 const STALK = /\/packages\/three\/stalk(\.generated)?\.ts$/;
 const CONE = /\/packages\/three\/cone(\.generated)?\.ts$/;
 const BEND = /\/packages\/three\/bend\.ts$/;
-const CUT = /\/packages\/three\/cut(face|mesh|\.generated)?\.ts$/;
-const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"], [MARKS, "three-marks"], [STALK, "three-stalk"], [CONE, "three-cone"], [BEND, "three-bend"], [CUT, "three-cut"]];
+const CUT = /\/packages\/three\/cut(face|mesh|piece|stems)?\.ts$/;
+const CUT_GLSL = /\/packages\/three\/cut\.generated\.ts$/;
+const CUT_WGSL = /\/packages\/three\/cut-wgsl\.generated\.ts$/;
+const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"], [MARKS, "three-marks"], [STALK, "three-stalk"], [CONE, "three-cone"], [BEND, "three-bend"], [CUT, "three-cut"], [CUT_GLSL, "three-cut-glsl"], [CUT_WGSL, "three-cut-wgsl"]];
 
 export default defineConfig({
   plugins: [filesBesideEntry(), tightShaders()],

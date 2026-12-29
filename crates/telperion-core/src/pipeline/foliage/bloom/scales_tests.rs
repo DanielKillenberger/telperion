@@ -79,6 +79,7 @@ fn scales_grow_out_of_a_flower_whose_petals_all_fall() {
     for row in [
         |p: &mut BloomParams| p.axis_growth = 1e-6,
         |p: &mut BloomParams| p.persistence = 1e-6,
+        |p: &mut BloomParams| p.persistence = f64::MIN_POSITIVE,
     ] {
         let mut p = none;
         row(&mut p);
@@ -99,6 +100,26 @@ fn scales_grow_out_of_a_flower_whose_petals_all_fall() {
         ..cone()
     };
     assert_eq!(element(&barren).unwrap(), element(&staying).unwrap());
+}
+
+/// Twelve petals leave no room for a scale from afar but for its persistence,
+/// so a trace of it, or of what makes the scales, is a trace of a scale.
+#[test]
+fn a_trace_of_a_scale_is_drawn_or_left_out_and_refuses_no_tree() {
+    for trace in [f64::MIN_POSITIVE, 1e-300, 1e-60, 1e-12, 2e-9, 1e-6] {
+        for row in [
+            |p: &mut BloomParams, trace| p.persistence = trace,
+            |p: &mut BloomParams, trace| p.petalody = trace,
+        ] {
+            let mut p = BloomParams {
+                petals: 12.,
+                ..cone()
+            };
+            row(&mut p, trace);
+            let e = element(&p).unwrap_or_else(|e| panic!("{trace:e}: {e:?}"));
+            assert!(e.positions.iter().all(|v| v.is_finite()), "{trace:e}");
+        }
+    }
 }
 
 /// Scales fall with the petals, with the fruit or in between, and neither

@@ -57,9 +57,9 @@ const CUT_STAGE: &str = "
 }";
 
 /// Every generated file: its path from the workspace root and its text. The
-/// bark is one file a language, since a page loads the one its renderer
-/// reads, and the marks of some barks, pores and peeling, are one more.
-pub fn files() -> Result<[(&'static str, String); 8], String> {
+/// bark and a cut's faces are one file a language, since a page loads the one
+/// its renderer reads, and the marks of some barks, pores and peeling, are one more.
+pub fn files() -> Result<[(&'static str, String); 9], String> {
     let source = format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{ENTRIES}\n{STAGE}");
     let [glsl, wgsl] = written(&source, 't', &mut Names::default(), &[])?;
     let light = constant("LIGHT_GLSL", &glsl) + &constant("LIGHT_WGSL", &wgsl);
@@ -72,7 +72,7 @@ pub fn files() -> Result<[(&'static str, String); 8], String> {
     let source =
         format!("{MATERIAL_MATH}\n{CUT_TOOL}\n{TIMBER}\n{CUT_LOOK}\n{CUT_ENTRY}\n{CUT_STAGE}");
     let [glsl, wgsl] = written(&source, 'c', &mut Names::default(), &["cut_rows"])?;
-    let cut = constant("CUT_GLSL", &glsl) + &constant("CUT_WGSL", &wgsl);
+    let cut = [constant("CUT_GLSL", &glsl), constant("CUT_WGSL", &wgsl)];
     let (mut names, maps) = (Names::default(), ["bark_atlas_a", "bark_atlas_b"]);
     let plain = written(&bark_source(false), 'b', &mut names, &maps)?;
     let marked = written(&bark_source(true), 'b', &mut names, &maps)?;
@@ -93,7 +93,11 @@ pub fn files() -> Result<[(&'static str, String); 8], String> {
         ),
         (
             "packages/three/cut.generated.ts",
-            headed("three_cut.wgsl", &cut),
+            headed("three_cut.wgsl", &cut[0]),
+        ),
+        (
+            "packages/three/cut-wgsl.generated.ts",
+            headed("three_cut.wgsl", &cut[1]),
         ),
         ("packages/three/bark-glsl.generated.ts", bark(&plain[0])),
         ("packages/three/bark-wgsl.generated.ts", bark(&plain[1])),

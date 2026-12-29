@@ -3,6 +3,7 @@
 import { InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, Vector3, type Material, type InstancedMesh } from "three";
 import type { Family, TreeOutput } from "telperion";
 import type { Coned } from "./cone";
+import { COLUMNS } from "./surface.webgpu";
 
 type Cone = typeof import("./cone");
 
@@ -19,7 +20,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   const ripe = [m.fruitRed, m.fruitGreen, m.fruitBlue] as const;
   if (![...ripe, m.fruitRoughness].every(Number.isFinite)) throw Error("The fruit material must be finite");
   // WebGPU gives a mesh eight buffers: one holds what a vertex is, its scale's
-  // hinge and its skin, and one the stage, the seat and a cone's petals.
+  // hinge and its skin, and one the stage, a cone's petals and the seat.
   const each = scales ? 7 : 1, skin = new Float32Array(count * each);
   for (let i = 0; i < count; i++) {
     skin[i * each + (scales ? 3 : 0)] = Number(coords[2 * i] === 2);
@@ -29,10 +30,10 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   for (let i = 0; i < mesh.count; i++) {
     const word = development[i];
     for (let k = 0; k < 4; k++) stage[i * wide + k] = ((word >>> (8 * k)) & 255) / 255;
-    for (let k = 0; k < 3; k++) stage[i * wide + 4 + k] = mesh.instanceMatrix.array[16 * i + 12 + k];
+    for (let k = 0; k < 3; k++) stage[(i + 1) * wide - 3 + k] = mesh.instanceMatrix.array[16 * i + 12 + k];
     if (!scales) continue;
-    for (let k = 0; k < 3; k++) stage[i * wide + 7 + k] = mesh.instanceColor!.array[3 * i + k];
-    stage[i * wide + 10] = scales[2 * i] + 256 * scales[2 * i + 1];
+    for (let k = 0; k < 3; k++) stage[i * wide + 4 + k] = mesh.instanceColor!.array[3 * i + k];
+    stage[i * wide + 7] = scales[2 * i] + 256 * scales[2 * i + 1];
   }
   const g = mesh.geometry, stages = new InstancedInterleavedBuffer(stage, wide), skins = new InterleavedBuffer(skin, each);
   if (!scales) g.setAttribute("aFruitSkin", new InterleavedBufferAttribute(skins, 1, 0));
@@ -41,8 +42,8 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
     g.setAttribute("aTurn", new InterleavedBufferAttribute(skins, 3, 4));
   }
   g.setAttribute("aStage", new InterleavedBufferAttribute(stages, 4, 0));
-  g.setAttribute("aOrigin", new InterleavedBufferAttribute(stages, 3, 4));
-  g.setAttribute("aPetal", scales ? new InterleavedBufferAttribute(stages, 4, 7) : mesh.instanceColor!);
+  g.setAttribute("aOrigin", new InterleavedBufferAttribute(stages, 3, wide - 3));
+  g.setAttribute("aPetal", scales ? new InterleavedBufferAttribute(stages, 4, 4) : mesh.instanceColor!);
   mesh.instanceColor = null;
   const surface = mesh.material as Material, all = [surface, mesh.customDepthMaterial!, mesh.customDistanceMaterial!];
   let cone: Cone | undefined, nodes: ((module: Cone) => ReturnType<Cone["coneNodes"]>) | undefined;
@@ -50,15 +51,18 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   // position override receives the instanced point in tree coordinates.
   if (tsl) {
     const { attribute, mix, positionLocal, vec3 } = tsl;
-    const state = attribute("aStage", "vec4");
+    // Four numbers: a stem that a cut let go of has its name in the last (`./cutstems`).
+    const origin = attribute("aOrigin", "vec4").xyz, state = attribute("aStage", "vec4");
     const pigment = mix(vec3(0.10, 0.24, 0.028), vec3(...ripe), state.z);
-    const mask = scales ? attribute("aFoot", "vec4").w : attribute("aFruitSkin", "float"), origin = attribute("aOrigin", "vec3");
+    const mask = scales ? attribute("aFoot", "vec4").w : attribute("aFruitSkin", "float");
     const petal = scales ? attribute("aPetal", "vec4").xyz : attribute("aPetal", "vec3");
     Object.assign(surface, {
       positionNode: positionLocal.sub(origin).mul(mix(state.x, state.y, mask)).add(origin),
       colorNode: mix(petal, pigment, mask),
       roughnessNode: mix(1 - m.cuticleGloss, m.fruitRoughness, mask),
     });
+    // Views of the matrices, which so take three of a cone's sixteen attributes.
+    if (scales) for (const [k, name] of COLUMNS.entries()) g.setAttribute(name, new InterleavedBufferAttribute(mesh.instanceMatrix as never, 4, 4 * k));
     nodes = module => module.coneNodes(tsl, pigment, ripe);
   } else {
     mesh.onBeforeRender = renderer => {

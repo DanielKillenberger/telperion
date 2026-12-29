@@ -432,7 +432,7 @@ it("turns a cone's scales about their feet, within the sixteen attributes a mesh
 });
 
 it("gives every file of shader text names of its own, since one shader may hold several", async () => {
-  const files = await Promise.all([import("./light.generated"), import("./bark-wgsl.generated"), import("./stalk.generated"), import("./cone.generated"), import("./cut.generated")]);
+  const files = await Promise.all([import("./light.generated"), import("./bark-wgsl.generated"), import("./stalk.generated"), import("./cone.generated"), import("./cut-wgsl.generated")]);
   const texts = files.flatMap(file => Object.values(file).filter(text => /\bfn /.test(text)));
   expect(texts.length).toBe(files.length);
   const names = texts.flatMap(text => [...new Set([...text.matchAll(/\b(?:fn |struct |const |var<private> ?)(\w+)/g)].map(([, name]) => name))]);

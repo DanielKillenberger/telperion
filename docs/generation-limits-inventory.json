@@ -696,6 +696,18 @@
     "reason": "No stamen has turned into a petal, so the flower keeps its corners to the bit."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": "const TRACE : f64 = 1e - 9 ;",
+    "classification": "numeric",
+    "reason": "The part of a petal whose triangles have no area in single numbers; every whole petal is drawn."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": "for i in 0 . . ( drawn_of - TRACE ) . ceil ( ) as usize {",
+    "classification": "numeric",
+    "reason": "A count's fraction is one more petal of that size, unless it is too small to have an area; it leaves out no whole petal."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": ". max ( BRIEFEST )",
     "classification": "numeric",

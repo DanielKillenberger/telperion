@@ -49,7 +49,7 @@ const CORE_TESTS = [
   ...SAVED,
 ];
 // telperion-materials compares the Three.js shaders with their WGSL.
-const THREE = ['light', 'stalk', 'bark-glsl', 'bark-wgsl', 'marks-glsl', 'marks-wgsl']
+const THREE = ['light', 'stalk', 'cone', 'cut', 'cut-wgsl', 'bark-glsl', 'bark-wgsl', 'marks-glsl', 'marks-wgsl']
   .map(name => `packages/three/${name}.generated.ts`);
 // environment/tests/scenarios.rs grows the Studio's four scenes.
 const SCENES = 'apps/studio/scenarios.json';
