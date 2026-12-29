@@ -1411,6 +1411,13 @@ impl Renderer {
                 };
                 hdr.scatter(&self.gpu, &mut encoder, &owner.scene, &owner.shadow, None);
             }
+            // A native caller can draw again into its Target. The web
+            // canvas has no depth consumer after the editor overlay.
+            #[cfg(target_arch = "wasm32")]
+            let target = hdr::Output {
+                depth: overlay.then_some(target.depth),
+                ..target.into()
+            };
             hdr.present(&mut encoder, target, overlay, end);
         }
         let drawn_over = if overlay {

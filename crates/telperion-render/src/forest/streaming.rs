@@ -552,6 +552,46 @@ mod tests {
     }
 
     #[test]
+    fn reserving_streamed_surfaces_keeps_pixels_and_only_allocates_distinct_layers() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = Family::default();
+        family.age = 8.;
+        let mesh = mesh::drawn(&family).unwrap();
+        let families = (0..8)
+            .map(|i| {
+                let mut f = family.clone();
+                f.material.ridge_scale += (i % 3) as f64 * 0.01;
+                f.material.vein_scale += (i % 2) as f64 * 0.01;
+                f
+            })
+            .collect::<Vec<_>>();
+        let mut reserved = ForestRenderer::new(forest.gpu.clone(), STILL_FORMAT);
+        reserved.policy.forced = forest.policy.forced;
+        // On a reused renderer the trees fade in, even immediately after
+        // clear. Compare the same frame of the fade on both renderers too.
+        for _ in 0..2 {
+            forest.clear();
+            reserved.clear();
+            reserved.reserve_materials(&families).unwrap();
+            let bytes = reserved.gpu_bytes().material_atlas;
+            assert_eq!(bytes, 5 * 11_184_808);
+            assert_eq!(reserved.material_atlas_layers(), [0, 0]);
+            for (i, f) in families.iter().enumerate() {
+                forest.add_tree_streaming(&mesh, f, place(i)).unwrap();
+                reserved.add_tree_streaming(&mesh, f, place(i)).unwrap();
+                assert_eq!(reserved.gpu_bytes().material_atlas, bytes);
+            }
+            assert_eq!(reserved.material_atlas_layers(), [3, 2]);
+            assert!(image(&mut forest) == image(&mut reserved));
+        }
+        family.material.ridge_scale += 0.04;
+        reserved
+            .add_tree_streaming(&mesh, &family, place(8))
+            .unwrap();
+        assert_eq!(reserved.material_atlas_layers(), [4, 2]);
+    }
+
+    #[test]
     fn streamed_atlas_shares_reuses_and_releases_layers() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();
@@ -709,7 +749,9 @@ mod tests {
         let before = image(&mut forest);
         let bytes = forest.gpu_bytes().total;
         assert!(!forest.compact_if_fragmented());
+        assert!(forest.curve_arena.workspace_bytes() > 0);
         forest.compact_growth_arenas();
+        assert_eq!(forest.curve_arena.workspace_bytes(), 0);
         assert_eq!(forest.growth_compactions(), 1);
         assert_eq!(forest.live_bytes, live);
         assert_eq!(forest.growth_spare_bytes(), 0);

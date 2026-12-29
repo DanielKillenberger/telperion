@@ -131,13 +131,17 @@ impl<const N: usize> Cache<N> {
     }
 
     fn bake(&mut self, gpu: &Gpu) {
-        for (layer, inputs) in std::mem::take(&mut self.stale) {
-            if let Some(graph) = &self.bark_graph {
-                graph.bake(gpu, &self.pipeline, &self.pair, layer, &inputs);
-            } else {
-                self.pair.bake(gpu, &self.pipeline, layer, &inputs);
+        if self.stale.is_empty() {
+            return;
+        }
+        if let Some(graph) = &self.bark_graph {
+            graph.bake(gpu, &self.pipeline, &self.pair, &self.stale);
+        } else {
+            for (layer, inputs) in &self.stale {
+                self.pair.bake(gpu, &self.pipeline, *layer, inputs);
             }
         }
+        self.stale.clear();
     }
 
     // Resolve both indices before packing a tree. Commit only after the
@@ -173,7 +177,7 @@ impl<const N: usize> Cache<N> {
         let count = (self.slots.len() as u32)
             .next_power_of_two()
             .min(gpu.device.limits().max_texture_array_layers);
-        if self.refit(gpu, count) {
+        if self.slots.len() > self.pair.layers() as usize && self.refit(gpu, count) {
             return true;
         }
         if dirty {
@@ -290,8 +294,37 @@ impl MaterialAtlas {
     /// After a stand has grown, return the unused tail of each array.
     /// Keep the indices of the live layers, including any holes among them.
     pub fn trim(&mut self, gpu: &Gpu) -> bool {
-        let bark = self.bark.refit(gpu, self.bark.slots.len().max(1) as u32);
-        let leaf = self.leaf.refit(gpu, self.leaf.slots.len().max(1) as u32);
+        self.refit(gpu, self.bark.slots.len(), self.leaf.slots.len())
+    }
+
+    /// Count the same bake keys as assignment, without claiming slots. An
+    /// unannounced family still grows the arrays on admission.
+    pub fn reserve(&mut self, gpu: &Gpu, families: &[telperion_core::Family]) -> Result<bool> {
+        let mut bark = Vec::new();
+        let mut leaf = Vec::new();
+        for family in families {
+            let material = family.drawn_material();
+            let b = bark::inputs(&material);
+            if !bark.contains(&b) {
+                bark.push(b);
+            }
+            let blade = telperion_core::pipeline::executor::element(family.applied().element)?;
+            let l = leaf::inputs(&material, anatomy(&blade)?);
+            if !leaf.contains(&l) {
+                leaf.push(l);
+            }
+        }
+        Ok(self.refit(
+            gpu,
+            bark.len().max(self.bark.pair.layers() as usize),
+            leaf.len().max(self.leaf.pair.layers() as usize),
+        ))
+    }
+
+    fn refit(&mut self, gpu: &Gpu, bark: usize, leaf: usize) -> bool {
+        let limit = gpu.device.limits().max_texture_array_layers as usize;
+        let bark = self.bark.refit(gpu, bark.clamp(1, limit) as u32);
+        let leaf = self.leaf.refit(gpu, leaf.clamp(1, limit) as u32);
         if leaf {
             self.cutout = Self::cutout_group(gpu, &self.leaf);
         }

@@ -352,7 +352,11 @@ fn half_white(grade: Grade, leaving: Leaving) -> Option<Vec<u8>> {
         Leaving::Overlaid(value) => (whole, true, Some(value)),
         Leaving::Unresolved => (whole.kept(), false, Some(None)),
     };
-    hdr.present(&mut encoder, target, overlay, None);
+    let out = Output {
+        depth: overlay.then_some(target.depth),
+        ..target.into()
+    };
+    hdr.present(&mut encoder, out, overlay, None);
     if let Some(value) = last {
         let load = wgpu::LoadOp::Load;
         filled(

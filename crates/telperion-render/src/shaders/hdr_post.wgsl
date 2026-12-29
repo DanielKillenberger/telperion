@@ -168,6 +168,19 @@ fn finished(scene: vec3<f32>, uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(colour, 1.0);
 }
 
+// Without another draw the canvas consumes only colour. Keep the same
+// per-sample shading and resolve order as the depth-writing entries below.
+@fragment
+fn colour(in: PostVarying) -> @location(0) vec4f {
+    return finished(post_source(in.uv), in.uv);
+}
+
+@fragment
+fn colour_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> @location(0) vec4f {
+    let scene = textureLoad(samples_tex, vec2<i32>(in.clip.xy), sample).rgb;
+    return finished(scene, in.uv);
+}
+
 struct CompositeOut {
     @location(0) colour: vec4<f32>,
     @builtin(frag_depth) depth: f32,
