@@ -2,7 +2,7 @@
 use super::crown_tests::crown_stats;
 use super::environment_tests::{height, session, traits_of};
 use super::rng::{add, dot, norm, scale, sub, unit_or, V3};
-use super::{ExternalCanopy, GrowthSession};
+use super::{ExternalCanopy, GrowthSession, Traits};
 use crate::over_seeds::over_seeds;
 use crate::presets::Preset;
 
@@ -183,6 +183,55 @@ fn a_seedling_lives_in_the_closest_wood() {
                 "{id} {seed}: {tall:.2} m at 15 years, in leaf: {leaf}"
             );
         }
+    }
+}
+
+/// Neighbours nobody placed have no height: a tree alone grows the same
+/// whatever the row says.
+#[test]
+fn a_tree_alone_has_no_neighbours_height() {
+    let tree = |neighbour_height| {
+        let alone = Traits {
+            neighbour_closeness: 0.,
+            neighbour_height,
+            ..traits_of(Preset::EuropeanBeech)
+        };
+        let mut tree = session(alone, 3);
+        tree.grow_to(20);
+        let segs = &tree.arena().segs;
+        segs.iter().map(|s| (s.base, s.tip)).collect::<Vec<_>>()
+    };
+    let [low, high] = [0., 1.].map(tree);
+    assert!(low == high && !low.is_empty());
+}
+
+/// Where the wood stands higher the light begins higher: the crown begins
+/// further up and stays narrower, in a tree that bears shade as in ones that
+/// do not. Of 12 beeches, pines and birches the bare trunk was 1.44 to 1.73
+/// times as long and the crown .52 to .79 as wide.
+#[test]
+fn a_taller_wood_lifts_the_crown_and_draws_it_in() {
+    for preset in [
+        Preset::EuropeanBeech,
+        Preset::ScotsPine,
+        Preset::SilverBirch,
+    ] {
+        let crown = |neighbour_height| {
+            let among = Traits {
+                neighbour_closeness: 0.7,
+                neighbour_height,
+                ..traits_of(preset)
+            };
+            (1..=12).fold([0.; 2], |[bare, wide], seed| {
+                let mut tree = session(among, seed);
+                tree.grow_to(40);
+                let (b, w, _) = crown_stats(&tree);
+                [bare + b, wide + w]
+            })
+        };
+        let [low, high] = [0.4, 0.7].map(crown);
+        let [bare, wide] = [high[0] / low[0], high[1] / low[1]];
+        assert!(bare > 1.2 && wide < 0.9, "{preset:?}: {bare:.2} {wide:.2}");
     }
 }
 

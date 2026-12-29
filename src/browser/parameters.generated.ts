@@ -1002,6 +1002,8 @@ export interface Family {
       twigRadialScale: number;
       /** How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare. */
       neighbourCloseness: number;
+      /** How tall the neighbours stand that `neighbourCloseness` sets round the tree, as a share of its own height, every year of its life. It describes the place and not the species: at 1 they reach the tree's own top, and a tree alone has none. The taller they are, the higher the light begins, so the higher the crown and the shorter the limbs under it. */
+      neighbourHeight: number;
       /** Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0). */
       primaryRadiusM: number;
       /** Cambial secondary thickening share (1 woody, 0 columnar monocot). */
@@ -1604,6 +1606,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/upturnHalfM", label: "upturn half m", kind: "real", optional: false, meaning: "Half-saturation radius for bough-tip upturn.", unit: "m", low: 0.1, high: 20, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigRadialScale", label: "twig radial scale", kind: "real", optional: false, meaning: "Radial scaling of draw-time twig reach with distance from trunk.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/neighbourCloseness", label: "neighbour closeness", kind: "real", optional: false, meaning: "How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/neighbourHeight", label: "neighbour height", kind: "real", optional: false, meaning: "How tall the neighbours stand that `neighbourCloseness` sets round the tree, as a share of its own height, every year of its life. It describes the place and not the species: at 1 they reach the tree's own top, and a tree alone has none. The taller they are, the higher the light begins, so the higher the crown and the shorter the limbs under it.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`neighbourCloseness` zero", reach: "mature", group: "branching" },
   { path: "/traits/form/primaryRadiusM", label: "primary radius m", kind: "real", optional: false, meaning: "Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).", unit: "m", low: 0.001, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/secondaryGrowth", label: "secondary growth", kind: "real", optional: false, meaning: "Cambial secondary thickening share (1 woody, 0 columnar monocot).", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/caulineFrac", label: "cauline frac", kind: "real", optional: false, meaning: "Cauline fine-shoot share along wood (1 woody, 0 apical rosette only).", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1643,5 +1646,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "259349beb3cdb472";
+export const PARAMETERS_REVISION = "1bb70f9c7735106b";
 export const CORE_VERSION = "0.1.0";

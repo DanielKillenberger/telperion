@@ -11,6 +11,14 @@
 - **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
 - **New in C: `telperion_start_threads(count)`** sets how many threads bake and cut. Until now it was one for every core of the computer, and a game that ran meanwhile had to wait for one. The plugin starts as many as Unreal has background workers, two fewer than the computer has threads, and they give way to the game.
 
+### Neighbours can be taller
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/neighbourHeight`** is how tall the wood stands that `neighbourCloseness` puts round a tree, as a share of the tree's own height. It was always half; that is the default. At 0.6 or 0.7 a forest tree gets a longer bare trunk, shorter limbs and a narrower crown. From about 0.85 up it hardly lives.
+- **It does nothing where `neighbourCloseness` is 0**: a tree alone has no neighbours.
+- In the Studio it is "Height of the neighbours", under Trunk.
+
 ### Trees bear woody cones that stay for years
 
 You change no code, and every tree you have looks as before. Two new rows under `/bloom` do nothing until you set them.

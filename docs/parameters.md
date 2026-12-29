@@ -4772,6 +4772,16 @@ How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood.
 - checked: Traits site, rank 23, as invalid value `neighbourCloseness`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/neighbourHeight`
+
+How tall the neighbours stand that `neighbourCloseness` sets round the tree, as a share of its own height, every year of its life. It describes the place and not the species: at 1 they reach the tree's own top, and a tree alone has none. The taller they are, the higher the light begins, so the higher the crown and the shorter the limbs under it.
+
+- real, share, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 52, as invalid value `neighbourHeight`
+- dormant: `neighbourCloseness` zero
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
 ### `/traits/form/primaryRadiusM`
 
 Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).

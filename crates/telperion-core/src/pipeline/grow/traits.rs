@@ -81,6 +81,7 @@ impl GrowthTraits {
             upturn_half_m: f.upturn_half_m,
             twig_radial_scale: f.twig_radial_scale,
             neighbour_closeness: f.neighbour_closeness,
+            neighbour_height: f.neighbour_height,
             primary_radius_m: f.primary_radius_m,
             secondary_growth: f.secondary_growth,
             cauline_frac: f.cauline_frac,
@@ -285,6 +286,7 @@ pub struct Traits {
     pub upturn_half_m: f64,
     pub twig_radial_scale: f64,
     pub neighbour_closeness: f64,
+    pub neighbour_height: f64,
     pub primary_radius_m: f64,
     pub secondary_growth: f64,
     pub cauline_frac: f64,
@@ -320,6 +322,12 @@ pub struct Traits {
 }
 
 impl Traits {
+    /// How closely the neighbours stood it grew up among, and how tall they
+    /// are as a share of its own height.
+    pub(super) fn neighbours(&self) -> [f64; 2] {
+        [self.neighbour_closeness, self.neighbour_height]
+    }
+
     pub(super) fn clearance_scale(&self) -> f64 {
         (self.height_scale / 2.).min(1.)
     }
