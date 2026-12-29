@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### In three.js each stem a cut lets go of falls by itself
+
+**If you call `tree.cut` in three.js, change that line**: it now returns a list. [What to change](docs/migration-next.md).
+
+```ts
+// before
+const piece = await tree.cut(region, "chainsaw");
+if (piece) scene.attach(piece);
+// after
+for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
+```
+
+- **Limbs beside the trunk no longer fall as one stiff body with it.** A level cut through a birch gives one piece for the trunk and one for each limb nothing joins to it, heaviest first, each with its weight and its middle.
+- **Twigs too light for a body fall and lie down by themselves.** They come in one last piece; call its `fall(seconds)` in every frame. Below which weight a stem counts as light is an option, 1 kg unless you say otherwise.
+
+### Fruit grows wings and long pods, and flowers can be double
+
+You change no code, and every tree you have looks as before. Nine new rows under `/bloom` do nothing until you set them.
+
+- **A fruit can grow a wing**, at its tip as an ash's, on one side, on two or all round as an elm's (`wing`, `wingAt`, `wingSpread`, `wingAsymmetry`), and be flat (`ovaryFlattening`).
+- **An ovary can grow in two parts** that lean apart (`carpels`, `carpelSpread`): with a wing each, a maple's keys.
+- **A fruit can grow long** into a pod (`ovaryElongation`).
+- **A flower can be double**: `petalody` is the share of its stamens that have grown into petals.
+- **A wing lets no light through yet**, so it looks dark against the sun.
+
 ### A limb the saw only grazes falls when a cut tree is opened again
 
 This is for a tree that is cut and saved: in C, Unreal and Rust. You change no code, and the cuts you stored stay as they are.
