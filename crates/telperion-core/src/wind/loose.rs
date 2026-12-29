@@ -6,7 +6,7 @@ use super::{
     part::same,
     GroundPlane, LimbPose, TwigPose, WindSolver,
 };
-use crate::math::Vec3;
+use crate::math::{sort_by, Vec3};
 
 const GRAVITY: f32 = 9.81;
 /// How fast a leafy twig falls through still air at most, in metres a second.
@@ -86,7 +86,7 @@ impl Falling {
                 (0..points.len()).max_by(|&a, &b| far(a).total_cmp(&far(b)))
             })
             .collect();
-        hull.sort_unstable();
+        sort_by(&mut hull, usize::cmp);
         hull.dedup();
         Self {
             ends: twig.ends.map(|(limb, end)| (limb, v3(end))),
