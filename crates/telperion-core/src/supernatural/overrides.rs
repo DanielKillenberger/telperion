@@ -227,7 +227,7 @@ crate::catalogue::rows! {
             dial: OVERRIDE,
         },
         /// `/bloom/stamenWidth` while the group is on; unset, the natural row.
-        pub stamen_width: Option<f64> = "stamenWidth" "m" Bounds::closed(1e-5, 0.01) => [Plan] {
+        pub stamen_width: Option<f64> = "stamenWidth" "m" Bounds::closed(1e-5, 0.05) => [Plan] {
             wire: 257,
             check: input(Site::Supernatural, 19, "supernatural bloom stamenWidth"),
             applies: "`/supernatural/enabled` off",

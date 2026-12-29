@@ -186,6 +186,11 @@ pub mod lineage_keys {
     pub const FLORET: u64 = 0x0b10_0002;
     pub const WOOD_BUD: u64 = 0x0b10_0003;
     pub const FROND_AXIL: u64 = 0x0b10_0004;
+    /// Whether a flower stands on a twig or its limb's end, a limb's end's own
+    /// family, and how many years a cone there keeps the next one away.
+    pub const STAYS: u64 = 0x0b10_0005;
+    pub const LIMB_END: u64 = 0x0b10_0006;
+    pub const OCCUPIED: u64 = 0x0b10_0007;
     pub const FRUIT_SET: u64 = 2;
     pub const FLORET_STALK: u64 = 3;
     pub const FLORET_LEAN: u64 = 4;

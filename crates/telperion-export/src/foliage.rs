@@ -7,9 +7,10 @@ use crate::{
         checked_bytes, reserve_additional, Doc, Layout, ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER,
         INSTANCING, UNSIGNED_INT, VEC2, VEC3, VEC4,
     },
+    flower::parts,
     rig::Joints,
     stalk::{cup, stem, Piece, Stalks},
-    BLOOM, CUP, DEAD, LEAF, STALK,
+    CUP, DEAD, LEAF, STALK,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -89,7 +90,7 @@ pub(crate) fn foliage(
             let kind = usize::from(withered(leaves.instances.leaves[i]));
             Some((kind, owners.get(i).copied()))
         };
-        let at = |i| instance(&leaves.instances, i);
+        let at = |i| instance(&leaves.instances, i, 1.);
         place(doc, root, leaves.instances.len(), &meshes, of, at, joints)?;
     }
     if let Some(organ) = &mesh.organ {
@@ -98,22 +99,15 @@ pub(crate) fn foliage(
             _ => Vec::new(),
         };
         let owner = |i: usize| nearest.get(i).copied();
-        let e = &organ.element;
-        let indices = flower_triangles(e, stalks);
-        if !indices.is_empty() {
-            let meshes = element(doc, &e.positions, &indices, None, "flower", &[BLOOM])?;
-            // A flagged organ instance is a rachis: a stalk alone.
-            let floret = |i| flower(&organ.instances, i).then(|| (0, owner(i)));
-            let at = |i| instance(&organ.instances, i);
-            place(
-                doc,
-                root,
-                organ.instances.len(),
-                &meshes,
-                floret,
-                at,
-                joints,
-            )?;
+        for part in parts(organ, stalks) {
+            let of = |k: usize| Some((0, owner(part.members[k].0)));
+            let at = |k: usize| {
+                let (i, grown) = part.members[k];
+                instance(&organ.instances, i, grown)
+            };
+            let (points, indices) = (&part.points, &part.indices);
+            let meshes = element(doc, points, indices, None, "flower", &[part.material])?;
+            place(doc, root, part.members.len(), &meshes, of, at, joints)?;
         }
         for ((points, indices), pieces, material) in
             [(stem(), &stalks.stems, STALK), (cup(), &stalks.cups, CUP)]
@@ -272,15 +266,11 @@ fn place(
     Ok(())
 }
 
-/// Where a leaf or flower stands.
-fn instance(placed: &Instances, i: usize) -> Placement {
+/// Where a leaf or flower stands, `grown` of the size it is placed at.
+fn instance(placed: &Instances, i: usize, grown: f32) -> Placement {
     let m = placed.matrix(i);
     let (rotation, scale) = decompose(&m);
-    (
-        [m[12], m[13], m[14]],
-        rotation,
-        [scale * grown(placed, i); 3],
-    )
+    ([m[12], m[13], m[14]], rotation, [scale * grown; 3])
 }
 
 /// Where a stalk's piece stands: from its foot along +Y.
@@ -289,19 +279,6 @@ fn laid(piece: &Piece) -> Placement {
     let wide = piece.wide as f32;
     let at = [from.x as f32, from.y as f32, from.z as f32];
     (at, up_to(along), [wide, along.length() as f32, wide])
-}
-
-/// Whether organ `i` is a flower or fruit: not a rachis, nor a stalk that
-/// bears others while its own flower is shut.
-pub(crate) fn flower(organs: &Instances, i: usize) -> bool {
-    !withered(organs.leaves[i]) && grown(organs, i) > 0.
-}
-
-/// How large placement `i` stands of the size it is placed at: a flower
-/// placed at the size of the largest one its stalk bears can be smaller.
-fn grown(placed: &Instances, i: usize) -> f32 {
-    let state = placed.development.get(i);
-    state.map_or(1., |d| f32::from(d[0].max(d[1])) / 255.)
 }
 
 /// The unit quaternion (x, y, z, w) and uniform scale of a stored leaf's

@@ -37,6 +37,7 @@ pub(crate) struct Output {
     pub(crate) organ_indices: Vec<u32>,
     pub(crate) organ_coords: Vec<f32>,
     pub(crate) organ_levels: Vec<u32>,
+    pub(crate) organ_hinges: Vec<[[f32; 3]; 2]>,
     pub(crate) organ: Option<foliage::Instances>,
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
@@ -92,7 +93,7 @@ const MEAN_EDGE: u32 = 32;
 thread_local! {
     /// The last leaf's outline and roundness, and its mask: a tree built
     /// again, a year older or with another seed, draws the same leaf.
-    static MASK: RefCell<([f32; 11], Vec<u8>)> = const { RefCell::new(([0.0; 11], Vec::new())) };
+    static MASK: RefCell<([f32; 12], Vec<u8>)> = const { RefCell::new(([0.0; 12], Vec::new())) };
 }
 /// An element's levels as the metadata names them.
 fn ladder(element: &foliage::Element) -> Value {
@@ -100,9 +101,9 @@ fn ladder(element: &foliage::Element) -> Value {
     element.levels.iter().map(level).collect()
 }
 
-fn mask(outline: &[f32; 10], roundness: f32) -> Vec<u8> {
-    let mut leaf = [roundness; 11];
-    leaf[..10].copy_from_slice(outline);
+fn mask(outline: &[f32; 11], roundness: f32) -> Vec<u8> {
+    let mut leaf = [roundness; 12];
+    leaf[..11].copy_from_slice(outline);
     MASK.with(|held| {
         let mut held = held.borrow_mut();
         if held.0 != leaf {
@@ -340,6 +341,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         out.organ_indices = [&organ.element.indices, rachis].concat();
         out.organ_levels = organ.element.level_indices;
         out.organ_coords = organ.element.coords;
+        out.organ_hinges = organ.element.hinges;
         out.organ = Some(organ.instances);
     }
     if moves {

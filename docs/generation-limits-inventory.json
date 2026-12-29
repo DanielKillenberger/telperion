@@ -529,12 +529,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": "if x > = 1 . 0 {",
-    "classification": "algorithm",
-    "reason": "A floret past its own stretch of the window is gone: the season, not a limit."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": "if p . corolla_fusion > 0 . 0 | | p . bilateral_symmetry > 0 . 0 {",
     "classification": "algorithm",
     "reason": "Sample a curved grid where petals join or develop bilateral posture."
@@ -667,13 +661,13 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
-    "site": ". max ( 0 . )",
+    "site": ". max ( ( FAR - 1 . ) * scales : : kept ( p ) )",
     "classification": "algorithm",
-    "reason": "A single flower of eleven petals or more leaves a far level none to add."
+    "reason": "A flower of eleven petals or more leaves a far level none to add, but a cone, which outlasts them, ten scales."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
-    "site": ". min ( ( FAR - p . petals ) . max ( 0 . ) )",
+    "site": ". min ( ( FAR - p . petals ) . max ( ( FAR - 1 . ) * scales : : kept ( p ) ) )",
     "classification": "algorithm",
     "reason": "How many petals a far level stands for the inner ones with; the flower keeps them all near by."
   },
@@ -700,6 +694,18 @@
     "site": "if count < = 0 . {",
     "classification": "numeric",
     "reason": "No stamen has turned into a petal, so the flower keeps its corners to the bit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": "const TRACE : f64 = 1e - 9 ;",
+    "classification": "numeric",
+    "reason": "The part of a petal whose triangles have no area in single numbers; every whole petal is drawn."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": "for i in 0 . . ( drawn_of - TRACE ) . ceil ( ) as usize {",
+    "classification": "numeric",
+    "reason": "A count's fraction is one more petal of that size, unless it is too small to have an area; it leaves out no whole petal."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
@@ -1057,7 +1063,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
-    "site": "if self . positions . iter ( ) . any ( | p | ! p . is_finite ( ) | | [ p . x , p . y , p . z ] . iter ( ) . any ( | v | ! ( * v as f32 ) . is_finite ( ) ) ) | | ! self . indices . len ( ) . is_multiple_of ( 3 ) | | self . indices . iter ( ) . any ( | i | * i as usize > = self . positions . len ( ) ) | | ( ! self . coords . is_empty ( ) & & self . coords . len ( ) ! = 2 * self . positions . len ( ) ) {",
+    "site": "if self . positions . iter ( ) . any ( | p | ! p . is_finite ( ) | | [ p . x , p . y , p . z ] . iter ( ) . any ( | v | ! ( * v as f32 ) . is_finite ( ) ) ) | | ! self . indices . len ( ) . is_multiple_of ( 3 ) | | self . indices . iter ( ) . any ( | i | * i as usize > = self . positions . len ( ) ) | | ( ! self . coords . is_empty ( ) & & self . coords . len ( ) ! = 2 * self . positions . len ( ) ) | | ( ! self . hinges . is_empty ( ) & & self . hinges . len ( ) ! = self . positions . len ( ) ) {",
     "classification": "parameter",
     "reason": "Existing named parameter/geometry validation rejects invalid input explicitly; it does not silently truncate generation."
   },
@@ -1344,6 +1350,102 @@
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 05 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 31 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 6 * behind )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 10 . 0 * v [ 11 ] )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 35 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 5 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 06 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 047 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 5 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( stalk ( v ) + 0 . 047 - s )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
@@ -1408,6 +1510,12 @@
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "The cupped carrier reaches full width at one tenth margin displacement."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". max ( 10 . * basal ( p ) )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/packed.rs",
@@ -1522,12 +1630,6 @@
     "site": "for coord in & mut e . coords [ 2 * r . start . . 2 * r . end ] {",
     "classification": "algorithm",
     "reason": "Each blade vertex in a section has two material coordinates whose reach fades as the axis divides."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
-    "site": "for depth in & mut full . outline [ 4 . . 7 ] {",
-    "classification": "algorithm",
-    "reason": "The three outline entries encode lobe depth, fan cut and tooth depth on the parent lamina."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
@@ -8191,12 +8293,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
-    "site": "for cut in & mut anatomy . outline [ 4 . . 7 ] {",
-    "classification": "algorithm",
-    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the three rows of the outline that cut its margin, a fixed record; no population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
     "site": "if out < = 0 . {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the joined part hangs as one, so a finger's own bend starts at the fork; no limit."
@@ -8440,6 +8536,24 @@
     "site": "for k in 0 . . BRANCHES - 1 {",
     "classification": "algorithm",
     "reason": "Each cord of the forked shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/seat.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The share by which a notch has let a blade's foot go from the twig is whole once the notch is open."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/seat.rs",
+    "site": "for ring in 0 . . 2 {",
+    "classification": "algorithm",
+    "reason": "The two ends of one leaf's stalk. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/seat.rs",
+    "site": "for v in & mut at [ peg + 4 * ring . . ] [ . . 4 ] {",
+    "classification": "algorithm",
+    "reason": "A stalk's end is four corners. It limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray_lod.rs",
@@ -9522,6 +9636,120 @@
     "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no strands."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A petal that stays a share of the fruit's time takes that share of a far scale's colour, all of it from one on; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Keeps the half-width of a cone's outline real where rounding would take a root of less than nought; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 1e - 3 )",
+    "classification": "algorithm",
+    "reason": "A scale that need not turn keeps a turn too small to see, because a turn of nought marks a corner that is no scale; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of the scales that stand along the axis is a share of one; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A scale's place along the axis is a share of its length, so a count below the scales asked for never puts one past the tip; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A closed scale's bend lies under the cone's outline, never past the axis; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . 3 * t )",
+    "classification": "algorithm",
+    "reason": "The lowest scales bend above the cone's foot, not under it; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Keeps the direction of a scale part without length from dividing by nought; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Keeps the angle round the axis from dividing by nought at the axis; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( side . abs ( ) / AROUND )",
+    "classification": "algorithm",
+    "reason": "Near the axis a scale's side reaches no farther round than its foot has room for; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( 0 . 8 * high )",
+    "classification": "algorithm",
+    "reason": "A scale near the cone's foot rises less, so its own foot stays on the axis; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A scale's face swells between its sides and not past them; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A scale's end turns in from its thickest place on, not before it; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A scale's face swells up to its thickest place, not past it; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A scale's end turns in least at its sides, and never out; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/years.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A tip that grew no further flowers again a whole number of years later, so at least one; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/years.rs",
+    "site": ". max ( 2 )",
+    "classification": "algorithm",
+    "reason": "The first fruit keeps its tip for two years, because in its first none can tell whether the limb will go on; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of the limb ends that bear is a share of one: none up to a year's stay, all from two on; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of the twigs that still flower is a share of one, what the limb ends leave them; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
@@ -9592,6 +9820,12 @@
     "site": "for _ in 0 . . 9 {",
     "classification": "algorithm",
     "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: bisects how far out a step's own corners stand so that it hides the sky the finest hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
+    "site": "for _ in 0 . . 9 {",
+    "classification": "algorithm",
+    "reason": "Nine halvings find how far shut a far cone's scales hide what the whole cone does; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
@@ -9802,6 +10036,18 @@
     "site": ". max ( 8 * self . p . lobe_count )",
     "classification": "numeric",
     "reason": "Stations at which a leaf's area is taken, eight for each lobe; it limits no leaf."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/limb_ends.rs",
+    "site": ". min ( u32 : : from ( s . birth_year ) - 1 )",
+    "classification": "algorithm",
+    "reason": "The earliest year in which wood grew on from an end is the last that end may flower before; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/lamina.rs",
+    "site": ". min ( ( 1 . - s ) / ( 1 . - row ) )",
+    "classification": "algorithm",
+    "reason": "Finds where on one leaf a far mesh's first and last strip lie, to choose the section it keeps. It limits no generated population."
   },
   {
     "path": "crates/telperion-wasm/src/cut.rs",

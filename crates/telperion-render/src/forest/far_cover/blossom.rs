@@ -49,7 +49,7 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
             ("dropping petals", 0.305, Part::Petals),
             ("with its last petals", 0.315, Part::Petals),
         ] {
-            for seen in in_season(seed, phase, part, &mut most).unwrap() {
+            for seen in in_season(cherry(seed, phase), part, &mut most).unwrap() {
                 let furthest = seen.furthest(part);
                 println!("{seed} {stage} {} m: {furthest:.2}", seen.distance);
                 read.push(furthest);
@@ -65,9 +65,22 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
 /// as the bar on average, up or down, and none alone more than twice as far.
 #[test]
 fn a_far_cherry_in_fruit_is_the_tree_it_is() {
+    in_the_mean(Part::Fruit, |seed| cherry(seed, 0.7));
+}
+
+/// The same of a pine's cones, shut and open: they are drawn from as few
+/// triangles as a flower and its fruit are, on groups of their own.
+#[test]
+fn a_far_pine_in_cone_is_the_tree_it_is() {
+    for phase in [0.6, 0.85] {
+        in_the_mean(Part::Scales, |seed| pine(seed, phase));
+    }
+}
+
+fn in_the_mean(part: Part, family: impl Fn(u32) -> Family) {
     let mut trees = Vec::new();
     for seed in [sargent().skeleton.seed, 1, 2] {
-        let Some(seen) = in_season(seed, 0.7, Part::Fruit, &mut [0.0; 2]) else {
+        let Some(seen) = in_season(family(seed), part, &mut [0.0; 2]) else {
             return;
         };
         trees.push(seen);
@@ -76,12 +89,12 @@ fn a_far_cherry_in_fruit_is_the_tree_it_is() {
     for i in 0..trees[0].len() {
         // Each colour and the cover by itself.
         for (k, name) in ["red", "green", "blue", "cover"].iter().enumerate() {
-            let far = |tree: &Vec<InSeason>| tree[i].past(Part::Fruit)[k];
+            let far = |tree: &Vec<InSeason>| tree[i].past(part)[k];
             let mean = trees.iter().map(far).sum::<f64>() / trees.len() as f64;
             let InSeason {
                 distance, coarser, ..
             } = trees[0][i];
-            println!("in fruit {distance} m x{coarser}: {name} at {mean:.2} of its bar");
+            println!("{part:?} {distance} m x{coarser}: {name} at {mean:.2} of its bar");
             let astray = |tree| !(0.0..=2.0).contains(&far(tree));
             if !(0.0..=1.0).contains(&mean) || trees.iter().any(astray) {
                 wrong.push((distance, coarser, name, mean));
@@ -115,7 +128,11 @@ impl InSeason {
             return [0.0; 4];
         }
         let [red, green, blue] = self.discoloured(part);
-        let cover = ((self.cover - 1.0) * self.share).abs() / 0.07;
+        // Eleven scales stand for a cone's 64, and at 100 m it is a pixel or two
+        // wide. Three trees covered 0.96 to 1.07 of the full ones with their
+        // cones shut and 1.05 to 1.15 with them open (29 Dec 2026).
+        let bar = if part == Part::Scales { 0.2 } else { 0.07 };
+        let cover = ((self.cover - 1.0) * self.share).abs() / bar;
         [red, green, blue, cover]
     }
 
@@ -137,31 +154,58 @@ impl InSeason {
             // Fruit near by darken as their mesh coarsens, and no haze lies
             // before them: hardly any blue is left to compare.
             Part::Fruit => (0.9, 1.3),
+            // And a far cone shows more of its inside.
+            Part::Scales => (0.85, 1.3),
         };
         [0, 1, 2].map(|c| match self.hue[c] {
             // Too few to see have no colour to speak of.
             _ if self.share < 0.01 => 0.0,
-            _ if part == Part::Fruit && c == 2 => 0.0,
+            _ if part != Part::Petals && c == 2 => 0.0,
             hue if hue < 1.0 => (1.0 - hue) / (1.0 - least),
             hue => (hue - 1.0) / (most - 1.0),
         })
     }
 }
 
-/// The cherry of `seed` at `phase`, from 50 and from 100 m.
-fn in_season(seed: u32, phase: f64, part: Part, most: &mut [f64; 2]) -> Option<Vec<InSeason>> {
+fn cherry(seed: u32, phase: f64) -> Family {
+    let mut family = sargent();
+    (family.age, family.skeleton.seed) = (12.0, seed);
+    family.bloom.fruit_set = 0.6;
+    family.bloom.display_phase = phase;
+    family
+}
+
+/// A Scots pine whose twigs end in cones, `past` of a year after they flowered:
+/// more to a twig than it bears, and paler, so that enough of them shows.
+fn pine(seed: u32, past: f64) -> Family {
+    let mut family = Preset::ScotsPine.parameters();
+    (family.age, family.skeleton.seed) = (40.0, seed);
+    let b = &mut family.bloom;
+    (b.flowering, b.florets, b.rachis, b.pedicel) = (1.0, 3.0, 0.03, 0.03);
+    (b.petals, b.stamens, b.petalody, b.fruit_set) = (1.0, 64.0, 1.0, 1.0);
+    (b.axis_growth, b.persistence) = (1.0, 1.0);
+    (b.lasts, b.stagger, b.fruit_ripening, b.fruit_hang) = (0.05, 0.0, 0.6, 0.4);
+    (b.petal_length, b.petal_width, b.ovary_expansion) = (0.0018, 0.0018, 1.0);
+    (b.stamen_length, b.stamen_width, b.open) = (0.018, 0.017, 88.0);
+    (b.petal_widest, b.petal_cup, b.petal_notch) = (0.5, 0.45, 0.0);
+    b.ovary_elongation = 0.044 / b.petal_length - 1.9;
+    b.display_phase = (b.opens + 0.04 + 0.96 * past).rem_euclid(1.0);
+    let m = &mut family.material;
+    (m.fruit_red, m.fruit_green, m.fruit_blue) = (0.2, 0.12, 0.06);
+    m.fruit_roughness = 0.9;
+    family
+}
+
+/// What `family` bears, from 50 and from 100 m.
+fn in_season(family: Family, part: Part, most: &mut [f64; 2]) -> Option<Vec<InSeason>> {
     let alone = TierPolicy {
         max_heroes: 0,
         ..TierPolicy::default()
     };
     let scene = under(SUNS[0]);
-    let mut family = sargent();
-    (family.age, family.skeleton.seed) = (12.0, seed);
-    family.bloom.fruit_set = 0.6;
-    family.bloom.display_phase = phase;
     let mut subject = Subject::of(family)?;
     let borne = blossoms(&subject.tree);
-    assert!(borne.iter().any(|b| b.part == part), "{phase}");
+    assert!(borne.iter().any(|b| b.part == part), "{part:?}");
     without_wood_and_leaves(&mut subject.tree);
     let mut forest = subject.stood(0.0, alone, scene);
     without_stalks(&mut subject.tree);
