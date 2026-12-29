@@ -129,3 +129,5 @@
 29 Dec 2026. The comparison queued for about nine minutes in total. One advancing page tick between paired captures then moved fine foliage, costing another minute of diagnosis. Compare the two plant buffers on repeat draws of a single stopped page tick.
 
 29 Dec 2026. Two earlier jobs held or awaited the card at 07:30. Acquisition took 88 s. Request the quiet interval from release of the previous holder when a shared drawing check is still active.
+
+29 Dec 2026. The first build after joining the new lobed leaves took two minutes to reach the old ray call in fallen litter. The dry blade now uses the core outline type and passes the outline to the ray too. A compile of the stacked forest against both heads catches this change even when Git sees no overlapping lines.
