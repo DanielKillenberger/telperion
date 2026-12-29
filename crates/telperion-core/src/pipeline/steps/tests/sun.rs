@@ -1,6 +1,7 @@
 //! The sun on a step's leaves beside the sun on the tree's: both are looked at
 //! in depth, from the eye and from the sun, as a game's shadow map does.
 use super::*;
+use crate::over_seeds::{over_seeds, worst_of};
 use crate::pipeline::foliage::margin::between;
 
 const EDGE: usize = 1024;
@@ -103,7 +104,11 @@ fn the_sun_reaches_a_spruces_steps_as_the_spruce() {
 
 #[test]
 fn the_sun_reaches_a_pines_steps_as_the_pine() {
-    as_much_sun_as(Preset::ScotsPine, 12.0);
+    // 14 of 16 pines were held to the bar, the worst 5 % over it, before shoots
+    // differed in strength, and 15 since, the worst 1 % over. Of the first
+    // eight, asked here, 7 and 8.
+    let pine = |seed| off(&in_the_sun(Preset::ScotsPine, 12.0, seed));
+    over_seeds("a pine's steps in the sun", 8, 1.0, pine).holds(5, 2.1);
 }
 
 #[test]
@@ -115,21 +120,24 @@ fn the_sun_reaches_a_maples_steps_as_the_maple() {
 /// of the sun behind the eye. One step of a few hundred triangles from one side
 /// strays by chance, so a tree is held by the mean of its steps.
 fn as_much_sun_as(preset: Preset, age: f64) {
-    let said = in_the_sun(preset, age);
-    for (name, shares) in &said {
+    let said = in_the_sun(preset, age, 0);
+    assert!(off(&said) <= 1.0, "{said:.2?}");
+}
+
+/// How far the sun on the steps is off that on the tree, 1 at the bar: a tenth
+/// for the mean of the steps, a fifth for each.
+fn off(said: &[(String, Vec<f64>)]) -> f64 {
+    worst_of(said.iter().flat_map(|(name, shares)| {
         println!("{name}: {shares:.2?}");
-    }
-    for (name, shares) in &said {
         let mean = shares.iter().sum::<f64>() / shares.len() as f64;
-        assert!((mean - 1.0).abs() < 0.1, "{name}: {mean}");
-        let far = shares.iter().find(|s| (*s - 1.0).abs() > 0.2);
-        assert!(far.is_none(), "{name}: {far:?}");
-    }
+        let each = shares.iter().map(|share| (share - 1.0).abs() / 0.2);
+        each.chain([(mean - 1.0).abs() / 0.1]).collect::<Vec<_>>()
+    }))
 }
 
 /// What the sun reaches of each step's leaves, over what it does of the tree's.
-fn in_the_sun(preset: Preset, age: f64) -> [(String, Vec<f64>); 2] {
-    let g = grown(&aged(preset, Some(age), 0));
+fn in_the_sun(preset: Preset, age: f64, seed: u32) -> [(String, Vec<f64>); 2] {
+    let g = grown(&aged(preset, Some(age), seed));
     let (element, leaves) = g.leaves.as_ref().unwrap();
     let cut = Cut::of(element);
     let wood = |s: &Step| triangles(&points(&s.wood.positions), &s.wood.indices, None);

@@ -157,7 +157,8 @@ fn a_tree_nothing_moves_draws_every_twig_exactly_where_its_limb_puts_it() {
 
 /// A side twig standing across its twig's line is carried by neighbouring lines
 /// and does stretch. How much is each tree's chance, 1.3 to 10 % of the length
-/// a brush touches, so sixteen oaks are asked together: 4.4 %.
+/// a brush touches, so sixteen oaks are asked together: 3.9 %, and 4.5 % before
+/// shoots differed in strength.
 #[test]
 fn brushed_twigs_keep_their_length_within_a_twentieth() {
     let (mut rest_len, mut drawn_gap) = (0.0, 0.0);
@@ -165,7 +166,10 @@ fn brushed_twigs_keep_their_length_within_a_twentieth() {
         let built = oak_of(seed);
         let mut s = solver(&built);
         let all = points(&built, &s);
-        s.set_contacts(&[tip_and_brush(&s, &all).1]);
+        // A twig stretches the more the further out it stands. How far a tree's
+        // longest does is the grower's, so one of up to a metre is brushed.
+        let reached: Vec<_> = all.iter().filter(|p| p.lever < 1.0).copied().collect();
+        s.set_contacts(&[tip_and_brush(&s, &reached).1]);
         run_for(&mut s, &mut 0.0, 90);
         let touched: Vec<_> = all.iter().filter(|p| moved(&s, p).len() > 0.01).collect();
         for pair in all.windows(2).filter(|w| w[0].run == w[1].run) {

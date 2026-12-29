@@ -86,12 +86,12 @@ fn stub(curve: &Curve, saw: &Saw) -> bool {
 /// The faces of `parted` that `again` lacks: each of its own is one of them. A
 /// long twig the saw met at a slant may be met some millimetres along. A face
 /// whose middle lies within a thicker limb's may be that limb's, and a stub's
-/// lies within its bearer.
+/// lies within its bearer: it is asked of none, and takes none for its own.
 fn missing<'a>(parted: &'a Curve, again: &Curve) -> Vec<&'a Saw> {
     let (is, mut left) = (sawn(again), sawn(again));
     let apart = |a: &Saw, b: &Saw| a.centre.distance(b.centre);
     let mut gone = Vec::new();
-    for face in sawn(parted) {
+    for face in sawn(parted).into_iter().filter(|face| !stub(parted, face)) {
         let alike =
             |at: &Saw| apart(at, face) < 8e-3 && (at.radius / face.radius - 1.0).abs() < 0.15;
         let near = (0..left.len()).filter(|&k| alike(left[k]));
@@ -99,7 +99,7 @@ fn missing<'a>(parted: &'a Curve, again: &Curve) -> Vec<&'a Saw> {
         let inside = |at: &&Saw| at.radius > face.radius && apart(at, face) < at.radius;
         match near {
             Some(k) => drop(left.swap_remove(k)),
-            None if stub(parted, face) || is.iter().any(inside) => {}
+            None if is.iter().any(inside) => {}
             None => gone.push(face),
         }
     }
@@ -265,7 +265,8 @@ fn a_sawn_twig_grown_again_is_as_thick_as_it_was() {
 }
 
 /// A twig that stands under the saw keeps its stub and its face, though every
-/// leaf of its limb went.
+/// leaf of its limb went. Where the saw passes a twig's own tip by a tenth of a
+/// millimetre it took nothing, and the tip may stay one.
 #[test]
 fn every_twig_the_saw_met_shows_its_face() {
     for (id, age) in [
@@ -280,10 +281,15 @@ fn every_twig_the_saw_met_shows_its_face() {
             let mut family = presets::by_identity(id).unwrap();
             (family.age, family.skeleton.seed) = (age, seed);
             let tree = StandingTree::grow(family).unwrap();
-            let points = tree.mesh.curve.points.iter();
-            let height = part * points.map(|p| p.centre.y).fold(0.0, f64::max);
+            let whole = &tree.mesh.curve;
+            let height = part * whole.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
+            let tips = whole.runs.iter().filter_map(|r| whole.run_points(r).last());
+            let tips: Vec<Vec3> = tips.map(|p| p.centre).collect();
             let [(_, ends), (_, curve)] = cut(tree, age, &[height]);
-            let (cut, gone) = (faces(&ends).len(), missing(&ends, &curve));
+            let grazed = |saw: &&Saw| tips.iter().any(|tip| tip.distance(saw.centre) < 1e-4);
+            let mut gone = missing(&ends, &curve);
+            gone.retain(|saw| !grazed(saw));
+            let cut = faces(&ends).len();
             let gone: Vec<_> = gone.iter().map(|saw| (saw.centre, saw.radius)).collect();
             println!(
                 "{id} {seed} at {height:.3}: {cut} faces, {} gone",

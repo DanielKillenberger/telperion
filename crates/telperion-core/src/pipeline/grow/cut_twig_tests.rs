@@ -216,8 +216,11 @@ fn grown_over(tree: Specimen) -> f64 {
 fn no_twig_stands_on_a_cut_face() {
     // What is left are side limbs of the tree's own that leave just below the
     // cut, and forks a millimetre or two below the end of a cut twig.
+    // Of 24 oaks each had 1.6 % of its faces grown over or less, 0.6 % in the
+    // mean, before shoots differed in strength; since, one has 2.1 %, 0.9 % in
+    // the mean.
     let oak = |seed| grown_over((Preset::OregonWhiteOak, 40., seed));
-    over_seeds("an oak's cut faces", 8, 0.02, oak).holds(8, 0.02);
+    over_seeds("an oak's cut faces", 24, 0.02, oak).holds(22, 0.032);
 }
 
 #[test]

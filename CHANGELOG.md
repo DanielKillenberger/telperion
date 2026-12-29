@@ -6,8 +6,8 @@
 
 You change no code. The same seed grows a slightly different tree, a saved one too.
 
-- **A branch bears a few long, stout shoots among many short, thin ones**, and their ends are not all one width. All used to be nearly alike. Strength follows the light a shoot grows into, its place on its branch and its own draw. A shoot that stands upright keeps its old length, so trees stay as tall and as wide as they were.
-- **A tree carries the same leaf area on less wood**: a birch and an oak have about 6 % fewer wood points and a beech 9 %. The Japanese maple has 7 to 10 % more leaves and the weeping willow 3 to 4 %, each a little smaller.
+- **A branch bears a few long, stout shoots among many short, thin ones**, and their ends are not all one width. All used to be nearly alike. Strength follows the light a shoot grows into, its place on its branch and its own draw. One that stands upright strays little from its species' length, so trees stay as tall and as wide as they were.
+- **A tree carries the same leaf area on about as much wood**, within 5 % of what it had. The Japanese maple has 5 to 7 % more leaves and the weeping willow 8 to 9 %, each a little smaller.
 
 ### Shadows seen from close by have no squares
 

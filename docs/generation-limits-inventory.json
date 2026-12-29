@@ -3949,15 +3949,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 0003 )",
-    "classification": "numeric",
-    "reason": "The radius of the finest living shoot, with the same 0.3 mm floor as every twig: a weak shoot thins to it and no further."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". min ( 0 . 55 * reach )",
     "classification": "numeric",
     "reason": "Keeps the least length of a shoot below what its species reaches, so a tree of short shoots still varies. It lowers a floor and stops no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A weak shoot ends as fine as its species' own shoots and no finer. It sets a tip's radius and stops no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A weak fork ends as fine as its species' own shoots and no finer. It sets a tip's radius and stops no growth."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
