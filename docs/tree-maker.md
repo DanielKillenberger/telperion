@@ -53,8 +53,8 @@ seen by somebody before it is published.
   trees where there are any. A size known only of the grown plant is used as it
   is and told as an estimate. Trunk and crown widths of a forest are left out,
   since the maker's tree stands alone, and so are angles of fronds and inner
-  canes, which no measure reads. A reading of a photograph counts half. A number
-  that is null is left free.
+  canes, which no measure reads. A share read off a photograph counts half; how the
+  limbs stand counts whole. A number that is null is left free.
 - **The age.** A start that stands bare at the age asked is grown younger, at
   an age it is well in leaf at. The reply tells it as a gap, and the record
   keeps both ages.
@@ -106,7 +106,8 @@ seen by somebody before it is published.
 - **Two seeds, two trees.** `seeds_apart` is held above 0.03 like any other aim.
 - **The solver.** It first grows one tree towards each other start, unless the
   tree is heavy, and begins from the best. It knows from a sweep what each parameter does to each start,
-  steps to where all aims should be met, grows two seeds, corrects itself and
+  steps to where all aims should be met, grows two seeds, proves the two best tries
+  at four more, since the best of many at two is mostly the luckiest, corrects itself and
   repeats for about 16 seconds, 8 after a move, and three times that for a heavy tree;
   after 190 seconds of its own time, waits for the card not counted, no further look is begun;
   the first three rounds may take twice as long on a busy computer, but for a heavy tree. It stays near
@@ -115,6 +116,8 @@ seen by somebody before it is published.
   a leaf is made of, and any row whose first step from zero changes the trunk or
   the number of leaves by more than half, as a palm's rosette does to an oak, is
   the agent's to open.
+- **Lowest limbs.** A start whose lowest limbs stand steeper than asked has its young
+  side shoots opened before the first fit; a fit alone hardly brings them down.
 - **Colours.** Bark and leaves are matched to the photographs, or to the colour
   the agent names, as they come out in the drawn picture.
 - **Physiology** (`/traits/wood`) is never moved, since the maker holds no
