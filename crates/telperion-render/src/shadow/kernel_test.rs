@@ -386,7 +386,10 @@ fn chance(i: u32) -> f32 { return fract(sin(f32(i) * 12.9898) * 43758.547); }
         return;
     };
     let shaded = pixels.iter().filter(|p| p[1] < 240).count();
-    assert!(shaded > 5_000, "only {shaded} places are in a twig's shadow");
+    assert!(
+        shaded > 5_000,
+        "only {shaded} places are in a twig's shadow"
+    );
     let off = pixels.iter().filter(|p| p[0].abs_diff(p[1]) > 2).count();
     assert!(
         off * 500 < shaded,
