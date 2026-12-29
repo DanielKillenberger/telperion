@@ -8,12 +8,14 @@ use telperion_core::{
 /// The height bands a crown is read in.
 pub const BANDS: usize = 10;
 /// The directions it is read along, evenly over half a turn.
-const WAYS: usize = 12;
+const WAYS: usize = 24;
 /// The share of the leaf its width along one of them holds.
 const HELD: f64 = 0.99;
-/// How far up its widths in order it is taken. A bough shows along two ways in
-/// three, so the middle one would be the bough's.
-const TAKEN: f64 = 1. / 3.;
+/// How far up its widths in order it is taken. A bough shows along most ways,
+/// and along more the further it reaches, so the middle one would be the bough's.
+/// One with a twentieth of the leaf, reaching three and a half times as far as
+/// the crown, still adds up to a twentieth.
+const TAKEN: f64 = 0.25;
 /// The points a crown is read by at the least.
 const POINTS: usize = 6_000;
 
