@@ -530,7 +530,13 @@ fn a_base_stands_on_the_stretch_of_trunk_it_is_borne_on() {
 const BENDS: [(f64, Option<f64>, f64, Option<f64>); 3] = [
     (0., None, 0.85, None),
     (0., None, 1.2, None),
-    (-0.15, Some(-0.04), 0.85, Some(2.78)),
+    // The trunk of o06, of the Studio's opening sheet.
+    (
+        -0.15131110749415697,
+        Some(-0.03723785652537771),
+        0.8512019032324407,
+        Some(2.7781442916934522),
+    ),
 ];
 
 /// How many of a palm's bases end farther off than their stretch of trunk can
