@@ -42,6 +42,16 @@ public:
     static constexpr int32 PoseTextureRows = 10;
     static constexpr int32 TwigImpulseSlots = 8;
 
+    /** The bark material's vector parameters: the rows telperion_mesh_bark_rows returns, then telperion_mesh_exfoliation's. */
+    static constexpr const TCHAR* BarkRows[24] = {
+        TEXT("BarkBase"), TEXT("BarkRelief"), TEXT("BarkStructure"), TEXT("BarkMottle"),
+        TEXT("BarkFissureTint"), TEXT("BarkCrestTint"), TEXT("BarkWeatheringTint"), TEXT("BarkOrientationTint"),
+        TEXT("BarkShoot"), TEXT("BarkMature"), TEXT("BarkMaturityParams"), TEXT("BarkInnerPeriderm"),
+        TEXT("BarkLichen"), TEXT("BarkLenticels"), TEXT("BarkPeel"), TEXT("BarkReflectance"),
+        TEXT("BarkPlates"), TEXT("BarkPlateEdge"), TEXT("BarkGrain"), TEXT("BarkMoss"),
+        TEXT("PeelFresh"), TEXT("PeelEarly"), TEXT("PeelLate"), TEXT("PeelZones")
+    };
+
     static UTexture2D* GetIdentityPoseTexture();
     static UMaterialInterface* GetDefaultBarkMaterial();
     static UMaterialInterface* GetDefaultFoliageMaterial();

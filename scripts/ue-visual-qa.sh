@@ -5,6 +5,7 @@
 #   scripts/ue-visual-qa.sh                     # Build FFI (if needed), build QA project, capture 5 PNGs + metrics.json, run pixel verifier
 #   scripts/ue-visual-qa.sh --recook-defaults   # Re-cook plugins/unreal/Telperion/Content/Materials/*.uasset in UE 5.9
 #   scripts/ue-visual-qa.sh --distances         # The tree at 1080p from 5, 15 and 40 m before its crown: a picture and a frame time each
+#   scripts/ue-visual-qa.sh --views=NAME:x,y,z,x,y,z;...  # The bark from cameras `bark_close` printed: a picture and a frame time each
 #   scripts/ue-visual-qa.sh --cuts              # The tree cut through with each tool: stump and fallen end, close up
 #   scripts/ue-visual-qa.sh --tree-checks       # Count what a picture cannot settle: loose blossoms, standing leaves, async years
 #
@@ -25,8 +26,8 @@ readonly QA_PROJECT_DIR="/var/tmp/telperion-ue-qa-project"
 readonly QA_STAGE_LOCK="/var/tmp/telperion-ue-qa-stage.lock"
 OUT_DIR="${OUT_DIR:-/tmp/telperion-gallery/ue-visual-qa}"
 PRESET_ID="${PRESET_ID:-oregon-white-oak}"
-AGE_YEARS="${AGE_YEARS:-40}"
-SEED="${SEED:-42}"
+AGE_YEARS="${AGE_YEARS:-}"
+SEED="${SEED:-}"
 
 RECOOK_DEFAULTS=0
 TREE_CHECKS=()
@@ -40,6 +41,7 @@ for arg in "$@"; do
     --family=*) TREE_CHECKS+=("-Family=$(realpath -e -- "${arg#*=}")") ;;
     --only=*) ONLY=("${arg#*=}") ;;
     --distances) OPTICS=(-Distances) ;;
+    --views=*) OPTICS=("-Views=\"${arg#*=}\"") ;;
     --cuts) OPTICS=(-Cuts) ;;
     --leaf-optics) OPTICS=(-LeafOptics) ;;
     --leaf-tip) OPTICS=(-LeafOptics -LeafDetail -LeafTip) ;;
@@ -51,7 +53,7 @@ for arg in "$@"; do
     --age=*) AGE_YEARS="${arg#*=}" ;;
     --seed=*) SEED="${arg#*=}" ;;
     -h|--help)
-      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE] [--only=NAME]] [--skip-cargo] [--distances|--cuts|--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
+      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE] [--only=NAME]] [--skip-cargo] [--distances|--views=...|--cuts|--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
       exit 0
       ;;
     *)
@@ -60,6 +62,13 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+# A saved family grows at its own seed and age, or at the two asked for.
+AGE_AND_SEED=(${AGE_YEARS:+-Age="$AGE_YEARS"} ${SEED:+-Seed="$SEED"})
+if [[ "$PRESET_ID" == *.json && ${#AGE_AND_SEED[@]} -eq 1 ]]; then
+  echo "ERROR: give --age and --seed together for a saved family" >&2
+  exit 2
+fi
 
 if [[ ! -x "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" ]]; then
   echo "ERROR: Unreal Engine 5.9 not found at $UE_ROOT" >&2
@@ -236,7 +245,7 @@ fi
 
 mkdir -p "$OUT_DIR"
 echo "[4/4] Running offscreen UE 5.9 Vulkan Visual QA capture into $OUT_DIR..."
-editor -run=TelperionVisualQA -OutDir="$OUT_DIR" -Preset="$PRESET_ID" -Age="$AGE_YEARS" -Seed="$SEED" "${OPTICS[@]}"
+editor -run=TelperionVisualQA -OutDir="$OUT_DIR" -Preset="$PRESET_ID" "${AGE_AND_SEED[@]}" "${OPTICS[@]}"
 
 if (( ${#OPTICS[@]} )); then exit 0; fi
 echo "Running deterministic pixel & metric verifier..."

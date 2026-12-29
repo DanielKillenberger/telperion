@@ -1395,34 +1395,11 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
             {
                 BarkMID->SetTextureParameterValue(TEXT("BarkAtlasB"), CachedBarkAtlasB.Get());
             }
-            BarkMID->SetVectorParameterValue(TEXT("BarkReliefParams"),
-                FLinearColor(U.ridge_scale, U.furrow_strength, U.mature_furrow_strength, U.depth_strength));
-            BarkMID->SetVectorParameterValue(TEXT("BarkMaturityParams"),
-                FLinearColor(U.mature_radius, U.mature_span, U.upper_bark_height, U.upper_bark_span));
-            BarkMID->SetVectorParameterValue(TEXT("BarkMicroParams"),
-                FLinearColor(U.bark_grain_scale, U.bark_grain_strength, U.bark_mottle_scale, U.bark_mottle_strength));
-            BarkMID->SetVectorParameterValue(TEXT("BarkFinishParams"),
-                FLinearColor(U.bark_roughness, U.roughness_detail, U.cavity_strength, U.bark_sky_occlusion));
-            static const FName PeelNames[] = { TEXT("PeelFresh"), TEXT("PeelEarly"), TEXT("PeelLate"), TEXT("PeelZones") };
-            for (int32 Row = 0; Row < 4; ++Row)
+            for (int32 Row = 0; Row < UE_ARRAY_COUNT(FTelperionDefaultMaterials::BarkRows); ++Row)
             {
-                const float* V = Shedding[Row];
-                BarkMID->SetVectorParameterValue(PeelNames[Row], FLinearColor(V[0], V[1], V[2], V[3]));
+                const float* V = Row < 20 ? BarkRows[Row] : Shedding[Row - 20];
+                BarkMID->SetVectorParameterValue(FTelperionDefaultMaterials::BarkRows[Row], FLinearColor(V[0], V[1], V[2], V[3]));
             }
-            BarkMID->SetVectorParameterValue(TEXT("BarkSkinParams"),
-                FLinearColor(U.bark_reflectance, U.lenticel_strength, U.peel_curl, U.lichen_strength));
-            BarkMID->SetVectorParameterValue(TEXT("BarkLichenColor"),
-                FLinearColor(U.lichen_rgb[0], U.lichen_rgb[1], U.lichen_rgb[2], U.directional_occlusion));
-            BarkMID->SetVectorParameterValue(TEXT("BarkFissureTint"),
-                FLinearColor(U.fissure_rgb[0], U.fissure_rgb[1], U.fissure_rgb[2], U.fissure_strength));
-            BarkMID->SetVectorParameterValue(TEXT("BarkCrestTint"),
-                FLinearColor(U.crest_rgb[0], U.crest_rgb[1], U.crest_rgb[2], U.crest_strength));
-            BarkMID->SetVectorParameterValue(TEXT("BarkWeatheringTint"),
-                FLinearColor(U.weathering_rgb[0], U.weathering_rgb[1], U.weathering_rgb[2], U.weathering_strength));
-            BarkMID->SetVectorParameterValue(TEXT("BarkInnerPeriderm"),
-                FLinearColor(InnerBark[0], InnerBark[1], InnerBark[2], InnerBark[3]));
-            BarkMID->SetVectorParameterValue(TEXT("BarkOrientationTint"),
-                FLinearColor(U.orientation_rgb[0], U.orientation_rgb[1], U.orientation_rgb[2], U.orientation_strength));
         }
 
         auto ApplyUnifiedFoliage = [&](UMaterialInstanceDynamic* MID, bool bIsFlower)
@@ -1501,22 +1478,6 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
         return;
     }
     const TelperionProceduralPbrInfo& M = CachedPbrInfo;
-    if (BarkMID && !BarkMaterial)
-    {
-        BarkMID->SetScalarParameterValue(TEXT("BarkFissureDepth"), M.bark_fissure_depth);
-        BarkMID->SetScalarParameterValue(TEXT("BarkFurrowFreq"), M.bark_furrow_freq);
-        BarkMID->SetScalarParameterValue(TEXT("BarkPlateAspect"), M.bark_plate_aspect);
-        BarkMID->SetScalarParameterValue(TEXT("BarkLenticelStrength"), M.bark_lenticel_strength);
-        BarkMID->SetScalarParameterValue(TEXT("BarkLenticelDensity"), M.bark_lenticel_density);
-        BarkMID->SetScalarParameterValue(TEXT("BarkLenticelTint"), M.bark_lenticel_tint);
-        BarkMID->SetScalarParameterValue(TEXT("BarkRoughnessMin"), M.bark_roughness_min);
-        BarkMID->SetScalarParameterValue(TEXT("BarkRoughnessMax"), M.bark_roughness_max);
-        BarkMID->SetScalarParameterValue(TEXT("BarkCreviceDarken"), M.bark_crevice_darken);
-        BarkMID->SetScalarParameterValue(TEXT("BarkCrestLighten"), M.bark_crest_lighten);
-        BarkMID->SetScalarParameterValue(TEXT("BarkMossStrength"), M.bark_moss_strength);
-        BarkMID->SetScalarParameterValue(TEXT("BarkGrainStrength"), M.bark_grain_strength);
-    }
-
     auto ApplyFoliageParams = [&](UMaterialInstanceDynamic* MID, bool bIsFlower)
     {
         if (!MID)

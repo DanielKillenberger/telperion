@@ -72,7 +72,7 @@ echo "[3/4] What the zip must hold, and must not need"
 BIN="$PACKAGE/Binaries/Linux"
 for file in Telperion.uplugin LICENSE Binaries/Linux/libtelperion_ffi.so \
   Binaries/Linux/libUnrealEditor-TelperionRuntime.so ThirdParty/Telperion/include/telperion.h \
-  Shaders/Private/TelperionMaterialMath.ush; do
+  Shaders/Private/TelperionMaterialMath.ush Shaders/Private/TelperionBark.ush; do
   [[ -f "$PACKAGE/$file" ]] || fail "the package has no $file"
 done
 (cd "$SRC/plugins/unreal/Telperion/Content" && find . -type f) | while read -r asset; do
