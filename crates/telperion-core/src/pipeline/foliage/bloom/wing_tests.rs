@@ -217,3 +217,37 @@ fn no_corner_of_a_far_pair_faces_both_ways() {
         }
     }
 }
+
+/// The two keys of a maple hang from one stalk: each begins at its end, and
+/// their walls meet above it unless they point apart.
+#[test]
+fn two_parts_are_joined_at_the_stalk() {
+    for carpel_spread in [0., 15., 45., 90., 120., 180.] {
+        for (wing, ovary_flattening) in [(0., 0.), (7.5, 0.3)] {
+            for carpels in [1.3, 2.] {
+                let p = BloomParams {
+                    wing,
+                    wing_spread: 0.42,
+                    wing_asymmetry: 0.6,
+                    ovary_flattening,
+                    carpels,
+                    carpel_spread,
+                    ..seed()
+                };
+                let (e, at) = skin(&p);
+                let near = |v: &&Vec3| v.length() < 1e-9;
+                let (one, two) = at.split_at(at.len() / 2);
+                assert!(one.iter().any(|v| near(&v)) && two.iter().any(|v| near(&v)));
+                assert_closed_skin(&e, first(&e));
+                if carpel_spread > 90. || carpels < 2. {
+                    continue;
+                }
+                let inner = one.iter().map(|v| v.x).fold(f64::MIN, f64::max);
+                let depth = inner / p.petal_length;
+                // Wings may pass each other; the seeds only just meet.
+                assert!(depth > 0.03, "{carpel_spread}: {depth}");
+                assert!(wing > 0. || depth < 0.5, "{carpel_spread}: {depth}");
+            }
+        }
+    }
+}

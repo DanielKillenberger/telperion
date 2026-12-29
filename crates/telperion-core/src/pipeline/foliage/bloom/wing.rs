@@ -41,7 +41,8 @@ pub(super) fn grown(p: &BloomParams, r: f64, (t, theta): (f64, f64), v: Vec3) ->
 }
 
 /// Gives the skin from corner `first` on its second part and leans the two
-/// apart, their fuller sides toward each other. Returns where each begins.
+/// apart from the foot they share, their fuller sides toward each other.
+/// Returns where each begins.
 pub(super) fn part(p: &BloomParams, e: &mut Element, first: usize, r: f64) -> Vec<u32> {
     let second = p.carpels - 1.;
     if second <= 0. {
@@ -53,11 +54,13 @@ pub(super) fn part(p: &BloomParams, e: &mut Element, first: usize, r: f64) -> Ve
     let (s, c) = (0.5 * p.carpel_spread * second)
         .to_radians()
         .sin_cos_fixed();
-    // Side by side their inner walls meet; pointing apart their feet do.
-    let aside = 0.85 * r * c * second;
+    // Each bends aside above the foot until their inner walls just meet; the
+    // farther they lean apart, the less that takes.
+    let aside = 0.85 * r * (c - s).max(0.) * second;
     for (part, size, inward) in [(first..next, 1., 1.), (next..2 * next - first, second, -1.)] {
         for v in &mut e.positions[part] {
             let (x, y) = (v.x * size, v.y * size);
+            let aside = aside * smooth(3. * y / r);
             *v = Vec3::new(
                 inward * (x * c - y * s - aside),
                 x * s + y * c,

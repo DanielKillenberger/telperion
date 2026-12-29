@@ -667,9 +667,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
-    "site": ". max ( 1 )",
+    "site": ". max ( 0 . )",
     "classification": "algorithm",
-    "reason": "A flower of twelve petals has no far inner ones to share out; the divisor stays whole."
+    "reason": "A single flower of eleven petals or more leaves a far level none to add."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". min ( ( FAR - p . petals ) . max ( 0 . ) )",
+    "classification": "algorithm",
+    "reason": "How many petals a far level stands for the inner ones with; the flower keeps them all near by."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
@@ -7780,6 +7786,12 @@
     "site": ". max ( 0 . )",
     "classification": "numeric",
     "reason": "The wing ends where its reach round the fruit does; it shapes the skin."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Two parts that lean far apart need no bend aside to clear each other; it shapes the skin."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",

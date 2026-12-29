@@ -76,3 +76,66 @@ fn a_double_flower_is_as_cheap_far_off_as_a_single_one() {
         }
     }
 }
+
+/// The dearest flower the rows allow: twelve petals, every one of 64 stamens
+/// a petal, and a fruit of two parts. Today's largest has one part and none.
+/// A fused flower costs more than that by its wall and is held to its own.
+#[test]
+fn the_fullest_flower_with_a_paired_fruit_keeps_the_budget() {
+    let at = |petalody, carpels, corolla_fusion| {
+        let p = BloomParams {
+            fruit_set: 1.,
+            carpels,
+            corolla_fusion,
+            ..flower(12., 64., petalody)
+        };
+        *costs(&element(&p).unwrap()).last().unwrap()
+    };
+    assert_eq!(at(0., 1., 0.), 2198);
+    for corolla_fusion in [0., 0.4, 1.] {
+        let today = at(0., 1., corolla_fusion);
+        for petalody in [0., 0.3, 0.7, 1.] {
+            let cost = at(petalody, 2., corolla_fusion);
+            assert!(2 * cost <= 3 * today, "{petalody} {corolla_fusion}: {cost}");
+        }
+    }
+}
+
+/// What a level shows from above: the area its petals' corners span.
+fn shown(e: &Element, level: usize) -> f64 {
+    let florets: Vec<_> = e.levels.iter().filter(|l| l.deviation < 1.).collect();
+    let l = &florets[level].indices;
+    let drawn = &e.level_indices[l.start as usize..l.end as usize];
+    let of = |t: &[u32; 3]| {
+        let [a, b, c] = t.map(|i| e.positions[i as usize]);
+        (b - a).cross(c - a).length()
+    };
+    drawn.as_chunks::<3>().0.iter().map(of).sum()
+}
+
+/// No level gains or loses a petal at once, wherever a count passes a whole
+/// number: a hair more of either row changes what it shows by a hair.
+#[test]
+fn a_far_flower_fills_by_degree() {
+    let hair = 1e-6;
+    let mut most = (0., String::new());
+    for level in 0..4 {
+        for k in 1..20 {
+            let share = k as f64 / 20.;
+            for petals in [5., 6., 11.] {
+                let area = |p: f64, s: f64| shown(&element(&flower(p, 20., s)).unwrap(), level);
+                let here = area(petals, share);
+                for (what, there) in [
+                    ("petalody", area(petals, share + hair)),
+                    ("petals", area(petals + hair, share)),
+                ] {
+                    let step = (there / here - 1.).abs();
+                    if step > most.0 {
+                        most = (step, format!("{what} {petals} {share} level {level}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(most.0 < 0.01, "{most:?}");
+}

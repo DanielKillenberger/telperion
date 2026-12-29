@@ -56,6 +56,12 @@ fn main() {
             let run: Vec<_> = (0..5)
                 .map(|k| render(&mut ren, &view(k as f64 * 0.25), 400, 400).unwrap())
                 .collect();
+            let mean = |s: &telperion_render::Still| [0, 1, 2].map(|k| {
+                let c = s.rgba.chunks_exact(4);
+                c.clone().map(|p| (p[k] as f64 / 255.).powf(2.2)).sum::<f64>() / c.len() as f64 * 100.
+            });
+            let (a, b) = (mean(&render(&mut ren, &view(0.), 1600, 1600).unwrap()), mean(&run[0]));
+            println!("  mean light fine {a:.2?} coarse {b:.2?}");
             let shares: Vec<f64> = run.iter().map(share).collect();
             let change = run
                 .windows(2)
