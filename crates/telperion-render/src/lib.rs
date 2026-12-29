@@ -61,6 +61,7 @@ mod structure;
 mod studio_wire;
 mod submit;
 mod sun;
+mod thorn;
 mod timing;
 #[cfg(test)]
 mod tint_mix;
@@ -412,10 +413,12 @@ impl Renderer {
         organ_limbs: Option<&[u32]>,
     ) -> Result<Submitted> {
         fits(&self.gpu.device.limits(), mesh)?;
+        let organ = thorn::borne(mesh);
+        let organ = organ.as_deref();
         let lazy_foliage = foliage_limbs.is_none().then_some(&mesh.foliage.instances);
         let lazy_organ = organ_limbs
             .is_none()
-            .then(|| mesh.organ.as_ref().map(|o| &o.instances))
+            .then(|| organ.map(|o| &o.instances))
             .flatten();
         if foliage_limbs.is_some() || organ_limbs.is_some() {
             let mut next_wind = wind::WindSolver::waking();
@@ -443,6 +446,7 @@ impl Renderer {
                 lazy_foliage,
                 lazy_organ,
             );
+            self.wind.stand_on(thorn::runs(mesh));
         }
         self.sun.forget();
         self.last_selection = None;
@@ -459,7 +463,7 @@ impl Renderer {
         );
         self.foliage
             .set_form_variation(self.scene.material.leaf_form_variation as f32);
-        self.submit_organ_with_prepared(mesh.organ.as_ref(), level, organ_masses, organ_limbs);
+        self.submit_organ_with_prepared(organ, level, organ_masses, organ_limbs);
         let sun = self.scene.row().sun_azimuth;
         self.scene
             .place_figure(&self.gpu, scene::figure_placement(mesh.bounds, sun).0);
@@ -1172,8 +1176,14 @@ impl Renderer {
                 });
             }
             if casts && !wind_reuse_wood {
-                self.wood
+                let read = self
+                    .wood
                     .surface(&self.gpu, &mut encoder, curve::Side::Sun, sun_writes);
+                if !read {
+                    // The map is kept only with its wood's demand read back,
+                    // as the camera's wood is.
+                    self.sun.forget();
+                }
                 ran_wood_compute = true;
             }
             let mut pass = self.shadow.begin(&mut encoder, map, shadow_writes);

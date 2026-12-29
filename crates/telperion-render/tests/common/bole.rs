@@ -46,6 +46,7 @@ pub fn vertical_trunk(radius: f64) -> TreeMesh {
             instances: Instances::default(),
         },
         organ: None,
+        thorns: None,
         bounds: Bounds {
             min: Vec3::new(-radius, 0.0, -radius),
             max: Vec3::new(radius, TRUNK_HEIGHT, radius),

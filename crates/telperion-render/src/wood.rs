@@ -176,15 +176,16 @@ impl Wood {
 
     /// Records `side`'s passes over the curve as the last `fit` sized
     /// them. A timed frame writes its pair whether or not there is wood.
+    /// False where the wood's demand goes unread, as the curve says.
     pub(crate) fn surface(
         &mut self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         side: crate::curve::Side,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
-    ) {
+    ) -> bool {
         match &mut self.curve {
-            Some(curve) => curve.surface(gpu, encoder, side, timestamps),
+            Some(curve) => return curve.surface(gpu, encoder, side, timestamps),
             None if timestamps.is_some() => {
                 drop(encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                     label: Some("curve"),
@@ -193,6 +194,7 @@ impl Wood {
             }
             None => {}
         }
+        true
     }
 
     /// The frame that surfaced the curve is submitted: its demand is read.
@@ -207,10 +209,20 @@ impl Wood {
         self.curve.as_ref()
     }
 
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn camera_grew(&mut self) -> bool {
         self.curve
             .as_mut()
             .is_some_and(crate::curve::CurveGpu::camera_grew)
+    }
+
+    /// The wood of the frame just drawn that the next has more room for.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn short(
+        &mut self,
+        drawn: [Option<crate::curve::CurveReport>; 2],
+    ) -> Option<crate::curve::CurveReport> {
+        self.curve.as_mut()?.short(drawn)
     }
 
     /// Whether the next frame has more of the cut faces to show.

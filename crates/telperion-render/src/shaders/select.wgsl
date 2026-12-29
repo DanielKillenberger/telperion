@@ -34,7 +34,9 @@ struct Selection {
     stalk: vec4<f32>,
     // Characteristic thinning radius in `.x` for `leaf_kept`, conservative
     // frustum-only cull radius in `.y` when form variation is active (0 dormant),
-    // and how much the crown's leaves lie over one another in `.z`.
+    // how much the crown's leaves lie over one another in `.z`, and in `.w` how
+    // many levels, behind the rachis's, are a prickle's: below nought where the
+    // view draws those alone.
     thin: vec4<f32>,
 };
 
@@ -76,6 +78,32 @@ fn group_slot(level: u32, group: u32) -> u32 {
     return u.instances + level * group_count() + group;
 }
 
+/// A prickle's level, behind the `stems` first ones: the coarsest no more than
+/// half a pixel off, or the unseen bucket where it is out of the frame or too
+/// small to be drawn.
+fn thorn_level(words: vec3<u32>, stems: u32) -> u32 {
+    let at = leaf_position(words, u.box_min.xyz, u.box_extent.xyz);
+    let long = thorn_length(words);
+    for (var plane = 0u; plane < 6u; plane++) {
+        if dot(u.planes[plane].xyz, at) + u.planes[plane].w < -1.2 * long {
+            return u.levels;
+        }
+    }
+    let pixels = u.eye.w / max(dot(at - u.eye.xyz, u.forward.xyz), u.forward.w);
+    if thorn_shown(words, pixels) <= 0.0 {
+        return u.levels;
+    }
+    let finest = stems + u32(abs(u.thin.w)) - 1u;
+    if u.forced >= 0 {
+        return clamp(u32(u.forced), stems, finest);
+    }
+    var level = stems;
+    while level < finest && deviations[level] * THORN_APART * long * pixels >= THRESHOLD {
+        level++;
+    }
+    return level;
+}
+
 /// The coarsest level whose deviation stays under half a pixel at this leaf's
 /// depth, or the unseen bucket for a leaf whose sphere is outside the frame.
 fn level_of(instance: u32) -> u32 {
@@ -87,6 +115,12 @@ fn level_of(instance: u32) -> u32 {
     var kept = 1.0;
     let unit = u.stalk.x > 0.0;
     let stems = u32(u.stalk.z);
+    if u.thin.w != 0.0 && is_thorn(words) {
+        return thorn_level(words, stems);
+    }
+    if u.thin.w < 0.0 {
+        return u.levels;
+    }
     if (unit) {
         let r = unit_rachis(instance);
         let rachis = unit_words(r);
@@ -160,9 +194,9 @@ fn level_of(instance: u32) -> u32 {
         }
     }
     // A forced level is held within the floret's own ladder, behind the
-    // rachis's levels.
+    // rachis's levels and the prickle's.
     if u.forced >= 0 {
-        return clamp(u32(u.forced), stems, u.levels - 1u);
+        return clamp(u32(u.forced), stems + u32(u.thin.w), u.levels - 1u);
     }
     // A kept leaf is drawn enlarged, and judged at the size it is drawn.
     for (var level = 0u; level < u.levels; level = level + 1u) {

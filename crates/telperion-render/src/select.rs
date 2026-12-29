@@ -231,8 +231,11 @@ pub struct Select {
     /// The organ's rachis and pedicel lengths and the rachis's droop
     /// (`frame::Uniforms::stalk`); zero on leaves.
     stalk: [f32; 3],
-    /// How many of the element's levels, coarsest first, are the rachis's.
-    rachis_levels: u32,
+    /// How many of the element's levels, coarsest first, are the rachis's and
+    /// how many after them a prickle's.
+    stem_levels: [usize; 2],
+    /// Whether the view leaves all but the prickles out.
+    pub(crate) prickles_alone: bool,
     /// Whole-crown prefix state and realized share from the last dispatch.
     prefix: prefix::Prefix,
     /// Smooth leaf-emergence rank band coefficient (`0` dormant for standalone
@@ -312,7 +315,8 @@ impl Select {
             form_variation: 0.0,
             thin_radius: 0.0,
             stalk: [0.0; 3],
-            rachis_levels: 0,
+            stem_levels: [0; 2],
+            prickles_alone: false,
             reference: telperion_core::foliage::Reference::default(),
             prefix: prefix::Prefix::default(),
             emerge_coeff: 0.0,
@@ -505,7 +509,7 @@ impl Select {
             0.0
         };
         self.thin_radius = frame::thin_radius(element);
-        self.rachis_levels = crate::card::rachis_levels(element) as u32;
+        self.stem_levels = crate::thorn::levels(element);
         let sizes = sizes(
             self.instances as usize,
             self.levels.len(),
@@ -652,9 +656,18 @@ impl Select {
         ));
     }
 
+    /// Whether any of what it chooses among are prickles.
+    pub(crate) fn bears_prickles(&self) -> bool {
+        self.stem_levels[1] > 0
+    }
+
     /// Computes `(active_instances, realized_prefix_share)` for this frame.
     /// Inflorescences (`stalk[0] > 0.0`) are never sliced mid-unit.
     pub(crate) fn resolve_prefix(&self, camera: &Camera, viewport: (u32, u32)) -> (u32, f32) {
+        // Prickles stand behind the flowers, and none is cut off with a slice.
+        if self.bears_prickles() {
+            return (self.instances, 1.0);
+        }
         self.prefix.resolve(
             self.instances,
             self.stalk[0],
@@ -801,7 +814,7 @@ impl Select {
             stalk: [
                 self.stalk[0],
                 self.stalk[1],
-                self.rachis_levels as f32,
+                self.stem_levels[0] as f32,
                 self.stalk[2],
             ],
             thin: [
@@ -812,7 +825,10 @@ impl Select {
                     0.0
                 },
                 self.prefix.overlap,
-                0.0,
+                match self.prickles_alone {
+                    true => -(self.stem_levels[1] as f32),
+                    false => self.stem_levels[1] as f32,
+                },
             ],
         }
     }

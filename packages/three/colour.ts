@@ -50,6 +50,20 @@ export function woodColours(ages: Uint8Array, bark: Rgb, mature: Rgb, shoot: Rgb
   return out;
 }
 
+/** A prickle's cork above its foot, `THORN_CORK` of `thorn.wgsl`. */
+const CORK: Rgb = [0.29, 0.255, 0.22];
+
+/** Three linear floats a vertex of a prickle, from the bark's own colour at its
+ * foot to cork a third of the way up, as `foliage.wgsl` colours one. */
+export function corkColours(up: Float32Array, bark: Rgb): Float32Array {
+  const out = new Float32Array(up.length * 3);
+  for (let i = 0; i < out.length; i++) {
+    const c = i % 3, t = unit(up[(i - c) / 3] / 0.35);
+    out[i] = mix(bark[c], CORK[c], t * t * (3 - 2 * t));
+  }
+  return out;
+}
+
 /** Three linear floats a placement, `placementColour`'s. */
 export function instanceColours(count: number, base: Rgb, v: Variation): Float32Array {
   const out = new Float32Array(count * 3);

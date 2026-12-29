@@ -36,6 +36,12 @@ pub enum RenderError {
     Scene(String),
     /// A caller supplied an invalid non-finite or out-of-range input (such as a placement).
     InvalidInput(String),
+    /// A still's wood was coarser than asked in every one of its `draws`.
+    Unsettled {
+        draws: u32,
+        demand: [u32; 4],
+        budget: [u32; 4],
+    },
     /// The still could not be written where it was asked for.
     Output { path: String, message: String },
 }
@@ -72,6 +78,15 @@ impl std::fmt::Display for RenderError {
             Self::Generation(error) => write!(f, "the generator rejected the tree: {error}"),
             Self::Scene(detail) => write!(f, "the scene row: {detail}"),
             Self::InvalidInput(detail) => write!(f, "invalid input: {detail}"),
+            Self::Unsettled {
+                draws,
+                demand,
+                budget,
+            } => write!(
+                f,
+                "the still's wood did not settle in {draws} draws: it asks for {demand:?} rings, \
+                 vertices, tube and ribbon indices and has room for {budget:?}"
+            ),
             Self::Output { path, message } => write!(f, "cannot write {path}: {message}"),
         }
     }

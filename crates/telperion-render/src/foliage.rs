@@ -714,6 +714,18 @@ impl Foliage {
         );
     }
 
+    /// Whether `view` draws any of this. A bare tree has no leaf and no flower
+    /// on it, and all the prickles its bark bears.
+    fn shows(&self, view: View) -> bool {
+        view != View::Bare || self.select.bears_prickles()
+    }
+
+    /// Whether `view` chooses levels here, and of what.
+    fn selects(&mut self, view: View) -> bool {
+        self.select.prickles_alone = view == View::Bare;
+        view.selects() || view == View::Bare && self.shows(view)
+    }
+
     pub(crate) fn prepare_dispatch(
         &mut self,
         gpu: &Gpu,
@@ -722,8 +734,9 @@ impl Foliage {
         viewport: (u32, u32),
         view: View,
     ) -> Option<u32> {
+        let crown = self.selects(view);
         self.select
-            .prepare_dispatch(gpu, encoder, camera, viewport, view.selects())
+            .prepare_dispatch(gpu, encoder, camera, viewport, crown)
     }
 
     pub(crate) fn dispatch_into_pass(
@@ -743,8 +756,7 @@ impl Foliage {
     }
 
     /// Chooses a level for every leaf of the crown, before the frame draws
-    /// any of it. Only the whole view selects: the bare view has no crown to
-    /// select from, and the leaf view is one instance at one known level. The
+    /// any of it. The bare view has no crown to select from, only prickles, and the leaf view is one instance at one known level. The
     /// pass is still opened for a timed frame that selects nothing, so its
     /// timestamp pair is written either way.
     pub fn dispatch(
@@ -756,8 +768,9 @@ impl Foliage {
         view: View,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
+        let crown = self.selects(view);
         self.select
-            .dispatch(gpu, encoder, camera, viewport, view.selects(), timestamps);
+            .dispatch(gpu, encoder, camera, viewport, crown, timestamps);
     }
 
     pub fn supports_dew(&self) -> bool {
@@ -873,7 +886,7 @@ impl Foliage {
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        if view == View::Bare || view == View::Leaf || !self.bind(pass, wind) {
+        if !self.shows(view) || view == View::Leaf || !self.bind(pass, wind) {
             return FrameStats::default();
         }
         FrameStats {
@@ -893,7 +906,7 @@ impl Foliage {
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        if view == View::Bare || !self.bind(pass, wind) {
+        if !self.shows(view) || !self.bind(pass, wind) {
             return FrameStats::default();
         }
         let program = self.program();
@@ -910,7 +923,7 @@ impl Foliage {
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        if view == View::Bare || !self.bind(pass, wind) {
+        if !self.shows(view) || !self.bind(pass, wind) {
             return FrameStats::default();
         }
         let program = self.program();
@@ -928,7 +941,7 @@ impl Foliage {
         wind: &wgpu::BindGroup,
         crossfade: bool,
     ) -> FrameStats {
-        if view == View::Bare || !self.bind(pass, wind) {
+        if !self.shows(view) || !self.bind(pass, wind) {
             return FrameStats::default();
         }
         let program = self.program();
@@ -970,7 +983,7 @@ impl Foliage {
     /// The programs this crown is drawn through in `view`.
     #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn needs<'a>(&'a self, view: View, dew: bool, needs: &mut Needs<'a>) {
-        if self.positions.is_none() || view == View::Bare {
+        if self.positions.is_none() || !self.shows(view) {
             return;
         }
         let program = self.program();

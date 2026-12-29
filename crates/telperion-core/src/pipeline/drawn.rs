@@ -24,6 +24,12 @@ pub(super) fn needs_axils(tree: &Tree, inputs: &Inputs, request: Request) -> boo
         && (request.leaves || request.field.is_some())
 }
 
+/// Whether the curve is to say which of its runs each node lies on: a limb's
+/// motion reads it, and so does a prickle's.
+fn tracks_nodes(tree: &Tree, request: Request) -> bool {
+    request.motion || !tree.prickles.is_empty()
+}
+
 /// Stages 3 and 4 with the wood and the leaves compiled in.
 pub(super) fn outputs(
     tree: &Tree,
@@ -61,7 +67,7 @@ pub(super) fn outputs(
                     surface.height,
                     &surface.params,
                     surface.extra,
-                    request.motion,
+                    tracks_nodes(tree, request),
                     floors,
                     request.curve_tables,
                 )
@@ -166,6 +172,14 @@ pub(super) fn outputs(
     tag::at(tag::ORGAN);
     let (organ, organ_opening_draws) = organ(tree, inputs, request, &prepared, florets.flatten())?;
     let traced_curve = drawn_from.or(alone);
+    let bare = request.leaves && !request.leaves_drawn;
+    let thorns = match (request.wood || request.leaves) && !bare {
+        true => {
+            let runs = traced_curve.as_ref().map(|(_, runs)| runs.as_slice());
+            foliage::thorns(tree, surface, runs, request.detail.min_wood_radius)?
+        }
+        false => None,
+    };
     let base_radius = traced_curve
         .as_ref()
         .and_then(|(c, _)| {
@@ -253,6 +267,7 @@ pub(super) fn outputs(
         curve,
         leaves: leaves.map(|(l, _, _)| l),
         organ,
+        thorns,
         organ_opening_draws,
         field,
         structure,
@@ -337,10 +352,10 @@ pub(super) fn rings(
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
         // The CPU surface is drawn from every run, so a curve shared with it
         // is traced in full at authored params whatever the wood tessellation cap.
-        let (motion, tables) = (request.motion, request.curve_tables);
+        let (nodes, tables) = (tracks_nodes(tree, request), request.curve_tables);
         let floors = [0.0; 2];
         let traced =
-            surface::traced_with_extra(tree, height, params, extra, motion, floors, tables)?;
+            surface::traced_with_extra(tree, height, params, extra, nodes, floors, tables)?;
         traced_at = (request.clock)();
         let rings =
             surface::drawn_from_with_extra(&traced, tree, height, &wood_params, wood_extra, seats)?;

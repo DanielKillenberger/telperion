@@ -69,6 +69,29 @@ fn what_stays_and_what_falls_add_up_to_the_tree() {
     }
 }
 
+#[test]
+fn prickles_fall_with_the_wood_they_stand_on() {
+    let mut family = family("european-beech");
+    family.traits.form.prickle_density = 200.0;
+    family.traits.form.prickle_life = 40.0;
+    let mut tree = StandingTree::grow(family).unwrap();
+    let all = tree.prickles.len();
+    // Askew, so that the bark is cut half a metre higher on one side.
+    let slant = Solid::from_world([0.0; 3], 0.0, &[([0.0, 1.0, 0.0], [-1.0, -1.0, 0.0])]);
+    let cut = tree.cut(&slant, &CutTool::CHAINSAW).unwrap().unwrap();
+    let stood = &tree.mesh.thorns.as_ref().unwrap().foliage.instances;
+    let fell: Vec<usize> = cut.prickles.iter().map(|p| p[0] as usize).collect();
+    assert!(!fell.is_empty() && fell.len() < all);
+    for k in 0..all {
+        let at = stood.position(k);
+        let over = (at.y + at.x - 1.0) * 0.5f64.sqrt();
+        // Limbs that cross the cut's plane elsewhere stay or go with the trunk.
+        if at.y < 2.0 && at.x.hypot(at.z) < 0.3 && over.abs() > 1e-3 {
+            assert_eq!(fell.contains(&k), over > 0.0, "{over} m over the cut");
+        }
+    }
+}
+
 /// How often each edge of `mesh` is one of a triangle's.
 fn edges(mesh: &FaceMesh) -> BTreeMap<[u32; 2], usize> {
     let mut count = BTreeMap::new();
