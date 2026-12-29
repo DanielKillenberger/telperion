@@ -34,6 +34,14 @@ You change no code. The plane is the only shipped tree that looks different: its
 - **Lobes end pointed or round**: `lobeBluntness`, 0 to 1. If you write parameters by hand and use `lobeCount` with round lobes, set it to 1; at its default of 0 they are pointed, as a red oak's.
 - **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A leaf with rays that is also pressed to its twig (`palmate` and `scaleAppress` both above 0), as no shipped tree has, now loses the gaps between its rays as it becomes a scale. A link you shared opens the same way.
 
+### Old trees may keep their dead limbs
+
+You change no code, and no shipped tree changes.
+
+- **One new row, `/traits/form/deadWoodYearsPerCm`: how long a dead limb stands, by its thickness.** At 4, a limb 5 cm thick stands 20 years. Its thin ends go first, so a long limb shortens to a stub before it falls. At 0, the default, a limb is gone the year it dies, as before. The living tree is the same at every value.
+- **A saw takes dead limbs too**, and a tree that is saved or handed to another worker keeps them.
+- Still missing: dead limbs have the bark colour of living ones and sway like them. The top of a tree never dies.
+
 ### Fruit grows wings and long pods, and flowers can be double
 
 You change no code, and every tree you have looks as before. Nine new rows under `/bloom` do nothing until you set them.
