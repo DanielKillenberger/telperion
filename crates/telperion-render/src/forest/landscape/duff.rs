@@ -72,14 +72,17 @@ struct Blade {
     points: Vec<Vec3>,
     normals: Vec<Vec3>,
     indices: Vec<u32>,
-    tones: Vec<f32>,
+    uv: Vec<[f32; 2]>,
+    top: Vec<usize>,
+    surface: Vec<u32>,
 }
 
 fn dried(p: ElementParams) -> Result<Vec<Blade>> {
-    // Resolve the large folds here. Fine margin roll on the crown
-    // would expand every fallen blade to sixteen columns.
+    // Sample at least three sections per lobe on the bank's leaves.
+    // Fine crown margin roll would expand every blade to sixteen columns.
     let mut e = executor::element(ElementParams {
-        axial_segments: (2 * p.lobe_count.min(5) + 2).max(5),
+        axial_segments: (3 * p.lobe_count.min(6))
+            .max((p.length * 88.).round().clamp(5., 18.) as u32),
         cross_segments: 2,
         margin_roll: 0.,
         ..p
@@ -96,17 +99,30 @@ fn dried(p: ElementParams) -> Result<Vec<Blade>> {
             if side == 0. {
                 continue;
             }
-            let (mut lo, mut hi) = (0., 1.);
+            // A palmate margin may leave the central lobe, then enter
+            // a finger again. Trace the outside of the last lobe.
+            let inside = |k: f32| {
+                let u = side * k;
+                margin(s, u, ray_frame(s, u), &outline)[1] >= 0.
+            };
+            let mut hi = 1.;
+            while hi > 0. && !inside(hi) {
+                hi -= 1. / 32.;
+            }
+            let mut lo = hi;
+            hi = (lo + 1. / 32.).min(1.);
             for _ in 0..7 {
                 let mid = 0.5 * (lo + hi);
-                let u = side * mid;
-                if margin(s, u, ray_frame(s, u), &outline)[1] >= 0. {
+                if inside(mid) {
                     lo = mid;
                 } else {
                     hi = mid;
                 }
             }
+            // Retain the element's bend but remove the cup outside the cut.
+            e.positions[i].z -= p.cup * e.positions[i].x.abs() * (1. - f64::from(lo));
             e.positions[i].x *= f64::from(lo);
+            e.coords[2 * i + 1] = side.signum();
         }
         // Shell one tapered petiole strip instead of doubling a closed peg.
         e.positions.truncate(a.vertices.end);
@@ -115,7 +131,15 @@ fn dried(p: ElementParams) -> Result<Vec<Blade>> {
         let r = 0.018 * p.width;
         e.positions.extend([Vec3::X * -r, Vec3::X * r]);
         e.indices.extend([start, start + 1, 0]);
+        e.coords.truncate(2 * a.vertices.end);
+        e.coords.extend([0., -0.04, 0., 0.04]);
     }
+    let (top, surface) = if p.section_roundness < 0.5 {
+        details::pressed(&e)
+    } else {
+        // Needles use the round stick section, never a broad blade.
+        Default::default()
+    };
     let mut edges = std::collections::BTreeSet::new();
     let mut indices = Vec::new();
     for t in e.indices.chunks_exact(3) {
@@ -132,25 +156,27 @@ fn dried(p: ElementParams) -> Result<Vec<Blade>> {
     }
     let shape = |k: u64| {
         let draw = |c| unit(k, c);
-        let far = 0.12 + 1.1 * (k as f64 / 7.).powf(1.2);
+        let far = 0.42 + 0.92 * (k as f64 / 7.).powf(1.2);
         let toward = |v: f64| if v < 0.7 { 1. } else { -0.7 };
         let along = far * (0.3 + 1.1 * draw(1)) * toward(draw(2));
         let across = far * (0.5 + 1.2 * draw(3)) * toward(draw(4));
         let twist = far * 2. * (draw(5) - 0.5);
         let mut points = Vec::new();
-        let mut tones = Vec::new();
-        for v in &e.positions {
+        let mut uv = Vec::new();
+        for (v, coords) in e.positions.iter().zip(e.coords.chunks_exact(2)) {
             let s = ((v.y - p.connector_length) / p.length).clamp(0., 1.);
             let x = v.x + 0.16 * (draw(8) - 0.5) * s * s * p.length;
             let cup = across * (0.35 + 0.9 * s) * x / (0.5 * p.width);
             let [out, up] = arc(cup);
             let [on, off] = arc(along * s);
             let h = x * up + v.z + x * (twist * s).sin() + s * p.length * off;
-            let z = v.y + s * p.length * (on - 1.);
+            // Stems tuck under the bed. A long, bare petiole should not
+            // hold the entire blade aloft on a sloping bank.
+            let z = (v.y - p.connector_length).max(-0.12 * p.length) + s * p.length * (on - 1.);
             // Element +Z is the upper face. Give the margin a real edge.
             for depth in [0.00045, -0.00045] {
                 points.push(Vec3::new(-x * out, h + depth, z));
-                tones.push((0.8 + 0.25 * s + 0.19 * (1. - (v.x / p.width * 2.).abs())) as f32);
+                uv.push([coords[0], coords[1]]);
             }
         }
         // The old bed supports a leaf on opposite sides of its middle.
@@ -182,7 +208,9 @@ fn dried(p: ElementParams) -> Result<Vec<Blade>> {
             points,
             normals,
             indices: indices.clone(),
-            tones,
+            uv,
+            top: top.clone(),
+            surface: surface.clone(),
         }
     };
     Ok((0..8).map(shape).collect())
@@ -214,32 +242,58 @@ fn support(points: &[Vec3]) -> Vec3 {
 }
 
 impl Blade {
-    fn lay(&self, mesh: &mut GrowthMesh, at: Vec3, yaw: f64, scale: f64, tone: f32) {
+    fn lay(&self, mesh: &mut GrowthMesh, at: Vec3, yaw: f64, size: f64, tone: f32, pressed: bool) {
+        // Small blades vary around their canopy size. Large ones lose
+        // span to drying, with the longest close to their mature size.
+        let scale = (1.02 - 1.73 * self.params.length).clamp(0.7, 0.95) + 0.27 * size;
         let (s, c) = yaw.sin_cos();
         let turn = |v: Vec3| Vec3::new(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
         // Lower the curled sheet until its underside touches the bank.
         // Fit the slope over the width of the piece, including at cell edges.
         let dx = (mesh_height(at.x + 0.05, at.z) - at.y) * 20.;
         let dz = (mesh_height(at.x, at.z + 0.05) - at.y) * 20.;
-        let low = self.points.iter().map(|p| p.y).fold(f64::MAX, f64::min);
+        let low = if pressed {
+            self.top
+                .iter()
+                .map(|&i| self.points[i].y)
+                .fold(f64::MAX, f64::min)
+        } else {
+            self.points.iter().map(|p| p.y).fold(f64::MAX, f64::min)
+        };
         let base = mesh.vertices.len() as u32;
-        for ((p, n), hint) in self.points.iter().zip(&self.normals).zip(&self.tones) {
-            let v = turn(*p) * scale;
-            let h = dx * v.x + dz * v.z - low * scale + 0.0006;
-            let n = turn(*n);
-            let normal = Vec3::new(n.x - dx * n.y, n.y, n.z - dz * n.y);
+        // Positive hints above 1.5 carry signed cross-blade position
+        // around 3. Keep the axial coordinate clear of both age boundaries.
+        let band = (tone * 15.).round();
+        let relief = if pressed { 0.65 } else { 1. };
+        let vertex = |i: usize| {
+            let [s, side] = self.uv[i];
+            let mut v = turn(self.points[i]) * scale;
+            v.y = (v.y - low * scale) * relief + if pressed { -0.00042 } else { 0.0006 };
+            if !pressed && i % 2 == 0 {
+                v.y += 0.0009 * (1. - scale);
+            }
+            let h = dx * v.x + dz * v.z;
+            let n = turn(self.normals[i]);
+            let normal = Vec3::new(n.x * relief - dx * n.y, n.y, n.z * relief - dz * n.y);
             mesh.vertices.push(UndergrowthVertex {
                 pos: xyz(at + v + Vec3::Y * h),
-                height_frac: tone,
+                height_frac: band + 0.25 + 0.5 * s,
                 normal: xyz(if normal.length_squared() > 1e-24 {
                     normal.normalized()
                 } else {
                     Vec3::Y
                 }),
-                color_hint: *hint,
+                color_hint: 3. + side,
             });
-        }
-        mesh.indices.extend(self.indices.iter().map(|i| base + i));
+        };
+        let indices = if pressed {
+            self.top.iter().copied().for_each(vertex);
+            &self.surface
+        } else {
+            (0..self.points.len()).for_each(vertex);
+            &self.indices
+        };
+        mesh.indices.extend(indices.iter().map(|i| base + i));
     }
 }
 
@@ -248,6 +302,7 @@ fn bed([cx, cz]: [f64; 2], leaves: &[Blade]) -> Result<GrowthMesh> {
         return Err(RenderError::Scene("litter bed outside the valley".into()));
     }
     let mut mesh = GrowthMesh::default();
+    let pick = details::fall(leaves);
     for i in 0..31000 {
         let draw = |n| unit(i, n);
         let x = cx + 18. * (draw(20) - 0.5);
@@ -282,13 +337,24 @@ fn bed([cx, cz]: [f64; 2], leaves: &[Blade]) -> Result<GrowthMesh> {
                 );
             }
         } else {
-            leaf.lay(
-                &mut mesh,
-                at,
-                yaw,
-                0.58 + 0.77 * draw(26),
-                0.24 + 0.76 * tone,
-            );
+            // Scattered deposits in the old bed. Press the lower sheets
+            // into the duff. The freshly fallen clumps settle on top.
+            for j in 0..8 + u64::from(draw(28) < 0.25) {
+                let k = 30 + 6 * j;
+                let (s, c) = (TAU * draw(k)).sin_cos();
+                let r = 0.129 * draw(k + 1).sqrt();
+                let x = x + r * s;
+                let z = z + r * c;
+                let p = Vec3::new(x, mesh_height(x, z), z);
+                pick(draw(k + 2)).lay(
+                    &mut mesh,
+                    p,
+                    yaw + 5.4 * draw(k + 3),
+                    draw(k + 4),
+                    0.12 + 0.25 * tone + 0.56 * draw(k + 5) as f32,
+                    true,
+                );
+            }
         }
     }
     Ok(mesh)
@@ -298,6 +364,7 @@ fn bed([cx, cz]: [f64; 2], leaves: &[Blade]) -> Result<GrowthMesh> {
 // the raised edges still show when a whole flat leaf fits in a pixel.
 fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut UndergrowthData) {
     let side = (cx - creek_x(cz)).signum();
+    let pick = details::fall(leaves);
     for i in 0..14000 {
         let draw = |n: u64| unit(i, n + 601);
         let z = cz + 54. * (draw(0) - 0.5);
@@ -336,7 +403,7 @@ fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut
                 tone * 0.24,
             );
         } else if leaf.params.section_roundness < 0.5 {
-            leaf.lay(mesh, at, yaw, 0.86 + 0.62 * draw(11), 0.16 + 0.81 * tone);
+            pick(draw(12)).lay(mesh, at, yaw, draw(11), 0.16 + 0.81 * tone, true);
         }
     }
 }
@@ -345,6 +412,33 @@ fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut
 mod tests {
     use super::*;
     use telperion_core::presets::Preset;
+    #[test]
+    fn pressed_margins_face_up_and_keep_both_sides_of_the_rib() {
+        for preset in [
+            Preset::EuropeanBeech,
+            Preset::SilverBirch,
+            Preset::OregonWhiteOak,
+        ] {
+            for leaf in dried(preset.parameters().element).unwrap() {
+                let mut mesh = GrowthMesh::default();
+                let p = Vec3::new(29., mesh_height(29., 54.), 54.);
+                leaf.lay(&mut mesh, p, 0.7, 0.5, 0.6, true);
+                for side in [2., 3., 4.] {
+                    assert!(mesh.vertices.iter().any(|v| v.color_hint == side));
+                }
+                for tri in mesh.indices.chunks_exact(3) {
+                    let [a, b, c] = [0, 1, 2].map(|i| {
+                        let v = &mesh.vertices[tri[i] as usize];
+                        assert!((9.25..=9.75).contains(&v.height_frac));
+                        let [x, y, z] = v.pos.map(f64::from);
+                        Vec3::new(x, y, z)
+                    });
+                    assert!((b - a).cross(c - a).y > 0., "inverted edge on {preset:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn litter_has_thickness_and_thins_out_on_the_bank() {
         let blade = Preset::EuropeanBeech.parameters().element;

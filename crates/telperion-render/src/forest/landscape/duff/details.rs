@@ -5,6 +5,76 @@ use super::{
     UndergrowthVertex, Vec3, TAU,
 };
 
+// Equal projected cover would let a large leaf displace several small
+// ones. Bias the mix further toward the small blades that fill the gaps.
+pub(super) fn fall<'a>(leaves: &'a [Blade]) -> impl Fn(f64) -> &'a Blade {
+    let mut total = 0.;
+    let cdf: Vec<_> = leaves
+        .iter()
+        .filter(|leaf| leaf.params.section_roundness < 0.5)
+        .map(|leaf| {
+            total += (leaf.params.length * leaf.params.width).powf(-1.3);
+            (total, leaf)
+        })
+        .collect();
+    move |u| cdf[cdf.partition_point(|&(end, _)| end < u * total)].1
+}
+
+// The old bed hides the underside and stalk. Keep every point on the
+// margin and share a midrib station across three consecutive rows.
+pub(super) fn pressed(e: &telperion_core::foliage::Element) -> (Vec<usize>, Vec<u32>) {
+    let Some(a) = &e.anatomy else {
+        return (
+            (0..e.positions.len()).map(|i| 2 * i).collect(),
+            e.indices.clone(),
+        );
+    };
+    let mut top = Vec::new();
+    let mut indices = Vec::new();
+    let last = a.sections.len() - 1;
+    let mut rib = 0;
+    let mut from = 0;
+    let mut edges = Vec::new();
+    for (j, row) in a.sections.iter().enumerate() {
+        let edge = top.len() as u32;
+        top.push(2 * row.start);
+        if row.len() > 1 {
+            top.push(2 * (row.end - 1));
+        }
+        edges.push([edge, top.len() as u32 - 1]);
+        if j != last && j % 3 != 2 {
+            continue;
+        }
+        let next = if j == last {
+            edge
+        } else {
+            top.push(2 * (row.start + 1));
+            top.len() as u32 - 1
+        };
+        // A pointed tip can taper faster than its chord. Anchor the
+        // final shoulder to the rib below, never across the tip.
+        let pivot = if j == last { j - 1 } else { (from + j) / 2 };
+        for side in 0..2 {
+            let mut add = |a, b, c| {
+                if a != b && a != c && b != c {
+                    indices.extend(if side == 0 { [a, c, b] } else { [a, b, c] });
+                }
+            };
+            for i in from..j {
+                add(
+                    if i < pivot { rib } else { next },
+                    edges[i][side],
+                    edges[i + 1][side],
+                );
+            }
+            add(rib, edges[pivot][side], next);
+        }
+        rib = next;
+        from = j;
+    }
+    (top, indices)
+}
+
 fn ground(x: f64, z: f64) -> Vec3 {
     Vec3::new(x, mesh_height(x, z), z)
 }
@@ -31,11 +101,9 @@ pub(super) fn clumps(
     mesh: &mut GrowthMesh,
 ) {
     let shade = Shade::new(trees);
-    let blades: Vec<_> = leaves
-        .iter()
-        .filter(|b| b.params.section_roundness < 0.5)
-        .collect();
-    let needles = blades.len() < leaves.len();
+    let pick = fall(leaves);
+    let needles = leaves.iter().any(|b| b.params.section_roundness >= 0.5);
+    let blades = leaves.iter().any(|b| b.params.section_roundness < 0.5);
     for i in 0..2200 {
         let draw = |n: u64| unit(i, n + 904);
         let x = cx + 13. * (draw(0) - 0.5);
@@ -76,10 +144,10 @@ pub(super) fn clumps(
         } else if needles && draw(8) < 0.2 {
             cone(mesh, rim, yaw, 0.038 + 0.045 * draw(9), tone);
         }
-        if blades.is_empty() {
+        if !blades {
             continue;
         }
-        let pick = |u: f64| blades[(u * blades.len() as f64) as usize];
+
         if draw(16) < 0.065 {
             seedling(mesh, at, yaw, pick(draw(17)), 0.09 + 0.15 * draw(18), tone);
         }
@@ -101,8 +169,9 @@ pub(super) fn clumps(
                 mesh,
                 ground(p.x, p.z),
                 yaw + 4.8 * draw(k + 3),
-                0.76 + 0.4 * draw(k + 1),
+                draw(k + 1),
                 (0.15 + 0.07 * j as f32 + 0.28 * tone).min(1.),
+                j < count / 2,
             );
             if last > first {
                 settle(mesh, start, first..last, p);
@@ -280,7 +349,8 @@ fn seedling(mesh: &mut GrowthMesh, at: Vec3, yaw: f64, leaf: &Blade, h: f64, ton
                 .rotate(Vec3::Y, yaw + 2.4 * j as f64)
         };
         let base = mesh.vertices.len() as u32;
-        for ((p, n), light) in leaf.points.iter().zip(&leaf.normals).zip(&leaf.tones) {
+        for ((p, n), [s, side]) in leaf.points.iter().zip(&leaf.normals).zip(&leaf.uv) {
+            let light = 0.8 + 0.25 * s + 0.19 * (1. - side.abs());
             let p = bud + turn(*p - origin) * (0.77 - 0.29 * t);
             vertex(mesh, p, turn(*n), tone, -2.08 - 0.64 * light);
         }
