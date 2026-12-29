@@ -127,3 +127,5 @@
 29 Dec 2026. The corrected three-view check queued behind three holders or waiters on the shared card. The first minute passed before any of them finished. Reserve a short turn for the final timing and keep the untimed comparisons together.
 
 29 Dec 2026. The comparison queued for about nine minutes in total. One advancing page tick between paired captures then moved fine foliage, costing another minute of diagnosis. Compare the two plant buffers on repeat draws of a single stopped page tick.
+
+29 Dec 2026. Two earlier jobs held or awaited the card at 07:30. Acquisition took 88 s. Request the quiet interval from release of the previous holder when a shared drawing check is still active.

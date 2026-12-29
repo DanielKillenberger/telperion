@@ -929,3 +929,19 @@ Use two walks of 180 matched positions in the browser at 2560 × 1440, four samp
 Keep the first grass and reeds variant. Sort once at layer upload, by 2 m cells. The same instance buffer is used for every frame. The CPU only skips complete patches and merges neighbouring ranges in increasing order, so a depth tie cannot flip from re-sorting in motion. The host accepted one changed green channel at a depth tie in 3,686,400 midpoint pixels. Fronds retain planting order. The mirror draws its entire reed bed. In wind or with a shifted projection only the distance check applies. In calm, centred views a patch is also rejected beyond a side plane. Tests enclose every blade including maximum seed height and edge expansion. The guard runs passed two generation checks, 25 renderer checks including shader validation, five drawing tests and a live eight-tree streaming check.
 
 The GPU submits a median 17,120.5 instead of 77,486 plants across the three layers of the lit pass, in 17 instead of three draws. Median paired CPU difference was zero. This comparison estimates draw cost only. The quiet walk below includes the page and submission overhead.
+
+### Three walks with fixed grass order
+
+29 Dec 2026, code at `2482d92a2`. Requested the card at 07:30 CET, acquired it at 07:31:28 and released at 07:32:57. One locked browser session at native 2560 × 1440, four samples, still air. For each walk follow the full six-second path on animation frames, then measure 180 evenly spaced positions using GPU timestamps. Count positive presented intervals after the first one crossing the start. Same page and detail cache throughout. No repeats or removals.
+
+| Start CET | Load 1 / 5 / 15 min | Page median / p95 / max ms | Page above 20 ms | GPU median / p95 / max ms | GPU above 20 ms | Close uploads at first / last tick |
+|---|---|---|---|---|---|---|
+| 07:31:47 | 6.17 / 8.12 / 9.14 | 16.7 / 16.7 / 33.3 | 1/359 (0.28%) | 16.297 / 16.880 / 18.97 | 0/180 | 13 / 13 |
+| 07:31:58 | 5.69 / 7.95 / 9.07 | 16.7 / 16.8 / 33.4 | 6/354 (1.69%) | 16.288 / 16.868 / 19.09 | 0/180 | 15 / 17 |
+| 07:32:09 | 5.75 / 7.89 / 9.04 | 16.7 / 16.8 / 33.4 | 5/355 (1.41%) | 16.357 / 16.944 / 19.22 | 0/180 | 19 / 21 |
+
+Combined page 16.7 / 16.8 ms median / p95 with 12/1,068 (1.12%) long intervals. GPU 16.326 / 16.903 ms with 0/540. At all three starts the same desktop applications, another headless browser and a runtime stayed resident. The only new graphics process was the test browser. The first utilization sample at acquisition was 84%, then seven zeros before the test, 95% median for each walk and zero at rest. No disturbance seen during the walks. The timing criteria for this path passed. This does not establish the stricter recording criterion.
+
+Browser PSS peak 1,121 MB at start, 988 / 991 / 1,004 MB by walk and 933 MB at rest. Renderer counters reached 1,423 MB before walking and 1,440 MB during and after. The driver's full charge for this browser peaked at 2,265 MB at start and rested at 1,871 MB. The card memory criterion is still open. After the walks there were no pending promotions, wanted meshes or in-flight requests.
+
+With the remaining card time, check each pose again on the same stopped page tick. Compare sorted copies of both input buffers as records of 32 bytes each. Every plant matched. Restore the original order and count on the card for the control, including reflected reeds. Then submit the production draws. Compare the RGB bytes before scaling. The opening and end matched exactly. At the midpoint the sole difference was (32,972) from (73,73,47) to (73,75,47). The two draws had identical tree and foliage counts. No claim of equality at every other possible pose.
