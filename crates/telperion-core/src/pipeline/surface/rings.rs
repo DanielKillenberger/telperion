@@ -673,6 +673,16 @@ pub(super) fn distances(tree: &Tree) -> Result<Vec<f64>> {
         distance[i] = if let Some(foot) = tree.cane_foot(i) {
             let w = crate::math::smoothstep(0., 0.5, tree.stool_spread);
             distance[p] * (1. - w) + foot.distance(nodes[i].position)
+        } else if tree.is_dead_foot(i) {
+            // It stands before or past the joint it names, on the bearer's axis.
+            let [at, foot] = [p, i].map(|k| nodes[k].position);
+            let below = nodes[p].parent.map(|q| nodes[q as usize].position - at);
+            let back = below.map_or(0., |below| (foot - at).dot(below.normalized()));
+            if back > 0. {
+                (distance[p] - back).max(0.)
+            } else {
+                distance[p] + at.distance(foot)
+            }
         } else {
             distance[p] + nodes[p].position.distance(nodes[i].position)
         };

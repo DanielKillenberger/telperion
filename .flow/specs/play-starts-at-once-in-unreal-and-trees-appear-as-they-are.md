@@ -38,3 +38,18 @@ Who asked: the host, 29 Dec 2026, after the plugin's trial for 0.7.0. The owner 
 - The tree nearest the player comes first, else the level's order. A tree that cannot be made answers too, so no game waits forever. A stop drops the queue, and the tree in hand ends in the background without touching an object of the engine (parent chat, 29 Dec 2026).
 - Maps of a species whose trees were garbage-collected used to be baked again on the game thread when a year was committed. The worker now asks whether the textures still live, and keeps them until its tree wears them.
 - Keeping baked textures on disk between starts is left out here (parent chat, 29 Dec 2026). It would take about two thirds off every later start and gets a spec of its own.
+- **Measured on 29 Dec 2026, 18:20 to 18:37**, the same nine trees, 0.7.0 against this change, all 32 threads. The machine was not idle: other work kept the load between 20 and 40, and near 90 in the first pass of the game, so the times compare only within a pass.
+
+  | Start | Longest frame before | after | Last tree before | after | |
+  |---|---|---|---|---|---|
+  | Game, pass 1 | 33,377 ms | 646 ms | 33.4 s | 43.1 s | +29 % |
+  | Game, pass 2 | 11,422 ms | 860 ms | 11.4 s | 14.7 s | +29 % |
+  | Editor, pass 1 | 8,180 ms | 79 ms | 8.2 s | 9.0 s | +10 % |
+  | Editor, pass 2 | 10,510 ms | 133 ms | 10.5 s | 10.9 s | +4 % |
+  | Game, empty driver cache, 1 | 13,997 + 6,829 ms | 8,826 ms | 14.0 s | 30.3 s | |
+  | Game, empty driver cache, 2 | 16,708 + 19,193 ms | 12,449 ms | 16.7 s | 33.2 s | |
+  | Editor, empty driver cache | 8,466 + 2,823 ms | 3,147 ms | 8.5 s | 13.9 s | |
+
+- **R3 is not met in the game**: the last tree stands 29 % later in both passes. The steps take longer on the worker than they did with the game halted: 14.3 s against 10.8 s in pass 2.
+- **R1 is not met in the game either.** The longest frame is the second one, before any tree stands, and holds the driver's halts. Besides it, frames of 101 to 218 ms fall while the worker meshes, bakes or uploads, without a halt of the driver: ten in pass 1 and seven in pass 2. How much of that is the other load is not known.
+- **The driver, with an empty cache.** The level without a single tree halts 15.6 s, so the long halt at the start is the engine's own. New for the player are shorter halts after the picture is there: 236 and 545 ms in the game and 3.1 s in the editor, where 0.7.0 has one of 2.8 s in its sixth frame.

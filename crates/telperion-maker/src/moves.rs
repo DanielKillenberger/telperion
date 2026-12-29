@@ -71,6 +71,17 @@ pub fn looks(moves: &[Move]) -> Wanted {
     }
 }
 
+/// The first of `moves` that would change `part`.
+pub fn touching<'a>(moves: &'a [Move], rows: &[Row], part: Part) -> Option<&'a str> {
+    let of = |name: &str| {
+        let named = |path: &str| self::row(rows, path);
+        named(name).or_else(|| named(&format!("{name}{}", CHANNELS[0])))
+    };
+    let each = moves.iter().map(|m| m.parameter.as_str());
+    each.into_iter()
+        .find(|name| of(name).is_some_and(|row| parts::of(&row.entry) == Some(part)))
+}
+
 fn row<'a>(rows: &'a [Row], path: &str) -> Option<&'a Row> {
     rows.iter().find(|r| r.entry.path() == path)
 }

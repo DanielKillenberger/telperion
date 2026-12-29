@@ -29,7 +29,7 @@ pub(crate) fn systems(tree: &Tree, max_order: u32) -> Vec<u32> {
         let Some(parent) = n.parent.map(|p| p as usize) else {
             continue;
         };
-        if !structural(i) || n.codominant.is_some() {
+        if !structural(i) || n.codominant.is_some() || n.dead {
             continue;
         }
         let best = carrier[parent];

@@ -3348,6 +3348,30 @@
     "reason": "A collar that holds no parenchyma, or has died, is read as plain wood, which is the value the tissue shares take there; it caps nothing (cambial-storage-parenchyma)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "How far one shoot hardens is a share of it; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": "if self . shoot_hardening < = 0 . {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/shootHardening is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A thorn is no longer than the twig it ends, and a limb hardens as far as it has grown out; neither refuses a shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The bare share of a twig is all of it at most; no shoot is refused."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
@@ -3823,9 +3847,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 00025 )",
+    "site": ". max ( POINT )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "The least radius twig wood is drawn at, that of a grown thorn's point; every living tip is 0.3 mm or more. It limits no population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
@@ -4036,6 +4060,24 @@
     "site": "if known | | out . total_leaf < = 0 . 0 | | out . limbs . iter ( ) . any ( | b | ! b . limb . bare ) {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if bare > 0 . 0 & & ta + tb < SLIVER_M {",
+    "classification": "numeric",
+    "reason": "A bend a thorn has made shorter than a piece of wood is laid as one joint; no shoot is refused."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A twig cut within its thorn keeps all of its leaves, which is a share of one; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if hard > 0 . & & leafy * len < SLIVER_M {",
+    "classification": "numeric",
+    "reason": "Below the detail floor a twig that is all thorn is thinner than what is drawn and bears no leaf, so its chord has no length; at full detail it is laid."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
@@ -5140,6 +5182,12 @@
     "site": ". max ( 1e - 6 )",
     "classification": "numeric",
     "reason": "Positive smoothstep span guard for the bark's age by radius and by height; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/rings.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A dead cane's foot beside its bearer's own stands no further back than the root collar; a length along the wood is not negative."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/rings.rs",
@@ -9412,6 +9460,78 @@
     "site": ". min ( 1 . 0 )",
     "classification": "numeric",
     "reason": "A place on a side limb's first piece lies no further from its end than its foot does."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". max ( 0 . 0015 )",
+    "classification": "numeric",
+    "reason": "A dead piece is drawn no thinner than the living one was (`convert.rs`); its standing time is weighed by its own radius."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". max ( 0 . 0015 )",
+    "classification": "numeric",
+    "reason": "A dead piece is drawn no thinner than the living one was (`convert.rs`); its standing time is weighed by its own radius."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". max ( 0 . 01 )",
+    "classification": "numeric",
+    "reason": "A side shoot's seat keeps clear of its bearer's foot, as the drawn limbs do; it places a joint and limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Keeps the ratio by which a dead end is lengthened finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". max ( p . wide [ 0 ] )",
+    "classification": "algorithm",
+    "reason": "The thickest piece a dead one bears; it keeps a piece standing longer and ends none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". max ( p . wide [ 1 ] )",
+    "classification": "algorithm",
+    "reason": "A dead piece is weighed at its foot no thinner than at its end; it ends none sooner."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". max ( seat ( segs , i ) . unwrap_or ( 1 . 0 ) )",
+    "classification": "algorithm",
+    "reason": "The outermost limb seated on a segment, by which the drawn end is found; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A seat is a share of its bearer's length; protects against rounding past the end."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A seat is a share of its bearer's length; protects against rounding past the end."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/bury.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A seat is a share of its bearer's length; protects against rounding past the end."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/lay.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A seat is a share of its bearer's length; protects against rounding past the end."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/lay.rs",
+    "site": "if dead . is_empty ( ) | | years_per_cm < = 0 . 0 {",
+    "classification": "parameter",
+    "reason": "A tree with no dead wood, or whose dead wood stands no time, draws none; it caps no count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/outline.rs",

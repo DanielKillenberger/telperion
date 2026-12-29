@@ -100,7 +100,7 @@ With new rows and no rule, against the scans:
 - **Limbs are too thin beside the trunk,** 0.26 against 0.42, and carry 0.5 long side branches a metre against 1.2.
 - **The lowest limb** stands at 0.23 of the height against 0.41. Nothing tried lifts it past 0.28 in a tree whose trunk is 40 cm or more.
 
-One cause could lie behind all three: our tree may earn too little for its height, so it can have a tall trunk or a full crown and not both. That is a guess. The check is to compare our tree's leaf area and yearly wood with measured beech stands before any rule is written.
+One cause could lie behind all three: our tree may earn too little for its height, so it can have a tall trunk or a full crown and not both. That is a guess. The check is to compare our tree's leaf area and yearly wood with measured beech stands before any rule is written. Checked since, and wrong: [CARBON.md](CARBON.md).
 
 ## Recommendation
 

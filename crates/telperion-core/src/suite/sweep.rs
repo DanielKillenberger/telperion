@@ -118,6 +118,7 @@ const HELD: &[&str] = &[
     "/bloom/petalody",
     "/canopy/clumpSystemOrder",
     "/canopy/limbClumping",
+    "/canopy/axillaryFlush",
     "/canopy/rosetteFronds",
     "/canopy/rosetteDivergence",
     "/canopy/rosettePitch",
@@ -232,11 +233,15 @@ const HELD: &[&str] = &[
     "/skeleton/bias/supernatural/spiralRate",
     "/skeleton/bias/supernatural/writheAmplitude",
     "/skeleton/bias/supernatural/writheWavelength",
+    // No shipped preset keeps its dead limbs yet.
+    "/traits/form/deadWoodYearsPerCm",
     // fn-384 Rung 2B: closed-loop physiology rows held constant across the 7
     // woody presets (3 monocot-only rows + 9 shared woody physiology baselines).
     "/traits/form/caulineFrac",
     "/traits/form/rosetteLeafCap",
     "/traits/form/secondaryGrowth",
+    "/traits/form/shootHardening",
+    "/traits/form/thornLength",
     "/traits/wood/coarseRootRatio",
     "/traits/wood/fineRootRatio",
     "/traits/wood/growthResp",

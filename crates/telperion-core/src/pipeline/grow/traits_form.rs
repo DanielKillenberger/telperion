@@ -271,6 +271,24 @@ crate::catalogue::rows! {
             wire: 497, check: value(Site::Traits, 48, "twigSlenderness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// How readily a young shoot's tip dies back into a thorn: its bud gives up, the shoot stops short, and its last `thornLength` turns to bare wood that ends in a point. A short shoot, which had little growth left, hardens first and a long one last; at 1 every shoot ends so, and a limb runs out in a thorn too until its bud grows on. A twig's thorn stays for as long as the twig does. Dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub shoot_hardening: f64 = "shootHardening" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 515, check: value(Site::Traits, 49, "shootHardening"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// The length of a grown thorn, from its foot to its point. Read where `shootHardening` is above zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_thorn_length"))]
+        pub thorn_length: f64 = "thornLength" "m" Bounds::at_least(crate::ranges::LEAST_THORN) => [Expand] {
+            wire: 516, check: value(Site::Traits, 50, "thornLength"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub dead_wood_years_per_cm: f64 = "deadWoodYearsPerCm" "yr/cm" Bounds::at_least(0.0) => [Grow] {
+            wire: 521, check: value(Site::Traits, 51, "deadWoodYearsPerCm"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -326,6 +344,9 @@ impl Default for FormTraits {
             basal_decumbency: 0.0,
             shoot_orthotropy: 0.,
             twig_slenderness: crate::ranges::default_twig_slenderness(),
+            shoot_hardening: 0.0,
+            thorn_length: crate::ranges::default_thorn_length(),
+            dead_wood_years_per_cm: 0.0,
             crown_arrest: 0.0,
         }
     }

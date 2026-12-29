@@ -10,6 +10,14 @@
 - **A game that reads a tree right after `BeginPlay` has to wait for it.** Ask `IsTreeReady`, or bind the new event `OnTreeReady`, which also says when a tree cannot be made. [What to change](docs/migration-next.md).
 - **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
 
+### Shoots can harden into thorns
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/shootHardening`**, from 0 to 1, says how readily a young shoot's tip dies back into a thorn, as a blackthorn's do. The shoot stops short and its end is bare wood that comes to a point. Short shoots harden first; at 1 every shoot does, and every limb runs out in a thorn until its bud grows on.
+- **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
+- **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
+
 ### In three.js each stem a cut lets go of falls by itself
 
 **If you call `tree.cut` in three.js, change that line**: it now returns a list. [What to change](docs/migration-next.md).
@@ -24,6 +32,14 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 
 - **Limbs beside the trunk no longer fall as one stiff body with it.** A level cut through a birch gives one piece for the trunk and one for each limb nothing joins to it, heaviest first, each with its weight and its middle.
 - **Twigs too light for a body fall and lie down by themselves.** They come in one last piece; call its `fall(seconds)` in every frame. Below which weight a stem counts as light is an option, 1 kg unless you say otherwise.
+
+### Old trees may keep their dead limbs
+
+You change no code, and no shipped tree changes.
+
+- **One new row, `/traits/form/deadWoodYearsPerCm`: how long a dead limb stands, by its thickness.** At 4, a limb 5 cm thick stands 20 years. Its thin ends go first, so a long limb shortens to a stub before it falls. At 0, the default, a limb is gone the year it dies, as before. The living tree is the same at every value.
+- **A saw takes dead limbs too**, and a tree that is saved or handed to another worker keeps them.
+- Still missing: dead limbs have the bark colour of living ones and sway like them. The top of a tree never dies.
 
 ### Fruit grows wings and long pods, and flowers can be double
 
