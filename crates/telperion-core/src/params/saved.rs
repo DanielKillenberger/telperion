@@ -340,14 +340,15 @@ fn answer_younger(tree: &mut Value) {
 }
 
 /// `lobeDepth` cuts between the main veins too, where it once cut side lobes
-/// alone. A tree that states no `mainVeins` is from before: seven rays stood
-/// apart in it whatever `lobeDepth` said, so the more its leaf was rays the
-/// deeper it opens, all the way where it had no side lobes. A leaf half rays,
-/// half side lobes opens near what it was, no nearer. Side lobes were round,
-/// rays pointed. A value that is missing or that its row never took stays, and
-/// `open` refuses it by name.
+/// alone. A tree that states neither `mainVeins` nor `lobeBluntness` is from
+/// before: seven rays stood apart in it whatever `lobeDepth` said, so the more
+/// its leaf was rays the deeper it opens, all the way where it had no side
+/// lobes. A leaf half rays, half side lobes opens near what it was, no nearer.
+/// Side lobes were round, rays pointed. A value that is missing or that its row
+/// never took stays, and `open` refuses it by name.
 fn keep_the_rays(tree: &mut Value) {
-    if tree.pointer("/element/mainVeins").is_some() {
+    let states = |row: &str| tree.pointer(&format!("/element/{row}")).is_some();
+    if states("mainVeins") || states("lobeBluntness") {
         return;
     }
     let row = |name: &str| number(tree, &format!("/element/{name}"));

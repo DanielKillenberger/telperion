@@ -74,14 +74,17 @@ function barkNames(rows: Record<string, string>, family: Family) {
 
 const LOBES = ["/element/palmate", "/element/lobeCount", "/element/lobeDepth"];
 
+/** The two that came later: what states either is no older leaf. */
+const LOBES_NOW = ["mainVeins", "lobeBluntness"];
+
 /** The three where a built-in's own have changed since. */
 const LOBES_WERE: Record<string, readonly string[]> = { "japanese-maple": ["1", "3", "0.96"] };
 
-/** `keep_the_rays` in `params/saved.rs`: a link that states lobes and no main
- * veins is from before `lobeDepth` cut between those too. What it leaves unsaid
+/** `keep_the_rays` in `params/saved.rs`: a link that states lobes and none
+ * of `LOBES_NOW` is from before `lobeDepth` cut between main veins too. What it leaves unsaid
  * is what its tree had then, and a value a row never took stays, to be refused. */
 function keptRays(rows: Record<string, string>, base: GrowerParams) {
-  if ("/element/mainVeins" in rows || !LOBES.some(path => path in rows)) return rows;
+  if (LOBES_NOW.some(row => `/element/${row}` in rows) || !LOBES.some(path => path in rows)) return rows;
   const were = base.lobes ?? LOBES_WERE[sourceTree(base)?.id ?? ""];
   const stated = LOBES.map((path, i) => rows[path] ?? were?.[i] ?? String(readRow(base.family, path)));
   const taken = LOBES.every((path, i) => {
@@ -110,14 +113,14 @@ const CLEARED: Record<string, readonly [string, string]> = {
 };
 
 /** The same two of a tree as it was published, or nothing where it states
- * neither, and its lobes where it is from before `mainVeins`. */
+ * neither, and its lobes where it is from before `LOBES_NOW`. */
 export function asPublished(saved: unknown): Pick<GrowerParams, "cleared" | "lobes"> {
   const { traits, element } = (saved ?? {}) as { traits?: { form?: Record<string, unknown> }; element?: Record<string, unknown> };
   const form = traits?.form;
   const { crownClearFrac: high, crownClearStrength: hard } = form ?? {};
   return {
     ...(high !== undefined && { cleared: [String(high), String(hard ?? 0)] as const }),
-    ...(element && !("mainVeins" in element) && { lobes: LOBES.map(path => String(element[path.slice(9)])) }),
+    ...(element && !LOBES_NOW.some(row => row in element) && { lobes: LOBES.map(path => String(element[path.slice(9)])) }),
   };
 }
 

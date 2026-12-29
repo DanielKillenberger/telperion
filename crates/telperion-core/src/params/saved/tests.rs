@@ -469,6 +469,20 @@ fn an_older_leaf_keeps_its_rays_apart_and_its_lobes_round() {
         let refused = refusal(&without(old.clone(), &[&path]));
         assert!(refused.contains(&format!("states no {path}")), "{refused}");
     }
+    // One that states a bluntness is no older leaf, whatever it leaves unsaid.
+    let blunt = |value: f64| {
+        let tree = without(today(), &["/element/mainVeins"]);
+        let tree = put(tree, "/element/lobeBluntness", json!(value));
+        put(
+            put(tree, "/element/lobeCount", json!(5)),
+            "/element/lobeDepth",
+            json!(0.6),
+        )
+    };
+    let kept = opened(&blunt(0.4));
+    assert_eq!(number(&kept, "/element/lobeBluntness"), Some(0.4));
+    assert_eq!(number(&kept, "/element/mainVeins"), Some(7.0));
+    assert!(refusal(&blunt(2.0)).contains("lobe bluntness"));
     // What today's rows say is taken as it stands.
     let mine = put(today(), "/element/palmate", json!(1));
     assert_eq!(number(&opened(&mine), "/element/lobeDepth"), Some(0.0));

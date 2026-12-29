@@ -645,6 +645,23 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     }
   });
 
+  it("takes a stated lobe bluntness as written, in a link as in a file, and refuses a wrong one", () => {
+    const { family } = presetToParams(presetById("ordinary"));
+    const both = (rows: Record<string, number>) => {
+      const file = structuredClone(family) as { element: Partial<typeof family.element> };
+      Object.assign(file.element, rows);
+      delete file.element.mainVeins;
+      const query = Object.entries(rows).map(([row, value]) => `&/element/${row}=${value}`).join("");
+      return [() => fromRecipe("?species=ordinary" + query).family.element, () => openTree(file).element];
+    };
+    for (const lobes of [{ palmate: 1 }, { lobeCount: 5, lobeDepth: 0.6 }]) {
+      const [link, file] = both({ ...lobes, lobeBluntness: 0.4 });
+      expect(link()).toMatchObject({ ...lobes, lobeBluntness: 0.4, mainVeins: 7 });
+      expect(link()).toEqual(file());
+      for (const read of both({ ...lobes, lobeBluntness: 2 })) expect(read).toThrow();
+    }
+  });
+
   it("extracts trait overrides from live edited Studio state", () => {
     const base = { ...presetToParams(presetById("oregon-white-oak")), seed: 1 };
     const edited = { ...base, family: writeRow(base.family, "/surface/flareRadius", 4.5) };
