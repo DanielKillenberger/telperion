@@ -371,7 +371,46 @@ as the isolated draw did. No change to the row windows or limits.
 
 ## Cost
 
-Provisional. One paired moving creek walk at 2560 × 1440, four samples,
+### Matched walks on 29 December 2026
+
+Both walks with the new light met the 16.7 ms page median and 5% limit
+above 20 ms. The median GPU cost rose by 0.368 and 0.307 ms in the two
+pairs, about 0.34 ms on average. We saw no increase in renderer memory
+or repeatable increase in driver memory. The separate 1.5 GB target for
+the whole forest remains open when counting the browser's driver usage.
+
+The host ran A B A B on the RTX 3080. A used 68e5661f4 and B used
+e7e465b9f. Both already included #533. Each launch loaded the same
+153 packed trees in the same order and added 34 ferns. Headless WebGPU
+drew four samples at native 2560 × 1440 in still air. The page intervals
+cover a six-second walk. GPU timestamps cover the first through last
+pass at 180 evenly spaced poses on a separate traversal in the same
+launch. All four runs finished with no close trees waiting to load.
+
+| Measurement | A1 | B1 | A2 | B2 |
+| --- | ---: | ---: | ---: | ---: |
+| System load at start / highest | 13.45 / 13.45 | 10.03 / 10.06 | 8.96 / 10.35 | 15.46 / 20.44 |
+| Page median / p95 (ms) | 16.700 / 16.800 | 16.700 / 16.800 | 16.700 / 16.700 | 16.700 / 16.800 |
+| Page above 20 ms | 2/361 (0.55%) | 2/361 (0.55%) | 1/361 (0.28%) | 16/359 (4.46%) |
+| GPU median / p95 (ms) | 15.149 / 15.900 | 15.517 / 16.236 | 15.310 / 16.171 | 15.617 / 18.427 |
+| GPU above 20 ms | 0/180 | 0/180 | 0/180 | 0/180 |
+| Composite median (ms) | 0.434 | 0.462 | 0.439 | 0.461 |
+| Renderer walk peak and rest (MB) | 1450.54 | 1445.29 | 1453.25 | 1447.94 |
+| Driver peak before walk (MB) | 2288.10 | 2222.70 | 2209.53 | 2166.73 |
+| Driver walk peak (MB) | 1954.79 | 1888.14 | 1946.53 | 1954.26 |
+| Driver at rest, median (MB) | 1891.28 | 1888.14 | 1895.41 | 1885.25 |
+
+The driver figures sample the browser GPU process every 50 ms in
+decimal MB. All four maxima occurred during preparation after loading
+the stand, 8.49–9.72 s from page start. The walks began at 17.77–24.65 s.
+The earlier 2432 MB peak did not recur. B2 includes other work raising
+system load to 20.44. Keep its slower intervals in the result. The
+different loads prevent isolating the lighting cost from that tail.
+These times precede the later join with #539.
+
+### Earlier checks under load
+
+One paired moving creek walk at 2560 × 1440, four samples,
 one lock hold. System load 21.3 → 19.0 → 14.8. Same headless browser.
 
 | Measurement | Base | Changed |
@@ -385,7 +424,7 @@ one lock hold. System load 21.3 → 19.0 → 14.8. Same headless browser.
 | Driver at startup / rest (MB) | 2046.7 / 1897.0 | 2383.7 / 1898.7 |
 
 The code adds no resources or bytes to either vertex format. The
-driver's higher transient peak needs a quiet repeat before a verdict.
+driver's higher transient peak prompted the matched walks above.
 
 The short repeat after the coverage fixes missed the timing targets.
 At system load 71.75 → 83.25 the page took 16.6 ms median and 66.615 ms
@@ -394,7 +433,6 @@ at p95, with 102 of 298 intervals over 20 ms (34.23%). The card took
 composite took 0.459 ms median. The driver reported 2432.0 MB at peak
 and 1961.5 MB at rest. Renderer allocations reached 1596.9 MB. These
 figures come from a separate launch at a much higher system load.
-Both timing and memory remain unverified pending the paired quiet run.
 
 ## Other live views
 

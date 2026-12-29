@@ -56,3 +56,8 @@ at both levels before using the card. The sunlight pass attenuated
 the first coverage labels and an equality check then lost every label.
 Those two probes took about 110 seconds. Read labels by range after
 sunlight and check the three nested counts at every pixel.
+
+2026-12-29. The two stills after the join waited nearly sixteen minutes
+for a reserved measurement on the same machine. Preparing the timing
+summary used part of that wait. Sending the capture request when the
+slot ends would avoid holding a builder while the machine stays quiet.
