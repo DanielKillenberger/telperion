@@ -86,7 +86,7 @@ impl BarkBakeInputs {
 #[derive(Default, Debug, PartialEq, Clone, Copy)]
 pub struct LeafAnatomy {
     pub span: [f32; 4],
-    pub outline: [f32; 8],
+    pub outline: [f32; 10],
     pub geometry: u64,
 }
 
@@ -136,24 +136,24 @@ impl LeafAnatomy {
             span = [size.y, size.x, size.z];
         }
         Ok(Self {
-            outline: element.anatomy.as_ref().map_or([0.0; 8], |a| a.outline),
+            outline: element.anatomy.as_ref().map_or([0.0; 10], |a| a.outline),
             geometry: key.finish(),
             span: [span[0], span[1], span[2], element.section_roundness].map(|x| x as f32),
         })
     }
 }
 
-/// 20 continuous `f32` inputs driving the 1024² SDF palmate/serrated leaf
+/// 22 continuous `f32` inputs, and two that fill the last vector, driving the 1024² SDF palmate/serrated leaf
 /// synthesizer (`leaf_bake.wgsl` and `cpu::bake_leaf_maps`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LeafBakeInputs {
-    pub values: [f32; 20],
+    pub values: [f32; 24],
     pub geometry: u64,
 }
 
 impl LeafBakeInputs {
     pub fn from_material_and_anatomy(m: &MaterialParams, anatomy: LeafAnatomy) -> Self {
-        let mut values = [0.0f32; 20];
+        let mut values = [0.0f32; 24];
         values[..8].copy_from_slice(
             &[
                 m.vein_scale,
@@ -168,7 +168,7 @@ impl LeafBakeInputs {
             .map(|x| x as f32),
         );
         values[8..12].copy_from_slice(&anatomy.span);
-        values[12..].copy_from_slice(&anatomy.outline);
+        values[12..22].copy_from_slice(&anatomy.outline);
         Self {
             values,
             geometry: anatomy.geometry,

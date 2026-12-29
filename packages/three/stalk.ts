@@ -79,7 +79,7 @@ export function layStalks(material: MeshStandardMaterial, tsl: typeof TSL, stalk
     if (!object.isInstancedMesh || !geometry.hasAttribute("aAlong")) return at;
     if (!asked.has(wgpu)) asked.set(wgpu, stalkFunction(t, wgpu));
     const along = t.attribute("aAlong", "vec3"), kind = t.attribute("aShade", "vec4").y, organ = kind.greaterThan(0.25).and(kind.lessThan(0.75));
-    const placed = placedColumns(t, object);
+    const placed = placedColumns(t);
     t.If(organ.and(along.x.lessThan(-0.5)), () => {
       const stage = stalk.staged ? t.attribute("aStage", "vec4").yw : t.vec2(0, 1);
       const laid = asked.get(wgpu)(along.xy, t.mat4(...placed), stage, rows, load).toVar();

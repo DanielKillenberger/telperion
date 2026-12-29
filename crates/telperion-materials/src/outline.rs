@@ -18,8 +18,8 @@ const SAMPLES: usize = 4;
 /// leaf that fills under half the square would average below the half and
 /// vanish from afar, so the alpha outside it is not zero but the floor that
 /// holds the whole square's average at the half.
-pub fn leaf_mask(outline: &[f32; 8], roundness: f32) -> Option<Vec<u8>> {
-    let mut v = [roundness; 9];
+pub fn leaf_mask(outline: &[f32; 10], roundness: f32) -> Option<Vec<u8>> {
+    let mut v = [roundness; 11];
     v[1..].copy_from_slice(outline);
     if cuts(&v)[3] == 0.0 {
         return None;
@@ -27,7 +27,7 @@ pub fn leaf_mask(outline: &[f32; 8], roundness: f32) -> Option<Vec<u8>> {
     let step = 1.0 / MASK_EDGE as f32;
     let inside = |x: f32, y: f32| {
         let (s, side) = (x * step, 2.0 * y * step - 1.0);
-        margin(s, side, ray_frame(s, side), &v)[1] >= 0.0
+        margin(s, side, &ray_frame(s, side, &v), &v)[1] >= 0.0
     };
     let centres: Vec<bool> = (0..MASK_EDGE * MASK_EDGE)
         .map(|i| {
@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn a_margin_is_cut_by_degree() {
         let area = |depth: f32| {
-            leaf_mask(&[0.5, 0.7, 0.8, 5.0, depth, 0.0, 0.0, 0.0], 0.0).map_or(1.0, |m| {
+            leaf_mask(&[0.5, 0.7, 0.8, 5.0, depth, 0.0, 0.0, 0.0, 7.0, 1.0], 0.0).map_or(1.0, |m| {
                 m.iter().filter(|&&a| a >= 128).count() as f64 / m.len() as f64
             })
         };

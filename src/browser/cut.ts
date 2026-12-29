@@ -2,8 +2,11 @@
  * its own, which grows the page's tree once more and holds it, tells for each
  * cut which triangles and leaves fall, and makes the faces the tool left. */
 import { finite, wire } from "./wire";
+import { faces, lots, type CutFaces, type CutLot, type CutPart } from "./lots";
 import type { Family } from "./presets";
 import { wasmSource } from "../wasm-source";
+
+export type { CutFaces, CutLot, CutPart, LotPart } from "./lots";
 
 /** A tool by name, or the eleven numbers of one of the caller's own, in
  * metres: `packages/three/README.md` lists them. */
@@ -25,17 +28,9 @@ export interface CutOptions {
   ground?: CutPlane;
 }
 
-/** The faces of one cut as one mesh. `places` holds three numbers a vertex, the
- * start of its face's row in `table`, the share of the way out and the side of
- * the cut; `normals` the normal and the share of the sky; `rows` where the row
- * of each face starts. */
-export interface CutFaces { positions: Float32Array; normals: Int16Array; places: Float32Array; indices: Uint32Array; table: Float32Array; rows: number[] }
-/** Some of a chunk's triangles, with the points of the divided ones, two
- * vertices and the share of the way between them each. */
-export interface CutPart { index: Uint16Array | Uint32Array; points: Uint16Array }
 /** One chunk's triangles: all stay (0), all fall with a stem (one more than
- * it), or what stays and what falls with each stem. */
-export type CutChunk = number | { stays: CutPart; falls: (CutPart & { stem: number })[] };
+ * it), or what stays and what goes on being drawn from it by the heaviest. */
+export type CutChunk = number | { stays: CutPart; falls?: CutPart };
 export type CutBulk = readonly [kg: number, x: number, y: number, z: number];
 export interface CutMade {
   chunks: CutChunk[];
@@ -47,6 +42,8 @@ export interface CutMade {
   own: number;
   /** The same of each piece: those, and one of all the other stems if there are any. */
   pieces: CutBulk[];
+  /** The wood of every piece but the heaviest, in vertices of its own. */
+  lots: { piece: number; lot: CutLot }[];
   /** For each thirtieth of a second where the others are by then: the middle
    * and the turn of each. */
   ways: Float32Array;
@@ -99,11 +96,17 @@ type Numbers = Float32Array | Uint32Array | Uint16Array | Int16Array;
 const read = <T extends Numbers>(core: Core, type: new (b: ArrayBuffer, at: number, n: number) => T, field: number, chunk = 0, each = 1): T =>
   new type(core.memory.buffer as ArrayBuffer, core.cut_ptr(field, chunk) >>> 0, core.cut_len(field, chunk) * each).slice() as T;
 
-function faces(core: Core, fine: boolean): CutFaces {
+/** The faces of the last cut, each for the piece its stem is in or is. */
+function made(core: Core, fine: boolean, runs: CutMade["runs"], own: number): CutFaces {
   const rows = answer(core, core.cut_face(+fine)) as number[];
-  return { rows, positions: read(core, Float32Array, 6), normals: read(core, Int16Array, 7), places: read(core, Float32Array, 8), indices: read(core, Uint32Array, 9), table: read(core, Float32Array, 10) };
+  const all = { rows, positions: read(core, Float32Array, 6), normals: read(core, Int16Array, 7), places: read(core, Float32Array, 8), indices: read(core, Uint32Array, 9), table: read(core, Float32Array, 10) };
+  return faces(all, runs.map(([, stem]) => stem < own ? [stem, 0] : [own, stem - own]));
 }
-const buffers = (of: object): ArrayBufferLike[] => Object.values(of).filter(ArrayBuffer.isView).map(view => view.buffer);
+/** Every buffer in an answer, to be handed over. */
+function buffers(of: unknown): ArrayBufferLike[] {
+  if (ArrayBuffer.isView(of)) return [of.buffer];
+  return of && typeof of === "object" ? Object.values(of).flatMap(buffers) : [];
+}
 
 /** Of each leaf, flower or prickle the stem it falls with (`CutMade.leaves`). */
 function falls(core: Core, field: number): Uint32Array {
@@ -118,7 +121,7 @@ function together(stems: readonly CutBulk[]): CutBulk {
 }
 
 /** WebGL2 reads 0xffff in a 16-bit index buffer as a primitive restart. */
-const indices = (of: Uint16Array) => of.includes(0xffff) ? Uint32Array.from(of) : of;
+const indices = (of: Uint16Array) => of.includes(0xffff) ? new Uint32Array(of) : of;
 
 worker.onmessage = async ({ data }) => {
   try {
@@ -130,26 +133,33 @@ worker.onmessage = async ({ data }) => {
     }
     const { smallest = 1, ground = { point: [0, 0, 0], normal: [0, 1, 0] } } = data;
     write(held, JSON.stringify({ ...data, smallest, ground }, finite));
-    const said = answer(held, held.cut_make()) as Omit<CutMade, "chunks" | "pieces"> & { chunks: (number | [stem: number, indices: number, points: number][])[]; more: boolean } | null;
+    const said = answer(held, held.cut_make()) as Omit<CutMade, "chunks" | "pieces" | "lots"> & { chunks: (number | [stem: number, indices: number, points: number][])[]; more: boolean } | null;
     if (!said) {
       worker.postMessage({ made: null, more: false });
       return;
     }
-    const chunks = said.chunks.map((way, k): CutChunk => {
+    const { more, own, stems, runs } = said, light = stems.slice(own), pieces = [...stems.slice(0, own), ...light.length ? [together(light)] : []];
+    const wood = pieces.map((): Parameters<typeof lots>[0][number][] => []);
+    const chunks = said.chunks.map((way, chunk): CutChunk => {
       if (typeof way === "number") return way;
-      const all = read(held, Uint16Array, 1, k), points = read(held, Uint16Array, 3, k, 4);
+      const all = read(held, Uint16Array, 1, chunk), points = read(held, Uint16Array, 3, chunk, 4);
+      const parted: CutChunk = { stays: { index: indices(read(held, Uint16Array, 0, chunk)), points: read(held, Uint16Array, 2, chunk, 4) } };
       let index = 0, point = 0;
-      return {
-        stays: { index: indices(read(held, Uint16Array, 0, k)), points: read(held, Uint16Array, 2, k, 4) },
-        falls: way.map(([stem, more, divided]) => ({ stem, index: indices(all.slice(index, index += more)), points: points.slice(point, point += 4 * divided) })),
-      };
+      for (const [stem, more, divided] of way) {
+        const part = { index: all.subarray(index, index += more), points: points.subarray(point, point += 4 * divided) };
+        if (stem < own && !stem) parted.falls = { index: indices(part.index.slice()), points: part.points.slice() };
+        else if (stem < own) wood[stem].push({ ...part, chunk, stem: 0 });
+        else wood[own].push({ ...part, chunk, stem: stem - own });
+      }
+      return parted;
     });
-    const { more, ...told } = said, light = said.stems.slice(said.own), pieces = [...said.stems.slice(0, said.own), ...light.length ? [together(light)] : []];
-    const made: CutMade = { ...told, chunks, pieces, ways: read(held, Float32Array, 11), leaves: falls(held, 4), flowers: falls(held, 5), prickles: falls(held, 12), faces: faces(held, false) };
-    const parted = chunks.flatMap(c => typeof c === "number" ? [] : [c.stays, ...c.falls].flatMap(buffers));
-    worker.postMessage({ made, more }, [...parted, ...buffers(made), ...buffers(made.faces)]);
+    const cut: CutMade = {
+      ...said, chunks, pieces, lots: wood.flatMap((wood, piece) => lots(wood).map(lot => ({ piece, lot }))), ways: read(held, Float32Array, 11),
+      leaves: falls(held, 4), flowers: falls(held, 5), prickles: falls(held, 12), faces: made(held, false, runs, own),
+    };
+    worker.postMessage({ made: cut, more }, buffers(cut));
     if (more) {
-      const fine = faces(held, true);
+      const fine = made(held, true, runs, own);
       worker.postMessage({ faces: fine }, buffers(fine));
     }
   } catch (error) {

@@ -1,6 +1,7 @@
 //! How a tree is drawn at a few places along its limbs, read from the samples
 //! its runs are swept over.
 use super::{curve::HAIR, rings, samples, shoulders, Sample, SurfaceExtra, SurfaceParams};
+use crate::math::sort_by;
 use crate::pipeline::{grow::Solid, SLIVER_M};
 use crate::tree::{CutPlace, SawPlane, Seen, Tree};
 use crate::Result;
@@ -62,7 +63,7 @@ pub(crate) fn entered(
     let distance = rings::distances(tree)?;
     let run_of = |&n: &u32| paths.node_to_path[n as usize];
     let mut runs: Vec<_> = near.iter().map(run_of).collect();
-    runs.sort_unstable();
+    sort_by(&mut runs, usize::cmp);
     runs.dedup();
     let mut line = Vec::new();
     let mut first = |run: usize| {

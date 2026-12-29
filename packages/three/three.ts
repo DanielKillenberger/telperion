@@ -137,7 +137,8 @@ export class TelperionThreeTree extends Group {
     copied.forEach((child, k) => {
       const original = source.children[k];
       shadowed(child, original);
-      if (original instanceof InstancedMesh && original.geometry.hasAttribute("aStage"))
+      // Developing flowers and cut faces ask for what their renderer needs.
+      if (original instanceof InstancedMesh && original.geometry.hasAttribute("aStage") || original.name === "cut")
         child.onBeforeRender = original.onBeforeRender;
     });
     this.meshes.push(...copied);

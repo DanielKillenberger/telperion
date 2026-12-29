@@ -1087,23 +1087,43 @@ Lobes along each margin; 0 is an entire margin. The most is what the mask still 
 
 ### `/element/lobeDepth`
 
-How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses.
+How far each sinus cuts toward the midrib, 0 to 1, and how deep the gaps between the main veins are where `palmate` spreads them. At zero the blade is whole, whatever the lobe count says; at one the main veins stand as separate rays.
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 7, as invalid input `leaf lobe depth`
-- dormant: `lobeCount` zero
-- blend: linear; tuning: `leaf_lobe_depth` (how far each sinus cuts toward the midrib; at zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses), window its bounds (validated bound), steps 0.15 and 0.3
+- dormant: `lobeCount` and `palmate` zero
+- blend: linear; tuning: `leaf_lobe_depth` (how far each sinus cuts toward the midrib, and how deep the gaps between the main veins of a palmate leaf are; at zero the blade is whole, at one a palmate leaf is separate rays), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/element/lobeBluntness`
+
+How blunt the lobes end, the rays of a palmate leaf and the lobes along a midrib alike: 0 pointed, as a red oak's, 1 round, as a white oak's or a fig's.
+
+- real, share, [0, 1], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 15, as invalid input `leaf lobe bluntness`
+- dormant: `lobeCount` or `lobeDepth` zero, and `palmate` zero
+- blend: linear; tuning: `leaf_lobe_bluntness` (how blunt lobes and rays end, pointed at zero and round at one), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/palmate`
 
-Radiation from an axial blade to seven pointed rays from the petiole.
+How far the blade is laid out about main veins that leave the stalk together, instead of along one midrib. `mainVeins` counts them and `lobeDepth` cuts between them.
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 9, as invalid input `leaf palmate`
 - dormant: `card` or needle
-- blend: linear; tuning: `leaf_palmate` (radiation from an axial blade to seven pointed rays from the petiole), window its bounds (validated bound), steps 0.1 and 0.25
+- blend: linear; tuning: `leaf_palmate` (from a blade along one midrib to one about main veins that leave the stalk together), window its bounds (validated bound), steps 0.1 and 0.25
+
+### `/element/mainVeins`
+
+The main veins that leave the stalk together, the middle one with them. Between two odd counts the last pair is part grown. They stand closer the more there are.
+
+- real, veins, [1, 11], default 7
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 14, as invalid input `leaf main veins`
+- dormant: `palmate` zero
+- blend: linear; tuning: `leaf_main_veins` (main veins that leave the stalk of a palmate leaf together), window its bounds (validated bound), steps 1 and 2
 
 ### `/element/serrationDepth`
 
