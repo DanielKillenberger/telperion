@@ -131,9 +131,14 @@ impl Scene for Plain {
 
 #[test]
 fn a_kept_bark_is_neither_coloured_nor_sized_nor_moved() {
-    let beech = params::by_identity("european-beech").unwrap();
-    let starts = vec![Start::new("european-beech", beech.clone())];
-    let rows = sweep::rows_of(&[beech.clone(), params::by_identity("scots-pine").unwrap()]);
+    let all = params::CATALOGUE
+        .iter()
+        .filter_map(|known| params::by_identity(known.1).ok());
+    let ridged = all.filter(|f| f.material.ridge_scale > 0.0 && f.age > 0.0);
+    let known: Vec<Family> = ridged.take(2).collect();
+    let rows = sweep::rows_of(&known);
+    let tree = known[0].clone();
+    let starts = vec![Start::new("a-tree", tree.clone())];
     let shelf = &Shelf { starts, rows };
     let maker = Maker {
         shelf,
@@ -144,7 +149,7 @@ fn a_kept_bark_is_neither_coloured_nor_sized_nor_moved() {
     let drawn = |kept: bool| {
         let mut making = Making::new("a-tree", json!({}), brown.clone(), 0.0);
         (making.girth, making.set.bark_kept) = (Some(1.0), kept);
-        let drawn = block_on(maker.drawn(&mut making, beech.clone(), &measures, true));
+        let drawn = block_on(maker.drawn(&mut making, tree.clone(), &measures, true));
         let family = drawn.ok().unwrap().0;
         making.steps.push(Step {
             family: family.clone(),
@@ -161,10 +166,10 @@ fn a_kept_bark_is_neither_coloured_nor_sized_nor_moved() {
         rows.map(|e| e.get(f).number()).collect()
     };
     let (kept, mut making) = drawn(true);
-    assert_eq!(bark(&kept), bark(&beech));
+    assert_eq!(bark(&kept), bark(&tree));
     let (fitted, _) = drawn(false);
-    assert!(fitted.material.bark_red != beech.material.bark_red);
-    assert!(fitted.material.ridge_scale < beech.material.ridge_scale);
+    assert!(fitted.material.bark_red != tree.material.bark_red);
+    assert!(fitted.material.ridge_scale < tree.material.ridge_scale);
     for parameter in ["/material/bark", "/material/ridgeScale"] {
         let moved = json!({"moves": [{"parameter": parameter, "by": 1}]});
         let refused = block_on(maker.improve(&mut making, &moved));
