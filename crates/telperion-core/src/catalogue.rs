@@ -26,11 +26,20 @@ pub use reference::reference;
 pub use scalar::{Kind, Scalar, Typed};
 pub use walk::{degrees, linear, walk, weighted};
 
+/// What opens a saved tree: `engine.open` in npm, `telperion_family_open` in C.
+macro_rules! opens {
+    () => {
+        "; a saved tree opens with `open`"
+    };
+}
+/// The end of `saved!`, which `open` leaves out of a refusal of its own.
+pub const OPENS: &str = opens!();
+
 /// Why a row that trees saved with 0.6.x still state is refused, and what opens such a
-/// tree: `engine.open` in npm, `telperion_family_open` in C.
+/// tree.
 macro_rules! saved {
     ($why:literal) => {
-        concat!($why, "; a saved tree opens with `open`")
+        concat!($why, opens!())
     };
 }
 

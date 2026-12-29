@@ -177,6 +177,7 @@ fn a_bare_trunk_no_release_could_save_is_refused_by_name() {
     ] {
         let why = refusal(&kept_bare(bare, Some(strength)));
         assert!(why.contains(name), "{why}");
+        assert!(!why.contains("opens with `open`"), "{why}");
     }
 }
 
@@ -237,9 +238,10 @@ fn an_older_bark_keeps_the_plates_it_was_drawn_with() {
     let both = put(peels, "/material/plateStretch", json!(2.0));
     let why = refusal(&both);
     assert!(
-        why.contains("/material/plateElongation is now") && why.contains("opens with `open`"),
+        why.contains("states both /material/plateElongation and /material/plateStretch"),
         "{why}"
     );
+    assert!(!why.contains("opens with `open`"), "{why}");
     let new = put(today(), "/material/plateStretch", json!(2.0));
     assert_eq!(opened(&new), new);
 }
@@ -271,7 +273,11 @@ fn an_older_bark_sheds_what_its_curl_let_it_show() {
         );
     }
     let both = put(older, "/material/barkShedding", json!(0.5));
-    assert!(refusal(&both).contains("/material/exfoliation is now"));
+    let why = refusal(&both);
+    assert!(
+        why.contains("states both /material/exfoliation and /material/barkShedding"),
+        "{why}"
+    );
     let new = put(today(), "/material/barkShedding", json!(0.5));
     assert_eq!(opened(&new), new);
 }
