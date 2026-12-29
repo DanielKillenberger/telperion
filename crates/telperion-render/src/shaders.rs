@@ -3,6 +3,7 @@
 //! source. WGSL has no include of its own: a lit shader is the prelude, the
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
+use telperion_core::foliage::Develops;
 use telperion_materials::wgsl;
 use telperion_materials::wgsl::{
     BARK, CUT_LOOK, CUT_TOOL, LENTICEL, LIMB_LAYERED, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK,
@@ -128,10 +129,10 @@ pub(crate) fn sky() -> String {
 /// then the organ's unit and its stalks (fn-253).
 #[cfg(test)]
 pub(crate) fn foliage() -> String {
-    foliage_variant(false)
+    foliage_variant(Develops::Not)
 }
 
-pub(crate) fn foliage_variant(developing: bool) -> String {
+pub(crate) fn foliage_variant(develops: Develops) -> String {
     let source = lit(&format!(
         "{LEAF}\n{RACHIS}\n{UNIT}\n{STALK}\n{ORGAN}\n{LIMBS}\n{}",
         wgsl!(
@@ -140,16 +141,16 @@ pub(crate) fn foliage_variant(developing: bool) -> String {
             "shaders/foliage.wgsl"
         )
     ));
-    if developing {
-        // Shorten the hanging stalk before the ground clamp. The ordinary
-        // variant keeps its existing full-length clamp in rachis_vertex.
-        source.replace("vertex.y = max(vertex.y, 0.0);", "")
-    } else {
-        source
-            .split_inclusive('\n')
-            .filter(|line| !line.trim_end().ends_with("// FRUIT"))
-            .collect()
+    let source = match develops {
+        Develops::Cone => source,
+        _ => without(&source, "// CONE"),
+    };
+    if develops == Develops::Not {
+        return without(&source, "// FRUIT");
     }
+    // Shorten the hanging stalk before the ground clamp. The ordinary
+    // variant keeps its existing full-length clamp in rachis_vertex.
+    source.replace("vertex.y = max(vertex.y, 0.0);", "")
 }
 
 // Strip the additional varying and every use at source, so even a
@@ -461,7 +462,14 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
             inspection(peeling_wood(true), true),
         ),
         ("inspect foliage", inspection(foliage(), true)),
-        ("inspect fruit", inspection(foliage_variant(true), true)),
+        (
+            "inspect fruit",
+            inspection(foliage_variant(Develops::Stage), true),
+        ),
+        (
+            "inspect cones",
+            inspection(foliage_variant(Develops::Cone), true),
+        ),
         ("inspect forest foliage", inspection(forest_foliage(), true)),
         ("inspect forest flower", inspection(forest_flower(), true)),
         ("inspect forest wood", inspection(forest_wood(), true)),
@@ -469,11 +477,16 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest scene", forest_scene()),
         ("sky", sky()),
         ("foliage", foliage()),
-        ("developing_organ", foliage_variant(true)),
+        ("developing_organ", foliage_variant(Develops::Stage)),
+        ("cones", foliage_variant(Develops::Cone)),
         ("forest organ", without_close_search(foliage())),
         (
             "forest developing organ",
-            without_close_search(foliage_variant(true)),
+            without_close_search(foliage_variant(Develops::Stage)),
+        ),
+        (
+            "forest cones",
+            without_close_search(foliage_variant(Develops::Cone)),
         ),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),

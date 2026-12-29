@@ -346,6 +346,18 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // Beside slot 15: how each vertex's blade shows, one byte
         // (`frame::flat`).
         44 => of(&o.element_blades),
+        // Beside slots 27 and 36, where the flowers have become cones: six
+        // f32 a vertex, the foot its scale turns about and the turn that shuts
+        // it; and two bytes a placement, how large its scales are and how far
+        // they stand open.
+        45 => {
+            let hinges = &o.organ_hinges;
+            (hinges.as_ptr().cast(), 6 * hinges.len())
+        }
+        46 => o
+            .organ
+            .as_ref()
+            .map_or(EMPTY, |i| (i.scales.as_ptr().cast(), 2 * i.scales.len())),
         _ => EMPTY,
     }
 }

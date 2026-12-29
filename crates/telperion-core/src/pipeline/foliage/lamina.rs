@@ -67,6 +67,8 @@ impl Lamina {
         } else {
             p.connector_length * (1.0 - p.scale_appress)
         };
+        // What lies behind the stalk's end hangs down beside it.
+        let base = base - outline::basal(&p) * p.length;
         let mut lamina = Self {
             cover: outline::carrier(&p),
             follows: follows(&p, p.axial_segments),
@@ -96,7 +98,7 @@ impl Lamina {
     }
 
     /// How far the blade stands out of its plane at `t`.
-    fn bend(&self, t: f64) -> f64 {
+    pub fn bend(&self, t: f64) -> f64 {
         let (p, s) = (&self.p, self.p.scale_appress);
         if s == 0.0 {
             p.curl * p.length * t * t
@@ -195,6 +197,19 @@ impl Lamina {
     /// cut. A flat blade is taken unrolled, a round one as the outline it
     /// shows on a scanner, which is how leaf mass per area is measured.
     fn area(&self) -> [f64; 2] {
+        let (mut all, mut within) = (0., 0.);
+        self.places(&mut |area, _, inside| {
+            all += area;
+            if inside {
+                within += area;
+            }
+        });
+        [all, within]
+    }
+
+    /// Calls `place` with the area of each small piece of the blade, where it
+    /// lies, and whether that is within the cut margin.
+    fn places(&self, place: &mut dyn FnMut(f64, [f32; 2], bool)) {
         let round = self.p.section_roundness;
         let flat = Self {
             p: ElementParams {
@@ -211,18 +226,40 @@ impl Lamina {
         };
         let leaf = margin::outline(round, outline::cut(&self.p));
         let whole = margin::cuts(&leaf)[3] == 0.;
-        let (mut all, mut within) = (0., 0.);
         flat.cells(self.fine(), |quad, [along, across]| {
             let shown = quad.map(|v| Vec3::new(v.x, v.y, 0.));
             let area = ((1. - round) * doubled(quad) + round * doubled(shown)) / 2.;
-            all += area;
             let [s, side] = [along as f32, across as f32];
-            if whole || margin::margin(s, side, &margin::ray_frame(s, side, &leaf), &leaf)[1] >= 0.
-            {
-                within += area;
+            let inside = whole
+                || margin::margin(s, side, &margin::ray_frame(s, side, &leaf), &leaf)[1] >= 0.;
+            place(area, [s, side], inside);
+        });
+    }
+
+    /// What speaks for each section as the one a far mesh keeps between base
+    /// and tip, beside its width: how much of the leaf that mesh would draw.
+    /// The more, the further the blade grows back past its stalk, for its first
+    /// strip starts in a point and cuts the lobes there.
+    pub fn lean(&self) -> Vec<f64> {
+        let basal = outline::basal(&self.p);
+        if basal == 0. {
+            return Vec::new();
+        }
+        let leaf = margin::outline(self.p.section_roundness, outline::cut(&self.p));
+        // Base and tip are kept whatever speaks for them.
+        let rows: Vec<_> = (1..self.p.axial_segments)
+            .map(|row| self.station(row) as f32)
+            .collect();
+        let mut drawn = vec![0.; rows.len() + 1];
+        self.places(&mut |area, [s, side], inside| {
+            for (row, drawn) in rows.iter().zip(&mut drawn[1..]).filter(|_| inside) {
+                let strip = (s / row).min((1. - s) / (1. - row));
+                if side.abs() <= strip * margin::mesh_reach(*row, &leaf) {
+                    *drawn += basal * area;
+                }
             }
         });
-        [all, within]
+        drawn
     }
 
     /// Stations close together at both ends, where a blade widens fastest.

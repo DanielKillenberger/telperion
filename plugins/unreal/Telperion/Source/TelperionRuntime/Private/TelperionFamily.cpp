@@ -1,5 +1,6 @@
 #include "TelperionFamily.h"
 
+#include "Misc/FileHelper.h"
 #include "TelperionFFIWrappers.h"
 #include "TelperionRuntimeModule.h"
 
@@ -85,6 +86,22 @@ bool TelperionFamily::Open(const FString& Document, FString& Out, int32& OutSeed
     }
     OutSeed = static_cast<int32>(Seed);
     OutAgeYears = static_cast<int32>(Age);
+    return true;
+}
+
+bool TelperionFamily::OpenFile(const FString& FilePath, FString& Out, int32& OutSeed, int32& OutAgeYears)
+{
+    FString Document;
+    if (!FFileHelper::LoadFileToString(Document, *FilePath))
+    {
+        UE_LOG(LogTelperion, Error, TEXT("Cannot read Family JSON file '%s'"), *FilePath);
+        return false;
+    }
+    if (!Open(Document, Out, OutSeed, OutAgeYears))
+    {
+        UE_LOG(LogTelperion, Error, TEXT("Family JSON file '%s' grew no tree"), *FilePath);
+        return false;
+    }
     return true;
 }
 

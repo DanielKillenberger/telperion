@@ -31,7 +31,7 @@ SEED="${SEED:-}"
 
 RECOOK_DEFAULTS=0
 TREE_CHECKS=()
-ONLY=(Blossoms Autumn Picture Levels Families Wind Pose Years Cuts)
+ONLY=(Start Blossoms Autumn Picture Levels Families Wind Pose Years Cuts)
 SKIP_CARGO=0
 OPTICS=()
 for arg in "$@"; do

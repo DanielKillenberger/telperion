@@ -1550,7 +1550,7 @@ PetalSurface petal_surface(float2 p_6, float2 pixel_3, float2 seed_8, float2 rad
     float resolved_1 = (1.0 - smoothstep(0.12, 0.85, max(pixel_3.x, pixel_3.y)));
     float2 direction = (radial * rsqrt(max(dot(radial, radial), 1e-12)));
     float age_4 = (seed_8.x - 0.5);
-    float petal = dot(direction, (seed_8 - (0.5).xx));
+    float petal_1 = dot(direction, (seed_8 - (0.5).xx));
     float rim_2 = smoothstep(0.08, 1.0, (p_6.x + ((0.24 * p_6.y) * p_6.y)));
     float blush = ((0.5 - rim_2) * (1.0 + (0.42 * age_4)));
     float flare = (1.18 - (0.46 * p_6.x));
@@ -1562,11 +1562,27 @@ PetalSurface petal_surface(float2 p_6, float2 pixel_3, float2 seed_8, float2 rad
     float ribs = dot((cos(phase_4) * weight_2), float3(0.24, 0.2, 0.18));
     float tilt = dot((sin(phase_4) * weight_2), float3(0.036, 0.034, 0.041));
     float cell_3 = ((sin(((261.0 * p_6.x) + seed_8.y)) * cos(((176.0 * p_6.y) + seed_8.x))) * (1.0 - smoothstep(0.15, 0.46, ((42.0 * pixel_3.x) + (29.0 * pixel_3.y)))));
-    float density_2 = (((((0.21 * age_4) + (0.145 * petal)) - (0.36 * blush)) - (0.17 * ribs)) + (0.038 * cell_3));
+    float density_2 = (((((0.21 * age_4) + (0.145 * petal_1)) - (0.36 * blush)) - (0.17 * ribs)) + (0.038 * cell_3));
     float warmth_2 = (((0.23 * blush) + (0.105 * (seed_8.y - 0.5))) + (0.085 * ribs));
     float3 tint_2 = ((density_2).xxx + (float3(0.45, -0.32, -0.72) * warmth_2));
     const PetalSurface petalsurface = ConstructPetalSurface(((1.0).xxx + (resolved_1 * tint_2)), (float2((-0.36 * p_6.y), 1.0) * tilt), (1.0 + (resolved_1 * ((0.19 * ribs) - (0.14 * rim_2)))), (resolved_1 * ((0.7 + (0.16 * cell_3)) - (0.09 * ribs))));
     return petalsurface;
+}
+
+float3 scale_colour(float3 petal, float3 skin, float petals, float ripe)
+{
+    return lerp(lerp(float3(0.052, 0.078, 0.022), petal, petals), skin, ripe);
+}
+
+float scale_shade(float2 at, float blur_3, float open, bool inward)
+{
+    float2 coord_5 = clamp(at, float2(0.0, -1.0), (1.0).xx);
+    float deep = (lerp(lerp(0.4, 0.55, open), 1.0, smoothstep(0.36, 0.97, coord_5.x)) * (inward ? 0.8 : 1.0));
+    float end = (coord_5.x + ((coord_5.y * coord_5.y) / 6.0));
+    float wide = max(blur_3, 0.012);
+    float lip = smoothstep((0.945 - wide), (0.945 + wide), end);
+    float under = (smoothstep(0.8, 0.93, end) * (1.0 - lip));
+    return (deep * (1.0 + (((0.55 * lip) - (0.38 * under)) * saturate((1.0 - (4.0 * (wide - 0.012)))))));
 }
 
 float fruit_noise(float3 p_7, float footprint_4)
@@ -1683,7 +1699,7 @@ float3 fruit_normal(float3 gradient, float rough_8, float3 n_5, float facing_1, 
     return (tilted * rsqrt(max(dot(tilted, tilted), 1e-12)));
 }
 
-float4 fruit_skin(float3 p_9, float footprint_6, float2 seed_10, float sunward, float ripe, float4 skin, float pore)
+float4 fruit_skin(float3 p_9, float footprint_6, float2 seed_10, float sunward, float ripe_1, float4 skin_1, float pore)
 {
     float3 offset = float3((seed_10 * 23.0), (seed_10.y * 11.0));
     const float _e18 = fruit_noise(((p_9 * 3.5) + offset), (footprint_6 * 3.5));
@@ -1691,12 +1707,12 @@ float4 fruit_skin(float3 p_9, float footprint_6, float2 seed_10, float sunward, 
     const float _e34 = fruit_noise(((p_9 * float3(22.0, 2.7, 22.0)) + offset), (footprint_6 * 22.0));
     float blush_1 = clamp((((((0.46 + (0.38 * sunward)) + (0.86 * _e18)) + (0.42 * _e25)) + (0.63 * _e34)) + (0.45 * (seed_10.x - 0.5))), 0.0, 1.0);
     float dots = smoothstep(0.86, 0.99, pore);
-    float rind = skin.w;
+    float rind = skin_1.w;
     float3 shift = float3((0.9 + (0.19 * blush_1)), (1.41 - (0.65 * blush_1)), (1.05 - (0.15 * blush_1)));
     float3 unripe = float3(0.1, 0.24, 0.028);
-    float3 gold_1 = (float3(0.71, 0.52, 0.075) * max(skin.x, skin.y));
-    float stage = (ripe * (1.0 - ((0.1 * seed_10.y) * (1.0 - blush_1))));
-    float3 coloured = lerp(unripe, lerp((skin.xyz * shift), gold_1, (0.42 * pow((1.0 - blush_1), 2.0))), stage);
+    float3 gold_1 = (float3(0.71, 0.52, 0.075) * max(skin_1.x, skin_1.y));
+    float stage = (ripe_1 * (1.0 - ((0.1 * seed_10.y) * (1.0 - blush_1))));
+    float3 coloured = lerp(unripe, lerp((skin_1.xyz * shift), gold_1, (0.42 * pow((1.0 - blush_1), 2.0))), stage);
     float brightness_1 = (((((0.92 + (0.16 * seed_10.x)) + ((0.27 + (0.31 * rind)) * _e18)) + ((0.25 + (0.45 * rind)) * _e25)) + (0.24 * _e34)) - (0.13 * pore));
     const float _e134 = fruit_noise(((p_9 * 34.0) + offset.yzx), (footprint_6 * 34.0));
     float wax_1 = (((0.18 * _e25) + (0.24 * _e134)) + (0.1 * _e34));
@@ -2122,7 +2138,7 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_13, float m
     float crest_1 = ((1.0 - smoothstep(0.16, 1.0, d_3)) * ((gap > 0.0) ? edge_3 : 0.0));
     float shade_3 = ((1.0 - smoothstep(0.1, 1.28, d_3)) * ((gap < 0.0) ? edge_3 : 0.0));
     float2 direction_1 = (float2(dot(_e297.inward.xy, tangent), _e297.inward.z) / span_6);
-    float2 inward = (direction_1 / (max(length(direction_1), 1e-5)).xx);
+    float2 inward_1 = (direction_1 / (max(length(direction_1), 1e-5)).xx);
     float roll = lerp(1.42, -0.94, smoothstep(0.18, 0.56, d_3));
     float crack = smoothstep(0.2, 0.55, (-(fibres) - (0.28 * bundles)));
     float grain_3 = (((((1.0 + (0.4 * fibres)) + (0.12 * bundles)) + (0.15 * _e185)) + (0.18 * chips)) - (0.47 * crack));
@@ -2132,7 +2148,7 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_13, float m
     float3 dry = lerp(face_3, (float3(0.86, 0.75, 0.58) * grain_3), (0.28 * crest_1));
     float3 colour_2 = lerp(mean_2, dry, _e95);
     float fresh_2 = ((_e20 * (1.0 - age_5)) * (1.0 - (0.85 * crest_1)));
-    const PeelResponse peelresponse_2 = ConstructPeelResponse(lerp(old_1, saturate(colour_2), aged), fresh_2, (((inward * roll) * _e20) * crest_1), ((0.86 * _e20) * shade_3), _e20, replaced);
+    const PeelResponse peelresponse_2 = ConstructPeelResponse(lerp(old_1, saturate(colour_2), aged), fresh_2, (((inward_1 * roll) * _e20) * crest_1), ((0.86 * _e20) * shade_3), _e20, replaced);
     return peelresponse_2;
 }
 

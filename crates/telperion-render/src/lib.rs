@@ -123,6 +123,8 @@ pub use timing::{orbit as measure_orbit, run as measure};
 use pass::pass;
 pub(crate) use pass::{depth_pipeline, pipeline, Surface};
 pub use pass::{Target, MULTISAMPLE};
+#[cfg(target_arch = "wasm32")]
+use telperion_core::foliage::Develops;
 use telperion_core::{material::MaterialParams, mesh::TreeMesh, surface::Bounds};
 
 /// What one frame cost, in the terms a reader of a timing record needs.
@@ -959,9 +961,9 @@ impl Renderer {
         let mut needs = later::Needs::new();
         needs.extend(self.atlas.programs());
         self.wood.expected(&family.drawn_material(), &mut needs);
-        self.foliage.expected(&self.gpu, false, &mut needs);
-        if let Some(developing) = family.applied().bloom.flowers() {
-            self.organ.expected(&self.gpu, developing, &mut needs);
+        self.foliage.expected(&self.gpu, Develops::Not, &mut needs);
+        if let Some(develops) = family.applied().bloom.flowers() {
+            self.organ.expected(&self.gpu, develops, &mut needs);
         }
         needs
     }

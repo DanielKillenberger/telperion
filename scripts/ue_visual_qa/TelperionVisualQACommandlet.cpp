@@ -795,6 +795,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     {
         TreeActor->DispatchBeginPlay();
     }
+    TreeComp->CommitGrowthBuild(true);
     if (bFamily && !TreeComp->LoadFamilyJsonFile(PresetId, bOwnSeedAndAge))
     {
         UE_LOG(LogTelperionVisualQA, Error, TEXT("%s grew no tree"), *PresetId);
@@ -826,6 +827,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             {
                 Cherry->DispatchBeginPlay();
             }
+            Cherry->TreeComponent->CommitGrowthBuild(true);
             CherryLeafMatIdx = Cherry->TreeComponent->GetLeafSectionMaterialIndex();
             CherryFlowerMatIdx = Cherry->TreeComponent->GetFlowerSectionMaterialIndex();
             if (UInstancedStaticMeshComponent* FC = Cherry->TreeComponent->GetFlowerInstancesComponent())
@@ -1704,6 +1706,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             {
                 MapleActor->DispatchBeginPlay();
             }
+            MapleComp->CommitGrowthBuild(true);
             if (GShaderCompilingManager)
             {
                 GShaderCompilingManager->FinishAllCompilation();

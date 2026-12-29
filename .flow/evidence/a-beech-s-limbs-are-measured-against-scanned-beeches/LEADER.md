@@ -64,7 +64,7 @@ This settles the fault that ours were read from their own wood. Same nine seeds,
 | Side branches a metre of limb | 1.1 | 1.0 | **2.2** | 1.4 | 1.5 | 2.3 |
 | Lowest limb | .38 | .14 | .12 | .12 | .05 | .06 |
 
-- **The angle at the trunk was never wrong.** From wood it read 50 degrees, from points 35, and the scans say 34. The flat limb ends are real: they read the same or worse from points.
+- **The angle at the trunk was never wrong.** From wood it read 50 degrees, from points 35, and the scans say 34. The limb ends are truly too steep, 57 to 63 degrees above level where real ones stand at 36: they read the same or worse from points. (Corrected the same day; this line first called them flat.)
 - The rest agrees with the reading from wood within the noise, so the verdicts of [JOINT.md](JOINT.md) stand.
 
 ## The score did not find it
