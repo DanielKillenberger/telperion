@@ -5001,6 +5001,15 @@ How long a prickle lasts in the mean before the bark sheds it, wearing down over
 - checked: Traits site, rank 54, as invalid value `prickleLife`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/deadWoodYearsPerCm`
+
+How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
+
+- real, yr/cm, [0, ∞], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 55, as invalid value `deadWoodYearsPerCm`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
 ## `/traits/roots`
 
 ### `/traits/roots/plate`

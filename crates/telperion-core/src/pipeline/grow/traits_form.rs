@@ -307,6 +307,12 @@ crate::catalogue::rows! {
             wire: 520, check: value(Site::Traits, 54, "prickleLife"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub dead_wood_years_per_cm: f64 = "deadWoodYearsPerCm" "yr/cm" Bounds::at_least(0.0) => [Grow] {
+            wire: 521, check: value(Site::Traits, 55, "deadWoodYearsPerCm"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -368,6 +374,7 @@ impl Default for FormTraits {
             prickle_length: crate::ranges::default_prickle_length(),
             prickle_hook: 0.0,
             prickle_life: crate::ranges::default_prickle_life(),
+            dead_wood_years_per_cm: 0.0,
             crown_arrest: 0.0,
         }
     }

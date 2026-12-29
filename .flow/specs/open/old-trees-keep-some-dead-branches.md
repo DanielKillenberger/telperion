@@ -31,8 +31,15 @@ Owner, 24 Dec 2026, on the ghost gum: "let's file an issue to have dead branches
 
 - Read in the code on 29 Dec 2026, not run: a limb in debt for two years dies (`pipeline/grow/pass2.rs`) and is then taken out of the tree (`compact_dead`, `pipeline/grow/engine.rs`). `Tree::dead` already carries dead fronds and loose roots into the surface.
 - One source so far, abstract only: dead branches still attached to old Douglas firs lose 4.34 % of their mass a year (Ishii and Kadotani 2006).
+- The paper (R1) is `.flow/evidence/old-trees-keep-some-dead-branches/PAPER.md`; the host approved it on 29 Dec 2026 and decided:
+  - **One row**, `/traits/form/deadWoodYearsPerCm`: the years a centimetre of dead wood's thickness stands. That the time goes with the thickness is our reasoning and no source's, and the code and the docs say so.
+  - **It is a form row, fitted by eye** between about 2 and 8 with old Douglas fir as the anchor. The rule that a wood row moves only with a cited source is for the rows under `/traits/wood`; this row says what is seen.
+  - **Dead limbs are held apart from the living tree**, in the frame of the limb that bears them, so the living tree is the same at every value.
+  - **Dead tops stay out**, and so do trees whose crowns give nothing up: the leader never dies in today's grower. Which limbs die is not touched, and no value is fitted before the growth rules now being written for height and the leader's share are in.
+  - **Four pull requests:** the limbs stand and fall; they look dead; they move as dead wood; the values and pictures of R8. A dead limb keeps the colour of living bark until the second.
+- Leaves and the thinnest twigs still go in the year a limb dies, all at once, as they did (R3's "fine twigs first" holds by thickness for all that is drawn as wood).
 
 ## Open Questions
 
-- Does a limb that dies back over years follow from the same law?
-- What holds a dead branch's memory down on a tree of several hundred years?
+- Does a limb that dies back over years follow from the same law? The paper found it does not: that is about which part of a limb dies, this about how long dead wood stands.
+- What holds a dead branch's memory down on a tree of several hundred years? What has worn away is dropped every year. Measured in `MEASURED.md` beside the paper.

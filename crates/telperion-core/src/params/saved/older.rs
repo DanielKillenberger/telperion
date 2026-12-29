@@ -202,6 +202,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/prickleLength", 0.022),
     ("/traits/form/prickleHook", 0.0),
     ("/traits/form/prickleLife", 25.0),
+    ("/traits/form/deadWoodYearsPerCm", 0.0),
     // Every older tree takes the wood of a broadleaf branch.
     ("/traits/wood/limbMoeShare", 0.86),
     ("/traits/wood/creepRatio", 0.95),

@@ -85,6 +85,13 @@ pub struct Node {
         serde(default, skip_serializing_if = "std::ops::Not::not")
     )]
     pub cut: bool,
+    /// Wood of a dead limb that still stands. Whatever reads the living tree
+    /// passes it by.
+    #[cfg_attr(
+        feature = "json",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    pub dead: bool,
 }
 impl Node {
     pub fn root() -> Self {
@@ -101,6 +108,7 @@ impl Node {
             stem: false,
             codominant: None,
             cut: false,
+            dead: false,
         }
     }
 }
@@ -703,8 +711,20 @@ impl Tree {
     }
     /// Whether `node` is of dead wood (`dead`).
     pub fn is_dead(&self, node: usize) -> bool {
+        if self.nodes[node].dead {
+            return true;
+        }
         let at = self.dead.partition_point(|r| r.end as usize <= node);
         self.dead.get(at).is_some_and(|r| r.start as usize <= node)
+    }
+    /// Its nodes but those of dead limbs.
+    pub fn living(&self) -> impl Iterator<Item = &Node> + Clone {
+        self.nodes.iter().filter(|n| !n.dead)
+    }
+    /// Whether `node` is where a dead limb meets the living wood it stands on.
+    pub fn is_dead_foot(&self, node: usize) -> bool {
+        let on = |p: u32| !self.nodes[p as usize].dead;
+        self.nodes[node].dead && self.nodes[node].parent.is_some_and(on)
     }
     /// The section the run ending at `node` is drawn as, if it is shaped.
     pub fn section(&self, node: usize) -> Option<&Section> {
