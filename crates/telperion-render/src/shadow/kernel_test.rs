@@ -302,8 +302,11 @@ fn chance(i: u32) -> f32 { return fract(sin(f32(i) * 12.9898) * 43758.547); }
     );
     let texel = 1.0 / 2048.0;
     u.shadow_filter = vec4(2.0, texel, 0.015, 0.0);
-    u.shadow_offset = vec4(0.0);
-    // Eight pixels a texel, as on the ground before one's feet.
+    // Eight pixels a texel, as on the ground before one's feet: seen from 7 m,
+    // a metre covers 819 of the 256 the view is high.
+    u.shadow_offset = vec4(0.0, 0.0, 1.0 / 256.0, 0.0);
+    u.view_projection[1].y = 44.8;
+    u.eye = vec4(0.0, 0.0, 10.0, 1.0);
     let uv = vec2(0.5) + (p.xy / 8.0 - 16.0) * texel;
     let xy = vec2(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y) * 10.0;
     let lit = sunlight_at(vec3(xy, 17.0), vec3(0.0, 0.0, -1.0), p.xy);
@@ -333,5 +336,60 @@ fn chance(i: u32) -> f32 { return fract(sin(f32(i) * 12.9898) * 43758.547); }
          through, by up to {} of 255",
         over.len(),
         over.iter().max().unwrap()
+    );
+}
+
+/// Twigs hardly wider than a texel, a hand's breadth over the bark, whose shadow
+/// is as sharp as it gets. The search for what stands before the sun missed
+/// them from one texel to the next, and their shadow broke into squares.
+#[test]
+fn a_twigs_shadow_close_by_is_whole() {
+    let twigs = r#"
+fn chance(i: u32) -> f32 { return fract(sin(f32(i) * 12.9898) * 43758.547); }
+@vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+    let twig = i / 6u;
+    let at = 64.0 * vec2(chance(2u * twig), chance(2u * twig + 1u)) - 32.0;
+    let along = vec2(cos(f32(twig)), sin(f32(twig)));
+    let corner = array(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(1.0, 1.0),
+        vec2(-1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, 1.0))[i % 6u];
+    let p = at + along * corner.x * 12.0 + vec2(-along.y, along.x) * corner.y * 0.6;
+    return vec4(p / 1024.0, 0.5, 1.0);
+}
+"#;
+    let stages = r#"
+@fragment fn fragment(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
+    u.light_view_projection = mat4x4<f32>(
+        vec4(0.1, 0.0, 0.0, 0.0),
+        vec4(0.0, 0.1, 0.0, 0.0),
+        vec4(0.0, 0.0, 0.05, 0.0),
+        vec4(0.0, 0.0, 0.0, 1.0),
+    );
+    let texel = 1.0 / 2048.0;
+    u.shadow_filter = vec4(2.0, texel, 0.015, 0.0);
+    // Eight pixels a texel, seen from 7 m.
+    u.shadow_offset = vec4(0.0, 0.0, 1.0 / 256.0, 0.0);
+    u.view_projection[1].y = 44.8;
+    u.eye = vec4(0.0, 0.0, 3.2, 1.0);
+    let uv = vec2(0.5) + (p.xy / 8.0 - 16.0) * texel;
+    let xy = vec2(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y) * 10.0;
+    let lit = sunlight_at(vec3(xy, 10.2), vec3(0.0, 0.0, -1.0), p.xy);
+    let turned = vogel_rot(vec2(cos(0.37), sin(0.37)), VOGEL_STEP_ROT) * 0.55 * texel;
+    var open = 0.0;
+    for (var i = 0u; i < 12u; i++) {
+        let tap = uv + vogel_rot(VOGEL_12[i], turned);
+        open += textureSampleCompareLevel(shadow_map, shadow_sampler, tap, 0.51) / 12.0;
+    }
+    return vec4(lit, open, 0.0, 1.0);
+}
+"#;
+    let Some(pixels) = probed(stages, 256, Some((twigs, 6 * 12))) else {
+        return;
+    };
+    let shaded = pixels.iter().filter(|p| p[1] < 240).count();
+    assert!(shaded > 5_000, "only {shaded} places are in a twig's shadow");
+    let off = pixels.iter().filter(|p| p[0].abs_diff(p[1]) > 2).count();
+    assert!(
+        off * 500 < shaded,
+        "of {shaded} places in a twig's shadow, {off} are lit otherwise than the twig lets through"
     );
 }
