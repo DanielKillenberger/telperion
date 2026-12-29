@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Trees bear woody cones that stay for years
+
+You change no code, and every tree you have looks as before. Two new rows under `/bloom` do nothing until you set them.
+
+- **A flower's inner petals can become a cone's scales.** `/bloom/axisGrowth`, from 0 to 1, spreads them up the fruit in a spiral. `/bloom/stamenLength` and `/bloom/stamenWidth` are a scale's size, `/bloom/open` how far it leans out when the cone opens.
+- **They can stay when the petals fall.** `/bloom/persistence` is how long, in years, up to 30. A cone is green and shut, then brown, then opens. Above one year last year's cones stand on the older wood, beside this year's.
+- **One set of rows makes many kinds**: a pine's, spruce's or larch's cone, an alder's, a sugar pine's of 40 cm, a tulip tree or magnolia with a flower and then a cone, and the leafy bract a hornbeam's nut hangs by.
+- **`/bloom/stamenWidth` goes to 5 cm** instead of 1 cm.
+- **Three.js, the Studio, line of sight and glTF files show the cones.** Three.js turns the scales on the card, with one more file of 4 KB, `three-cone.js`. A glTF file holds each cone as it stands that day, in the nearest of three openings and three colours. Unreal shows no fruit yet, and no cones.
+- **Keep the fruit thin inside a cone** with a low `/bloom/ovaryExpansion`: a thick one hides short scales.
+- Not yet: the three points of a hornbeam's bract, which has two at most, and purple young cones. An open pine cone is a little hollow at its foot.
+
 ### Shoots can harden into thorns
 
 You change no code, and no tree changes until you ask for it.
