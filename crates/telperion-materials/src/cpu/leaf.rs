@@ -61,7 +61,7 @@ struct BaseLeafSample {
 /// The bake's inputs that shape the leaf's outline (`LeafBakeInputs::values`).
 #[inline]
 fn outline(v: &[f32; 24]) -> &Outline {
-    v[11..].first_chunk().expect("eleven of thirteen")
+    v[11..].first_chunk().expect("twelve of thirteen")
 }
 
 /// How far inside the drawn outline, companded around a half.

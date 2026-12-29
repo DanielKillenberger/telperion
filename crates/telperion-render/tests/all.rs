@@ -58,6 +58,7 @@ mod height_bark;
 mod inspect;
 mod leaf_detail;
 mod leaf_felt;
+mod leaf_hinge;
 mod leaf_mirrors;
 mod leaf_points;
 mod leaf_tip;

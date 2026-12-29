@@ -11,6 +11,18 @@
 - **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
 - **New in C: `telperion_start_threads(count)`** sets how many threads bake and cut. Until now it was one for every core of the computer, and a game that ran meanwhile had to wait for one. The plugin starts as many as Unreal has background workers, two fewer than the computer has threads, and they give way to the game.
 
+### Trees bear woody cones that stay for years
+
+You change no code, and every tree you have looks as before. Two new rows under `/bloom` do nothing until you set them.
+
+- **A flower's inner petals can become a cone's scales.** `/bloom/axisGrowth`, from 0 to 1, spreads them up the fruit in a spiral. `/bloom/stamenLength` and `/bloom/stamenWidth` are a scale's size, `/bloom/open` how far it leans out when the cone opens.
+- **They can stay when the petals fall.** `/bloom/persistence` is how long, in years, up to 30. A cone is green and shut, then brown, then opens. Above one year last year's cones stand on the older wood, beside this year's.
+- **One set of rows makes many kinds**: a pine's, spruce's or larch's cone, an alder's, a sugar pine's of 40 cm, a tulip tree or magnolia with a flower and then a cone, and the leafy bract a hornbeam's nut hangs by.
+- **`/bloom/stamenWidth` goes to 5 cm** instead of 1 cm.
+- **Three.js, the Studio, line of sight and glTF files show the cones.** Three.js turns the scales on the card, with one more file of 7 KB, `three-cone.js`, fetched only for a tree with cones. A glTF file holds each cone as it stands that day, in the nearest of three openings and three colours. Unreal shows no fruit yet, and no cones.
+- **Keep the fruit thin inside a cone** with a low `/bloom/ovaryExpansion`: a thick one hides short scales.
+- Not yet: the three points of a hornbeam's bract, which has two at most, and purple young cones. An open pine cone is a little hollow at its foot.
+
 ### Shoots can harden into thorns
 
 You change no code, and no tree changes until you ask for it.
@@ -45,6 +57,7 @@ You change no code. The plane is the only shipped tree that looks different: its
 - **A palmate leaf has as many main veins as its species**: `mainVeins`, 1 to 11, under `/element`. It was always seven.
 - **`lobeDepth` cuts between those veins too**: at 0 the blade is whole, as a redbud's, at 1 it is separate rays, as a Japanese maple's.
 - **Lobes end pointed or round**: `lobeBluntness`, 0 to 1. If you write parameters by hand and use `lobeCount` with round lobes, set it to 1; at its default of 0 they are pointed, as a red oak's.
+- **New: `cordation`** grows the blade back past the end of its stalk, in two lobes with a notch between them, as a lime's or a redbud's: the share of the blade's length behind the stalk, 0 to 0.3. From 0.03 on it also takes away the round knob a palmate leaf has at its stalk. A pointed base grows broad with it. At 0, where every shipped tree stands, no leaf changes.
 - **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A leaf with rays that is also pressed to its twig (`palmate` and `scaleAppress` both above 0), as no shipped tree has, now loses the gaps between its rays as it becomes a scale. A link you shared opens the same way.
 
 ### Cedars, cypresses, sugi and giant sequoias bear forked shoots

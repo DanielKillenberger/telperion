@@ -193,8 +193,8 @@ interface Rows { array: TypedArray; width: number; from: InstancedBufferAttribut
 export function rows({ instanceMatrix, instanceColor, geometry }: InstancedMesh): Rows[] {
   const all = new Set<Rows["from"]>([instanceMatrix, ...instanceColor ? [instanceColor] : []]);
   for (const attribute of Object.values(geometry.attributes)) {
-    if (attribute instanceof InstancedBufferAttribute) all.add(attribute);
-    if (attribute instanceof InterleavedBufferAttribute) all.add(attribute.data as InstancedInterleavedBuffer);
+    const held: object = attribute instanceof InterleavedBufferAttribute ? attribute.data : attribute;
+    if (held instanceof InstancedBufferAttribute || held instanceof InstancedInterleavedBuffer) all.add(held);
   }
   return [...all].map(from => ({ array: from.array, width: from instanceof InstancedBufferAttribute ? from.itemSize : from.stride, from }));
 }
@@ -212,7 +212,7 @@ function wider(rows: TypedArray, width: number, stem: (row: number) => number): 
 /** The placements `slots` of `mesh` as a mesh of their own, a step for each of
  * their rows. Where `stem` says so, each names its own. */
 export function* copied(mesh: InstancedMesh, slots: Uint32Array, stem?: (slot: number) => number): Generator<number, InstancedMesh> {
-  const own = new Map<Rows["from"], Rows["from"]>(), { attributes, index } = mesh.geometry, geometry = new BufferGeometry();
+  const own = new Map<object, Rows["from"] | InterleavedBuffer>(), { attributes, index } = mesh.geometry, geometry = new BufferGeometry();
   for (const { array, width, from } of rows(mesh)) {
     const into = room(array, slots.length * width), whole = words(into, width), all = words(array, width);
     for (let k = 0, from = 0, next = STEP; k < slots.length; from = k) {
@@ -231,9 +231,12 @@ export function* copied(mesh: InstancedMesh, slots: Uint32Array, stem?: (slot: n
   }
   for (const [name, of] of Object.entries(attributes)) {
     if (stem && name === "aShade") stemmed(geometry, own.get(of as InstancedBufferAttribute) as InstancedInterleavedBuffer);
-    else geometry.setAttribute(name, of instanceof InterleavedBufferAttribute
-      ? new InterleavedBufferAttribute(own.get(of.data as InstancedInterleavedBuffer) as InstancedInterleavedBuffer, of.itemSize + Number(!!stem && name === "aOrigin"), of.offset, of.normalized)
-      : own.get(of as InstancedBufferAttribute) as InstancedBufferAttribute ?? of.clone());
+    else if (of instanceof InterleavedBufferAttribute) {
+      const { data } = of;
+      // What the vertices of a cone have beside each other stays so: a mesh has eight buffers.
+      if (!own.has(data)) own.set(data, new InterleavedBuffer(data.array.slice(), data.stride));
+      geometry.setAttribute(name, new InterleavedBufferAttribute(own.get(data) as InterleavedBuffer, of.itemSize + Number(!!stem && name === "aOrigin"), of.offset, of.normalized));
+    } else geometry.setAttribute(name, own.get(of) as InstancedBufferAttribute ?? of.clone());
   }
   geometry.setIndex(index!.clone());
   const made = like(new InstancedMesh(geometry, mesh.material, 0), mesh);

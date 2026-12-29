@@ -18,14 +18,19 @@ use crate::{
 pub(crate) enum Part {
     Petals,
     Fruit,
+    /// A cone: the inner petals that stay with a fruit, and its body.
+    Scales,
 }
 
 impl Part {
     /// Whether a vertex with this coordinate is of it: a petal's runs from its
-    /// base to its tip, a fruit's skin stands at two, a stalk's lies below.
-    fn holds(self, along: f32) -> bool {
+    /// base to its tip, a fruit's skin stands at two, a stalk's lies below. A
+    /// petal that is a scale is `hinged`. A cone's body belongs to its scales:
+    /// far off a few stand for many, and one drawn without the other is none.
+    fn holds(self, along: f32, hinged: bool) -> bool {
         match self {
-            Self::Petals => along >= 0.0 && along != 2.0,
+            Self::Petals => along >= 0.0 && along != 2.0 && !hinged,
+            Self::Scales => hinged || along == 2.0,
             Self::Fruit => along == 2.0,
         }
     }
@@ -43,7 +48,8 @@ pub(crate) struct PackedBlossom {
 /// The petals of a tree, or those of its fruit that are about as ripe.
 pub(crate) struct Blossom {
     pub(crate) part: Part,
-    /// How ripe the fruit is in the mean, `0` to `1`.
+    /// How ripe the fruit is in the mean, `0` to `1`; a cone's scales go on
+    /// from there to `2` as they open.
     pub(crate) ripe: f32,
     pub(crate) foliage: Foliage,
 }
@@ -51,26 +57,35 @@ pub(crate) struct Blossom {
 /// How far apart in ripeness fruit may be and still share a crown.
 const ALIKE: f64 = 0.25;
 /// The most crowns that makes of a tree's petals and fruit.
-pub(crate) const MOST_BLOSSOMS: usize = 5;
+pub(crate) const MOST_BLOSSOMS: usize = 9;
 
 /// How large the `part` borne at `i` has grown and how ripe it is.
 fn stage(organ: &Foliage, part: Part, i: usize) -> [f64; 2] {
     let stage = organ.instances.development.get(i);
-    let stage = stage.map_or([255; 2], |s| [s[part as usize], s[2]]);
+    if part == Part::Scales {
+        let [size, open] = organ.instances.scales.get(i).copied().unwrap_or([0; 2]);
+        let ripe = stage.map_or(0, |s| s[2]);
+        return [f64::from(size), f64::from(ripe) + f64::from(open)].map(|byte| byte / 255.0);
+    }
+    let mut stage = stage.map_or([255; 2], |s| [s[part as usize], s[2]]);
+    if part == Part::Fruit && organ.instances.scales.get(i).is_some_and(|s| s[0] > 0) {
+        stage[0] = 0;
+    }
     stage.map(|byte| f64::from(byte) / 255.0)
 }
 
-/// The least and the greatest ripeness of each crown the fruit of `organ` is
+/// The least and the greatest ripeness of each crown the `part` of `organ` is
 /// parted into. Fruit that set together ripen as one and make one crown.
-fn ripenesses(organ: &Foliage) -> Vec<[f64; 2]> {
-    let fruit = (0..organ.instances.len()).map(|i| stage(organ, Part::Fruit, i));
+fn ripenesses(organ: &Foliage, part: Part) -> Vec<[f64; 2]> {
+    let fruit = (0..organ.instances.len()).map(|i| stage(organ, part, i));
+    let most = if part == Part::Scales { 2.0 } else { 1.0 };
     let ripe = fruit.filter(|&[size, _]| size > 0.0).map(|[_, ripe]| ripe);
-    let [low, high] = ripe.fold([1.0_f64, 0.0], |[l, h], r| [l.min(r), h.max(r)]);
-    let count = ((high - low) / ALIKE).ceil().max(1.0);
+    let [low, high] = ripe.fold([most, 0.0_f64], |[l, h], r| [l.min(r), h.max(r)]);
+    let count = ((high - low) / (ALIKE * most)).ceil().max(1.0);
     let bound = |k: f64| low + (high - low) * k / count;
     let own = |k| match k + 1 < count as usize {
         true => [bound(k as f64), bound(k as f64 + 1.0).next_down()],
-        false => [bound(k as f64), 1.0],
+        false => [bound(k as f64), most],
     };
     (0..count as usize).map(own).collect()
 }
@@ -78,7 +93,6 @@ fn ripenesses(organ: &Foliage) -> Vec<[f64; 2]> {
 impl Blossom {
     /// Those of `part` from `least` to `most` ripe.
     fn of(organ: &Foliage, part: Part, [least, most]: [f64; 2]) -> Option<Self> {
-        let element = element_of(&organ.element, part)?;
         let all = &organ.instances;
         let mut instances = Instances {
             source_prefix: all.source_prefix,
@@ -98,7 +112,14 @@ impl Blossom {
             ripe += ripeness;
         }
         let ripe = (ripe / instances.len().max(1) as f64) as f32;
-        (!instances.is_empty()).then_some(Self {
+        if instances.is_empty() {
+            return None;
+        }
+        // Its scales stand about as far open as they do in the mean, by
+        // eighths, so that trees share their meshes.
+        let open = (f64::from(ripe - 1.0).max(0.0) * 8.0).round() / 8.0;
+        let element = element_of(&organ.element, part, open)?;
+        Some(Self {
             part,
             ripe,
             foliage: Foliage { element, instances },
@@ -125,20 +146,26 @@ impl Blossom {
 pub(crate) fn blossoms(mesh: &TreeMesh) -> Vec<Blossom> {
     let parts = mesh.organ.iter().flat_map(|organ| {
         let petals = Blossom::of(organ, Part::Petals, [0.0, 1.0]);
-        let ripe = ripenesses(organ).into_iter();
-        let fruit = ripe.map(|ripe| Blossom::of(organ, Part::Fruit, ripe));
-        std::iter::once(petals).chain(fruit)
+        let ripening = [Part::Fruit, Part::Scales]
+            .into_iter()
+            .flat_map(move |part| {
+                let ripe = ripenesses(organ, part).into_iter();
+                ripe.map(move |ripe| Blossom::of(organ, part, ripe))
+            });
+        std::iter::once(petals).chain(ripening)
     });
     parts.flatten().collect()
 }
 
 /// The triangles of `whole` that `part` is made of, at every level that has
-/// any, on vertices of their own.
-fn element_of(whole: &Element, part: Part) -> Option<Element> {
+/// any, on vertices of their own, its scales `open`.
+fn element_of(whole: &Element, part: Part, open: f64) -> Option<Element> {
     let coords = whole.coords.as_chunks::<2>().0;
     let holds = |v: u32| {
         let coord = coords.get(v as usize);
-        coord.is_some_and(|&[along, _]| part.holds(along))
+        let hinge = whole.hinges.get(v as usize);
+        let hinged = hinge.is_some_and(|h| h[1] != [0.0; 3]);
+        coord.is_some_and(|&[along, _]| part.holds(along, hinged))
     };
     let mut place = vec![u32::MAX; whole.positions.len()];
     let mut element = Element {
@@ -150,6 +177,7 @@ fn element_of(whole: &Element, part: Part) -> Option<Element> {
         level_indices: Vec::new(),
         levels: Vec::new(),
         stalk: 0.0,
+        hinges: Vec::new(),
     };
     let mut kept = |triangles: &[u32]| -> Vec<u32> {
         let triangles = triangles.as_chunks::<3>().0.iter();
@@ -158,8 +186,12 @@ fn element_of(whole: &Element, part: Part) -> Option<Element> {
             let (v, place) = (v as usize, &mut place[v as usize]);
             if *place == u32::MAX {
                 *place = element.positions.len() as u32;
-                element.positions.push(whole.positions[v]);
-                element.coords.extend(coords[v]);
+                element.positions.push(whole.posed(v, open));
+                // A cone's body shows where a far mesh leaves out a scale.
+                let skin = part == Part::Scales && coords[v][0] == 2.0;
+                element
+                    .coords
+                    .extend(if skin { [0.6, 0.0] } else { coords[v] });
             }
             *place
         })
@@ -210,10 +242,68 @@ mod tests {
                 deviation: 0.0,
             }],
             stalk: 0.0,
+            hinges: Vec::new(),
         };
-        let petals = element_of(&whole, Part::Petals).unwrap();
+        let petals = element_of(&whole, Part::Petals, 0.0).unwrap();
         assert_eq!((petals.positions.len(), petals.coords.len()), (3, 6));
         assert_eq!(petals.level_indices, petals.indices);
-        assert!(element_of(&whole, Part::Fruit).is_none());
+        assert!(element_of(&whole, Part::Fruit, 0.0).is_none());
+    }
+
+    /// Far off a few stand for many, so a cone drawn in two crowns would lose
+    /// its scales here and its body there.
+    #[test]
+    fn a_cone_is_one_crown_with_its_body() {
+        let hinge = [[0.0; 3], [0.0, 0.5, 0.0]];
+        let still = [[0.0; 3]; 2];
+        let element = Element {
+            section_roundness: 0.0,
+            positions: (0..9).map(|i| Vec3::new(f64::from(i), 0.0, 0.0)).collect(),
+            indices: (0..9).collect(),
+            // An outer petal, a scale and the body.
+            coords: [[0.5, 0.0]; 6]
+                .into_iter()
+                .chain([[2.0, 0.0]; 3])
+                .flatten()
+                .collect(),
+            anatomy: None,
+            level_indices: Vec::new(),
+            levels: vec![Level {
+                indices: 0..9,
+                deviation: 0.0,
+            }],
+            stalk: 0.0,
+            hinges: [[still; 3], [hinge; 3], [still; 3]].concat(),
+        };
+        let reference = telperion_core::foliage::Reference::default();
+        let mut instances = Instances::new(reference);
+        // Green, open, and one whose scales are gone.
+        for (stage, scales) in [
+            ([0, 255, 0, 255], [255, 0]),
+            ([0, 255, 255, 255], [255, 255]),
+            ([0, 255, 255, 255], [0, 255]),
+        ] {
+            instances.push(&[
+                1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+            ]);
+            instances.development.push(stage);
+            instances.scales.push(scales);
+        }
+        let organ = Foliage { element, instances };
+        let of = |part| -> Vec<Blossom> {
+            let ripe = ripenesses(&organ, part).into_iter();
+            ripe.filter_map(|r| Blossom::of(&organ, part, r)).collect()
+        };
+        assert!(of(Part::Petals).is_empty());
+        let cones = of(Part::Scales);
+        assert_eq!(cones.iter().map(|c| c.ripe).collect::<Vec<_>>(), [0.0, 2.0]);
+        for cone in &cones {
+            assert_eq!(cone.foliage.element.indices.len(), 6);
+            assert_eq!(cone.foliage.instances.len(), 1);
+        }
+        let shut = &cones[0].foliage.element.positions;
+        let open = &cones[1].foliage.element.positions;
+        assert!(shut[0] != open[0] && shut[3] == open[3], "its scales turn");
+        assert_eq!(of(Part::Fruit)[0].foliage.instances.len(), 1);
     }
 }

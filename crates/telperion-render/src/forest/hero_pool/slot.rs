@@ -2,6 +2,8 @@
 //! way to the card, and the slot it draws from once it is there.
 
 use std::sync::Arc;
+#[cfg(any(test, target_arch = "wasm32"))]
+use telperion_core::foliage::Develops;
 
 use telperion_core::{
     foliage::{Element, Reference},
@@ -47,14 +49,14 @@ impl HeroSource {
         }
     }
 
-    /// Whether the detail bears flowers or fruit, and then whether they carry
-    /// their own state. A streamed tree's says so itself, once handed in.
+    /// Whether the detail bears flowers or fruit, and then what they carry
+    /// of their own. A streamed tree's says so itself, once handed in.
     #[cfg(any(test, target_arch = "wasm32"))]
-    pub(crate) fn flowers(&self) -> Option<bool> {
+    pub(crate) fn flowers(&self) -> Option<Develops> {
         match self {
             Self::Mesh(mesh) => {
                 let organ = mesh.organ.as_ref()?;
-                Some(crate::select::CrownHead::of(&organ.instances).developing)
+                Some(crate::select::CrownHead::of(&organ.instances).develops)
             }
             Self::Recipe(family) => family.applied().bloom.flowers(),
             Self::Streaming { .. } => None,

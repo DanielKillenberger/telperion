@@ -15,14 +15,14 @@ use super::{cover, packed::Reference, BloomParams, Element, ElementParams, Insta
 use crate::support::contract::{child, draw};
 use crate::{
     math::{Transcendental, Vec3},
-    tree::{Bloom, Tree, WoodBloom},
+    tree::{Bloom, Stay, Tree, WoodBloom},
     Error, Result,
 };
 use std::f64::consts::{PI, TAU};
 
 // The draws a bloom keys under its node's lineage, and a floret under
 // `FLORET` and its index, are the lineage-key registry's.
-use super::bloom_params::{bud_presence, presence};
+use super::bloom_params::{bud_presence, limb_share, presence, twig_share};
 use crate::support::lineage_keys::{
     BLOOM as PRESENCE, BLOOM_ROLL as ROLL, FLORET, FLORET_OPENING as OPENING, FLORET_SIZE as SIZE,
     FLORET_STALK, FLORET_VIGOUR,
@@ -68,16 +68,19 @@ fn smooth(x: f64) -> f64 {
 }
 
 /// The size the season gives a floret whose opening was drawn `u`, at time
-/// `now` (a share of the year): none outside its own stretch of the window,
+/// `now` (a share of the year), or that of one whose fruit is to `stay`: none outside its own stretch of the window,
 /// grown in over its first `GROW` and shrunk out over its last.
-fn season(p: &BloomParams, now: f64, u: f64) -> f64 {
+fn season(p: &BloomParams, now: f64, u: f64, stay: Option<Stay>) -> f64 {
     let life = p.lasts * (1.0 - 0.5 * p.stagger);
     if life <= 0.0 {
         return 0.0;
     }
     let offset = u * (p.lasts - life);
-    let x = (now - p.opens - offset).rem_euclid(1.0) / life;
-    if x >= 1.0 {
+    let x = match stay.map(|stay| stay.of(offset)) {
+        Some(stay) => stay.age - offset,
+        None => (now - p.opens - offset).rem_euclid(1.0),
+    } / life;
+    if !(0.0..1.0).contains(&x) {
         return 0.0;
     }
     smooth(x / GROW).min(smooth((1.0 - x) / GROW))
@@ -177,6 +180,7 @@ struct Cut {
 /// The flower's levels from its petals', `cuts`, coarsest first and the last
 /// at deviation zero, behind the rachis's own.
 fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
+    let scaled = p.scaled();
     let p = &BloomParams {
         stamens: p.stamens * (1. - p.petalody),
         ..*p
@@ -200,9 +204,13 @@ fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
     let mut nearest = f64::INFINITY;
     for cut in cuts {
         let mut fruit = Vec::new();
+        // A cone's body hides behind its scales, so near by it is drawn as a
+        // bare fruit is from a little farther.
+        let halved = cut.halved.max(scaled as usize);
         let ripe = skin
             .as_ref()
-            .map_or(0., |s| s.level(&mut e, &mut fruit, cut.halved));
+            .map_or(0., |s| s.level(&mut e, &mut fruit, halved));
+        let ripe = if cut.deviation > 0. { ripe } else { 0. };
         // Every level draws the pedicel: a floret drawn at all hangs from
         // its rachis (fn-253).
         let (pedicel, short) = stalks.pedicel(cut.stalk, p);
@@ -220,6 +228,9 @@ fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
     }
     let finest = e.levels.last().map_or(0..0, |l| l.indices.clone());
     e.indices = e.level_indices[finest.start as usize..finest.end as usize].to_vec();
+    if scaled {
+        e.hinges.resize(e.positions.len(), Default::default());
+    }
     e.validate()?;
     Ok(e)
 }
@@ -339,6 +350,7 @@ pub(crate) fn axil(
                 radius: end.radius,
                 heading: outward,
                 opening: None,
+                stay: None,
             },
         });
     }
@@ -375,7 +387,7 @@ fn place_opts(
     let (matrices, data, opening_draws) =
         matrices_opts(tree, p, season, Some(step), &[], full_phenology)?;
     Ok((
-        packed(tree, &matrices, reference(&matrices, p), data)?,
+        packed(tree, p, &matrices, reference(&matrices, p), data)?,
         opening_draws,
     ))
 }
@@ -390,7 +402,7 @@ pub(crate) fn place_in(
     axils: &[Axil],
 ) -> Result<Instances> {
     let (matrices, data, _) = matrices_opts(tree, p, season, Some(within.step().y), axils, false)?;
-    packed(tree, &matrices, within, data)
+    packed(tree, p, &matrices, within, data)
 }
 
 pub(crate) fn place_in_full_phenology(
@@ -402,7 +414,7 @@ pub(crate) fn place_in_full_phenology(
 ) -> Result<(Instances, Vec<f32>)> {
     let (matrices, data, opening_draws) =
         matrices_opts(tree, p, season, Some(within.step().y), axils, true)?;
-    Ok((packed(tree, &matrices, within, data)?, opening_draws))
+    Ok((packed(tree, p, &matrices, within, data)?, opening_draws))
 }
 
 /// The farthest a floret stands from its node: along the axis, then its
@@ -440,7 +452,7 @@ fn matrices(
     season: Option<f64>,
     step: Option<f64>,
     axils: &[Axil],
-) -> Result<(Vec<Matrix>, Vec<[u8; 4]>)> {
+) -> Result<(Vec<Matrix>, Vec<[u8; 6]>)> {
     let (m, d, _) = matrices_opts(tree, p, season, step, axils, false)?;
     Ok((m, d))
 }
@@ -452,7 +464,7 @@ fn matrices_opts(
     step: Option<f64>,
     axils: &[Axil],
     full_phenology: bool,
-) -> Result<(Vec<Matrix>, Vec<[u8; 4]>, Vec<f32>)> {
+) -> Result<(Vec<Matrix>, Vec<[u8; 6]>, Vec<f32>)> {
     let now = now(p, season);
     let ground = match step {
         Some(step) => Some(Ground::of(&element(p)?, p, step)),
@@ -518,19 +530,32 @@ fn developing(tree: &Tree, p: &BloomParams) -> bool {
 }
 
 impl BloomParams {
-    /// Whether a tree of these parameters flowers, and then whether its
-    /// organs carry their own state: what a renderer can prepare for while
-    /// the tree grows.
-    pub fn flowers(&self) -> Option<bool> {
+    /// Whether a tree of these parameters flowers, and then what its organs
+    /// carry of their own: what a renderer can prepare for while the tree grows.
+    pub fn flowers(&self) -> Option<Develops> {
         let buds = self.old_wood_flowering > 0. || self.lateral_flowering > 0.;
-        (self.flowering > 0. || buds).then(|| {
-            fruit::active(self)
-                || buds
-                || self.axillary_share > 0.
-                || self.pedicel_variation > 0.
-                || self.forks()
+        let staged = fruit::active(self)
+            || buds
+            || self.axillary_share > 0.
+            || self.pedicel_variation > 0.
+            || self.forks();
+        (self.flowering > 0. || buds).then_some(match (staged, self.scaled()) {
+            (_, true) => Develops::Cone,
+            (true, _) => Develops::Stage,
+            _ => Develops::Not,
         })
     }
+}
+
+/// What each organ of a tree carries of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Develops {
+    #[default]
+    Not,
+    /// Its stage of growth.
+    Stage,
+    /// That, and how its scales stand.
+    Cone,
 }
 
 /// What resting an inflorescence reads: the organ element's box corners,
@@ -550,7 +575,7 @@ impl Ground {
         let drawn = |ripe: bool| {
             let own = e.indices.iter().map(|i| *i as usize);
             let own = own.filter(move |i| (e.coords[2 * i] == 2.) == ripe);
-            own.map(|i| e.positions[i])
+            own.flat_map(|i| e.poses(i))
         };
         let bounds = |points: &mut dyn Iterator<Item = Vec3>| {
             let first = points.next().unwrap_or(Vec3::ZERO);
@@ -592,9 +617,10 @@ impl Ground {
 
 fn packed(
     tree: &Tree,
+    p: &BloomParams,
     matrices: &[Matrix],
     reference: Reference,
-    data: Vec<[u8; 4]>,
+    data: Vec<[u8; 6]>,
 ) -> Result<Instances> {
     let mut instances = Instances::new(reference);
     crate::memory::reserve(
@@ -621,7 +647,13 @@ fn packed(
             instances.leaves.last_mut().expect("just pushed")[2] |= RACHIS;
         }
     }
-    instances.development = data;
+    if p.scaled() {
+        crate::memory::reserve(&mut instances.scales, data.len(), "scale state")?;
+        instances.scales.extend(data.iter().map(|s| [s[4], s[5]]));
+    }
+    crate::memory::reserve(&mut instances.development, data.len(), "organ development")?;
+    let state = data.iter().map(|s| [s[0], s[1], s[2], s[3]]);
+    instances.development.extend(state);
     Ok(instances)
 }
 
@@ -650,7 +682,7 @@ fn inflorescence(
     ground: Option<&Ground>,
     out: &mut Vec<Matrix>,
     site: Option<(&WoodBloom, Option<Vec3>)>,
-    data: &mut Vec<[u8; 4]>,
+    data: &mut Vec<[u8; 6]>,
 ) -> Result<()> {
     inflorescence_opts(tree, bloom, p, now, ground, out, site, data, None)
 }
@@ -664,16 +696,23 @@ fn inflorescence_opts(
     ground: Option<&Ground>,
     out: &mut Vec<Matrix>,
     site: Option<(&WoodBloom, Option<Vec3>)>,
-    data: &mut Vec<[u8; 4]>,
+    data: &mut Vec<[u8; 6]>,
     mut opening_draws: Option<&mut Vec<f32>>,
 ) -> Result<()> {
     let node = &tree.nodes[bloom.node as usize];
     let bud = site.map(|(b, _)| b);
     let key = bud.map_or_else(|| node.identity.birth_order(), |b| b.key);
+    let stay = bud.and_then(|b| b.stay);
     let grown = match site {
-        Some((_, Some(_))) => bloom.share * p.axillary_share,
+        Some((_, Some(_))) => bloom.share * p.axillary_share * twig_share(p.stay(), key),
+        Some(_) if stay.is_some() => {
+            presence(bloom.share, unit(key, PRESENCE)) * limb_share(p.stay(), key)
+        }
         Some((_, None)) => bud_presence(bloom.share, unit(key, PRESENCE)),
-        None => presence(bloom.share, unit(key, PRESENCE)) * (1. - p.axillary_share),
+        None => {
+            let open = presence(bloom.share, unit(key, PRESENCE)) * (1. - p.axillary_share);
+            open * twig_share(p.stay(), key)
+        }
     };
     if grown <= 0.0 {
         return Ok(());
@@ -710,7 +749,7 @@ fn inflorescence_opts(
         let scatter = 1.0 + p.scatter * (2.0 * unit(key, SIZE) - 1.0);
         let vigour = grown * fraction * (1.0 - p.taper * along) * scatter * (1. - 0.6 * pressure);
         let fruit = if fruit::active(p) {
-            fruit::develop(p, (key, opening(key)), now, vigour)
+            fruit::develop(p, (key, opening(key)), (now, stay), vigour)
         } else {
             fruit::Ovary::default()
         };
@@ -842,8 +881,8 @@ fn inflorescence_opts(
     });
     let full_phenology = opening_draws.is_some();
     let petals_at = |floret: u64, vigour: f64| match full_phenology {
-        true => vigour,
-        false => vigour * season(p, now, opening(floret)),
+        true if stay.is_none_or(|s| s.age < p.lasts) => vigour,
+        _ => vigour * season(p, now, opening(floret), stay),
     };
     let straight = |i: usize| {
         let (t, _, _, fruit) = floret_at(i);
@@ -951,11 +990,14 @@ fn inflorescence_opts(
             point
         };
         if developmental {
+            let [scales, open] = scales::state(p, petals, &fruit);
             data.push([
                 encode(petals / size),
                 encode(fruit.scale / size),
                 encode(fruit.ripe),
                 encode(emergence * length),
+                encode(scales / size),
+                encode(open),
             ]);
         }
         let face = or(radial.cross(stalk), stalk.perpendicular());
@@ -969,7 +1011,9 @@ fn inflorescence_opts(
         };
         out.push((matrix(point, stalk, face, size)?, false));
         if let Some(draws) = opening_draws.as_deref_mut() {
-            draws.push(opening_u as f32);
+            // A fruit of an earlier year has no flower to open.
+            let old = stay.is_some_and(|s| s.age >= p.lasts);
+            draws.push(if old { -1. } else { opening_u as f32 });
         }
         if let (Some(span), Some(g)) = (span.as_mut(), low) {
             let m = &out[out.len() - 1].0;
@@ -1032,7 +1076,7 @@ fn inflorescence_opts(
                 draws.insert(end, -1.0);
             }
             if developmental {
-                data.insert(end, [0, 0, 0, stalk_share]);
+                data.insert(end, [0, 0, 0, stalk_share, 0, 0]);
             }
         }
         out.push(rachis);
@@ -1040,7 +1084,7 @@ fn inflorescence_opts(
             draws.push(-1.0);
         }
         if developmental {
-            data.push([0, 0, 0, stalk_share]);
+            data.push([0, 0, 0, stalk_share, 0, 0]);
         }
     }
     Ok(())
@@ -1130,12 +1174,15 @@ mod fruit;
 mod ground;
 mod line;
 mod petal;
+mod scales;
 mod stalk;
 mod umbel;
 mod wing;
+mod years;
 pub use line::{pedicel_line, rachis_line, Section};
 #[cfg(test)]
 use stalk::{PEDICEL, RACHIS as RACHIS_VERTEX, RACHIS_LEVEL, RACHIS_LEVELS, RIBBON, RINGS, SIDES};
+pub(crate) use years::place as place_stays;
 #[cfg(test)]
 mod axil_tests;
 #[cfg(test)]
@@ -1145,8 +1192,12 @@ mod fork_tests;
 #[cfg(test)]
 mod notch_tests;
 #[cfg(test)]
+mod scales_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod umbel_tests;
 #[cfg(test)]
 mod wing_tests;
+#[cfg(test)]
+mod years_tests;

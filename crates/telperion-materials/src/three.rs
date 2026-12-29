@@ -18,6 +18,7 @@ mod text;
 
 const ENTRIES: &str = include_str!("shaders/three.wgsl");
 const CUT_ENTRY: &str = include_str!("shaders/three_cut.wgsl");
+const CONE_ENTRY: &str = include_str!("shaders/three_cone.wgsl");
 const STALK_ENTRY: &str = include_str!("shaders/three_stalk.wgsl");
 /// A stage that asks every question, so that nothing else is kept.
 const STAGE: &str = "
@@ -43,6 +44,12 @@ const STALK_STAGE: &str = "
     return stalk[0] + stalk[1] + stalk[2];
 }";
 
+const CONE_STAGE: &str = "
+@fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
+    return vec4f(tree_scale(a.xyz, b.xyz, a.x, a.y, b.xy, a.z, a.w, a.x > b.y) + tree_shut(a.xyz, b.xyz, a.w)
+        + tree_cone_stalk(a.xy, mat4x4f(a, b, a, b), b.x, a), 0.0);
+}";
+
 const CUT_STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
     let cut = tree_cut(a.xyz, b.xyz, a.yzw, a.xyw, b.yzw, a.xzw);
@@ -52,13 +59,16 @@ const CUT_STAGE: &str = "
 /// Every generated file: its path from the workspace root and its text. The
 /// bark and a cut's faces are one file a language, since a page loads the one
 /// its renderer reads, and the marks of some barks, pores and peeling, are one more.
-pub fn files() -> Result<[(&'static str, String); 8], String> {
+pub fn files() -> Result<[(&'static str, String); 9], String> {
     let source = format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{ENTRIES}\n{STAGE}");
     let [glsl, wgsl] = written(&source, 't', &mut Names::default(), &[])?;
     let light = constant("LIGHT_GLSL", &glsl) + &constant("LIGHT_WGSL", &wgsl);
     let source = format!("{RACHIS}\n{STALK}\n{ORGAN}\n{STALK_ENTRY}\n{STALK_STAGE}");
     let [glsl, wgsl] = written(&source, 's', &mut Names::default(), &[])?;
     let stalk = constant("STALK_GLSL", &glsl) + &constant("STALK_WGSL", &wgsl);
+    let source = format!("{MATERIAL_MATH}\n{RACHIS}\n{STALK}\n{CONE_ENTRY}\n{CONE_STAGE}");
+    let [glsl, wgsl] = written(&source, 'k', &mut Names::default(), &[])?;
+    let cone = constant("CONE_GLSL", &glsl) + &constant("CONE_WGSL", &wgsl);
     let source =
         format!("{MATERIAL_MATH}\n{CUT_TOOL}\n{TIMBER}\n{CUT_LOOK}\n{CUT_ENTRY}\n{CUT_STAGE}");
     let [glsl, wgsl] = written(&source, 'c', &mut Names::default(), &["cut_rows"])?;
@@ -76,6 +86,10 @@ pub fn files() -> Result<[(&'static str, String); 8], String> {
         (
             "packages/three/stalk.generated.ts",
             headed("three_stalk.wgsl", &stalk),
+        ),
+        (
+            "packages/three/cone.generated.ts",
+            headed("three_cone.wgsl", &cone),
         ),
         (
             "packages/three/cut.generated.ts",
@@ -218,6 +232,10 @@ fn shorten(module: &mut naga::Module, own: char, names: &mut Names) {
         let named = constant.name.take();
         let named = named.unwrap_or_else(|| handle.index().to_string());
         constant.name = Some(format!("{own}_{}", names.of(format!("const {named}"))));
+    }
+    let globals = module.global_variables.iter_mut();
+    for (_, global) in globals.filter(|(_, global)| global.binding.is_none()) {
+        global.name = global.name.take().map(|named| format!("{own}_{named}"));
     }
     for (_, function) in module.functions.iter_mut() {
         let named = function.name.take().unwrap_or_default();
