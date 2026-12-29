@@ -2017,6 +2017,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a piece of limb lies between the piece's ends."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( side_seat ( pose , b , i ) . unwrap_or ( 1 . 0 ) )",
     "classification": "algorithm",
     "reason": "The furthest living bud on a shoot whose tip died: the wood ends where it stands. A maximum over buds, no cap."
@@ -2044,6 +2050,12 @@
     "site": ". min ( 1 . 0 )",
     "classification": "numeric",
     "reason": "The last ring of a cut shoot lies at its end, not a rounding past it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
@@ -9296,6 +9308,18 @@
   {
     "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
     "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". max ( SLIVER_M )",
     "classification": "numeric",
     "reason": "Keeps a share of a piece with no length finite."
   },

@@ -126,6 +126,10 @@ impl CutEnd {
     }
 }
 
+/// What a limb keeps that starts where the cut goes, in metres: without any
+/// its end would face no way.
+pub(in crate::pipeline::surface) const HAIR: f64 = 0.001;
+
 impl Curve {
     /// Which limbs `region` takes: each is severed where it first enters it and
     /// loses all it bore beyond. `before` says how far each stood already, or
@@ -163,15 +167,12 @@ impl Curve {
 
     /// Where a run first enters `region`.
     fn entry(&self, run: usize, region: &Solid) -> Option<LimbEnd> {
-        const HAIR: f64 = 0.001;
         let limb = &self.runs[run];
         let points = &self.points[limb.first as usize..][..limb.count as usize];
         let limb_start = points[0].along;
         points.windows(2).find_map(|pair| {
             let [a, b] = [&pair[0], &pair[1]];
             let (share, plane) = region.entered(a.centre, b.centre)?;
-            // A limb that starts where the cut goes keeps a hair of its length:
-            // without any its end would face no way.
             let least = (limb_start + HAIR - a.along) / (b.along - a.along);
             if b.along <= limb_start + HAIR {
                 return None;
