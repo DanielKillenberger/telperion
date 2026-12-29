@@ -41,7 +41,12 @@ impl Standing<'_> {
             let smooth = group.iter().any(along) && (cut || self.smooths(&runs[parent]));
             if smooth {
                 self.sample(&runs[parent], shifts[parent], &mut samples);
-                samples::end_as_drawn(self.tree, self.nodes(&runs[parent]), &mut samples);
+                samples::end_as_drawn(
+                    self.tree,
+                    self.params,
+                    self.nodes(&runs[parent]),
+                    &mut samples,
+                );
             }
             shifts.extend(group.iter().map(|run| {
                 if run.trunk {

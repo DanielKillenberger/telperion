@@ -446,6 +446,7 @@ pub(crate) fn from_tree_tracking(
                 ))?;
         }
     }
+    grow::go_with_the_bark(tree);
     fitted(tree);
     // The skeleton's time keeps the clothing it always held.
     let grown = (request.clock)();
