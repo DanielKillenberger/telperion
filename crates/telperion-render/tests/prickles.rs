@@ -2,7 +2,10 @@
 //! thinning out with distance until none is left, each by degree.
 use crate::common;
 use telperion_core::{math::Vec3, mesh, presets::Preset, Family};
-use telperion_render::{render, Camera, Gpu, Renderer, SceneRow, Still, View, STILL_FORMAT};
+use telperion_render::{
+    render, Camera, ForestRenderer, Gpu, Renderer, SceneRow, Still, TreePlacement, View,
+    STILL_FORMAT,
+};
 
 /// A young cherry in flower, its bark bearing so many prickles a square metre.
 fn cherry(per_square_metre: f64) -> Family {
@@ -27,15 +30,19 @@ fn trunk(gpu: &Gpu, family: &Family, flowers: bool, metres: f64) -> Still {
         wind_strength: 0.0,
         ..SceneRow::default()
     });
+    render(&mut renderer, &before(metres), 480, 480).unwrap()
+}
+
+/// A camera so far off the trunk.
+fn before(metres: f64) -> Camera {
     let target = Vec3::new(0.0, 2.5, 0.0);
-    let camera = Camera {
+    Camera {
         position: target + Vec3::Z * metres,
         target,
         field_of_view: 40.0,
         near: 0.05,
         far: 400.0,
-    };
-    render(&mut renderer, &camera, 480, 480).unwrap()
+    }
 }
 
 /// How many pixels of two pictures differ enough to be seen.
@@ -71,4 +78,40 @@ fn prickles_thin_out_with_distance_until_none_is_left() {
     });
     assert!(seen.is_sorted_by(|near, far| near > far), "{seen:?}");
     assert_eq!(seen[3], 0, "{seen:?}");
+}
+
+/// A tree of a landscape comes with no prickles and takes them with its near
+/// detail, while the wind blows.
+#[test]
+fn a_streamed_tree_takes_its_prickles_with_its_near_detail() {
+    let Some(gpu) = common::gpu() else { return };
+    let [smooth, prickly] = [0.0, 200.0].map(|density| {
+        let family = cherry(density);
+        let coarse = mesh::Detail {
+            min_wood_radius: 0.014,
+            foliage_prefix: 0.3,
+        };
+        let coarse = mesh::drawn_with_detail(&family, coarse).unwrap();
+        let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+        forest.set_scene(SceneRow {
+            wind_strength: 0.6,
+            ..SceneRow::default()
+        });
+        let place = TreePlacement::new(Vec3::ZERO, 0.0);
+        let id = forest.add_tree_streaming(&coarse, &family, place).unwrap();
+        let far = forest.render(&before(1.2), 480, 480).unwrap();
+        let near = std::sync::Arc::new(mesh::drawn(&family).unwrap());
+        forest.submit_hero_mesh(id, near).unwrap();
+        let blown = (1..=32).map(|frame| {
+            forest.set_wind_time(frame as f32 / 30.0);
+            let still = forest.render(&before(1.2), 480, 480).unwrap();
+            assert!(forest.frame_error().is_none());
+            still
+        });
+        let near = blown.last().unwrap();
+        assert_eq!(forest.last_stats().hero_trees, 1);
+        [far, near]
+    });
+    let [far, near] = [0, 1].map(|k| apart(&smooth[k], &prickly[k]));
+    assert!(near > 100 && far < near / 10, "{far} and {near} pixels");
 }
