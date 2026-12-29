@@ -24,7 +24,9 @@ impl ForestRenderer {
         let leaves = dried(blade)?;
         let mut pieces = bed(centre, &leaves)?;
         drift(centre, &leaves, &mut pieces, &mut data);
-        self.set_floor_layers(Some(&data), Some(&pieces))
+        self.set_floor_layers(Some(&data), Some(&pieces))?;
+        self.scene.bank_side = (centre[0] - creek_x(centre[1])).signum() as f32;
+        Ok(())
     }
 }
 

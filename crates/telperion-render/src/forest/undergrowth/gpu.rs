@@ -97,6 +97,7 @@ pub(crate) struct UndergrowthPipelines {
     plant_mirror: Later<wgpu::RenderPipeline>,
     stone: Later<wgpu::RenderPipeline>,
     stone_mirror: Later<wgpu::RenderPipeline>,
+    stone_depth: Later<wgpu::RenderPipeline>,
     stone_caster: Later<wgpu::RenderPipeline>,
 }
 
@@ -138,7 +139,7 @@ fn lit(
                     compilation_options: Default::default(),
                     buffers: &layouts(&VERTEX_ATTRS),
                 },
-                fragment: Some(wgpu::FragmentState {
+                fragment: (stage.fragment != "depth_only").then_some(wgpu::FragmentState {
                     module: &module,
                     entry_point: Some(stage.fragment),
                     compilation_options: Default::default(),
@@ -243,6 +244,15 @@ impl UndergrowthPipelines {
                 stone_mirror_stage,
                 back,
                 "undergrowth stones mirror",
+            ),
+            stone_depth: lit(
+                gpu,
+                &layout,
+                &module,
+                surface,
+                stage("stone_vertex", "depth_only"),
+                back,
+                "woodland stones and litter depth",
             ),
             stone_caster: depth_pipeline(
                 gpu,
@@ -424,6 +434,19 @@ impl UndergrowthGpu {
                 &pipelines.plant
             };
             pass.set_pipeline(pipeline);
+            Self::draw_layer(layer, pass, stats);
+        }
+    }
+
+    /// Feed stones and curled blades to the same occlusion trace as the terrain.
+    pub(crate) fn draw_depth(
+        &self,
+        pipelines: &UndergrowthPipelines,
+        pass: &mut wgpu::RenderPass<'_>,
+        stats: &mut ForestStats,
+    ) {
+        pass.set_pipeline(&pipelines.stone_depth);
+        for layer in &self.layers[STONES..] {
             Self::draw_layer(layer, pass, stats);
         }
     }

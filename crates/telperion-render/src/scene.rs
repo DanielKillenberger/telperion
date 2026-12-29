@@ -213,6 +213,8 @@ pub struct Scene {
     /// into `atmosphere.w` (fn-393): one over a forest's sculpted valley,
     /// nought everywhere else, which leaves every other frame as it was.
     scatter: f32,
+    /// Sign of the bank carrying the woodland floor, zero elsewhere.
+    pub(crate) bank_side: f32,
     pub(crate) diagnostic: crate::DiagnosticMode,
     /// Additional displacement of the projection, in pixels.
     pub(crate) pixel_offset: [f32; 2],
@@ -483,6 +485,7 @@ impl Scene {
             diagnostic: Default::default(),
             pixel_offset: [0.; 2],
             scatter: 0.0,
+            bank_side: 0.0,
             ibl,
             ssao,
             layout,

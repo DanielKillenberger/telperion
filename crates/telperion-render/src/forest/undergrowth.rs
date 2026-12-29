@@ -114,6 +114,7 @@ impl ForestRenderer {
             }
             None => None,
         };
+        self.scene.bank_side = 0.;
         self.shadow_state.invalidate();
         self.near_shadow_state.invalidate();
         Ok(())

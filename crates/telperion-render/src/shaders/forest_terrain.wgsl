@@ -371,7 +371,8 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     let occlusion = grove_ao * (1.0 - 0.19 * root);
     let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen * (1.0 - 0.13 * root);
     let bounce = u.sun.rgb * vec3<f32>(1.0, 0.82, 0.6) * (0.024 * (1.0 - 0.72 * shade));
-    let sky_light = (ambient(n) * (1.0 - 0.25 * shade) * (0.84 + 0.16 * mid) + bounce) * (occlusion * ss.x);
+    let contact = mix(1.0, ss.x, abs(u.ground_colour.w) * max(woods, shore));
+    let sky_light = (ambient(n) * (1.0 - 0.25 * shade) * (0.84 + 0.16 * mid) + bounce) * (occlusion * ss.x * contact);
     // Grass lit from behind glows along its edges at a low sun; stone takes
     // a little grazing sheen, and the wet bank (roughness about 0.3) a
     // tighter one with the sky mirrored in it.

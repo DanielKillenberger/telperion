@@ -556,6 +556,7 @@ impl ForestTree {
             twig_slots: Default::default(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
+            bank_side: 0.0,
             diagnostic: scene.diagnostic,
             pixel_offset: scene.pixel_offset,
             hero_fade: 0.0,

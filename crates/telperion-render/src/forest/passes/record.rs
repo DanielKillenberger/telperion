@@ -188,6 +188,7 @@ impl ForestRenderer {
         };
         let valley = self.valley_parts();
 
+        let woodland = self.scene.bank_side != 0.;
         // Lightweight depth prepass (ground/terrain + wood) followed by half-res
         // GTAO + screen-space sun contact shadows before lit shading.
         {
@@ -233,11 +234,25 @@ impl ForestRenderer {
                     }
                 }
             }
+            if woodland {
+                if let Some((growth, pipelines)) = self.undergrowth_parts() {
+                    depth_p.set_bind_group(0, scene_white, &[]);
+                    depth_p.set_bind_group(2, self.csm.group(), &[]);
+                    growth.draw_depth(pipelines, &mut depth_p, stats);
+                }
+            }
             #[cfg(test)]
             self.counted(&mut depth_p);
         }
+        // Woodland fronds overlap within a few centimetres. Include their
+        // actual depth in the trace, without another pass over the leaves.
+        if woodland {
+            self.record_leaf_depth(encoder, target, stats);
+        }
         self.scene.record_ssao(encoder);
-        self.record_leaf_depth(encoder, target, stats);
+        if !woodland {
+            self.record_leaf_depth(encoder, target, stats);
+        }
 
         let timestamps = timestamps.filter(|w| {
             w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
@@ -368,8 +383,8 @@ impl ForestRenderer {
 
     /// Writes which samples the leaves cover before any of them is shaded, so
     /// that each is shaded once however many leaves lie behind it. Those drawn
-    /// in one round are not among them. This comes after the occlusion,
-    /// which is the ground's and the wood's.
+    /// in one round are not among them. Only a woodland floor includes
+    /// these leaves in the occlusion buffer.
     fn record_leaf_depth(
         &self,
         encoder: &mut wgpu::CommandEncoder,

@@ -35,6 +35,7 @@ pub(crate) struct FrameInput<'a> {
     pub foliage_prefix: f32,
     /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
     pub scatter: f32,
+    pub bank_side: f32,
     pub diagnostic: crate::DiagnosticMode,
     pub pixel_offset: [f32; 2],
     /// Hero Bayer 4x4 screen-door crossfade threshold in (0, 1); 0 when dormant.
@@ -163,6 +164,7 @@ impl Scene {
             twig_slots: self.twig_slots,
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
+            bank_side: self.bank_side,
             diagnostic: self.diagnostic,
             pixel_offset: self.pixel_offset,
             hero_fade: 0.0,
@@ -377,7 +379,12 @@ fn build_uniforms(
             row.sky_horizon_blue,
             1.0,
         ),
-        ground_colour: colour(row.ground_red, row.ground_green, row.ground_blue, 1.0),
+        ground_colour: colour(
+            row.ground_red,
+            row.ground_green,
+            row.ground_blue,
+            f64::from(input.bank_side),
+        ),
         bark: colour(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
         bark_detail: colour(
             m.ridge_scale,
@@ -873,6 +880,7 @@ mod tests {
                 twig_slots: Default::default(),
                 foliage_prefix: 1.0,
                 scatter: 0.0,
+                bank_side: 0.0,
                 diagnostic: Default::default(),
                 pixel_offset: [0.; 2],
                 hero_fade: 0.0,

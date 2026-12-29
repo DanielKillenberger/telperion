@@ -81,3 +81,5 @@
 29 Dec 2026. The first isolated sky capture waited about 40 seconds behind another renderer. Kept the growth packets and staged timing on the CPU while waiting. The individual turns keep sharing fair but timings still require a dedicated quiet interval.
 
 29 Dec 2026. The baseline waited over 100 seconds behind the drawing gate and another renderer. The light diagnostic and planning could go ahead. A reserved turn for the moving measurement would let elapsed time count too.
+
+29 Dec 2026. The omission study lost its last two end rows when its process exited around the one-minute mark. The open-view controls and all 180 moving samples from the separate run survived. Persist each omission at the end of its timed block. The first trial of the London plane also stopped after 3 s in growth with the generic page error. The saved starter predates several required rows. Use the engine's openTree reader before applying the site values, and forward the underlying worker error to the diagnostic console.

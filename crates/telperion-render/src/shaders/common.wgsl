@@ -35,7 +35,7 @@ struct Uniforms {
     /// The scene row: the sky it stands under and the ground it stands on.
     sky_zenith: vec4<f32>,
     sky_horizon: vec4<f32>,
-    ground_colour: vec4<f32>,
+    ground_colour: vec4<f32>, // rgb albedo, w woodland bank side (0 off)
     /// The material row: bark colour with its roughness in `w`, the leaf's two
     /// faces with the interior darkening amount in the front's `w`, and the
     /// hue and brightness offsets one leaf may take (low, high, low, high).

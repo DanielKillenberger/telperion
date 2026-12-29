@@ -535,3 +535,31 @@ The dense litter still thins out at 9 m and excludes the first 1.32 m from the n
 **Inspection.** At native size the new leaves and sticks break the long bands below the birch and the damp edge picks up individual stones. On portrait the indicated rows mostly show water and reeds, with the exposed bank clearest immediately below. Some ground between the pieces still looks soft along the line of sight. Moss has a textured boundary on the surface and no separate geometry. On the desktop end crop at (1670, 1122), 161 × 75, mean absolute differences of adjacent display luma values went from 2.34 to 3.99 horizontally and 3.76 to 7.07 vertically. This measures contrast only. No judgement of motion or frame time in this pass. The desktop opening reports 37,656,853 triangles compared with 36,941,857 before, an increase of 714,996 across all passes.
 
 **Checks.** Both generation guards, shader parsing and validation, both active compile-size checks, the dry bed and the new drift test passed. The latter checks pebbles against the terrain and both kinds of raised pieces at the bend. Headless WebGPU replay finished with four draws and no pending growth at all three requested frames. Checked all six full-size PNGs and switched between the pairs and the individual images at 1280 × 900, 390 × 844 and 375 × 812.
+
+## Indirect light and the moving budget
+
+29 Dec 2026, b090c72cb, the accepted creek with its own 153 grown trees and 34 ferns. The two conspicuous boles on the right in the opening are European beech 83005 and Oregon white oak 83014, both 73 years. At the end their projected centres at chest height are about x 2211 and 2535. The silver birch is 83035, 43 years.
+
+At 2560 × 1440, suppressing direct illumination in forest_shadow, haze, shafts and sky glow but retaining the ground return gave these 8-bit display luminances. These are patches of the rendered picture, including any gaps between leaves. They do not measure irradiance. The beech measures almost the same across its width, even at the end. The fern feet are already dark. A uniform reduction in skylight would lose them.
+
+| Window | Opening p10 / median / p90 | End p10 / median / p90 |
+| --- | ---: | ---: |
+| Beech | 22 / 26 / 31 | 21 / 26 / 31 |
+| Beech foot | 16 / 22 / 28 | 8 / 21 / 27 |
+| Oak | 5 / 8 / 13 | 4 / 7 / 11 |
+| Crown | 38 / 53 / 72 | 31 / 54 / 84 |
+| Crown edge | 2 / 40 / 75 | 7 / 71 / 99 |
+| Ferns | 3 / 5 / 12 | 2 / 4 / 8 |
+| Ground | 2 / 7 / 14 | 2 / 6 / 21 |
+
+The opening beech, five equal columns, gave medians 26, 27, 26, 27, 27. End birch 76, 76, 78, 80, 80. The initial targets are side light on relief, the dark contact at the end of the flare and overlap within foliage. Keep the creek, sun, exposure and haze fixed.
+
+Use the browser's page loop for six seconds of movement with wind time held at zero for repeatability. Count intervals between actually submitted pictures, excluding the first and ignoring skipped callbacks whose elapsed value is zero. Separately sample the GPU timestamp span and pass means at 180 positions including both ends, waiting on the queue after each draw. Allow no capture accumulation, at native resolution. Browser peak is sampled process-tree PSS with a pre-grown stand, excluding growth. Card bytes are renderer allocations. Both are decimal MB. Shared machine, so these are diagnostic runs and cannot certify a performance threshold.
+
+| Baseline | Page median / p95 ms | Above 20 ms | GPU median / p95 ms | PSS MB | Card MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original, 171 presented intervals | 33.3 / 50.0 | 97.7% | 33.62 / 35.01 | 1304 | 1557 |
+
+GPU pass means in ms were 2.02 selection and packing, 1.35 wood curves, 3.67 near shadow, 2.05 mirror, 1.06 solid depth, 0.21 occlusion, 7.75 leaf depth, 13.35 lit geometry, 0.63 shafts and 0.52 post. On the opening alone, dropping draws in turn from a 35.47 / 35.14 ms pair of controls gave 19.93 without foliage beyond 15 m, 33.11 without near foliage, 31.46 without wood, 34.32 without floor pieces, 34.71 without grass, 34.65 without terrain, 35.05 without water shading. These are last-eleven-draw means from the log. The end sweep stopped before the final control and left no raw timestamp file. The differences overlap.
+
+The first shade study leaves the ordinary scene at zero bank direction. With a woodland bed, the water-facing normals see the strip of sky above the water. Low wood samples the wide shadow map for the ground return. Pockets in the crown and bark attenuate indirect light. The existing occlusion trace sees the leaves and the bed depth. No new pass. Ground direction is a local approximation on the planted bank, not a ray trace of openings. The original beech's sky-only column medians became 41, 27, 16, 19, 18 and the end birch 106, 99, 67, 63, 63. Opening crown median became 37. Fern median with full light fell slightly from 66 to 64. The remaining problems are the smooth root and the flat fern, compared with the broken light and overlapping banks in the creek photographs. The moving page gave 33.3 / 50 ms and 99.4% above 20 ms, GPU 34.19 / 35.55 ms (+0.57 median). PSS peaked at 1957 MB and card allocations at 1834 MB. Same input packets, different runtime refinements, including two outstanding at the end picture. The shader adds no new image allocation. A controlled memory comparison needs the same refinement history. Generation limit guard, shader validation, compile-size guard and both bank tests passed.
