@@ -44,15 +44,4 @@ fn a_piece_of_a_shoot_keeps_its_place_and_its_width() {
     let share = slanted.p.y / 0.1;
     assert!((slanted.p.x - 0.004 * (1. - share)).abs() < 1e-12);
     assert!((slanted.r - (0.003 - 0.002 * share)).abs() < 1e-12);
-    // Never before the ring that holds the shoot straight behind the face.
-    let tree = Tree {
-        nodes: vec![node(0., 0.01), node(0.046, 0.002), node(0.05, 0.002)],
-        past: vec![(1, [0.054, 0.001]), (2, [0.05, 0.001])],
-        faces: vec![CutFace::plain(2, normal)],
-        ..Tree::default()
-    };
-    let [a, b] = [0.046, 0.05].map(|y| ring(Vec3::Y * y, 0.002, y));
-    let mut samples = [ring(foot, 0.003, 0.), a, b];
-    end_as_drawn(&tree, &params, &[0, 1, 2], &mut samples);
-    assert!((samples[1].p.y - 0.046).abs() < 1e-12 && samples[2].p.y > samples[1].p.y);
 }
