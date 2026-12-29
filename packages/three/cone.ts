@@ -5,18 +5,21 @@
  *
  * A mesh has sixteen attributes at most, under WebGPU and under WebGL, so the
  * two bytes of a placement ride as one number behind its petals' colour, and
- * which vertex is the cone's body behind the foot of a scale. */
+ * which vertex is the cone's body behind the foot of a scale. This file is
+ * fetched only for a tree with cones. */
 import type { BufferGeometry, InstancedMesh } from "three";
 import type * as TSL from "three/tsl";
 import { CONE_GLSL, CONE_WGSL } from "./cone.generated";
-import { coneState, scaleWood } from "./light.webgpu";
+import { coneState, coneWood, scaleWood } from "./light.webgpu";
 import { placedColumns, readable } from "./surface.webgpu";
+
+/** What a stalk asks of its flower's cone once `tree_stalk` has laid it: how
+ * far that moves it and how much of a cup it leaves, in GLSL and as nodes. */
+export interface Coned { stalk: string; widened?(builder: Builder, along: Node, placed: Node, rows: Node): { by: Node; cup: Node } }
 
 /** Before the vertex stage: a vertex off every scale has no turn. */
 export const CONE_DECLARED = /* glsl */ `
-attribute vec4 aFoot, aPetal;
 attribute vec3 aTurn;
-#define aFruitSkin aFoot.w
 ${CONE_GLSL}
 vec2 coneState() { return vec2(mod(aPetal.w, 256.0), floor(aPetal.w / 256.0)) / 255.0; }
 bool coneScale() { return dot(aTurn, aTurn) > 0.0; }
@@ -37,6 +40,12 @@ if (vCone.x > 0.0) {
 vec3 coneColour = diffuse * tree_scale(fruitColour, fruitRgb, 1.0 - vCone.x, vCone.z, vScale, fwidth(vScale.x), vCone.y, gl_FrontFacing);
 diffuseColor.rgb = mix(diffuseColor.rgb, coneColour, vCone.x);
 }`;
+/** After `tree_stalk`: a cone has no cup, and its stalk runs into its foot. */
+export const CONE_STALK = /* glsl */ `
+float stalkWood = coneWood(aStage.x);
+stalkLaid[0].xyz += tree_cone_stalk(aAlong.xy, instanceMatrix, aStage.w, stalkRows) * stalkWood;
+stalkLaid[0].y = max(stalkLaid[0].y, 0.0);
+if (stalkWood > 0.5) stalkLaid[2].x = min(stalkLaid[2].x, 1.0);`;
 /** Bare wood mirrors nothing. */
 export const CONE_MIRROR = "treeMirror = mix(treeMirror, 1e-4, vCone.x);";
 export { CONE_GLSL };
@@ -56,11 +65,9 @@ function functions(t: Nodes, wgpu: boolean): Nodes {
   }));
 }
 
-/** A placement's two bytes, as `packed` holds them. */
-export const packed = (scales: Uint8Array, i: number) => scales[2 * i] + 256 * scales[2 * i + 1];
 /** Where a flower that becomes a cone draws its vertices and in what colour,
  * for `WebGPURenderer`: `ripened` is its body's, `skin` that of ripe wood. */
-export function coneNodes(tsl: typeof TSL, ripened: Node, skin: readonly [number, number, number]): { positionNode: Node; colorNode: Node } {
+export function coneNodes(tsl: typeof TSL, ripened: Node, skin: readonly [number, number, number]): { drawn: { positionNode: Node; colorNode: Node }; widened: Coned["widened"] } {
   const t = tsl as unknown as Nodes, { size, open } = coneState(t), at = t.attribute("aFoot", "vec4"), foot = at.xyz, body = at.w, turn = t.attribute("aTurn", "vec3");
   const petal = t.attribute("aPetal", "vec4").xyz, stage = t.attribute("aStage", "vec4");
   const made = new Map<boolean, Nodes>();
@@ -84,5 +91,9 @@ export function coneNodes(tsl: typeof TSL, ripened: Node, skin: readonly [number
     const scale = maths(builder).tree_scale(petal, t.vec3(...skin), wood.oneMinus(), stage.z, place, t.fwidth(place.x), open, t.frontFacing);
     return t.mix(t.mix(petal, ripened, body), scale, wood);
   })();
-  return { positionNode, colorNode };
+  const widened: Coned["widened"] = (builder, along, placed, rows) => {
+    const wood = coneWood(t).toVar();
+    return { by: maths(builder).tree_cone_stalk(along.xy, placed, stage.w, rows).mul(wood), cup: t.select(wood.greaterThan(0.5), 1, 2) };
+  };
+  return { drawn: { positionNode, colorNode }, widened };
 }

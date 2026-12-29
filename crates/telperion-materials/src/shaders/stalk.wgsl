@@ -75,15 +75,15 @@ fn pedicel_ring(ring: u32, share: f32) -> vec3<f32> {
 
 // How far a pedicel's vertex moves where the flower has become a cone: its
 // calyx is gone, and the stalk widens evenly and runs on into the cone's foot.
-fn cone_stalk(frame: mat3x3f, ring: u32, side: u32, share: f32) -> vec3f { // FRUIT
-    if ring < 8u { return vec3f(0.0, 0.0, 0.0); } // FRUIT
-    let turn = STALK_TAU * f32(side) / f32(STALK_SIDES); // FRUIT
-    let out = frame[0] * cos(turn) + frame[2] * sin(turn); // FRUIT
-    let at = f32(min(ring - 8u, 6u)) / 6.0; // FRUIT
-    let on = 5.0 * smoothstep(0.6, 1.0, at); // FRUIT
-    let wide = 1.0 + 1.6 * at * at - pedicel_ring(ring, share).y; // FRUIT
-    return (out * wide + frame[1] * on) * pedicel_radius(share); // FRUIT
-} // FRUIT
+fn cone_stalk(frame: mat3x3f, ring: u32, side: u32, share: f32) -> vec3f { // CONE
+    if ring < 8u { return vec3f(0.0, 0.0, 0.0); } // CONE
+    let turn = STALK_TAU * f32(side) / f32(STALK_SIDES); // CONE
+    let out = frame[0] * cos(turn) + frame[2] * sin(turn); // CONE
+    let at = f32(min(ring - 8u, 6u)) / 6.0; // CONE
+    let on = 5.0 * smoothstep(0.6, 1.0, at); // CONE
+    let wide = 1.0 + 1.6 * at * at - pedicel_ring(ring, share).y; // CONE
+    return (out * wide + frame[1] * on) * pedicel_radius(share); // CONE
+} // CONE
 
 // A pedicel vertex at `ring`, `side` under the floret whose base and frame
 // are `base` and `frame`: from its seat on the rachis, `share` of the longest

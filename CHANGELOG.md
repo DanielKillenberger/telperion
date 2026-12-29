@@ -10,7 +10,7 @@ You change no code, and every tree you have looks as before. Two new rows under 
 - **They can stay when the petals fall.** `/bloom/persistence` is how long, in years, up to 30. A cone is green and shut, then brown, then opens. Above one year last year's cones stand on the older wood, beside this year's.
 - **One set of rows makes many kinds**: a pine's, spruce's or larch's cone, an alder's, a sugar pine's of 40 cm, a tulip tree or magnolia with a flower and then a cone, and the leafy bract a hornbeam's nut hangs by.
 - **`/bloom/stamenWidth` goes to 5 cm** instead of 1 cm.
-- **Three.js, the Studio, line of sight and glTF files show the cones.** Three.js turns the scales on the card, with one more file of 4 KB, `three-cone.js`. A glTF file holds each cone as it stands that day, in the nearest of three openings and three colours. Unreal shows no fruit yet, and no cones.
+- **Three.js, the Studio, line of sight and glTF files show the cones.** Three.js turns the scales on the card, with one more file of 7 KB, `three-cone.js`, fetched only for a tree with cones. A glTF file holds each cone as it stands that day, in the nearest of three openings and three colours. Unreal shows no fruit yet, and no cones.
 - **Keep the fruit thin inside a cone** with a low `/bloom/ovaryExpansion`: a thick one hides short scales.
 - Not yet: the three points of a hornbeam's bract, which has two at most, and purple young cones. An open pine cone is a little hollow at its foot.
 

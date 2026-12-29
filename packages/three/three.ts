@@ -26,6 +26,7 @@ import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
 import { bladed, withStalk } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
+import type { Coned } from "./cone";
 import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
 
@@ -232,7 +233,7 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
   if (cut) materials.push(cut.map);
   const { stalks, development } = output.organ ?? {}, also: Promise<void>[] = [];
   const stalk: Stalk | undefined = crownLight && stalks && !merged
-    ? { rows: new Vector4(...stalks.rows), load: stalks.load, colours: [new Vector3(...stalks.colours[0]), new Vector3(...stalks.colours[1])], staged: !!development, cones: !!output.organ?.scales?.length } : undefined;
+    ? { rows: new Vector4(...stalks.rows), load: stalks.load, colours: [new Vector3(...stalks.colours[0]), new Vector3(...stalks.colours[1])], staged: !!development } : undefined;
   const whole = merged ? material({ ...leaf, ...cut, vertexColors: true }, { bark, leaf: blade }) : undefined;
   if (output.surface) {
     const skin = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, { bark });
@@ -278,15 +279,17 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
     const uncut = shadow();
     for (const part of parts) shadowed(part, (part.material as MeshStandardMaterial).alphaTest ? shadow() : uncut);
   }
+  let coned: Promise<Coned> | undefined;
   if (output.organ?.development) {
     const flowers = parts.at(-1)! as InstancedMesh;
     shadowed(flowers, shadow());
-    develop(flowers, output.organ, m, tsl);
+    coned = develop(flowers, output.organ, m, tsl);
+    if (coned) also.push(coned.then(() => {}));
   }
   if (stalk) {
     const flowers = parts.at(-1)!.material as MeshStandardMaterial;
-    also.push(import("./stalk").then(laid => {
-      stalk.laid = laid;
+    also.push(Promise.all([import("./stalk"), coned]).then(([laid, cone]) => {
+      Object.assign(stalk, { laid, cone });
       // What was compiled before the stalks came must not serve after.
       const key = `${flowers.customProgramCacheKey()}:stalk`;
       flowers.customProgramCacheKey = () => key;

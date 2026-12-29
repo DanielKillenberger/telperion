@@ -377,7 +377,7 @@ it("lays the stalks of flowers once their file has come, on every flower but a m
   expect(skin.version).toBeGreaterThan(version);
   expect(skin.customProgramCacheKey()).not.toBe(plain);
   const { vertexShader, fragmentShader, uniforms } = compiled(skin);
-  expect(vertexShader).toContain("stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, vec3(0.0, 1.0, 0.0), stalkRows, stalkLoad);");
+  expect(vertexShader).toContain("stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, vec2(0.0, 1.0), stalkRows, stalkLoad);");
   expect(fragmentShader).toContain("stalkCup : stalkColour");
   // A stalk returns a leaf's green among its flowers, not a petal's colour.
   expect(fragmentShader).toContain("treeKind = 1.0;");
@@ -426,9 +426,17 @@ it("turns a cone's scales about their feet, within the sixteen attributes a mesh
     expect(asked.size + 6).toBeLessThanOrEqual(16);
   }
   const { vertexShader, fragmentShader } = compiled(flowers.material as Material);
-  expect(vertexShader).toContain("coneWood(aStage.x)");
+  expect(vertexShader).toContain("tree_cone_stalk(aAlong.xy, instanceMatrix, aStage.w, stalkRows)");
   expect(fragmentShader).toContain("tree_scale(fruitColour, fruitRgb,");
   tree.dispose();
+});
+
+it("gives every file of shader text names of its own, since one shader may hold several", async () => {
+  const files = await Promise.all([import("./light.generated"), import("./bark-wgsl.generated"), import("./stalk.generated"), import("./cone.generated"), import("./cut.generated")]);
+  const texts = files.flatMap(file => Object.values(file).filter(text => /\bfn /.test(text)));
+  expect(texts.length).toBe(files.length);
+  const names = texts.flatMap(text => [...new Set([...text.matchAll(/\b(?:fn |struct |const |var<private> ?)(\w+)/g)].map(([, name]) => name))]);
+  expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
 });
 
 it("develops ripe skin in the same Three.js instanced flower and shadow draw", async () => {
@@ -447,7 +455,7 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   const early = (flowers!.material as Material).customProgramCacheKey();
   await tree.ready;
   expect((flowers!.material as Material).customProgramCacheKey()).not.toBe(early);
-  expect(compiled(flowers!.material as Material).vertexShader).toContain("tree_stalk(aAlong.xy, instanceMatrix, vec3(aStage.yw, 0.0),");
+  expect(compiled(flowers!.material as Material).vertexShader).toContain("tree_stalk(aAlong.xy, instanceMatrix, aStage.yw,");
   expect(flowers!.morphTexture).toBeNull();
   const draw = flowers!.onBeforeRender as unknown as (renderer: object) => void;
   expect(() => draw({ isWebGPURenderer: true })).toThrow("buildThreeTree(output, family, { tsl })");

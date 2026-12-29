@@ -59,8 +59,9 @@ function tightShaders(): Plugin {
  * and reads the package's main entry by the package's own name. How it
  * lights a tree is `three-light.js` beside it, and how it draws the bark up
  * close `three-bark.js`, with `three-marks.js` for a bark that has pores or
- * peels and `three-stalk.js` for the stalks of flowers, which that entry
- * fetches when it meets one; `three-cone.js` holds how a flower becomes a cone. `bake.js` is the worker the main entry starts to
+ * peels and `three-stalk.js` for the stalks of flowers, and
+ * `three-cone.js` for how a flower becomes a cone, each of which that entry
+ * fetches when it meets one. `bake.js` is the worker the main entry starts to
  * bake a tree's maps (src/browser/bake.ts). What cuts a tree is
  * `three-cut.js`, fetched for the first cut, with its worker `cut.js`
  * (src/browser/cut.ts); both it and the entry read `three-bend.js`. */

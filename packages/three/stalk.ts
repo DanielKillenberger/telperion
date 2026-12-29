@@ -8,12 +8,13 @@
 import type { BufferGeometry, InstancedMesh, MeshStandardMaterial, Vector3, Vector4 } from "three";
 import type * as TSL from "three/tsl";
 import { STALK_GLSL, STALK_WGSL } from "./stalk.generated";
-import { coneWood } from "./light.webgpu";
+import type { Coned } from "./cone";
 import { placedColumns, readable } from "./surface.webgpu";
 
 /** The family's stalks: what lays them, their two colours, whether their
- * flowers carry a stage of growth and become cones, and this file once it has come. */
-export interface Stalk { rows: Vector4; load: number; colours: [Vector3, Vector3]; staged: boolean; cones: boolean; laid?: typeof import("./stalk") }
+ * flowers carry a stage of growth, this file once it has come, and what makes
+ * a cone's stalk of one. */
+export interface Stalk { rows: Vector4; load: number; colours: [Vector3, Vector3]; staged: boolean; laid?: typeof import("./stalk"); cone?: Coned }
 
 export const stalkUniforms = ({ rows, load, colours: [stalk, cup] }: Stalk) =>
   ({ stalkRows: { value: rows }, stalkLoad: { value: load }, stalkColour: { value: stalk }, stalkCup: { value: cup } });
@@ -26,14 +27,14 @@ ${STALK_GLSL}
 `;
 /** After `beginnormal_vertex`: where the stalk's vertex stands and faces, in
  * the flower's own space, since Three.js places the instance after. */
-export const stalkNormal = ({ staged, cones }: Stalk) => /* glsl */ `
+export const stalkNormal = ({ staged, cone }: Stalk) => /* glsl */ `
 vStalk = 0.0;
 #ifdef USE_INSTANCING
 bool stalkOrgan = aShade.y > 0.25 && aShade.y < 0.75, stalkOwn = stalkOrgan && aAlong.x < -0.5;
 mat3 stalkBack = transpose(mat3(instanceMatrix)) / max(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), 1e-20);
 mat4 stalkLaid = mat4(0.0);
 if (stalkOwn) {
-stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, ${staged ? `vec3(aStage.yw, ${cones ? "coneWood(aStage.x)" : "0.0"})` : "vec3(0.0, 1.0, 0.0)"}, stalkRows, stalkLoad);
+stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, ${staged ? "aStage.yw" : "vec2(0.0, 1.0)"}, stalkRows, stalkLoad);${cone?.stalk ?? ""}
 objectNormal = stalkBack * stalkLaid[1].xyz;
 vStalk = stalkLaid[2].x;
 }
@@ -82,11 +83,13 @@ export function layStalks(material: MeshStandardMaterial, tsl: typeof TSL, stalk
     const along = t.attribute("aAlong", "vec3"), kind = t.attribute("aShade", "vec4").y, organ = kind.greaterThan(0.25).and(kind.lessThan(0.75));
     const placed = placedColumns(t, object);
     t.If(organ.and(along.x.lessThan(-0.5)), () => {
-      const grown = t.attribute("aStage", "vec4"), stage = stalk.staged ? t.vec3(grown.yw, stalk.cones ? coneWood(t) : 0) : t.vec3(0, 1, 0);
+      const stage = stalk.staged ? t.attribute("aStage", "vec4").yw : t.vec2(0, 1), woody = stalk.cone?.widened?.(builder, along, t.mat4(...placed), rows);
       const laid = asked.get(wgpu)(along.xy, t.mat4(...placed), stage, rows, load).toVar();
       at.assign(laid.element(0).xyz);
       t.normalLocal.assign(laid.element(1).xyz);
       which.assign(laid.element(2).x);
+      if (woody) at.assign(at.add(woody.by).max(t.vec3(-1e9, 0, -1e9)));
+      if (woody) which.assign(which.min(woody.cup));
     });
     t.If(organ.and(along.x.lessThan(-1.5).notEqual(kind.lessThan(0.44))), () => { at.assign(placed[3].xyz); });
     return at;

@@ -2,10 +2,14 @@
  * texture-height limit of Three's instanced morph targets. */
 import { InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, Vector3, type Material, type InstancedMesh } from "three";
 import type { Family, TreeOutput } from "telperion";
-import { CONE_COLOUR, CONE_DECLARED, CONE_GLSL, CONE_KIND, CONE_MIRROR, CONE_NORMAL, CONE_POSITION, CONE_VARIED, CONE_VARYING, coneNodes, packed } from "./cone";
+import type { Coned } from "./cone";
 
+type Cone = typeof import("./cone");
+
+/** Draws an organ whose flowers become fruit. Where they become cones their
+ * file is fetched: until it is there, the scales are petals that fell. */
 export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["organ"]>,
-  m: Family["material"], tsl?: typeof import("three/tsl")): void {
+  m: Family["material"], tsl?: typeof import("three/tsl")): Promise<Coned> | undefined {
   const { coords, positions, development, hinges, scales } = organ;
   const count = positions.length / 3;
   if (!coords || coords.length !== count * 2 || development?.length !== mesh.count)
@@ -28,7 +32,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
     for (let k = 0; k < 3; k++) stage[i * wide + 4 + k] = mesh.instanceMatrix.array[16 * i + 12 + k];
     if (!scales) continue;
     for (let k = 0; k < 3; k++) stage[i * wide + 7 + k] = mesh.instanceColor!.array[3 * i + k];
-    stage[i * wide + 10] = packed(scales, i);
+    stage[i * wide + 10] = scales[2 * i] + 256 * scales[2 * i + 1];
   }
   const g = mesh.geometry, stages = new InstancedInterleavedBuffer(stage, wide), skins = new InterleavedBuffer(skin, each);
   if (!scales) g.setAttribute("aFruitSkin", new InterleavedBufferAttribute(skins, 1, 0));
@@ -40,22 +44,22 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   g.setAttribute("aOrigin", new InterleavedBufferAttribute(stages, 3, 4));
   g.setAttribute("aPetal", scales ? new InterleavedBufferAttribute(stages, 4, 7) : mesh.instanceColor!);
   mesh.instanceColor = null;
-  const surface = mesh.material as Material;
+  const surface = mesh.material as Material, all = [surface, mesh.customDepthMaterial!, mesh.customDistanceMaterial!];
+  let cone: Cone | undefined, nodes: ((module: Cone) => ReturnType<Cone["coneNodes"]>) | undefined;
   // WebGPURenderer converts standard materials to node materials. Its
   // position override receives the instanced point in tree coordinates.
   if (tsl) {
     const { attribute, mix, positionLocal, vec3 } = tsl;
     const state = attribute("aStage", "vec4");
     const pigment = mix(vec3(0.10, 0.24, 0.028), vec3(...ripe), state.z);
-    if (scales) Object.assign(surface, coneNodes(tsl, pigment, ripe), { roughnessNode: mix(1 - m.cuticleGloss, m.fruitRoughness, attribute("aFoot", "vec4").w) });
-    else {
-      const mask = attribute("aFruitSkin", "float"), origin = attribute("aOrigin", "vec3");
-      Object.assign(surface, {
-        positionNode: positionLocal.sub(origin).mul(mix(state.x, state.y, mask)).add(origin),
-        colorNode: mix(attribute("aPetal", "vec3"), pigment, mask),
-        roughnessNode: mix(1 - m.cuticleGloss, m.fruitRoughness, mask),
-      });
-    }
+    const mask = scales ? attribute("aFoot", "vec4").w : attribute("aFruitSkin", "float"), origin = attribute("aOrigin", "vec3");
+    const petal = scales ? attribute("aPetal", "vec4").xyz : attribute("aPetal", "vec3");
+    Object.assign(surface, {
+      positionNode: positionLocal.sub(origin).mul(mix(state.x, state.y, mask)).add(origin),
+      colorNode: mix(petal, pigment, mask),
+      roughnessNode: mix(1 - m.cuticleGloss, m.fruitRoughness, mask),
+    });
+    nodes = module => module.coneNodes(tsl, pigment, ripe);
   } else {
     mesh.onBeforeRender = renderer => {
       if ("isWebGPURenderer" in renderer)
@@ -63,15 +67,16 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
     };
   }
   // WebGLRenderer scales before the existing limb bend, in all passes.
-  for (const material of [surface, mesh.customDepthMaterial!, mesh.customDistanceMaterial!]) {
+  for (const material of all) {
     const prior = material.onBeforeCompile.bind(material);
-    const key = material.customProgramCacheKey() + (scales ? ":cone" : ":fruit");
-    material.customProgramCacheKey = () => key;
+    const key = material.customProgramCacheKey() + (scales ? ":scales" : ":fruit");
+    // What was compiled before the cones came must not serve after.
+    material.customProgramCacheKey = () => cone ? `${key}:cone` : key;
     material.onBeforeCompile = (shader, renderer) => {
       prior(shader, renderer);
-      shader.vertexShader = (scales ? CONE_DECLARED : "attribute float aFruitSkin;\n") + "attribute vec4 aStage;\n" +
+      shader.vertexShader = (scales ? "attribute vec4 aFoot, aPetal;\n#define aFruitSkin aFoot.w\n" : "attribute float aFruitSkin;\n") + "attribute vec4 aStage;\n" + (cone?.CONE_DECLARED ?? "") +
         shader.vertexShader.replace("#include <begin_vertex>",
-          "#include <begin_vertex>\ntransformed *= mix(aStage.x, aStage.y, aFruitSkin);" + (scales ? `\n${CONE_POSITION}` : ""));
+          "#include <begin_vertex>\ntransformed *= mix(aStage.x, aStage.y, aFruitSkin);" + (cone ? `\n${cone.CONE_POSITION}` : ""));
       if (material !== surface) return;
       shader.uniforms.fruitRgb = { value: new Vector3(...ripe) };
       shader.uniforms.fruitRoughness = { value: m.fruitRoughness };
@@ -85,13 +90,20 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
         .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= fruitColour;")
         .replace("#include <roughnessmap_fragment>",
           "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, fruitRoughness, skinShare);");
-      if (!scales) return;
+      if (!cone) return;
       const lit = shader.fragmentShader.includes("treeMirror");
-      shader.vertexShader = CONE_VARYING + (lit ? "" : "attribute vec3 aAlong;\n") + shader.vertexShader
-        .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${CONE_NORMAL}`)
-        .replace("#include <fog_vertex>", `#include <fog_vertex>\n${CONE_VARIED}${lit ? `\n${CONE_KIND}` : ""}`);
-      shader.fragmentShader = `${CONE_VARYING}uniform vec3 fruitRgb;\n${CONE_GLSL}\n` + shader.fragmentShader
-        .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${CONE_COLOUR}${lit ? `\n${CONE_MIRROR}` : ""}`);
+      shader.vertexShader = cone.CONE_VARYING + (lit ? "" : "attribute vec3 aAlong;\n") + shader.vertexShader
+        .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${cone.CONE_NORMAL}`)
+        .replace("#include <fog_vertex>", `#include <fog_vertex>\n${cone.CONE_VARIED}${lit ? `\n${cone.CONE_KIND}` : ""}`);
+      shader.fragmentShader = `${cone.CONE_VARYING}uniform vec3 fruitRgb;\n${cone.CONE_GLSL}\n` + shader.fragmentShader
+        .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${cone.CONE_COLOUR}${lit ? `\n${cone.CONE_MIRROR}` : ""}`);
     };
   }
+  return scales && import("./cone").then(module => {
+    cone = module;
+    const made = nodes?.(module);
+    if (made) Object.assign(surface, made.drawn);
+    for (const material of all) material.needsUpdate = true;
+    return { stalk: module.CONE_STALK, widened: made?.widened };
+  });
 }

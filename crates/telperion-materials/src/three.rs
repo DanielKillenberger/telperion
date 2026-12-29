@@ -40,13 +40,14 @@ const BARK_STAGE: &str = "
 
 const STALK_STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
-    let stalk = tree_stalk(a.xy, mat4x4f(a, b, a, b), b.xyw, a, b.z);
+    let stalk = tree_stalk(a.xy, mat4x4f(a, b, a, b), b.xy, a, b.z);
     return stalk[0] + stalk[1] + stalk[2];
 }";
 
 const CONE_STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
-    return vec4f(tree_scale(a.xyz, b.xyz, a.x, a.y, b.xy, a.z, a.w, a.x > b.y) + tree_shut(a.xyz, b.xyz, a.w), 0.0);
+    return vec4f(tree_scale(a.xyz, b.xyz, a.x, a.y, b.xy, a.z, a.w, a.x > b.y) + tree_shut(a.xyz, b.xyz, a.w)
+        + tree_cone_stalk(a.xy, mat4x4f(a, b, a, b), b.x, a), 0.0);
 }";
 
 const CUT_STAGE: &str = "
@@ -65,7 +66,7 @@ pub fn files() -> Result<[(&'static str, String); 8], String> {
     let source = format!("{RACHIS}\n{STALK}\n{ORGAN}\n{STALK_ENTRY}\n{STALK_STAGE}");
     let [glsl, wgsl] = written(&source, 's', &mut Names::default(), &[])?;
     let stalk = constant("STALK_GLSL", &glsl) + &constant("STALK_WGSL", &wgsl);
-    let source = format!("{MATERIAL_MATH}\n{CONE_ENTRY}\n{CONE_STAGE}");
+    let source = format!("{MATERIAL_MATH}\n{RACHIS}\n{STALK}\n{CONE_ENTRY}\n{CONE_STAGE}");
     let [glsl, wgsl] = written(&source, 'k', &mut Names::default(), &[])?;
     let cone = constant("CONE_GLSL", &glsl) + &constant("CONE_WGSL", &wgsl);
     let source =
@@ -227,6 +228,10 @@ fn shorten(module: &mut naga::Module, own: char, names: &mut Names) {
         let named = constant.name.take();
         let named = named.unwrap_or_else(|| handle.index().to_string());
         constant.name = Some(format!("{own}_{}", names.of(format!("const {named}"))));
+    }
+    let globals = module.global_variables.iter_mut();
+    for (_, global) in globals.filter(|(_, global)| global.binding.is_none()) {
+        global.name = global.name.take().map(|named| format!("{own}_{named}"));
     }
     for (_, function) in module.functions.iter_mut() {
         let named = function.name.take().unwrap_or_default();
