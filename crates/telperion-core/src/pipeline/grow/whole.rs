@@ -59,12 +59,12 @@ impl<'a> Whole<'a> {
     ) -> Result<Option<Vec<Option<f64>>>> {
         let limbs = &self.limbs;
         let drawn = (0..limbs.spans.len()).filter(|&i| limbs.spans[i].is_some());
-        let tips: Vec<u32> = drawn
+        // The line of a segment's foot may go on in a shoot, not to its tip.
+        let nodes = drawn
             .clone()
             .filter(|&i| near(i))
-            .map(|i| limbs.tip[i])
-            .collect();
-        let Some(into) = outline.entered(&self.tree, &tips)? else {
+            .flat_map(|i| limbs.first[i]..=limbs.tip[i]);
+        let Some(into) = outline.entered(&self.tree, &nodes.collect::<Vec<_>>())? else {
             return Ok(None);
         };
         let mut on = vec![None; self.tree.nodes.len()];
