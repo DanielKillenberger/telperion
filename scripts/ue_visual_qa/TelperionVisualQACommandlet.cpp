@@ -558,8 +558,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
 {
     IFileManager::Get().MakeDirectory(*OutDir, true);
     UE_LOG(LogTelperionVisualQA, Display,
-        TEXT("Starting offscreen Vulkan Visual QA: preset=%s age=%d seed=%d out=%s"),
-        *PresetId, AgeYears, Seed, *OutDir);
+        TEXT("Starting offscreen Vulkan Visual QA: preset=%s out=%s"), *PresetId, *OutDir);
 
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("TelperionVisualQAWorld"));
     if (!World)
@@ -736,6 +735,10 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         TeardownWorld();
         return 2;
     }
+    // A saved family may have brought its own age and seed.
+    AgeYears = TreeComp->InitialAgeYears;
+    Seed = TreeComp->Seed;
+    UE_LOG(LogTelperionVisualQA, Display, TEXT("The tree is %d years old, seed %d"), AgeYears, Seed);
 
     // Secondary blooming yoshino-cherry check to prove FlowerInstances MaterialIndex == 0 as well.
     int32 CherryLeafMatIdx = INDEX_NONE;

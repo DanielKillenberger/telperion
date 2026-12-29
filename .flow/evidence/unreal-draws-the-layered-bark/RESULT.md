@@ -29,10 +29,23 @@ The host accepted the cost for 0.7.0 on the pine, the plane, the birch and the o
 
 One material holds every bark, so nothing is swapped. The shared shader brings the shedding in as a stem thickens from 6 to 22 mm: no quarter of a millimetre moves the mean colour by 0.02, for flakes or paper (`a_growing_stem_starts_to_shed_without_a_jump`). In Unreal a seedling kept its material and all 24 vectors through eight years of growth (`Years`).
 
+## The longest frame of a cut
+
+An oak of 37 years, six runs of `Cuts`, in ms. The earlier times are those of 3394fd961.
+
+| | 1.3 m | 6.7 m |
+|---|---|---|
+| earlier, three runs | 17.3, 21.3, 20.8 | 35.2, 34.6, 35.1 |
+| load 4 to 5 from start to end | 22.5, 25.3 | 34.7, 31.5 |
+| load falling from 8.6 to 4.7 | 20.6 | 34.1 |
+| load 6 to 10 | 27.3, 44.9, 28.0 | 38.9, 41.5, 65.9 |
+
+High up a cut costs what it did. Low down the two quiet runs are 1 to 4 ms above the longest earlier one; two runs cannot tell that from chance. Nearly all of such a frame is the plugin's own tick on the processor, which this change does not touch.
+
 ## Checks
 
 - Unreal's tree checks: Years 115, Levels 25, Families 11, Pose 11, Blossoms 8, Autumn 7, Picture 5, Wind 4, all passed. After the review's fixes, Years and Picture ran again and passed; the others did not run again.
-- Cuts: 71 passed, 2 failed. A birch saved and grown again has 28,920 leaves instead of 21,238. The same two failed before this change; the core has the fault.
+- Cuts: 71 passed, 2 failed. A birch saved and grown again has 28,920 leaves instead of 21,238. The other compares the area of the tool's face: 205 cm² of 218. The same two failed before this change; the core has the leaves' fault.
 - Ray tracing refused the new shader at first (`?` with a vector condition). The generator writes `select` there now, and the log of both later runs holds no shader error.
 - The general visual QA stops at its collider sweep: `Pinched gap 0.20 moved 1.6279`. The plugin of before stops there with the same number. So its pixel verifier has not judged this change.
 
