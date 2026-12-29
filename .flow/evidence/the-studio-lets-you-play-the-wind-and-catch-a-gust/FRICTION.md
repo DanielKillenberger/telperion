@@ -1,1 +1,2 @@
 - 29 Dec 2026. Building Studio after switching branches took one failed startup after 74 s of reusable compilation. The installed dependencies lacked binaryen. Refreshing them with npm ci on a lockfile change would avoid the failed start.
+- 29 Dec 2026. The cold Studio dev build took over six minutes before the browser could open. The release build compiled the core again in each of the renderer, export and maker steps. Building the Wasm targets together as CI does could save repeated compilation, subject to checking the feature sets and output sizes.

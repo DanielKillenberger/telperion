@@ -1,0 +1,18 @@
+.wind-chart { position:relative;user-select:none }
+.wind-chart svg {
+  display:block;width:100%;height:88px;border-radius:7px;background:#07110e80;
+  touch-action:none;cursor:crosshair;
+}
+.wind-chart svg * { vector-effect:non-scaling-stroke }
+.wind-hint {
+  position:absolute;left:25%;right:0;text-align:center;pointer-events:none;
+  font-size:14px;color:var(--quiet);
+}
+.wind-axis {
+  display:grid;grid-template-columns:1fr 2fr 2fr 2fr 1fr;text-align:center;
+  font-size:14px;color:var(--quiet);padding-top:4px;
+}
+.wind-axis :first-child { text-align:left }
+.wind-axis :last-child { text-align:right }
+.wind-axis b { color:var(--text) }
+.wind-actions button { min-height:44px }

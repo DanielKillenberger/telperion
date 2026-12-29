@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import type { Point, WindTrack } from "./wind-track";
 import type { SceneRow, View } from "@telperion/render";
 import { normalizeAge, normalizeSeed } from "@telperion/render/params";
 
@@ -132,6 +133,9 @@ export interface StageControls {
   frame(): void;
   scene: SceneRow | null;
   wind(value: number): void;
+  track: WindTrack;
+  gust(): void;
+  blow(points: Point[]): void;
   busy: boolean;
   continuing: boolean;
   canContinue: boolean;
