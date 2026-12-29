@@ -6,7 +6,7 @@
 
 **A level with trees no longer stands still while they are made.** This is for the Unreal plugin. The trees are the same.
 
-- **Each tree appears when it is ready**, the one nearest the player first. NUMBERS
+- **Each tree appears when it is ready**, the one nearest the player first.
 - **A game that reads a tree right after `BeginPlay` has to wait for it.** Ask `IsTreeReady`, or bind the new event `OnTreeReady`, which also says when a tree cannot be made. [What to change](docs/migration-0.8.0.md).
 - **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
 
