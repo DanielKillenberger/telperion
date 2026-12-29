@@ -50,17 +50,29 @@ The host's conditions: the targets below are the acceptance, on a quiet card in 
 
 1. **The twigs are three meshes**: all their wood, all their faces, all their leaves. Each vertex and each leaf names its stem, and a small texture holds where each stem is. The vertex code moves it after `position` is read, for wood, faces and leaves alike, where the wind's bend is written in for WebGL and in `positionNode` for `WebGPURenderer`, as `packages/three/stalk.ts` does. `twigs` becomes their number, since none has an object of its own.
 2. **All leaves are parted in one go.** Where that is less than patching the gaps, each stem's are written into one new mesh, 4.3 MB for this oak.
-3. **A piece that uses few of the tree's vertices gets its own copy of them**, in the frames after it is handed over: the twelve lighter pieces 263,000 vertices, about 15 MB of memory. The heaviest goes on drawing from the tree's.
+3. **A piece that uses few of the tree's vertices gets its own copy of them**, in the frames before it is handed over: the twelve lighter pieces 263,000 vertices, about 15 MB of memory. The heaviest goes on drawing from the tree's.
 4. **Finer faces are made ready in the worker**, and each is charged what it weighs.
 5. **The wood's shader is a file of its own in each language**, and a page fetches the one its tree is drawn in: 36.1 KB with WebGL and 35.6 KB with WebGPU, where the one file had a ceiling of 40,000 bytes. The owner on 29 Dec 2026: "Yes, allow the extra file for WebGPU", so `three-cut-wgsl.js` has a ceiling of its own, 16,000, and is fetched only with `WebGPURenderer`. The 40,000 stay for what a WebGL page fetches: 26,000 for `three-cut.js` and 14,000 for `three-cut-glsl.js`. A tree on `WebGPURenderer` that no frame drew before the worker had grown it fetches both, 47.7 KB, since that renderer may fall back to WebGL.
 6. **The programs a cut needs are built at `prepareCut()`**, by meshes without extent that are drawn once.
 7. **A mesh is freed before the vertices it shares.** `WebGPURenderer` otherwise frees them for every mesh that draws from them, and the oak's wood went to the card again in one frame, at the cut and with each piece disposed of. Found while measuring; it was so before.
-
-8. **A cut face asks for its own side.** `WebGPURenderer` draws all of them by the nodes of the first, which had its side built in. The warm-up is a stump's face, so every piece's would have been lit as one. Before, a piece's face came first and the stump's was lit as one: its rim black where WebGL shows white bark, its grain lit from below ([before and now](../../evidence/a-cut-tree-in-three-js-is-drawn-in-few-calls/stump-webgpu-before-now.jpg)).
+8. **A cut face asks for its own side.** `WebGPURenderer` draws all of them by the nodes of the first, which had its side built in. The warm-up is a stump's face, so every piece's would have been lit as one. Before, a piece's face came first and the stump's was lit as one: its rim black where WebGL shows white bark, its grain lit from below ([before and now](../evidence/a-cut-tree-in-three-js-is-drawn-in-few-calls/stump-webgpu-before-now.jpg)).
+9. **A frame gets up to 6.5 ms of work and 3 MB to upload.** It ends early where another step as long as the last would not fit, and none is waited out between the wood and the leaves.
 
 A flower that becomes fruit has no attribute left for its stem's name in WebGPU, so `aOrigin` carries it as a fourth number.
 
-Checked on 29 Dec 2026: against the code before, 1 to 278 of 1.44 million pixels differ by more than 2 of 255 (oak, birch, a birch in wind, cherry, a birch in flower; at rest and falling), single pixels scattered in the crown. The code before drawn twice gives the same picture; with only its draw order changed, 97 to 432 pixels differ, in WebGL and WebGPU alike, so equal depths decided by order explain it.
+## Measured on 29 Dec 2026, after
+
+The same oak, RTX 3080, 1600 x 900, no window; three cuts each. "Work" is the longest stretch of ours in one frame.
+
+| | Pieces there | Work | Longest frame | Calls |
+|---|---|---|---|---|
+| `WebGPURenderer`, load 35 falling to 20 | 276, 271, 253 ms | 6.7 ms | 33 ms once, else 17 | 142 |
+| WebGL before point 9, load 17 | 335, 318, 319 ms | 6.5 ms | 17 ms | 141 |
+| WebGL now, load 27 | 472, 490, 573 ms | 10.0 ms | 17 ms | 141 |
+
+The last row had to share the machine: the worker took two to three times as long as in the others. A quiet run of WebGL is outstanding. In WebGPU a birch of 20 years took 70 ms (before 240) and a pine of 40 years 9 ms (before 30); in WebGL at that load 112 (206) and 26 (41).
+
+Pictures, checked on 29 Dec 2026: against the code before, 1 to 278 of 1.44 million pixels differ by more than 2 of 255 (oak, birch, a birch in wind, cherry, a birch in flower; at rest and falling), single pixels scattered in the crown. The code before drawn twice gives the same picture; with only its draw order changed, 97 to 432 pixels differ, in WebGL and WebGPU alike, so equal depths decided by order explain it.
 
 ## Acceptance Criteria
 
@@ -69,6 +81,12 @@ Checked on 29 Dec 2026: against the code before, 1 to 278 of 1.44 million pixels
 - **R3** The oak's pieces are there within 300 ms. Pine and birch take no longer than now.
 - **R4** The pictures of birch, pine and oak are as before, on both renderers.
 - **R5** The package's ceilings hold and are not raised, but for the WGSL file the owner allowed (point 5).
+
+## Friction
+
+- Looks at the card waited up to 20 minutes for its lock: shader builds and uploads were counted on the software renderer instead. Nothing to change here.
+- Times swung twofold with the machine's load. The figures that decide are taken in a slot the host keeps quiet, by one command.
+- A message that arrives stops a background command: runs were kept short and started again. That is the tool's, not this repository's.
 
 ## Boundaries
 
