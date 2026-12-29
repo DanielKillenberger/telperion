@@ -29,7 +29,7 @@ struct FTelperionElementSource
     uint64 Key() const;
     float RadiusM() const;
     /** The radius Unreal picks a detail level by: a leaf's or shoot's bounds with their room for the wind. */
-    float MeasuredRadiusM() const;
+    float MeasuredRadiusM(const FTelperionMeshLod& Finest) const;
 };
 
 /** The farthest any vertex of an element stands from its base. */
