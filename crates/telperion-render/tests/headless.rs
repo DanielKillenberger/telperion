@@ -2,7 +2,10 @@
 //! through its curve, surfaced on the device and out as pixels. Skips with a
 //! reason where there is no GPU to ask; it never fails for lack of one.
 use telperion_core::mesh;
-use telperion_render::{hero_pose, render, Gpu, Renderer, GROUND_REACH, STILL_FORMAT};
+use telperion_render::{
+    hero_pose, pair_offset, pair_pose, render, render_pair, CurveReport, Frame, Gpu, Placement,
+    Renderer, Still, View, GROUND_REACH, STILL_FORMAT,
+};
 
 use crate::common;
 use common::gpu;
@@ -70,4 +73,86 @@ fn a_still_after_moving_into_the_crown_keeps_the_supporting_twig() {
     let report = renderer.curve_report().unwrap();
     assert_eq!(report.overrun, 0, "{report:?}");
     assert!(report.tube_triangles > 0);
+}
+
+/// How many times as coarse as asked a still's wood is, and whether it lacks
+/// any.
+fn coarseness(report: Option<CurveReport>) -> (f64, u32) {
+    let wood = report.expect("the wood was surfaced");
+    (wood.scale, wood.overrun)
+}
+
+/// A renderer learns from each picture how much room its wood needs. One
+/// after a picture that needed less is drawn again until it has it, and not
+/// handed over coarser.
+#[test]
+fn a_still_after_a_smaller_one_has_its_wood_as_fine() {
+    let Some(gpu) = gpu() else { return };
+    let tree = mesh::drawn(&common::ordinary()).unwrap();
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_view(View::Bare);
+    let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
+    let mut still = |size| render(&mut renderer, &camera, size, size).unwrap();
+    still(64);
+    let first = still(512);
+    let settled = still(512);
+    assert_eq!(first.stats.triangles, settled.stats.triangles);
+    // A card may draw one view twice and a few dozen pixels otherwise.
+    let pixels = |still: &Still| still.rgba.as_chunks::<4>().0.to_vec();
+    let each = pixels(&first).into_iter().zip(pixels(&settled));
+    let off = each.filter(|(a, b)| a != b).count();
+    assert!(
+        off < 512 * 512 / 1000,
+        "{off} pixels are not the settled ones"
+    );
+}
+
+/// As one tree's still, so that of two.
+#[test]
+fn a_paired_still_after_a_smaller_one_has_its_wood_as_fine() {
+    let Some(gpu) = gpu() else { return };
+    let tree = mesh::drawn(&common::ordinary()).unwrap();
+    let mut pair = [
+        Renderer::new(gpu.clone(), STILL_FORMAT),
+        Renderer::new(gpu, STILL_FORMAT),
+    ];
+    for renderer in &mut pair {
+        renderer.submit(&tree).unwrap();
+    }
+    let beside = pair_offset(tree.bounds, tree.bounds);
+    let camera = pair_pose(tree.bounds, tree.bounds, beside, 1.0);
+    let [first, second] = &mut pair;
+    for size in [64, 512] {
+        let offset = [beside.x, beside.z];
+        render_pair(first, second, offset, &camera, (size, size)).unwrap();
+        for tree in [&*first, &*second] {
+            assert_eq!(coarseness(tree.curve_report()), (1.0, 0), "at {size}");
+        }
+    }
+}
+
+/// A live frame's reading of the shadow's wood is still on its way when a
+/// still asks for more of it: the shadow map is drawn again for the still, and
+/// not kept coarse from its first draw.
+#[test]
+fn a_still_after_a_live_frame_has_its_shadow_as_fine() {
+    let Some(gpu) = gpu() else { return };
+    let tree = mesh::drawn(&common::ordinary()).unwrap();
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_figure(true);
+    let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
+    let frame = Frame::new(&renderer, "live", (512, 512));
+    // A person far off spreads the map wide, and the tree in it asks little.
+    renderer.place_figure(Placement::at(90.0, 300.0, 0.0));
+    render(&mut renderer, &camera, 512, 512).unwrap();
+    let far = renderer.curve_sun_report().unwrap();
+    renderer.place_figure(Placement::at(90.0, 301.0, 0.0));
+    renderer.draw(&camera, (512, 512), frame.target());
+    renderer.set_figure(false);
+    render(&mut renderer, &camera, 512, 512).unwrap();
+    let near = renderer.curve_sun_report();
+    assert!(near.unwrap().demand[0] > 2 * far.demand[0]);
+    assert_eq!(coarseness(near), (1.0, 0));
 }

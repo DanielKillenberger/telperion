@@ -162,7 +162,7 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
         for seed in 1..=TREES {
             let (_, camera) = staged(&mut renderer, (preset, seed), shot, (1600, 1000));
             renderer.set_view(View::Clay);
-            let clay = resolution::settled(&mut renderer, &camera, 800, 500);
+            let clay = render(&mut renderer, &camera, 800, 500).unwrap();
             let mask = resolution::wood_mask(&clay);
             assert!(
                 mask.len() > 20_000,
@@ -173,10 +173,10 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
             renderer.set_view(View::Bare);
             for place in 0..PLACES {
                 renderer.set_family(&family(preset, seed + place * TREES));
-                let high = resolution::settled(&mut renderer, &camera, 1600, 1000);
-                let low = resolution::settled(&mut renderer, &camera, 800, 500);
+                let high = render(&mut renderer, &camera, 1600, 1000).unwrap();
+                let low = render(&mut renderer, &camera, 800, 500).unwrap();
                 if (seed, place) == (1, 0) {
-                    let again = resolution::settled(&mut renderer, &camera, 800, 500);
+                    let again = render(&mut renderer, &camera, 800, 500).unwrap();
                     assert_eq!(
                         low.rgba, again.rgba,
                         "{preset:?}: the identical close-up changed"

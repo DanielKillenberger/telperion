@@ -46,6 +46,7 @@ fn wall(preset: Preset, side: u32, apart: f64) -> TreeMesh {
             instances,
         },
         organ: None,
+        thorns: None,
         bounds: Bounds { min, max },
         motion: Default::default(),
     }

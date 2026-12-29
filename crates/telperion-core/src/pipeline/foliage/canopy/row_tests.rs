@@ -23,6 +23,10 @@ fn trees() -> Vec<(&'static str, Family)> {
     flattened.canopy.spray_flatten = 1.;
     let mut paired = flattened.clone();
     (paired.canopy.leaf_splay, paired.canopy.opposite_leaves) = (0., 1.);
+    let mut scaled = grown("norway-spruce", 5.).1;
+    (scaled.element.scale_appress, scaled.element.length) = (0.9, 0.004);
+    let mut card = scaled.clone();
+    (card.element.card, card.element.section_roundness) = (true, 0.);
     let mut combed = grown("silver-birch", 10.).1;
     combed.canopy.spray_flatten = 1.;
     vec![
@@ -35,6 +39,8 @@ fn trees() -> Vec<(&'static str, Family)> {
         grown("norway-spruce", 10.),
         grown("date-palm", 6.),
         ("compound", compound),
+        ("scales pressed to forked shoots", scaled),
+        ("the same on cards", card),
     ]
 }
 
@@ -93,6 +99,7 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
         "free needles combed flat (`sprayFlatten` one, `oppositeLeaves` and `scaleAppress` zero)" => {
             needles(e) && flat >= 1. && pressed <= 0.
         }
+        "no leaf pressed to its shoot (`scaleAppress` zero)" => pressed <= 0.,
         "broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)" => {
             !needles(e) && flat >= 1.
         }

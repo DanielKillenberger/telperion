@@ -23,7 +23,7 @@ import type { Bark } from "./bark";
 import type { Cutter, Standing, CutOptions, CutPiece, CutRegion, CutTool } from "./cut";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
-import { instanceColours, woodColours, type Variation } from "./colour";
+import { instanceColours, woodColours, type Variation, corkColours } from "./colour";
 import { bladed, withStalk } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
 import type { Coned } from "./cone";
@@ -253,6 +253,15 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, output.foliage.indices, output.foliage.blades), 3));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
+  }
+  if (output.prickles) {
+    const { positions, up, leaves, reference, skyVisibility, limbIds } = output.prickles, count = leaves.length / LEAF_WORDS;
+    const cork = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, {});
+    const prickles = placements("prickles", positions, drawn(output.prickles, error), leaves, reference, cork, new Float32Array(3 * count).fill(1));
+    prickles.geometry.setAttribute("color", new BufferAttribute(corkColours(up, rgb(m, "bark")), 3));
+    shaded(prickles, KIND.wood, leaves, skyVisibility);
+    if (moving) ride(prickles, limbIds, count, InstancedBufferAttribute);
+    parts.push(prickles);
   }
   if (output.organ) {
     const { positions, leaves, reference, coords } = output.organ, indices = drawn(output.organ, error);

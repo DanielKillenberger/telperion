@@ -1,5 +1,5 @@
 diff --git i/crates/telperion-core/src/pipeline/grow/engine.rs w/crates/telperion-core/src/pipeline/grow/engine.rs
-index 38831780e..a2ab28293 100644
+index 38831780e..1fc81b129 100644
 --- i/crates/telperion-core/src/pipeline/grow/engine.rs
 +++ w/crates/telperion-core/src/pipeline/grow/engine.rs
 @@ -653,6 +653,7 @@ impl GrowthSession {
@@ -10,6 +10,100 @@ index 38831780e..a2ab28293 100644
          }
          Ok(())
      }
+@@ -701,7 +702,7 @@ impl GrowthSession {
+         let column = self.arena.rings.column(self.arena.segs.len())?;
+         // Shade from the side strengthens the leader, and what stands there
+         // keeps the wind off as well.
+-        let taken = light.taken_from_stem(h_tree);
++        let taken = light.taken_from_stem(h_tree) * super::sag::tried("TRY_TAKEN");
+         let apical_control = traits.apical_control;
+         let (lit_by, lit_in) = (traits, mc);
+         let traits = &traits.shaded(taken, mc);
+@@ -827,6 +828,7 @@ impl GrowthSession {
+         let c_pool = c_in - r_maint_paid;
+         let years_per_cm = traits.dead_wood_years_per_cm;
+         let ended = (years_per_cm > 0.0).then(|| self.arena.ended_early(y));
++        super::limb_account::tell(&self.arena, &summer, &light, r_ls, n_sap, traits, h_tree, y);
+         let p2b = run_pass2b_turnover(&mut self.arena, &summer, &light, r_ls, n_sap, y, traits, mc);
+         let n = self.arena.segs.len();
+ 
+diff --git i/crates/telperion-core/src/pipeline/grow/light.rs w/crates/telperion-core/src/pipeline/grow/light.rs
+index 6d114bf27..a8325aa6d 100644
+--- i/crates/telperion-core/src/pipeline/grow/light.rs
++++ w/crates/telperion-core/src/pipeline/grow/light.rs
+@@ -678,6 +678,11 @@ impl LightField {
+         self.sample_field(&self.light, 1.0, p).clamp(0.0, 1.0)
+     }
+ 
++    /// Throwaway: the sky that what stands outside leaves.
++    pub(super) fn outside(&self, p: V3) -> f64 {
++        self.sky_beyond(1.0, p).0
++    }
++
+     pub fn canopy_gap(&self, p: V3) -> V3 {
+         self.external
+             .iter()
+diff --git i/crates/telperion-core/src/pipeline/grow/limb_account.rs w/crates/telperion-core/src/pipeline/grow/limb_account.rs
+index 697dddaf2..fe1bf36ce 100644
+--- i/crates/telperion-core/src/pipeline/grow/limb_account.rs
++++ w/crates/telperion-core/src/pipeline/grow/limb_account.rs
+@@ -50,7 +50,7 @@ pub(super) fn in_debt(
+         (all + gain(i), leaf + arena.seg_leaf_area(i))
+     });
+     let owed = if leaf > 0.0 {
+-        FAIR_SHARE * (all / leaf).max(0.0)
++        super::sag::tried("TRY_FAIR") * FAIR_SHARE * (all / leaf).max(0.0)
+     } else {
+         0.0
+     };
+@@ -64,3 +64,47 @@ pub(super) fn in_debt(
+     }
+     surplus.into_iter().map(|s| s <= 0.0).collect()
+ }
++
++/// Throwaway: every limb on the trunk with its account of the year.
++#[allow(clippy::too_many_arguments)]
++pub(super) fn tell(arena: &Arena, summer: &SummerAssimilate, light: &super::light::LightField, r_ls: f64, n_sap: f64, traits: &Traits, h: f64, year: u32) {
++    let Ok(to) = std::env::var("TRY_LIMBS") else { return };
++    use std::io::Write;
++    let ring_cost = traits.c_wood_cr() / n_sap;
++    let leaf_cost = traits.fine_shoot_build_cost(r_ls) / (traits.fine_shoot_leaf_m2 * traits.leaf_years.max(1.0));
++    let n = arena.segs.len();
++    let mut a = vec![[0.0f64; 10]; n];
++    let (mut all, mut leafs) = (0.0, 0.0);
++    let mut f = std::io::BufWriter::new(std::fs::OpenOptions::new().create(true).append(true).open(to).unwrap());
++    if year % 10 == 0 {
++        for k in 0..=20 {
++            let z = h * f64::from(k) / 20.0;
++            let around = |r: f64, own: bool| (0..8).map(|q| { let t = f64::from(q) * 0.7853981; let p = [r * h * t.cos(), r * h * t.sin(), z]; if own { light.sample(p) } else { light.outside(p) } }).sum::<f64>() / 8.0;
++            writeln!(f, "S {year} {h:.2} {:.3} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4}", f64::from(k) / 20.0, around(0.0, false), around(0.1, false), around(0.18, false), around(0.3, false), around(0.0, true), around(0.1, true), around(0.18, true), around(0.3, true)).unwrap();
++        }
++    }
++    for i in (0..n).rev().filter(|i| arena.segs[*i].alive()) {
++        let s = &arena.segs[i];
++        let t = s.tip_v3();
++        let leaf = arena.seg_leaf_area(i);
++        let (gross, build, keep, ring) = (leaf * summer.p_mid[i], leaf * leaf_cost, upkeep(arena, i, traits).iter().sum::<f64>(), s.sapwood * s.length * ring_cost);
++        let l = light.sample(t);
++        all += gross - build - keep - ring;
++        leafs += leaf;
++        for (k, v) in [leaf, gross, build, keep, ring, leaf * l].into_iter().enumerate() { a[i][k] += v; }
++        a[i][6] = a[i][6].max(if leaf > 0.0 { l } else { 0.0 });
++        a[i][7] = a[i][7].max(t[0].hypot(t[1]));
++        a[i][8] += s.length;
++        a[i][9] = a[i][9].max(if leaf > 0.0 { light.outside(t) } else { 0.0 });
++        if s.parent != u32::MAX {
++            let p = s.parent as usize;
++            if summer.is_main[p] && !summer.is_main[i] {
++                let v = a[i];
++                writeln!(f, "L {year} {h:.2} {} {} {:.3} {} {}", s.key, s.birth_year, s.base_v3()[2], s.debt(), v.map(|x| format!("{x:.6e}")).join(" ")).unwrap();
++            }
++            let v = a[i];
++            for k in 0..10 { a[p][k] = if [6, 7, 9].contains(&k) { a[p][k].max(v[k]) } else { a[p][k] + v[k] }; }
++        }
++    }
++    writeln!(f, "T {year} {h:.2} {all:.6e} {leafs:.6e} {FAIR_SHARE}").unwrap();
++}
 diff --git i/crates/telperion-core/src/pipeline/grow/propose.rs w/crates/telperion-core/src/pipeline/grow/propose.rs
 index 092717907..88cd745d6 100644
 --- i/crates/telperion-core/src/pipeline/grow/propose.rs
@@ -203,3 +297,37 @@ index c35a212d0..c1d61d349 100644
                              pa_new: pa_epi,
                              share,
                          });
+diff --git i/crates/telperion-core/src/pipeline/grow/wood.rs w/crates/telperion-core/src/pipeline/grow/wood.rs
+index 5bef1c15a..588e1b00a 100644
+--- i/crates/telperion-core/src/pipeline/grow/wood.rs
++++ w/crates/telperion-core/src/pipeline/grow/wood.rs
+@@ -8,6 +8,11 @@
+ use super::light::CELL;
+ use super::rng::V3;
+ 
++/// Throwaway: a number of the stand from the environment, else the built one.
++fn stand(n: &str, built: f64) -> f64 {
++    std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(built)
++}
++
+ /// The gap's radius at closeness 1, as a share of the tree's height.
+ const GAP: f64 = 0.1;
+ /// The wood's height as a share of the tree's.
+@@ -30,13 +35,13 @@ impl Wood {
+     /// The wood round a tree `height` tall whose own leaves take light by
+     /// `extinction_k`; none in the open.
+     pub fn around(height: f64, closeness: f64, extinction_k: f64) -> Option<Self> {
+-        let top = TOP * height;
++        let top = stand("TRY_TOP", TOP) * height;
+         // A wood lower than a cell of the lattice shades what it fills of it:
+         // a seedling stands above its neighbours like any other tree.
+-        let depth = extinction_k * LAYERS * (top / CELL).min(1.0);
++        let depth = extinction_k * stand("TRY_LAYERS", LAYERS) * (top / CELL).min(1.0);
+         (height > 0.0 && closeness > 0.0 && depth > 0.0).then(|| Self {
+-            gap: GAP * height / closeness,
+-            base: BASE * top,
++            gap: stand("TRY_GAP", GAP) * height / closeness,
++            base: stand("TRY_LEAFBASE", BASE) * top,
+             top,
+             depth,
+         })

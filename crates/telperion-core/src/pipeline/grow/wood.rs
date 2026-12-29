@@ -2,16 +2,14 @@
 //! light they take.
 //!
 //! The tree stands in the middle of a round gap in a level wood. It is the one
-//! that got ahead: the wood reaches half its height, and its crown spreads in
-//! the light above. The wood's leaves fill its upper half evenly. The closer
+//! that got ahead: the wood reaches a share of its height, and its crown
+//! spreads in the light above. The wood's leaves fill its upper half evenly. The closer
 //! the wood, the narrower the gap, and the less light comes in from the side.
 use super::light::CELL;
 use super::rng::V3;
 
 /// The gap's radius at closeness 1, as a share of the tree's height.
 const GAP: f64 = 0.1;
-/// The wood's height as a share of the tree's.
-const TOP: f64 = 0.5;
 /// Where the wood's leaves begin, as a share of its height.
 const BASE: f64 = 0.5;
 /// Square metres of leaf over each square metre of ground.
@@ -28,9 +26,9 @@ pub(super) struct Wood {
 
 impl Wood {
     /// The wood round a tree `height` tall whose own leaves take light by
-    /// `extinction_k`; none in the open.
-    pub fn around(height: f64, closeness: f64, extinction_k: f64) -> Option<Self> {
-        let top = TOP * height;
+    /// `extinction_k`: `share` of that height tall, and none in the open.
+    pub fn around(height: f64, [closeness, share]: [f64; 2], extinction_k: f64) -> Option<Self> {
+        let top = share * height;
         // A wood lower than a cell of the lattice shades what it fills of it:
         // a seedling stands above its neighbours like any other tree.
         let depth = extinction_k * LAYERS * (top / CELL).min(1.0);
@@ -96,14 +94,15 @@ mod tests {
 
     #[test]
     fn there_is_no_wood_in_the_open_or_round_a_leafless_seed() {
-        assert_eq!(Wood::around(20.0, 0.0, 0.5), None);
-        assert_eq!(Wood::around(0.0, 1.0, 0.5), None);
+        assert_eq!(Wood::around(20.0, [0.0, 0.5], 0.5), None);
+        assert_eq!(Wood::around(0.0, [1.0, 0.5], 0.5), None);
+        assert_eq!(Wood::around(20.0, [1.0, 0.0], 0.5), None);
     }
 
     #[test]
     fn a_ray_pays_for_the_leaf_above_where_it_leaves_the_gap() {
-        // 20 m tall, closeness 1: a gap of 2 m, leaves from 5 to 10 m.
-        let wood = Wood::around(20.0, 1.0, 0.5).unwrap();
+        // 20 m tall, closeness 1, a wood half as tall: a gap of 2 m, leaves from 5 to 10 m.
+        let wood = Wood::around(20.0, [1.0, 0.5], 0.5).unwrap();
         assert_eq!(wood.depth([0.0; 3], UP), 0.0, "straight up is open");
         assert_eq!(wood.depth([7.0, 0.0, 0.0], UP), 2.5, "under the wood");
         // At 45 degrees a ray from the foot leaves at 2 m, below every leaf.
@@ -122,7 +121,7 @@ mod tests {
 
     #[test]
     fn a_limb_that_reached_into_the_wood_sees_the_sky_over_the_gap() {
-        let wood = Wood::around(20.0, 1.0, 0.5).unwrap();
+        let wood = Wood::around(20.0, [1.0, 0.5], 0.5).unwrap();
         // Back over the trunk it is in the gap from below the leaves to above.
         assert_eq!(wood.depth([-2.25, 0.25, 4.0], at(60.0)), 0.0);
         // Outward it is not, and to the side it passes the gap by.
@@ -138,7 +137,7 @@ mod tests {
     #[test]
     fn a_wood_lower_than_a_cell_shades_the_share_it_fills() {
         let foot = |height| {
-            let wood = Wood::around(height, 1.0, 0.5).unwrap();
+            let wood = Wood::around(height, [1.0, 0.5], 0.5).unwrap();
             wood.depth([0.0; 3], at(30.0))
         };
         let full = foot(2.0 * CELL);
@@ -150,15 +149,19 @@ mod tests {
     }
 
     #[test]
-    fn a_closer_wood_never_lets_in_more_light() {
-        for elevation in [30.0, 60.0] {
-            for z in 0..20 {
-                let mut before = 0.0;
-                for step in 1..=20 {
-                    let wood = Wood::around(20.0, f64::from(step) / 20.0, 0.5).unwrap();
-                    let now = wood.depth([0.0, 0.0, f64::from(z)], at(elevation));
-                    assert!(now >= before, "{elevation} {z} {step}");
-                    before = now;
+    fn a_closer_or_a_taller_wood_never_lets_in_more_light() {
+        let closer = |share| [share, 0.5];
+        let taller = |share| [0.7, share];
+        for wood in [closer, taller] {
+            for elevation in [30.0, 60.0] {
+                for z in 0..20 {
+                    let mut before = 0.0;
+                    for step in 1..=20 {
+                        let wood = Wood::around(20.0, wood(f64::from(step) / 20.0), 0.5).unwrap();
+                        let now = wood.depth([0.0, 0.0, f64::from(z)], at(elevation));
+                        assert!(now >= before - 1e-12, "{elevation} {z} {step}");
+                        before = now;
+                    }
                 }
             }
         }
@@ -166,7 +169,7 @@ mod tests {
 
     #[test]
     fn a_slice_takes_the_darker_of_the_wood_and_what_stands_there() {
-        let wood = Wood::around(20.0, 1.0, 0.5).unwrap();
+        let wood = Wood::around(20.0, [1.0, 0.5], 0.5).unwrap();
         let ray = at(30.0);
         let origin = [-1.0, -1.0, 2.0];
         let mut alone = vec![0.0f32; 12];
