@@ -22,6 +22,10 @@ type Node = any;
 interface Builder { geometry: BufferGeometry; renderer: { backend: { isWebGPUBackend?: boolean } }; lightsNode: { getLights(): Light[] }; environmentNode?: Node; material: { envNode?: Node; flatShading?: boolean }; context: Record<string, Node> }
 interface LightingModel { start(b: Builder): void; direct(input: Record<string, Node>, b: Builder): void; indirect(b: Builder): void }
 
+/** Which language a material was drawn in, once it was: WGSL, or GLSL where
+ * the renderer fell back. What is fetched later comes in that one alone. */
+export const DRAWN = new WeakMap<object, boolean>();
+
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
   const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : readable(LIGHT_GLSL).split(/^(?=(?!return)\w+ \w+\()/m);
@@ -118,7 +122,8 @@ export function lightNodes(
     })(),
     setupLightingModel(this: object, builder: Builder): LightingModel {
       const model: LightingModel = Object.getPrototypeOf(this).setupLightingModel.call(this, builder);
-      const ask = asked(builder.renderer.backend.isWebGPUBackend === true);
+      const wgpu = builder.renderer.backend.isWebGPUBackend === true, ask = asked(wgpu);
+      DRAWN.set(material, wgpu);
       const { normalView, positionViewDirection: eye, diffuseContribution: colour } = t;
       const { start, direct, indirect } = Object.getPrototypeOf(model) as LightingModel;
       let passed: Node, sunlit: Node;
@@ -148,7 +153,7 @@ export function lightNodes(
         const inside = ask.tree_within(within, eye, lightDirection);
         const lightColor = input.lightColor.mul(share ? share.mul(inside) : inside).toVar();
         direct.call(model, { ...input, lightColor }, b);
-        const through = ask.tree_through(kind, colour, passed, normalView, eye, lightDirection, row.treeRows.w, row.treeTissue.y, shoot(builder.renderer.backend.isWebGPUBackend === true));
+        const through = ask.tree_through(kind, colour, passed, normalView, eye, lightDirection, row.treeRows.w, row.treeTissue.y, shoot(wgpu));
         reflectedLight.directDiffuse.addAssign(through.mul(lightColor).mul(1 / Math.PI));
         sunlit.addAssign(normalView.dot(lightDirection).clamp().mul(lightColor));
       };

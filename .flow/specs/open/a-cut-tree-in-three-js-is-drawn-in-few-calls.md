@@ -1,0 +1,73 @@
+---
+id: a-cut-tree-in-three-js-is-drawn-in-few-calls
+title: "A cut tree in three.js is drawn in few calls"
+after: [a-cut-in-three-js-lets-each-stem-fall-on-its-own]
+---
+
+# A cut tree in three.js is drawn in few calls
+
+Asked by the host, 29 Dec 2026: it must be in before any release.
+
+## Goal
+
+An oak cut into many stems costs a game little: at most twice the draw calls the whole tree has, and no frame that hangs.
+
+## What was measured on 29 Dec 2026
+
+Oregon white oak, 60 years, seed 37, sawn at 6.7 m: 13 pieces and 81 twigs. RTX 3080, WebGL, 1600 x 900, no window, a load of 25 from other work. The whole tree is drawn in 72 calls, shadows included; after the cut 1,292.
+
+Where the 863 ms of one cut went (three earlier runs took 898 to 1,140 ms):
+
+| Part | Time | Of it work on the page |
+|---|---|---|
+| Worker: the core's cut 53 ms, its answer read out 39 ms, the way to the page | 109 ms | none |
+| Wood parted by index lists, 9.9 MB in 6 frames | 81 ms | 21 ms, longest step 11 ms |
+| Leaves, in 38 frames | 633 ms | 65 ms, longest step 5 ms |
+| The rest: the first faces, the stems' groups | about 40 ms | not measured apart |
+| Afterwards, finer faces, in 92 frames | 1,518 ms | 28 ms, longest step 18 ms |
+
+- The leaves wait and hardly work: patching the gaps they leave is charged as 79 MB of upload, 31 of 38 frames ended on that. All 53,526 placements of this tree hold 4.3 MB.
+- Every finer face is charged a whole frame's 2 MB, whatever its size.
+
+Where the calls come from, in meshes (each is drawn twice, once for the shadow):
+
+| | Wood by index | Divided wood | Faces | Leaves |
+|---|---|---|---|---|
+| Stump | 13 | 1 | 1 | 6 |
+| 13 pieces | 156 | 13 | 13 | 54 |
+| 81 twigs | 143 | 81 | 81 | 84 |
+
+Every stem has wood in nearly all of the tree's 12 lots of vertices. The heaviest uses 305,000 of the 762,000 vertices, the other twelve together 263,000, the twigs 22,000.
+
+`BatchedMesh` was tried on the twigs' wood and faces, in three 0.187; its 0.188 differs in how it keeps its draw order. In both renderers its matrix comes after `position`, so a face still finds its place in the tree.
+- WebGL: 1,292 calls become 686, and 5 of 1.4 million pixels differ by more than 2 of 255.
+- `WebGPURenderer` draws each part of a batch by a call of its own: a birch's cut went from 592 to 606. 142 pixels differ, by up to 34, probably because a face's light does not turn with its part.
+- It has no data per leaf besides a matrix and a colour, so the leaves' shade, seat and limb have no place in it.
+
+## What was built, approved by the host on 29 Dec 2026
+
+The host's conditions: the targets below are the acceptance, on a quiet card in both renderers; the picture stays as it was; a real upload of 79 MB still never lands in one frame; the changelog shows only the final form of `twigs`; the shadows of falling twigs move with them; the memory comes back with `dispose()`.
+
+1. **The twigs are three meshes**: all their wood, all their faces, all their leaves. Each vertex and each leaf names its stem, and a small texture holds where each stem is. The vertex code moves it after `position` is read, for wood, faces and leaves alike, where the wind's bend is written in for WebGL and in `positionNode` for `WebGPURenderer`, as `packages/three/stalk.ts` does. `twigs` becomes their number, since none has an object of its own.
+2. **All leaves are parted in one go.** Where that is less than patching the gaps, each stem's are written into one new mesh, 4.3 MB for this oak.
+3. **A piece that uses few of the tree's vertices gets its own copy of them**, in the frames after it is handed over: the twelve lighter pieces 263,000 vertices, about 15 MB of memory. The heaviest goes on drawing from the tree's.
+4. **Finer faces are made ready in the worker**, and each is charged what it weighs.
+5. **The wood's shader is a file of its own in each language**, and a page fetches the one its tree is drawn in: 36.1 KB with WebGL and 35.6 KB with WebGPU, where the one file had a ceiling of 40,000 bytes. `three-cut.js` now has 26,000 of those and each language 14,000. A tree on `WebGPURenderer` that no frame drew before the worker had grown it fetches both, 47.7 KB, since that renderer may fall back to WebGL.
+6. **The programs a cut needs are built at `prepareCut()`**, by meshes without extent that are drawn once.
+7. **A mesh is freed before the vertices it shares.** `WebGPURenderer` otherwise frees them for every mesh that draws from them, and the oak's wood went to the card again in one frame, at the cut and with each piece disposed of. Found while measuring; it was so before.
+
+8. **A cut face asks for its own side.** `WebGPURenderer` draws all of them by the nodes of the first, which had its side built in. The warm-up is a stump's face, so every piece's would have been lit as one.
+
+A flower that becomes fruit has no attribute left for its stem's name in WebGPU, so `aOrigin` carries it as a fourth number.
+
+## Acceptance Criteria
+
+- **R1** The oak above is drawn in at most 144 calls at rest, in both renderers. By count of meshes 140: stump 16, heaviest piece 15, twelve pieces of 3, twigs 3, twice each.
+- **R2** The work of a cut on the page takes at most 8 ms in any frame, measured without the game's own drawing, and no frame of the cut is longer than those before it on a quiet machine.
+- **R3** The oak's pieces are there within 300 ms. Pine and birch take no longer than now.
+- **R4** The pictures of birch, pine and oak are as before, on both renderers.
+- **R5** The package's ceilings hold and are not raised.
+
+## Boundaries
+
+- The core's stem rule, the look of the faces and what a piece offers a game stay, but for `twigs`.

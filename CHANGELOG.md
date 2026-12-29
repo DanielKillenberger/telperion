@@ -24,6 +24,8 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 
 - **Limbs beside the trunk no longer fall as one stiff body with it.** A level cut through a birch gives one piece for the trunk and one for each limb nothing joins to it, heaviest first, each with its weight and its middle.
 - **Twigs too light for a body fall and lie down by themselves.** They come in one last piece; call its `fall(seconds)` in every frame. Below which weight a stem counts as light is an option, 1 kg unless you say otherwise.
+- **A felled oak costs about twice the draw calls of a whole one.** At 60 years, sawn into 13 pieces and 81 twigs, it goes from 72 to 141, shadows included.
+- **`WebGPURenderer` no longer hands a tree's wood to the graphics card again at a cut**, which took one long frame for a large tree.
 
 ### Fruit grows wings and long pods, and flowers can be double
 
