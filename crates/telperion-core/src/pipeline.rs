@@ -348,6 +348,42 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs, _request: Request) -> Res
             foliage::shoot::taper(tree, &inputs.plan)?;
         }
     }
+    #[cfg(feature = "geometry")]
+    seat_blooms(tree, inputs, _request)?;
+    Ok(())
+}
+
+/// Seats what flowers on old wood and in the fronds' axils on the drawn bark.
+#[cfg(feature = "geometry")]
+fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()> {
+    if !request.leaves && request.field.is_none() {
+        return Ok(());
+    }
+    let rows = (&inputs.bloom, &inputs.plan.canopy);
+    foliage::frond_axils::place(tree, rows, inputs.flowering, request.season)?;
+    if tree.wood_blooms.is_empty() {
+        return Ok(());
+    }
+    let surface = &inputs.surface;
+    let selected = tree
+        .wood_blooms
+        .iter()
+        .map(|b| tree.nodes[b.bloom.node as usize].identity)
+        .collect();
+    let bark = surface::AttachmentSurface::selected_with_extra(
+        tree,
+        surface.height,
+        &surface.params,
+        surface.extra,
+        Some(&selected),
+    )?;
+    for bud in &mut tree.wood_blooms {
+        bud.seat = bark
+            .point(bud.bloom.node as usize, bud.origin, bud.outward, bud.radius)
+            .ok_or(crate::Error::InvalidInput(
+                "old wood bud has no bark contact",
+            ))?;
+    }
     Ok(())
 }
 
@@ -405,17 +441,12 @@ pub(crate) fn from_tree(
     )
 }
 
-/// The share of its seats a family flowers at, its schedule laid over the row.
-#[cfg(feature = "geometry")]
-fn flowering(family: &Family) -> f64 {
-    grow::flowering_share(&family.supernatural, family.bloom.flowering)
-}
-
 /// Whether the crown's fronds may bear clusters in their axils, which are
 /// seated only when the tree is drawn.
 #[cfg(feature = "geometry")]
 pub(crate) fn fronds_flower(family: &Family) -> bool {
-    foliage::frond_axils::flowers(&family.bloom, &family.canopy, flowering(family))
+    let share = grow::flowering_share(&family.supernatural, family.bloom.flowering);
+    foliage::frond_axils::flowers(&family.bloom, &family.canopy, share)
 }
 
 pub(crate) fn from_tree_tracking(
@@ -437,34 +468,6 @@ pub(crate) fn from_tree_tracking(
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::grown(family, tree);
     clothe(tree, &inputs, request)?;
-    #[cfg(feature = "geometry")]
-    if request.leaves || request.field.is_some() {
-        let rows = (&inputs.bloom, &inputs.plan.canopy);
-        foliage::frond_axils::place(tree, rows, flowering(family), request.season)?;
-    }
-    #[cfg(feature = "geometry")]
-    if !tree.wood_blooms.is_empty() && (request.leaves || request.field.is_some()) {
-        let surface = &inputs.surface;
-        let selected = tree
-            .wood_blooms
-            .iter()
-            .map(|b| tree.nodes[b.bloom.node as usize].identity)
-            .collect();
-        let bark = surface::AttachmentSurface::selected_with_extra(
-            tree,
-            surface.height,
-            &surface.params,
-            surface.extra,
-            Some(&selected),
-        )?;
-        for bud in &mut tree.wood_blooms {
-            bud.seat = bark
-                .point(bud.bloom.node as usize, bud.origin, bud.outward, bud.radius)
-                .ok_or(crate::Error::InvalidInput(
-                    "old wood bud has no bark contact",
-                ))?;
-        }
-    }
     grow::go_with_the_bark(tree);
     fitted(tree);
     // The skeleton's time keeps the clothing it always held.

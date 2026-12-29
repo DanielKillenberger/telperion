@@ -66,7 +66,8 @@ impl StandingTree {
         let leaves = outputs.motion.take().ok_or(missing)?.foliage_limbs;
         let mesh = super::assembled(outputs)?;
         let flowers = mesh.organ.as_ref().map_or(Vec::new(), |organ| {
-            let seats = crate::wind::seats(&mesh.curve, &organ.instances);
+            let held = session.held(&organ.instances);
+            let seats = crate::wind::seats(&mesh.curve, &held);
             seats.into_iter().map(Some).collect()
         });
         Ok(Self {
@@ -106,7 +107,7 @@ impl StandingTree {
         let organ = self.mesh.organ.as_ref();
         let flowers = organ.map_or(Vec::new(), |organ| {
             // A cluster falls whole, however far below the cut its fruit hangs.
-            let held = crate::wind::held(&organ.instances);
+            let held = self.session.held(&organ.instances);
             fallen(&mut self.flowers, |k| held[k], &parting, curve)
         });
         let ended = self.kept.iter().zip(&parting.kept).enumerate();
@@ -228,6 +229,13 @@ impl GrowthSession {
 /// The ends of a piece of wood.
 fn drawn(piece: &WoodPickPiece) -> [Vec3; 2] {
     [piece.a, piece.b].map(|[x, y, z]| Vec3::new(x, y, z))
+}
+
+impl GrowthSession {
+    /// Where each flower and fruit of the drawn tree leaves its wood.
+    fn held(&self, organ: &crate::foliage::Instances) -> Vec<Vec3> {
+        crate::wind::held(organ, self.family.applied().bloom.pedicel)
+    }
 }
 
 /// The placements that fall, each let go by its limb.

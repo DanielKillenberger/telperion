@@ -24,6 +24,8 @@ use crate::{
 /// it hangs beside the frond's stalk and not through it.
 const LIFT: f64 = 0.6;
 const ASIDE: f64 = 0.7;
+/// Years within which two seasons are one, whatever they were rounded to.
+const SAME_DAY: f64 = 1e-6;
 
 /// Whether these rows let a frond's axil flower: `flowering` as the grower
 /// reads it.
@@ -35,11 +37,11 @@ impl BloomParams {
     /// Where in the spread of openings a cluster opens that is ready `x` of a
     /// year after the window did, and how long it waits. One ready while the
     /// window lets a cluster open does so at once; the others wait for the
-    /// next, the oldest first. A window that never closes lets all open as
-    /// they are ready.
+    /// next, the oldest first. A window as long as the year never closes: one
+    /// ready after its spread still opens in it, and flowers on past its end.
     fn opening(&self, x: f64) -> (f64, f64) {
         let spread = 0.5 * self.stagger * self.lasts;
-        let reach = 1. + self.lasts.powi(4);
+        let reach = if self.lasts < 1. { 1. } else { 2. };
         let last = spread * reach;
         if x < last {
             return (x / spread, 0.);
@@ -60,10 +62,11 @@ pub(crate) fn place(
     let Some(year) = tree.year.filter(|_| flowers(p, c, flowering)) else {
         return Ok(());
     };
-    // The date drawn, in years of the tree.
+    // The date drawn, in years of the tree: when its season last came round by
+    // the tree's age, which a growing tree has only at the end of its year.
     let now = now(p, season);
-    let ahead = (now - p.phase(year.age) + 0.5).rem_euclid(1.) - 0.5;
-    let date = year.age + p.season_advance + ahead;
+    let ago = (p.phase(year.age) - now + SAME_DAY).rem_euclid(1.) - SAME_DAY;
+    let date = year.age - ago;
     let mut buds = Vec::new();
     for rosette in crowns(tree) {
         let node = stem_node(tree, &rosette);

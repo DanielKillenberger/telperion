@@ -15,7 +15,7 @@ You change no code, and every tree is the same to the byte. `telperion.wasm` has
 
 ### A palm flowers and fruits among its fronds
 
-You change no code, and no tree you have changes.
+You change no code, and no shipped tree changes. A palm you saved with both `flowering` and `axillaryShare` raised now bears clusters, and a saved cluster with a `rachis` and fruit bends by a new law.
 
 - **A palm bears clusters in the axils of its fronds.** Until now a tree with a crown of fronds flowered nowhere, whatever its rows said. Raise `/bloom/flowering` and `/bloom/axillaryShare`, and each frond's axil may bear one cluster: flowers, then fruit. How many hang at once follows from the fronds the palm makes. A coconut carries clusters of every age all year, a date palm one crop.
 - **Two new rows.** `/bloom/axilDelay` is how old a frond is when its axil may flower, as a share of a frond's life. `/bloom/peduncle` is how much of a cluster's stalk is bare, on any tree.

@@ -705,7 +705,10 @@ fn inflorescence_opts(
     let floret_at = |i: usize| {
         let fraction = (p.florets - i as f64).min(1.0);
         let along = ((i as f64 + 0.5) / p.florets).min(1.0);
-        let t = p.peduncle + (1. - p.peduncle) * along;
+        let t = match p.rachis > 0. {
+            true => p.peduncle + (1. - p.peduncle) * along,
+            false => along,
+        };
         let key = child(child(key, FLORET), i as u64);
         let scatter = 1.0 + p.scatter * (2.0 * unit(key, SIZE) - 1.0);
         let vigour = grown * fraction * (1.0 - p.taper * along) * scatter * (1. - 0.6 * pressure);

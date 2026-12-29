@@ -127,10 +127,19 @@ fn above(y: f64) -> Solid {
     Solid::from_world([0.0; 3], 0.0, &[([0.0, y, 0.0], [0.0, -1.0, 0.0])])
 }
 
-/// A cut under the crown, whose fruit hangs lower than the saw.
+/// A cut under the crown, whose fruit hangs lower than the saw: on an axis, and
+/// each on a stalk of its own.
 #[test]
 fn a_felled_crown_leaves_no_cluster_in_the_air() {
-    let f = palm();
+    let mut single = palm();
+    (single.bloom.rachis, single.bloom.stalk_branching) = (0., 0.);
+    (single.bloom.pedicel, single.bloom.droop) = (1.2, 1.);
+    for f in [palm(), single] {
+        falls_whole(f);
+    }
+}
+
+fn falls_whole(f: Family) {
     let tree = grown(&f);
     let seats = tree.wood_blooms.iter().map(|b| b.seat.y);
     let height = seats.fold(f64::MAX, f64::min) - 0.05;
@@ -148,4 +157,96 @@ fn a_felled_crown_leaves_no_cluster_in_the_air() {
     session.cut(&saw).unwrap();
     let left = session.drawn(f.age).unwrap();
     assert!(left.organ.is_none_or(|o| o.instances.is_empty()));
+}
+
+/// The clusters `tree` bears when the family's year stands at `at`.
+fn borne(tree: &mut Tree, f: &Family, at: f64) -> Vec<u64> {
+    let season = Some(f.bloom.phase(at));
+    super::place(tree, (&f.bloom, &f.canopy), 1., season).unwrap();
+    tree.wood_blooms.iter().map(|b| b.key).collect()
+}
+
+/// A growing tree is drawn at any day of the year it is in.
+#[test]
+fn a_cluster_stays_from_one_day_to_the_next() {
+    let f = all_year();
+    let mut older = f.clone();
+    older.age += 1.;
+    let (mut tree, mut next) = (grown(&f), grown(&older));
+    let shared = |a: &[u64], b: &[u64]| {
+        let kept = a.iter().filter(|key| b.contains(key)).count();
+        assert!(kept + 1 >= a.len(), "{kept} of {} stay", a.len());
+    };
+    for day in [39.1, 39.49, 39.8] {
+        let was = borne(&mut tree, &f, day);
+        shared(&was, &borne(&mut tree, &f, day + 0.02));
+    }
+    let was = borne(&mut tree, &f, 39.99);
+    shared(&was, &borne(&mut next, &older, 40.01));
+}
+
+/// A whole year's advance is none.
+#[test]
+fn a_season_advanced_by_a_year_is_the_same_season() {
+    let borne = |advance: f64| {
+        let mut f = all_year();
+        (f.bloom.axil_delay, f.bloom.season_advance) = (0., advance);
+        clusters(&f)
+    };
+    assert!(!borne(0.).is_empty());
+    assert_eq!(borne(0.), borne(1.));
+}
+
+/// A flower whose draw is past 1 would still stand after its window closed.
+#[test]
+fn only_a_season_without_an_end_opens_past_its_spread() {
+    let latest = |lasts: f64| {
+        let mut f = all_year();
+        (f.bloom.lasts, f.bloom.axil_delay) = (lasts, 1.);
+        let all = clusters(&f);
+        let drawn = all.iter().filter_map(|b| b.opening);
+        drawn.fold(0., f64::max)
+    };
+    assert!(latest(0.8) <= 1.);
+    assert!(latest(1.) > 1.);
+}
+
+/// Before its second shoot a palm's stem is one node.
+#[test]
+fn a_stem_of_one_node_can_flower() {
+    let mut f = all_year();
+    f.age = 1.;
+    f.traits.form.shoot_max_m = 0.05;
+    f.canopy.frond_establishment = 0.;
+    f.bloom.axil_delay = 0.;
+    f.bloom.display_phase = 0.1;
+    let tree = grown(&f);
+    let stem = tree.nodes.iter().filter(|n| n.stem).count();
+    assert_eq!(stem, 1, "nodes of stem");
+}
+
+/// Without an axis there is nothing of it to keep bare.
+#[test]
+fn a_cluster_without_an_axis_has_no_bare_share() {
+    let of = |peduncle: f64| {
+        let mut f = palm();
+        (f.bloom.rachis, f.bloom.peduncle) = (0., peduncle);
+        mesh::drawn(&f).unwrap().organ.unwrap().instances
+    };
+    assert_eq!(of(0.), of(0.8));
+}
+
+/// The rows laid over the family's own decide whether its fronds flower.
+#[test]
+fn an_overridden_season_flowers_in_full_phenology() {
+    let mut f = palm();
+    f.bloom.lasts = 0.;
+    f.supernatural.enabled = true;
+    f.supernatural.bloom.lasts = Some(0.1);
+    let mut session = mesh::GrowthSession::begin(f.clone()).unwrap();
+    session.grow_to(f.age).unwrap();
+    let detail = crate::pipeline::Detail::FULL;
+    let full = session.mesh_with_detail_full_phenology(f.age, detail, None);
+    let (tree, _, draws) = full.unwrap();
+    assert_eq!(draws.len(), tree.organ.unwrap().instances.len());
 }

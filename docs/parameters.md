@@ -2698,7 +2698,7 @@ Propensity for a leafy shoot to flower. Enabled age overrides take precedence.
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Bloom site, rank 29, as invalid input `bloom flowering`
-- dormant: enabled flowering ages or no shoots
+- dormant: enabled flowering ages, or neither shoots nor fronds
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/axillaryShare`
@@ -3479,7 +3479,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/rachis` while the group is on; unset, the natural row.
 
-- optional real, m, [0, 1], default unset
+- optional real, m, [0, 5], default unset
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `supernatural bloom rachis`
 - dormant: `/supernatural/enabled` off
@@ -3499,7 +3499,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/pedicel` while the group is on; unset, the natural row.
 
-- optional real, m, [0, 0.5], default unset
+- optional real, m, [0, 2], default unset
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `supernatural bloom pedicel`
 - dormant: `/supernatural/enabled` off

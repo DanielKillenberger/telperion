@@ -12,7 +12,7 @@ crate::catalogue::rows! {
         pub flowering: f64 = "flowering" "share" Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 438,
             check: input(Site::Bloom, 29, "bloom flowering"),
-            applies: "enabled flowering ages or no shoots",
+            applies: "enabled flowering ages, or neither shoots nor fronds",
             dial: FLOWERS,
         },
         /// How strongly flower buds develop in distal leaf axils instead of at
