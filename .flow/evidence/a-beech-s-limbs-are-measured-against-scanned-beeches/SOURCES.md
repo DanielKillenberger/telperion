@@ -24,3 +24,18 @@ Half of the trees were chosen by the authors as declining. Taken here: the three
 - [Wytham Woods](https://zenodo.org/records/7307956), CC BY 4.0: its species table names no beech. 107 of its trees have no species.
 - [BioDiv-3DTrees](https://doi.org/10.25625/8PB1IF): has beeches. The DOI registry says CC BY 4.0, but its own page was down for maintenance, so the licence was not read there.
 - [A Czech set](https://pmc.ncbi.nlm.nih.gov/articles/PMC13333377/) with 1,028 beeches: the paper is CC BY-NC; the data's own licence was not looked up.
+
+## The half-open beeches
+
+**Yazdi, H. and others (2024). Trees in Munich, single-tree laser scans.** [Paper](https://doi.org/10.1038/s41597-023-02873-x), CC BY 4.0; the data at figshare is CC0. Leafless street and park trees. It holds 14 European beeches, 12 over 20 cm thick; three were left out because their cloud and the table disagree on height by over half a metre.
+
+| Used for | Trees |
+|---|---|
+| Fitting | 2023-01-13_74_000164, _74_000045, _74_000138; 2023-01-12_65_64_000016, _65_64_000186, _65_64_000196 |
+| Unseen until the end | 2023-01-13_74_000068, _20_000023, _74_000036 |
+
+They are half open: the next scanned tree is 3 to 9 m away. They were split by the table's crown width, every third tree, before any cloud was looked at.
+
+**Pretzsch, H. and others (2015).** Crown size and growing space of common tree species in urban environments, parks and heavily thinned forests. Urban Forestry and Urban Greening 14, 466-479, [doi](https://doi.org/10.1016/j.ufug.2015.04.006). Its width for open-grown beech was taken from search extracts, not read in the paper.
+
+The photograph of the lone beech is [Schaeferbuche von Dobbin 2017-09-27](https://commons.wikimedia.org/wiki/File:Schaeferbuche_von_Dobbin_2017-09-27.jpg), Wikimedia Commons, CC BY-SA 3.0. It is not in this repository.

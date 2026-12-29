@@ -5,7 +5,7 @@
 //! of the segments and needs no index.
 use super::arena::{Arena, Segment};
 use super::rng::V3;
-use crate::math::Vec3;
+use crate::math::{sort_by, Vec3};
 use crate::memory::reserve;
 use crate::tree::{node_key, CutFace, CutTool, Drawn, Grain, SawPlane};
 
@@ -234,7 +234,7 @@ pub(super) fn faces(arena: &Arena, tip: &[u32]) -> Vec<CutFace> {
         .filter(|face| tip[face.seg as usize] != u32::MAX)
         .map(|face| face_of(arena, face, tip[face.seg as usize]))
         .collect();
-    faces.sort_unstable_by_key(|face| face.at);
+    sort_by(&mut faces, |a, b| a.at.cmp(&b.at));
     faces
 }
 

@@ -2,6 +2,7 @@
 //! ends. No vertex moves; the triangles are sorted, and those a cut goes
 //! through are divided along the very edge its tool left.
 use super::{Curve, CurvePoint, CutShape, Saw, SurfaceMesh, Vec3};
+use crate::math::sort_by;
 use crate::tree::{CutFace, SawPlane};
 use crate::Solid;
 
@@ -164,7 +165,7 @@ impl Curve {
                 };
             }
         }
-        out.ends.sort_unstable_by_key(|end| end.run);
+        sort_by(&mut out.ends, |a, b| a.run.cmp(&b.run));
         out
     }
 

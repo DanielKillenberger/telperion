@@ -14,7 +14,7 @@ use super::setting::{writhe, writhes, Setting};
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use super::{ExternalCanopy, Occluder};
-use crate::math::{smoothstep, sort_by, Vec3};
+use crate::math::{mapped, smoothstep, sort_by, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{burial, establishment, waited, CanopyParams};
 use crate::pipeline::{GrowInput, SLIVER_M};
@@ -791,7 +791,7 @@ pub(super) fn limb_wood(
     }
     let mut best_child = try_vec(n, u32::MAX, "skeleton")?;
     let sawn = arena.sawn.iter().map(|face| (face.seg, face.taper));
-    let sawn: std::collections::BTreeMap<u32, Taper> = sawn.collect();
+    let sawn = mapped(sawn);
     for i in 0..n {
         if !segs[i].alive() {
             continue;

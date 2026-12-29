@@ -2,7 +2,7 @@
  * `WebGPURenderer`: the same generated functions over the same maps. What
  * they answer is worked out once, where Three.js asks for the normal, and
  * `./light.webgpu` reads the rest of it from there. */
-import { DynamicDrawUsage, InterleavedBufferAttribute, type BufferGeometry, type DirectionalLight, type InstancedMesh, type Light, type Matrix4 } from "three";
+import type { BufferGeometry, DirectionalLight, InstancedMesh, Light, Matrix4 } from "three";
 import type * as TSL from "three/tsl";
 import { drawable, type Bark } from "./bark";
 import { BARK as BARK_GLSL } from "./bark-glsl.generated";
@@ -12,7 +12,7 @@ import type { Surface } from "./surface";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Node = any;
-interface Builder { geometry: BufferGeometry; object: InstancedMesh; lightsNode?: { getLights(): Light[] } }
+interface Builder { geometry: BufferGeometry; object: InstancedMesh; material: object; lightsNode?: { getLights(): Light[] } }
 /** What the light reads of a surface, each a node: how far it has turned to
  * its maps, its colour and roughness, the light met head on it mirrors, its
  * sheen, its thickness, and the shares of all light and of the sun's own that
@@ -35,11 +35,11 @@ function barkFunction(t: Record<string, Node>, wgpu: boolean, { marks }: Bark): 
   return (wgpu ? t.wgslFn : t.glslFn)(entry + handed + source.slice(at + entry.length), [(wgpu ? t.wgsl : t.glsl)(own + source.slice(0, at))]);
 }
 
-/** The columns of an instance's matrix: views of the matrices, as Three.js
- * makes them, so that all share one buffer. */
-export function placedColumns(t: Record<string, Node>, { instanceMatrix }: InstancedMesh): Node[] {
-  const attribute = instanceMatrix.usage === DynamicDrawUsage ? t.instancedDynamicBufferAttribute : t.instancedBufferAttribute;
-  return [0, 4, 8, 12].map(at => attribute(new InterleavedBufferAttribute(instanceMatrix as never, 4, at)));
+/** The columns of an instance's matrix, of whichever mesh is drawn: Three.js
+ * draws the pieces of a cut tree by the nodes of the first. */
+export function placedColumns(t: Record<string, Node>): Node[] {
+  const placed = t.referenceAttribute("instanceMatrix", "mat4");
+  return [0, 1, 2, 3].map(column => placed.element(column));
 }
 
 /** Where the tree stands and its size, which its bark is measured from. */
@@ -47,7 +47,7 @@ function stand(t: Record<string, Node>, { object }: Builder): Node {
   const { modelWorldMatrix: world } = t;
   let turned = world.mul(t.vec4(1, 0, 0, 0)).xyz, foot = world.mul(t.vec4(0, 0, 0, 1)).xyz;
   if (object.isInstancedMesh) {
-    const placed = placedColumns(t, object);
+    const placed = placedColumns(t);
     turned = world.mul(t.vec4(placed[0].xyz, 0)).xyz;
     foot = world.mul(t.vec4(placed[3].xyz, 1)).xyz;
   }
@@ -73,7 +73,7 @@ export function closeNodes(
   const asked = new Map<boolean, Node>();
 
   const normalNode = t.Fn((builder: Builder & { renderer: { backend: { isWebGPUBackend?: boolean } } }) => {
-    const { geometry } = builder, wgpu = builder.renderer.backend.isWebGPUBackend === true;
+    const { geometry, material } = builder, wgpu = builder.renderer.backend.isWebGPUBackend === true;
     const own = seen(wgpu).toVar(), normal = own.toVar();
     close.shown.assign(0);
     close.colour.assign(t.vec3(0));
@@ -88,11 +88,13 @@ export function closeNodes(
       const at = t.attribute("aBark", "vec4"), range = at.w.mul(1024), start = t.uniform(bark.place), turn = at.y.add(start.x).mul(2 * Math.PI);
       const chart = t.varying(t.vec4(at.x.mul(range).add(start.y), turn.cos(), turn.sin(), at.z.mul(at.z).mul(range)));
       const tree = stand(t, builder), view = t.cameraViewMatrix;
+      // A stem that fell off has its own (`./cutstems`).
+      const foot = "stemRows" in material ? tree.xyz.add(t.modelWorldMatrix.mul(t.vec4(t.varyingProperty("vec3", "vStemWay"), 0)).xyz) : tree.xyz;
       const sun = builder.lightsNode?.getLights().find(l => (l as DirectionalLight).isDirectionalLight);
       const level = (v: Node) => t.vec4(v, 0).mul(view).xyz;
       t.If(barkShown.greaterThan(0).and(chart.w.greaterThan(0)).and(kind.lessThan(0.25)), () => {
-        const drawn = asked.get(wgpu)(...barkMaps, ...wgpu ? [barkMaps[0]] : [], t.positionWorld.sub(tree.xyz).div(tree.w), chart, level(own),
-          t.cameraPosition.sub(tree.xyz).div(tree.w), sun ? level(t.lightTargetDirection(sun)) : t.vec3(0), ...barkRows).toVar();
+        const drawn = asked.get(wgpu)(...barkMaps, ...wgpu ? [barkMaps[0]] : [], t.positionWorld.sub(foot).div(tree.w), chart, level(own),
+          t.cameraPosition.sub(foot).div(tree.w), sun ? level(t.lightTargetDirection(sun)) : t.vec3(0), ...barkRows).toVar();
         close.shown.assign(barkShown);
         close.colour.assign(drawn.element(0).xyz.mul(t.materialColor.xyz));
         close.rough.assign(drawn.element(0).w);

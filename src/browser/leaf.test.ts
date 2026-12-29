@@ -10,6 +10,7 @@ it("carries maple outline traits and signed blade coordinates through Wasm", asy
     expect(foliage!.anatomy!.outline).toEqual([
       p.widestAt, p.baseFullness, p.tipSharpness, p.lobeCount,
       p.lobeDepth, p.palmate, p.serrationDepth, p.serrationCount,
+      p.mainVeins, p.lobeBluntness,
     ].map(Math.fround));
     expect(foliage!.coords.length).toBe(2 * foliage!.positions.length / 3);
     expect(foliage!.coords.some((x, i) => i % 2 === 1 && x < 0)).toBe(true);

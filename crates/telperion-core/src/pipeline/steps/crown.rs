@@ -117,19 +117,15 @@ impl<'a> Crown<'a> {
             stages: Vec::new(),
             looks: Vec::new(),
         };
-        let mut stages = match instances.development.is_empty() {
-            true => vec![[255, 255]],
-            false => crown
-                .drawn
-                .iter()
-                .map(|&i| crown.stage(i as usize))
-                .collect(),
-        };
-        stages.sort_unstable();
-        stages.dedup();
+        // Each stage there is, once and in order.
+        let mut met = vec![false; 1 << 16];
+        for &i in &crown.drawn {
+            met[usize::from(u16::from_be_bytes(crown.stage(i as usize)))] = true;
+        }
+        let stages = (0..=u16::MAX).filter(|&k| met[usize::from(k)]);
         let all = crown.meshes[0].len();
         let lies = |stage| (stage, Spread::of(&crown.piece(stage, all)));
-        crown.stages = stages.into_iter().map(lies).collect();
+        crown.stages = stages.map(u16::to_be_bytes).map(lies).collect();
         let whole = crown.piece([255, 255], all);
         crown.looks = crown.meshes[0].faces(&whole).collect();
         if bare == 0 {
