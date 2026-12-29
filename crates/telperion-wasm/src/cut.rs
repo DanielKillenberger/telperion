@@ -4,6 +4,7 @@
 use crate::{status, ENGINE};
 use serde_json::{json, Value};
 use telperion_core::{
+    math::sort_by,
     mesh::{Severed, StandingTree},
     params,
     surface::{Between, FaceMesh, FaceVertex, PartedChunk, Stems, SurfaceChunk},
@@ -39,7 +40,7 @@ impl Fell {
         let mut runs: Vec<_> = (chunk.fell.iter())
             .map(|&(run, to)| (stems.of[run as usize], std::mem::replace(&mut from, to), to))
             .collect();
-        runs.sort_by_key(|run| run.0);
+        sort_by(&mut runs, |a, b| a.0.cmp(&b.0));
         let mut out = Self::default();
         for (stem, from, to) in runs {
             let stem = stem as usize;

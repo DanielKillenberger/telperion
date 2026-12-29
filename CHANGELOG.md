@@ -35,6 +35,14 @@ You change no code. The plane is the only shipped tree that looks different: its
 - **New: `cordation`** grows the blade back past the end of its stalk, in two lobes with a notch between them, as a lime's or a redbud's: the share of the blade's length behind the stalk, 0 to 0.3. From 0.03 on it also takes away the round knob a palmate leaf has at its stalk. A pointed base grows broad with it. At 0, where every shipped tree stands, no leaf changes.
 - **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A leaf with rays that is also pressed to its twig (`palmate` and `scaleAppress` both above 0), as no shipped tree has, now loses the gaps between its rays as it becomes a scale. A link you shared opens the same way.
 
+### Cedars, cypresses, sugi and giant sequoias bear forked shoots
+
+Every shipped tree looks as before; only trees of your own with `scaleAppress` above 0 change.
+
+- **A shoot whose leaves are pressed to it forks into thin cords**, each clothed to its tip: in one plane as a red cedar's (`sprayFlatten` 1) or all round as a sugi's (0). Leaves too long for it, as a monkey puzzle's, leave the shoot whole.
+- **Scales in pairs keep their fan.** `oppositeLeaves` used to close it.
+- **The number of scales follows from their length**, so a shoot of 3 mm scales draws about 9,000 triangles close up. A 40-year hinoki took 18 ms a frame from 6 m in our measurement, a Norway spruce 19.
+
 ### Old trees may keep their dead limbs
 
 You change no code, and no shipped tree changes.

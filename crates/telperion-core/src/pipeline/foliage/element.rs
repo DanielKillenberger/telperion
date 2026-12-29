@@ -202,14 +202,16 @@ crate::catalogue::rows! {
         /// Morphs a free blade or needle into a broad-based, keeled,
         /// forward-appressed imbricate conifer scale or awl (0 dormant, 0.5
         /// keeled awl, 1 tightly appressed overlapping scale with zero bare
-        /// petiole gap).
+        /// petiole gap). A shoot whose leaves close on it forks, fully from
+        /// 0.25, where they are short enough to clothe a branch of it.
         pub scale_appress: f64 = "scaleAppress" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Draw] {
             wire: 391,
             check: input(Site::Leaf, 12, "leaf scale appression"),
             applies: "`card`",
             dial: bounded("leaf_scale_appress", "morphs a free blade or needle into a \
-                broad-based, keeled, forward-appressed conifer scale or awl", [0.15, 0.3]),
+                broad-based, keeled, forward-appressed conifer scale or awl, \
+                whose shoot forks", [0.15, 0.3]),
         },
         /// Sections along the blade. More sections smooth the carrier's
         /// curvature and increase the number of triangles per leaf.

@@ -21,6 +21,7 @@ use super::damage::cut_seed;
 use super::rings::{dead_face_of, Sawn, Taper};
 use super::rng::{add, any_perp, cross, dot, from_f32, norm, scale, sub, to_f32, unit_or, V3};
 use super::trim::Stroke;
+use crate::math::mapped;
 use crate::tree::{CutFace, CutTool, Drawn, Grain};
 use lay::goes_on;
 pub(super) use lay::{lay, meets, Living};
@@ -143,7 +144,7 @@ impl Arena {
             let stroke = Stroke::made(face.plane, (face.year, &face.tool, face.grain));
             (face.seg, self.saw(stroke))
         });
-        let saws = saws.collect();
+        let saws = mapped(saws);
         let rings = std::mem::take(&mut self.dead_rings);
         (self.dead, self.dead_rings) = bury::Burial::of(self, ended, year, saws, rings).buried();
     }

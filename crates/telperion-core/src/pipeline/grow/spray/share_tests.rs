@@ -130,7 +130,13 @@ fn the_basal_leaves_keep_their_length_on_the_shortest_shoot() {
             for step in 0..200 {
                 let reach = 0.01 * f64::from(step);
                 let (drawn, ..) = shoot(&f, &blade, reach, opposite as f64);
-                for leaf in drawn.positions.chunks(n).take(1 + opposite) {
+                // Its partner stands on the foot of the first.
+                let foot = drawn.positions[0];
+                let leaves = drawn.positions.chunks(n);
+                for leaf in leaves
+                    .filter(|l| l.len() == n && l[0].distance(foot) < 1e-9)
+                    .take(1 + opposite)
+                {
                     let of = long(leaf) / set;
                     assert!(
                         of > 0.69,

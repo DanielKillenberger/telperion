@@ -1,7 +1,7 @@
 //! Deterministic optical-area, projected-silhouette, and multi-distance screen
 //! coverage tests for composite conifer shoot LODs (`conifer-distance-lod-coverage`).
 
-use super::spray::{element_optical_area, sheaths, SHOOTLET_TARGET_AREA};
+use super::spray::{cores, element_optical_area, SHOOTLET_TARGET_AREA};
 use super::spray_lod::FAR;
 use crate::math::Vec3;
 use crate::pipeline::foliage::{build_element, Element};
@@ -399,6 +399,71 @@ fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
     }
 }
 
+/// The clusters keep the leaf area of a shoot at every stage of its forking,
+/// also where hundreds of small new leaves stand among its own.
+#[test]
+fn clusters_keep_the_area_of_a_shoot_as_it_forks() {
+    for (length, width) in [(0.003, 0.0005), (0.012, 0.0018)] {
+        for (appress, opposite) in [(0.05, 1.), (0.05, 0.), (0.12, 0.5), (0.3, 0.), (1., 1.)] {
+            let mut f = Preset::NorwaySpruce.parameters();
+            (f.element.length, f.element.width) = (length, width);
+            f.element.scale_appress = appress;
+            f.canopy.opposite_leaves = opposite;
+            let shoot = grown(f);
+            let fine = shoot.levels.len() - 1;
+            let kept = level_optical_area(&shoot, fine - 2) / level_optical_area(&shoot, fine);
+            assert!(
+                (0.85..=1.25).contains(&kept),
+                "{kept} of the area at {length} m, {appress}, {opposite}"
+            );
+        }
+    }
+}
+
+/// A blade nearly as wide as long, whose surface grows faster than its width.
+#[test]
+fn clusters_of_stout_scales_keep_their_area() {
+    for appress in [0.25, 0.6, 1.] {
+        let mut f = Preset::NorwaySpruce.parameters();
+        let (e, c) = (&mut f.element, &mut f.canopy);
+        (e.length, e.width, e.connector_length) = (0.003, 0.0023, 1e-6);
+        (e.axial_segments, e.cross_segments) = (2, 4);
+        (e.widest_at, e.base_fullness, e.tip_sharpness) = (0.5, 1., 1.);
+        (e.section_roundness, e.curl, e.scale_appress) = (1., 0., appress);
+        (c.opposite_leaves, c.leaf_splay, c.forward_lean) = (1., 0., 1.);
+        (c.upward, c.outward, c.lean_rise) = (0., 0., 0.);
+        let shoot = grown(f);
+        // This blade has no simpler shape, so the clusters come next.
+        let fine = shoot.levels.len() - 1;
+        let kept = level_optical_area(&shoot, fine - 1) / level_optical_area(&shoot, fine);
+        assert!((0.85..=1.25).contains(&kept), "{kept} at {appress}");
+    }
+}
+
+/// A species is measured by the first leaf of its shoot.
+#[test]
+fn the_measured_leaf_keeps_its_size_as_the_shoot_forks() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    (f.element.length, f.element.width) = (0.004, 0.0015);
+    let mut long = |appress: f64| {
+        f.element.scale_appress = appress;
+        let shoot = grown(f.clone());
+        let leaf = &shoot.anatomy.as_ref().unwrap().vertices;
+        let leaf = &shoot.positions[leaf.start..leaf.end];
+        let from = |a: &Vec3| leaf.iter().map(|b| a.distance(*b)).fold(0., f64::max);
+        leaf.iter().map(from).fold(0., f64::max)
+    };
+    let mut last = long(0.);
+    for step in 1..=60 {
+        let now = long(f64::from(step) / 200.);
+        assert!(
+            (now / last - 1.).abs() < 0.03,
+            "{last} to {now} m at {step}"
+        );
+        last = now;
+    }
+}
+
 /// Exact mirror of `select::frame::thin_radius` in `telperion-render` so core
 /// coverage sweeps exercise the real standalone thinning & enlargement math.
 fn cpu_thin_radius(elem: &Element) -> f64 {
@@ -649,20 +714,20 @@ fn far_shoot_quads_span_both_sides_of_the_blade_atlas() {
     }
 }
 
-/// A scale spray's sheaths are counted in its reserve (palmate-compound-and-
+/// A scale spray's cores are counted in its reserve (palmate-compound-and-
 /// fan-fronds R10, review round 11): a store that outgrew its reserve was
 /// grown again by the allocator, unrefused, to at least twice it, so its
 /// spare room is then nearly its length. A store inside its reserve spares
-/// only what was not drawn: the far quads, sheaths, a skipped mid level and
+/// only what was not drawn: the far quads, cores, a skipped mid level and
 /// the triangles too thin to keep.
 #[test]
-fn a_scale_sprays_sheaths_are_inside_its_reserve() {
+fn a_scale_sprays_cores_are_inside_its_reserve() {
     for (appress, flatten) in [(0.0, 0.0), (0.5, 0.0), (1.0, 1.0)] {
         let mut f = Preset::NorwaySpruce.parameters();
         (f.age, f.skeleton.seed) = (20.0, 1);
         (f.element.scale_appress, f.canopy.spray_flatten) = (appress, flatten);
         let e = pipeline::executor::own_element(&f);
-        let sheath = sheaths();
+        let sheath = cores();
         let spare = |capacity: usize, len: usize| capacity - len;
         let vertices = spare(e.positions.capacity(), e.positions.len());
         assert!(

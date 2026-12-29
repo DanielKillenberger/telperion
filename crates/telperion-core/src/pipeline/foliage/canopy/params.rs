@@ -89,8 +89,8 @@ crate::catalogue::rows! {
             wire: 30,
             check: input(Site::Canopy, 7, "lean rise"),
             applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed, \
-                neither flattened nor pressed to their shoot (`leafSplay` one), or needles combed flat \
-                (`sprayFlatten` one and `oppositeLeaves` zero), or broad leaves combed flat \
+                neither flattened nor pressed to their shoot (`leafSplay` one), or free needles combed flat \
+                (`sprayFlatten` one, `oppositeLeaves` and `scaleAppress` zero), or broad leaves combed flat \
                 (`sprayFlatten` one and `oppositeLeaves` zero)",
             dial: bounded("leaf_lean_rise", "further lean along the shoot for leaves whose \
                 radial faces up", [0.5, 1.0]),
@@ -899,7 +899,8 @@ crate::catalogue::rows! {
         },
         /// Flattens shoot foliage orientation and placement from 3D radial
         /// scatter (0, dormant) into planar, overlapping, forward-imbricated
-        /// conifer branchlet sprays hugging the lateral shoot plane (1).
+        /// conifer branchlet sprays hugging the lateral shoot plane (1). A
+        /// shoot of scales or awls forks all round at 0 and flat at 1.
         #[cfg_attr(feature = "json", serde(default))]
         pub spray_flatten: f64 = "sprayFlatten" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
