@@ -40,7 +40,7 @@ An oak of 37 years, six runs of `Cuts`, in ms. The earlier times are those of 33
 | load falling from 8.6 to 4.7 | 20.6 | 34.1 |
 | load 6 to 10 | 27.3, 44.9, 28.0 | 38.9, 41.5, 65.9 |
 
-High up a cut costs what it did. Low down the two quiet runs are 1 to 4 ms above the longest earlier one; two runs cannot tell that from chance. Nearly all of such a frame is the plugin's own tick on the processor, which this change does not touch.
+High up a cut costs what it did. Low down the two quiet runs are 1 to 4 ms above the longest earlier one; two runs cannot tell that from chance. Nearly all of such a frame is the plugin's own tick on the processor. Whether the new relief of the wood adds to that tick was not measured on its own.
 
 ## Checks
 
