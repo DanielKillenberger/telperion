@@ -111,6 +111,13 @@ fn paired_fan_keeps_its_slots_as_blades_dwindle() {
     check_blend(1., 1.);
 }
 
+/// While the shoot only begins to fork, its old leaves stand among the new.
+#[test]
+fn a_shoot_that_begins_to_fork_blends_without_a_jump() {
+    check_blend(0.05, 0.);
+    check_blend(0.15, 1.);
+}
+
 fn check_blend(appress: f64, flatten: f64) {
     let [alt, mid, opp] = [0., 0.5, 1.].map(needles);
     assert!(alt.len() > mid.len() && mid.len() > opp.len());

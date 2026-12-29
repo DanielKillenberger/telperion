@@ -389,9 +389,8 @@ fn build_conifer_frond(
     if base_hw < 1e-5 {
         base_hw = base_len * 0.12;
     }
-    // The leaves close on the shoot first and find their seats along it; then
-    // its branches open.
-    let open = smoothstep(0.05, 0.25, sa);
+    // As its leaves close on it, the shoot opens its branches.
+    let open = smoothstep(0., 0.25, sa);
     let core_r = base_hw * 0.48 * (1.0 - (1.0 - sa) * (1.0 - sa));
 
     let needle = |i: usize| {
@@ -485,11 +484,10 @@ fn build_conifer_frond(
             let j_cy = (unit_f64(key_mix(k, 22, 23, 24)) - 0.5) * 0.12;
             let j_cz = (unit_f64(key_mix(k, 25, 26, 27)) - 0.5) * 0.08;
             let dir_comb = law(comb_side, 0.) + Vec3::new(j_cx, 0.28 * f + j_cy, j_cz);
+            // Normalized twice, to the last bit as flat trees have always grown.
+            let comb = dir_comb.normalized().normalized();
             (
-                dir_0
-                    .normalized()
-                    .lerp(dir_comb.normalized(), sf)
-                    .normalized(),
+                dir_0.normalized().lerp(comb, sf).normalized(),
                 roll_up_0.lerp(Vec3::new(0.0, 0.06, 1.0), sf),
             )
         };
@@ -509,45 +507,41 @@ fn build_conifer_frond(
         flatten: spray_flatten,
         opposite: opp,
     };
-    // Leaves that dwindle as others pair keep their seats.
+    // Leaves that dwindle as others pair still count, so the branches keep
+    // their pace.
     let kept = (spiral * share).max(count);
     let forks = (sa > 0.).then(|| Forks::new(len, base_len, kept, open, &fan));
     let forks = forks.flatten();
     let forked = open * forks.as_ref().map_or(0., |f| smoothstep(0., 0.2, f.share));
-    if let Some(forks) = &forks {
-        let seated = smoothstep(0., 0.2, forks.share) * smoothstep(0., 0.05, sa);
-        let open = forked;
-        let order = forks.order((kept.ceil() as usize).max(n_needles));
-        reserve(&mut stand, order.len() - n_needles, "leaf spray")?;
-        for (i, seat) in order.into_iter().enumerate() {
-            let seat = seat.map(|s| forks.leaf(s, &fan));
-            let leaf = match (stand.get(i).copied(), seat) {
-                (Some(was), Some(is)) => was.toward(&is, seated, open),
-                (Some(was), None) => was.sized(1. - open),
-                (None, Some(is)) => is.sized(open),
-                (None, None) => continue,
-            };
-            match stand.get_mut(i) {
-                Some(place) => *place = leaf,
-                None => stand.push(leaf),
-            }
+    // The leaves of the bare shoot pass, by area, into those of the forked one:
+    // each shrinks or grows where it stands, so none ever moves.
+    if forks.is_some() {
+        for leaf in &mut stand {
+            *leaf = leaf.sized(1. - forked);
         }
         stand.retain(|leaf| leaf.size > least);
     }
+    let own = stand.len();
+    if let Some(forks) = &forks {
+        reserve(&mut stand, forks.count(), "leaf spray")?;
+        let new = forks.leaves(&fan).map(|leaf| leaf.sized(forked));
+        stand.extend(new.filter(|leaf| leaf.size > least));
+    }
     let n_needles = stand.len();
-    // The clusters keep a needled shoot's number of leaves, however many a
-    // forked one has.
-    let stride = (n_needles / 48).max(3);
+    // A cluster stands for three needles. The leaves of the forks, however
+    // many, have about as many clusters as a needled shoot.
+    let clusters = [(own, 3), (n_needles - own, ((n_needles - own) / 48).max(3))];
+    let n_clusters: usize = clusters.iter().map(|(n, by)| n.div_ceil(*by)).sum();
     // Every needle, the mid level's again, the sparse level's spikes, the far
     // level's quads and the cores: each store at its final size, so none grows
     // past its reserve.
     let core = cores();
-    let drawn = n_base_v * (n_needles + n_needles.div_ceil(stride)) + SPARSE.0 + FAR.0 + core.0;
+    let drawn = n_base_v * (n_needles + n_clusters) + SPARSE.0 + FAR.0 + core.0;
     let mut positions = room(drawn)?;
     let mut indices = room(fine_indices.len() * n_needles + base.indices.len() + core.1)?;
     let mut coarse = room(coarse_indices.len() * n_needles + base.indices.len() + core.1)?;
     let mut coords = room(if has_coords { 2 * drawn } else { 0 })?;
-    let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(stride));
+    let mut mid_needles = Vec::with_capacity(n_clusters);
     for (i, leaf) in stand.iter().enumerate() {
         let &Leaf {
             origin: orig,
@@ -587,13 +581,19 @@ fn build_conifer_frond(
         for &idx in use_coarse {
             coarse.push(v_off + idx);
         }
-        if i % stride == 0 {
+        let (k, (n, by)) = if i < own {
+            (i, clusters[0])
+        } else {
+            (i - own, clusters[1])
+        };
+        if k % by == 0 {
             mid_needles.push(ShootNeedle {
                 origin: orig,
                 dir,
                 roll_up,
                 scale: sc_len,
                 rad_scale: sc_rad,
+                stands_for: n as f64 / n.div_ceil(by) as f64,
             });
         }
     }
@@ -624,7 +624,6 @@ fn build_conifer_frond(
         base,
         coarse_indices,
         fine_indices,
-        n_needles,
         &mid_needles,
         &coarse,
         &indices,

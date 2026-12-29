@@ -28,6 +28,8 @@ The host accepted this law on 29 Dec 2026, with the pictures and the measured co
 4. **Their number follows from length over length:** the length of all branches ÷ (0.34 l), the overlap the code keeps today. No cap. A shoot never has fewer than it had unforked. A branch with room for 13 leaves is whole; with less room it is a smaller copy of itself, a bud, down to nothing at 7, so a monkey puzzle's 35 mm leaves leave its shoot whole.
 5. **The branches differ** in place, angle and length by fixed draws, no longer in mirrored pairs. The host accepted one pattern for all shoots of a tree if it does not read as a stamp at 1 m and at 5 m.
 
+While a shoot opens, the leaves it had shrink where they stand as the leaves of the forked one grow, by area. A first build moved each old leaf to a new place; the review found leaves that jumped and pairs that parted, and the moving is gone.
+
 At a = 0 every term is today's, so Norway spruce, Scots pine, dawn redwood, coast redwood and every broad-leaved tree stay the same to the byte.
 
 ## Cost by arithmetic
@@ -49,11 +51,11 @@ A tree has one such mesh, shared by all its shoots, so memory hardly moves. Only
 
 | | triangles of a shoot, nearest level | 6 m | 30 m |
 |---|---|---|---|
-| hinoki as its start drew it, a feather | 187,136 | 60.5 ms | 4.6 ms |
-| forked shoot | 9,116 | 18.9 ms | 1.8 ms |
-| Norway spruce, for comparison | 1,600 | 18.9 ms | 3.3 ms |
+| hinoki as its start drew it, a feather | 187,136 | 60.4 ms | 5.1 ms |
+| forked shoot | 9,116 | 17.7 ms | 1.7 ms |
+| Norway spruce, for comparison | 1,600 | 19.0 ms | 3.0 ms |
 
-The first build took 68 ms at 6 m: the green cores inside the cords hid the scales, so the steps between 468 and 4,244 triangles gained nothing and were dropped, and most shoots drew 4,244. With slimmer cores (half as thick in the shoot, a quarter in the branches) every step stands: 6, 64, 128, 252, 500, 992, 1,932, 4,244, 9,116. At 6 m most shoots draw 252 or 500.
+The first build took 68 ms at 6 m: the green cores inside the cords hid the scales, so the steps between 468 and 4,244 triangles gained nothing and were dropped, and most shoots drew 4,244. With slimmer cores (half as thick in the shoot, a quarter in the branches) every step stands: 6, 64, 128, 252, 500, 992, 1,940, 4,244, 9,116. At 6 m most shoots draw 252 or 500.
 
 ## Acceptance Criteria
 

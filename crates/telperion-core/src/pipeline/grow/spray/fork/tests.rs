@@ -23,10 +23,7 @@ fn law(canopy: &CanopyParams, appress: f64, flatten: f64, opposite: f64) -> FanL
 /// Every leaf of a shoot that had `n` before it forked.
 fn grown(leaf: f64, n: f64, law: &FanLaw) -> Option<(Forks, Vec<Leaf>)> {
     let forks = Forks::new(SHOOT, leaf, n, 1., law)?;
-    let leaves = (0..forks.seats.len())
-        .map(|s| forks.leaf(s, law))
-        .filter(|l| l.size > 1e-6)
-        .collect();
+    let leaves = forks.leaves(law).filter(|l| l.size > 1e-6).collect();
     Some((forks, leaves))
 }
 
@@ -58,8 +55,7 @@ fn a_pair_stands_on_one_foot_and_the_next_across_it() {
     let forks = Forks::new(SHOOT, 0.004, 100., 1., &law).unwrap();
     // The foot of a leaf, and the way it leans from the shoot at its own foot.
     let leaf = |number: usize| {
-        let on = |s: &Seat| s.branch == 0 && s.number == number;
-        let leaf = forks.leaf(forks.seats.iter().position(on).unwrap(), &law);
+        let leaf = forks.leaf(0, number, &law);
         let away = Vec3::new(leaf.dir.x, 0., leaf.dir.z);
         (leaf.origin, away.normalized())
     };

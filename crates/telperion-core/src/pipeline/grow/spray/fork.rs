@@ -110,8 +110,6 @@ pub(super) struct Branch {
     leaves: f64,
     step: f64,
     pub grown: f64,
-    /// How high it starts while it still lies along the shoot.
-    folded: f64,
 }
 
 impl Branch {
@@ -125,7 +123,15 @@ impl Branch {
             leaves: 0.,
             step: 0.,
             grown: 1.,
-            folded: 0.003,
+        }
+    }
+
+    /// Places for its leaves, which come two by two. None in a closed bud.
+    fn places(&self) -> usize {
+        if self.grown > 0. {
+            2 * (0.5 * self.leaves).ceil() as usize
+        } else {
+            0
         }
     }
 
@@ -140,17 +146,8 @@ impl Branch {
     }
 }
 
-/// One leaf's place in the pattern: its branch, and its number there.
-#[derive(Clone, Copy)]
-struct Seat {
-    branch: usize,
-    number: usize,
-    height: f64,
-}
-
 pub(super) struct Forks {
     pub branches: [Branch; BRANCHES],
-    seats: Vec<Seat>,
     /// How far the shoot is a forked one: as far as its largest branch.
     pub share: f64,
 }
@@ -170,18 +167,6 @@ impl Leaf {
         Self {
             size: self.size * share.sqrt(),
             ..*self
-        }
-    }
-
-    /// On its way to `seat`: first the place, then the size it has there. The
-    /// size passes by area, so a shoot has as much leaf whichever of its
-    /// leaves takes which seat.
-    pub fn toward(&self, seat: &Self, seated: f64, open: f64) -> Self {
-        Self {
-            origin: self.origin.lerp(seat.origin, seated),
-            dir: self.dir.normalized().lerp(seat.dir.normalized(), seated),
-            roll_up: self.roll_up.lerp(seat.roll_up, seated),
-            size: self.sized(1. - open).size.hypot(seat.sized(open).size),
         }
     }
 }
@@ -243,52 +228,28 @@ impl Forks {
                 leaves: long(k) / step + 1.,
                 step: step * grown,
                 grown,
-                folded: parent.folded + attach * parent.length,
             };
         }
-        let mut seats = Vec::new();
-        for (branch, b) in branches.iter().enumerate().filter(|(_, b)| b.grown > 0.) {
-            let whole = 2 * (0.5 * b.leaves).ceil() as usize;
-            seats.extend((0..whole).map(|number| Seat {
-                branch,
-                number,
-                height: b.folded + number as f64 * b.step,
-            }));
-        }
-        // From the foot up, so a leaf finds its seat near where it stood.
-        seats.sort_by(|a, b| a.height.total_cmp(&b.height));
-        (share > 0.).then_some(Self {
-            branches,
-            seats,
-            share,
-        })
+        (share > 0.).then_some(Self { branches, share })
     }
 
-    /// The seats in the order of a shoot that had `n` leaves before it forked:
-    /// one for each of those, `None` where two would share, then the rest. A
-    /// seat in a bud counts for as little of the shoot as its leaf is large.
-    pub fn order(&self, n: usize) -> Vec<Option<usize>> {
-        let weight = |seat: &Seat| self.branches[seat.branch].grown.powi(2);
-        let pace = n as f64 / self.seats.iter().map(weight).sum::<f64>();
-        let mut order = vec![None; n];
-        let (mut from, mut rest) = (0., Vec::new());
-        for (s, seat) in self.seats.iter().enumerate() {
-            let to = from + pace * weight(seat);
-            let leaf = f64::ceil(from) as usize;
-            match order.get_mut(leaf).filter(|_| (leaf as f64) < to) {
-                Some(place) => *place = Some(s),
-                None => rest.push(Some(s)),
-            }
-            from = to;
-        }
-        order.append(&mut rest);
-        order
+    /// How many leaves they bear, those that only begin to grow counted whole.
+    pub fn count(&self) -> usize {
+        self.branches.iter().map(Branch::places).sum()
     }
 
-    /// The leaf at `seat`, by the law of the leaves on any shoot, in the frame
-    /// of its own branch.
-    pub fn leaf(&self, seat: usize, law: &FanLaw) -> Leaf {
-        let Seat { branch, number, .. } = self.seats[seat];
+    /// Every leaf, branch by branch from its foot up.
+    pub fn leaves<'a>(&'a self, law: &'a FanLaw) -> impl Iterator<Item = Leaf> + 'a {
+        let of = move |branch: usize| {
+            let places = 0..self.branches[branch].places();
+            places.map(move |number| self.leaf(branch, number, law))
+        };
+        (0..BRANCHES).flat_map(of)
+    }
+
+    /// One leaf of a branch, by the law of the leaves on any shoot, in the
+    /// frame of its own branch.
+    fn leaf(&self, branch: usize, number: usize, law: &FanLaw) -> Leaf {
         let b = &self.branches[branch];
         let (opp, pair) = (law.opposite, number / 2);
         let alone = number as f64 * b.step;

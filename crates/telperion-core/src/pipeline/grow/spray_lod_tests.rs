@@ -399,6 +399,27 @@ fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
     }
 }
 
+/// The clusters keep the leaf area of a shoot at every stage of its forking,
+/// also where hundreds of small new leaves stand among its own.
+#[test]
+fn clusters_keep_the_area_of_a_shoot_as_it_forks() {
+    for (length, width) in [(0.003, 0.0005), (0.012, 0.0018)] {
+        for (appress, opposite) in [(0.05, 1.), (0.05, 0.), (0.12, 0.5), (0.3, 0.), (1., 1.)] {
+            let mut f = Preset::NorwaySpruce.parameters();
+            (f.element.length, f.element.width) = (length, width);
+            f.element.scale_appress = appress;
+            f.canopy.opposite_leaves = opposite;
+            let shoot = grown(f);
+            let fine = shoot.levels.len() - 1;
+            let kept = level_optical_area(&shoot, fine - 2) / level_optical_area(&shoot, fine);
+            assert!(
+                (0.85..=1.25).contains(&kept),
+                "{kept} of the area at {length} m, {appress}, {opposite}"
+            );
+        }
+    }
+}
+
 /// Exact mirror of `select::frame::thin_radius` in `telperion-render` so core
 /// coverage sweeps exercise the real standalone thinning & enlargement math.
 fn cpu_thin_radius(elem: &Element) -> f64 {

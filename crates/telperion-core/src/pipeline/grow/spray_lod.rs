@@ -29,6 +29,8 @@ pub(super) struct ShootNeedle {
     pub roll_up: Vec3,
     pub scale: f64,
     pub rad_scale: f64,
+    /// How many needles its cluster stands for.
+    pub stands_for: f64,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -190,7 +192,6 @@ pub(super) fn build_conifer_levels(
     base: &Element,
     coarse_indices: &[u32],
     fine_indices: &[u32],
-    n_needles: usize,
     mid_needles: &[ShootNeedle],
     coarse: &[u32],
     indices: &[u32],
@@ -349,17 +350,11 @@ pub(super) fn build_conifer_levels(
         } else {
             1.0
         };
-        let count_ratio = if !mid_needles.is_empty() {
-            n_needles as f64 / mid_needles.len() as f64
-        } else {
-            1.0
-        };
-        // A cluster stands for three leaves by its width. Where it stands for
-        // more it is longer too, so it lies along its branch as they do.
-        let long = (count_ratio / 3.0).max(1.0).sqrt();
-        let mid_rad_boost = count_ratio * topo_ratio / long;
         let mut raw_mid = room(mid)?;
         for needle in mid_needles {
+            // A cluster stands for three leaves by its width. Where it stands
+            // for more it is longer too, so it lies along its branch as they do.
+            let long = (needle.stands_for / 3.0).max(1.0).sqrt();
             let v_start = positions.len();
             append_transformed_aniso(
                 base,
@@ -368,7 +363,7 @@ pub(super) fn build_conifer_levels(
                 needle.dir,
                 needle.roll_up,
                 needle.scale * long,
-                needle.rad_scale * mid_rad_boost,
+                needle.rad_scale * (needle.stands_for * topo_ratio / long),
                 positions,
                 &mut raw_mid,
                 coords,
