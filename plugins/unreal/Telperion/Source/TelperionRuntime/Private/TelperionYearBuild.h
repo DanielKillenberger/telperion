@@ -136,6 +136,8 @@ public:
     /** Nobody will take the year: whichever finishes last, this call or the build, frees it. */
     void Abandon();
 
+    /** Starts the threads the builds bake on. Once, before the first tree. */
+    static void StartThreads();
     /** Waits for every build still running and all that is still being freed, before the module's code goes away. */
     static void WaitForAll();
 

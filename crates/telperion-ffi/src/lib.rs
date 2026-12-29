@@ -171,6 +171,22 @@ pub extern "C" fn telperion_abi_version() -> u32 {
     TELPERION_ABI_VERSION
 }
 
+/// Starts the threads that baking and cutting share, instead of one for each
+/// logical core at the first of either.
+#[no_mangle]
+pub extern "C" fn telperion_start_threads(count: u32) -> TelperionStatus {
+    ffi_guard(|| {
+        let refused = |why: String| (TelperionStatus::ErrInvalidArg, why);
+        if count == 0 {
+            return Err(refused("count is 0".into()));
+        }
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(count as usize)
+            .build_global()
+            .map_err(|e| refused(e.to_string()))
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn telperion_last_error() -> *const c_char {
     LAST_ERROR.with(|slot| slot.borrow().as_ptr())

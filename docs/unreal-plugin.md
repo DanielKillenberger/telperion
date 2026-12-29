@@ -262,6 +262,10 @@ runs. The level opens at once, and each tree appears when it is ready. One tree 
 time, on a worker: the one nearest the player first, or in the order of the level while there
 is no player. Trees of one species share their bark and leaves, which are baked once.
 
+A tree takes as many threads as Unreal has background workers, two fewer than the computer has,
+or one fewer without hyperthreading. On Linux they also run at Unreal's lowest priority, so the
+game's own threads go first.
+
 Code that needs the tree waits for it. Bind `OnTreeReady` in `BeginPlay` at the latest: for a tree
 that `BeginPlay` plants it is never called before the tree's own `BeginPlay` has ended.
 

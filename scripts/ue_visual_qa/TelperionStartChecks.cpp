@@ -23,6 +23,8 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectIterator.h"
 
+#include <sys/resource.h>
+
 namespace
 {
     const FTelperionSpecimen Birch{ TEXT("silver-birch"), 7, 9 };
@@ -148,23 +150,35 @@ namespace
         return Count;
     }
 
-    /** The build threads that still run, by the system's own list, where Unreal shortens the name to "Telperi-arBuild".
-     * The core's pool is named after the thread that first needs it: a tree made at once has to come first (Same). */
-    int32 Workers()
+    /** The threads whose name begins like that, by the system's own list, and how many of them have the lowest priority. */
+    int32 Threads(const ANSICHAR* Named, int32& OutLow)
     {
         int32 Count = 0;
-        IFileManager::Get().IterateDirectory(TEXT("/proc/self/task"), [&Count](const TCHAR* Task, bool)
+        OutLow = 0;
+        IFileManager::Get().IterateDirectory(TEXT("/proc/self/task"), [&](const TCHAR* Task, bool)
         {
             // Not by FFileHelper, which reads a file of this kind as empty.
             char Name[32] = {};
             if (FILE* File = fopen(TCHAR_TO_UTF8(*(FString(Task) / TEXT("comm"))), "r"))
             {
-                Count += fgets(Name, sizeof(Name), File) && FCStringAnsi::Strncmp(Name, "Telperi", 7) == 0 ? 1 : 0;
+                if (fgets(Name, sizeof(Name), File) && FCStringAnsi::Strncmp(Name, Named, FCStringAnsi::Strlen(Named)) == 0)
+                {
+                    ++Count;
+                    const int32 Nice = getpriority(PRIO_PROCESS, static_cast<id_t>(FCString::Atoi(*FPaths::GetCleanFilename(Task))));
+                    OutLow += Nice >= FPlatformProcess::TranslateThreadPriority(TPri_Lowest) ? 1 : 0;
+                }
                 fclose(File);
             }
             return true;
         });
         return Count;
+    }
+
+    /** The build threads that still run: Unreal shortens their name to "Telperi-arBuild". */
+    int32 Workers()
+    {
+        int32 Low = 0;
+        return Threads("Telperi-", Low);
     }
 
     /** Whether the last worker ends within a time that is long for one tree. */
@@ -548,6 +562,11 @@ namespace
 
 void CheckStart(FTelperionCheckStage& Stage)
 {
+    // A frame of the game must not have to wait for a core behind a bake.
+    int32 Low = 0;
+    const int32 Pool = Threads("TelperionBake", Low);
+    Stage.Check(Pool == FPlatformMisc::NumberOfWorkerThreadsToSpawn() && Low == Pool,
+        FString::Printf(TEXT("%d threads bake, and %d of them give way to the game"), Pool, Low));
     const FStartChecks Checks{ Stage };
     Checks.Same();
     Checks.Order();

@@ -55,6 +55,7 @@ void FTelperionRuntimeModule::StartupModule()
 
     if (TelperionFamily::LibraryFits())
     {
+        FTelperionYearBuild::StartThreads();
         UE_LOG(LogTelperion, Log, TEXT("TelperionRuntime initialized (interface version %u, %u presets)."),
             telperion_abi_version(), telperion_preset_count());
     }

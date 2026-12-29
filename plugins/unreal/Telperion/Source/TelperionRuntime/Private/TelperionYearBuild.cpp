@@ -1,5 +1,6 @@
 #include "TelperionYearBuild.h"
 
+#include "HAL/PlatformMisc.h"
 #include "HAL/RunnableThread.h"
 #include "TelperionFamily.h"
 #include "TelperionRuntimeModule.h"
@@ -10,6 +11,25 @@ namespace
 {
     // The mesh build recurses over the crown, past what a pool thread's stack is made for.
     constexpr uint32 BuildStackBytes = 8u * 1024u * 1024u;
+    // The game's own threads go first: with fewer cores than work, a frame would wait behind a bake.
+    constexpr EThreadPriority BuildPriority = TPri_Lowest;
+
+    /** Starts the library's threads from one of that priority, which they take over on Linux. */
+    struct FThreadStart final : FRunnable
+    {
+        virtual uint32 Run() override
+        {
+            // Create sets the priority only once this runs.
+            FRunnableThread::GetRunnableThread()->SetThreadPriority(BuildPriority);
+            // As many as the engine's own background workers, which leaves a core or two for the game.
+            if (telperion_start_threads(static_cast<uint32>(FPlatformMisc::NumberOfWorkerThreadsToSpawn())) != TELPERION_OK)
+            {
+                // The module was loaded again, and the library had stayed.
+                UE_LOG(LogTelperion, Log, TEXT("telperion_start_threads: %s"), *FTelperionSession::LastError());
+            }
+            return 0u;
+        }
+    };
 
     /** The builds nobody has taken yet. What no component wants any more goes at the next launch, or at shutdown. */
     TArray<TSharedRef<FTelperionYearBuild>> GBuilds;
@@ -165,6 +185,19 @@ bool FTelperionYear::Build(TelperionSession* Session, const FTelperionYearReques
         || Failed(TEXT("Marshalling the tree"));
 }
 
+void FTelperionYearBuild::StartThreads()
+{
+    if (FPlatformProcess::SupportsMultithreading())
+    {
+        FThreadStart Start;
+        const TUniquePtr<FRunnableThread> Thread(FRunnableThread::Create(&Start, TEXT("TelperionBake"), 0u, BuildPriority));
+        if (Thread)
+        {
+            Thread->WaitForCompletion();
+        }
+    }
+}
+
 TSharedRef<FTelperionYearBuild> FTelperionYearBuild::Launch(FTelperionSession&& Session, FTelperionYearRequest&& Request)
 {
     check(IsInGameThread());
@@ -179,7 +212,7 @@ TSharedRef<FTelperionYearBuild> FTelperionYearBuild::Launch(FTelperionSession&& 
     GBuilds.Add(Build);
     if (FPlatformProcess::SupportsMultithreading())
     {
-        Build->Thread.Reset(FRunnableThread::Create(&Build.Get(), TEXT("TelperionYearBuild"), BuildStackBytes, TPri_BelowNormal));
+        Build->Thread.Reset(FRunnableThread::Create(&Build.Get(), TEXT("TelperionYearBuild"), BuildStackBytes, BuildPriority));
     }
     if (!Build->Thread)
     {
