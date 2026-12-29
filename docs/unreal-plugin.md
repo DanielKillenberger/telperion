@@ -262,8 +262,8 @@ runs. The level opens at once, and each tree appears when it is ready. One tree 
 time, on a worker: the one nearest the player first, or in the order of the level while there
 is no player. Trees of one species share their bark and leaves, which are baked once.
 
-Code that needs the tree waits for it. Bind `OnTreeReady` in `BeginPlay` at the latest: it is
-never called before the tree's own `BeginPlay` has ended.
+Code that needs the tree waits for it. Bind `OnTreeReady` in `BeginPlay` at the latest: for a tree
+that `BeginPlay` plants it is never called before the tree's own `BeginPlay` has ended.
 
 ```cpp
 if (Tree->IsTreeReady()) { Prepare(Tree); }
