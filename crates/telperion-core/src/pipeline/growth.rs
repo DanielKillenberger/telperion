@@ -14,7 +14,9 @@ pub struct GrowthMetadata {
     pub leaf_bud_origins: Vec<[f32; 3]>,
     pub leaf_is_new_flush: Vec<u8>,
     pub leaf_emergence_order: Vec<f32>,
-    pub(crate) new_nodes: Vec<bool>,
+    /// Whether each node is of this year's wood: none of a twig, which is as new
+    /// as what bears it.
+    pub(crate) new_nodes: Vec<Option<bool>>,
     shoots: Vec<Option<Shoot>>,
 }
 
@@ -38,12 +40,12 @@ fn xyz(p: Vec3) -> [f32; 3] {
 
 // The extra chords of a phytomer share its birth date. Realized sprays
 // beyond the skeleton inherit the bearer, including chained new laterals.
-fn buds(tree: &Tree, new_nodes: &[bool]) -> Vec<Option<usize>> {
+fn buds(tree: &Tree, new_nodes: &[Option<bool>]) -> Vec<Option<usize>> {
     let mut buds = vec![None; tree.nodes.len()];
     for (i, node) in tree.nodes.iter().enumerate() {
         if let Some(p) = node.parent {
             let parent = p as usize;
-            buds[i] = match new_nodes.get(i) {
+            buds[i] = match new_nodes.get(i).copied().flatten() {
                 Some(true) => buds[parent].or(Some(parent)),
                 Some(false) => None,
                 None => buds[parent],
@@ -146,7 +148,7 @@ fn growth_transition_new_laterals_and_chained_shoots_share_the_prior_bud() {
         tree.nodes.push(node);
     }
     assert_eq!(
-        buds(&tree, &[false, false, true, true, true]),
+        buds(&tree, &[false, false, true, true, true].map(Some)),
         [None, None, Some(1), Some(1), Some(1), Some(1)]
     );
     let growth = GrowthMetadata {

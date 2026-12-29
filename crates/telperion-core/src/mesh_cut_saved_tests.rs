@@ -415,3 +415,145 @@ fn a_sliver_of_a_stump_is_cut_again() {
         }
     }
 }
+
+/// A palm cut a hair above the ground, which used to leave a stem of one joint,
+/// is meshed.
+#[test]
+fn a_palm_cut_at_its_foot_can_be_meshed() {
+    for scale in [1.0, 0.5] {
+        let mut palm = presets::by_identity("date-palm").unwrap();
+        palm.age = 25.0;
+        (palm.supernatural.enabled, palm.supernatural.scale) = (true, scale);
+        let mut session = StandingTree::grow(palm).unwrap().session;
+        let cut = session.cut_with(&above(5e-5), &CutTool::CHAINSAW);
+        assert!(cut.unwrap().removed_carbon > 0.0);
+        let mesh = session.mesh_with_detail(25.0, pipeline::Detail::FULL, None);
+        assert!(!mesh.unwrap().0.wood.unwrap().chunks.is_empty());
+    }
+}
+
+#[test]
+fn a_cut_tree_grown_again_has_the_dead_limbs_it_had() {
+    let family = pine_with_dead_limbs();
+    let height = 5.0;
+    // Where each dead limb that stands below the cut ends.
+    let ends = |curve: &Curve, stands: &dyn Fn(u32, Vec3) -> bool| -> Vec<Vec3> {
+        let dead = curve.runs.iter().enumerate().filter(|(_, run)| run.dead);
+        let end = dead.map(|(k, run)| (k as u32, curve.run_points(run).last().unwrap().centre));
+        let below = end.filter(|&(k, p)| p.y < height - 0.05 && stands(k, p));
+        below.map(|(_, p)| p).collect()
+    };
+    let mut tree = StandingTree::grow(family).unwrap();
+    let tool = CutTool::CHAINSAW;
+    let severed = tree.cut(&above(height), &tool).unwrap().unwrap();
+    let shown = &tree.mesh.curve;
+    let was = ends(shown, &|run, p| !severed.parting.takes(shown, run, p));
+    tree.session.cut_with(&above(height), &tool).unwrap();
+    let is = ends(&tree.session.drawn(50.0).unwrap().curve, &|_, _| true);
+    let (new, lost) = (alone(&is, &was, 2e-3), alone(&was, &is, 2e-3));
+    println!(
+        "  {} dead limbs, {} again, {new} new, {lost} lost",
+        was.len(),
+        is.len()
+    );
+    assert!(was.len() > 5 && new == 0 && lost == 0);
+}
+
+fn pine_with_dead_limbs() -> Family {
+    let mut family = presets::by_identity("scots-pine").unwrap();
+    (family.age, family.skeleton.seed) = (50.0, 1);
+    family.traits.form.dead_wood_years_per_cm = 8.0;
+    family
+}
+
+/// How far along its bearer a dead limb is said to stand is where it stands, so
+/// a cut just past it on the drawn tree leaves it, as it does in the grower.
+#[test]
+fn a_dead_limb_stands_as_far_along_its_bearer_as_it_is_drawn() {
+    let session = StandingTree::grow(pine_with_dead_limbs()).unwrap().session;
+    let curve = session.drawn(50.0).unwrap().curve;
+    let mut told = 0;
+    for run in curve.runs.iter().filter(|run| run.dead) {
+        let bearer = &curve.runs[run.parent as usize];
+        if bearer.dead {
+            continue;
+        }
+        let foot = curve.run_points(run)[0];
+        let place = curve.run_points(bearer).windows(2).map(|ends| {
+            let way = ends[1].centre - ends[0].centre;
+            let share = (foot.centre - ends[0].centre).dot(way) / way.dot(way).max(1e-18);
+            let share = share.clamp(0.0, 1.0);
+            let along = ends[0].along + (ends[1].along - ends[0].along) * share;
+            let gap = foot.centre.distance(ends[0].centre + way * share);
+            (gap, along, ends[0].radius)
+        });
+        let (_, along, radius) = place.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+        // Its foot is drawn sunk into the bearer against its own way, which on a
+        // steep limb is down along the bearer.
+        let slack = 0.01 + 0.5 * radius;
+        let off = (foot.along - along).abs();
+        assert!(off < slack, "{off} m off at {along}, within {slack}");
+        told += 1;
+    }
+    assert!(told > 5);
+}
+
+/// A saw put to a dead limb finds it, cuts it alone, and leaves a face with the
+/// limb's own rings, which is there again when the tree is drawn anew.
+#[test]
+fn a_sawn_dead_limb_shows_its_own_rings_and_shows_them_again() {
+    let mut tree = StandingTree::grow(pine_with_dead_limbs()).unwrap();
+    let curve = &tree.mesh.curve;
+    let long = |run: &&crate::surface::CurveRun| {
+        let points = curve.run_points(run);
+        points[0].centre.distance(points.last().unwrap().centre)
+    };
+    let dead = curve.runs.iter().filter(|run| run.dead);
+    let limb = dead.max_by(|a, b| long(a).total_cmp(&long(b))).unwrap();
+    let points = curve.run_points(limb);
+    let half = points.len() / 2;
+    let middle = points[half].centre;
+    let way = (middle - points[half - 1].centre).normalized();
+    // The outer half of it, and little else.
+    let around = |p: Vec3, facing: Vec3| ([p.x, p.y, p.z], [facing.x, facing.y, facing.z]);
+    let side = way.cross(Vec3::new(0.0, 1.0, 0.0)).normalized();
+    let faces = [
+        around(middle, way * -1.0),
+        around(middle + side * 0.2, side),
+        around(middle - side * 0.2, side * -1.0),
+    ];
+    let region = Solid::from_world([0.0; 3], 0.0, &faces);
+
+    let segments = tree.session.inner.arena().segs.len() as u32;
+    let eye = middle + side * 0.05;
+    let [eye, ray] = [eye, side * -1.0].map(|v| [v.x, v.y, v.z]);
+    let hit = tree.session.pick_wood(eye, ray, 0.0).unwrap().unwrap();
+    assert!(hit.segment >= segments, "{hit:?} of {segments}");
+
+    let tool = CutTool::CHAINSAW;
+    let severed = tree.cut(&region, &tool).unwrap().unwrap();
+    let done = tree.session.cut_with(&region, &tool).unwrap();
+    assert!(done.severed > 0);
+    let again = tree.session.drawn(50.0).unwrap().curve;
+    let near = |curve: &Curve| {
+        let mut saws = sawn(curve);
+        saws.sort_by(|a, b| {
+            a.centre
+                .distance(middle)
+                .total_cmp(&b.centre.distance(middle))
+        });
+        let saw = saws[0];
+        (saw.centre, curve.face_of(saw).unwrap().clone())
+    };
+    let ((was_at, was), (is_at, is)) = (near(&severed.limbs), near(&again));
+    assert!(was_at.distance(is_at) < 5e-3 && is_at.distance(middle) < 0.05);
+    assert!(is.rings.len() > 3 && is.sawn == is.rings.len());
+    assert_eq!(
+        (was.rings, was.wood, was.seed),
+        (is.rings, is.wood, is.seed)
+    );
+
+    // The saw put to the same place takes nothing more.
+    let more = tree.session.cut_with(&region, &tool).unwrap();
+    assert_eq!(more.severed, 0);
+}

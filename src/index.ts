@@ -2,7 +2,7 @@ export { TreeEngine, initializeTreeCore, ORDINARY, OREGON_WHITE_OAK, NORWAY_SPRU
 export type { FoliageAnatomy, LeafMask, Family, TreePreset, Outputs, Bounds, Timings, Stages, Diagnostics, TreeOutput, ElementLevel, FarLeaf, TreeStep, SurfaceChunk } from "./browser/core";
 export { bakeMaps } from "./browser/maps";
 export type { BakedMaps } from "./browser/maps";
-export type { CutRegion, CutTool } from "./browser/cut";
+export type { CutOptions, CutPlane, CutRegion, CutTool } from "./browser/cut";
 // What a cut's worker is asked and answers, for `telperion/three` alone.
 export type { CutAnswer, CutFaces, CutHeld, CutMade, CutRequest } from "./browser/cut";
 export { TreeMotion, POSE_FLOATS, deformPoint } from "./browser/motion";

@@ -14,6 +14,9 @@ mod competition;
 pub use competition::{CrownSummary, ExternalCanopy};
 pub(crate) mod convert;
 mod damage;
+mod dead;
+#[cfg(all(test, feature = "geometry"))]
+mod dead_tests;
 pub use damage::CutOutcome;
 mod deficit;
 pub(crate) mod engine;
@@ -47,6 +50,7 @@ mod spray_lod;
 #[cfg(feature = "geometry")]
 mod spray_sparse;
 mod storage;
+mod thorn;
 mod trait_curves;
 mod traits;
 mod traits_form;
@@ -81,7 +85,7 @@ mod uncapped_tests;
 pub(crate) use convert::flowering_share;
 #[cfg(feature = "geometry")]
 pub(crate) use convert::tree_from_parts_with_env;
-pub(crate) use convert::{grow, tree_with_owners, SeasonPose};
+pub(crate) use convert::{grow, tree_with_owners, year_passed, SeasonPose};
 #[allow(unused_imports)]
 pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
 #[cfg(feature = "geometry")]

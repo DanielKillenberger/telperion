@@ -182,6 +182,7 @@ mod tests {
                     bark: Some([0.5, 0.25, 0.1]),
                     leaves: None,
                 },
+                bark_kept: true,
                 age,
                 heavy: false,
                 barren: false,

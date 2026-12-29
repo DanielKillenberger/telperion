@@ -1,0 +1,314 @@
+diff --git i/crates/telperion-core/src/pipeline/grow/books.rs w/crates/telperion-core/src/pipeline/grow/books.rs
+new file mode 100644
+index 000000000..6f83c78c7
+--- /dev/null
++++ w/crates/telperion-core/src/pipeline/grow/books.rs
+@@ -0,0 +1,82 @@
++//! Throwaway: the year's carbon ledger, one JSON line a year.
++use super::arena::{mark_main_stem, Arena};
++use super::light::LightField;
++use super::pass2::SummerAssimilate;
++use super::traits::{ModelConstants, Traits};
++use std::io::Write;
++
++#[allow(clippy::too_many_arguments)]
++pub fn year(
++    arena: &Arena, summer: &SummerAssimilate, before: &[f64], light: &LightField, t: &Traits,
++    mc: &ModelConstants, y: u32, h: f64, r_ls: f64, n_sap: f64, flows: [f64; 7],
++) {
++    let Ok(file) = std::env::var("TRY_BOOKS") else { return };
++    let n0 = summer.p_mid.len();
++    let main = mark_main_stem(&arena.segs);
++    let (mut area, mut lit, mut fl, mut hyd, mut sap) = (0., 0., 0., 0., [0f64; 2]);
++    let (mut stock, mut laid, mut leaf_new, mut fine_new) = ([0f64; 2], [0f64; 2], 0., 0.);
++    let mut limb = vec![usize::MAX; arena.segs.len()];
++    // foot height, leaf, light*leaf, gross, wood upkeep, length, reach
++    let mut limbs = vec![[0f64; 7]; arena.segs.len()];
++    let mut classes = [0f64; 8];
++    let edges = [0.01, 0.02, 0.03, 0.05, 0.1, 0.2, 0.5, 9.];
++    let mut tips = Vec::new();
++    let mut layer = [[0f64; 2]; 10];
++    for (i, s) in arena.segs.iter().enumerate() {
++        if !s.alive() { continue }
++        let k = usize::from(!main[i]);
++        let was = before.get(i).copied().unwrap_or(0.);
++        stock[k] += s.section * s.length * t.rho_c();
++        stock[1] += arena.seg_fine_vol(i) * t.rho_c();
++        laid[k] += (s.section - was) * s.length * t.rho_c();
++        sap[k] += s.sapwood * s.length * t.rho_c() * t.sapwood_resp;
++        sap[1] += arena.seg_fine_vol(i) * t.rho_c() * t.sapwood_resp;
++        for c in arena.seg_cohorts(i) {
++            if u32::from(c.birth_year) == y {
++                leaf_new += c.leaf_area;
++                fine_new += c.wood_vol * t.rho_c();
++            }
++        }
++        let a = arena.seg_leaf_area(i);
++        let m = s.midpoint_v3();
++        let l = light.sample(m);
++        area += a;
++        let z = ((m[2] / h * 10.) as usize).min(9);
++        layer[z][0] += a;
++        layer[z][1] += a * l;
++        lit += a * l;
++        fl += a * l / (l + t.light_half);
++        hyd += a * t.hydraulic_g(m[2], (s.path_len - 0.5 * s.length).max(0.), mc);
++        for (e, c) in edges.iter().zip(&mut classes) { if l < *e { *c += a; break } }
++        tips.push(s.tip_v3());
++        if main[i] || s.parent == u32::MAX { continue }
++        let p = s.parent as usize;
++        limb[i] = if main[p] { i } else { limb[p] };
++        let b = limb[i];
++        if b == usize::MAX { continue }
++        if b == i { limbs[i][0] = s.tip_v3()[2]; }
++        let g = t.gross_per_m2(l, m[2], (s.path_len - 0.5 * s.length).max(0.), mc);
++        limbs[b][1] += a;
++        limbs[b][2] += a * l;
++        limbs[b][3] += a * g;
++        limbs[b][4] += (s.sapwood * s.length + arena.seg_fine_vol(i)) * t.rho_c() * t.sapwood_resp;
++        limbs[b][5] += s.length;
++        limbs[b][6] = limbs[b][6].max((s.path_len - (arena.segs[b].path_len - arena.segs[b].length)).max(0.));
++    }
++    // crown projection: mean square of the outline's reach in 24 sectors
++    let mut reach = [0f64; 24];
++    for p in &tips {
++        let k = ((p[1].atan2(p[0]) / std::f64::consts::TAU + 0.5) * 24.) as usize % 24;
++        reach[k] = reach[k].max(p[0].hypot(p[1]));
++    }
++    let ground = std::f64::consts::PI * reach.iter().map(|r| r * r).sum::<f64>() / 24.;
++    let mut low: Vec<_> = limbs.iter().filter(|l| l[6] >= 2. && l[1] > 0.).collect();
++    low.sort_by(|a, b| a[0].total_cmp(&b[0]));
++    let low: Vec<_> = low.iter().take(5).map(|l| [l[0], l[1], l[2] / l[1], l[3] / l[1], l[4] / l[1], l[5], l[6]]).collect();
++    let _ = n0;
++    let line = format!(
++        "{{\"y\":{y},\"h\":{h},\"ground\":{ground},\"area\":{area},\"light\":{},\"fl\":{},\"hyd\":{},\"sap\":{sap:?},\"stock\":{stock:?},\"laid\":{laid:?},\"leaf_new\":{leaf_new},\"fine_new\":{fine_new},\"flows\":{flows:?},\"leaf_resp\":{},\"root_resp\":{},\"be0\":{},\"classes\":{classes:?},\"low\":{low:?},\"layer\":{layer:?}}}\n",
++        lit / area, fl / area, hyd / area, area * t.lma_c * t.leaf_dark_resp_rate,
++        area * t.lma_c * t.fine_root_ratio * t.froot_maint_rate, t.break_even_c(0., r_ls, n_sap));
++    std::fs::OpenOptions::new().create(true).append(true).open(file).unwrap().write_all(line.as_bytes()).unwrap();
++}
+diff --git i/crates/telperion-core/src/pipeline/grow/engine.rs w/crates/telperion-core/src/pipeline/grow/engine.rs
+index b53cb8f19..c0b56b195 100644
+--- i/crates/telperion-core/src/pipeline/grow/engine.rs
++++ w/crates/telperion-core/src/pipeline/grow/engine.rs
+@@ -824,7 +824,7 @@ impl GrowthSession {
+         let c_fol_rep = (p2b.total_rep_shoots as f64) * c_shoot;
+         let c_base_full = c_fol_rep + base_full.c_wood;
+ 
+-        let (d_b_built, r_growth, c_exude, c_res_next) = if c_pool < c_base_full {
++        let (mut d_b_built, mut r_growth, mut c_exude, c_res_next) = if c_pool < c_base_full {
+             let dc = run_deficit_branch(
+                 &mut self.arena,
+                 &p2b.snapshot,
+@@ -923,6 +923,14 @@ impl GrowthSession {
+             }
+         };
+ 
++        if c_exude > 0.0 && std::env::var("TRY_RINGS").is_ok() {
++            let (built, breathed) = super::surplus::widen(
++                &mut self.arena, &summer, c_exude, r_ls, n_sap, traits,
++            );
++            d_b_built += built;
++            r_growth += breathed;
++            c_exude = (c_exude - built - breathed).max(0.0);
++        }
+         if traits.roots.adventitious_rooting > 0. && traits.coarse_root_ratio > 0. {
+             let frames = &mut self.arena.root_frames;
+             let new_wood = &self.arena.segs[frames.len()..];
+@@ -935,6 +943,10 @@ impl GrowthSession {
+         self.arena
+             .rings
+             .record(column, &self.arena.segs, &p2b.snapshot.t_prev);
++        super::books::year(
++            &self.arena, &summer, &p2b.snapshot.t_prev, &light, traits, mc, y, h_tree, r_ls, n_sap,
++            [summer.c_gross, r_maint_paid, r_growth, d_b_built, c_exude, c_res_next, p2b.l_litter + l_dropped],
++        );
+         if p2b.detached_count > 0 {
+             compact_dead(&mut self.arena, &mut self.borne);
+         }
+diff --git i/crates/telperion-core/src/pipeline/grow/limb_account.rs w/crates/telperion-core/src/pipeline/grow/limb_account.rs
+index 697dddaf2..fd8f9bca8 100644
+--- i/crates/telperion-core/src/pipeline/grow/limb_account.rs
++++ w/crates/telperion-core/src/pipeline/grow/limb_account.rs
+@@ -35,16 +35,8 @@ pub(super) fn in_debt(
+     n_sap: f64,
+     traits: &Traits,
+ ) -> Vec<bool> {
+-    let ring_cost = traits.c_wood_cr() / n_sap;
+-    let leaf_cost = traits.fine_shoot_build_cost(r_ls)
+-        / (traits.fine_shoot_leaf_m2 * traits.leaf_years.max(1.0));
+     let living = |i: &usize| arena.segs[*i].alive();
+-    let gain = |i: usize| {
+-        let s = &arena.segs[i];
+-        arena.seg_leaf_area(i) * (summer.p_mid[i] - leaf_cost)
+-            - upkeep(arena, i, traits).iter().sum::<f64>()
+-            - s.sapwood * s.length * ring_cost
+-    };
++    let gain = gain(arena, summer, r_ls, n_sap, traits);
+     let n = arena.segs.len();
+     let (all, leaf) = (0..n).filter(living).fold((0.0, 0.0), |(all, leaf), i| {
+         (all + gain(i), leaf + arena.seg_leaf_area(i))
+@@ -64,3 +56,22 @@ pub(super) fn in_debt(
+     }
+     surplus.into_iter().map(|s| s <= 0.0).collect()
+ }
++
++/// What segment `i` earned in the year over all it costs.
++pub(super) fn gain<'a>(
++    arena: &'a Arena,
++    summer: &'a SummerAssimilate,
++    r_ls: f64,
++    n_sap: f64,
++    traits: &'a Traits,
++) -> impl Fn(usize) -> f64 + 'a {
++    let ring_cost = traits.c_wood_cr() / n_sap;
++    let leaf_cost = traits.fine_shoot_build_cost(r_ls)
++        / (traits.fine_shoot_leaf_m2 * traits.leaf_years.max(1.0));
++    move |i| {
++        let s = &arena.segs[i];
++        arena.seg_leaf_area(i) * (summer.p_mid[i] - leaf_cost)
++            - upkeep(arena, i, traits).iter().sum::<f64>()
++            - s.sapwood * s.length * ring_cost
++    }
++}
+diff --git i/crates/telperion-core/src/pipeline/grow/mod.rs w/crates/telperion-core/src/pipeline/grow/mod.rs
+index 4fc64ea35..b730a0ccc 100644
+--- i/crates/telperion-core/src/pipeline/grow/mod.rs
++++ w/crates/telperion-core/src/pipeline/grow/mod.rs
+@@ -7,6 +7,8 @@ pub(crate) const CUTS: bool = cfg!(any(test, feature = "cuts"));
+ 
+ pub(crate) mod arena;
+ mod bloom_light;
++mod books;
++mod surplus;
+ mod bough;
+ #[allow(unused_imports)]
+ pub(crate) mod carry;
+diff --git i/crates/telperion-core/src/pipeline/grow/sinks.rs w/crates/telperion-core/src/pipeline/grow/sinks.rs
+index c35a212d0..ec0519549 100644
+--- i/crates/telperion-core/src/pipeline/grow/sinks.rs
++++ w/crates/telperion-core/src/pipeline/grow/sinks.rs
+@@ -113,6 +113,7 @@ pub fn build_sink_candidates(
+     let low = 1.0 - traits.basitony.max(0.0);
+     let (z_fork_lo, z_fork_hi) = (0.70 * low, mc.abort_min_h * low);
+     let mut cands = Vec::new();
++    let (mut tips, mut lead) = ([0f64; 6], [0f64; 5]);
+ 
+     for (i, s) in segs.iter().enumerate() {
+         if !s.alive() {
+@@ -144,6 +145,13 @@ pub fn build_sink_candidates(
+             }
+             let arrest = traits.bough_arrest(s) * (1.0 - reit);
+             let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * (1.0 - 0.2 * arrest);
++            if true {
++                tips[0] += 1.;
++                if p_tip <= c_be_tip { tips[1] += 1. }
++                if l_cap < mc.min_flush_m { tips[2] += 1. }
++                tips[3] += s.pa; tips[4] += v_self; tips[5] += g_tip;
++                if s.order == 0 { lead = [s.pa, v_self, g_tip, l_cap, p_tip / c_be_tip] }
++            }
+             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
+                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
+                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
+@@ -423,6 +431,16 @@ pub fn build_sink_candidates(
+         }
+     }
+ 
++    if let Ok(file) = std::env::var("TRY_BOOKS") {
++        use std::io::Write;
++        let (mut want, mut n) = ([0f64; 3], [0usize; 3]);
++        for c in &cands {
++            let k = match c.kind { SinkKind::Apex => 0, SinkKind::Bearer => 1, _ => 2 };
++            want[k] += c.c_est; n[k] += 1;
++        }
++        let line = format!("{{\"y\":{year},\"avail\":{c_avail},\"want\":{want:?},\"n\":{n:?},\"tips\":{tips:?},\"lead\":{lead:?}}}\n");
++        std::fs::OpenOptions::new().create(true).append(true).open(file + ".sinks").unwrap().write_all(line.as_bytes()).unwrap();
++    }
+     let w_total: f64 = cands.iter().map(|c| c.weight).sum();
+     if w_total > 0.0 {
+         for c in &mut cands {
+diff --git i/crates/telperion-core/src/pipeline/grow/surplus.rs w/crates/telperion-core/src/pipeline/grow/surplus.rs
+new file mode 100644
+index 000000000..96a96fc58
+--- /dev/null
++++ w/crates/telperion-core/src/pipeline/grow/surplus.rs
+@@ -0,0 +1,67 @@
++//! Rings from surplus: the carbon no shoot could use widens the wood.
++use super::arena::Arena;
++use super::limb_account::gain;
++use super::pass2::SummerAssimilate;
++use super::traits::Traits;
++
++/// Lays `surplus` down as rings and returns the carbon built and the carbon
++/// breathed for it. What a stretch earned over its cost flows to the collar
++/// with what its limbs pass on, and the area of a ring goes by the flow. A
++/// bearer that costs more than it earns passes on no less than its best limb
++/// gave it, so that no ring is thinner below than above.
++pub(super) fn widen(
++    arena: &mut Arena, summer: &SummerAssimilate, surplus: f64, r_ls: f64, n_sap: f64, traits: &Traits,
++) -> (f64, f64) {
++    // The shoots of this year have no summer behind them.
++    let n = summer.p_mid.len();
++    let mut flow = vec![0.0f64; n];
++    let mut best = vec![0.0f64; n];
++    let mut volume = 0.0;
++    {
++        let gain = gain(arena, summer, r_ls, n_sap, traits);
++        for i in (0..n).rev().filter(|&i| arena.segs[i].alive()) {
++            let s = &arena.segs[i];
++            flow[i] = (flow[i] + gain(i)).max(best[i]);
++            volume += flow[i] * s.length;
++            if s.parent != u32::MAX {
++                let (p, share) = (s.parent as usize, s.bearer_share(traits));
++                flow[p] += share * flow[i];
++                best[p] = best[p].max(share * flow[i]);
++            }
++        }
++    }
++    let mode = std::env::var("TRY_RINGS").unwrap_or_default();
++    if mode == "limbs" {
++        volume = 0.0;
++        for (i, s) in arena.segs.iter().take(n).enumerate().filter(|(_, s)| s.alive()) {
++            if summer.is_main[i] { flow[i] = 0.0 }
++            volume += flow[i] * s.length;
++        }
++    } else if let Some(take) = mode.strip_prefix("take").and_then(|v| v.parse::<f64>().ok()) {
++        // Each metre takes this share of what passes; the rest goes on down.
++        // What reaches the collar is spread by the plain flow.
++        let gain = gain(arena, summer, r_ls, n_sap, traits);
++        let mut left = vec![0.0f64; n];
++        let mut own = vec![0.0f64; n];
++        for i in (0..n).rev().filter(|&i| arena.segs[i].alive()) {
++            let s = &arena.segs[i];
++            let passing = (left[i] + gain(i)).max(0.0);
++            let keep = passing * (-take * s.length).exp();
++            own[i] = (passing - keep) / s.length.max(1e-6);
++            if s.parent != u32::MAX { left[s.parent as usize] += keep }
++        }
++        drop(gain);
++        flow = own;
++        volume = arena.segs.iter().take(n).zip(&flow).filter(|(s, _)| s.alive()).map(|(s, f)| s.length * f).sum();
++    }
++    if volume <= 0.0 { return (0.0, 0.0) }
++    // Only a cambium lays rings.
++    let spent = surplus * traits.secondary_growth.clamp(0.0, 1.0);
++    let each = spent / (volume * traits.c_wood_cr());
++    for (s, flow) in arena.segs.iter_mut().zip(&flow).filter(|(s, _)| s.alive()) {
++        s.section += each * flow;
++        s.sapwood += each * flow;
++    }
++    let built = spent / (1.0 + traits.growth_resp);
++    (built, spent - built)
++}
+diff --git i/crates/telperion-core/src/pipeline/grow/wood.rs w/crates/telperion-core/src/pipeline/grow/wood.rs
+index 5bef1c15a..4f57da429 100644
+--- i/crates/telperion-core/src/pipeline/grow/wood.rs
++++ w/crates/telperion-core/src/pipeline/grow/wood.rs
+@@ -30,7 +30,7 @@ impl Wood {
+     /// The wood round a tree `height` tall whose own leaves take light by
+     /// `extinction_k`; none in the open.
+     pub fn around(height: f64, closeness: f64, extinction_k: f64) -> Option<Self> {
+-        let top = TOP * height;
++        let top = std::env::var("TRY_TOP").ok().and_then(|v| v.parse().ok()).unwrap_or(TOP) * height;
+         // A wood lower than a cell of the lattice shades what it fills of it:
+         // a seedling stands above its neighbours like any other tree.
+         let depth = extinction_k * LAYERS * (top / CELL).min(1.0);

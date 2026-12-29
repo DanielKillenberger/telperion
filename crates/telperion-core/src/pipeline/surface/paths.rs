@@ -122,8 +122,8 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     // The widest side shoot at each joint that bears more, for a limb whose
     // own tip is dead.
     let mut bears = filled(n, false)?;
-    for node in &nodes[1..] {
-        bears[node.parent.unwrap() as usize] = true;
+    for i in (1..n).filter(|&i| !tree.is_dead_foot(i)) {
+        bears[nodes[i].parent.unwrap() as usize] = true;
     }
     let unlaid = tree.bearing.iter().map(|&i| i as usize);
     for i in tree.bearing_edges().chain(unlaid) {
@@ -140,6 +140,10 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
                 next[last[at]] = i;
             }
             last[at] = i;
+            // A dead limb never leads the living wood on.
+            if nodes[i].dead && !nodes[at].dead {
+                continue;
+            }
             // A terminal arm ends at its apex even when its only child
             // is a boot or rachis. A packed boot has its own two or three
             // rings and continues no run, a stem's neither: where the stem
@@ -235,7 +239,11 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
         };
         let run_id = result.runs.len();
         let start = result.nodes.len();
-        result.nodes.extend([attach, at]);
+        // A dead limb starts on a foot of its own inside the living wood.
+        if !tree.is_dead_foot(at) || first[at] == usize::MAX {
+            result.nodes.push(attach);
+        }
+        result.nodes.push(at);
         if track_nodes {
             result.node_to_path[at] = run_id;
         }

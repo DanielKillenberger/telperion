@@ -38,7 +38,7 @@ pub(super) fn to_zup(v: Vec3) -> V3 {
     [v.x, -v.z, v.y]
 }
 
-fn codominance(radius: f64, parent: f64) -> Option<f64> {
+pub(super) fn codominance(radius: f64, parent: f64) -> Option<f64> {
     if parent <= 1e-9 {
         return None;
     }
@@ -90,7 +90,7 @@ fn apply_writhe_bias(tree: &mut Tree, bias: SupernaturalParams, seed: u32) {
 
 /// The highest wood of a tree.
 fn top(tree: &Tree) -> f64 {
-    let ys = tree.nodes.iter().map(|n| n.position.y);
+    let ys = tree.living().map(|n| n.position.y);
     ys.fold(0.0_f64, f64::max)
 }
 
@@ -98,7 +98,7 @@ fn top(tree: &Tree) -> f64 {
 /// that the fronds of a rosette, which are laid only when it is drawn.
 fn breadth(tree: &Tree, fronds: f64) -> f64 {
     let along = |of: fn(&Vec3) -> f64| {
-        let at = tree.nodes.iter().map(|n| of(&n.position));
+        let at = tree.living().map(|n| of(&n.position));
         let ends = at.fold([f64::MAX, f64::MIN], |[a, b], v| [a.min(v), b.max(v)]);
         0.5 * (ends[1] - ends[0])
     };
@@ -250,6 +250,13 @@ pub struct SeasonPose {
     pub leaf_scale: f64,
     /// Autumn colouring progress (`0.0` green -> `1.0` full autumn tint).
     pub colouring: f64,
+    /// How much of the shown year is gone, by which dead wood has worn.
+    pub passed: f64,
+}
+
+/// How much of the year that ends at the next whole age is gone at `at`.
+pub(crate) fn year_passed(at: f64) -> f64 {
+    1.0 - (at.ceil() - at)
 }
 
 impl SeasonPose {
@@ -260,6 +267,7 @@ impl SeasonPose {
             leaf_keep: 1.0,
             leaf_scale: 1.0,
             colouring: 0.0,
+            passed: 1.0,
         }
     }
 
@@ -283,6 +291,7 @@ impl SeasonPose {
             leaf_keep: emergence + retained * (1. - emergence),
             leaf_scale: 1. - 0.82 * (1. - retained) * (1. - expansion),
             colouring,
+            passed: year_passed(at),
         }
     }
 
@@ -304,6 +313,7 @@ impl SeasonPose {
             leaf_keep: 1.0,
             leaf_scale: 0.92 + 0.08 * u,
             colouring: 0.0,
+            passed: f,
         }
     }
 }
@@ -376,7 +386,7 @@ fn try_vec<T: Clone>(len: usize, val: T, store: &'static str) -> Result<Vec<T>> 
 }
 
 // Keep distinct joints outside the sub-millimetre contact tolerance.
-const JOINT_M: f64 = 0.0004;
+pub(super) const JOINT_M: f64 = 0.0004;
 
 /// The share of its shoot at which a side bud sits, or none for a bud at the
 /// tip. Bending turns a bud's seat by the shoot's whole turn and the drawn
@@ -431,7 +441,7 @@ fn chord_share(pose: &SaggedPose, bud: usize, shoot: usize) -> f64 {
 }
 
 #[inline]
-fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
+pub(super) fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
     if is_rosette_stem {
         ((length / 0.10).ceil() as usize).clamp(1, 8)
     } else if length > 0.25 {
@@ -1391,7 +1401,7 @@ fn convert_parts(
     min_wood_radius: f64,
     buds: super::Buds,
     ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
-    owners: Option<&mut Vec<(u32, f64)>>,
+    mut owners: Option<&mut Vec<(u32, f64)>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
 ) -> Result<Tree> {
     let segs = &arena.segs;
@@ -1412,7 +1422,7 @@ fn convert_parts(
         has_rosette_or_bases,
         scale,
         season,
-        owners,
+        owners.as_deref_mut(),
     )?;
     if traits.cauline_frac > 0.0 {
         let mut carried = append_carried_twigs(
@@ -1447,6 +1457,21 @@ fn convert_parts(
             b.share > 0.
         });
     }
+    let living = super::dead::Living {
+        pose,
+        spans: &seg_spans,
+        first: &seg_first_node,
+        tip: &seg_tip_node,
+    };
+    let when = (age, season.passed);
+    super::dead::lay(
+        &mut tree,
+        arena,
+        &living,
+        when,
+        traits.dead_wood_years_per_cm,
+        owners,
+    )?;
 
     // Build mature volumetric sky_visibility field from realized sagged foliage +
     // external neighbors + occluders, extending down to ground (z = 0).
@@ -1684,7 +1709,9 @@ pub(crate) fn tree_from_parts_with_env(
 }
 
 /// The summer tree `tree_from_parts` converts, with the arena segment each
-/// of its wood nodes was emitted for and its share of the way along it.
+/// of its wood nodes was emitted for and its share of the way along it. Dead
+/// piece `k` is numbered `k` past the last segment, and a node of neither
+/// `u32::MAX`.
 pub(crate) fn tree_with_owners(
     arena: &Arena,
     light: &LightField,
