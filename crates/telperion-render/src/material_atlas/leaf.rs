@@ -224,7 +224,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let leaves = leaves();
         let pair = Pair::new(&gpu, leaves.len() as u32);
         assert_eq!(pair.layer_bytes(), 11_184_808);
-        for (layer, (id, f)) in leaves.iter().enumerate() {
+        for (layer, (_, f)) in leaves.iter().enumerate() {
             let e = executor::element(f.element).unwrap();
             let inputs = super::inputs(&f.material, super::anatomy(&e).unwrap());
             pair.bake(&gpu, &cache.pipeline, layer as u32, &inputs.values);
