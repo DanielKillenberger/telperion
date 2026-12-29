@@ -29,8 +29,10 @@ from trace import Grown, Traced  # noqa: E402
 AGAINST = ("2215_03", "2219_24", "2220_04", "2221_01", "2215_10", "2214_30", "2218_21", "2214_27", "2218_16")
 UNSEEN = ("2214_03", "2215_17", "2218_14", "2219_13", "2219_04", "2220_03", "2220_01", "2221_14", "2221_20")
 # A figure is kept when it comes back from the points within this share of the
-# scans' own spread. Set before the proof was run.
+# scans' own spread (set before the proof was run), on at least this share of
+# the trees that have it. A set enters a figure with as large a share.
 BACK = 0.5
+MOST = 0.8
 Q = np.linspace(0.02, 0.98, 49)
 
 
@@ -95,16 +97,19 @@ def prove(folder):
             if len(pooled(true, figure)[0])
             else f"{figure:34}{'-':>9}"
         ]
-        errors = []
+        errors, back = [], []
+        whole = [t for t in true if t["figures"][figure]]
         for name in ("plain", "hard"):
             each = [gap([a], [b], figure, by) for a, b in zip(held(folder, name), true)]
             each = [e for e in each if e == e]
+            back.append(len(each))
             v = pooled(held(folder, name), figure)
             errors.append(np.mean(each) if each else np.nan)
             told.append(f"{quantiles(*v, 0.5) if len(v[0]) else np.nan:9.3g}{errors[-1]:8.2f}")
-        good = all(e <= BACK for e in errors)
+        enough = len(whole) >= MOST * len(true) and min(back) >= MOST * len(whole)
+        good = enough and all(e <= BACK for e in errors)
         kept += [figure] * good
-        print("".join(told), "" if good else "  dropped")
+        print("".join(told), f"  back {back[0]} and {back[1]} of {len(whole)}", "" if good else "  dropped")
     json.dump(kept, open(f"{folder}/kept.json", "w"))
     course(folder, true)
 
@@ -161,7 +166,7 @@ def table(folder, names):
         else "-"
     )
     print(
-        "10/50/90 %, and the gap of one tree to the scans compared against (median tree); dropped figures are not in the mean"
+        "10/50/90 %, and the gap of one tree to the scans compared against (median tree); the mean holds unmarked figures only"
     )
     print(
         f"{'':32}{'scans':>20}{'itself':>7}{'unseen':>20}{'gap':>6}"
@@ -176,14 +181,19 @@ def table(folder, names):
             "unseen": single(unseen),
             **{n: single(t) for n, t in sets.items()},
         }
+        # The mean is over the figures that every set has.
+        have = [np.mean([bool(t["figures"][f]) for t in s]) for s in (against, unseen, *sets.values())]
+        counts = bool(f in kept and min(have) >= MOST)
         for n, g in told.items():
-            total[n] += [g] * (f in kept)
+            total[n] += [g] * counts
         line = f"{f:32}{show(against, f):>20}{told['itself']:7.2f}{show(unseen, f):>20}{told['unseen']:6.2f}"
         print(
             line + "".join(f"{show(t, f):>22}{told[n]:6.2f}" for n, t in sets.items()),
-            "" if f in kept else "  dropped",
+            "" if counts else "  too few trees" if f in kept else "  dropped",
         )
-    print("MEAN GAP", {n: round(float(np.nanmean(g)), 2) for n, g in total.items()})
+    print(
+        "MEAN GAP", {n: round(float(np.mean(g)), 2) for n, g in total.items()}, "over", len(total["itself"])
+    )
     for n, t in {"against": against, "unseen": unseen, **sets}.items():
         if not t:
             continue

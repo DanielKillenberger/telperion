@@ -3,7 +3,9 @@ tree. Heights and lengths are shares of the tree's height."""
 
 import numpy as np
 
-LIMB = 2.0
+# None of our limbs this long is under 3 cm thick, down to where a course is
+# readable; a scan cannot show 3 cm itself, so length stands for it on both.
+LIMB = 2.5
 SIDE = 1.0
 FLOOR = 0.08
 TENTHS = np.arange(1, 10) / 10
@@ -68,7 +70,7 @@ def thickness(tree, nodes, lo, hi, line_s):
 
 
 def limbs(tree, top):
-    """The trunk's nodes, and every limb of two metres or more with its figures."""
+    """The trunk's nodes, and every limb of `LIMB` metres or more with its figures."""
     at = tree.at
     all_axes = axes(tree.parent, at)
     trunk = all_axes[0]
@@ -221,17 +223,17 @@ def read(tree, wood):
         "angle at the trunk": [l["near"] for l in held],
         "angle, middle third": [l["middle"] for l in held],
         "angle, last third": [l["outer"] for l in held],
-        "limb thickness over trunk": [l["thick"] / l["under"] for l in thick],
-        "limbs under 8 cm, share": [1 - len([l for l in held if l["thick"] >= FLOOR]) / max(len(held), 1)],
         "gap around the trunk over even": gaps,
         "ways' section over parent's": [f[0] for f in forks],
         "thinner way over thicker": [f[1] for f in forks],
         "side branches a metre of limb": [l["sides"] for l in held],
         "winding": [l["winding"] for l in held],
         "turning deg/m": [l["turning"] for l in held],
+        "reach of a lone bough": [jut],
     }
     for name, lo, hi in (("low", 0, 1 / 3), ("middle", 1 / 3, 2 / 3), ("high", 2 / 3, 1.01)):
         out[f"limb length, {name} crown"] = [l["length"] for l in held if lo <= span(l) < hi]
+        out[f"limb over trunk, {name} crown"] = [l["thick"] / l["under"] for l in thick if lo <= span(l) < hi]
     for t, d in zip(TENTHS, taper):
         out[f"trunk at {t:.1f}"] = [d] if d == d else []
     for k, w in enumerate(width):
