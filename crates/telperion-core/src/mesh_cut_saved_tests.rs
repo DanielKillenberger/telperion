@@ -177,7 +177,7 @@ fn a_tree_cut_again_in_a_later_year_has_the_leaves_it_had() {
 /// leaves near the saw go the other way.
 #[test]
 fn a_cherry_not_in_full_leaf_keeps_still_when_it_is_cut() {
-    let mut family = presets::by_identity("yoshino-cherry").unwrap();
+    let mut family = crate::controls::narrow_cherry();
     family.age = 20.0;
     for (seed, height) in [(3, 2.63), (11, 2.34)] {
         family.skeleton.seed = seed;

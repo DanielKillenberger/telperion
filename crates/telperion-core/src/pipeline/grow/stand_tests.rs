@@ -117,7 +117,10 @@ fn a_spruce_in_a_stand_keeps_a_straight_trunk() {
 /// ninth's neighbour is the first again, so each of them stands in the middle.
 /// Their mean height, bare share of it and crown width.
 fn planted(preset: Preset, closeness: f64, spacing: f64, years: u32) -> [f64; 3] {
-    let mut traits = traits_of(preset);
+    let mut traits = match preset {
+        Preset::YoshinoCherry => crate::controls::narrow_cherry().traits.to_traits(),
+        _ => traits_of(preset),
+    };
     traits.neighbour_closeness = closeness;
     let mut wood: Vec<_> = (1..=9).map(|seed| session(traits, seed)).collect();
     for year in 1..=years {

@@ -16,7 +16,10 @@ pub(super) const TREES: [Specimen; 3] = [
 ];
 
 fn family((preset, age, seed): Specimen, horizon: f64) -> Family {
-    let mut family = preset.parameters();
+    let mut family = match preset {
+        Preset::YoshinoCherry => crate::controls::narrow_cherry(),
+        _ => preset.parameters(),
+    };
     family.age = age + horizon;
     family.skeleton.seed = seed;
     family
