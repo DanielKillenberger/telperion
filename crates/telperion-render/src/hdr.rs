@@ -81,6 +81,9 @@ pub(crate) struct Hdr {
     #[cfg(any(test, target_arch = "wasm32"))]
     filter: crate::later::OnDemand<(wgpu::BindGroupLayout, Later<wgpu::RenderPipeline>)>,
     backing: Option<display::Picture>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    edge_filter: crate::later::OnDemand<(wgpu::BindGroupLayout, Later<wgpu::RenderPipeline>)>,
+    moving: Option<motion::Moving>,
     targets: Option<Targets>,
     depth_generation: u64,
     pub(super) resolved_for_glow: std::sync::atomic::AtomicBool,
@@ -289,6 +292,26 @@ impl Hdr {
                 crate::later::OnDemand::new(Box::new(move || veil::Veil::new(&gpu, output.samples)))
             },
             #[cfg(any(test, target_arch = "wasm32"))]
+            edge_filter: {
+                let gpu = gpu.clone();
+                let make = make.clone();
+                crate::later::OnDemand::new(Box::new(move || {
+                    let layout =
+                        gpu.device
+                            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                                label: Some("moving forest"),
+                                entries: &[entry(4, samples), entry(7, block)],
+                            });
+                    let surface = Surface {
+                        samples: 1,
+                        ..output
+                    };
+                    let filter = make(&layout, "moving_edges", surface, false, "moving forest");
+                    (layout, filter)
+                }))
+            },
+            moving: None,
+            #[cfg(any(test, target_arch = "wasm32"))]
             filter: {
                 let gpu = gpu.clone();
                 crate::later::OnDemand::new(Box::new(move || {
@@ -469,7 +492,11 @@ impl Hdr {
         debug_assert!(!overlay || target.depth.is_some());
         let canvas = target.resolve.unwrap_or(target.colour);
         let target = self.backing.as_ref().map_or(target, |p| p.target(target));
-        let picture = target.resolve.filter(|_| !overlay);
+        let moving = self
+            .moving
+            .as_ref()
+            .filter(|m| m.active() && target.depth.is_none() && self.backing.is_none() && !overlay);
+        let picture = target.resolve.filter(|_| !overlay && moving.is_none());
         let store = match picture {
             Some(_) => wgpu::StoreOp::Discard,
             None => keep,
@@ -499,6 +526,8 @@ impl Hdr {
         drop(pass);
         if let Some(backing) = &self.backing {
             backing.finish(encoder, canvas);
+        } else if let Some(moving) = moving {
+            moving.finish(encoder, canvas);
         }
     }
 
@@ -526,6 +555,7 @@ impl Hdr {
                 .map(|i| texels(targets::mip_size(targets.size, i)))
                 .sum::<u64>()
             + targets.params.size()
+            + self.moving.as_ref().map_or(0, |m| m.weight.size())
             + self.backing.as_ref().map_or(0, |p| texels(p.size) / 2)
     }
 }
@@ -566,6 +596,7 @@ fn open<'encoder>(
 }
 
 mod display;
+mod motion;
 mod targets;
 #[cfg(test)]
 mod tests;

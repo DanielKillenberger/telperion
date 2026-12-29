@@ -21,7 +21,7 @@ use crate::{
         landscape::{self, Stand},
         ForestRenderer, ForestTier, TreePlacement,
     },
-    pass::attachment,
+    pass::attachment_with_usage,
     Camera, SceneRow, FIELD_OF_VIEW,
 };
 
@@ -72,7 +72,7 @@ impl LiveForest {
         surface.configure(&gpu.device, &config);
         let mut forest = ForestRenderer::new(gpu, canvas_format(&config));
         forest.set_upload_budget(Some(NEAR_BYTES_PER_FRAME));
-        let colour = forest_colour(&forest, width, height);
+        let colour = forest_colour(&mut forest, width, height);
         let camera = Camera {
             position: Vec3::new(3.0, 5.5, 42.0),
             target: Vec3::new(-2.0, 9.0, -35.0),
@@ -118,7 +118,7 @@ impl LiveForest {
             }
             self.forest.set_backing((width, height));
         }
-        self.colour = forest_colour(&self.forest, width, height);
+        self.colour = forest_colour(&mut self.forest, width, height);
         Ok(())
     }
 
@@ -167,6 +167,7 @@ impl LiveForest {
             depth: None,
         };
         let size = (self.config.width, self.config.height);
+        self.forest.track_view(self.camera, super::page_ms());
         let stats = self.forest.draw_with(&self.camera, size, target, None);
         self.forest.gpu().queue.present(frame);
         Ok(stats)
@@ -174,17 +175,24 @@ impl LiveForest {
 }
 
 /// Only the multisample colour needs a separate attachment before resolve.
-fn forest_colour(forest: &ForestRenderer, width: u32, height: u32) -> Option<wgpu::TextureView> {
+fn forest_colour(
+    forest: &mut ForestRenderer,
+    width: u32,
+    height: u32,
+) -> Option<wgpu::TextureView> {
     let surface = forest.surface();
     (surface.samples > 1).then(|| {
-        attachment(
+        let view = attachment_with_usage(
             forest.gpu(),
             "forest canvas colour",
             surface.format,
             (width, height),
             surface.samples,
+            wgpu::TextureUsages::TEXTURE_BINDING,
         )
-        .create_view(&Default::default())
+        .create_view(&Default::default());
+        forest.bind_canvas_samples(&view);
+        view
     })
 }
 
