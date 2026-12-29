@@ -1,0 +1,12 @@
+# Friction
+
+- 29 Dec 2026, reading the clouds: the Munich text files have four, five or six columns. Three were read with the wrong count and gave garbage, found only when their pictures came out empty. Three minutes of reading lost. Checking each cloud's height against the dataset's own table, as `clouds.py` now does, would have caught it at once.
+- 29 Dec 2026, the command guard refuses a heredoc into `/var/tmp` and any recursive delete there. Two rounds lost; scripts are now written with the file tool and bad folders are moved aside.
+- 29 Dec 2026, the first search ran 40 s a round because the reader measures every twig axis under a metre, which no figure uses, and sorts whole rows of points. Seven minutes lost. Leaving both out in `climb.py` gives identical figures in a quarter of the time.
+- 29 Dec 2026, two paper pages answered with a browser check or an error, so one set's species table could not be read. About six calls.
+- 29 Dec 2026, the first climb gained height with whips: it had thinned the shoots (`primaryRadiusM`) from 5 to 3 mm, which no scan can judge. Reading the climbed tree with wood under 5 mm taken away showed it. Fifteen minutes of search thrown away; proving the reader on the climbed tree, not only on the start, should be a step of every climb.
+- 29 Dec 2026, the second climb halved the gap and grew leaning, one-sided trees. The reader takes a crown's half width as the middle one of twelve sides round the crown's own middle, so a leaning tree reads as an upright one. Twenty-five minutes of search served only as a start for the next. Looking at the pictures after the first few rounds of a climb, not at its end, would have shown it.
+- 29 Dec 2026, a new figure on the points means tracing all scans again, four and a half minutes, though only the points were needed. A reader that keeps its traced trees on disk would need seconds.
+- 29 Dec 2026, a proof of nine trees at four workers went over 6 GB and was killed without a word: tracing one grown tree's points takes about 2 GB. Six minutes at two workers.
+- 29 Dec 2026, other sessions kept the machine at a load of 30 to 57 all afternoon, so four search workers got about half a core each: 31 rounds in 25 minutes where 76 had fitted before. About an hour over five climbs.
+- 29 Dec 2026, the table reads 54 trees as points at two workers and takes 8 to 15 minutes. Tracing a grown tree's points is the slow part; a quicker trace in the beech's reader would help every species.
