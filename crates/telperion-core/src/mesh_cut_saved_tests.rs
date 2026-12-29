@@ -415,3 +415,19 @@ fn a_sliver_of_a_stump_is_cut_again() {
         }
     }
 }
+
+/// A palm cut a hair above the ground, which used to leave a stem of one joint,
+/// is meshed.
+#[test]
+fn a_palm_cut_at_its_foot_can_be_meshed() {
+    for scale in [1.0, 0.5] {
+        let mut palm = presets::by_identity("date-palm").unwrap();
+        palm.age = 25.0;
+        (palm.supernatural.enabled, palm.supernatural.scale) = (true, scale);
+        let mut session = StandingTree::grow(palm).unwrap().session;
+        let cut = session.cut_with(&above(5e-5), &CutTool::CHAINSAW);
+        assert!(cut.unwrap().removed_carbon > 0.0);
+        let mesh = session.mesh_with_detail(25.0, pipeline::Detail::FULL, None);
+        assert!(!mesh.unwrap().0.wood.unwrap().chunks.is_empty());
+    }
+}
