@@ -56,6 +56,11 @@ pub(crate) fn borne(mesh: &TreeMesh) -> Option<Cow<'_, Foliage>> {
     }))
 }
 
+/// The run each of its prickles stands on, the last of what it bears.
+pub(crate) fn runs(mesh: &TreeMesh) -> &[u32] {
+    mesh.thorns.as_ref().map_or(&[], |t| &t.runs)
+}
+
 /// How many of `element`'s levels from the coarsest are a flower's stalks'
 /// and how many after them are prickles'.
 pub(crate) fn levels(element: &Element) -> [usize; 2] {

@@ -40,6 +40,11 @@ Prickles from bark: silk floss tree, kapok, cockspur coral tree, dog rose, black
 - 29 Dec 2026: flowers may stand on a thorn's shoot. Most thorns of a blackthorn bear buds.
 - 29 Dec 2026: this spec takes the place of `a-trunk-can-carry-spines`. Its R2 (prickles move apart and never slide) and R3 (seeds differ, never a grid) hold for the second pull request; its note on thin canes and hooks for the third.
 
+- 29 Dec 2026, host: bark prickles are small instances too, not wood. At the density photographs show, as wood they would cost a 20-year trunk 137 % more memory on the card; as instances 14 %. R2's "as wood" is replaced by this. The foot is sunk, widened into a low cone and takes the bark's colour, running to cork grey above.
+- 29 Dec 2026, how a prickle ages: it is laid on bark a year has added, keeps its place on the axis and round it while the limb's own rings carry it outward and apart, grows for its first years, and drops when its life (`prickleLife`) is over. New ones come where the bark has widened, fewer each year as the ring's share of the girth falls. So a trunk of 15 years is dense and one of 60 nearly bare low down, while its young limbs are armed.
+- 29 Dec 2026: prickles fade with distance by being fewer and smaller, and none is left past about 36 m.
+- 29 Dec 2026: three.js and glTF files carry prickles. Unreal does not draw them yet: its interface needs a read of the prickle's shape and of their places with limbs, its cuts must share them out, and the plugin needs one instanced component with a material that reads vertex colour.
+
 ## Sources
 
 Read as search extracts, not on the pages, on 29 Dec 2026.
@@ -49,3 +54,7 @@ Read as search extracts, not on the pages, on 29 Dec 2026.
 - Blackthorn: short side shoots at right angles lose their leaves and stay as spines (treegrowing.tcv.org.uk). No length was found; 2.5 cm in the stills is an assumption.
 - Blackthorn: most thorns bear buds (University College Cork tree explorers, *Prunus spinosa*); leaf buds stand along the spines (Woodland Trust).
 - Fever tree: spines in pairs, 0.9 to 8.5 cm, fewer and smaller on old trees (JSTOR Global Plants).
+- Kapok: thorns of 1 to 1.5 cm on trunk and larger branches while young (Llifle); "covered with sharp conical prickles when young and gradually become thorn-less as it matures" (NParks); old trunks lose them and young high branches keep them (FLAAR, maya-archaeology.org).
+- Silk floss: prickles "abundant in the first years of the tree's life and become more dispersed as it gets older" (Google Arts & Culture); fewer with age (World Agroforestry, *Ceiba speciosa*); the bark is green when young and turns grey (NParks, UF/IFAS ST162).
+- Cork spines of a related trunk: 2.2 cm long on average, placed at random and not in rows (Lefebvre and others, Annals of Botany 2022, 10.1093/aob/mcac025).
+- Prickle density, 230 to 300 a square metre: counted from photographs with a guessed scale. No source gives how long a prickle lasts; 25 years is fitted by eye to the ages above.

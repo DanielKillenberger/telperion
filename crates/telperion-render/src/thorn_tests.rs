@@ -113,3 +113,30 @@ fn the_shaders_cork_is_the_cores() {
     let line = format!("const THORN_CORK: vec3f = vec3f({r}, {g}, {b});");
     assert!(include_str!("shaders/thorn.wgsl").contains(&line));
 }
+
+/// Wind moves a prickle with the limb it stands on, which a page is told
+/// though it draws the tree in calm: another's middle may be nearer.
+#[test]
+fn a_prickle_moves_with_its_own_limb() {
+    use crate::studio_wire::{decode_studio_packet, encode_studio_packet};
+    use telperion_core::wind::WindSolver;
+    let mesh = grown(Preset::YoshinoCherry, 12., 200.);
+    let all = borne(&mesh).unwrap();
+    let mut solver = WindSolver::waking();
+    let organ = Some(&all.instances);
+    solver.set_tree(&mesh.curve, mesh.motion, mesh.bounds, None, organ);
+    let own = runs(&mesh);
+    let own: Vec<u32> = own
+        .iter()
+        .map(|&run| solver.run_to_branch()[run as usize])
+        .collect();
+    let nearest = solver.take_lazy_maps().1.unwrap();
+    let count = nearest.len() - own.len();
+    assert_ne!(nearest[count..], own[..]);
+    for windy in [false, true] {
+        let bytes = encode_studio_packet(&mesh, 0., windy).unwrap();
+        let limbs = decode_studio_packet(&bytes).unwrap().organ_limbs.unwrap();
+        assert_eq!(limbs[..count], nearest[..count]);
+        assert_eq!(limbs[count..], own[..]);
+    }
+}

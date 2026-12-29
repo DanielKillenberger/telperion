@@ -351,15 +351,17 @@ impl<'m> Packer<'m> {
                 .filter(|f| !f.instances.is_empty() && !f.element.levels.is_empty())
                 .map(|f| mass::grid(&f.instances, crown_of(f)))
         });
-        let limbs = if include_wind_maps {
+        // The page that reads this knows no prickle's run.
+        let limbs = if include_wind_maps || mesh.thorns.is_some() {
             let mut solver = WindSolver::waking();
             solver.set_tree(
                 &mesh.curve,
                 mesh.motion,
                 mesh.bounds,
-                Some(&mesh.foliage.instances),
+                include_wind_maps.then_some(&mesh.foliage.instances),
                 organ.map(|o| &o.instances),
             );
+            solver.stand_on(crate::thorn::runs(mesh));
             solver.take_lazy_maps().into()
         } else {
             [None, None]

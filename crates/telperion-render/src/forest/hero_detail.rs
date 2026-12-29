@@ -66,6 +66,7 @@ impl<'m> HeroDetail<'m> {
             hero.crown.is_none().then_some(&mesh.foliage.instances),
             organ.as_ref().map(|o| &o.instances),
         );
+        wind.stand_on(crate::thorn::runs(mesh));
         let (limbs, organ_limbs) = wind.take_lazy_maps();
         let (crown, twigs) = match &hero.crown {
             Some((crown, twigs)) => (Arc::clone(crown), Arc::clone(twigs)),

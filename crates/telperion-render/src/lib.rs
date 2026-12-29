@@ -444,6 +444,7 @@ impl Renderer {
                 lazy_foliage,
                 lazy_organ,
             );
+            self.wind.stand_on(thorn::runs(mesh));
         }
         self.sun.forget();
         self.last_selection = None;
