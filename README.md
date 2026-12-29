@@ -27,7 +27,7 @@ In what a build returns, `surface` is the wood and `organ` the flowers and fruit
 | **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. `telperion/forest` draws thousands of trees, and `telperion/sight` tells a game what they hide. |
 | **Unreal Engine 5.9**, beta, Linux only | Not on npm. [Build it from this repository](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md). | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
-Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.x? Open the trees you saved with `engine.open`; the rest of most games stays as it is: [move to 0.7.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.7.0.md). Each seed grows a slightly different tree.
+Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.x? Open the trees you saved with `engine.open`; the rest of most games stays as it is: [move to 0.7.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.7.0.md). Each seed grows a different tree of the same character.
 
 ## Your first tree
 
@@ -229,7 +229,7 @@ const family = engine.open(JSON.parse(text)); // a family, a Studio download or 
 const tree = engine.build(family, { surface: true, foliage: true });
 ```
 
-Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ, because the generator goes on improving. `open` returns all of today's parameters: one that is younger than the tree gets the value that draws the tree as it was, where `build` alone would take the default tree's. A tree that cannot be opened is refused by what stopped it.
+Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character, but not every limb and leaf, because the generator goes on improving. `open` returns all of today's parameters: one that is younger than the tree gets the value that draws the tree as it was, where `build` alone would take the default tree's. A tree that cannot be opened is refused by what stopped it.
 
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 

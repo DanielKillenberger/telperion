@@ -1,6 +1,6 @@
 //! Cuts on a growing tree, and how the survivor answers them (fn-16).
 use super::arena::{compute_arena_stocks, mark_main_stem, Arena, Segment, FLAG_SEVERED};
-use super::convert::established_position;
+use super::convert::{established_position, summer_limbs};
 use super::environment_tests::{
     above, axis_top, beyond, bits, canopy_of, height, new_leader, session, sprouts, traits_of,
     woken_top_and_share,
@@ -8,6 +8,7 @@ use super::environment_tests::{
 use super::rng::{norm, sub};
 use super::traits::Traits;
 use super::{CutOutcome, GrowthSession, Occluder, Solid};
+use crate::pipeline::SLIVER_M;
 use crate::{
     math::Vec3,
     mesh,
@@ -296,7 +297,7 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<(u64, u8)>) {
 /// Management 225, 337-348). That says nothing of a tree that lost its top, so
 /// both limits are ours: on 28 Dec 2026 the promoted branch stood at least 1.16
 /// times as high as any woken shoot on these 36 trees, 1.13 on seed 1001, and
-/// those shoots bore at most 9.7 % of the living leafy shoots, which is how the
+/// those shoots bore at most 6.3 % of the living leafy shoots, which is how the
 /// grower counts needles. The test once allowed one woken bud, which held only because
 /// a piece of wood with less than a whole bud never woke. These two promises
 /// replaced it: "Yes, check the growth instead of the number" (owner, 28 Dec
@@ -305,28 +306,21 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<(u64, u8)>) {
 /// This spruce has 4 buds a metre. The shipped one has 45, and neither limit is
 /// true of each of its trees.
 ///
-/// None of the 36 is without a leader now. In 2 the tree used to spring up into
-/// the cut, which took the new leader again; the limit is the owner's and stays.
+/// On seeds 13 and 30 the tree used to spring up into the cut, which took the
+/// new leader again, and none followed it.
 #[test]
 fn a_topped_spruce_is_led_by_a_side_branch() {
-    let mut headless = 0;
     for seed in (1..=36).chain([1001, 42, 123]) {
         let (spruce, cut, heir) = topped_spruce(seed);
-        let leader = heir.map_or(0., |(apex, _)| axis_top(&spruce, apex, 25));
+        let (apex, order) = heir.unwrap_or_else(|| panic!("seed {seed}: none leads"));
+        let leader = axis_top(&spruce, apex, 25);
         let (sprout, share) = woken_top_and_share(&spruce, 25);
         let woken = sprouts(&spruce, 25);
         println!(
             "spruce {seed}: cut {cut:.2} m, leader {leader:.2} m, {woken} woken to {sprout:.2} m \
              with {share:.3} of the leafy shoots"
         );
-        if heir.is_none() && seed <= 36 {
-            headless += 1;
-            continue;
-        }
-        // Asked where a branch leads, and at most 0.064 there: "Yes, only where
-        // a side branch leads" (owner, 28 Dec 2026). Seed 30 has no leader, and
-        // its share moves with small changes of the cut: 0.097 before a cut limb
-        // kept its width, 0.115 since.
+        // Every tree has a leader, so every tree is asked.
         assert!(share <= 0.1, "seed {seed}: {share:.3} of the leafy shoots");
         assert!(leader >= 1.4 * cut, "seed {seed}");
         assert!(
@@ -336,9 +330,77 @@ fn a_topped_spruce_is_led_by_a_side_branch() {
         // The cut at seed 123 clips its whorl's highest branch tips, and a side
         // twig a few mm higher once took the lead and stalled at 5.59 m. The
         // whorl branch's own tip leads instead.
-        assert!(seed != 123 || heir.map(|h| h.1) == Some(1));
+        assert!(seed != 123 || order == 1);
     }
-    assert!(headless <= 2, "{headless} of 36 spruces have no leader");
+}
+
+/// A new leader sawn off at its own foot leaves a cut face on the branch it
+/// went on from, and the lead goes to another.
+#[test]
+fn a_leader_cut_at_its_foot_leaves_a_face() {
+    let traits = crate::controls::family(Preset::NorwaySpruce).traits;
+    let canopy = canopy_of(Preset::NorwaySpruce);
+    let mut met = 0;
+    for seed in 1..=6 {
+        let mut spruce = session(traits.to_traits(), seed);
+        spruce.grow_to(25);
+        spruce.cut(&above(0.6 * height(&spruce)), &canopy).unwrap();
+        spruce.grow_to(27);
+        let segs = &spruce.arena().segs;
+        let on = |s: &Segment| segs.get(s.parent as usize);
+        let Some(foot) = segs
+            .iter()
+            .position(|s| on(s).is_some_and(|on| s.order < on.order))
+        else {
+            continue;
+        };
+        let branch = segs[segs[foot].parent as usize].key;
+        let (pose, age) = (spruce.try_sag().unwrap(), spruce.committed());
+        let limbs = summer_limbs(spruce.arena(), &pose, age, spruce.traits(), &canopy).unwrap();
+        // A plane across the branch, a hair beyond the leader's foot.
+        let foot = limbs.spans[foot].as_ref().unwrap();
+        let [x, y, z]: [f64; 3] = std::array::from_fn(|k| foot.p0[k]);
+        let [ox, oy] = [x, y].map(|k| k / norm([x, y, 0.]));
+        let hair = 0.5 * SLIVER_M;
+        let on_it = [x + ox * hair, z, -y - oy * hair];
+        let beyond = Solid::from_world([0.; 3], 0., &[(on_it, [-ox, 0., oy])]);
+        spruce.cut(&beyond, &canopy).unwrap();
+        let arena = spruce.arena();
+        let faced = arena
+            .sawn
+            .iter()
+            .any(|face| arena.segs[face.seg as usize].key == branch);
+        assert!(faced, "seed {seed}: the branch ends in no face");
+        // And it is drawn there.
+        let end = arena.segs.iter().position(|s| s.key == branch).unwrap();
+        let pose = spruce.try_sag().unwrap();
+        let limbs = summer_limbs(arena, &pose, age, spruce.traits(), &canopy).unwrap();
+        assert!(limbs.tree.nodes[limbs.tip[end] as usize].cut, "seed {seed}");
+        met += 1;
+    }
+    assert!(met > 3, "{met} leaders");
+}
+
+/// A branch that took the lead is followed when a later cut takes it: the lead
+/// goes on from the branch it stood on. Both maples were left without one.
+#[test]
+fn a_new_leader_cut_in_its_turn_is_followed() {
+    let spruce = (Preset::NorwaySpruce, 11, 0.4);
+    for (preset, seed, first) in [
+        spruce,
+        (Preset::JapaneseMaple, 1, 0.8),
+        (Preset::JapaneseMaple, 14, 0.8),
+    ] {
+        let mut tree = session(crate::controls::family(preset).traits.to_traits(), seed);
+        for (age, share) in [(25, first), (30, 0.8)] {
+            tree.grow_to(age);
+            let region = above(share * height(&tree));
+            tree.cut(&region, &canopy_of(preset)).unwrap();
+            let segs = tree.arena().segs.iter();
+            let leaders = segs.filter(|s| s.terminal_alive() && s.order == 0).count();
+            assert_eq!(leaders, 1, "{preset:?} {seed} at {age} years");
+        }
+    }
 }
 
 #[test]

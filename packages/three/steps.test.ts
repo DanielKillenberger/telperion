@@ -84,6 +84,13 @@ describe("the steps of a tree", () => {
     made.dispose();
   });
 
+  it("spares a broad leaf the number that tells a needle's sides apart", () => {
+    const { output, family } = grown("oregon-white-oak", 6), made = buildThreeSteps(output, family), [upper, under] = output.steps!.leaf!.sides;
+    expect(upper + under).toBeLessThan(0.01);
+    expect(made.steps.map(s => s.foliage.hasAttribute("aAlong"))).toEqual(made.steps.map(() => false));
+    made.dispose();
+  });
+
   it("knows a leaf's surface and its margin where no whole leaves are asked for", () => {
     const family = structuredClone(presetById("oregon-white-oak")!);
     family.age = 4;

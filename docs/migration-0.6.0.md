@@ -180,7 +180,7 @@ if (mask) {
 }
 ```
 
-The mask takes about 0.1 s the first time a leaf is built. If you draw no leaves, build with `mask: false`. To compute the outline in your own shader instead, use `tree.foliage.coords` (two numbers a vertex, along the blade and across it) and `tree.foliage.anatomy.outline` (`[widestAt, baseFullness, tipSharpness, lobeCount, lobeDepth, palmate, serrationDepth, serrationCount]`).
+From 0.7.0 on, `outline(mask)` from `telperion/three` makes this texture, with smaller copies in which no leaf vanishes where it is seen edge-on; under `WebGPURenderer` a Japanese maple's did. The mask takes about 0.1 s the first time a leaf is built. If you draw no leaves, build with `mask: false`. To compute the outline in your own shader instead, use `tree.foliage.coords` (two numbers a vertex, along the blade and across it) and `tree.foliage.anatomy.outline` (`[widestAt, baseFullness, tipSharpness, lobeCount, lobeDepth, palmate, serrationDepth, serrationCount]`).
 
 **Open the flowers by their stage.** Where flowers open and become fruit (the Yoshino cherry among the presets), `tree.organ.development` holds one number for each flower. Its bytes, from low to high and divided by 255, are the size of the petals, the size of the fruit, the ripeness and the growth of the stalk. Without it, a tree draws every petal and fruit at full size in every season.
 

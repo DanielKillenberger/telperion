@@ -4,7 +4,7 @@
 
 The npm package.
 
-**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses five old names: two of bark, two of the clear trunk and `limbLift`. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
+**A saved tree opens with one call, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses five old names: two of bark, two of the clear trunk and `limbLift`. In npm the rest of most games' code stays as it is; C and Unreal change more. The same seed grows a different tree of the same character, a saved one too. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
 
 ### A leaf counts for what its outline covers
 
@@ -21,22 +21,30 @@ You change no code, and **trees look different, many conifers much fuller**. The
 
 ### A far tree is as bright as the near one
 
-You change no code, and no tree grows differently. This is for `buildThreeSteps` and `ThreeForest`.
+You change no code, unless yours reads `aAlong` in the steps: [its layout changed](docs/migration-0.7.0.md#if-you-draw-the-arrays-yourself). No tree grows differently. This is for `buildThreeSteps` and `ThreeForest`.
 
-- **A conifer far away no longer goes dark against the sun, or pale with the sun behind you.** Its steps let less than half of the sun through that the tree does, and shone on the side toward you. They now take the shine, the tint and the round needles of the leaf up close, and let through as much sun as the tree. What is still off is [listed](packages/three/README.md#limits-of-distant-trees).
-- **Making the steps takes 0.05 to 0.3 s longer** a tree: 1.7 s for a spruce of 30 years where it took 1.4 s. Drawing them costs the same triangles. In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, a conifer's steps are some 9 % larger in memory, and `telperion/three` is 0.5 kB larger.
+- **A conifer far away no longer goes dark against the sun.** Its steps let through less than half of the sun that the tree does. They now let through as much, and take the shine, the tint and the round needles of the leaf up close. What is still off is [listed](packages/three/README.md#limits-of-distant-trees): with the sun behind you an old spruce is still too bright from 800 m on.
+- **Drawing them takes the same triangles and a little more time.** In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, and the steps of a spruce are some 9 % larger in memory.
+- **Making the steps of a tree takes about twice as long as in 0.6.2**, with all that changed for them in this release: on a Mac 0.5 s for an oak of 40 years where it took 0.24, and 0.95 s for a spruce of 30 years, which has two and a half times the leaves, where it took 0.38.
+- **`output.steps.leaf`**, of the new type `FarLeaf`, holds what a leaf shows from afar. Steps you stored with 0.6.2 lack it and are drawn as before.
 
 ### Bark breaks into plates and flakes, never into level bands
 
-- **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay.
+- **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay, but for the Scots pine's, which the next entry draws anew.
 - **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
 - **`engine.open` reads a tree with the old name and keeps its look**, but for one that curls less than 0.08, which no longer sheds. `build` refuses it and says what to state instead.
 
 ### Scots pine bark is a stack of layers
 
 - **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest, Three.js and Unreal draw it from the same rows.
-- **Unreal draws every bark as the Studio does.** Its bark material is now the Studio's own shader. A birch gets its dark oval marks and pale patches there for the first time. Code that sets the old material's parameters needs [the new names](docs/migration-0.7.0.md#unreal).
 - **Any bark that both sheds and furrows takes the look**, by degree: `barkShedding` above 0, `furrowStrength` above about 0.14 (or `matureFurrowStrength`, where the bark ages) and `peelCurl` under 0.08. No other shipped tree does. A trunk that fills the screen costs more to draw than the old pine's.
+- **A pine you saved keeps its own bark**, which sheds nothing. Start from the preset again to get the new one.
+
+### Unreal draws every bark as the Studio does
+
+- **The bark of every species changes in Unreal.** Its bark material is now the Studio's own shader, so plates, flakes, fissures and strips are the same ones. A birch gets its dark oval marks and pale patches there for the first time. Fissures are still darker than in the Studio, most of all on an oak.
+- **A bark material of your own stays as it is.** Code that sets parameters on the plugin's material needs [the new names](docs/migration-0.7.0.md#unreal). `telperion_mesh_bark_rows` gives their values in C.
+- **Bark near the camera costs more.** A frame of a bare tree at 2560 × 1440 on an RTX 3080, seen from 0.9 m: a birch takes 15.0 ms where it took 11.7, an oak 12.7 where it took 10.6, a pine 10.6 where it took 9.6. From 8 m it is 2 to 9 % more.
 
 ### A trunk's bark no longer folds at a bend
 
@@ -50,35 +58,39 @@ New, and no tree changes until you use it. Every fruit took about half a year to
 
 ### A tree in Three.js can be cut
 
-New, and nothing changes until you call it. A tree you never cut draws as before. The files for cutting, 42 kB and a worker's own copy of the core, are fetched with the first cut or `prepareCut()`; what a page always loads is 1.4 kB larger.
+New, and nothing changes until you call it. A tree you never cut draws as before. The files for cutting, about 41 kB and a worker's own copy of the core, are fetched with the first cut or `prepareCut()`; what a page always loads is 1.4 kB larger.
 
 - **`await tree.cut(planes, tool)`** parts a tree from `buildThreeTree` and hands back the piece that falls, as a `Group`. Both ends show wood, with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. It works with both renderers, on Three.js 0.187 and 0.188. [How to](packages/three/README.md#cutting-a-tree).
 - **`tree.prepareCut()`**, called when the player takes out the saw, makes the first cut quick: a felled tree falls within 0.1 s, a crown cut takes 0.3 to 0.5 s and a large spruce's up to 2 s. It holds 25 to 290 MB until `tree.releaseCut()`.
 - Trees of a `ThreeForest`, clones and fallen pieces cannot be cut.
+- **The types `CutRegion`, `CutTool` and `CutPiece`** come from `telperion/three`, the first two from `telperion` as well.
+- **New parameters under `material` colour the cut wood.** `sapwoodRed`, `heartwoodRed` and `bastRed`, each with its green and blue, are the outer wood, the heart and the inner bark. `latewoodDarkness`, `latewoodShare`, `ringPores`, `woodRays`, `pithRadius` and `cutBarkShare` draw the rings, the pores, the rays, the pith and the bark's edge. Nothing else reads them.
 - **No gap opens between bark and wood.** On a coarse or furrowed bark, as a Scots pine's, the wood stood out over the bark in places and left dark openings at the rim. The wood now stays inside the bark. In Unreal and C the bark also breaks and splits where the tool went; it used to end in straight lines from corner to corner.
 
 ### A tree in Unreal can be cut, and its piece falls some frames later
 
 This changes how pruning and felling behave in Unreal. A tree you never cut is drawn as before.
 
-- **`CutTree(WorldPoint, WorldNormal, Tool)`**, in C++ and Blueprint, parts a tree along a plane. Stump and piece show wood with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. [How to](docs/unreal-plugin.md#cut-a-tree-in-your-game).
+- **`CutTree(WorldPoint, WorldNormal, Tool)`**, in C++ and Blueprint, parts a tree along a plane; the tool is an `ETelperionCutTool`. Stump and piece show wood with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. [How to](docs/unreal-plugin.md#cut-a-tree-in-your-game).
 - **The piece no longer exists when `PruneAtPoint` or `ApplyAxeStrike` returns.** Both still say at once whether the limb broke. The halves are made on a worker while the whole tree stays drawn, and the new event `OnPieceFell` hands the piece over when it falls. The piece comes into the scene over a few frames, so that no single one carries all of it. If you looked for the piece right after the call, move that code into the event. The game no longer stands still for two builds of the whole tree.
 - **A cut lets go of every stem on its own.** A plane through a tree also goes through the limbs beside the trunk. Each stem of 1 kg or more is a piece, and `OnPieceFell` is called for each. `SmallestPieceKg` changes that weight. Lighter stems share one actor without a body, in which each falls to the ground by itself; the event `OnTwigsFell` hands it over.
 - **A tree built on the worker brings its buffers to the card there too.** That goes for `StepGrowthYearAsync` and for stump and piece; the render thread stood still for the wood of a large tree. The wood also takes about a sixth less memory on the card: its triangles were stored twice.
 - **A piece has its real weight and centre of mass.** Every trunk weighed 350 kg and every branch 35.
 - **A felled trunk lies straight.** The ground pressed any limb of a fallen tree up to 82 degrees round, a thick trunk as well. It now bends only what hangs on the piece's own stem, and a thick bough less than a thin one. The stem itself no longer leans on the foot it lost: the hit bent a sixty-year oak's by 14 degrees, now by one.
 - **The colliders of stump and piece stop at the cut**, so the piece starts free of its stump. They end round, so a ray at the very rim, within one radius of the cut, can miss.
-- **`GetCuts` and `ApplyCuts`** save a tree's cuts and grow them again.
-- **Copy the plugin's `Content` folder too.** It holds a new material, `M_TelperionDefaultCutWood`. The C++ function `InitializeDetachedPiece` is gone.
-- **In C**, `telperion_session_cut` cuts with a tool, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_stems` parts what fell into its stems, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_go_on_from` lets both halves sway on from how the wind held the tree. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
+- **`GetCuts` and `ApplyCuts`** save a tree's cuts, as a list of `FTelperionCutRecord`, and [bring the cut tree back](#a-cut-tree-stays-as-you-cut-it).
+- **Copy the plugin's `Content` folder too.** It holds a new material, `M_TelperionDefaultCutWood`; `CutWoodMaterial` on the component puts your own in its place. The C++ functions `InitializeDetachedPiece` and `GetActiveWoodLocalBounds` are gone.
+- **In C**, `telperion_session_cut` cuts with a tool, which `telperion_cut_tool(TELPERION_CUT_TOOL_AXE, &tool)` fills in, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_stems` parts what fell into its stems, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_go_on_from` lets both halves sway on from how the wind held the tree, and `telperion_wind_lies` says when the loose twigs have come to rest. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
 
-### A cut limb keeps its width
+### A cut tree stays as you cut it
 
-You change no code, and a tree never cut stays as it is.
+This is for a tree that is cut and grows on, or is saved and opened again: in C, Unreal and Rust. A tree never cut stays as it is.
 
-- **A tree grown on after a cut keeps the ends the saw showed.** A tree cut in a growth session, from the browser, C or Unreal, ended thinner once it was built again, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps the width and the place it was drawn with: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood.
-- **A saved cut tree opens as it was shown.** `ApplyCuts` in Unreal and `telperion_session_cut` in C grow the tree again and cut it. The tree then had up to a third more leaves than the one you had seen, and thin sawn twigs had no cut face. Now, but for a few, the same leaves stand in the same places. A palm cut below its crown still loses its lowest fronds when it is opened again. The cuts you stored stay as they are and open this way too.
-- **The limbs of a cut tree lift in the year after the cut.** A limb that has lost weight used to jump up at once, which the tree on screen had never done. It now rises when the tree grows its next year.
+- **It keeps the ends the saw showed.** Built again, a cut limb ended thinner, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps its width and place: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood.
+- **A saved cut tree opens as it was shown**, with `ApplyCuts` in Unreal and `telperion_session_cut` in C: but for a few, the same leaves stand in the same places, and sawn twigs show their wood. The cuts you stored stay as they are.
+- **The limbs lift in the year after the cut.** A limb that had lost weight jumped up at once. It now rises as the tree grows its next year.
+- **A tree that loses its top gets a new leader while a living tip is left.** Now and then a spruce stayed headless for good. When the new leader is cut in a later year, the next branch follows it.
+- **What still differs when it is opened again.** The face of a leaning limb can lean another way, and is then longer or shorter. A tree cut when it is not in full leaf can lack up to 1 leaf in 25. A drooping limb that the saw only grazed stands again, and a palm cut below its crown loses its lowest fronds.
 - **In Rust**, a crate that uses `telperion-core` without its default features asks for `cuts` to call `GrowthSession::cut`.
 
 ### Thin shoots no longer stand as dark dots
@@ -95,7 +107,7 @@ You change no code, but **every tree grows differently**, a saved one too: the s
 - **A tree starts as a real seedling.** Every tree began as a bare stem half a metre long with food for years. Now it starts 6 to 10 cm tall, and its own leaves pay for the rest. First limbs therefore start nearer the ground, on grown trees too.
 - **New in `/traits/wood`:** `limbMoeShare`, `creepRatio` and `reactionStrain`. A saved tree takes a broadleaf's values; give a saved conifer 0.28 and 0.7 for the first two.
 - **`/traits/form/limbLift` is gone.** `build` refuses it by name and `engine.open` drops it; `reactionStrain` does its work.
-- **Five broadleaves have a stronger leader when young:** Japanese maple, Oregon white oak, silver birch, weeping willow and Yoshino cherry. Without it their new low limbs grew into second stems. A saved family keeps its own value; raise `/traits/form/apicalControl` if it gets one.
+- **A young broadleaf you saved may grow a low limb into a second stem,** since its first limbs start nearer the ground. If one does, raise its `/traits/form/apicalControl`.
 
 ### A tree that stores water is ready sooner
 
@@ -127,12 +139,12 @@ A trunk is bare where neighbours once took the light from the side and its low l
 - **In a planted forest the shade counts once.** Where real neighbours stand, each direction of the sky is darkened by them or by the parameter, whichever is darker. Before, the height rule came on top.
 - **A limb goes once it no longer earns its keep.** Long bare limbs with a tuft at the end used to stay. A limb is now given up after two years in which its leaves made less than half of what the tree's leaves make on average, and bare shoots go with their leaves.
 - **Every tree with limbs grows differently from the same seed.**
-- **Eleven shipped species were set anew by their photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown, and the birch and the willow hang in curtains. Bare trunks are mostly shorter than before, and beech, birch, oak and the ordinary tree are lower. Start from a preset again to get the new values; a saved family keeps its own.
+- **All shipped species but the date palm were set anew, most by photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown, and the birch and the willow hang in curtains. Bare trunks are mostly shorter than before. At 80 years the birch and the ordinary tree are lower, by about 7 and 5 m, and the pine is some 3 m higher. Start from a preset again to get the new values; a saved family keeps its own.
 
 ### Thin shoots hang, and far trees keep their shape
 
 - **New: `/traits/form/twigSlenderness`** says how long a shoot is for its thickness. Raise it and shoots grow thin and hang, as a birch's do; a saved family keeps the old value, 146.
-- **Seen from far away a tree keeps its height and outline better,** a small weeping one most of all, and its leaves are right from above too. Making the far steps of a tree takes up to 60 % longer, 0.35 s for an oak of 40 years where it took 0.27 s.
+- **Seen from far away a tree keeps its height and outline better,** a small weeping one most of all, and its leaves are right from above too. Making the far steps of a tree [takes longer](#a-far-tree-is-as-bright-as-the-near-one).
 - **Line of sight behind small trees with hanging shoots is off by a little less** at the same cost.
 
 ### Fronds can bend, wind and unroll
@@ -142,6 +154,7 @@ You change no code. Every shipped tree is the same to the byte until you set one
 - **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment` and `leafletDecline` shorten the leaflets towards both ends, `rachisDecline` sets them closer towards the tip, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
 - **`frondTwist` turns a frond about its own stalk.** One frond then shows its upper side, its edge and its underside. `frondWander` twists a stalk too, but bends it as much. Every frond turns its own way and by its own amount. At 0, the default, it adds no twist of its own.
 - **`skirtWilt` lets dead fronds sink.** A dead frond's stalk loses its stiffness with time and comes to hang beside the trunk, the longest dead lowest. At 0, the default, dead fronds hang as they did.
+- **`petioleShare` keeps the foot of a frond's stalk free of leaflets**, and `stemFibre`, `stemFibreLength` and `stemFibreWear` cover a palm's or a tree fern's stem with loose fibre. All are under `canopy`.
 - **A leaf can have up to 64 lobes a side, where it stopped at 8.** `lobeCount` no longer asks for more `axialSegments`, so a finely cut leaflet costs no more triangles than a plain one. A leaf that has lobes and also `sectionRoundness` or `scaleAppress` above 0 can look a little different: its lobes now fade as it rolls shut, and from a roundness of 0.5 it has none. No shipped tree has such a leaf.
 
 ### A model for a forest needs less memory while it is made
@@ -153,6 +166,7 @@ You change no code. Every shipped tree is the same to the byte until you set one
 You change no code, and every bark looks as before until you set the new parameter.
 
 - **`barkFibre` (0-1) is the share of long fibres in the outer bark.** Redwoods, cypresses and junipers have it. Their bark comes off in long flat strips instead of breaking into plates.
+- **`output.maps.bark` has 16 numbers**, where it had 12. `bakeMaps` and `engine.bake` still take 12.
 
 ### No two trunks carry the same bark marks
 
@@ -189,19 +203,20 @@ Trees of one species no longer carry the same bark marks. You change no code and
 
 **A maple far away is as full as the maple it stands for.** You change no code and no saved family.
 
-- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Under `WebGPURenderer` on a graphics card it gains as well but still covers 5 to 14 % too little. Oak, beech, birch and willow change by a few percent; trees with plain leaves or needles are the same to the byte. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
+- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Oak, beech, birch and willow change by a few percent by this, and trees with plain leaves or needles not at all. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
+- **Under `WebGPURenderer` it is as full as under WebGL.** There a maple's leaf vanished where it was seen edge-on. `telperion/three` now makes the smaller copies of the outline itself, which takes about 0.4 ms and 0.35 MB for each model with lobed or toothed leaves. If you make that texture yourself, take [`outline(mask)`](packages/three/README.md#the-leafs-outline).
 - **A maple in our own forest no longer thins out half way.** While its leaves turned into simpler ones, around 60 m at the usual detail, each was cut out in the wrong place and the tree covered 88 % of what it should. It now covers about 100 %. Memory stays as it is.
 
-### A saved tree opens as it was
+### A saved tree opens with one call
 
-- **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
-- **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
+- **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character, but not every limb and leaf: the entries above change how it grows. What it returns has the parameters alone, without the `id`, `name` and `note` of a preset.
+- **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open.
 
 ### Willow and pine bark look like the real thing, and young stems are smooth
 
 - **A young stem has not split yet.** Furrows open as the wood grows thicker than one of its ridges, on every species. Before, a finger-thick willow wore the bark of an old one.
 - **Weeping willow.** Its cracks were painted black and read as stripes from 10 m. They are now dark because the ridges shade them, and the bark is grey-brown.
-- **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
+- **Scots pine.** Its low trunk is grey-brown and cut by dark fissures, [as above](#scots-pine-bark-is-a-stack-of-layers). Higher up it is orange, as before.
 - **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. The furrows listened to the old one only where bark peels; all other bark drew them 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. In Studio and three.js the patches of tone on a bark that does not peel now get as long as its plates. `engine.open` reads a tree with the old name; `build` refuses it and says what to state instead. An opened tree keeps its plates, except where its bark peels: a saved dawn redwood or larch gets longer, straighter ridges.
 
 ### The Norway spruce is as full as a healthy one in the open
@@ -210,7 +225,7 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 
 - **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
 - **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
-- **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB. The 11 models of a spruce forest, of 3 to 60 years, hold 728 MB with `finest: 0.07` where they held 515, 41 % more, and 364 MB with 0.2 where they held 300, 21 % more. A forest of 4,450 spruces from those 11 models takes, seen from above, as long a frame as before, within about a millisecond. From the ground among the trees it takes 10 to 30 % longer with `WebGLRenderer`, 41 ms at `"high"` where it took 31, and with `WebGPURenderer` 50 where it took 37. Loading it takes 17 s, before 13.
+- **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. With every leaf drawn, the preset's own seed takes 51, 136 and 275 MB at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 94 and 193 MB. The 11 models of a spruce forest, of 3 to 60 years, hold 798 MB with `finest: 0.07` where they held 521, half as much again, and 361 MB with 0.2 where they held 268, a third more. A forest of 4,450 spruces from those 11 models takes, seen from above, as long a frame as before, within about a millisecond. From the ground among the trees it takes 10 to 30 % longer with `WebGLRenderer`, 41 ms at `"high"` where it took 31, and with `WebGPURenderer` 50 where it took 37. Loading it takes 17 s, before 13. These times are from before every leaf was drawn.
 
 ### Fixed
 
@@ -241,13 +256,14 @@ Tree Studio.
 
 C and the Unreal plugin.
 
-- **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({"/canopy/scatter": 40})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them. A tree saved by an older Telperion now opens in C and Unreal as it does in npm; a JSON file that states only some parameters is refused, and `ChangeParameters` does that. Trees you placed by preset or by a whole JSON file need no change, and single twigs of them differ, because their parameters are no longer rounded to 32 bits. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version is 2, and the plugin grows nothing with a library of another version.
-- **The C calls that took floats are gone or take text.** `telperion_params_from_json`, `_default`, `_blend` and `_validate`, `telperion_param_count` and both `telperion_preset_params` calls made room for `telperion_family_open`, `_change` and `_blend` and `telperion_preset_family`, and `telperion_session_create` takes a family. `telperion_session_grow_to` made room for `telperion_session_step_year`, which counts years and not to an age. `telperion_mesh_material_params_v2` lost its `_v2`, and `telperion_wind_reset` is gone. [What to call instead](docs/migration-0.7.0.md#c).
-- **C takes the wind's direction in degrees**, not radians, and a crown's centre has Y up. Unreal's wind is unchanged: 0 degrees blows every tree toward the world's -Y and 90 toward +X, however it is turned.
+- **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({{TEXT("/canopy/scatter"), 40.0}})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them; `LoadFamilyJson`, `InitializeEmptySessionFromJson`, `GetPresetFamily` and `BlendFamilies` stand in for the last four. A tree saved by an older Telperion now opens in C and Unreal as it does in npm; a JSON file that states only some parameters is refused, and `ChangeParameters` does that. Trees you placed by preset or by a whole JSON file need no change. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version, `TELPERION_ABI_VERSION`, is 2, and the plugin grows nothing with a library of another version.
+- **The C calls that took floats are gone or take text.** `telperion_params_from_json`, `telperion_params_default`, `telperion_params_blend`, `telperion_params_validate`, `telperion_param_count`, `telperion_preset_params` and `telperion_preset_params_by_id` made room for `telperion_family_open`, `telperion_family_change`, `telperion_family_blend` and `telperion_preset_family`. `telperion_session_create` takes a family, the new `telperion_session_create_preset` a species' name, and `telperion_text_free` frees a family you were handed. `telperion_session_grow_to` made room for `telperion_session_step_year`, which counts years and not to an age. `telperion_mesh_material_params_v2` lost its `_v2`, and `telperion_wind_reset` is gone. [What to call instead](docs/migration-0.7.0.md#c).
+- **C takes the wind's direction in degrees**, not radians, in `telperion_wind_step`, and a crown's centre has Y up. Unreal's wind is unchanged: 0 degrees blows every tree toward the world's -Y and 90 toward +X, however it is turned.
 - **A game with the Unreal plugin can be packaged again.** Cooking stopped because the plugin preferred a default leaf material older than its own code.
 
 The landscape page.
 
+- **A tree's twigs stay fine and joined at middle distance.** From some way off its grouped twigs hung loose in the air and were too coarse. Each now starts on the wood it grows from, and they get finer in five sizes as you walk closer. Birch, oak, willow and spruce gain most. A forest's trees take about 10 % more memory on the way to the card, and a picture up to 5 % more of its time. At 14 m a tree without its full detail still has twigs that are too wide. In npm the twigs of `steps` are as before.
 - **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs at most about 2.4 GB on a Mac, where it took 8.2, and planting takes about 5 s longer. On a desktop computer, flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
 
 ## 0.6.2

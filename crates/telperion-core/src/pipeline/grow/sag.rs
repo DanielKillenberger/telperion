@@ -118,6 +118,7 @@ pub(super) fn hung(arena: &Arena, traits: &Traits) -> crate::Result<Vec<Hung>> {
             key: s.key,
             lever: lever.map(|x| x as f32),
             length: s.length as f32,
+            order: s.order,
         }
     };
     let mut out: Vec<Hung> = limbs.map(limb).collect();

@@ -217,7 +217,7 @@ A Japanese maple of 40 years ends at 190 triangles, a weeping willow at 260, and
 
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers from the side to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
-`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers, or with leaves that close on themselves as a needle does, also has `aAlong` (in normalised bytes where nothing flowers), of which two numbers count: the first how far along its petal a flower's vertex stands, the third which side of itself a leaf shows, 0.25 the upper and 0.5 the under one alone, 0 both. Leaves take the gloss and tint of the leaf up close as one mean, `output.steps.leaf`, and `maps: false` leaves that out. A leaf whose lobes or teeth its mesh does not follow has a `uv` for its outline; a birch's, for one, is drawn whole and has none. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
+`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. Where the tree flowers, or its leaves are needles or folded, as a date palm's, a vertex also has `aAlong` (in normalised bytes where nothing flowers), of which two numbers count: the first how far along its petal a flower's vertex stands, the third which side of itself a leaf shows, 0.25 the upper and 0.5 the under one alone, 0 both. Leaves take the gloss and tint of the leaf up close as one mean, `output.steps.leaf`, and `maps: false` leaves that out. A leaf whose lobes or teeth its mesh does not follow has a `uv` for its outline; a birch's, for one, is drawn whole and has none. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
 
 ### Your own snow and wind
 
@@ -261,9 +261,8 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-- A step is within 10 % of the brightness of the tree it stands for, with the sun behind you, against it and from above, with three exceptions. With the sun behind you, the coarsest steps of an old spruce are too bright: at 60 years it is 12 to 16 % brighter from 800 m on (under `WebGPURenderer` 10 to 21 % from 560 m on). A pine of 40 years is 11 % brighter against the sun from 25 m, under `WebGPURenderer` alone. And a Yoshino cherry in flower is 16 to 19 % brighter from above in its steps for 400 m and more.
+- A step is within 10 % of the brightness of the tree it stands for, with the sun behind you, against it and from above, with three exceptions. The pine's figure is the mean of ten trees, the others of two or three. With the sun behind you, the coarsest steps of an old spruce are too bright: at 60 years it is 12 to 16 % brighter from 800 m on (under `WebGPURenderer` 10 to 21 % from 560 m on). A pine of 40 years is 11 % brighter against the sun from 25 m, under `WebGPURenderer` alone. And a Yoshino cherry in flower is 16 to 19 % brighter from above in its steps for 400 m and more.
 - **The bias of your shadow map.** The steps let through as much sun as the tree does under a shadow map with a `normalBias` of 5 cm (`light.shadow.normalBias = 0.05`). A tighter bias darkens the tree up close, because its leaves then shade one another from nearer. At 1 cm the steps come out 5 to 15 % too bright against the sun.
-- Under `WebGPURenderer` on a graphics card a Japanese maple's distant steps are still too thin, though less so than in 0.6.x: its steps for 140 to 570 m cover 86 to 95 % of the tree from the side and are 11 to 29 % darker against the sun. Under WebGL they cover 97 to 99 %. An oak is the same under both.
 - The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are new in 0.6.2. A hundred triangles show one tree brighter and its neighbour darker, so each figure is the mean of several trees of different seeds, two or three for brightness and up to ten for what is covered, over those steps from its lowest to its highest, with the single trees in brackets. All are a share of what the tree itself shows; "from the side" is the worst of eight sides:
 
   | Tree | Brightness, sun behind you | Against the sun | From above | Covers from above | From the side |
@@ -296,21 +295,18 @@ The leaf mesh is a plain carrier. Where the family lobes or serrates the margin,
 If you draw the raw arrays yourself, use the mask in this way:
 
 ```ts
-import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter } from "three";
+import { BufferAttribute } from "three";
+import { outline } from "telperion/three";
 
 const { mask } = output.foliage!;
 if (mask) {
   geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2)); // beside foliage.positions
-  const outline = new DataTexture(mask.texels, mask.edge, mask.edge); // clamps to its edges
-  outline.magFilter = LinearFilter;
-  outline.minFilter = LinearMipmapLinearFilter;
-  outline.generateMipmaps = outline.needsUpdate = true;
-  material.map = outline; // or in your own shaders, the shadow's too:
+  material.map = outline(mask); // or in your own shaders, the shadow's too:
   material.alphaTest = 0.5; // if (texture2D(outline, vUv).a < 0.5) discard;
 }
 ```
 
-Let the device make the mip levels. The alpha outside a narrow leaf is a little above zero so that the leaf keeps its area when it covers only a few pixels.
+`outline` also makes the smaller copies of the picture that a distant leaf reads. In a renderer of your own make them alike: each texel the mean of the four it stands for, and the last, a single texel, at least one half. A leaf seen edge-on reads that one alone, and vanishes where it falls short. The alpha outside a narrow leaf is a little above zero so that the leaf keeps its area when it covers only a few pixels.
 
 ## Motion
 
