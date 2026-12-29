@@ -1,0 +1,205 @@
+diff --git i/crates/telperion-core/src/pipeline/grow/engine.rs w/crates/telperion-core/src/pipeline/grow/engine.rs
+index 38831780e..a2ab28293 100644
+--- i/crates/telperion-core/src/pipeline/grow/engine.rs
++++ w/crates/telperion-core/src/pipeline/grow/engine.rs
+@@ -653,6 +653,7 @@ impl GrowthSession {
+                 &mut self.sag_scratch,
+             )?;
+             self.pending_creep = None;
++            super::sag::tell(&self.arena, &self.borne, self.age);
+         }
+         Ok(())
+     }
+diff --git i/crates/telperion-core/src/pipeline/grow/propose.rs w/crates/telperion-core/src/pipeline/grow/propose.rs
+index 092717907..88cd745d6 100644
+--- i/crates/telperion-core/src/pipeline/grow/propose.rs
++++ w/crates/telperion-core/src/pipeline/grow/propose.rs
+@@ -236,7 +236,7 @@ pub fn plan_proposals_with_reiter(
+             SinkKind::Apex => CandPlan::Apex {
+                 heading: s.heading_v3(),
+                 side: s.side_v3(),
+-                pull: apex_pull(s, cand.grad_light, cand_reit, year, traits, mc),
++                pull: apex_pull(s, cand.grad_light, cand.level, cand_reit, year, traits, mc),
+             },
+         }
+     }));
+@@ -247,11 +247,15 @@ pub fn plan_proposals_with_reiter(
+ fn apex_pull(
+     s: &Segment,
+     grad_light: V3,
++    level: f64,
+     reit: f64,
+     year: u32,
+     traits: &Traits,
+     mc: &ModelConstants,
+ ) -> V3 {
++    // Throwaway: what shade leaves of the upward turn.
++    let half = super::sag::tried("TRY_HALF");
++    let lit = 1.0 - (super::sag::tried("TRY_LIMB") - 1.0) / (1.0 + (level.max(0.0) / half).powi(2));
+     let h = s.heading_v3();
+     let sd = s.side_v3();
+     let lam_c = traits.lam_clamped(mc);
+@@ -323,7 +327,9 @@ fn apex_pull(
+             + (1.0 - s.pa)
+                 * traits.branch_activity()
+                 * (1.0 - traits.whorl_strength)
+-                * (0.26 + 0.35 * f64::from(s.drive));
++                * (0.26 + 0.35 * f64::from(s.drive))
++                * super::sag::tried("TRY_FIXED");
++        let theta_raw = if theta_raw > 0.0 { theta_raw * lit } else { theta_raw };
+         let theta = if crown_ceil > 0.0 {
+             let t_flat = if theta_raw > 0.0 {
+                 theta_raw * (1.0 - crown_ceil)
+@@ -391,7 +397,7 @@ fn apex_pull(
+     let eta = wander_perp(key_mix(s.key, u64::from(year), TAG_WANDER, 0), h, sd);
+     let drift_term = scale(eta, traits.wander_at(s.pa));
+     let ortho = if s.order > 0 {
+-        traits.shoot_orthotropy * (1. - crown_ceil)
++        traits.shoot_orthotropy * (1. - crown_ceil) * lit
+     } else {
+         0.
+     };
+diff --git i/crates/telperion-core/src/pipeline/grow/sag.rs w/crates/telperion-core/src/pipeline/grow/sag.rs
+index 36d1b6462..af2da57b3 100644
+--- i/crates/telperion-core/src/pipeline/grow/sag.rs
++++ w/crates/telperion-core/src/pipeline/grow/sag.rs
+@@ -136,7 +136,7 @@ fn lever(q_tip: V3, way: V3, beyond: f64, own: f64) -> V3 {
+ /// What each segment last bore: the level part of its bending moment, in
+ /// newton metres, the radius of the wood that bore it, and the pitch the
+ /// segment was laid at, in radians.
+-pub type Borne = [f32; 4];
++pub type Borne = [f32; 6];
+ 
+ /// How far wood must stand off its own pitch, in radians, before its new ring
+ /// pulls with all its strength. Leaning sugi stems pulled harder up to 30
+@@ -170,7 +170,7 @@ pub fn bend_year(
+             store: "wood strain",
+             needed: (n * std::mem::size_of::<Borne>()) as u64,
+         })?;
+-    borne.resize(n, [0.; 4]);
++    borne.resize(n, [0.; 6]);
+     sag_into(scratch, arena, traits, 1.0, Some(borne))?;
+     let pose = &scratch.pose;
+     for (i, s) in arena.segs.iter_mut().enumerate() {
+@@ -382,6 +382,8 @@ fn sag_into(
+     refill(sides, n, [1.0, 0.0, 0.0], needed)?;
+     refill(rots, n, MAT3_ID, needed)?;
+ 
++    let mut by = vec![[[0.0f64; 3]; 2]; n];
++    let (heavy, righting) = (tried("TRY_WEIGHT"), tried("TRY_RIGHT"));
+     for i in 0..n {
+         let s = &segs[i];
+         if !s.alive() {
+@@ -452,12 +454,13 @@ fn sag_into(
+         let grown = mat_vec(&r_parent, h_v);
+         let mut turn = [0.0; 3];
+         let mut pitch_laid = 0.0;
++        by[i] = if s.parent == u32::MAX { [[0.0; 3]; 2] } else { by[s.parent as usize] };
+         if radius_now > 0.0 && fibre > 0.0 && s.length > 0.0 {
+             let pa = fibre * traits.wood_pa(order, reit);
+             let stiff = |r: f64| pa * std::f64::consts::PI * r.powi(4) / 4.0;
+             let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
+             if let Some(borne) = &mut year {
+-                let [mx, my, was, laid] = borne[i].map(f64::from);
++                let [mx, my, was, laid, ..] = borne[i].map(f64::from);
+                 let laid = if was > 0.0 {
+                     laid
+                 } else {
+@@ -474,13 +477,17 @@ fn sag_into(
+                     bend,
+                     traits.creep_ratio,
+                 );
++                turn = scale(turn, heavy);
++                by[i][0] = add(by[i][0], turn);
+                 if grew {
+                     let ring = 2.0 * traits.reaction_strain * 1e-6 * s.length;
+                     let lift = ring * (1.0 / was - 1.0 / radius_now);
+                     let off = traits.held_pitch(s, laid, base_pos[2], reit)
+                         - grown[2].clamp(-1.0, 1.0).asin_fixed();
+                     let up = unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3]);
+-                    turn = add(turn, scale(up, righted(off, lift)));
++                    let raised = scale(up, righting * righted(off, lift));
++                    turn = add(turn, raised);
++                    by[i][1] = add(by[i][1], raised);
+                 }
+             } else if was.is_some() || w_local[i] + w_dist[i] > 0.0 {
+                 // What was gathered is the leaves that are gone.
+@@ -506,6 +513,8 @@ fn sag_into(
+                 (GRAVITY * arm[0]) as f32,
+                 radius_now as f32,
+                 pitch_laid as f32,
++                borne[i][4] + dot(by[i][0], unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3])) as f32,
++                borne[i][5] + dot(by[i][1], unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3])) as f32,
+             ];
+         }
+ 
+@@ -656,6 +665,33 @@ pub fn measure_sag_delta(arena: &Arena, pose: &SaggedPose, traits: &Traits) -> S
+     }
+ }
+ 
++/// Throwaway: a switch, one when unset.
++pub(super) fn tried(n: &str) -> f64 {
++    std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(1.0)
++}
++
++/// Throwaway: the living wood of a year with the pitch it was laid at and what turned it since.
++pub(super) fn tell(arena: &Arena, borne: &[Borne], year: u32) {
++    let (Ok(to), Ok(years)) = (std::env::var("TRY_BENT"), std::env::var("TRY_YEARS")) else {
++        return;
++    };
++    if !years.split(',').any(|y| y.parse() == Ok(year)) {
++        return;
++    }
++    let main = super::arena::mark_main_stem(&arena.segs);
++    let mut out = Vec::new();
++    for (i, s) in arena.segs.iter().enumerate().filter(|(_, s)| s.alive()) {
++        let (b, t) = (s.base_v3(), s.tip_v3());
++        let p = if s.parent == u32::MAX { -1.0 } else { f64::from(s.parent) };
++        for v in [f64::from(year), i as f64, p, f64::from(u8::from(main[i])), f64::from(s.order), f64::from(s.birth_year), s.length, b[0], b[1], b[2], t[0], t[1], t[2],
++            f64::from(borne[i][3]), f64::from(borne[i][4]), f64::from(borne[i][5]), s.section, arena.seg_leaf_area(i), s.pa, f64::from(s.drive)] {
++            out.extend_from_slice(&v.to_le_bytes());
++        }
++    }
++    use std::io::Write;
++    std::fs::OpenOptions::new().create(true).append(true).open(to).unwrap().write_all(&out).unwrap();
++}
++
+ #[cfg(test)]
+ #[path = "sag_tests.rs"]
+ mod tests;
+diff --git i/crates/telperion-core/src/pipeline/grow/sinks.rs w/crates/telperion-core/src/pipeline/grow/sinks.rs
+index c35a212d0..c1d61d349 100644
+--- i/crates/telperion-core/src/pipeline/grow/sinks.rs
++++ w/crates/telperion-core/src/pipeline/grow/sinks.rs
+@@ -37,6 +37,7 @@ pub struct SinkCandidate {
+     pub grad_light: V3,
+     pub pa_new: f64,
+     pub share: f64,
++    pub level: f64,
+ }
+ 
+ /// Basal trunk reiteration identity in `[0, 1]` for a sink candidate, derived
+@@ -239,6 +240,7 @@ pub fn build_sink_candidates(
+                         relay,
+                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_DRAW, 0)),
+                         grad_light: light_pull(light, traits, s.order, tip),
++                        level: light.sample(tip),
+                         pa_new: s.pa,
+                         share: 1.0,
+                     });
+@@ -271,6 +273,7 @@ pub fn build_sink_candidates(
+                         relay: 0.0,
+                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_BEARER_DRAW, 0)),
+                         grad_light: [0.0; 3],
++ level: 1.0,
+                         pa_new: s.pa,
+                         share: 1.0,
+                     });
+@@ -414,6 +417,7 @@ pub fn build_sink_candidates(
+                             relay: 0.0,
+                             u_draw: 0.0,
+                             grad_light: [0.0; 3],
++ level: 1.0,
+                             pa_new: pa_epi,
+                             share,
+                         });
