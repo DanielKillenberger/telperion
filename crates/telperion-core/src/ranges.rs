@@ -133,6 +133,11 @@ pub const fn default_curtain_step_clearance() -> f64 {
 pub const fn default_twig_slenderness() -> f64 {
     146.0
 }
+/// The shortest length of wood the surface can draw, in metres.
+pub const LEAST_THORN: f64 = 1e-4;
+pub const fn default_thorn_length() -> f64 {
+    0.02
+}
 
 pub const fn default_socket_containment() -> f64 {
     0.9
