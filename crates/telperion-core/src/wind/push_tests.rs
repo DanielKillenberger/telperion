@@ -383,12 +383,13 @@ fn what_a_cut_leaves_bends_and_stays_on() {
     }
     // On 1 of 24 spruces the median twig turns by 2.4 degrees and not by three;
     // it was 1, by 1.9, before trees bent by their load.
-    // One cut in twelve leaves a spruce no stub at all, so they are asked for
-    // of the six together, which leave 52.
+    // One cut in eight leaves a spruce no stub at all, so they are asked for
+    // of the eight together. The first six left 45, and 18 since twigs differ
+    // in strength, by chance: 24 spruces leave 472 stubs, and left 503.
     let mut stubs = 0;
     let spruce = |seed| stiffest_stub(Preset::NorwaySpruce, seed, &mut stubs);
-    over_seeds("a cut spruce's stubs", 6, UNDER_ONE, spruce).holds(5, 3.1);
-    assert!(stubs > 24, "the six cuts left {stubs} stubs");
+    over_seeds("a cut spruce's stubs", 8, UNDER_ONE, spruce).holds(7, 3.1);
+    assert!(stubs > 32, "the eight cuts left {stubs} stubs");
 }
 
 /// How little the stubs of `preset`, cut, give way to the hand, 1 at the bar:

@@ -3595,7 +3595,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 75 * sh . bearer_radius )",
+    "site": ". max ( 0 . 75 * ( 1 . 0 + 1e - 12 ) * sh . bearer_radius )",
     "classification": "numeric",
     "reason": "The fork collar blends into its bearer. This sets a local socket radius without limiting growth."
   },
@@ -3940,6 +3940,24 @@
     "site": "if known | | out . total_leaf < = 0 . 0 | | out . limbs . iter ( ) . any ( | b | ! b . limb . bare ) {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/strength.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The upward part of a unit direction, held to its own range against rounding and taken as none where it points down."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 0003 )",
+    "classification": "numeric",
+    "reason": "The radius of the finest living shoot, with the same 0.3 mm floor as every twig: a weak shoot thins to it and no further."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 0 . 55 * reach )",
+    "classification": "numeric",
+    "reason": "Keeps the least length of a shoot below what its species reaches, so a tree of short shoots still varies. It lowers a floor and stops no growth."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
