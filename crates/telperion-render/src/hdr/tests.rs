@@ -25,6 +25,78 @@ fn the_clay_room_is_handed_through_and_only_the_cinema_grade_darkens_the_corners
 
 const SIZE: (u32, u32) = (256, 64);
 
+#[test]
+fn moving_canvas_filters_display_light_then_returns_to_exact_edges() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let out = output(&gpu, crate::STILL_FORMAT, 4);
+    if out.samples != 4 {
+        return;
+    }
+    let mut hdr = Hdr::new(&gpu, out);
+    let frame = Frame::from_surface(&gpu, Surface { samples: 1, ..out }, "canvas", SIZE);
+    let view = pass::attachment_with_usage(
+        &gpu,
+        "samples",
+        out.format,
+        SIZE,
+        4,
+        wgpu::TextureUsages::TEXTURE_BINDING,
+    )
+    .create_view(&Default::default());
+    hdr.bind_canvas_samples(&gpu, &view);
+    hdr.ready(
+        &gpu,
+        SIZE,
+        Grade {
+            exact: true,
+            cinema: false,
+        },
+    );
+    let fill = fill_pipeline(&gpu, FORMAT, 4, !0);
+    let mut camera = crate::landscape::landscape_camera_at(0.);
+    let mut row = |step: i32| {
+        for i in 0..=10 {
+            if step == 1 {
+                camera.target.x += 0.1;
+            }
+            hdr.track_view(&gpu, camera, f64::from(step * 11 + i) * 40.);
+        }
+        let mut encoder = gpu.encoder(&Default::default());
+        {
+            let mut pass = open(
+                &mut encoder,
+                "edge",
+                hdr.scene().colour,
+                None,
+                wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                None,
+                wgpu::StoreOp::Store,
+                None,
+            );
+            pass.set_pipeline(&fill);
+            pass.set_scissor_rect(128, 0, 128, 64);
+            pass.set_blend_constant(wgpu::Color::WHITE);
+            pass.draw(0..3, 0..1);
+        }
+        let target = Output {
+            colour: &view,
+            resolve: Some(frame.target().colour),
+            depth: None,
+        };
+        hdr.present(&mut encoder, target, false, None);
+        gpu.submit([encoder.finish()]);
+        let still = readback(&gpu, &frame, SIZE.0, SIZE.1, Default::default()).unwrap();
+        [126, 127, 128, 129].map(|x: usize| still.rgba[x * 4])
+    };
+    assert_eq!(row(0), [0, 0, 255, 255]);
+    let [left, a, b, right] = row(1);
+    assert_eq!([left, right], [0, 255]);
+    assert!(a.abs_diff(137) <= 1 && b.abs_diff(225) <= 1, "{a} {b}");
+    assert_eq!(row(2), [0, 0, 255, 255]);
+}
+
 /// A patch of the float picture and the radiance it is filled with.
 type Patch = ([u32; 2], [f64; 3]);
 

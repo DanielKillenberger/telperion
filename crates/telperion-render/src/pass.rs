@@ -57,14 +57,31 @@ impl<'a> Target<'a> {
 }
 
 /// A render target of this format, size and sample count. Only a single-sample
-/// texture is ever copied out of - a multisampled attachment is resolved, never
-/// read - so only it asks to be a copy source.
+/// texture is ever copied out of, so only it asks to be a copy source.
 pub fn attachment(
     gpu: &Gpu,
     label: &str,
     format: wgpu::TextureFormat,
     size: (u32, u32),
     samples: u32,
+) -> wgpu::Texture {
+    attachment_with_usage(
+        gpu,
+        label,
+        format,
+        size,
+        samples,
+        wgpu::TextureUsages::empty(),
+    )
+}
+
+pub(crate) fn attachment_with_usage(
+    gpu: &Gpu,
+    label: &str,
+    format: wgpu::TextureFormat,
+    size: (u32, u32),
+    samples: u32,
+    extra: wgpu::TextureUsages,
 ) -> wgpu::Texture {
     let copied = if samples == 1 {
         wgpu::TextureUsages::COPY_SRC
@@ -87,7 +104,7 @@ pub fn attachment(
         sample_count: samples,
         dimension: wgpu::TextureDimension::D2,
         format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | copied | sampled,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | copied | sampled | extra,
         view_formats: &[],
     })
 }
