@@ -80,7 +80,7 @@ You change no code, and a tree never cut stays as it is.
 - **A saved cut tree opens as it was shown.** `ApplyCuts` in Unreal and `telperion_session_cut` in C grow the tree again and cut it. The tree then had up to a third more leaves than the one you had seen, and thin sawn twigs had no cut face. Now, but for a few, the same leaves stand in the same places. A palm cut below its crown still loses its lowest fronds when it is opened again. The cuts you stored stay as they are and open this way too.
 - **The limbs of a cut tree lift in the year after the cut.** A limb that has lost weight used to jump up at once, which the tree on screen had never done. It now rises when the tree grows its next year.
 - **In Rust**, a crate that uses `telperion-core` without its default features asks for `cuts` to call `GrowthSession::cut`.
-- **A topped tree always finds a new leader while a living tip is left.** When the tree sprang up under the saw and lost its new leader too, no branch followed it: 2 of 36 cut spruces stayed headless. The next branch now takes over, also when a leader is cut years later.
+- **A topped tree always finds a new leader while a living tip is left.** 2 of 36 cut spruces stayed headless, because the tree sprang up under the saw and lost its new leader too. Its limbs now wait for the next year, and when a leader is cut years after it took over, the next branch follows it.
 
 ### Thin shoots no longer stand as dark dots
 
