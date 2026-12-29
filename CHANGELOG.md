@@ -10,6 +10,16 @@ You change no code, and no tree changes until you ask for it.
 - **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
 - **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
 
+### Trunks can bear prickles
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/prickleDensity`** is how many cones of cork a square metre of young bark bears, as on a kapok or a silk floss tree. 200 to 300 looks like a young silk floss trunk.
+- **`prickleLength`, `prickleHook` and `prickleLife`** beside it say how far they stand out in metres, how far their points bend back, and how many years one lasts.
+- **They age with the bark.** As a trunk widens, its prickles move apart and new ones grow on the new bark between them. In the end they wear down and drop, so an old trunk is nearly bare while its young limbs are still armed.
+- **Studio, three.js and glTF files carry them.** In three.js they are one more instanced mesh, named `prickles`; `tree.cut` and the wind take them along. A stored tree output has none until you build it again.
+- **Unreal does not draw them yet.**
+
 ### In three.js each stem a cut lets go of falls by itself
 
 **If you call `tree.cut` in three.js, change that line**: it now returns a list. [What to change](docs/migration-next.md).

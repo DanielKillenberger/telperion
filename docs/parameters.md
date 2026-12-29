@@ -4996,7 +4996,7 @@ How far a prickle's point bends back toward the foot of its limb: at 0 it stands
 
 How long a prickle lasts in the mean before the bark sheds it, wearing down over its last years. Each has its own span, from half of this to one and a half times it. Read where `prickleDensity` is above zero.
 
-- real, yr, [0, ∞], default 15
+- real, yr, [0, ∞], default 25
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 54, as invalid value `prickleLife`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.

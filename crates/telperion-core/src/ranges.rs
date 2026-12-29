@@ -142,7 +142,7 @@ pub const fn default_prickle_length() -> f64 {
     0.022
 }
 pub const fn default_prickle_life() -> f64 {
-    15.0
+    25.0
 }
 
 pub const fn default_socket_containment() -> f64 {
