@@ -11,6 +11,10 @@ const BIAS: f64 = 0.05;
 /// A triangle, and where its corners lie on the leaf if it is one.
 type Shown = ([Vec3; 3], Option<[[f32; 2]; 3]>);
 
+/// What calls back with every triangle there is. A tree has too many to hold
+/// them all.
+type Told<'a> = &'a dyn Fn(&mut dyn FnMut(&Shown));
+
 /// What stands nearest along one direction, in metres, over an even grid.
 struct Depth {
     axes: [Vec3; 3],
@@ -21,7 +25,7 @@ struct Depth {
 }
 
 impl Depth {
-    fn of(shown: &[Shown], cut: Option<&Cut>, to: Vec3, (low, high): (Vec3, Vec3)) -> Self {
+    fn of(shown: Told, cut: Option<&Cut>, to: Vec3, (low, high): (Vec3, Vec3)) -> Self {
         let to = to.normalized();
         let side = if to.y.abs() > 0.99 { Vec3::X } else { Vec3::Y };
         let across = side.cross(to).normalized();
@@ -31,7 +35,7 @@ impl Depth {
             middle: low.lerp(high, 0.5),
             near: vec![(f64::MIN, None); EDGE * EDGE],
         };
-        shown.iter().for_each(|t| depth.draw(t, cut));
+        shown(&mut |t| depth.draw(t, cut));
         depth
     }
 
@@ -104,9 +108,9 @@ fn the_sun_reaches_a_spruces_steps_as_the_spruce() {
 
 #[test]
 fn the_sun_reaches_a_pines_steps_as_the_pine() {
-    // The sun from behind lies 8 % too bright on a pine's steps, of the tenth
-    // allowed. It is 8.6 % since shoots differ in strength, and 19 of 24 pines
-    // that were held to the bar are 15; the worst was 11 % over it, now 18 %.
+    // With the sun behind the eye a pine's steps are 8 % too bright, of the tenth
+    // allowed, so about seven of ten pines keep the bar: 68 of 96 before shoots
+    // differed in strength and 69 since, and of the 24 asked here 19 and 16.
     let (kind, age) = (Preset::ScotsPine, Some(12.0));
     let pine = |f: Family| off(&in_the_sun(&aged(kind, age, f.skeleton.seed)));
     let pine = each_seed((kind, age), 24, pine);
@@ -143,19 +147,24 @@ fn in_the_sun(family: &Family) -> [(String, Vec<f64>); 2] {
     let (element, leaves) = g.leaves.as_ref().unwrap();
     let cut = Cut::of(element);
     let wood = |s: &Step| triangles(&points(&s.wood.positions), &s.wood.indices, None);
-    let mut tree = wood(g.steps.last().unwrap());
-    for i in 0..leaves.len() {
+    let limbs = wood(g.steps.last().unwrap());
+    let leaf = |i: usize| {
         let m = leaves.matrix(i);
         let place = |p: &Vec3| crate::foliage::transform_point(&m, *p);
         let on: Vec<_> = element.positions.iter().map(place).collect();
-        tree.extend(triangles(&on, &element.indices, Some(&element.coords)));
-    }
-    let held = boxes::extent(tree.iter().flat_map(|t| t.0));
+        triangles(&on, &element.indices, Some(&element.coords))
+    };
+    let tree = |to: &mut dyn FnMut(&Shown)| {
+        limbs.iter().for_each(&mut *to);
+        (0..leaves.len()).for_each(|i| leaf(i).iter().for_each(&mut *to));
+    };
+    let corners = limbs.iter().flat_map(|t| t.0);
+    let held = boxes::extent(corners.chain((0..leaves.len()).flat_map(&leaf).flat_map(|t| t.0)));
     // From two sides, a quarter of a turn apart.
     let eyes = [Vec3::new(0.8, 0.0, 0.6), Vec3::new(-0.6, 0.0, 0.8)];
     [("beyond", -1.0), ("behind", 1.0)].map(|(name, toward)| {
         let sun = |eye: Vec3| (eye * toward + Vec3::Y * 0.8).normalized();
-        let reached = |shown: &[Shown]| {
+        let reached = |shown: Told| {
             let depth = |to| Depth::of(shown, cut.as_ref(), to, held);
             let from = |&eye: &Vec3| depth(eye).reached(&depth(sun(eye)));
             eyes.iter().map(from).sum::<f64>()
@@ -173,7 +182,7 @@ fn in_the_sun(family: &Family) -> [(String, Vec<f64>); 2] {
             ));
             let lit = f.normals.as_chunks::<4>().0.iter().map(|n| f64::from(n[3]));
             let lit = lit.sum::<f64>() / 127.0 / f.placements.len() as f64;
-            reached(&shown) * (1.0 - aside * (1.0 - lit)) / whole
+            reached(&|to| shown.iter().for_each(to)) * (1.0 - aside * (1.0 - lit)) / whole
         };
         (
             format!("the sun {name}"),

@@ -54,7 +54,7 @@ Decided on the trial's pictures (host, 29 Dec 2026):
   - A far picture spent an eighth more leaf groups on the willow, nearly all with less leaf than one pixel. Such a group joins the nearest.
   - Line of sight took leaves as spread evenly in each cell of its grid. It counts eight parts of a cell now.
   - The test of glimpses through a crown read its 4000 leaves in runs, a few whole twigs. It reads the same number spread over the tree.
-  - The pine's steps in the sun are asked of 24 trees and 15 must keep, the same share as 5 of 8, with the worst bar as it was. 16 do. Known fault: a far pine with the sun behind it is 8.6 % too bright, 8.0 % before. The change to how leaves take light from behind is read against this test (host, 29 Dec 2026).
+  - The pine's steps in the sun are asked of 24 trees and 15 must keep, the same share as 5 of 8, with the worst bar as it was. 16 do. Of 96 pines 68 kept it before and 69 do now: a pine's steps are 8 % too bright with the sun behind the viewer, before this change as after it.
 - Known fault: a twig brushed by hand stretches with its reach. The solver bends each straight line out from a limb and keeps its length; a side twig that stands across such a line is carried by several, each turned by its own amount, and is drawn out between them. The longest twigs stand 15 % further out now, so theirs rose from 4.1 to 5.3 % over 192 oaks; up to a metre out nothing changed (4.5 %, now 3.9 %). It is how the solver sees a twig and no slip of a line, so it is not mended here (host, 29 Dec 2026).
 - Known fault, on master before this: an oak (seed 14, 30 years, cut at 0.35 of its height) loses the face of a stub 28 mm long when the cut tree is grown again. Here none of 288 cuts lost a stub.
 
