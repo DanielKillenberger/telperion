@@ -77,8 +77,8 @@ export function WindPanel(props: StageControls) {
         <polyline points={curve} fill="none" stroke="var(--bud)" strokeWidth="2.5" strokeLinejoin="round"/>
         <path d="M25 0V100" stroke="currentColor" strokeWidth="1.5"/>
       </svg>
-      {!preview && now >= track.until && <span className="wind-hint"
-        style={{ top: base < 0.5 ? 13 : 55 }}>Drag to draw wind</span>}
+      {!preview && !track.stroke.length && now >= track.until && <span className="wind-hint"
+        style={base < 0.5 ? { top: 9 } : { bottom: 30 }}>Draw the wind</span>}
       <div className="wind-axis"><span>−2 s</span><b>Now</b><span>+2 s</span><span>+4 s</span><span>+6 s</span></div>
     </div>
     <div className="line wind-actions">
