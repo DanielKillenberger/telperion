@@ -42,6 +42,11 @@ const LEAVES: [&str; 9] = [
     "hue",
 ];
 const FLOWERS: [&str; 5] = ["bloom", "fruit", "stalk", "cup", "eye"];
+/// The rows beside the flowers' that tell a leaf's year: when it comes out, when
+/// and how fast it turns, and how red.
+const YEAR: [&str; 3] = ["budburst", "senescence", "anthocyanin"];
+/// The rows that say which day is shown: no part's own.
+const SHOWN: [&str; 2] = ["displayphase", "seasonadvance"];
 /// A compound leaf's own rows in the canopy's group.
 const COMPOUND: [&str; 3] = ["leaflet", "rachis", "pinna"];
 
@@ -50,7 +55,14 @@ pub fn of(entry: &Entry) -> Option<Part> {
     let path = entry.path().to_lowercase();
     let (_, name) = path.rsplit_once('/')?;
     let has = |text: &str, words: &[&str]| words.iter().filter(|w| text.contains(**w)).count();
-    let flower = FLOWERS.iter().any(|w| name.starts_with(w));
+    let starts = |words: &[&str]| words.iter().any(|w| name.starts_with(w));
+    if path.starts_with("/bloom/") && starts(&YEAR) {
+        return Some(Part::Leaves);
+    }
+    if path.starts_with("/bloom/") && starts(&SHOWN) {
+        return None;
+    }
+    let flower = starts(&FLOWERS);
     if path.starts_with("/bloom/") || (path.starts_with("/material/") && flower) {
         return Some(Part::Flowers);
     }
@@ -149,6 +161,36 @@ mod tests {
         }
         for none in ["/canopy/spacing", "/traits/form/twigReachM"] {
             assert_eq!(part(none), None, "{none}");
+        }
+    }
+
+    #[test]
+    fn a_leaf_brings_its_year_and_a_flower_does_not() {
+        let mut maple = params::by_identity("japanese-maple").unwrap();
+        maple.bloom.budburst = 0.2;
+        maple.bloom.senescence = 0.7;
+        maple.bloom.senescence_duration = 0.1;
+        maple.bloom.anthocyanin = 0.9;
+        maple.bloom.season_advance = 0.4;
+        maple.bloom.display_phase = 0.8;
+        let beech = params::by_identity("european-beech").unwrap();
+        let year = |f: &Family| {
+            let b = &f.bloom;
+            [
+                b.budburst,
+                b.senescence,
+                b.senescence_duration,
+                b.anthocyanin,
+            ]
+        };
+        let day = |f: &Family| [f.bloom.season_advance, f.bloom.display_phase];
+        let leaves = taken(&beech, &maple, Part::Leaves).unwrap();
+        assert_eq!(year(&leaves), year(&maple));
+        let flowers = taken(&beech, &maple, Part::Flowers).unwrap();
+        assert_eq!(year(&flowers), year(&beech));
+        assert_eq!(flowers.bloom.petals, maple.bloom.petals);
+        for made in [leaves, flowers] {
+            assert_eq!(day(&made), day(&beech));
         }
     }
 

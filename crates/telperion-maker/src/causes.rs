@@ -101,8 +101,11 @@ fn find<'a>(cause: &str, rows: &'a [Row], today: &Family, sweep: &Sweep) -> Vec<
         None => (!bark || leaf) && !surface(row),
     };
     let flower = |row: &Row| parts::of(&row.entry) == Some(Part::Flowers);
+    // Flowers before the leaves are a matter of both.
+    let leaves = |row: &Row| parts::of(&row.entry) == Some(Part::Leaves);
+    let year = |row: &Row| leaf && leaves(row) && row.entry.path().starts_with("/bloom/");
     let mut found: Vec<(f64, &Row)> = (rows.iter().zip(&texts))
-        .filter(|(row, _)| first(row) && apt(row) && flowers == flower(row))
+        .filter(|(row, _)| first(row) && apt(row) && (flowers == flower(row) || year(row)))
         .map(|(row, text)| {
             let held = |(word, w): &(String, f64)| w * text.get(word).copied().unwrap_or(0.0);
             // A long meaning holds more words by chance.
@@ -313,6 +316,20 @@ mod tests {
         );
         assert!(told.contains("/bloom/rachis"), "{told}");
         assert!(!told.contains("/traits/"), "{told}");
+    }
+
+    #[test]
+    fn autumn_leaves_are_answered_with_what_reddens_them() {
+        for cause in [
+            "autumn leaves are golden, not red or coppery",
+            "leaves lack red autumn pigment",
+        ] {
+            let told = asked(cause, &mut BTreeSet::new());
+            assert!(told.contains("/bloom/anthocyanin"), "{cause}: {told}");
+            assert!(!told.contains("/bloom/petal"), "{cause}: {told}");
+        }
+        let told = asked("flowers open before the leaves", &mut BTreeSet::new());
+        assert!(told.contains("/bloom/budburst"), "{told}");
     }
 
     #[test]
