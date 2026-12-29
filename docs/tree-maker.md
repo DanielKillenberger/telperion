@@ -115,7 +115,8 @@ seen by somebody before it is published.
   trees span by half that range, any other parameter by a tenth. It opens no structure the tree lacks: what
   a leaf is made of, and any row whose first step from zero changes the trunk or
   the number of leaves by more than half, as a palm's rosette does to an oak, is
-  the agent's to open.
+  the agent's to open. So is the chance of a second leader or of stems from the
+  foot, where the start has none.
 - **Lowest limbs.** A start whose lowest limbs stand steeper than asked has its young
   side shoots opened before the first fit; a fit alone hardly brings them down.
 - **Colours.** Bark and leaves are matched to the photographs, or to the colour
