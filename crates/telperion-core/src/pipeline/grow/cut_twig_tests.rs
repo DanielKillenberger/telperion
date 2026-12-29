@@ -289,6 +289,11 @@ fn only_the_flowers_at_the_cut_go_with_its_bark() {
     assert_eq!(left_on(over, (0.6, -0.8), &buds), [0, 1]);
     // Dips a little below a level saw and comes up to it again.
     let dips = [(-0.2, 0.03), (-0.15, 0.02), (-0.05, -0.015), (0., 0.)];
-    let buds = [(1, -0.175, 0.035), (3, -0.01, 0.006), (3, -0.01, -0.012)];
-    assert_eq!(left_on(dips, (0., 1.), &buds), [0, 2]);
+    let buds = [
+        (1, -0.175, 0.035),
+        (3, -0.01, 0.006),
+        (3, -0.01, -0.012),
+        (2, -0.1217, 0.0207),
+    ];
+    assert_eq!(left_on(dips, (0., 1.), &buds), [0, 2, 3]);
 }
