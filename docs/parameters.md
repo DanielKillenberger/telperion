@@ -327,7 +327,7 @@ Further lean along the shoot on radials that face upward.
 - real, share of the radial, [-2, 2], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 7, as invalid input `lean rise`
-- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or needles combed flat (`sprayFlatten` one and `oppositeLeaves` zero), or broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or free needles combed flat (`sprayFlatten` one, `oppositeLeaves` and `scaleAppress` zero), or broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)
 - blend: linear; tuning: `leaf_lean_rise` (further lean along the shoot for leaves whose radial faces up), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/canopy/surfaceContact`
@@ -905,7 +905,7 @@ The share of its lowest leaflets a frond has lost by the end of its life. They d
 
 ### `/canopy/sprayFlatten`
 
-Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1).
+Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1). A shoot of scales or awls forks all round at 0 and flat at 1.
 
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
@@ -1087,23 +1087,43 @@ Lobes along each margin; 0 is an entire margin. The most is what the mask still 
 
 ### `/element/lobeDepth`
 
-How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses.
+How far each sinus cuts toward the midrib, 0 to 1, and how deep the gaps between the main veins are where `palmate` spreads them. At zero the blade is whole, whatever the lobe count says; at one the main veins stand as separate rays.
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 7, as invalid input `leaf lobe depth`
-- dormant: `lobeCount` zero
-- blend: linear; tuning: `leaf_lobe_depth` (how far each sinus cuts toward the midrib; at zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses), window its bounds (validated bound), steps 0.15 and 0.3
+- dormant: `lobeCount` and `palmate` zero
+- blend: linear; tuning: `leaf_lobe_depth` (how far each sinus cuts toward the midrib, and how deep the gaps between the main veins of a palmate leaf are; at zero the blade is whole, at one a palmate leaf is separate rays), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/element/lobeBluntness`
+
+How blunt the lobes end, the rays of a palmate leaf and the lobes along a midrib alike: 0 pointed, as a red oak's, 1 round, as a white oak's or a fig's.
+
+- real, share, [0, 1], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 15, as invalid input `leaf lobe bluntness`
+- dormant: `lobeCount` or `lobeDepth` zero, and `palmate` zero
+- blend: linear; tuning: `leaf_lobe_bluntness` (how blunt lobes and rays end, pointed at zero and round at one), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/palmate`
 
-Radiation from an axial blade to seven pointed rays from the petiole.
+How far the blade is laid out about main veins that leave the stalk together, instead of along one midrib. `mainVeins` counts them and `lobeDepth` cuts between them.
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 9, as invalid input `leaf palmate`
 - dormant: `card` or needle
-- blend: linear; tuning: `leaf_palmate` (radiation from an axial blade to seven pointed rays from the petiole), window its bounds (validated bound), steps 0.1 and 0.25
+- blend: linear; tuning: `leaf_palmate` (from a blade along one midrib to one about main veins that leave the stalk together), window its bounds (validated bound), steps 0.1 and 0.25
+
+### `/element/mainVeins`
+
+The main veins that leave the stalk together, the middle one with them. Between two odd counts the last pair is part grown. They stand closer the more there are.
+
+- real, veins, [1, 11], default 7
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 14, as invalid input `leaf main veins`
+- dormant: `palmate` zero
+- blend: linear; tuning: `leaf_main_veins` (main veins that leave the stalk of a palmate leaf together), window its bounds (validated bound), steps 1 and 2
 
 ### `/element/serrationDepth`
 
@@ -1137,13 +1157,13 @@ Flat blade at 0, four-sided shaft at 1, or its open lower half on a blade of two
 
 ### `/element/scaleAppress`
 
-Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap).
+Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap). A shoot whose leaves close on it forks, fully from 0.25, where they are short enough to clothe a branch of it.
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 12, as invalid input `leaf scale appression`
 - dormant: `card`
-- blend: linear; tuning: `leaf_scale_appress` (morphs a free blade or needle into a broad-based, keeled, forward-appressed conifer scale or awl), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_scale_appress` (morphs a free blade or needle into a broad-based, keeled, forward-appressed conifer scale or awl, whose shoot forks), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/axialSegments`
 
@@ -4963,6 +4983,15 @@ The length of a grown thorn, from its foot to its point. Read where `shootHarden
 - real, m, [0.0001, ∞], default 0.02
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 50, as invalid value `thornLength`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/deadWoodYearsPerCm`
+
+How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
+
+- real, yr/cm, [0, ∞], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 51, as invalid value `deadWoodYearsPerCm`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

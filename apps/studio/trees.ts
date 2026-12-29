@@ -28,18 +28,25 @@ export function recipe(params: GrowerParams, fallback?: string): string {
   const species = sourceTree(params)?.id ?? (!params.library && fallback || "ordinary");
   const { family } = presetToParams(presetById(species));
   const query = new URLSearchParams({ species, seed: String(params.seed), age: String(params.family.age) });
-  for (const p of PARAMETERS) {
-    if (p.path === "/age" || p.path === "/skeleton/seed") continue;
-    const value = readRow(params.family, p.path);
-    if (value !== readRow(family, p.path)) query.set(p.path, String(value ?? ""));
-  }
+  for (const [path, value] of Object.entries(changedRows(params.family, family))) query.set(path, value);
   return "?" + query;
+}
+
+/** The rows in which a tree differs from its base, as a link states them. One
+ * that changed its lobes states its main veins too: by those it is told from a
+ * link of before they had a row. */
+export function changedRows(family: Family, base: Family): Record<string, string> {
+  const differs = (path: string) => readRow(family, path) !== readRow(base, path);
+  const lobed = [...LOBES, "/element/lobeBluntness"].some(differs);
+  return Object.fromEntries(PARAMETERS.map(p => p.path)
+    .filter(path => path !== "/age" && path !== "/skeleton/seed" && (differs(path) || lobed && path === "/element/mainVeins"))
+    .map(path => [path, String(readRow(family, path) ?? "")]));
 }
 
 /** A link's or a Saved Look's rows on `base` under today's names, each as
  * `params/saved.rs` opens it. */
 export const currentNames = (stated: Record<string, string>, base: GrowerParams) =>
-  neighbourly(barkNames(stated, base.family), base.cleared ?? CLEARED[sourceTree(base)?.id ?? ""]);
+  neighbourly(keptRays(barkNames(stated, base.family), base), base.cleared ?? CLEARED[sourceTree(base)?.id ?? ""]);
 
 /** The curl from which bark is shed as paper, as `params/saved.rs` has it. */
 const PAPERY = 0.08;
@@ -65,6 +72,37 @@ function barkNames(rows: Record<string, string>, family: Family) {
   return stated;
 }
 
+const LOBES = ["/element/palmate", "/element/lobeCount", "/element/lobeDepth"];
+
+/** The two that came later: what states either is no older leaf. */
+const LOBES_NOW = ["mainVeins", "lobeBluntness"];
+
+/** The three where a built-in's own have changed since. */
+const LOBES_WERE: Record<string, readonly string[]> = { "japanese-maple": ["1", "3", "0.96"] };
+
+/** `keep_the_rays` in `params/saved.rs`: a link that states lobes and none
+ * of `LOBES_NOW` is from before `lobeDepth` cut between main veins too. What it leaves unsaid
+ * is what its tree had then, and a value a row never took stays, to be refused. */
+function keptRays(rows: Record<string, string>, base: GrowerParams) {
+  if (LOBES_NOW.some(row => `/element/${row}` in rows) || !LOBES.some(path => path in rows)) return rows;
+  const were = base.lobes ?? LOBES_WERE[sourceTree(base)?.id ?? ""];
+  const stated = LOBES.map((path, i) => rows[path] ?? were?.[i] ?? String(readRow(base.family, path)));
+  const taken = LOBES.every((path, i) => {
+    const row = PARAMETERS.find(p => p.path === path)!;
+    return stated[i].trim() && admit(row, Number(stated[i])) === Number(stated[i]);
+  });
+  if (!taken) return rows;
+  const [rays, lobes, depth] = stated.map(Number);
+  const lobed = lobes > 0 && depth > 0, mostly = Math.max(0, 2 * rays - 1);
+  const deeper = depth + (1 - depth) * (mostly * mostly * (3 - 2 * mostly));
+  return {
+    ...rows,
+    "/element/lobeCount": String(rays && !lobed ? 0 : lobes),
+    "/element/lobeDepth": String(!rays ? depth : lobed ? deeper : 1),
+    "/element/lobeBluntness": lobed && !rays ? "1" : "0",
+  };
+}
+
 /** How high and how hard each built-in kept its trunk bare while it did: what a
  * link that changed one of the two left unsaid. */
 const CLEARED: Record<string, readonly [string, string]> = {
@@ -74,11 +112,16 @@ const CLEARED: Record<string, readonly [string, string]> = {
   telperion: ["0.8", "0"], "weeping-willow": ["0.48", "8"], "yoshino-cherry": ["0.675", "12"],
 };
 
-/** The same two of a tree as it was published, or nothing where it states neither. */
-export function clearedOf(saved: unknown): Pick<GrowerParams, "cleared"> {
-  const form = (saved as { traits?: { form?: Record<string, unknown> } } | null)?.traits?.form;
+/** The same two of a tree as it was published, or nothing where it states
+ * neither, and its lobes where it is from before `LOBES_NOW`. */
+export function asPublished(saved: unknown): Pick<GrowerParams, "cleared" | "lobes"> {
+  const { traits, element } = (saved ?? {}) as { traits?: { form?: Record<string, unknown> }; element?: Record<string, unknown> };
+  const form = traits?.form;
   const { crownClearFrac: high, crownClearStrength: hard } = form ?? {};
-  return high === undefined ? {} : { cleared: [String(high), String(hard ?? 0)] };
+  return {
+    ...(high !== undefined && { cleared: [String(high), String(hard ?? 0)] as const }),
+    ...(element && !LOBES_NOW.some(row => row in element) && { lobes: LOBES.map(path => String(element[path.slice(9)])) }),
+  };
 }
 
 /** A tree once stated how high its trunk was kept bare and how hard, and now how
@@ -198,5 +241,5 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     id, name: String(entry.common_name), author: entry.author, licence: entry.licence, provenance: entry.provenance_json,
     ...(Array.isArray(entry.tags_json) && entry.tags_json.includes(FIND) && { found: Number(entry.created_at) }),
   };
-  return { name: library.name, params: { family, seed, library, preset: structuredClone(family), ...clearedOf(family_json) } };
+  return { name: library.name, params: { family, seed, library, preset: structuredClone(family), ...asPublished(family_json) } };
 }

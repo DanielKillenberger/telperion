@@ -9,7 +9,7 @@ use super::{
     station,
 };
 use crate::{
-    math::{Transcendental, Vec3},
+    math::{sort_by, Transcendental, Vec3},
     pipeline::foliage::{
         leaflet::{gained, laid, room, spaced, strength},
         outline, CanopyParams, Element, ElementParams,
@@ -152,7 +152,7 @@ impl Rows {
                 kept.push(u);
             }
         }
-        kept.sort_by(f64::total_cmp);
+        sort_by(&mut kept, f64::total_cmp);
         let cover = outline::carrier(&own);
         let wide = |u| outline::half_width(&own, u, cover) / outline::effective_width(&own);
         let half = |u: f64| {

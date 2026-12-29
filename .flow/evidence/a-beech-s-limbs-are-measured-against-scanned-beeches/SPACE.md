@@ -74,13 +74,13 @@ At 40 years the tree fills its own ground. From 60 to 100 years that ground more
 
 **But even a full crown would only just do.** At 8 m² it keeps 24 to 35 kg after paying for its leaves; the 50 cm tree in the lower wood keeps 44. So 44 cm in this wood is not certain even then. That is arithmetic, not a grown tree.
 
-**5. What holds the leaf back: few tips grow.** With both changes 400 to 760 living side tips stand above .6 of the height, and only one in ten to one in twenty adds a shoot in a year, 7 to 13 cm long. All of them earn more than they owe. The thick tree shows the same share. I have not measured why the others get nothing.
+**5. What holds the leaf back** is measured in [LEAF.md](LEAF.md): a new square metre of leaf on a tall tree costs about thirty times its own carbon in wood. *Corrected on 29 Dec 2026: this point first said that 400 to 760 living side tips stand in the upper crown and only one in ten to one in twenty adds a shoot in a year. That was wrong. The script counted every place where a tip had once stood. There are 35 to 90 living side tips on the thin trees, and about half of them grow.*
 
 ## What it means
 
 - **Neither change is worth building now.** The space rule is sound and costs nothing in the open, but it mends limbs that a tall wood already keeps short. In today's wood, where limbs do run out, it has little to strike above half the height.
 - **The tall wood is right and our crown cannot live in it yet.** The low wood hid that: it fed the tree on its neighbours' ground.
-- **The next question is why leaf stops at 60 years** while a quarter of the income is still left over at 60 years and a twelfth at 100. What does the sharing do with that carbon, and what does a new square metre of leaf cost in wood on a tall tree? I would measure that before any further rule or row.
+- **Why leaf stops at 60 years** is answered in [LEAF.md](LEAF.md).
 
 ## Weak points
 
@@ -95,4 +95,4 @@ At 40 years the tree fills its own ground. From 60 to 100 years that ground more
 - "Wood 0.6" differs in its gap too (.10), so it shows a fed tree, not the effect of height alone.
 - What is struck off leaves the books as litter.
 
-Scripts: [balance.py](balance.py), [even.py](even.py), [spare.py](spare.py), [tips.py](tips.py), with [catch.py](catch.py) and [reach.py](reach.py).
+Scripts: [balance.py](balance.py), [even.py](even.py), [spare.py](spare.py), [tipwhy.py](tipwhy.py), with [catch.py](catch.py) and [reach.py](reach.py).

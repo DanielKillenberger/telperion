@@ -5,7 +5,7 @@
 //! of the segments and needs no index.
 use super::arena::{Arena, Segment};
 use super::rng::V3;
-use crate::math::Vec3;
+use crate::math::{sort_by, Vec3};
 use crate::memory::reserve;
 use crate::tree::{node_key, CutFace, CutTool, Drawn, Grain, SawPlane};
 
@@ -87,9 +87,14 @@ impl Rings {
     /// The width of each ring of segment `i`, pith to bark, in metres: one
     /// for each year it has lived, zero where it gained nothing.
     pub fn of(&self, i: usize) -> impl Iterator<Item = f64> + '_ {
+        self.kept(i).map(decode)
+    }
+
+    /// The same as it is kept, a byte a ring.
+    pub(super) fn kept(&self, i: usize) -> impl Iterator<Item = u8> + '_ {
         self.years
             .iter()
-            .filter_map(move |year| year.get(i).map(|&gain| decode(gain)))
+            .filter_map(move |year| year.get(i).copied())
     }
 
     /// The columns, oldest first, to be written as they are.
@@ -229,26 +234,41 @@ pub(super) fn faces(arena: &Arena, tip: &[u32]) -> Vec<CutFace> {
         .filter(|face| tip[face.seg as usize] != u32::MAX)
         .map(|face| face_of(arena, face, tip[face.seg as usize]))
         .collect();
-    faces.sort_unstable_by_key(|face| face.at);
+    sort_by(&mut faces, |a, b| a.at.cmp(&b.at));
     faces
 }
 
 pub(super) fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
     let i = face.seg as usize;
+    let s = &arena.segs[i];
+    let wood = (radius(s.section), u32::from(s.birth_year), s.key);
+    face_on(arena.rings.of(i), wood, face, at)
+}
+
+/// The same of a dead limb, whose rings are `kept`.
+pub(super) fn dead_face_of(kept: &[u8], wood: (f64, u32, u64), face: &Sawn, at: u32) -> CutFace {
+    face_on(kept.iter().copied().map(decode), wood, face, at)
+}
+
+/// `face` on wood of the ring `widths` and of a radius, a year of birth and a
+/// key.
+fn face_on(
+    widths: impl Iterator<Item = f64>,
+    (thick, born, key): (f64, u32, u64),
+    face: &Sawn,
+    at: u32,
+) -> CutFace {
     let mut edge = 0.0;
-    let mut rings: Vec<f64> = arena
-        .rings
-        .of(i)
+    let mut rings: Vec<f64> = widths
         .map(|width| {
             edge += width;
             edge
         })
         .collect();
     // The kept widths add up to the limb's radius but for their rounding.
-    let scale = radius(arena.segs[i].section) / edge.max(f64::MIN_POSITIVE);
+    let scale = thick / edge.max(f64::MIN_POSITIVE);
     rings.iter_mut().for_each(|edge| *edge *= scale);
-    let born = u32::from(arena.segs[i].birth_year).max(1);
-    let sawn = (face.year + 1).saturating_sub(born) as usize;
+    let sawn = (face.year + 1).saturating_sub(born.max(1)) as usize;
     let ([x, y, z], offset) = face.plane;
     CutFace {
         at,
@@ -262,7 +282,7 @@ pub(super) fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
         },
         tool: face.tool,
         seed: face.seed,
-        wood: node_key(arena.segs[i].key, 0),
+        wood: node_key(key, 0),
         grain: face.grain,
         drawn: face.drawn,
     }

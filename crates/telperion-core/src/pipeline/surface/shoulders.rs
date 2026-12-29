@@ -89,6 +89,12 @@ fn weight(tree: &Tree, node: usize) -> f64 {
         * smoothstep(0.035, 0.105, tree.nodes[node].radius)
 }
 
+/// Whether `run` is a dead limb on living wood, whose bark no longer feels it.
+pub(super) fn dies_off(tree: &Tree, paths: &Paths, run: &Run) -> bool {
+    let bearer = &paths.runs[run.parent];
+    tree.nodes[paths.nodes[run.start + 1]].dead && !tree.nodes[paths.nodes[bearer.end - 1]].dead
+}
+
 pub(super) fn paths(tree: &Tree) -> crate::Result<Paths> {
     paths_with(tree, false)
 }
@@ -156,7 +162,7 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
             let r = tree.nodes[node].radius;
             let b = first.start_radius;
             let i = run.socket - paths.runs[run.parent].start;
-            if w > 0. && b > 0. && i > 0 {
+            if w > 0. && b > 0. && i > 0 && !dies_off(tree, paths, run) {
                 let ratio = b / r;
                 let dir = (first.position - tree.nodes[node].position).normalized();
                 add(

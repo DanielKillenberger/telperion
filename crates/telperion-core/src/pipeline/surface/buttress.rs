@@ -101,8 +101,7 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
     let flare_active = smoothstep(0.0, 0.15, (params.flare_radius - 1.0).max(0.0));
     let l_flare = (params.flare_falloff * height).max(0.0) * flare_active;
     let trunk_h = tree
-        .nodes
-        .iter()
+        .living()
         .map(|n| n.position.y - root.position.y)
         .fold(tree.stood.height - root.position.y, f64::max)
         .max(r0);

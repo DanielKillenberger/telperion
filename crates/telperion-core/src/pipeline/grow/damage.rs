@@ -121,6 +121,7 @@ fn truncate(arena: &mut Arena, i: usize, t: f64) {
     s.dormant_buds *= t;
     s.flags &= !FLAG_TERMINAL_ALIVE;
     thin(arena, i, t);
+    arena.dead_shorten(i, t);
 }
 
 /// Leaves the share `t` of each cohort's shoots on segment `i`.
@@ -362,7 +363,7 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTree
 
 /// The number a cut's unevenness is drawn from: the wood it went through, the
 /// year, and where, so that a second cut on the same wood is another cut.
-fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
+pub(super) fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
     let place = normal.iter().chain([offset]).fold(0u64, |sum, v| {
         sum.rotate_left(17).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ v.to_bits()
     });
@@ -375,6 +376,13 @@ fn taper(arena: &Arena, limbs: &LimbWood, i: usize) -> Taper {
     before.map_or_else(|| limbs.taper(i, &arena.segs[i]), |face| face.taper)
 }
 
+/// The radius of the heartwood of segment `i`, in metres.
+pub(super) fn heartwood(arena: &Arena, i: usize) -> f64 {
+    let s = &arena.segs[i];
+    let heartwood = s.section - s.sapwood - arena.seg_storage(i);
+    radius(heartwood.max(0.0))
+}
+
 /// The face a cut in `year` leaves on segment `end`, narrowing by `taper`, along `plane`.
 pub(super) fn sawn(
     arena: &Arena,
@@ -383,17 +391,16 @@ pub(super) fn sawn(
     plane: ([f64; 3], f64),
     (year, tool, grain): (u32, &CutTool, Grain),
 ) -> Sawn {
-    let s = &arena.segs[end];
-    let heartwood = s.section - s.sapwood - arena.seg_storage(end);
+    let key = arena.segs[end].key;
     Sawn {
         seg: end as u32,
         year,
-        heartwood: radius(heartwood.max(0.0)),
+        heartwood: heartwood(arena, end),
         taper,
         drawn: Drawn::default(),
         plane,
         tool: *tool,
-        seed: cut_seed(s.key, year, &plane),
+        seed: cut_seed(key, year, &plane),
         grain,
     }
 }

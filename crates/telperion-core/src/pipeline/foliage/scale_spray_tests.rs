@@ -343,6 +343,23 @@ fn spray_flatten_collapses_station_axes_into_lateral_shoot_plane_and_conserves_a
     }
 }
 
+/// How many leaves a shoot draws, each a copy of `stride` vertices: those whose
+/// triangles repeat the second leaf's. Its green cores follow them.
+fn leaves(shoot: &Element, stride: usize) -> usize {
+    let first = shoot.indices.iter().take_while(|&&i| (i as usize) < stride);
+    let rest = &shoot.indices[first.count()..];
+    let of = |i: &u32| *i as usize / stride;
+    let pattern: Vec<u32> = rest.iter().copied().take_while(|i| of(i) == 1).collect();
+    1 + rest
+        .chunks(pattern.len())
+        .enumerate()
+        .take_while(|(k, leaf)| {
+            let on = pattern.iter().map(|i| i + (k * stride) as u32);
+            leaf.iter().copied().eq(on)
+        })
+        .count()
+}
+
 #[test]
 fn conifer_shootlet_flattens_into_planar_imbricate_spray_with_valid_lods() {
     let mut base_f = crate::controls::family(Preset::NorwaySpruce);
@@ -419,8 +436,9 @@ fn fixed_seed_continuous_walk_zero_to_one_has_zero_pops() {
     let mut prev_x: Option<f64> = None;
     let mut prev_z: Option<f64> = None;
     let mut prev_y0: Option<f64> = None;
-    for step in 0..=10 {
-        let t = step as f64 / 10.0;
+    // A shoot forks over a fifth of the walk, so its steps are short.
+    for step in 0..=40 {
+        let t = step as f64 / 40.0;
         let f = blend::families(&start, &end, t).unwrap();
         assert!((f.element.scale_appress - t).abs() < 1e-12);
         assert!((f.canopy.spray_flatten - t).abs() < 1e-12);
@@ -641,9 +659,8 @@ fn scale_appress_walk_keeps_stable_grouping_across_scots_pine_and_threshold_blad
 
 #[test]
 fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
-    // Verify the 11-segment 2D feathery frond (1 central rachis + 6 primary
-    // pinnae + 4 forked secondary sub-pinnae) at both 15 mm Cedar scale and
-    // tiny 1 mm allowed element length:
+    // Verify the forked shoot, flat, at both 15 mm Cedar scale and tiny 1 mm
+    // allowed element length:
     // 1. Genuine wide 2D flat-fan silhouette (span_x > 0.55 * span_y at 15 mm).
     // 2. Continuous green shoot-core sheath present with valid triangles.
     // 3. No scale base detaches beyond 0.45 * scale_len from its nearest
@@ -658,7 +675,6 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
         f0.element.connector_length = conn;
         f0.element.scale_appress = 0.0;
         f0.canopy.spray_flatten = 0.0;
-        let built0 = pipeline::build(&f0, Request::drawn()).unwrap();
 
         let mut f1 = f0.clone();
         f1.element.scale_appress = 1.0;
@@ -706,12 +722,7 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
         // neighbor root within 0.50 * local scale length).
         let stride = base.positions.len();
         let tip_local = base.anatomy.as_ref().unwrap().vertices.end - 1;
-        // Count scale copies (excluding the appended shoot-core sheath vertices
-        // and LOD vertices at the tail of `positions`).
-        let base_elem0 = built0.outputs.element.as_ref().unwrap();
-        let base0_raw = build_element(f0.element).unwrap();
-        let n_scales =
-            1 + (*base_elem0.indices.iter().max().unwrap() as usize) / base0_raw.positions.len();
+        let n_scales = leaves(composite, stride);
         assert!(
             n_scales >= 100,
             "expected full conifer shootlet, got {n_scales}"
@@ -886,14 +897,21 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
     .element
     .unwrap();
     let n_scales = 1 + (*base_zero.indices.iter().max().unwrap() as usize) / raw_stride;
-    for i in 0..n_scales {
-        let ra = ea.positions[i * raw_stride];
-        let rb = eb.positions[i * raw_stride];
-        let move_m = ra.distance(rb);
-        assert!(
-            move_m < 0.002,
-            "S6: slot {i} jumped {move_m:.5} m across scale_appress 0.815 -> 0.816 ({ra:?} -> {rb:?})"
-        );
+    // Leaves are alike, so it is the shoot that keeps its shape, whatever
+    // number a leaf goes by.
+    let feet = |e: &Element| -> Vec<Vec3> {
+        let n = leaves(e, raw_stride);
+        (0..n).map(|i| e.positions[i * raw_stride]).collect()
+    };
+    let (fa, fb) = (feet(&ea), feet(&eb));
+    for (from, to) in [(&fa, &fb), (&fb, &fa)] {
+        for a in from {
+            let move_m = to.iter().map(|b| a.distance(*b)).fold(f64::MAX, f64::min);
+            assert!(
+                move_m < 0.002,
+                "S6: a leaf jumped {move_m:.5} m across scale_appress 0.815 -> 0.816 ({a:?})"
+            );
+        }
     }
 
     // S7: Short 1 mm element at intermediate flattening (`scaleAppress = 1, sprayFlatten = 0.5`)
@@ -916,6 +934,8 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
     assert_eq!(short_elem.validate(), Ok(()));
     let short_stride = short_base.positions.len();
     let short_tip = short_base.anatomy.as_ref().unwrap().vertices.end - 1;
+    let of_needles = n_scales;
+    let n_scales = leaves(&short_elem, short_stride);
     let fine_end = n_scales * short_stride;
     let max_scale_y = (0..n_scales)
         .map(|i| short_elem.positions[i * short_stride].y)
@@ -956,6 +976,8 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
         "S7: 1 mm sf=0.5 sheath tip (max_y={max_sheath_y:.6}) detached from terminal scale (max_y={max_scale_y:.6})"
     );
 
+    let n_scales = of_needles;
+
     // S8: Zero-endpoint directional convergence (`scaleAppress = 0.0` vs `1e-9`, `sprayFlatten = 0.0`).
     let mut z0 = crate::controls::family(Preset::NorwaySpruce);
     z0.age = 10.0;
@@ -982,7 +1004,7 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
 
     // S9: Fine sweep across BOTH exact sheath activation thresholds AND through
     // the full rachis length ramp (`sa = 0.0005..0.040`, covering `base_r = 1e-5`
-    // around `sa = 0.029`) and lateral activation (`sf = 0.150..0.156`), proving
+    // around `sa = 0.029`) and lateral activation (`sa = 0.050..0.060`), proving
     // zero discrete optical-area or sheath-length jump anywhere in the ramp.
     let mut saw_rachis_activation = false;
     let mut prev_e = ez0.clone();
@@ -1045,17 +1067,17 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
 
     let mut saw_lateral_activation = false;
     let mut f_lat0 = z0.clone();
-    f_lat0.element.scale_appress = 1.0;
-    f_lat0.canopy.spray_flatten = 0.079;
+    f_lat0.element.scale_appress = 0.049;
+    f_lat0.canopy.spray_flatten = 0.5;
     let mut prev_lat = pipeline::build(&f_lat0, Request::drawn())
         .unwrap()
         .outputs
         .element
         .unwrap();
-    for step in 0..=12 {
-        let sf = 0.080 + step as f64 * 0.0005; // 0.0800 .. 0.0860
+    for step in 0..=20 {
+        let sa = 0.050 + step as f64 * 0.0005; // 0.0500 .. 0.0600
         let mut f = f_lat0.clone();
-        f.canopy.spray_flatten = sf;
+        f.element.scale_appress = sa;
         let e = pipeline::build(&f, Request::drawn())
             .unwrap()
             .outputs
@@ -1069,7 +1091,7 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
             let rel = (a_curr - a_prev).abs() / a_prev;
             assert!(
                 rel < 0.001,
-                "S9 lateral activation at sf={sf:.4}: optical area jumped {a_prev:.8} -> {a_curr:.8} (rel={rel:.3e})"
+                "S9 lateral activation at sa={sa:.4}: optical area jumped {a_prev:.8} -> {a_curr:.8} (rel={rel:.3e})"
             );
         }
         prev_lat = e;

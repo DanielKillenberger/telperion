@@ -34,7 +34,7 @@ pub(crate) fn taper(tree: &mut Tree, input: &PlanInput) -> Result<()> {
     }
     // Count clothing too. An attached frond axis is a continuation.
     let mut free = vec![true; tree.nodes.len()];
-    for node in &tree.nodes {
+    for node in tree.living() {
         if let Some(parent) = node.parent {
             free[parent as usize] = false;
         }
