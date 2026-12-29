@@ -31,7 +31,7 @@ import {
   type LandscapeProgress,
 } from "./landscape-hud";
 import {
-  discardMismatchedHeroes, HERO_LOOKAHEAD_S, LandscapeWorkerPool,
+  discardMismatchedHeroes, HERO_LOOKAHEAD_S, heroRequestLimit, LandscapeWorkerPool,
   type HeroMesh, type PlacedTrees,
 } from "./landscape-pool";
 import {
@@ -433,11 +433,10 @@ function LandscapeViewer() {
             }
 
             const tWanted0 = performance.now();
-            const maxInFlight = Math.max(2, pool.size);
+            const maxInFlight = heroRequestLimit(loadingRef.current, pool.size, ready.length);
             if (
               (!loadingRef.current || (!benchEnabled && specIdsRef.current.size > 0)) &&
-              inFlightRef.current.size < maxInFlight &&
-              readyMeshesRef.current.length < maxInFlight
+              inFlightRef.current.size < maxInFlight
             ) {
               const currentWanted = Array.from(active.wantedHeroes());
               // Look 0.8 s ahead along the tour spline or free-fly velocity so

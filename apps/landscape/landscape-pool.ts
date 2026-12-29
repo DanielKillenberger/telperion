@@ -303,6 +303,15 @@ export class LandscapeWorkerPool {
 
 export const HERO_LOOKAHEAD_S = 0.8;
 
+// Growing trees already have worker sessions. A standing tree has to grow
+// again for its full mesh. Keep just the next upload and one behind it in
+// preparation, counting completed meshes waiting for the render thread.
+export function heroRequestLimit(growing: boolean, workers: number, ready: number): number {
+  if (!growing) return Math.max(0, 2 - ready);
+  const limit = Math.max(2, workers);
+  return ready < limit ? limit : 0;
+}
+
 // The worker can be one summer ahead of the displayed tree, or the
 // displayed tree can advance while a result waits for upload budget.
 export function discardMismatchedHeroes(
