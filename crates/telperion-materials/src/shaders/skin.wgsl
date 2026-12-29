@@ -15,8 +15,16 @@ fn plate_proud() -> f32 {
     return 0.2 * smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w);
 }
 
+// How far this bark is a stack of layers (`layers.wgsl`).
+fn bark_layered(furrow: f32) -> f32 {
+    var share = 0.0;
+    share = bark_layer_share(furrow * papery_gate(), u.shedding[1].w, u.peel.w); // LAYER
+    return share;
+}
+
 // The share of the relief the mesh takes; papery bark leaves it to the ray.
 fn mesh_share(radius: f32, furrow: f32) -> f32 {
+    bark_shuts = bark_layered(furrow); // LAYER
     return bark_mesh_share(radius, u.bark_detail.x, furrow * papery_gate());
 }
 
@@ -151,6 +159,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
+    let layered = bark_layered(furrow);
     var hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
         metres, furrow * papery_gate(), in.relief.z, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
@@ -193,7 +202,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let lip = 0.05 * u.lenticel.y * lenticels * smoothstep(0.55, 1.2, range);
     let plate_foot = max(footprint, vec2f(lip));
     var peel: PeelResponse; // PEEL
-    if (u.shedding[1].w > 0.0) { // PEEL
+    if (u.shedding[1].w > 0.0 && layered < 1.0) { // PEEL
         let rows = u.shedding; // PEEL
         peel = peel_response(arc, in.surface.x, radius, u.mature_radius.x, footprint, // PEEL
             base, rows[0], rows[1], rows[2], rows[3]); // PEEL
@@ -203,7 +212,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let patches = vec4f(u.plate.x, bark_patch_stretch(u.plate.y, u.peel.w, sheds), u.plate.zw);
     // A fully replaced plate contributes only its optional identity tint. // PEEL
     var legacy = vec3f(0.5, 0.0, 0.0); // PEEL
-    if (peel.replaced < 1.0 || u.bark_structure.x != 0.0) { // PEEL
+    if (max(peel.replaced, layered) < 1.0 || u.bark_structure.x != 0.0) { // PEEL
     let identity = bark_plate_identity(seen, surface.x, radius, u.bark_detail.x,
         plate_foot, patches, vec3(u.bark_structure.xw, u.peel.w));
         legacy = identity; // PEEL
@@ -215,19 +224,24 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
             u.lenticel, LENTICEL_REACH_CELLS);
     }
     let cover = sample.detail.y * u.lichen.w;
-    if (u.shedding[1].w > 0.0) { // PEEL
-        let rows = u.shedding; // PEEL
-        if (peel.amount > 0.0) { // PEEL
-            let outer = peel_outer(peel.fresh); // PEEL
-            sample.normal = normalize(mix(base_normal, sample.normal, outer)); // PEEL
-            sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
-            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount); // PEEL
-            sample.height *= outer; // PEEL
-            sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
-            hit.shade = mix(1.0, hit.shade, outer); // PEEL
-            dash *= outer; // PEEL
-        } // PEEL
+    peel = peel_yields(peel, layered); // LAYER
+    if (peel.amount > 0.0) { // PEEL
+        let outer = peel_outer(peel.fresh); // PEEL
+        sample.normal = normalize(mix(base_normal, sample.normal, outer)); // PEEL
+        sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
+        sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount); // PEEL
+        sample.height *= outer; // PEEL
+        sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
+        dash *= outer; // PEEL
+        hit.shade = mix(1.0, hit.shade, outer); // PEEL
     } // PEEL
+    if (layered > 0.0) { // LAYER
+        let layers = layered_bark(sample, in.surface, radius, hit.uv, bark_tile_size(u.bark_detail.x, u.plate.y), // LAYER
+            i32(u.atlas_layers.x), frame, base_normal, in.world, u.eye.xyz - in.world, u.sun_direction.xyz, footprint, metres, base, // LAYER
+            select(u.bark.rgb, u.mature.rgb, u.mature_radius.x > 0.0 || u.mature_radius.z > 0.0), u.shedding); // LAYER
+        sample = layer_sample(sample, layers.sample, layered); // LAYER
+        peel = layer_peel(peel, layers, layered); // LAYER
+    } // LAYER
     var bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
     if (peel.amount > 0.0) { // PEEL
         let exposed = smooth_colour(peel.pigment, vec3f(cover, dash.x, 0.0)); // PEEL

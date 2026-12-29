@@ -97,7 +97,7 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
    ```
    Then replace `<YourUE5Project>/Plugins/Telperion` with `$HOME/telperion-plugin/Telperion`. Add the line `"EnabledByDefault": false,` above `"Installed": true,` in its `Telperion.uplugin`: `BuildPlugin` drops it, and without it a Blueprint project cannot be packaged as a game.
 5. Open the project. **Edit > Plugins > Procedural > Telperion Botanical Trees** shows the plugin switched on.
-6. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++. To plant your own species instead of a preset, see [Plant a custom species from JSON](#plant-a-custom-species-from-json).
+6. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `CutTree`, `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++. To plant your own species instead of a preset, see [Plant a custom species from JSON](#plant-a-custom-species-from-json).
 7. **Automated Offscreen Vulkan Visual QA:** Before shipping any plugin or shader change, run the permanent headless UE 5.9 Visual QA harness (`scripts/ue-visual-qa.sh`) documented in **[docs/unreal-qa.md](unreal-qa.md)** to verify leaf/blossom shadow casting, procedural bark relief, outward shading, material slots, and Age-40 Vulkan FPS.
 
 ### Plant a custom species from JSON
@@ -130,6 +130,7 @@ Then continue as after `InitializeEmptySession`: advance each tree with `StepGro
 - **`M_TelperionDefaultBark`** (`MSM_DefaultLit`, `BLEND_Opaque`, Graph `6.0`, `bAlwaysEvaluateWorldPositionOffset = false`): includes `/Plugin/Telperion/Private/TelperionMaterialMath.ush` (auto-generated via `naga` from `material_math.wgsl` and `exfoliation.wgsl` in `crates/telperion-materials/src/shaders/`) and samples runtime-synthesized 1024² 4-pass anastomosing fracture bark atlases (`BarkAtlasA`, `BarkAtlasB`) over dual-chart seam-free cylindrical coordinates with branch-collar swirl (`bark_coords_collar` + `bark_blend`), plus dual-chart parent collar blending across welded root/branch fillets (wrap-safe share-weighted `UV3`/`UV4`/`UV5` from `telperion_mesh_wood_contacts`), canonical radius/height bark maturation (`bark_age_eval` via `BarkMaturityParams`), adaptive close-up 8–12 step POM height parallax + directional light-ray horizon self-shadowing (`bark_pom_fade`, `bark_pom_refine`, `bark_horizon_step`, `bark_horizon_shade` driven by `directional_occlusion` and `AtmosphericLightVector`), `fwidth`-clamped 3-octave `bark_micro_fibre` + `cork` grain, continuous inner-periderm / cork fissure stratification (`BarkInnerPeriderm` via `telperion_mesh_inner_bark`), physically layered velvet moss overcoat in root-buttress valleys (`bark_weathering_eval`, driven by `VertexColor.A` valley concavity; its amount is `/material/barkMoss` through `BarkMossStrength` and `bark_moss_cover`), macro-clumped crustose lichen rosettes (`bark_rosette_patina`), un-clamped deep-fissure cavity × volumetric `sky_visibility` × directional POM horizon routed to UE5 `AmbientOcclusion` (floor `0.06`, horizon weight `0.80`), wide biological roughness (`bark_roughness_eval`, `[0.52, 0.98]`), modest dielectric `Specular` (`<= 0.38`), and 10-row `LimbPoseTex` WPO (cantilever limb pose + GPU twig whip & 8-slot contact brush-flex + root ground-pin blend; **0.0 ms extra bark silhouette WPO** because the trunk's and primary roots' relief stands in the rest-pose LOD0 vertices of `telperion_mesh_wood`, half a ridge apart, while the coarser levels use the plain rings of `telperion_mesh_wood_level`; `telperion_mesh_wood_relief_shares` (the fraction of `UV1.y`) tells the material how much of the relief the mesh carries, and POM traces only the rest), plus a lightweight `RayTracingQualitySwitch` branch for Lumen bounce rays.
 - **`M_TelperionDefaultFoliage`** (`MSM_TwoSidedFoliage`, `BLEND_Masked`, `OpacityMaskClipValue = 0.5`, `TwoSided = true`, `bTangentSpaceNormal = false`, `bAlwaysEvaluateWorldPositionOffset = false`, `MATUSAGE_InstancedStaticMeshes = true`, Graph `6.0`): includes `/Plugin/Telperion/Private/TelperionMaterialMath.ush` and samples runtime-synthesized 1024² SDF leaf atlases (`LeafAtlasA`, `LeafAtlasB`) via Vulkan Hardware Ray Tracing-safe `Texture2DSample(...)` at per-blade warped coordinates (`leaf_sdf_warp_coord` + strictly subtractive `leaf_edge_cut` -> `float2(wcoord.x, 0.5 + 0.5 * wcoord.y)`) for crisp palmate/lobed/serrated leaf cutouts (`leaf_alpha_eval` in a dedicated lightweight `OpacityMask` subgraph, paired with a lightweight explicit-LOD `RayTracingQualitySwitch` AnyHit mask and zero-texture-fetch RT albedo for Lumen GI), single-pass vertex-stage blade pose + WPO (`TelperionLimbPoseWPO` additional outputs feeding `VertexInterpolator`s so `leaf_blade_pose` runs once per BasePass vertex), bullation + multi-order venation + analytical 3D curl world-space normals (`leaf_surface_normal` over the posed world-space geometric normal), per-blade petiole pose (`leaf_blade_pose`) and 50/50 spray chirality (`leaf_chirality`) driven by UV3/UV4 blade pivots (`telperion_mesh_leaf_pivots`) and `LeafPoseParams` (`telperion_mesh_leaf_pose_params`), zero-rebuild GPU seasonal leaf/blossom scaling (`SeasonLeafParams`, `SeasonFlowerParams`), multi-scale cohort + base-to-tip + per-blade albedo with bounded red and green pigment lifts for ACES (`LeafFrontColor`, `LeafBackColor`, `LeafDeadColor`, `leaf_pigment`, `leaf_cohort_shift`, `leaf_blade_color`, `leaf_margin_eval`), physical dielectric cuticle reflectance (`cuticleF0` + bounded non-Fresnel `leaf_sheen` modulation capped `<= 0.50`, zero double-Fresnel sheen injection) & sky-exposure + per-blade modulated roughness (`leaf_roughness` -> `leaf_surface_variation`, clamped `[0.48, lerp(0.94, 0.99, density)]`), canonical Beer-Lambert transmittance modulated by `leaf_surface_variation.y` (`leaf_optical_transmittance` from `LeafTransColor`, encoded depth, blade coordinate, organ and vitality) fed to UE5 `SubsurfaceColor` with an ACES highlight shoulder for strongly red transmission, and per-instance volumetric `sky_visibility` (`PerInstanceCustomData[4]`) + normalized orientation seed or dead-frond sentinel (`PerInstanceCustomData[5]`). `LeafInstances` and `FlowerInstances` use `UInstancedStaticMeshComponent` (keeping static cached HWRT TLAS instances without HISM's per-instance `bDynamicRayTracingInstances` CPU loop) with direct multi-LOD `FStaticMeshRenderData` built from `telperion_mesh_{leaf,organ}_element_lods` (calibrated to the element's `ElementRadiusM` bounding sphere for UE 5.9 GPUScene per-instance LOD selection, plus automatic species-independent per-blade quad far LOD for SDF-masked leaves and coarse HWRT `RayTracingProxy`), distance-gated WPO (`WindWpoDisableDistanceCm`), `bEvaluateWpoInRayTracing = false` by default (keeping full static HWRT BLAS shadows & Lumen GI without per-frame dynamic-RT rebuilds on dense forests while primary raster & velocity keep live WPO), and `bUseMergedFoliageRayTracingProxy = true` by default (when Hardware Ray Tracing is enabled on crowns with > 64 leaf instances, merges the coarsest foliage LOD into static opaque-RT BLASes scaled by `sqrt(LeafAlphaCoverage * stride)`, one for an evergreen and at most eight for a tree that sheds, so 48 trees contribute a few hundred opaque TLAS instances instead of 474k+ individual masked leaf TLAS instances, conserving canopy shadow/GI density while running 100% in RT-core hardware with zero AnyHit invocations). Default bark (`5.8`) and foliage (`6.0`) materials carry scalar graph version sentinels (`TelperionPathBGraphVersion`) so cached legacy Path B assets under `/Game/TelperionDefaults/` automatically regenerate on load.
 - **`M_TelperionDefaultFoliageRt`** (`MSM_TwoSidedFoliage`, `BLEND_Opaque`, `TwoSided = true`): lightweight zero-texture opaque HWRT canopy proxy material bound to the crown's ray-traced shadow pieces (`GetLeafShadowPieces()`), updating `LeafRtColor` and `LeafRtSubsurfaceColor` seasonally so Lumen GI indirect bounces track Spring/Summer/Autumn color shifts while avoiding masked AnyHit overhead in HWRT shadows and GI.
+- **`M_TelperionDefaultCutWood`** (opaque): the wood a cut lays bare, only on a tree that was cut, as the second material of its wood mesh. It includes `/Plugin/Telperion/Private/TelperionCutWood.ush`, which is generated from the shader Tree Studio and Three.js draw cut wood with, and reads the rings, heartwood and pith of each face from the texture `CutRows`.
 - **`T_TelperionIdentityLimbPose`** (`1x10` `PF_A32B32G32R32F` float32 identity limb-pose kinematics LUT, also reused as the linear compile-time texture placeholder for cooked default materials — **zero static bitmap textures on disk**; runtime trees always bind weak-cached 1024² synthesized atlases).
 
 Graph 6.0 (bark) reads the map laid like bricks (`bark_lay`), sheds bark that does not curl in flakes, and mixes the exposed colour in by `PeelResponse.replaced` where it read `amount`. The baked map and the shader belong together: recook `M_TelperionDefaultBark` when upgrading.
@@ -158,7 +159,7 @@ Graph 4.7 passes `BarkMaturityParams.x` as the fourth argument of `peel_response
 
 Graph 4.6 adds `LeafBackPubescence` from `telperion_mesh_leaf_back_pubescence`. Density from 0 to 1 brightens and roughens the underside with procedural felt while preserving upper cuticle gloss. The default of zero keeps the existing shading. Rebuild the FFI library and recook the default materials when upgrading.
 
-Graph 4.5 reads four vectors from `telperion_mesh_exfoliation`. `PeelFresh` carries linear RGB and curl, `PeelEarly` carries linear RGB and bark shedding, and `PeelLate` supplies the final exposed colour before the vertex bark pigment takes over. Its alpha is the specimen phase derived from the skeleton seed. `PeelZones` carries cell size in metres, plate stretch, edge lift and ridge scale in metres. By default, shedding fades in between 6 and 22 mm of branch radius, with smaller sheets on tapering branches. New tissue replaces coarse fissures and lenticels with fine grain. The curl normal fades at grazing angles. Frayed rims dry as they lift, and the adjacent younger tissue receives their contact shadow. A dormant material returns zeros but for the plate stretch (since graph 5.9); test `PeelEarly.w`, the shedding, for bark that sheds. The material struct and the baked atlas keys are unchanged.
+Graph 4.5 reads four vectors from `telperion_mesh_exfoliation`. `PeelFresh` carries linear RGB and curl, `PeelEarly` carries linear RGB and bark shedding, and `PeelLate` supplies the final exposed colour before the vertex bark pigment takes over. Its alpha is the specimen phase derived from the skeleton seed. `PeelZones` carries cell size in metres, plate stretch, edge lift and ridge scale in metres. By default, shedding fades in between 6 and 22 mm of branch radius, with smaller sheets on tapering branches. New tissue replaces coarse fissures and lenticels with fine grain. The curl normal fades at grazing angles. Frayed rims dry as they lift, and the adjacent younger tissue receives their contact shadow. A dormant material returns zeros but for the plate stretch (since graph 5.9); test `PeelEarly.w`, the shedding, for bark that sheds. The material struct is unchanged. The baked atlas key takes the shedding in where furrows cut layered bark.
 
 Graph 4.2 takes `leafFormVariation` and `leafChromaVariation` from `telperion_mesh_blade_variation`. These two material values control differential blade expansion, folding and pigment response. The six per-instance floats stay unchanged. On the shared template only, UV1 and UV2 contain the local midrib axis and transverse offset from `telperion_mesh_leaf_frames`. A closed needle uses the axis to vary its growth and pigment independently on a spray. Its fourth component stores two radial coordinates as an integer in 1024–2047. A flat blade that a coarser level draws for several parts has 1040 there where it shows its upper face alone, −1048 where it shows its underside alone and −1040 where it shows both (`leaf_front`), and is shaded round (`leaf_round_normal`). A rigid shoot sheath has a zero axis and a marker of one. The graph uses the existing random stream and sky visibility. Its instance seed differs from Studio's packed leaf ID, so the same response curves can produce different individual patterns. Pass form variation, blade span in metres and developmental fold after thickness to `leaf_surface_curl` and `leaf_surface_curl_slopes`. Since graph 5.8 `leaf_surface_curl` also takes the half width from `leaf_half_width`, and `leaf_surface_curl_slopes` the derivatives of `leaf_lateral`, so a narrow blade ends in its own tip; the 5.7 asset does not compile against this include, so recook `M_TelperionDefaultFoliage` with it.
 
@@ -190,6 +191,67 @@ before entering UE. On a change, UE 5.9 internally allocates two 56-byte blocks
 in `GameThread_UpdateMIParameter` to enqueue the render-thread updates. The
 merged ray-tracing copies of the crown, one or up to eight, show the committed year
 throughout.
+
+### Cut a tree in your game
+
+`CutTree` parts a tree along a plane, as a C++ call and as a Blueprint node. The normal is the way
+out of what falls: straight down fells the tree, or takes its top off. This chops the tree a player
+looks at:
+
+```cpp
+FHitResult Hit;
+if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + 300.0 * Look, ECC_Visibility))
+{
+    if (ATelperionTreeActor* Tree = Cast<ATelperionTreeActor>(Hit.GetActor()))
+    {
+        Tree->TreeComponent->OnPieceFell.AddUniqueDynamic(this, &AMyPlayer::Timber);
+        Tree->TreeComponent->CutTree(Hit.ImpactPoint, FVector::DownVector, ETelperionCutTool::Chainsaw);
+    }
+}
+
+UFUNCTION()
+void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
+```
+
+- **The piece comes some frames later.** Both halves are made on a worker, a young tree's in tens
+  of milliseconds, a large one's in up to a few seconds. The whole tree stays drawn, sways and
+  can be hit until then. The worker also brings the wood to the card. The piece comes into the scene in parts, one a frame,
+  100 km below its tree, so no frame carries all of it; several small pieces share a frame. Then stump and pieces
+  replace the tree in one tick, bent as the wind held it, and a frame later they
+  fall and `OnPieceFell` hands each over. A class of your own in `DetachedPieceClass` begins play before
+  that: use the event for what belongs to the fall, and leave the actor alone until then. A component that
+  does not tick calls `CommitGrowthBuild` itself until it returns `true`.
+- **One cut can let go of several pieces.** A plane also goes through the limbs beside the trunk, and nothing holds
+  those together any more. Each stem of at least `SmallestPieceKg` ("Smallest Piece" in the editor, 1 kg) falls on
+  its own, and `OnPieceFell` is called for each, all in one frame and in no set order. The heaviest is the trunk:
+  compare `PhysicsRoot->GetMass()`. The weight is that in the world: a tree scaled to twice its size weighs
+  eight times as much. The heaviest stem is a piece whatever it weighs: a twig of 200 g pruned by itself comes
+  by `OnPieceFell`, and `OnTwigsFell` is not called. Limbs whose wood touches at the cut stay together. The 1 kg
+  is chosen by eye and cost, not from a source; at 0 every twig is a piece, and a level cut high in an old oak
+  lets go of 200.
+- **Lighter stems share one actor**, and `OnTwigsFell` hands it over in the same frame. Each falls by itself, tips
+  over and lies still, but it is no body: it falls through boughs, trees and all that moves, and lies on what is
+  static (`WorldStatic`) straight below. No wind moves it. The material moves it, by the same poses as the wind
+  (`LimbPoseTex`), so with a material of your own that leaves those out the twigs stay in the air. Destroy the actor when you like.
+- **Both ends show wood** with the tree's own rings and the marks of the tool: `Chainsaw`,
+  `Handsaw`, `Axe` or `Break`. `CutWoodMaterial` replaces the material.
+- **The piece is a body** with the weight of its green wood, 50 g at least, and its true middle, on the limb capsules.
+  How it falls is your game's affair. `DetachedPieceClass` names the actor.
+- **`ApplyAxeStrike`** takes a blow and deepens a notch in the limb's strength. The blow that goes through
+  returns `bFractured` at once and cuts the tree there, with the axe's marks. The notch itself is not drawn yet.
+  **`PruneAtPoint`** saws the nearest branch off in one go.
+- **`GetCuts` and `ApplyCuts`** save and bring back a cut tree, together with the family:
+
+  ```cpp
+  Save->Family = Tree->GetFamilyJson();   Save->Cuts = Tree->GetCuts();
+  Tree->LoadFamilyJson(Save->Family);     Tree->ApplyCuts(Save->Cuts);
+  ```
+
+  The tree grows again with each cut in its year. It is the one that was saved: but for a
+  few, the same leaves stand in the same places, and the limbs are cut as wide. In its next year the limbs
+  that lost weight lift. Neighbours set by `SetGrowthObstacles` are not remembered, and pieces on the ground
+  are not saved.
+- A tree grows on from its cuts. A fallen piece cannot be cut again, and a cut where no wood is does nothing.
 
 ### Build the next year on a worker
 
@@ -231,7 +293,7 @@ calls meanwhile behave like this:
 | Changing how the tree is drawn (`MinWoodRadiusMeters`, `WoodRadialSegmentsCap`, `FoliageLodPixelError`, an override mesh, the growth transition and so on) | The year is meshed once more on the game thread when it is committed, with the new setting. Its growth is not repeated. With several years ahead, that is the newest one, and those before it are skipped. |
 | `GetCrownSummary` | Describes the crown the oldest build still waiting started from: the tree on screen, unless `StepGrowthYearOnly` had grown the session past it. |
 | `ApplyAxeStrike`, wind, contacts | Act on the tree on screen. Its notches carry over to the new year. |
-| A cut that severs a limb, `PruneAtPoint` | Waits, commits the year, with several ahead the newest, then makes the same cut on the new tree. |
+| `CutTree`, `PruneAtPoint`, a strike that goes through | The call returns at once. The cut is made on the new tree once its year is shown, and `OnPieceFell` follows. Until the cut has begun, `StepGrowthYearAsync` returns `false`. |
 | `SetPreset`, `ChangeParameters`, `LoadFamilyJson`, `InitializeEmptySession*` | The new tree replaces the old one and the build is thrown away. If the input is refused, both stay. |
 | Destroying the component or its actor | The build is thrown away. Nothing waits for it. |
 

@@ -39,8 +39,6 @@ pub(crate) struct ForestBatch {
     foliage_draw_layout: wgpu::BindGroupLayout,
     shadow_foliage_batch_layout: wgpu::BindGroupLayout,
     shadow_light_layout: wgpu::BindGroupLayout,
-    pub(super) wood_depth: crate::later::Later<wgpu::RenderPipeline>,
-    pub(super) wood_depth_fade: crate::later::Later<wgpu::RenderPipeline>,
     plain: Plain,
     alternate: Option<Box<Plain>>,
     pub(super) shadow_wood: crate::later::Later<wgpu::RenderPipeline>,
@@ -192,36 +190,14 @@ impl ForestBatch {
                 attributes,
             })
         };
-        let wood_buf = [vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)];
-        let wood_groups = [Some(scene_layout), Some(&table_layout), Some(shadow_layout)];
-        let wood_depth = depth_only_prepass_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface.samples,
-            &wood_buf,
-            Stage {
-                vertex: "depth_vertex",
-                fragment: "depth_only",
-            },
-            "forest wood depth",
-        );
-        let wood_depth_fade = depth_only_prepass_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface.samples,
-            &wood_buf,
-            Stage {
-                vertex: "depth_vertex",
-                fragment: "depth_fade_only",
-            },
-            "forest wood depth fade",
-        );
         let peeling_module = {
             let gpu = gpu.clone();
             crate::later::Module::from(move || {
-                shaders::module(&gpu, "forest shedding bark", shaders::forest_finish(true))
+                shaders::module(
+                    &gpu,
+                    "forest shedding bark",
+                    shaders::forest_finish(shaders::Bark::Layered),
+                )
             })
         };
         let felt_module = {
@@ -281,8 +257,6 @@ impl ForestBatch {
             foliage_draw_layout,
             shadow_foliage_batch_layout,
             shadow_light_layout,
-            wood_depth,
-            wood_depth_fade,
             plain,
             alternate: None,
             shadow_wood,
@@ -551,11 +525,20 @@ impl<const N: usize> Blades<N> {
     }
 }
 
+/// One finish of wood: where it is and then what it looks like, each whole and
+/// in a fade. Both come of one module, for its bark moves the surface and the
+/// colour is drawn only where the depth is exactly its own.
+#[derive(Clone)]
+struct Wood {
+    depth: [crate::later::Later<wgpu::RenderPipeline>; 2],
+    lit: [crate::later::Later<wgpu::RenderPipeline>; 2],
+}
+
 struct Plain {
     /// Where the leaves are, before any of them is shaded.
     leaf_depth: crate::later::Later<wgpu::RenderPipeline>,
-    wood_plain: [crate::later::Later<wgpu::RenderPipeline>; 2],
-    wood_peeling: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; 2]>,
+    wood_plain: Wood,
+    wood_peeling: crate::later::OnDemand<Wood>,
     /// Shaded at once, where the depth is already theirs, and in a fade.
     blades: Blades<3>,
 }
@@ -575,37 +558,47 @@ impl Plain {
         felt_module: Option<crate::later::Module>,
         peeling_module: Option<crate::later::Module>,
     ) -> Self {
-        let lit_fade_stage = Stage {
+        const LIT_FADE: Stage = Stage {
             vertex: "vertex",
             fragment: "fragment_fade",
         };
         let wood_pipeline = |gpu: &Gpu,
                              groups: &[Option<&wgpu::BindGroupLayout>],
                              module: &crate::later::Module,
-                             surface| {
-            [
-                Stage::LIT,
-                Stage {
-                    vertex: "vertex",
-                    fragment: "fragment_fade",
-                },
-            ]
-            .map(|stage| {
-                lit_pipeline(
-                    gpu,
-                    groups,
-                    module,
-                    surface,
-                    &[Some(wgpu::VertexBufferLayout {
-                        array_stride: FOREST_WOOD_VERTEX_FLOATS * 4,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &WOOD_ATTRS,
-                    })],
-                    Depth::Prepassed,
-                    stage,
-                    "forest wood",
-                )
-            })
+                             surface: Surface| {
+            let buffers = [Some(wgpu::VertexBufferLayout {
+                array_stride: FOREST_WOOD_VERTEX_FLOATS * 4,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &WOOD_ATTRS,
+            })];
+            Wood {
+                depth: ["depth_only", "depth_fade_only"].map(|fragment| {
+                    depth_only_prepass_pipeline(
+                        gpu,
+                        groups,
+                        module,
+                        surface.samples,
+                        &buffers,
+                        Stage {
+                            vertex: "depth_vertex",
+                            fragment,
+                        },
+                        "forest wood depth",
+                    )
+                }),
+                lit: [Stage::LIT, LIT_FADE].map(|stage| {
+                    lit_pipeline(
+                        gpu,
+                        groups,
+                        module,
+                        surface,
+                        &buffers,
+                        Depth::Prepassed,
+                        stage,
+                        "forest wood",
+                    )
+                }),
+            }
         };
         let wood_groups = [Some(scene_layout), Some(table_layout), Some(shadow_layout)];
         let wood_plain = wood_pipeline(gpu, &wood_groups, wood_mod, surface);
@@ -655,7 +648,7 @@ impl Plain {
             [
                 (Stage::LIT, Depth::SurfaceLe),
                 (Stage::LIT, Depth::Seen),
-                (lit_fade_stage, Depth::Surface),
+                (LIT_FADE, Depth::Surface),
             ],
         );
         Self {

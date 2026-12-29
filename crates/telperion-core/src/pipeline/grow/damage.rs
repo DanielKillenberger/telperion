@@ -9,6 +9,7 @@ use super::setting::Placed;
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, Traits};
 use super::twigs::SegSpan;
+use super::unfolded::Leaves;
 use super::whole::Whole;
 use crate::math::Transcendental;
 use crate::pipeline::SLIVER_M;
@@ -23,8 +24,7 @@ const WOUND_REACH_M: f64 = 1.0;
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct CutOutcome {
     /// Axes the cut went through, part-way along a segment or at a joint.
-    /// One it meets again as the wood springs back is counted once. Zero
-    /// where the cut took twigs alone.
+    /// Each is counted once. Zero where the cut took twigs alone.
     pub severed: u32,
     /// Segments removed whole.
     pub removed_segments: u32,
@@ -171,11 +171,11 @@ pub(super) fn remember(arena: &mut Arena, leaf: &[f64]) {
 
 /// Marks the wood nearest each cut: 255 at the cut, halving with every
 /// `WOUND_REACH_M` of path toward the root. A limb that kept its wood is
-/// wounded by the share of its foliage it lost.
+/// wounded by the share of its foliage it lost, however little.
 pub(super) fn wound(segs: &mut [Segment], ends: impl IntoIterator<Item = (usize, f64)>) {
     for (end, lost) in ends {
         let full = f64::from(u8::MAX) * lost;
-        segs[end].wound = segs[end].wound.max(full.round() as u8);
+        segs[end].wound = segs[end].wound.max(full.ceil() as u8);
         let (mut at, mut path) = (end, 0.0f64);
         while segs[at].parent != u32::MAX {
             path += segs[at].length;
@@ -398,13 +398,14 @@ pub(super) fn sawn(
 pub(super) fn sever<'a>(
     arena: &mut Arena,
     (limbs, placed, stood, outline): (&LimbWood, &Placed<'a>, &Before, Outline),
+    leaves: &Leaves,
     region: &Solid,
     reserve: &mut f64,
-    traits: &Traits,
     ended: &mut Ended<'a>,
     (year, tool, grain): (u32, &CutTool, Grain),
 ) -> crate::Result<Option<CutOutcome>> {
     let n = arena.segs.len();
+    let traits = leaves.traits;
     let drawn = &limbs.spans;
     let keep = kept(arena, drawn, placed, region);
     if keep.first().is_some_and(|&k| k == 0.0) {
@@ -415,7 +416,8 @@ pub(super) fn sever<'a>(
     }
     let sapwood_before = sapwood(arena);
     if ended.whole.is_none() {
-        ended.whole = Some(Whole::of(arena, limbs, placed, stood, (year, traits))?);
+        let met = |i: usize| keep[i] < 1.0;
+        ended.whole = Some(Whole::of(arena, limbs, placed, stood, leaves, &met, year)?);
     }
     let whole = ended.whole.as_ref().expect("read above");
     let leaf = borne_leaf(arena);
@@ -474,20 +476,31 @@ pub(super) fn sever<'a>(
         });
         placed.place(i, at)
     };
-    let places: Vec<_> = ends.iter().map(|&i| ends_at(i)).collect();
-    let planes: Vec<_> = places.iter().map(|&p| region.nearest_face(p)).collect();
+    let planes = ends.iter().map(|&i| region.nearest_face(ends_at(i)));
+    let planes: Vec<_> = planes.collect();
     // An end this cut has already made stays as it was drawn then.
     let new = ends.iter().enumerate().map(|(k, &i)| {
         let share = drawn[i].as_ref().map_or(1.0, |s| share(i, s));
         let key = arena.segs[i].key;
-        ended
-            .ends
-            .insert(key)
-            .then_some((key, share, planes[k].0, places[k]))
+        ended.ends.insert(key).then_some((key, share, planes[k].0))
     });
     let new: Vec<_> = new.collect();
     let shown = whole.shown(&new, outline)?;
+    // The limbs it shortens or takes another from.
+    let mut met: Vec<bool> = keep.iter().map(|&keep| keep < 1.0).collect();
+    for (s, _) in arena
+        .segs
+        .iter()
+        .zip(&keep)
+        .filter(|(_, &keep)| keep == 0.0)
+    {
+        if s.alive() && s.parent != u32::MAX {
+            met[s.parent as usize] = true;
+        }
+    }
+    let unfolded = leaves.noted(arena, limbs, &|i| met[i] && keep[i] > 0.0)?;
     // Nothing below here fails: the wood goes.
+    arena.unfolded = Some(unfolded);
     for (i, &keep) in keep.iter().enumerate() {
         if !arena.segs[i].alive() || keep == 1.0 {
             continue;
@@ -659,8 +672,8 @@ mod tests {
         assert_eq!(fresh(&segs, &[1., 0.5, 0.5], &first), 2);
         // What goes with the wood below it is not cut a second time.
         assert_eq!(fresh(&segs, &[0.4, 0., 0.], &first), 1);
-        // The trunk's end, met again or carried off as the wood springs
-        // back, is the axis already counted. A lateral below is another.
+        // The trunk's end, met again by a later pass, is the axis already
+        // counted. A lateral below is another.
         let ended = BTreeSet::from([3]);
         assert_eq!(fresh(&segs, &[1., 1., 0.5], &ended), 0);
         assert_eq!(fresh(&segs, &[0.4, 0., 0.], &ended), 0);

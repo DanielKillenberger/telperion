@@ -7,6 +7,7 @@ use crate::{
     TelperionStatus, TELPERION_CUT_MAX_PLANES, TELPERION_CUT_PLANES,
     TELPERION_FRACTURE_BRANCH_SEVER, TELPERION_FRACTURE_TRUNK_FELL,
 };
+use std::ptr;
 use telperion_core::wind::{
     Contact, FractureEvent, FractureKind, GroundPlane, LimbPose, TwigImpulseSlot, TwigPose,
     WindSolver, TWIG_SLOTS,
@@ -178,6 +179,9 @@ pub unsafe extern "C" fn telperion_wind_create(
         let m = unsafe { &*mesh };
         let mut solver = WindSolver::default();
         solver.set_tree(&m.curve, m.motion_rig, m.bounds, None, None);
+        if let Some(cut) = &m.cut {
+            solver = cut.solver(solver).map_err(map_core_error)?;
+        }
         let boxed = Box::new(TelperionWindSolver {
             inner: solver,
             contact_scratch: Vec::new(),
@@ -213,6 +217,18 @@ pub unsafe extern "C" fn telperion_wind_limb_count(solver: *const TelperionWindS
         } else {
             unsafe { (&*solver).inner.limb_count() as u32 }
         }
+    })
+}
+
+/// 1 once every twig of a solver of loose ones lies still, and for any other.
+///
+/// # Safety
+/// `solver` must be null or a valid `TelperionWindSolver` handle.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_lies(solver: *const TelperionWindSolver) -> u32 {
+    ffi_value(1, || {
+        let solver = unsafe { solver.as_ref() };
+        solver.map_or(1, |solver| u32::from(solver.inner.lies()))
     })
 }
 
@@ -432,6 +448,37 @@ pub unsafe extern "C" fn telperion_wind_apply_strike(
                     stiffness_factor: res.stiffness_factor,
                     fractured: u32::from(res.fractured),
                 };
+            }
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `solver` must be null or live mutable, `whole` null or another live handle;
+/// `out_shift` must be null or 3 writable floats, `out_turn` null or 4.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_go_on_from(
+    solver: *mut TelperionWindSolver,
+    whole: *const TelperionWindSolver,
+    out_shift: *mut f32,
+    out_turn: *mut f32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if solver.is_null() || whole.is_null() || ptr::eq(solver, whole) {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "solver or whole is null, or both are one".into(),
+            ));
+        }
+        let (part, whole) = unsafe { (&mut (*solver).inner, &(*whole).inner) };
+        let stance = part.go_on_from(whole).map_err(map_core_error)?;
+        unsafe {
+            if !out_shift.is_null() {
+                out_shift.cast::<[f32; 3]>().write_unaligned(stance.shift);
+            }
+            if !out_turn.is_null() {
+                out_turn.cast::<[f32; 4]>().write_unaligned(stance.turn);
             }
         }
         Ok(())

@@ -19,7 +19,7 @@ use crate::{
 use std::collections::HashMap;
 
 /// What R7 says a whole survivor keeps, but for its cohorts. Its place it does
-/// not: it springs back from the load it lost.
+/// not in later years: it springs back from the load it lost.
 fn kept_bits(arena: &Arena, i: usize) -> String {
     let s = &arena.segs[i];
     let own = (s.key, s.length);
@@ -162,7 +162,7 @@ fn cut_response_follows_the_traits() {
     // No bud stock and no branching: a palm that loses its crown dies.
     let mut palm = session(traits_of(Preset::DatePalm), 1001);
     palm.grow_to(25);
-    // One stem is one axis, however often it springs back into the cut.
+    // One stem is one axis, however often the cut goes through it.
     assert_eq!(
         palm.cut(&above(0.6 * height(&palm)), &canopy_of(Preset::DatePalm))
             .unwrap()
@@ -306,8 +306,8 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<(u64, u8)>) {
 /// This spruce has 4 buds a metre. The shipped one has 45, and neither limit is
 /// true of each of its trees.
 ///
-/// On seeds 13 and 30 the cut takes the new leader again while the tree springs
-/// up. Until 28 Dec 2026 none followed it.
+/// On seeds 13 and 30 the tree used to spring up into the cut, which took the
+/// new leader again, and none followed it.
 #[test]
 fn a_topped_spruce_is_led_by_a_side_branch() {
     for seed in (1..=36).chain([1001, 42, 123]) {
@@ -507,9 +507,9 @@ fn cut_and_occluder_types_cross_the_wire() {
     assert_eq!(serde_json::from_str::<CutOutcome>(&text).unwrap(), out);
 }
 
-/// Wood springs back by what a cut took off it and no further. A maple may lean
-/// on the ground, which turns its foot up a little every year; each pass of a
-/// cut once did a year of that, and its stems moved 0.38 m on 8 trees' median.
+/// Wood hangs after a cut as it hung before. A maple may lean on the ground,
+/// which turns its foot up a little every year; each pass of a cut once did a
+/// year of that, and its stems moved 0.38 m on 8 trees' median.
 #[test]
 fn a_cut_leaves_a_leaning_foot_where_it_leans() {
     let canopy = canopy_of(Preset::JapaneseMaple);
@@ -523,7 +523,7 @@ fn a_cut_leaves_a_leaning_foot_where_it_leans() {
         let stems = maple.arena().segs.iter().filter(|s| s.section > 1.2e-3);
         for s in stems.filter(|s| stood[&s.key].0 == s.length) {
             let moved = norm(sub(s.tip_v3(), stood[&s.key].1));
-            assert!(moved < 0.1, "seed {seed}: a stem moved {moved:.2} m");
+            assert!(moved == 0., "seed {seed}: a stem moved {moved:.2} m");
         }
     }
 }

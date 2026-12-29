@@ -50,6 +50,8 @@ static const float LEAF_BLADE = 1040.0;
 static const float LEAF_BLADE_UNDER = -1048.0;
 static const float LEAF_ROUND = 0.8;
 
+static float bark_shuts = 0.0;
+
 float bark_hash(float2 p)
 {
     float3 q = (float3)0;
@@ -125,7 +127,13 @@ float bark_noise2_filtered(float2 p_2, float2 footprint_2)
 
 float bark_blend(float2 circle)
 {
-    return smoothstep(0.36, 0.64, (circle.x * circle.x));
+    float short_ = smoothstep(0.36, 0.64, (circle.x * circle.x));
+    float _e8 = bark_shuts;
+    if ((_e8 > 0.0)) {
+        float _e20 = bark_shuts;
+        return lerp(short_, saturate((((circle.x * circle.x) - 0.27) / 0.46)), _e20);
+    }
+    return short_;
 }
 
 float bark_relief(float radius, float ridge)
@@ -321,8 +329,8 @@ float3 cork(float2 uv_3, float cell_1, float2 width_1, float2 tile_3)
         float2 fine_box = (width_1 * pitch_fine);
         const float _e69 = bark_pass(max(fine_box.x, fine_box.y));
         if ((_e69 > 0.0)) {
-            float2 p_13 = ((uv_3 * pitch_fine) + float2((1.8 * _e47.x), _e22.x));
-            const float3 _e79 = cork_filtered(p_13, fine_box);
+            float2 p_14 = ((uv_3 * pitch_fine) + float2((1.8 * _e47.x), _e22.x));
+            const float3 _e79 = cork_filtered(p_14, fine_box);
             float3 _e80 = detail;
             detail = (_e80 + (_e69 * float3((1.8 * (_e79.x - 0.5)), _e79.y, (0.31 * _e79.z))));
         }
@@ -397,8 +405,8 @@ float3 bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck, float2 tile_5)
     if ((_e21 <= 0.0)) {
         return float3(0.038, 0.0, 0.0);
     }
-    float2 p_14 = (p_uv * cells);
-    float2 id_3 = floor(p_14);
+    float2 p_15 = (p_uv * cells);
+    float2 id_3 = floor(p_15);
     const float _e34 = bark_hash((id_3 + float2(89.2, 23.4)));
     float present = smoothstep(0.68, 0.82, _e34);
     if ((present <= 0.0)) {
@@ -406,7 +414,7 @@ float3 bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck, float2 tile_5)
     }
     const float _e49 = bark_hash((id_3 + float2(17.3, 41.9)));
     const float _e54 = bark_hash((id_3 + float2(53.1, 11.7)));
-    float2 delta = (((p_14 - id_3) - (0.5).xx) - (0.16 * (float2(_e49, _e54) - (0.5).xx)));
+    float2 delta = (((p_15 - id_3) - (0.5).xx) - (0.16 * (float2(_e49, _e54) - (0.5).xx)));
     float d2_ = dot(delta, delta);
     if ((d2_ > 0.17)) {
         return float3(lerp(0.038, 0.0, _e21), 0.0, 0.0);
@@ -577,10 +585,24 @@ float bark_furrowed(float furrow_4)
     return smoothstep(0.14, 0.24, furrow_4);
 }
 
-float bark_mesh_share(float radius_9, float ridge_5, float furrow_5)
+float bark_layer_share(float furrow_5, float shedding, float curl)
 {
     const float _e3 = bark_furrowed(furrow_5);
-    return ((_e3 * smoothstep(0.025, 0.065, radius_9)) * smoothstep(0.005, 0.01, ridge_5));
+    return ((_e3 * smoothstep(0.0, 0.1, shedding)) * (1.0 - smoothstep(0.0, 0.08, curl)));
+}
+
+float bark_mesh_share(float radius_9, float ridge_5, float furrow_6)
+{
+    float carried = (float)0;
+
+    const float _e3 = bark_furrowed(furrow_6);
+    carried = _e3;
+    float _e5 = carried;
+    float _e7 = bark_shuts;
+    float _e8 = carried;
+    carried = (_e5 - (_e7 * (1.0 - _e8)));
+    float _e13 = carried;
+    return ((_e13 * smoothstep(0.025, 0.065, radius_9)) * smoothstep(0.005, 0.01, ridge_5));
 }
 
 float bark_mesh_spacing(float pixel_1)
@@ -1084,9 +1106,9 @@ float2 leaf_cohort_shift(uint limb_id, bool has_limb, float3 local_pos, float va
     if ((strength_6 <= 0.001)) {
         return (0.0).xx;
     }
-    float3 p_15 = (local_pos / (0.85).xxx);
-    int3 c_4 = naga_f2i32(floor(p_15));
-    float3 f_4 = frac(p_15);
+    float3 p_16 = (local_pos / (0.85).xxx);
+    int3 c_4 = naga_f2i32(floor(p_16));
+    float3 f_4 = frac(p_16);
     float3 w_2 = ((f_4 * f_4) * ((3.0).xxx - (2.0 * f_4)));
     uint2 loop_bound = uint2(4294967295u, 4294967295u);
     bool loop_init = true;
@@ -1708,38 +1730,43 @@ float2 peel_key(float3 id_2)
     return (float2(float((_e36 & 4095u)), float((_e40 >> 20u))) / (4096.0).xx);
 }
 
-float peel_noise(float2 p_10)
+float4 peel_corners(float2 p_10)
 {
     uint4 h_3 = (uint4)0;
 
     int2 c_5 = naga_f2i32(floor(p_10));
-    float2 f_5 = frac(p_10);
-    float2 w_3 = ((f_5 * f_5) * ((3.0).xx - (2.0 * f_5)));
     uint4 x_3 = asuint(asint(asuint((c_5.x).xxxx) + asuint(int4(int(0), int(1), int(0), int(1)))));
     uint4 y_3 = asuint(asint(asuint((c_5.y).xxxx) + asuint(int4(int(0), int(0), int(1), int(1)))));
     h_3 = (((x_3 * 2654435769u) + (y_3 * 2246822507u)) + (1757159915u).xxxx);
+    uint4 _e30 = h_3;
+    uint4 _e31 = h_3;
+    h_3 = ((_e30 ^ (_e31 >> (16u).xxxx)) * 2146121005u);
     uint4 _e38 = h_3;
     uint4 _e39 = h_3;
-    h_3 = ((_e38 ^ (_e39 >> (16u).xxxx)) * 2146121005u);
+    h_3 = ((_e38 ^ (_e39 >> (15u).xxxx)) * 2221713035u);
     uint4 _e46 = h_3;
     uint4 _e47 = h_3;
-    h_3 = ((_e46 ^ (_e47 >> (15u).xxxx)) * 2221713035u);
-    uint4 _e54 = h_3;
-    uint4 _e55 = h_3;
-    h_3 = (_e54 ^ (_e55 >> (16u).xxxx));
-    uint4 _e60 = h_3;
-    float4 corner_1 = (float4((_e60 & (4095u).xxxx)) / (4096.0).xxxx);
-    float2 along_8 = lerp(corner_1.xz, corner_1.yw, w_3.x);
+    h_3 = (_e46 ^ (_e47 >> (16u).xxxx));
+    uint4 _e52 = h_3;
+    return (float4((_e52 & (4095u).xxxx)) / (4096.0).xxxx);
+}
+
+float peel_noise(float2 p_11)
+{
+    const float4 _e1 = peel_corners(p_11);
+    float2 f_5 = frac(p_11);
+    float2 w_3 = ((f_5 * f_5) * ((3.0).xx - (2.0 * f_5)));
+    float2 along_8 = lerp(_e1.xz, _e1.yw, w_3.x);
     return (lerp(along_8.x, along_8.y, w_3.y) - 0.5);
 }
 
-float peel_strands(float3 p_11, float2 rate, float2 pixel_4)
+float peel_strands(float3 p_12, float2 rate, float2 pixel_4)
 {
     const float _e10 = bark_pass(max((pixel_4.x * rate.x), (pixel_4.y * rate.y)));
     if ((_e10 <= 0.0)) {
         return 0.0;
     }
-    float3 q_5 = (p_11 * rate.xxy);
+    float3 q_5 = (p_12 * rate.xxy);
     const float _e19 = peel_noise(q_5.xz);
     const float _e22 = peel_noise(-(q_5.yz));
     return ((0.72 * _e10) * (_e19 + _e22));
@@ -1768,7 +1795,7 @@ float ZeroValuefloat() {
     return (float)0;
 }
 
-BarkCell bark_network(float3 p_12, float3 stretch, bool shedding)
+BarkCell bark_network(float3 p_13, float3 stretch, bool shedding_1)
 {
     float first = 4096.0;
     float second = 4096.0;
@@ -1782,7 +1809,7 @@ BarkCell bark_network(float3 p_12, float3 stretch, bool shedding)
     float weight = (float)0;
     float age_2 = (float)0;
 
-    int3 base_1 = naga_f2i32(floor(p_12));
+    int3 base_1 = naga_f2i32(floor(p_13));
     uint2 loop_bound_2 = uint2(4294967295u, 4294967295u);
     bool loop_init_2 = true;
     while(true) {
@@ -1840,7 +1867,7 @@ BarkCell bark_network(float3 p_12, float3 stretch, bool shedding)
                             jitter = ZeroValuefloat3();
                             weight = ZeroValuefloat();
                             age_2 = ZeroValuefloat();
-                            if (shedding) {
+                            if (shedding_1) {
                                 const float2 _e44 = peel_key(id_4);
                                 jitter = float3(_e44, frac(((_e44.x * 43.6875) + (_e44.y * 71.3125))));
                                 weight = lerp(0.72, 1.28, frac(((_e44.x * 17.3125) + (_e44.y * 31.125))));
@@ -1854,7 +1881,7 @@ BarkCell bark_network(float3 p_12, float3 stretch, bool shedding)
                                 age_2 = frac(((_e73 * 91.7) + (_e85 * 13.9)));
                             }
                             float3 _e111 = jitter;
-                            float3 offset_1 = ((((id_4 + (0.15).xxx) + (0.7 * _e111)) - p_12) * stretch);
+                            float3 offset_1 = ((((id_4 + (0.15).xxx) + (0.7 * _e111)) - p_13) * stretch);
                             float _e118 = weight;
                             float _e119 = weight;
                             float distance_ = (dot(offset_1, offset_1) / (_e118 * _e119));
@@ -2004,14 +2031,14 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_13, float m
     float3 rest = (float3(arc_2, along_5) + origin);
     const float _e154 = peel_strands(rest, float2(9.0, (5.5 - (2.5 * axial))), foot);
     const float _e158 = peel_strands(rest, float2(17.0, 12.0), foot);
-    float3 p_16 = (float3(((arc_2 / (branch).xx) + origin.xy), rest.z) / reference.xxy);
+    float3 p_17 = (float3(((arc_2 / (branch).xx) + origin.xy), rest.z) / reference.xxy);
     float unit = min(span_6.x, span_6.y);
     float2 tangent = (float2(-(arc_2.y), arc_2.x) / (radius_13).xx);
-    const float _e180 = peel_strands(p_16, float2(1.6, 1.2), (foot / span_6));
-    const float _e185 = peel_strands(p_16, float2(4.3, 3.1), (foot / span_6));
+    const float _e180 = peel_strands(p_17, float2(1.6, 1.2), (foot / span_6));
+    const float _e185 = peel_strands(p_17, float2(4.3, 3.1), (foot / span_6));
     float2 along_grain = lerp(float2(1.0, 0.21), float2(0.22, 1.0), transverse);
     float squat = (span_6.x / span_6.y);
-    const float _e204 = peel_strands(p_16, lerp(float2(2.6, (2.6 / squat)), (10.0 * along_grain), paper), (foot / span_6));
+    const float _e204 = peel_strands(p_17, lerp(float2(2.6, (2.6 / squat)), (10.0 * along_grain), paper), (foot / span_6));
     float bundles = (paper * _e204);
     const float _e208 = peel_strands(rest, (285.0 * along_grain), foot);
     float splits = (paper * _e208);
@@ -2026,7 +2053,7 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_13, float m
     float across_warp = ((((0.55 * _e180) + (0.24 * _e185)) + (lerp(0.35, 1.0, transverse) * tear)) + fray);
     float end_warp = ((((0.39 * _e185) - (0.36 * _e180)) + (lerp(1.0, 0.29, transverse) * tear)) - fray);
     float spacing_2 = (transverse * ((0.83 * _e158) + (0.44 * _e185)));
-    float3 q_6 = (p_16 + float3((tangent * (across_warp + lobes_1.x)), ((end_warp + spacing_2) + lobes_1.y)));
+    float3 q_6 = (p_17 + float3((tangent * (across_warp + lobes_1.x)), ((end_warp + spacing_2) + lobes_1.y)));
     const BarkCell _e297 = bark_network(q_6, (1.0).xxx, true);
     float oxidation = ((((0.33 * _e180) + (0.2 * _e185)) + (0.095 * bundles)) + (0.06 * fibres));
     float climate = ((_e154 + (0.42 * _e158)) + (0.16 * _e185));

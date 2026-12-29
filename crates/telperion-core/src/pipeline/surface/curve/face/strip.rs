@@ -26,7 +26,7 @@ fn rounds(pieces: &[[Vec3; 2]]) -> Vec<Vec<Vec3>> {
     out
 }
 
-fn place(v: &FaceVertex) -> Vec3 {
+pub(super) fn place(v: &FaceVertex) -> Vec3 {
     let [x, y, z] = v.position.map(f64::from);
     Vec3::new(x, y, z)
 }
@@ -43,7 +43,7 @@ fn turned(mut round: Vec<Vec3>, axis: Vec3) -> Vec<Vec3> {
 }
 
 /// The way round `round`, back to its start.
-fn sides(round: &[Vec3]) -> impl Iterator<Item = [Vec3; 2]> + '_ {
+pub(super) fn sides(round: &[Vec3]) -> impl Iterator<Item = [Vec3; 2]> + '_ {
     let next = round.iter().cycle().skip(1);
     round.iter().zip(next).map(|(&a, &b)| [a, b])
 }
@@ -55,8 +55,9 @@ fn length(round: &[Vec3]) -> f64 {
 impl CutShape {
     /// Keeps the face within the bark whose end is `edge`. A limb that lies
     /// almost along the plane is over long before its last ring, moved along
-    /// it, comes to the plane: a palm's old leaf bases under a level cut.
-    pub fn fit(&mut self, edge: &[[Vec3; 2]]) {
+    /// it, comes to the plane: a palm's old leaf bases under a level cut. True
+    /// where that changed the face.
+    pub fn fit(&mut self, edge: &[[Vec3; 2]]) -> bool {
         /// Bark goes a longer way round than the outline, which lacks its relief.
         const LONGER: f64 = 1.1;
         /// The outline lies this much inside the bark's end.
@@ -70,7 +71,7 @@ impl CutShape {
         });
         let round = round.filter(|r| r.len() > 2);
         let Some(round) = round.filter(|r| length(&self.outline) > LONGER * length(r)) else {
-            return;
+            return false;
         };
         let round = turned(round, self.axis);
         let whole = length(&round);
@@ -91,6 +92,7 @@ impl CutShape {
             *out = self.centre + (on - self.centre) * INSIDE;
         }
         self.around = self.longest(count) * count as f64;
+        true
     }
 
     /// The face's `mesh` with the strip between its edge and the bark's, whose
@@ -105,6 +107,9 @@ impl CutShape {
         let inner: Vec<u32> = (0..out.ring as u32).collect();
         let mut rounds = rounds(edge).into_iter().filter(|round| round.len() > 2);
         if let Some(round) = rounds.next() {
+            if out.ring > 1 {
+                self.tuck(&mut out, &round);
+            }
             self.fill(&mut out, &inner, round);
         }
         // Bark the cut went through twice is closed there by a point.

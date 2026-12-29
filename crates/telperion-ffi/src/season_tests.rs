@@ -5,7 +5,7 @@ use super::*;
 use std::ptr;
 
 /// A session grown to `age`, freed with it.
-pub(crate) struct Grown(*mut TelperionSession, u32);
+pub(crate) struct Grown(pub(crate) *mut TelperionSession, u32);
 
 impl Grown {
     pub(crate) fn new(species: &str, changes: &[(&str, f64)], age: u32) -> Self {
@@ -13,13 +13,24 @@ impl Grown {
     }
 
     pub(crate) fn seeded(species: &str, changes: &[(&str, f64)], age: u32, seed: u32) -> Self {
-        let session = test_support::session(species, changes, seed, age);
-        let mut grown = 0;
-        unsafe {
-            let stepped = telperion_session_step_year(session, age, &mut grown);
-            assert_eq!(stepped, TelperionStatus::Ok);
-        }
-        Self(session, grown)
+        let mut grown = Self::seed(species, changes, age, seed);
+        grown.grow(age);
+        grown
+    }
+
+    /// Not grown yet, of a family of that age.
+    pub(crate) fn seed(species: &str, changes: &[(&str, f64)], age: u32, seed: u32) -> Self {
+        Self(test_support::session(species, changes, seed, age), 0)
+    }
+
+    /// `session`, which is grown to `age`.
+    pub(crate) fn of(session: *mut TelperionSession, age: u32) -> Self {
+        Self(session, age)
+    }
+
+    pub(crate) fn grow(&mut self, years: u32) {
+        let stepped = unsafe { telperion_session_step_year(self.0, years, &mut self.1) };
+        assert_eq!(stepped, TelperionStatus::Ok);
     }
 
     /// The year's own age at `fraction` through it.

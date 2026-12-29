@@ -96,7 +96,7 @@ impl WoodPickSnapshot {
         }))
     }
 
-    fn of(session: &GrowthSession) -> Result<Self> {
+    pub(super) fn of(session: &GrowthSession) -> Result<Self> {
         let committed = session.inner.committed();
         let mut family = session.family.clone();
         family.age = f64::from(committed);

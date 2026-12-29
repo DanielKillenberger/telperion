@@ -61,6 +61,9 @@ No function, class, type or import of the npm package was removed or renamed. Th
 
 - If you corrected for that yourself, by the tree's scale or by moving the plane, take the correction out. Hand over the place you see, in the tree's own space.
 - Cuts you stored for such a tree now land elsewhere. Every other tree is cut where it was.
+- Stored cuts need no change. A tree you grow again and cut now has, but for a few, the leaves and the cut faces it was shown with.
+- The limbs of a cut tree lift in the year after the cut, no longer at once. If you waited for that jump, grow the tree one year.
+- In Rust without default features, add the feature `cuts` to call `GrowthSession::cut` or `cut_with`.
 - A stump keeps the foot and roots of the tree that stood there. It used to get those of a tree as short as itself.
 - In Rust, `GrowthSession::pick_wood` answers in the same space. `WoodHit` has lost `structural`: its other fields now say it.
 
@@ -103,4 +106,8 @@ Build the library and the plugin together, then compile your project. A Blueprin
 
 - Trees you placed by preset or by a whole JSON file with a whole age need no change. A JSON file that states only some parameters is refused: use `ChangeParameters`.
 - The wind blows as before.
+- `PruneAtPoint` and `ApplyAxeStrike` return before the piece exists. Take it from the new event `OnPieceFell`, which is called for each piece where one cut lets go of several. A component that does not tick calls `CommitGrowthBuild` for it.
+- A piece weighs what its wood does, no longer 350 or 35 kg. An impulse you give it moves it by its own weight.
+- Twigs under 1 kg that a cut lets go of come in one actor of their own, without a body, by the event `OnTwigsFell`. The heaviest stem of a cut always comes by `OnPieceFell`, a single pruned twig too. If you clear away what fell, clear that too.
+- `InitializeDetachedPiece` and `GetActiveWoodLocalBounds` are gone.
 - A material of your own that reads `UV0` of the wood: its metres no longer begin at 0 at the foot.

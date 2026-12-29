@@ -14,6 +14,16 @@ struct FTelperionSpecimen
     int32 Age = 0;
 };
 
+/** Seconds one frame took: the game thread's tick, what it then hands the renderer, and the wait for that to draw.
+ *  A game does not wait: its render thread works beside it. */
+struct FTelperionFrameTime
+{
+    double Tick = 0.0;
+    double Updates = 0.0;
+    double Render = 0.0;
+    double Whole() const { return Tick + Updates + Render; }
+};
+
 /** A world with nothing in it but trees, ticked by hand, and the checks' tally. */
 class FTelperionCheckStage
 {
@@ -27,8 +37,8 @@ public:
         return Plant(Specimen, [](UTelperionTreeComponent&) {});
     }
     /** One frame of the game: the world's tick, or `Instead` of it. */
-    void Frame();
-    void Frame(TFunctionRef<void()> Instead);
+    FTelperionFrameTime Frame();
+    FTelperionFrameTime Frame(TFunctionRef<void()> Instead);
     /** Destroys every tree and collects what they leave. */
     void Clear();
     int32 TreeCount() const;
@@ -62,3 +72,14 @@ void CheckFamilies(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specim
 void CheckWind(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
 /** The two pose textures a motion vector is drawn from. */
 void CheckLastFramesPose(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
+/** A tree cut by a plane or an axe: what is drawn meanwhile, both halves, and the piece as a body. */
+void CheckCuts(FTelperionCheckStage& Stage);
+
+/** Shows what is still being built, a cut that waited for a year too. */
+inline void FinishBuilds(UTelperionTreeComponent& Tree)
+{
+    while (Tree.IsGrowthBuildRunning())
+    {
+        Tree.CommitGrowthBuild(true);
+    }
+}

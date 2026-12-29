@@ -159,28 +159,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         bark_relief(in.parent.w/max(w, 0.001), u.bark_detail.x)*flow);
     let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, u.bark_detail.x, base_normal, in.world, max(length(nx),length(ny)), frame); // BURL
     let contact = socket_contact(in.surface.x, parent.surface.x, radius, parent.radius, w);
-    var mat: WoodSkin; // WHOLE
-    if (resolved > 0.0) { mat = hero_skin(in, frame, footprint, contact); } // WHOLE
-    if (resolved > 0.0 && w > 0.001) { // WHOLE
-        var bearer = in; // WHOLE
-        bearer.surface = parent.surface; // WHOLE
-        bearer.radius_height_sky.x = parent.radius; // WHOLE
-        mat = mix_skin(mat, hero_skin(bearer, parent.frame, parent.footprint, contact), w); // WHOLE
-    } // WHOLE
-    // One call for the limb and its bearer: with the face, two would pass the // CUT
-    // most a shader may inline (`compile_size.rs`). // CUT
-    var skins = array(footprint, parent.footprint); // CUT
-    var frames = array(frame, parent.frame); // CUT
-    var side = in; // CUT
-    // A face says there which cut it is, where bark says how hollow it lies. // CUT
-    if (in.face > 0.0) { side.relief.x = 0.0; } // CUT
-    var mat = WoodSkin(); // CUT
-    for (var k = 0; k < 2 && resolved > 0.0 && (k == 0 || w > 0.001); k++) { // CUT
-        let skin = hero_skin(side, frames[k], skins[k], contact); // CUT
-        if (k == 0) { mat = skin; } else { mat = mix_skin(mat, skin, w); } // CUT
-        side.surface = parent.surface; // CUT
-        side.radius_height_sky.x = parent.radius; // CUT
-    } // CUT
+    LIMB_AND_BEARER;
     mat = apply_cambium(mat, relief, in.world, frame); // BURL
     // The one tree a renderer holds takes the table's first carving.
     if (carvings.count.x > 0u) {

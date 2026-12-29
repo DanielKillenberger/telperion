@@ -6,7 +6,9 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/WorldSettings.h"
 #include "GlobalShader.h"
+#include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/Parse.h"
@@ -40,6 +42,8 @@ FTelperionCheckStage::FTelperionCheckStage()
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
     World->InitializeActorsForPlay(FURL());
     World->BeginPlay();
+    // Without a game mode nobody else says so, and a tick that is switched on later never comes.
+    World->GetWorldSettings()->NotifyBeginPlay();
 }
 
 FTelperionCheckStage::~FTelperionCheckStage()
@@ -72,20 +76,28 @@ UTelperionTreeComponent* FTelperionCheckStage::Plant(
     return Tree;
 }
 
-void FTelperionCheckStage::Frame()
+FTelperionFrameTime FTelperionCheckStage::Frame()
 {
-    Frame([this] { World->Tick(LEVELTICK_All, 1.0f / 60.0f); });
+    return Frame([this] { World->Tick(LEVELTICK_All, 1.0f / 60.0f); });
 }
 
-void FTelperionCheckStage::Frame(TFunctionRef<void()> Instead)
+FTelperionFrameTime FTelperionCheckStage::Frame(TFunctionRef<void()> Instead)
 {
+    FTelperionFrameTime Out;
+    const double From = FPlatformTime::Seconds();
     FCoreDelegates::OnBeginFrame.Broadcast();
     Instead();
+    const double Ticked = FPlatformTime::Seconds();
     World->SendAllEndOfFrameUpdates();
+    const double Sent = FPlatformTime::Seconds();
     FlushRenderingCommands();
+    Out.Tick = Ticked - From;
+    Out.Updates = Sent - Ticked;
+    Out.Render = FPlatformTime::Seconds() - Sent;
     // The engine counts the frames left open, and stops at the 256th.
     FCoreDelegates::OnEndFrame.Broadcast();
     ++GFrameCounter;
+    return Out;
 }
 
 void FTelperionCheckStage::Clear()
@@ -365,6 +377,10 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     if (Wanted(TEXT("Years")))
     {
         CheckYearBuilds(Stage, Cherry);
+    }
+    if (Wanted(TEXT("Cuts")))
+    {
+        CheckCuts(Stage);
     }
     Stage.Check(bAny, bAny ? TEXT("every check asked for has run") : *FString::Printf(TEXT("there is no check called %s"), *Only));
     return Stage.Failures() > 0 ? 1 : 0;

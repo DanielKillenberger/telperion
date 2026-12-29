@@ -140,19 +140,19 @@ fn a_walk_away_from_a_hawthorn_shows_no_step() {
 /// sixth too little half way (1.22 times as much after as at first). The walk
 /// begins where no twig is drawn wider than it is (`ribbon_weight`).
 ///
-/// One birch strays by chance, so eight are asked and their mean is held. Of
-/// twelve, 4 left the bar before the trunk lost its hidden rules and 1 since,
-/// with the same mean over the walk, 1.018, give or take 0.03 (27 Dec 2026).
-/// Trees hand over at other steps, which the mean evens out, so each is held by
-/// its own furthest step too: five of eight may leave the bar, a false red in
-/// 51, the worst by twice what that grower's did, 1.13. With lone twigs drawn
-/// twice in one place all eight leave it and the mean does not.
+/// One birch strays by chance, so 24 are asked and their mean is held. Trees
+/// hand over at other steps, which the mean evens out, so each is held by its
+/// own furthest step too. Of forty, 19 kept the bar with twigs that hung loose
+/// and 18 with joined ones, with the same mean over the walk (28 Dec 2026): as
+/// large a share has to as of eight before, nine of 24. The worst may be off by
+/// 2.6, where those forty went to 1.8. With lone twigs drawn twice in
+/// one place nearly all leave it and the mean does not.
 #[test]
 fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
     if super::lent::gpu().is_none() {
         return;
     }
-    const BIRCHES: u32 = 8;
+    const BIRCHES: u32 = 24;
     let mut covers = [0.0; 16];
     let survey = over_seeds("bare birches", BIRCHES, 1.0, |seed| {
         let [whole, limbs] = [true, false].map(|twigs| {
@@ -175,7 +175,7 @@ fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
     });
     println!("bare birches, twigs alone: {covers:.2?}");
     assert!(covers.iter().all(|c| (0.93..=1.1).contains(c)));
-    survey.holds(3, 2.6);
+    survey.holds(9, 2.6);
 }
 
 /// The distance, cover and green of `subject` before the bare ground, or

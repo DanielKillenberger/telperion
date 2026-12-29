@@ -159,7 +159,31 @@ pub fn plan_carried(
             n_sp
         };
         // A bare twig's leaves are gone, not shared out among the others.
-        for (sp, mut c) in b.spans.iter().zip(allocations(&b.spans, lateral, b_count)) {
+        // What a cut took bore its share too, and has it no more.
+        let (whole, lateral) = match b.whole() {
+            Some(whole) => {
+                let spans = whole.lengths.iter().map(|l| CarriedSpan {
+                    node: l.span.map_or(u32::MAX, |at| b.spans[at as usize].node),
+                    weight: l.weight,
+                    pair_retention: l.pair_retention,
+                });
+                (Some(spans.collect::<Vec<_>>()), whole.twigs)
+            }
+            None => (None, lateral),
+        };
+        let spans = whole.as_ref().unwrap_or(&b.spans);
+        for (at, (sp, mut c)) in spans
+            .iter()
+            .zip(allocations(spans, lateral, b_count))
+            .enumerate()
+        {
+            if let Some(whole) = b.whole() {
+                let stands = whole.lengths[at].stands;
+                if stands == 0. {
+                    continue;
+                }
+                c = (f64::from(c) * stands).round() as u32;
+            }
             // Field spans estimate optical coverage without building an element.
             // Sample that estimate at evenly spaced strata on the same wood.
             if !super::bears(tree, &p, sp.node) {

@@ -367,6 +367,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("stemBurial", 0.0),
             ("frondSag", 0.0),
             ("frondWander", 0.0),
+            ("frondTwist", 0.0),
             ("leafletLoss", 0.0),
             ("rachisDecline", 0.0),
             ("frondUnrolling", 0.0),

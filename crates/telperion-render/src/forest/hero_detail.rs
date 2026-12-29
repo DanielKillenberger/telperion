@@ -77,7 +77,7 @@ impl HeroDetail {
         if points.is_empty() || segments.is_empty() {
             (points, segments) = Default::default();
         }
-        let twigs = append(&mesh.curve, &twigs, wind.run_to_limb(), &mut points);
+        let twigs = append(&mesh.curve, &twigs, wind.run_to_limb(), &mut points)?;
         let bearing = mesh.organ.as_ref().filter(|o| !o.instances.is_empty());
         Ok(Self {
             points,

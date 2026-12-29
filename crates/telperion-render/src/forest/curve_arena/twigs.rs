@@ -3,24 +3,27 @@
 //! points one row with the box they lie in, then sixteen bytes a twig, the
 //! finest size first. Each size in reach of the view is a job of its own
 //! (`forest_twig.wgsl`), so the others cost a picture nothing.
-use telperion_core::{math::Vec3, steps::TwigLevel, surface::Curve};
+use telperion_core::{
+    math::Vec3,
+    steps::{TwigLevel, TWIG_LEVELS},
+    surface::Curve,
+};
 
 use super::{
     pack::{thinnest_far, CurveJobGpu, CurvePointGpu},
     CurveSpan,
 };
-use crate::device::Result;
+use crate::device::{RenderError, Result};
 
-/// The most sizes a job can name.
-pub(crate) const TWIG_LEVELS: usize = 4;
 /// The width of a box on screen, in pixels, at which the twigs in it begin to
 /// give way to the finer ones, and at which they have: `TWIG_SPLIT` in
 /// `forest_twig.wgsl`.
-const SPLIT_PX: [f64; 2] = [8.0, 11.0];
+const SPLIT_PX: [f64; 2] = [11.0, 15.0];
 /// `CurveJobGpu::first_point` of a job of twigs.
 const TWIG_JOB: u32 = 1 << 31;
 /// Where `CurveJobGpu::first_seg` of one has its size.
-const LEVEL_SHIFT: u32 = 30;
+const LEVEL_SHIFT: u32 = 29;
+const _: () = assert!(TWIG_LEVELS <= 1 << (u32::BITS - LEVEL_SHIFT));
 const TWIGS_A_ROW: usize = 2;
 /// The bits of the box's row that count the sizes, before how far behind.
 const SIZE_BITS: u32 = 8;
@@ -51,6 +54,11 @@ pub(crate) struct TwigSpan {
 impl Eq for TwigSpan {}
 
 impl TwigSpan {
+    /// The span as it came by the wire, refused if a job cannot name them all.
+    pub(crate) fn named(self) -> Result<Self> {
+        nameable(self.twigs()).map(|()| self)
+    }
+
     /// How many points they take.
     pub(crate) fn rows(&self) -> usize {
         match self.twigs() {
@@ -103,14 +111,15 @@ pub(crate) fn append(
     levels: &[TwigLevel],
     run_to_limb: &[u32],
     points: &mut Vec<CurvePointGpu>,
-) -> TwigSpan {
+) -> Result<TwigSpan> {
     #[cfg(test)]
     let levels = if OWN_ALONE.get() { &[] } else { levels };
     let twigs = || levels.iter().flat_map(|l| &l.sticks);
     let ends = || twigs().flat_map(|t| t.ends);
     let (Some(one), Some(bounds)) = (ends().next(), curve.bounds()) else {
-        return TwigSpan::default();
+        return Ok(TwigSpan::default());
     };
+    nameable(levels.iter().map(|l| l.sticks.len()).sum())?;
     let min = ends().fold(one, |a, b| {
         Vec3::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z))
     });
@@ -165,12 +174,20 @@ pub(crate) fn append(
     for (count, level) in counts.iter_mut().zip(levels) {
         *count = level.sticks.len() as u32;
     }
-    TwigSpan {
+    Ok(TwigSpan {
         first,
         counts,
         size,
         reach: (bounds.max - bounds.min).length() as f32,
-    }
+    })
+}
+
+/// Refuses more twigs than a job has numbers for beside its size.
+fn nameable(twigs: usize) -> Result<()> {
+    let most = 1usize << LEVEL_SHIFT;
+    let refused = || format!("a tree has {twigs} gathered twigs and a job can name {most}");
+    let fits = (twigs <= most).then_some(());
+    fits.ok_or_else(|| RenderError::InvalidInput(refused()))
 }
 
 /// `share`, `0` to `1`, in so many bits.
@@ -218,7 +235,9 @@ impl CurveSpan {
             };
             from += counts[level];
             let own = f64::from(size) * f64::from(1u32 << level);
-            let wide = level == 0 || own * least < SPLIT_PX[1];
+            // The finest comes in by degree beside the next.
+            let nearest = usize::from(last == TWIG_LEVELS);
+            let wide = level <= nearest || own * least < SPLIT_PX[1];
             let fine = level + 1 == last || 2.0 * own * most > SPLIT_PX[0];
             (wide && fine).then(|| {
                 out += counts[level];
@@ -239,7 +258,7 @@ pub(crate) fn valid(span: &TwigSpan, points: &[CurvePointGpu]) -> Result<()> {
     };
     let head = points.get(span.first as usize);
     let sound = span.closes(points.len()) && (span.rows() == 0 || head.is_some_and(head_is_sound));
-    let refused = || crate::device::RenderError::InvalidInput("invalid packed twigs".into());
+    let refused = || RenderError::InvalidInput("invalid packed twigs".into());
     sound.then_some(()).ok_or_else(refused)
 }
 
@@ -255,7 +274,7 @@ mod tests {
         let limbs: Vec<u32> = (0..curve.runs.len() as u32).collect();
         let levels = far_twigs(&curve, 1.0, false);
         let mut points = vec![[7; 8]; 5];
-        let span = append(&curve, &levels, &limbs, &mut points);
+        let span = append(&curve, &levels, &limbs, &mut points).unwrap();
         (curve, levels, points, span)
     }
 
@@ -270,7 +289,7 @@ mod tests {
             twig.dead = i % 3 == 0;
         }
         let mut packed = vec![[7; 8]; 5];
-        assert_eq!(append(&curve, &levels, &[], &mut packed), span);
+        assert_eq!(append(&curve, &levels, &[], &mut packed).unwrap(), span);
         assert_eq!(packed[head][7], points[head][7] | SOME_DEAD);
         let words = |rows: &[CurvePointGpu]| rows[head + 1..].as_flattened().to_vec();
         let [was, is] = [&points, &packed].map(|rows| words(rows));
@@ -322,8 +341,8 @@ mod tests {
             let jobs = tree.twig_jobs(distance, 1000.0, 50);
             jobs.map(|j| j.first_seg >> LEVEL_SHIFT).collect()
         };
-        assert_eq!(sizes(0.0), [0], "the eye in the crown");
-        assert_eq!(sizes(1e4), [3]);
+        assert_eq!(sizes(0.0), [0, 1], "the eye in the crown");
+        assert_eq!(sizes(1e4), [TWIG_LEVELS as u32 - 1]);
         let mut before = 0;
         for metres in 1..400 {
             let seen = sizes(f64::from(metres));
@@ -352,11 +371,11 @@ mod tests {
                 ..span
             },
             TwigSpan {
-                counts: [0, 1, 0, 0],
+                counts: [0, 1, 0, 0, 0],
                 ..span
             },
             TwigSpan {
-                counts: [u32::MAX; 4],
+                counts: [u32::MAX; TWIG_LEVELS],
                 ..span
             },
             TwigSpan {
@@ -368,5 +387,17 @@ mod tests {
             assert!(valid(&span, &points).is_err(), "{span:?}");
         }
         assert!(valid(&TwigSpan::default(), &points[..5]).is_ok());
+    }
+
+    #[test]
+    fn more_twigs_than_a_job_can_number_are_refused_by_name() {
+        assert!(nameable(1 << LEVEL_SHIFT).is_ok());
+        let counts = [1 << LEVEL_SHIFT, 1, 0, 0, 0];
+        let many = TwigSpan {
+            counts,
+            ..TwigSpan::default()
+        };
+        let said = many.named().unwrap_err().to_string();
+        assert!(said.contains("536870913 gathered twigs"), "{said}");
     }
 }

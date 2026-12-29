@@ -9,8 +9,9 @@
  *
  * Modes (selected via command-line switches):
  *   -RecookDefaults=<AbsoluteDir>
- *       Re-cooks T_TelperionIdentityLimbPose, M_TelperionDefaultBark, and
- *       M_TelperionDefaultFoliage into /Telperion/Materials/ and copies the
+ *       Re-cooks T_TelperionIdentityLimbPose, M_TelperionDefaultBark,
+ *       M_TelperionDefaultFoliage, M_TelperionDefaultFoliageRt and
+ *       M_TelperionDefaultCutWood into /Telperion/Materials/ and copies the
  *       fresh .uasset files into <AbsoluteDir>.
  *   -OutDir=<AbsoluteDir>  (default: /tmp/telperion-gallery/ue-visual-qa)
  *       Spawns an unconfigured Age-40 oregon-white-oak ATelperionTreeActor on

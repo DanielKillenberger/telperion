@@ -1397,6 +1397,7 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
     let crown = CarriedCrown {
         traits,
         bearers: vec![CarriedBearer {
+            whole: None,
             seg_key: 0x1234_5678,
             node_idx: 0,
             pa: 0.5,

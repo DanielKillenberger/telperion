@@ -73,24 +73,43 @@ fn a_ring_turns_wood_to_its_pitch_and_never_past_it() {
     assert!((small - 1e-4 * 0.1 / FULL_LEAN).abs() < 1e-8);
 }
 
+/// A cut leaves the wood as it hangs, as whoever cut it sees it. The next
+/// yearly bend lifts what the cut took a load off, and a whole tree not at all.
 #[cfg(feature = "geometry")]
 #[test]
-fn wood_springs_back_at_once_from_a_cut() {
+fn wood_springs_back_in_the_year_after_a_cut() {
     let traits = Preset::SilverBirch.parameters().traits.to_traits();
     let mut g = GrowthSession::begin(traits, ModelConstants::default(), 1);
     g.grow_to(20);
-    let was = g.arena().clone();
+    let whole = g.clone();
     let canopy = Preset::SilverBirch.parameters().canopy;
     let cut = g.cut(&above(0.6 * height(&g)), &canopy).unwrap();
     assert!(cut.removed_segments > 0);
-    let kept = was.segs.iter().filter(|s| s.alive());
-    let turned = |now: &super::super::arena::Segment| {
-        let mut kept = kept.clone();
-        let then = kept.find(|s| s.key == now.key).unwrap();
-        norm(sub(now.heading_v3(), then.heading_v3()))
+    let headings = |arena: &Arena| -> std::collections::HashMap<u64, V3> {
+        let segs = arena.segs.iter();
+        segs.map(|s| (s.key, s.heading_v3())).collect()
     };
-    let most = g.arena().segs.iter().map(turned).fold(0.0, f64::max);
-    assert!(most > 1e-3 && most < 1.0, "{most}");
+    let turned = |now: &Arena, then: &Arena| {
+        let then = headings(then);
+        let turns = headings(now).into_iter();
+        let turns = turns.map(|(key, now)| norm(sub(now, then[&key])));
+        turns.fold(0.0, f64::max)
+    };
+    assert_eq!(turned(g.arena(), whole.arena()), 0.0);
+    let springs = |g: &GrowthSession| {
+        let (mut arena, mut borne) = (g.arena().clone(), g.borne.clone());
+        bend_year(
+            &mut arena,
+            g.traits(),
+            &mut borne,
+            &mut SagScratch::default(),
+        )
+        .unwrap();
+        turned(&arena, g.arena())
+    };
+    let (cut, whole) = (springs(&g), springs(&whole));
+    println!("the cut tree turns by {cut:.4}, the whole one by {whole:.5}");
+    assert!(cut > 1e-3 && cut < 1.0 && whole < 0.1 * cut);
 }
 
 #[test]

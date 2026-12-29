@@ -5,7 +5,7 @@
 use super::{pick, GrowthSession, TreeMesh, WoodPickPiece};
 use crate::math::Vec3;
 use crate::surface::{BarkEdge, Curve, CutEnd, LimbEnd, PartedChunk, Parting, Saw};
-use crate::tree::{CutFace, CutTool};
+use crate::tree::{CutFace, CutTool, Grain};
 use crate::{pipeline, Error, Result, Solid};
 
 /// A tree and its mesh, less what its cuts took. The mesh's leaves and flowers
@@ -46,6 +46,11 @@ impl StandingTree {
         let age = family.age;
         let mut session = GrowthSession::begin(family)?;
         session.grow_to(age)?;
+        Self::of(session, age)
+    }
+
+    /// The tree of `session` as it stands at `age`.
+    fn of(session: GrowthSession, age: f64) -> Result<Self> {
         let mut owners = Vec::new();
         let season = session.season_at(age)?;
         let detail = pipeline::Detail::FULL;
@@ -77,25 +82,19 @@ impl StandingTree {
     /// Cuts the tree by `region` with `tool`, where it stands; nothing where
     /// the region meets no wood.
     pub fn cut(&mut self, region: &Solid, tool: &CutTool) -> Result<Option<Severed>> {
-        region.validate("cut region")?;
-        tool.validate()?;
         let curve = &self.mesh.curve;
-        let parting = curve.parting(region, &self.kept);
-        if parting.ends.is_empty() {
+        let made = (tool, self.session.grain());
+        let Some(cut) = self
+            .session
+            .ends(&self.pieces, curve, &self.kept, region, made)?
+        else {
             return Ok(None);
-        }
-        let faces = self.faces(region, &parting.ends, tool);
-        let limbs = curve.ended(&parting.ends, faces);
-        let shaped = |(end, saw): (&LimbEnd, &Saw)| {
-            Some(CutEnd {
-                run: end.run,
-                along: end.along,
-                saw: *saw,
-                shape: limbs.cut_shape(saw)?,
-            })
         };
-        let ends: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
-        let mut ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        let LimbCut {
+            parting,
+            limbs,
+            mut ends,
+        } = cut;
         let missing = Error::InvalidInput("a tree to cut needs its wood");
         let wood = self.mesh.wood.as_mut().ok_or(missing)?;
         let (wood, edges) = parting.wood(wood, &ends);
@@ -128,15 +127,87 @@ impl StandingTree {
             edges,
         }))
     }
+}
+
+/// What a cut does to the limbs of a tree already meshed.
+pub struct LimbCut {
+    pub parting: Parting,
+    /// The limbs it ended, up to their ends, and what shapes those.
+    pub limbs: Curve,
+    pub ends: Vec<CutEnd>,
+}
+
+impl GrowthSession {
+    /// What a cut by `region` with `tool` does to the limbs of a mesh made of
+    /// this tree at the committed year. `kept` says how far along the wood each
+    /// still stands, and is empty where none was cut since. Nothing where the
+    /// region meets no wood. The tree itself stays as it is.
+    pub fn cut_drawn(
+        &self,
+        curve: &Curve,
+        kept: &[f64],
+        region: &Solid,
+        tool: &CutTool,
+    ) -> Result<Option<LimbCut>> {
+        let made = (tool, self.grain());
+        if let Some(wood) = &self.wood {
+            return self.ends(wood.pieces(), curve, kept, region, made);
+        }
+        let wood = pick::WoodPickSnapshot::of(self)?;
+        self.ends(wood.pieces(), curve, kept, region, made)
+    }
+
+    fn ends(
+        &self,
+        pieces: &[WoodPickPiece],
+        curve: &Curve,
+        kept: &[f64],
+        region: &Solid,
+        made: (&CutTool, Grain),
+    ) -> Result<Option<LimbCut>> {
+        region.validate("cut region")?;
+        made.0.validate()?;
+        let parting = curve.parting(region, kept);
+        if parting.ends.is_empty() {
+            return Ok(None);
+        }
+        let faces = self.faces(pieces, region, &parting.ends, made);
+        let limbs = curve.ended(&parting.ends, faces);
+        let shaped = |(end, saw): (&LimbEnd, &Saw)| {
+            Some(CutEnd {
+                run: end.run,
+                along: end.along,
+                saw: *saw,
+                shape: limbs.cut_shape(saw)?,
+            })
+        };
+        let ends: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
+        let ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        Ok(Some(LimbCut {
+            parting,
+            limbs,
+            ends,
+        }))
+    }
 
     /// The years each end shows: those of the piece of wood that stands there.
-    fn faces(&self, region: &Solid, ends: &[LimbEnd], tool: &CutTool) -> Vec<CutFace> {
-        let crossed: Vec<&WoodPickPiece> = (self.pieces.iter())
-            .filter(|p| {
-                let [a, b] = drawn(p);
-                region.entered(a, b).is_some_and(|(share, _)| share > 0.0)
-            })
-            .collect();
+    fn faces(
+        &self,
+        pieces: &[WoodPickPiece],
+        region: &Solid,
+        ends: &[LimbEnd],
+        made: (&CutTool, Grain),
+    ) -> Vec<CutFace> {
+        let entered = |p: &&WoodPickPiece| {
+            let [a, b] = drawn(p);
+            let entry = region.entered(a, b);
+            entry.is_some_and(|(share, _)| share > 0.0)
+        };
+        let mut crossed: Vec<&WoodPickPiece> = pieces.iter().filter(entered).collect();
+        // A tree cut before stands a little beside its mesh.
+        if crossed.is_empty() {
+            crossed.extend(pieces);
+        }
         // Where two limbs stand side by side their girth tells them apart.
         let off = |end: &LimbEnd, p: &WoodPickPiece| {
             let [a, b] = drawn(p);
@@ -145,16 +216,12 @@ impl StandingTree {
             let at = a + along * share.clamp(0.0, 1.0);
             at.distance(end.centre) + (p.radius - end.radius).abs()
         };
-        let made = (tool, self.session.grain());
         ends.iter()
             .map(|end| {
-                let near = crossed
-                    .iter()
-                    .copied()
-                    .chain(&self.pieces[..usize::from(crossed.is_empty())]);
+                let near = crossed.iter();
                 let piece = near.min_by(|a, b| off(end, a).total_cmp(&off(end, b)));
                 let segment = piece.map_or(0, |p| p.segment);
-                self.session.inner.face_on(segment, end.plane, made)
+                self.inner.face_on(segment, end.plane, made)
             })
             .collect()
     }
@@ -183,6 +250,9 @@ fn fallen(
     out
 }
 
+#[cfg(test)]
+#[path = "mesh_cut_saved_tests.rs"]
+mod saved_tests;
 #[cfg(test)]
 #[path = "mesh_cut_tests.rs"]
 mod tests;

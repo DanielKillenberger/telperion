@@ -91,40 +91,35 @@
 /material/upperBarkSpan = 2.4
 /material/matureRadius = 0.012
 /material/matureSpan = 0.019
-/material/matureRed = 0.125
-/material/matureGreen = 0.085
+/material/matureRed = 0.165
+/material/matureGreen = 0.125
 /material/shootRadius = 0.009
 /material/shootRed = 0.14
 /material/shootGreen = 0.082
 /material/shootBlue = 0.045
-/material/ridgeScale = 0.06
+/material/ridgeScale = 0.085
 /material/plateScale = 0.1
-/material/furrowStrength = 0.44
+/material/furrowStrength = 0.27
 /material/innerBarkRed = 0.24
 /material/innerBarkGreen = 0.11
 /material/innerBarkBlue = 0.055
-/material/innerBarkExposure = 0.72
-/material/lichenStrength = 0.28
-/material/plateCellScale = 0.079
+/material/innerBarkExposure = 0.15
+/material/lichenStrength = 0.1
+/material/plateCellScale = 0.04
 /material/directionalOcclusion = 1.0
 /material/skyOcclusionStrength = 0.5
 /material/fissureRed = -0.09
 /material/fissureGreen = -0.066
 /material/fissureBlue = -0.054
-/material/plateStretch = 1.2
-/material/plateDome = 0.18
-/material/plateEdgeLift = 0.39
-/material/plateEdgeShape = 1.0
-/material/plateIdentity = 0.91
+/material/plateStretch = 1.5
 /material/fissureStrength = 1.0
 /material/weatheringStrength = 0.62
 /material/cavityStrength = 0.9
-/material/plateFurrowWidth = 0.24
 /material/roughnessDetail = 0.55
 /material/barkRoughness = 0.96
 /material/depthStrength = 1.0
 /material/barkMottleScale = 0.055
-/material/barkMottleStrength = 0.32
+/material/barkMottleStrength = 0.12
 
 # Glaucous evergreen sprays.
 /material/leafFrontRed = 0.033
@@ -177,3 +172,17 @@
 /material/latewoodShare = 0.3
 /material/pithRadius = 0.003
 /material/cutBarkShare = 0.06
+
+# The bark: flakes shed from faces that fissures cut into layers.
+/material/barkShedding = 0.27
+/material/matureBlue = 0.1
+/material/matureFurrowStrength = 0.6
+/material/peelBlue = 0.12
+/material/peelEarlyBlue = 0.115
+/material/peelEarlyGreen = 0.175
+/material/peelEarlyRed = 0.265
+/material/peelGreen = 0.205
+/material/peelLateBlue = 0.115
+/material/peelLateGreen = 0.152
+/material/peelLateRed = 0.205
+/material/peelRed = 0.33

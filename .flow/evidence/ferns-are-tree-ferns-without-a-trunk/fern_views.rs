@@ -61,6 +61,9 @@ fn main() -> Result<(), String> {
         family.canopy.leaflet_count, kept(true), kept(false), leaves.join(",")
     );
     std::fs::write(format!("{out}.json"), text).map_err(|e| e.to_string())?;
+    if std::env::var("FERN_ONLY").is_ok() {
+        return Ok(());
+    }
     let gpu = pollster::block_on(Gpu::request(None)).map_err(|e| e.to_string())?;
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&mesh).map_err(|e| e.to_string())?;

@@ -317,12 +317,14 @@ impl GrowthSession {
     /// it first enters the region and loses all it carried beyond; a cut twig
     /// stays a stub. The years that follow answer
     /// the wound by the family's own traits.
+    #[cfg(feature = "cuts")]
     pub fn cut(&mut self, region: &crate::Solid) -> Result<crate::CutOutcome> {
         self.cut_with(region, &crate::tree::CutTool::default())
     }
 
     /// The same with the tool that leaves its marks on the wood. It changes
     /// how the cut looks and nothing the tree does after.
+    #[cfg(feature = "cuts")]
     pub fn cut_with(
         &mut self,
         region: &crate::Solid,
@@ -611,7 +613,7 @@ impl GrowthSession {
 #[path = "mesh_cut.rs"]
 mod cut;
 #[cfg(feature = "geometry")]
-pub use cut::{Severed, StandingTree};
+pub use cut::{LimbCut, Severed, StandingTree};
 
 #[path = "mesh_pick.rs"]
 mod pick;

@@ -63,8 +63,16 @@ fn bark_noise2_filtered(p: vec2f, footprint: vec2f) -> f32 {
 
 // ---- Cylindrical seam-free bark coordinates, knot swirl & girth gating ----
 
+// How far the bark is one whose furrows narrow shut where the charts meet:
+// `bark_layer_share`, set before the map or the mesh's share is read.
+var<private> bark_shuts: f32 = 0.0; // LAYER
+
 fn bark_blend(circle: vec2f) -> f32 {
-    return smoothstep(0.36, 0.64, circle.x * circle.x);
+    let short = smoothstep(0.36, 0.64, circle.x * circle.x);
+    // A furrow needs room to narrow in: there the charts meet over a longer // LAYER
+    // way, and evenly. // LAYER
+    if (bark_shuts > 0.0) { return mix(short, saturate((circle.x * circle.x - 0.27) / 0.46), bark_shuts); } // LAYER
+    return short;
 }
 
 fn bark_relief(radius: f32, ridge: f32) -> f32 {
@@ -608,13 +616,22 @@ fn bark_furrowed(furrow: f32) -> f32 {
     return smoothstep(0.14, 0.24, furrow);
 }
 
+// How far a bark is a stack of layers its furrows cut through: it has furrows,
+// it sheds, and what it sheds is no papery skin that curls.
+fn bark_layer_share(furrow: f32, shedding: f32, curl: f32) -> f32 {
+    return bark_furrowed(furrow) * smoothstep(0.0, 0.1, shedding) * (1.0 - smoothstep(0.0, 0.08, curl));
+}
+
 // The mesh takes the relief of furrowed bark on wood too stout to bear
 // leaves. Papery bark (its furrow gated to nothing), twigs, and ridges finer
 // than the closest vertices follow (`bark_mesh_spacing`) keep the ray. The
 // gate says which of the two carries the relief, never how deep it is.
 fn bark_mesh_share(radius: f32, ridge: f32, furrow: f32) -> f32 {
-    return bark_furrowed(furrow) * smoothstep(0.025, 0.065, radius)
-        * smoothstep(0.005, 0.01, ridge);
+    var carried = bark_furrowed(furrow);
+    // The map of layered bark holds its deepest fissures wherever it is read, // LAYER
+    // so where they only set in the mesh takes less of them. // LAYER
+    carried -= bark_shuts * (1.0 - carried); // LAYER
+    return carried * smoothstep(0.025, 0.065, radius) * smoothstep(0.005, 0.01, ridge);
 }
 
 // How far apart the mesh's vertices stand where a pixel spans `pixel`

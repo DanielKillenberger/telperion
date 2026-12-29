@@ -47,6 +47,9 @@ fn sample(share: f32) -> Option<(Vec<[f32; 4]>, [f32; 4])> {
         + telperion_materials::wgsl::LENTICEL
         + telperion_materials::wgsl::SMOOTH
         + &PROBE.replace("SHARE", &format!("{share:?}"));
+    // The layers stand in a text of their own, which this probe leaves out.
+    let kept = |line: &&str| !line.trim_end().ends_with("// LAYER");
+    let source = source.lines().filter(kept).collect::<Vec<_>>().join("\n");
     let module = wgpu::naga::front::wgsl::parse_str(&source)
         .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     wgpu::naga::valid::Validator::new(
