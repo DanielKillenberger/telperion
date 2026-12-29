@@ -22,7 +22,7 @@ The owner decided on 29 Dec 2026: "Yes, for squeezed points only".
 
 ## Decision Context
 
-- The values stepped are the three coordinates of each centre and each radius, one at a time, both ways; the largest move counts. The direction of push is one axis and exact here.
+- The values stepped are the three coordinates of each centre and each radius, one at a time, both ways; the largest move counts. The direction of push is one axis and exact here. The game takes metres and uploads centimetres: where no float in metres gives the very next one in centimetres, that input is left out, which can only make the allowance smaller.
 - What counts as squeezed is measured, not assumed: the processor's point lies within 1 cm of both colliders, the width of the band in which a collider begins to push. Else the check fails.
 - Two colliders that overlap over the point without squeezing it, and the calls with a refused contact, keep the limit of 0.001 mm.
 - Measured on an RTX 3080 (29 Dec 2026), two squeezed points of a Japanese maple:

@@ -136,15 +136,16 @@ namespace
         return true;
     }
 
-    // The next metres toward `Goal` that reach the card as other centimetres.
-    float NextUploaded(float Metres, float Goal)
+    // Moves metres toward `Goal` until the centimetres the card is given change. False when they change by
+    // more than one float step: near a metre no float in metres gives the next one in centimetres.
+    bool StepUploaded(float& Metres, float Goal)
     {
         const float Cm = Metres * TelperionCoords::MetersToCm;
         while (Metres * TelperionCoords::MetersToCm == Cm)
         {
             Metres = std::nextafter(Metres, Goal);
         }
-        return Metres;
+        return Metres * TelperionCoords::MetersToCm == std::nextafter(Cm, Goal);
     }
 
     // A point squeezed between two colliders amplifies the last bit of its input, on the processor too.
@@ -171,8 +172,10 @@ namespace
                     TArray<TelperionContact> Contacts = Pair;
                     TArray<float> Radii = {Metres, Metres};
                     float& Input = Value < 3 ? Contacts[Side].center[Value] : Radii[Side];
-                    Input = NextUploaded(Input, Goal);
-                    Step = FMath::Max(Step, (Evaluate(Contacts, Radii) - Expected).Size());
+                    if (StepUploaded(Input, Goal))
+                    {
+                        Step = FMath::Max(Step, (Evaluate(Contacts, Radii) - Expected).Size());
+                    }
                 }
             }
         }
