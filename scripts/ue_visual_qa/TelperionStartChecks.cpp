@@ -493,18 +493,47 @@ namespace
             const bool bCut = Tree.CutTree(FVector(0.0, 0.0, 150.0), FVector::DownVector);
             FinishBuilds(Tree);
             Stage.Check(bCut && Tree.GetCuts().Num() == 1 && DrawnCrc(Tree) != Whole, TEXT("a tree is cut"));
-            auto Replant = [&Tree]
+            bool bLeft = true;
+            auto Replant = [&]
             {
                 Tree.GetOwner()->RouteEndPlay(EEndPlayReason::RemovedFromWorld);
+                bLeft &= !Tree.IsGrowthBuildRunning() && !Tree.IsTreeReady();
+                // As the engine does when a level comes back; without it the next EndPlay is skipped.
+                Tree.GetOwner()->PostInitializeComponents();
                 Tree.GetOwner()->DispatchBeginPlay();
             };
             Replant();
             Stage.Check(Tree.GetCuts().IsEmpty() && !Tree.IsTreeReady(), TEXT("  streamed out and in it waits again, without its cuts"));
             Stage.Frame();
             // Taken away while it is made, and back before the next frame: the tree behind it must not wait for it.
+            const bool bInWork = Tree.IsGrowthBuildRunning();
             Replant();
+            Stage.Check(bInWork && bLeft, TEXT("  taken away it has no build, also while one is in work"));
             Sow({ Birch.Species, 8, 7 });
             Stage.Check(Until(3) >= 0.0 && Heard->Stood == TArray<bool>{ true, true, true } && DrawnCrc(Tree) == Whole, TEXT("  and stands whole, and so does the next"));
+
+            Tree.FamilyJsonPath = TEXT("NoSuch.family.json");
+            Quietly([&]
+            {
+                Replant();
+                Stage.Check(Tree.GetFamilyJson().IsEmpty() && Tree.GetCuts().IsEmpty(), TEXT("  and keeps nothing of it when the new family is missing"));
+                Until(4);
+            });
+            Stage.Check(Heard->Stood.Num() == 4 && !Heard->Stood.Last(), TEXT("  which is told"));
+            Forget();
+
+            // A game that plants by itself is told in every play.
+            UTelperionTreeComponent& Own = *Stage.Sow(Birch, [&](UTelperionTreeComponent& Mine)
+            {
+                Mine.bAutoGenerateOnBeginPlay = false;
+                Mine.OnTreeReady.AddDynamic(Heard.Get(), &UTelperionReadyListener::Hear);
+            });
+            Own.SetPreset(Birch.Species);
+            Own.GetOwner()->RouteEndPlay(EEndPlayReason::RemovedFromWorld);
+            Own.GetOwner()->PostInitializeComponents();
+            Own.GetOwner()->DispatchBeginPlay();
+            Own.SetPreset(Birch.Species);
+            Stage.Check(Heard->Stood == TArray<bool>{ true, true }, TEXT("a tree planted by the game is told of in every play"));
             Forget();
         }
     };

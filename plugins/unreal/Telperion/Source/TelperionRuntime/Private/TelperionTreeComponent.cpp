@@ -248,7 +248,7 @@ void UTelperionTreeComponent::AssignBuiltInDefaults(
 void UTelperionTreeComponent::BeginPlay()
 {
     Super::BeginPlay();
-
+    bToldReady = false;
     EnsureRenderSubcomponents();
 
     // A fallen piece gets its mesh from the tree it came off (DropPiece).

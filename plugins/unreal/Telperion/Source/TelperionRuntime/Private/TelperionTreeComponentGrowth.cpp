@@ -62,7 +62,10 @@ bool UTelperionTreeComponent::Plant()
     int32 NewSeed = Seed, NewAgeYears = InitialAgeYears;
     const bool bOpened = FamilyJsonPath.IsEmpty() ? TelperionFamily::OfPreset(PresetId, Family)
         : TelperionFamily::OpenFile(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), FamilyJsonPath), Family, NewSeed, NewAgeYears);
-    bToldReady = false;
+    // An actor streamed in again keeps nothing of the tree it was, also when the new one cannot be opened.
+    CurrentFamily.Empty();
+    CutRecords.Empty();
+    MeshAge = 0u;
     Planting = MakeShared<FTelperionPlanting>();
     if (!bOpened || !TelperionFamily::At(Family, NewSeed, NewAgeYears, Planting->Family))
     {
@@ -74,7 +77,6 @@ bool UTelperionTreeComponent::Plant()
     Planting->MaxAgeYears = FMath::Max(MaxAgeYears, Planting->AgeYears);
     CurrentFamily = Planting->Family;
     MeshAge = static_cast<uint32>(Planting->AgeYears);
-    CutRecords.Empty();
     return true;
 }
 
