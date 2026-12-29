@@ -56,19 +56,7 @@ fn moving_canvas_filters_display_light_then_returns_to_exact_edges() {
     );
     let fill = fill_pipeline(&gpu, FORMAT, 4, !0);
     let mut camera = crate::landscape::landscape_camera_at(0.);
-    let mut row = |step: i32| {
-        for i in 0..=if step == 3 { 0 } else { 10 } {
-            if step == 1 {
-                camera.target.x += 0.1;
-            }
-            hdr.track_view(&gpu, camera, f64::from(step * 11 + i) * 40., step == 2);
-        }
-        if step == 1 {
-            hdr.bind_canvas_samples(&gpu, &view);
-        }
-        if step == 3 {
-            assert!(hdr.moving.as_ref().unwrap().active());
-        }
+    let row = |hdr: &mut Hdr| {
         let mut encoder = gpu.encoder(&Default::default());
         {
             let mut pass = open(
@@ -96,13 +84,25 @@ fn moving_canvas_filters_display_light_then_returns_to_exact_edges() {
         let still = readback(&gpu, &frame, SIZE.0, SIZE.1, Default::default()).unwrap();
         [126, 127, 128, 129].map(|x: usize| still.rgba[x * 4])
     };
-    assert_eq!(row(0), [0, 0, 255, 255]);
-    let [left, a, b, right] = row(1);
+    hdr.track_view(&gpu, camera, 0., false);
+    assert_eq!(row(&mut hdr), [0, 0, 255, 255]);
+    for tick in 1..=10 {
+        camera.target.x += 0.1;
+        hdr.track_view(&gpu, camera, f64::from(tick) * 40., false);
+    }
+    hdr.bind_canvas_samples(&gpu, &view);
+    let [left, a, b, right] = row(&mut hdr);
     assert_eq!([left, right], [0, 255]);
     assert!(a.abs_diff(137) <= 1 && b.abs_diff(225) <= 1, "{a} {b}");
-    assert_eq!(row(2), [0, 0, 255, 255]);
-    assert_eq!(row(3), [0, a, b, 255]);
-    assert_eq!(row(4), [0, 0, 255, 255]);
+    // Offset samples between two refreshes leave the live weight alone.
+    hdr.track_view(&gpu, camera, 408., true);
+    assert_eq!(row(&mut hdr), [0, 0, 255, 255]);
+    hdr.track_view(&gpu, camera, 416., false);
+    assert_eq!(row(&mut hdr), [0, a, b, 255]);
+    for tick in 1..=10 {
+        hdr.track_view(&gpu, camera, 416. + f64::from(tick) * 40., false);
+    }
+    assert_eq!(row(&mut hdr), [0, 0, 255, 255]);
 }
 
 /// A patch of the float picture and the radiance it is filled with.
