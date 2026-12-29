@@ -148,15 +148,19 @@ namespace
         return Count;
     }
 
-    /** The build threads that still run, by the system's own list. */
+    /** The build threads that still run, by the system's own list, where Unreal shortens the name to "Telperi-arBuild". */
     int32 Workers()
     {
         int32 Count = 0;
         IFileManager::Get().IterateDirectory(TEXT("/proc/self/task"), [&Count](const TCHAR* Task, bool)
         {
-            FString Name;
-            FFileHelper::LoadFileToString(Name, *(FString(Task) / TEXT("comm")), FFileHelper::EHashOptions::None, FILEREAD_Silent);
-            Count += Name.StartsWith(TEXT("TelperionYearBu")) ? 1 : 0;
+            // Not by FFileHelper, which reads a file of this kind as empty.
+            char Name[32] = {};
+            if (FILE* File = fopen(TCHAR_TO_UTF8(*(FString(Task) / TEXT("comm"))), "r"))
+            {
+                Count += fgets(Name, sizeof(Name), File) && FCStringAnsi::Strncmp(Name, "Telperi", 7) == 0 ? 1 : 0;
+                fclose(File);
+            }
             return true;
         });
         return Count;
@@ -303,7 +307,7 @@ namespace
                 };
                 {
                     UTelperionTreeComponent& Tree = Early();
-                    const bool bCut = Tree.CutTree(FVector(0.0, 0.0, 100.0), FVector::UpVector);
+                    const bool bCut = Tree.CutTree(FVector(0.0, 0.0, 100.0), FVector::DownVector);
                     const bool bHit = Tree.ApplyAxeStrike(FVector(0.0, 0.0, 100.0), FVector::DownVector, 5.0f).bHit;
                     Stage.Check(!bCut && !bHit && !Tree.IsTreeReady() && Tree.IsGrowthBuildRunning(),
                         FString::Printf(TEXT("%s: a cut and a strike are refused"), When));
@@ -344,9 +348,10 @@ namespace
                 }
                 {
                     UTelperionTreeComponent& Twin = AtOnce(Birch);
-                    Twin.CutTree(FVector(0.0, 0.0, 150.0), FVector::UpVector);
+                    Twin.CutTree(FVector(0.0, 0.0, 150.0), FVector::DownVector);
                     FinishBuilds(Twin);
                     const TArray<FTelperionCutRecord> Cuts = Twin.GetCuts();
+                    Twin.ApplyCuts(Cuts);
                     const uint32 Stump = DrawnCrc(Twin);
                     Forget();
                     UTelperionTreeComponent& Tree = Early();
@@ -458,7 +463,7 @@ namespace
             RemoveTen();
             const double MoreMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
             Stage.Check(Grew && Told == 0 && AtlasCount() == 0 && Ended && MoreMb < 200.0, FString::Printf(
-                TEXT("oaks removed on the way are never told of, and ten leave no atlas, no worker and no tree behind (%.0f MB more)"), MoreMb));
+                TEXT("oaks removed on the way are never told of, and ten leave no atlas, no worker and no tree behind (told %d, atlases %d, workers %d, %.0f MB more)"), Told, AtlasCount(), Workers(), MoreMb));
         }
 
         /** Play is stopped with one tree in work and one waiting. */
@@ -485,7 +490,7 @@ namespace
             UTelperionTreeComponent& Tree = Sow(Birch);
             Until(1);
             const uint32 Whole = DrawnCrc(Tree);
-            const bool bCut = Tree.CutTree(FVector(0.0, 0.0, 150.0), FVector::UpVector);
+            const bool bCut = Tree.CutTree(FVector(0.0, 0.0, 150.0), FVector::DownVector);
             FinishBuilds(Tree);
             Stage.Check(bCut && Tree.GetCuts().Num() == 1 && DrawnCrc(Tree) != Whole, TEXT("a tree is cut"));
             auto Replant = [&Tree]
