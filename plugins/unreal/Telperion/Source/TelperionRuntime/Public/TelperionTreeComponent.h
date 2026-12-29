@@ -353,7 +353,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Telperion")
     bool IsTreeReady() const { return Mesh.IsValid(); }
 
-    /** Called once after BeginPlay, when the first tree is on screen (bStands is true) or cannot be made (bStands is
+    /** Called once in a play, when the first tree is on screen (bStands is true) or cannot be made (bStands is
      *  false, and the log says why). Later rebuilds answer by what they return.
      *  The tree BeginPlay plants is never answered before BeginPlay has ended, so an event bound there is in time. */
     UPROPERTY(BlueprintAssignable, Category = "Telperion")
@@ -436,7 +436,7 @@ private:
     /** Whether the worker has the tree BeginPlay asked for. */
     bool IsBeingPlanted() const;
     void TellReady(bool bStands);
-    /** OnTreeReady has been called since BeginPlay. */
+    /** OnTreeReady has been called in this play. */
     bool bToldReady = false;
     /** False, with a line in the log, before the first tree. */
     bool TreeStands(const TCHAR* Asked) const;

@@ -191,8 +191,8 @@ namespace
         FTelperionCheckStage& Stage;
         TStrongObjectPtr<UTelperionReadyListener> Heard{ NewObject<UTelperionReadyListener>() };
         mutable int32 Told = 0;
-        mutable bool Grew = false;
-        mutable bool Ended = false;
+        mutable bool Grew = true;
+        mutable bool Ended = true;
 
         UTelperionTreeComponent& Sow(const FTelperionSpecimen& Specimen, const FVector& At = FVector::ZeroVector) const
         {
@@ -449,26 +449,26 @@ namespace
                 Told += Heard->Stood.Num();
                 Forget();
             }
-            Ended = WorkersEnd();
+            Ended &= WorkersEnd();
             // A build begun later throws out what the ones that have ended left.
             Sow(Birch);
-            Grew = Until(1) >= 0.0 && Heard->Stood[0];
+            Grew &= Until(1) >= 0.0 && Heard->Stood[0];
             Forget();
         }
 
         void Removed() const
         {
-            // The first rounds fill what the allocators keep, up and down by a hundred MB. What leaks is added in every round.
-            RemoveTen();
-            double MoreMb = 1000.0;
-            for (int32 Round = 0; Round < 5 && MoreMb >= 50.0; ++Round)
+            // The first two rounds fill what the allocators keep, which then goes up and down by a hundred MB or so.
+            // What leaks is added in every one of the three that are measured.
+            uint64 Before = 0;
+            for (int32 Round = 0; Round < 5; ++Round)
             {
-                const uint64 Before = FPlatformMemory::GetStats().UsedPhysical;
+                Before = Round == 2 ? FPlatformMemory::GetStats().UsedPhysical : Before;
                 RemoveTen();
-                MoreMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
             }
-            Stage.Check(Grew && Told == 0 && AtlasCount() == 0 && Ended && MoreMb < 50.0, FString::Printf(
-                TEXT("oaks removed on the way are never told of, and ten leave no atlas, no worker and no tree behind (told %d, atlases %d, workers %d, %.0f MB more)"), Told, AtlasCount(), Workers(), MoreMb));
+            const double MoreMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
+            Stage.Check(Grew && Told == 0 && AtlasCount() == 0 && Ended && MoreMb < 200.0, FString::Printf(
+                TEXT("oaks removed on the way are never told of, and thirty leave no atlas, no worker and no tree behind (told %d, atlases %d, workers %d, %.0f MB more)"), Told, AtlasCount(), Workers(), MoreMb));
         }
 
         /** Play is stopped with one tree in work and one waiting. */
@@ -532,8 +532,10 @@ namespace
             {
                 Mine.bAutoGenerateOnBeginPlay = false;
                 Mine.OnTreeReady.AddDynamic(Heard.Get(), &UTelperionReadyListener::Hear);
+                Mine.SetPreset(Birch.Species);
             });
-            Own.SetPreset(Birch.Species);
+            Own.StepYears(1);
+            Stage.Check(Heard->Stood == TArray<bool>{ true }, TEXT("a tree made before BeginPlay is told of once"));
             Own.GetOwner()->RouteEndPlay(EEndPlayReason::RemovedFromWorld);
             Own.GetOwner()->PostInitializeComponents();
             Own.GetOwner()->DispatchBeginPlay();

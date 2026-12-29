@@ -248,7 +248,7 @@ void UTelperionTreeComponent::AssignBuiltInDefaults(
 void UTelperionTreeComponent::BeginPlay()
 {
     Super::BeginPlay();
-    bToldReady = false;
+
     EnsureRenderSubcomponents();
 
     // A fallen piece gets its mesh from the tree it came off (DropPiece).
@@ -266,6 +266,8 @@ void UTelperionTreeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Mesh.Reset();
     Session.Reset();
     SeedlingSession.Reset();
+    // The next play is told of its tree anew.
+    bToldReady = false;
     Super::EndPlay(EndPlayReason);
 }
 
