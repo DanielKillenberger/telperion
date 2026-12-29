@@ -176,7 +176,8 @@ impl ForestRenderer {
 
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn track_view(&mut self, camera: Camera, ms: f64) {
-        self.hdr.track_view(&self.gpu, camera, ms);
+        self.hdr
+            .track_view(&self.gpu, camera, ms, self.scene.pixel_offset != [0.; 2]);
     }
 
     #[cfg(target_arch = "wasm32")]

@@ -57,11 +57,17 @@ fn moving_canvas_filters_display_light_then_returns_to_exact_edges() {
     let fill = fill_pipeline(&gpu, FORMAT, 4, !0);
     let mut camera = crate::landscape::landscape_camera_at(0.);
     let mut row = |step: i32| {
-        for i in 0..=10 {
+        for i in 0..=if step == 3 { 0 } else { 10 } {
             if step == 1 {
                 camera.target.x += 0.1;
             }
-            hdr.track_view(&gpu, camera, f64::from(step * 11 + i) * 40.);
+            hdr.track_view(&gpu, camera, f64::from(step * 11 + i) * 40., step == 2);
+        }
+        if step == 1 {
+            hdr.bind_canvas_samples(&gpu, &view);
+        }
+        if step == 3 {
+            assert!(hdr.moving.as_ref().unwrap().active());
         }
         let mut encoder = gpu.encoder(&Default::default());
         {
@@ -95,6 +101,8 @@ fn moving_canvas_filters_display_light_then_returns_to_exact_edges() {
     assert_eq!([left, right], [0, 255]);
     assert!(a.abs_diff(137) <= 1 && b.abs_diff(225) <= 1, "{a} {b}");
     assert_eq!(row(2), [0, 0, 255, 255]);
+    assert_eq!(row(3), [0, a, b, 255]);
+    assert_eq!(row(4), [0, 0, 255, 255]);
 }
 
 /// A patch of the float picture and the radiance it is filled with.

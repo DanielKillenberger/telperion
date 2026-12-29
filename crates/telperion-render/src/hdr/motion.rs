@@ -8,17 +8,26 @@ use crate::{device::Gpu, Camera};
 #[derive(Default)]
 struct Ramp {
     #[cfg(any(test, target_arch = "wasm32"))]
-    last: Option<(Camera, f64)>,
+    last: Option<([f32; 16], f64)>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    moved: bool,
     phase: f64,
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]
 impl Ramp {
     fn advance(&mut self, camera: Camera, ms: f64) -> Option<f32> {
-        let (previous, then) = self.last.replace((camera, ms))?;
+        // A longer look-at vector alone doesn't change the projected picture.
+        // Use the same aspect each time so resizing alone isn't a turn.
+        let view = camera.view_projection(1.);
+        let (previous, then) = self.last.replace((view, ms))?;
+        // A pointer may update on alternate refreshes. Bridge one held pose.
+        let changed = previous != view;
+        let moving = changed || self.moved;
+        self.moved = changed;
         // A long pause in a background tab must not jump the whole ramp.
         let step = (ms - then).clamp(0., 50.) * 0.003;
-        let phase = (self.phase + if camera == previous { -step } else { step }).clamp(0., 1.);
+        let phase = (self.phase + if moving { step } else { -step }).clamp(0., 1.);
         if phase == self.phase {
             return None;
         }
@@ -29,6 +38,7 @@ impl Ramp {
 
 pub(super) struct Moving {
     ramp: Ramp,
+    shifted: bool,
     pub(super) weight: Owned,
     group: wgpu::BindGroup,
     pipeline: Later<wgpu::RenderPipeline>,
@@ -38,20 +48,26 @@ pub(super) struct Moving {
 impl super::Hdr {
     pub(crate) fn bind_canvas_samples(&mut self, gpu: &Gpu, view: &wgpu::TextureView) {
         // Larger backing pictures already use the Mitchell reconstruction.
-        self.moving = None;
         if self.output.samples != 4 || self.backing.is_some() {
+            self.moving = None;
             return;
         }
         let (layout, pipeline) = &*self.edge_filter;
-        let weight = Owned::create(
-            gpu,
-            &wgpu::BufferDescriptor {
-                label: Some("edge weight"),
-                size: 4,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            },
-        );
+        let (ramp, weight) = match self.moving.take() {
+            Some(m) => (m.ramp, m.weight),
+            None => (
+                Ramp::default(),
+                Owned::create(
+                    gpu,
+                    &wgpu::BufferDescriptor {
+                        label: Some("edge weight"),
+                        size: 4,
+                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    },
+                ),
+            ),
+        };
         let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("moving forest"),
             layout,
@@ -67,15 +83,21 @@ impl super::Hdr {
             ],
         });
         self.moving = Some(Moving {
-            ramp: Ramp::default(),
+            ramp,
+            shifted: false,
             weight,
             group,
             pipeline: pipeline.clone(),
         });
     }
 
-    pub(crate) fn track_view(&mut self, gpu: &Gpu, camera: Camera, ms: f64) {
+    pub(crate) fn track_view(&mut self, gpu: &Gpu, camera: Camera, ms: f64, shifted: bool) {
         if let Some(m) = &mut self.moving {
+            // Offset draws take their own samples and do not tick the live clock.
+            m.shifted = shifted;
+            if shifted {
+                return;
+            }
             if let Some(amount) = m.ramp.advance(camera, ms) {
                 gpu.queue.write_buffer(&m.weight, 0, &amount.to_le_bytes());
             }
@@ -85,7 +107,7 @@ impl super::Hdr {
 
 impl Moving {
     pub(super) fn active(&self) -> bool {
-        self.ramp.phase > 0.
+        !self.shifted && self.ramp.phase > 0.
     }
 
     pub(super) fn finish(&self, encoder: &mut wgpu::CommandEncoder, canvas: &wgpu::TextureView) {
@@ -110,6 +132,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn motion_resolve_tracks_the_view_across_intermittent_updates() {
+        let mut camera = crate::landscape::landscape_camera_at(0.);
+        let mut ramp = Ramp::default();
+        for i in 0..24 {
+            camera.target = camera.position;
+            camera.target.z -= if i % 2 == 0 { 10. } else { 20. };
+            assert_eq!(ramp.advance(camera, f64::from(i) * 16.), None);
+        }
+        for i in 24..50 {
+            camera.position.x = f64::from(i / 2);
+            ramp.advance(camera, f64::from(i) * 16.);
+        }
+        assert_eq!(ramp.phase, 1.);
+    }
+
+    #[test]
     fn motion_resolve_eases_both_ways_and_survives_a_pause() {
         let pose = |x: f64| {
             let mut camera = crate::landscape::landscape_camera_at(0.);
@@ -129,7 +167,10 @@ mod tests {
             }
             assert!((ramp.phase - 1.).abs() < 1e-6);
             let last = pose(f64::from(steps));
-            for i in 1..=steps + 1 {
+            // One held tick, then the same full fade as before.
+            ramp.advance(last, time(steps + 1));
+            assert!((ramp.phase - 1.).abs() < 1e-6);
+            for i in 2..=steps + 2 {
                 ramp.advance(last, time(steps + i));
             }
             assert_eq!(ramp.phase, 0.);

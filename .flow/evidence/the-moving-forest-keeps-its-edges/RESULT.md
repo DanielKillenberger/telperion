@@ -112,3 +112,42 @@ A separate GPU draw forced to full weight gave 1.620, 0.310 and 0.275
 on the first tracks. This was a different wind history. The live change
 keeps a stationary camera sharp, so wind alone can still expose the
 crown pulse. The moving-camera limits above are for still air.
+
+## Repeating the browser check
+
+The input to `tests/browser/forest-motion.mjs` is an already loaded
+forest, as for `forest-capture.mjs`. It depends on the live route for
+the creek loader, its ground-height function and the current stand.
+The loader is external to this change. The stock growing valley alone
+cannot reproduce these numbers. The input table, light and three keys
+are in [creek.json](../the-landscape-is-a-forest-worth-filming-live-in-the-browser/creek.json).
+
+Use a fresh 2560 × 1440 WebGPU page per run, four samples and no larger
+backing picture. Settle at the end, middle, then start, and pause the
+page loop. In the test page import the driver and call
+
+```js
+await captureForestTurn({
+  canvas, renderer, nearWind, creek, groundAt, write,
+  pose: setPageCamera,
+  draw: drawOneTick,
+});
+```
+
+Here `groundAt(x, z)` returns mesh height, `setPageCamera(eye, target)`
+moves the page and renderer together, and `drawOneTick()` pumps pending
+detail and returns the JSON stats of one draw. Omit both callbacks for
+the fixed-detail control. `write(rgb)` appends a Uint8Array to an empty
+file in order. The driver fixes wind and camera times, warms the opening
+for 42 draws, starts walking at outward tick 96 and reads ticks 150–180
+once each without offsets. Each file has 342,835,200 bytes. Run the
+comparison above on the old and new files. The paired originals were
+captured before the reusable driver was extracted.
+
+Review added checks for an unchanged view at a different target distance,
+alternating pointer updates, reattaching the canvas and shifted reference
+draws. One held tick bridges alternating updates before the same fade.
+The two motion ramp tests, both generation guards, both compile-size
+checks, shader validation and the three browser-helper unit cases passed.
+The numbers above predate the one-tick hold. The revised GPU check is
+pending the reserved card.
