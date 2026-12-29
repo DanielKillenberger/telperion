@@ -51,8 +51,10 @@ fn the_edge_runs_in_to_the_point_without_a_swelling() {
         (0.4, 0.7),
         (0.6, 3.0),
         (0.95, 0.5),
+        (0.05, 8.0),
+        (0.4, 8.0),
     ] {
-        for long in [0.002, 0.01, 0.05, 0.1, 0.2, 0.35] {
+        for long in [0.002, 0.01, 0.05, 0.08, 0.1, 0.2, 0.35] {
             let v = leaf(widest, sharp, long);
             let steps = ((1.0 - widest) / STEP) as u32;
             let edge: Vec<f32> = (0..=steps)
@@ -86,4 +88,28 @@ fn a_drip_tip_has_no_teeth() {
     };
     assert!(most(0.8, 1.0) < 0.002, "{}", most(0.8, 1.0));
     assert!(most(0.4, 0.6) > 0.02, "{}", most(0.4, 0.6));
+}
+
+/// A tip too short for the numbers to tell from none leaves the blade as it
+/// is, and one a little longer closes as well.
+#[test]
+fn the_shortest_tips_close_the_blade() {
+    for (widest, sharp) in [(0.05, 8.0), (0.38, 1.1), (0.95, 0.5)] {
+        let none = leaf(widest, sharp, 0.0);
+        for long in [1e-30, 1e-9, 5e-8, 1e-7, 1e-6, 1e-5] {
+            let v = leaf(widest, sharp, long);
+            for s in [widest, 0.96, 0.999, 1.0] {
+                let [is, was] = [&v, &none].map(|v| {
+                    let ray = ray_frame(s, 0.1, v);
+                    [blade_envelope(s, v), margin(s, 0.1, &ray, v)[1]]
+                });
+                for (is, was) in is.into_iter().zip(was) {
+                    assert!(
+                        (is - was).abs() < 0.03,
+                        "{widest} {long} at {s}: {is} {was}"
+                    );
+                }
+            }
+        }
+    }
 }

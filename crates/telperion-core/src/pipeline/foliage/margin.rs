@@ -234,7 +234,7 @@ fn profile(s: f32, v: &Outline) -> f32 {
     let t = (s / widest).min((1.0 - s) / (1.0 - widest));
     let rise = (1.5707963 * t).sin_fixed().max(0.0);
     if s >= widest {
-        if v[12] > 0.0 {
+        if v[12] > LEAST_TIP {
             return drawn_out(s, widest, v);
         }
         return rise.powf_fixed(v[3]);
@@ -247,6 +247,10 @@ fn profile(s: f32, v: &Outline) -> f32 {
     mix(width, broad, broadened(widest, v))
 }
 
+/// A shorter drip tip than this is none: single precision could not tell the
+/// place where it begins from the blade's end.
+const LEAST_TIP: f32 = 1e-6;
+
 /// The upper blade's width where its tip runs out: the blade closes where the
 /// drip tip begins, and runs into it in a hollow curve.
 #[inline]
@@ -258,8 +262,9 @@ fn drawn_out(s: f32, widest: f32, v: &Outline) -> f32 {
     let blade =
         (1.5707963 * left).sin_fixed().powf_fixed(v[3]) * left * (1.0 + hollow) / (left + hollow);
     let slope = (30.0 * long).min(1.5).min(0.12 / long);
-    let point = slope * (1.0 - s) * (1.0 - blade);
-    (blade * blade + point * point).sqrt()
+    // It adds to the square what the blade leaves of it, so it falls with both.
+    let point = (slope * (1.0 - s)).min(0.2);
+    (blade * blade + point * point * (1.0 - blade * blade)).sqrt()
 }
 
 /// Where along the blade a drip tip begins. It leaves the blade above its
@@ -337,7 +342,7 @@ fn boundary(s: f32, side: f32, ray: &Ray, v: &Outline) -> f32 {
     let contour = mix(envelope, bulb, 0.72 * lobes * v[10]);
     let width = contour * (1.0 - lobes * mix(0.15, 0.84 - 0.88 * crest, tip));
     // A drip tip has no teeth.
-    let toothed = match v[12] > 0.0 {
+    let toothed = match v[12] > LEAST_TIP {
         true => {
             let begins = drip(v);
             teeth * (1.0 - smoothstep(1.5 * begins - 0.5, begins, s))

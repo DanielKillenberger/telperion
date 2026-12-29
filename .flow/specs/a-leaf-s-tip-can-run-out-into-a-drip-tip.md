@@ -34,6 +34,11 @@ Who asked: the host, 29 Dec 2026, from the builder's finding on the heart-shaped
 
 **How many of the 200 need it.** Their local files hold parameters and no word on tips, so this is an estimate from the names, not a count: about 30 with a whole blade, among them the birches, the lime, the elms, the cherries, the poplars, the hazel, the dogwoods, coffee, cacao and the sacred fig.
 
+**Review of #572, round 1**, all three real, each with a test that failed first.
+- S1: the area of a partly rounded blade was counted with a longer tip than its mesh has, 5.8 % off at the most tried. It is laid flat with the tip and the notch its roundness leaves it: 0.4 % at the most.
+- S2: a tip under about 6e-8 divided nothing by nothing at the blade's end. Under 1e-6 there is none, in both copies.
+- S3: a blade that closes very sharply swelled again before its tip. The tip now adds to the square of the width what the blade leaves of it, so it can only fall towards the point, and no more than a fifth of the width.
+
 **Known weak spots.**
 - A palmate leaf gets no tip on its lobes, as a sugar maple has. The row does nothing there.
 - Where lobes are round (`lobeBluntness` 1), the lobes hide the tip, and on a blade cut into joined leaflets it fades with the other cuts.

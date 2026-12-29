@@ -143,7 +143,7 @@ fn notch(s: f32, p: BakeInputs) -> f32 {
 fn profile(s: f32, p: BakeInputs) -> f32 {
     let widest = clamp(p.profile.x,0.05,0.95);
     let rise = max(0.0,sin(1.5707963*min(s/widest,(1.0-s)/(1.0-widest))));
-    if (s >= widest && p.veins.w > 0.0) { return drawn_out(s,widest,p); }
+    if (s >= widest && p.veins.w > LEAST_TIP) { return drawn_out(s,widest,p); }
     let width = pow(rise,select(p.profile.z,p.profile.y,s<widest));
     if (s >= widest || p.veins.z == 0.0) { return width; }
     // A base that grows back past the stalk grows broad with it, later the more
@@ -153,6 +153,9 @@ fn profile(s: f32, p: BakeInputs) -> f32 {
     return mix(width,pow(rise,min(p.profile.y,0.5)),min(1.0,p.veins.z/max(0.06,0.14*gain)));
 }
 
+// A shorter drip tip than this is none, as in the core.
+const LEAST_TIP: f32 = 1e-6;
+
 // The upper blade's width where its tip runs out: `drawn_out` in the core.
 fn drawn_out(s: f32, widest: f32, p: BakeInputs) -> f32 {
     let closes = drip(p);
@@ -160,8 +163,8 @@ fn drawn_out(s: f32, widest: f32, p: BakeInputs) -> f32 {
     let left = max(0.0,1.0-(s-widest)/(closes-widest));
     let hollow = min(0.2,1.5*long);
     let blade = pow(max(0.0,sin(1.5707963*left)),p.profile.z)*left*(1.0+hollow)/(left+hollow);
-    let point = min(min(30.0*long,1.5),0.12/long)*(1.0-s)*(1.0-blade);
-    return sqrt(blade*blade+point*point);
+    let point = min(0.2,min(min(30.0*long,1.5),0.12/long)*(1.0-s));
+    return sqrt(blade*blade+point*point*(1.0-blade*blade));
 }
 
 // Where along the blade a drip tip begins.
@@ -214,7 +217,7 @@ fn boundary(s: f32, side: f32, ray: Ray, p: BakeInputs) -> f32 {
     let width = contour*(1.0 - lobes*mix(0.15,0.84-0.88*crest,tip));
     // A drip tip has no teeth.
     var toothed = teeth;
-    if (p.veins.w > 0.0) {
+    if (p.veins.w > LEAST_TIP) {
         let begins = drip(p);
         toothed *= 1.0-smoothstep(1.5*begins-0.5,begins,s);
     }

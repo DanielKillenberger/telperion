@@ -90,3 +90,39 @@ fn a_needle_and_a_card_have_no_drip_tip() {
         assert_eq!(build_element(grown).unwrap(), build_element(p).unwrap());
     }
 }
+
+/// A partly rounded blade has less of its tip and of its notch, and its area
+/// is counted with as much as its mesh is wide and its margin leaves of that.
+#[test]
+fn a_partly_rounded_blade_is_counted_with_the_tip_it_has() {
+    const PLACES: u32 = 400;
+    let at = |k: u32| (f64::from(k) + 0.5) / f64::from(PLACES);
+    for round in [0., 0.1, 0.25, 0.4] {
+        for (long, notch) in [(0., 0.), (0.3, 0.), (0., 0.2), (0.3, 0.2)] {
+            let p = ElementParams {
+                section_roundness: round,
+                acumination: long,
+                cordation: notch,
+                cup: 0.,
+                curl: 0.,
+                ..leaves(0.)[2]
+            };
+            let e = build_element(p).unwrap();
+            let leaf = margin::outline(p.section_roundness, outline::cut(&p));
+            let cover = outline::carrier(&p);
+            let strip = |t: f64| {
+                let half = outline::half_width(&p, t, cover);
+                let edge = 1. + cover * (2. * half / p.width - 1.);
+                let within = (0..PLACES).filter(|k| {
+                    let [s, side] = [t, edge * (2. * at(*k) - 1.)].map(|v| v as f32);
+                    let ray = margin::ray_frame(s, side, &leaf);
+                    cover == 0. || margin::margin(s, side, &ray, &leaf)[1] >= 0.
+                });
+                2. * half * within.count() as f64 / f64::from(PLACES)
+            };
+            let blade = (0..PLACES).map(|k| strip(at(k))).sum::<f64>() * p.length;
+            let off = e.leaf_area() / (blade / f64::from(PLACES) + drawn(&e).1) - 1.;
+            assert!(off.abs() < 0.005, "{round} {long} {notch}: {off:+.4} off");
+        }
+    }
+}
