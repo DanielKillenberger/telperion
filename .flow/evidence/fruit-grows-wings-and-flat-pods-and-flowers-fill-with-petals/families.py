@@ -44,3 +44,10 @@ make('long', chain, (.05, .03, .02), petalLength=.01, ovaryExpansion=1., axialEx
 f = json.load(open(R + 'pod.family.json'))
 f['bloom'].update(ovaryElongation=0, ovaryFlattening=0, ovaryExpansion=2., axialExpansion=4.)
 json.dump(f, open(R + 'pod-round.family.json', 'w'))
+# 5 cm across, 20-30 petals (sheet: kwanzan-cherry).
+f = json.load(open(S + 'kwanzan-cherry/made/2/family.json')); f = f.get('family', f)
+f['bloom'].update(petals=5, stamens=25, petalody=.9, petalLength=.025, petalWidth=.017, stamenLength=.010, open=92, petalCup=.45,
+                  petalCurl=-.12, petalNotch=.12, petalWidest=.7)
+json.dump(f, open(R + 'kanzan.family.json', 'w'))
+f['bloom'].update(petalody=0)
+json.dump(f, open(R + 'kanzan-single.family.json', 'w'))

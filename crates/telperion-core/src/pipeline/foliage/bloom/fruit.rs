@@ -1,10 +1,7 @@
 //! The ovary and corolla share a floret's lineage, pedicel and placement.
 use super::{cover, presence, smooth, unit, wing, BloomParams, Element, Vec3, OPENING};
 use crate::{math::Transcendental, support::lineage_keys::FRUIT_SET};
-use std::{
-    collections::BTreeMap,
-    f64::consts::{PI, TAU},
-};
+use std::f64::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Ovary {
@@ -284,19 +281,16 @@ impl Skin {
 /// Gives the back of a flat sheet corners of its own, so each side is lit by
 /// the way it faces.
 fn two_sided(e: &mut Element, sheet: &mut [u32]) {
-    let mut back = BTreeMap::new();
     for t in sheet.as_chunks_mut::<3>().0 {
         let [a, b, c] = t.map(|i| e.positions[i as usize]);
         if (b - a).cross(c - a).z >= 0. {
             continue;
         }
         for i in t {
-            *i = *back.entry(*i).or_insert_with(|| {
-                let k = *i as usize;
-                e.positions.push(e.positions[k]);
-                e.coords.extend_from_within(2 * k..2 * k + 2);
-                e.positions.len() as u32 - 1
-            });
+            let k = *i as usize;
+            *i = e.positions.len() as u32;
+            e.positions.push(e.positions[k]);
+            e.coords.extend_from_within(2 * k..2 * k + 2);
         }
     }
 }

@@ -666,6 +666,36 @@
     "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A flower of twelve petals has no far inner ones to share out; the divisor stays whole."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A petal's share between its own size and a stamen's; it shapes the petal."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The last petal is the count's fraction of its size, as every count of a flower is."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": "const DRAWN : [ ( usize , bool ) ;",
+    "classification": "algorithm",
+    "reason": "The petal's level each detail level draws the inner petals at; the flower keeps them all."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": "if count < = 0 . {",
+    "classification": "numeric",
+    "reason": "No stamen has turned into a petal, so the flower keeps its corners to the bit."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": ". max ( BRIEFEST )",
     "classification": "numeric",

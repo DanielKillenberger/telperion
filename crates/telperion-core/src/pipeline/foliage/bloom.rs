@@ -122,7 +122,6 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     let petal = petal::sheet(&blade, p.petal_notch);
     let count = p.petals.ceil() as usize;
     let last = p.petals - (count - 1) as f64;
-    let (s, c) = p.open.to_radians().sin_cos_fixed();
     let mut e = Element {
         section_roundness: 0.0,
         stalk: stalk_reach(p),
@@ -130,32 +129,26 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     };
     for j in 0..count {
         let turn = TAU * j as f64 / p.petals;
-        let (sin, cos) = turn.sin_cos_fixed();
-        let radial = Vec3::new(cos, 0.0, sin);
-        let along = Vec3::Y * c + radial * s;
-        let face = Vec3::Y * s - radial * c;
-        let side = along.cross(face);
         let size = if j + 1 == count { last } else { 1.0 };
-        e.positions.extend(petal.positions.iter().map(|v| {
-            let at = (side * v.x + along * v.y + face * v.z) * size;
-            Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64)
-        }));
-        // Petals use radial distance on both sides of their axis.
-        e.coords.extend(petal.coords.iter().map(|x| x.abs()));
+        petal.lay(&mut e, turn, p.open, (1.0, size));
     }
     let n = petal.positions.len() as u32;
     let whorl = |petals: &[u32]| -> Vec<u32> {
         let turned = |j| petals.iter().map(move |i| i + j * n);
         (0..count as u32).flat_map(turned).collect()
     };
-    let whole = petal.levels.last().map_or(vec![], |l| whorl(&l.petals));
+    let mut whole = petal.levels.last().map_or(vec![], |l| whorl(&l.petals));
+    let double = double::append(p, &blade, &mut e);
+    whole.extend(&double[0]);
     let mut cuts = Vec::with_capacity(petal.levels.len());
     for mut cut in petal.levels {
         cut.petals = whorl(&cut.petals);
+        cut.petals.extend(&double[cut.halved]);
         if cut.deviation > 0. {
             let moved = cover::over(&mut e, &mut cut.petals, &whole, Vec3::ZERO);
             cut.deviation = cut.deviation.max(moved);
         }
+        cut.deviation = double::off(&e, &double, &cut, &whole);
         cuts.push(cut);
     }
     finish(p, e, cuts)
@@ -184,6 +177,10 @@ struct Cut {
 /// The flower's levels from its petals', `cuts`, coarsest first and the last
 /// at deviation zero, behind the rachis's own.
 fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
+    let p = &BloomParams {
+        stamens: p.stamens * (1. - p.petalody),
+        ..*p
+    };
     let filaments = stamens(p, &mut e, p.stamens.ceil());
     let stalks = stalk::append(&mut e, fruit::active(p) && p.pedicel > 0.);
     let mut deviation = stalk::RACHIS_LEVEL;
@@ -1096,6 +1093,7 @@ fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
 }
 
 mod corolla;
+mod double;
 mod fork;
 mod fruit;
 mod ground;
@@ -1109,6 +1107,8 @@ pub use line::{pedicel_line, rachis_line, Section};
 use stalk::{PEDICEL, RACHIS as RACHIS_VERTEX, RACHIS_LEVEL, RACHIS_LEVELS, RIBBON, RINGS, SIDES};
 #[cfg(test)]
 mod axil_tests;
+#[cfg(test)]
+mod double_tests;
 #[cfg(test)]
 mod fork_tests;
 #[cfg(test)]

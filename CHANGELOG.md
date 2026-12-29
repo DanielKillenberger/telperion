@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fruit grows wings and long pods, and flowers can be double
+
+You change no code, and every tree you have looks as before. Nine new rows under `/bloom` do nothing until you set them.
+
+- **A fruit can grow a wing**, at its tip as an ash's, on one side, on two or all round as an elm's (`wing`, `wingAt`, `wingSpread`, `wingAsymmetry`), and be flat (`ovaryFlattening`).
+- **An ovary can grow in two parts** that lean apart (`carpels`, `carpelSpread`): with a wing each, a maple's keys.
+- **A fruit can grow long** into a pod (`ovaryElongation`).
+- **A flower can be double**: `petalody` is the share of its stamens that have grown into petals.
+- **A wing lets no light through yet**, so it looks dark against the sun.
+
 ### Shadows seen from close by have no squares
 
 You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.

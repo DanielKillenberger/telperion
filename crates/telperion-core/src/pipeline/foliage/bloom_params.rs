@@ -400,6 +400,17 @@ crate::catalogue::rows! {
             applies: "no flowering, or `stamens` zero",
             dial: FLOWERS,
         },
+        /// The share of a flower's stamens that have grown into petals, as in the
+        /// double flowers of gardens. They leave the stamens' ring and stand in
+        /// rings of their own inside the first petals, each smaller and more
+        /// upright than the one round it.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub petalody: f64 = "petalody" "share of the stamens" Bounds::closed(0.0, 1.0) => [Plan] {
+            wire: 512,
+            check: input(Site::Bloom, 51, "bloom petalody"),
+            applies: "no flowering, or `stamens` zero",
+            dial: FLOWERS,
+        },
         /// How far a floret's size varies from one to the next, as a share.
         pub scatter: f64 = "scatter" "share" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 188,
@@ -543,6 +554,7 @@ impl Default for BloomParams {
             stamens: 0.0,
             stamen_length: 0.008,
             stamen_width: 0.0004,
+            petalody: 0.0,
             scatter: 0.1,
             opens: 0.45,
             lasts: 0.1,

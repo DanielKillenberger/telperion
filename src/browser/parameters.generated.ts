@@ -651,6 +651,8 @@ export interface Family {
     stamenLength: number;
     /** A stamen's width in metres. */
     stamenWidth: number;
+    /** The share of a flower's stamens that have grown into petals, as in the double flowers of gardens. They leave the stamens' ring and stand in rings of their own inside the first petals, each smaller and more upright than the one round it. */
+    petalody: number;
     /** How far a floret's size varies from one to the next, as a share. */
     scatter: number;
     /** Where in the year the flowering window opens, as a share of the year from its start. */
@@ -1417,6 +1419,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/stamens", label: "stamens", kind: "real", optional: false, meaning: "Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none.", unit: "stamens", low: 0, high: 64, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenLength", label: "stamen length", kind: "real", optional: false, meaning: "A stamen's length in metres, from the floret's centre.", unit: "m", low: 0.0001, high: 0.1, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenWidth", label: "stamen width", kind: "real", optional: false, meaning: "A stamen's width in metres.", unit: "m", low: 0.00001, high: 0.01, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
+  { path: "/bloom/petalody", label: "petalody", kind: "real", optional: false, meaning: "The share of a flower's stamens that have grown into petals, as in the double flowers of gardens. They leave the stamens' ring and stand in rings of their own inside the first petals, each smaller and more upright than the one round it.", unit: "share of the stamens", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stamens` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/scatter", label: "scatter", kind: "real", optional: false, meaning: "How far a floret's size varies from one to the next, as a share.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/opens", label: "opens", kind: "real", optional: false, meaning: "Where in the year the flowering window opens, as a share of the year from its start.", unit: "share of the year", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/lasts", label: "lasts", kind: "real", optional: false, meaning: "How long the window lasts, as a share of the year. A floret grows in and shrinks out inside it; zero flowers never.", unit: "share of the year", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
@@ -1610,5 +1613,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "355817fb7448da50";
+export const PARAMETERS_REVISION = "d9c3b220cf943ef7";
 export const CORE_VERSION = "0.1.0";

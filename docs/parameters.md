@@ -3155,6 +3155,16 @@ A stamen's width in metres.
 - dormant: no flowering, or `stamens` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/petalody`
+
+The share of a flower's stamens that have grown into petals, as in the double flowers of gardens. They leave the stamens' ring and stand in rings of their own inside the first petals, each smaller and more upright than the one round it.
+
+- real, share of the stamens, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 51, as invalid input `bloom petalody`
+- dormant: no flowering, or `stamens` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/scatter`
 
 How far a floret's size varies from one to the next, as a share.

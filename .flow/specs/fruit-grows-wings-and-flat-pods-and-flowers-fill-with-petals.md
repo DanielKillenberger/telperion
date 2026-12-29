@@ -30,3 +30,34 @@ Likely touched: the maples, ashes, elms, lime, hornbeam; golden shower, royal po
 
 - No branch on species and no fruit type to choose from: every form is a point between the others.
 - Leafy bracts round a fruit (hornbeam, lime) come only if the same law gives them.
+
+## Decision Context
+
+Settled by the host on 29 Dec 2026, before and during the build.
+
+- Nine new rows, each without effect at its default, and no range widened: `ovaryElongation`, `ovaryFlattening`, `wing`, `wingAt`, `wingSpread`, `wingAsymmetry`, `carpels`, `carpelSpread` and `petalody`, all under `/bloom`.
+- A double flower comes from `petalody`, the share of its stamens that have grown into petals, not from more `petals`: that is the cause R3 names.
+- "Today's largest" in R5 is the free-petalled flower with fruit, 2,198 triangles, the stricter reading. The fullest double flower may cost 3,297 and costs less; two winged parts add 528.
+- `carpels` runs from 1 to 2. No species on the list needs more, and a third part would cost more far off than a fruit does today.
+- A maple's two keys hang joined from one stalk and do not split.
+- Light through a wing is a spec of its own, for every fruit; the fruit shader is not touched here.
+
+## Which species need what
+
+Counted on 29 Dec 2026 by a text search of the 200 sheets and their saved pages, then read. A species whose pages do not say it is missed.
+
+- Wing: sycamore, sugar, red and Japanese maple; European ash; American and wych elm.
+- Flat pod: black locust, carob, eastern redbud, Persian silk tree, royal poinciana, golden chain, mopane, silver wattle, gorse, broom, rain tree, Chinese wisteria, blue jacaranda.
+- Long round pod: golden shower, desert willow, oleander, pink trumpet tree.
+- Double flower: Kwanzan cherry. Weeping Higan cherry, camellia, gardenia, rose of Sharon, pomegranate and oleander have double forms.
+
+## Open
+
+To come later, in this order:
+
+1. The umbrella thorn's pod is coiled, and no row coils one.
+2. A pod's curve, as a carob's or a laburnum's.
+3. The lime's bract, one to a cluster, and the hornbeam's three-lobed one, one to a nutlet.
+4. A wing is opaque and goes dark against the light, where a real one glows.
+5. An elm's disc shows faint nested rings close up in the sun. The fruit shader lays its gland pattern by the direction from the fruit's centre, as on a ball, and on a disc the cells crowd into rings: without the pattern they are gone, without shadows they stay.
+6. A wing's end is slightly angular from nearer than about 15 cm, and a wing has no veins, a pod no seeds showing through.
