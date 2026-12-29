@@ -26,18 +26,39 @@ pub use reference::reference;
 pub use scalar::{Kind, Scalar, Typed};
 pub use walk::{degrees, linear, walk, weighted};
 
+/// What opens a saved tree: `engine.open` in npm, `telperion_family_open` in C.
+macro_rules! opens {
+    () => {
+        "; a saved tree opens with `open`"
+    };
+}
+/// The end of `saved!`, which `open` leaves out of a refusal of its own.
+pub const OPENS: &str = opens!();
+
+/// Why a row that trees saved with 0.6.x still state is refused, and what opens such a
+/// tree.
+macro_rules! saved {
+    ($why:literal) => {
+        concat!($why, opens!())
+    };
+}
+
 /// Rows the catalogue no longer holds, each refused with what replaced it: a
 /// wire or value file that still names one is refused, never read silently.
 const RETIRED: &[(&str, &str)] = &[
     (
         "/traits/form/crownClearFrac",
-        "/traits/form/crownClearFrac is retired: a trunk is bare where its neighbours took \
-         the light (/traits/form/neighbourCloseness)",
+        saved!(
+            "/traits/form/crownClearFrac is retired: a trunk is bare where its neighbours \
+         took the light (/traits/form/neighbourCloseness)"
+        ),
     ),
     (
         "/traits/form/crownClearStrength",
-        "/traits/form/crownClearStrength is retired: a trunk is bare where its neighbours took \
-         the light (/traits/form/neighbourCloseness)",
+        saved!(
+            "/traits/form/crownClearStrength is retired: a trunk is bare where its \
+         neighbours took the light (/traits/form/neighbourCloseness)"
+        ),
     ),
     (
         "/growth",
@@ -165,8 +186,10 @@ const RETIRED: &[(&str, &str)] = &[
     ),
     (
         "/traits/form/limbLift",
-        "/traits/form/limbLift is retired: a limb is lifted by the wood it adds; use \
-         /traits/wood/reactionStrain",
+        saved!(
+            "/traits/form/limbLift is retired: a limb is lifted by the wood it adds; use \
+         /traits/wood/reactionStrain"
+        ),
     ),
     (
         "/canopy/divergence",
@@ -298,15 +321,18 @@ const RETIRED: &[(&str, &str)] = &[
     ),
     (
         "/material/plateElongation",
-        "/material/plateElongation is now /material/plateStretch, which shapes every bark: keep \
-         its value where /material/exfoliation is above 0, and state 3.44 where it is 0; \
-         engine.open does so for a tree saved by 0.6.0 to 0.6.2",
+        saved!(
+            "/material/plateElongation is now /material/plateStretch, which shapes every bark: \
+         keep its value where /material/exfoliation is above 0, and state 3.44 where it is 0"
+        ),
     ),
     (
         "/material/exfoliation",
-        "/material/exfoliation is now /material/barkShedding, which sheds bark that does not \
-         curl too: state its value times /material/peelCurl, and 0 where that curl is below \
-         0.08",
+        saved!(
+            "/material/exfoliation is now /material/barkShedding, which sheds bark that does \
+         not curl too: state its value times /material/peelCurl, and 0 where that curl is below \
+         0.08"
+        ),
     ),
 ];
 

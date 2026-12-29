@@ -313,6 +313,35 @@ fn a_table_in_work_is_reserved_unlisted_and_not_built_by_name() {
     }
 }
 
+/// The five rows gone since 0.6.x stand in trees people saved: each refusal says what
+/// opens one, in words that hold for npm's `engine.open` and C's `telperion_family_open`.
+#[test]
+fn a_name_a_saved_tree_still_has_is_refused_with_what_opens_it() {
+    let oak = preset(0).unwrap();
+    for (name, wire) in [
+        (
+            "plateElongation",
+            json!({"material": {"plateElongation": 1.0}}),
+        ),
+        ("exfoliation", json!({"material": {"exfoliation": 0.5}})),
+        (
+            "crownClearFrac",
+            json!({"traits": {"form": {"crownClearFrac": 0.5}}}),
+        ),
+        (
+            "crownClearStrength",
+            json!({"traits": {"form": {"crownClearStrength": 3.0}}}),
+        ),
+        ("limbLift", json!({"traits": {"form": {"limbLift": 0.1}}})),
+    ] {
+        for refused in [parse(&wire), overlay(&oak, &wire)] {
+            let why = refused.unwrap_err().to_string();
+            assert!(why.contains(name), "{why}");
+            assert!(why.ends_with("; a saved tree opens with `open`"), "{why}");
+        }
+    }
+}
+
 /// Retired legacy scaffold, radii, shellDepth and divergence rows are refused by name on
 /// parse and overlay, never silently ignored.
 #[test]
