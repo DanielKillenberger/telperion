@@ -94,10 +94,8 @@ impl Fit {
             let part = |k: usize| self.own[k] * (self.to[k].dot(v) / self.by[k].max(1e-9));
             part(0) + part(1) + part(2)
         };
-        cover.sights(self.point(low.lerp(high, 0.5)), sides, |to| {
-            let (to, back) = (back(to), &back);
-            move |from, past| solid.meets(back(from - self.middle) + self.from, to, past)
-        });
+        let point = |p: Vec3| back(p - self.middle) + self.from;
+        cover.sights(self.point(low.lerp(high, 0.5)), sides, solid, &back, &point);
     }
 
     /// The share of the sun behind it that reaches what is seen of `leaves`

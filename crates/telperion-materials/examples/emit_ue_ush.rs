@@ -8,6 +8,7 @@ fn main() {
             hlsl::UE_MATERIAL_MATH_USH_RELPATH,
             hlsl::transpile_material_math_hlsl(),
         ),
+        (hlsl::UE_BARK_USH_RELPATH, hlsl::transpile_bark_hlsl()),
         (
             hlsl::UE_CUT_WOOD_USH_RELPATH,
             hlsl::transpile_cut_wood_hlsl(),

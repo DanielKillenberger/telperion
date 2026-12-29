@@ -217,6 +217,109 @@ pub fn bark_marks(m: &MaterialParams) -> bool {
         || peel_inputs(m, 0)[1][3] > 0.0
 }
 
+/// The bark's rows as `tree_bark` (`three_bark.wgsl`) takes them, a row of its
+/// matrices each; `peel_inputs` gives its last matrix.
+pub fn bark_rows(m: &MaterialParams) -> [[f32; 4]; 20] {
+    [
+        [m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness],
+        [
+            m.ridge_scale,
+            m.plate_scale,
+            m.roughness_detail,
+            m.furrow_strength,
+        ],
+        [
+            m.plate_identity,
+            m.directional_occlusion,
+            m.depth_strength,
+            m.plate_furrow_width,
+        ],
+        [
+            m.bark_mottle_scale,
+            m.bark_mottle_strength,
+            m.cavity_strength,
+            m.sky_occlusion_strength,
+        ],
+        [
+            m.fissure_red,
+            m.fissure_green,
+            m.fissure_blue,
+            m.fissure_strength,
+        ],
+        [m.crest_red, m.crest_green, m.crest_blue, m.crest_strength],
+        [
+            m.weathering_red,
+            m.weathering_green,
+            m.weathering_blue,
+            m.weathering_strength,
+        ],
+        [
+            m.orientation_red,
+            m.orientation_green,
+            m.orientation_blue,
+            m.orientation_strength,
+        ],
+        [m.shoot_red, m.shoot_green, m.shoot_blue, m.shoot_radius],
+        [
+            m.mature_red,
+            m.mature_green,
+            m.mature_blue,
+            m.mature_furrow_strength,
+        ],
+        [
+            m.mature_radius,
+            m.mature_span,
+            m.upper_bark_height,
+            m.upper_bark_span,
+        ],
+        [
+            m.inner_bark_red,
+            m.inner_bark_green,
+            m.inner_bark_blue,
+            m.inner_bark_exposure,
+        ],
+        [
+            m.lichen_red,
+            m.lichen_green,
+            m.lichen_blue,
+            m.lichen_strength,
+        ],
+        [
+            m.lenticel_density,
+            m.lenticel_length,
+            m.lenticel_strength,
+            m.lenticel_tint,
+        ],
+        [m.peel_red, m.peel_green, m.peel_blue, m.peel_curl],
+        [
+            m.bark_reflectance,
+            m.leaf_reflectance,
+            m.leaf_reflectance,
+            m.leaf_reflectance,
+        ],
+        [
+            m.plate_cell_scale,
+            m.plate_stretch,
+            m.plate_dome,
+            m.plate_edge_lift,
+        ],
+        [
+            m.plate_edge_shape,
+            m.plate_edge_shape,
+            m.plate_edge_shape,
+            m.plate_edge_shape,
+        ],
+        [
+            m.bark_grain_scale,
+            m.bark_grain_strength,
+            m.blade_grain_scale,
+            m.blade_grain_strength,
+        ],
+        [m.bark_moss, m.bark_moss, m.bark_moss, m.bark_fibre],
+    ]
+    .map(|row| row.map(|v| v as f32))
+}
+
 /// Draw-only pigment and fracture vectors shared by both renderers and the C ABI.
 /// Of these the atlas reads the shedding alone, where furrows cut layered bark.
 pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {

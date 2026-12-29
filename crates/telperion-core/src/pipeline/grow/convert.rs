@@ -168,6 +168,9 @@ fn apply_scale(tree: &mut Tree, scale: f64) {
     for g in &mut tree.grown {
         *g *= scale;
     }
+    for (_, past) in &mut tree.past {
+        *past = past.map(|metres| metres * scale);
+    }
 }
 
 /// The compressed internodes at the foot cannot express the lateral

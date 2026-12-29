@@ -110,6 +110,9 @@ pub struct Length {
     pub span: Option<u32>,
     pub stands: f64,
     pub wood: f64,
+    /// Where on that span it began and ended, as shares of it: a cut took the
+    /// rest, and may have set a joint of the limb elsewhere.
+    pub along: [f64; 2],
     /// Its middle from the foot of its limb, in grown metres, Y up.
     pub middle: crate::math::Vec3,
     pub weight: f64,
@@ -347,18 +350,20 @@ pub fn place_carried_sprays(
             }
             let u_f = unit_f64(k);
             let f_broad_raw = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
-            let [start, mut end] = sp.endpoints(tree);
-            if piece.stands < 1. {
-                end = start.lerp(end, 1. / piece.stands);
+            let [mut start, mut end] = sp.endpoints(tree);
+            if piece.along != [0., 1.] {
+                [start, end] = piece.along.map(|share| start.lerp(end, share));
             }
             // A leaf past the cut fell with the wood that bore it.
             let fell =
                 |at: Vec3| piece.stands < 1. && at.distance(start) > piece.stands * piece.wood;
             let span_world = piece.wood;
-            if zone == 0. && !early {
+            // A shoot the saw went through counts by the leaves that stand.
+            let sawn = piece.stands < 1.;
+            if zone == 0. && !early && !sawn {
                 placed.full += leaves * usize::from(!shed);
             }
-            if zone == 0. && omit && !budding && !resolve_cohort {
+            if zone == 0. && omit && !budding && !resolve_cohort && !sawn {
                 continue;
             }
             let strat = ((target_w - piece.from) / (piece.to - piece.from).max(1e-9)).clamp(0., 1.);
@@ -427,6 +432,21 @@ pub fn place_carried_sprays(
             if leaves == 1 && fell(p) {
                 continue;
             }
+            // The leaves of a shoot of this size that the saw left.
+            let standing = |sc: f64| match sawn && shoot.seats().next().is_some() {
+                true => {
+                    let on = (end - start).normalized() * (axis_length * sc);
+                    let seats = shoot.seats();
+                    seats.filter(|seat| !fell(p + on * seat.along)).count()
+                }
+                false => leaves,
+            };
+            if zone == 0. && sawn {
+                placed.full += standing(sc) * usize::from(!shed);
+                if omit && !budding && !resolve_cohort {
+                    continue;
+                }
+            }
             if zone > 0. {
                 let basal = crate::pipeline::foliage::shoot::basal(
                     zone,
@@ -438,7 +458,7 @@ pub fn place_carried_sprays(
                     continue;
                 }
                 sc *= basal;
-                placed.full += leaves * usize::from(!shed);
+                placed.full += standing(sc) * usize::from(!shed);
                 if omit && !budding && !resolve_cohort {
                     continue;
                 }

@@ -2,8 +2,8 @@
 #![allow(dead_code)]
 
 /// Whether a growing tree can be cut in this build. What follows a cut asks
-/// this first, so a build without cuts keeps none of it.
-pub(crate) const CUTS: bool = cfg!(feature = "cuts");
+/// this first, so a build without cuts keeps none of it. The tests have it always.
+pub(crate) const CUTS: bool = cfg!(any(test, feature = "cuts"));
 
 pub(crate) mod arena;
 mod bloom_light;
@@ -31,7 +31,7 @@ pub(crate) mod rings;
 pub(crate) mod rng;
 pub(crate) mod sag;
 mod setting;
-#[cfg(feature = "cuts")]
+#[cfg(any(test, feature = "cuts"))]
 pub(crate) use setting::Setting;
 mod shoot;
 mod sinks;

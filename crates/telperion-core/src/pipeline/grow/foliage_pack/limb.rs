@@ -41,6 +41,8 @@ pub(super) struct Piece {
     /// The span of its limb that stands of it, if any does, and what share.
     pub span: Option<usize>,
     pub stands: f64,
+    /// Where on that span it begins and ends, as shares of it.
+    pub along: [f64; 2],
     /// The limb's shoots, in order, that stand on it.
     pub first: usize,
     pub last: usize,
@@ -119,6 +121,7 @@ impl Law<'_> {
                 weight,
                 span: None,
                 stands: 1.,
+                along: [0., 1.],
                 first: 0,
                 last: 0,
                 from: 0.,
@@ -140,13 +143,14 @@ impl Law<'_> {
             Some(whole) => {
                 let foot = self.tree.nodes[whole.foot as usize].position;
                 pieces.extend(whole.lengths.iter().map(|l| match l.span {
-                    Some(at) if l.stands == 1. => Piece {
+                    Some(at) if l.stands == 1. && l.along == [0., 1.] => Piece {
                         weight: l.weight,
                         ..drawn(at as usize)
                     },
                     span => Piece {
                         span: span.map(|at| at as usize),
                         stands: l.stands,
+                        along: l.along,
                         ..piece(l.wood * self.unit, foot + l.middle * self.unit, l.weight)
                     },
                 }));

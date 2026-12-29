@@ -5,7 +5,8 @@
 use crate::device::Gpu;
 use telperion_materials::wgsl;
 use telperion_materials::wgsl::{
-    BARK, CUT_LOOK, CUT_TOOL, LENTICEL, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK, TIMBER,
+    BARK, CUT_LOOK, CUT_TOOL, LENTICEL, LIMB_LAYERED, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK,
+    TIMBER,
 };
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
@@ -192,7 +193,7 @@ pub(crate) fn cut_wood(smooth: bool, burls: bool, bark: Bark) -> String {
 fn wood_finish(smooth: bool, burls: bool, bark: Bark, cut: bool) -> String {
     // How the skins of a limb and its bearer meet, in the fragment's own body.
     let limb = match bark {
-        Bark::Layered => wgsl!("shaders/limb_layered.wgsl"),
+        Bark::Layered => LIMB_LAYERED,
         _ if cut => wgsl!("shaders/limb_cut.wgsl"),
         _ => wgsl!("shaders/limb_whole.wgsl"),
     };

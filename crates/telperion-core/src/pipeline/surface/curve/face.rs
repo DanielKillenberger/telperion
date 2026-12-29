@@ -4,7 +4,7 @@
 //! a cut's wood draws this one; what is finer than its triangles is shading
 //! (`cut_tool.wgsl`).
 use super::{CambialSite, Curve, Saw, Vec3};
-use crate::math::Transcendental;
+use crate::math::{sort_by, Transcendental};
 use crate::tree::CutFace;
 use marks::{Mark, Marks, Place};
 use std::f64::consts::TAU;
@@ -105,14 +105,16 @@ fn weak(face: &CutFace) -> Vec<f64> {
         })
         .filter(|(_, at)| (0.05..0.97).contains(at))
         .collect();
-    jumps.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)));
+    sort_by(&mut jumps, |a, b| {
+        b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1))
+    });
     let mut weak: Vec<f32> = Vec::new();
     for (_, at) in jumps {
         if weak.len() < MOST && weak.iter().all(|w| (w - at).abs() > 0.025) {
             weak.push(at);
         }
     }
-    weak.sort_by(f32::total_cmp);
+    sort_by(&mut weak, f32::total_cmp);
     weak.iter().map(|at| f64::from(at * then / now)).collect()
 }
 
