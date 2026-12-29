@@ -23,6 +23,29 @@ After this, a visitor sees a deep, old, believable wood with light falling throu
 - **R8 Judged by pictures.** Six fixed views of the path and four at eye height, before and after, beside photographs of real woods, looked at by someone who did not build them.
 - **R9 Calm in motion.** While the camera moves, blades, reeds, needles, leaves, shadows and far hillsides do not speckle or crawl. Frame-to-frame change is measured on uncompressed frames of a fixed slow move, with and without wind, against the same move rendered at twice the size and scaled down, before and after the change: the mean difference and the share of pixels off by more than 32 of 255. A clip in motion is looked at; a still is no proof.
 
+### Near wood and live budget, 29 Dec 2026
+
+The owner on the opening view: “all the materials look a bit flat and untextured. Ground looks like a video game. There's no depth in the leaves. Background spruces look really good though. The oak on the side there also looks too monotone with its texture.” Also “ferns also look fine but could be better i think they suffer the same issues in terms of their material” and “and the grass is too low fidelity. There's barely any of it.”
+
+The bar is “so let's give this the true triple A treatment while keeping performance truly realtime”. Keep light, composition, water, fern form and distant spruces. Compare the opening first, desktop then portrait, then the end. Inspect each surface at native size against photographs and a current high-end game. Use one live draw for every picture, including the same sample count as the page. Portrait on desktop can check framing only. Use a lighter setting of the same scene on the phone.
+
+The interactive page at 2560 × 1440 on the RTX 3080 must take at most 16.7 ms median with at most 5% over 20 ms along the whole moving path. Check for popping, shimmer and crawling. Stay within 1.5 GB each in the browser and on the card. Report each step's cost. If the added grass exceeds 2 ms, compare two densities. R4's separate claim remains stricter.
+
+Working allocations in order of expected gain per millisecond, using the earlier [pass measurements](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#gpu-pass-measurements). These are targets to test. The old 32 ms GPU span gives no spare budget. At least 18 ms must come out to leave 2.7 ms for material improvements and the page. Savings from suppressing draws overlap.
+
+| Work | Change in ms | Change in MB on card | How to pay |
+| --- | ---: | ---: | --- |
+| Distant leaf selection and shading | −12 | −100 | Coarser groups of the same grown foliage beyond the near view, checking silhouette and motion |
+| Shadow, mirror and wood work | −6 | −50 | Avoid drawing hidden detail and rebuilding stable work, keeping real reflections |
+| Shape indirect light within 15 m | +0.25 | 0 | Reuse the existing depth and occlusion passes |
+| Bark, footing and weathering | +0.25 | +12 | Replace near trees at their own positions, retain shared material arrays |
+| Raised floor and moss | +0.35 | +10 | Spend close geometry at the roots and in clumps, reduce isolated pieces |
+| Fine grass, herbs and uneven reeds | +0.75 | +4 | Share tuft meshes, thin with distance and in shade |
+| Layered crowns and fern surfaces | +0.35 | +1 | Use existing leaf light and vein maps |
+| Page and variation reserve | 0.75 | +23 | Measure presented intervals as well as GPU work |
+
+Keep the near ground rich within 6 m. Use overlapping curled blades of local trees, twigs, flakes of bark, cones, moss cushions, seedlings and small herbs. Let fine tufts bend under their weight. Vary age, dry straw and seed heads. Concentrate grass at the water and in gaps. Break the line of reeds. Check warm bounce on lower trunks, relief in bark furrows and the contact at roots and stones. Check the depth of crowns and fronds, the soft sheen above a leaf, paler duller undersides, visible veins, varied pigment, and transmission only under incident sun.
+
 ## Boundaries
 
 - No change to how trees grow. Presets and saved trees stay.

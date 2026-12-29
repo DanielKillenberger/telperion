@@ -77,3 +77,7 @@
 29 Dec 2026. The first birch inspection waited 76 seconds for the shared card and the whole-wood control another 49 seconds. Growth and analysis ran off the card. The documented 256-tree live gate requires more than this study's 6 GB limit, so the smaller live check is separate evidence. A short growth-only mode in the harness would make it easier to check one planting under this limit. The test script also began building four modules for a simulated pool check. Stopped after 28 seconds and used the narrow Vitest command, which took under a second.
 
 29 Dec 2026. Running the placement checks alone failed before the existing resident check could place its trees. Its call to growValley read the gift clearings before the renderer module had loaded. The whole file passed in 18 seconds because previous tests loaded it. The two growValley checks now each load the module like their neighbours. The isolated placement selection passed in under a second.
+
+29 Dec 2026. The first isolated sky capture waited about 40 seconds behind another renderer. Kept the growth packets and staged timing on the CPU while waiting. The individual turns keep sharing fair but timings still require a dedicated quiet interval.
+
+29 Dec 2026. The baseline waited over 100 seconds behind the drawing gate and another renderer. The light diagnostic and planning could go ahead. A reserved turn for the moving measurement would let elapsed time count too.
