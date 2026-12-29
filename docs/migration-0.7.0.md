@@ -1,6 +1,6 @@
 # From 0.6.x to 0.7.0
 
-**A draft.** 0.7.0 is not released, and more may join it. Checked on 29 Dec 2026 against the published 0.6.2.
+Checked on 29 Dec 2026 against the published 0.6.2.
 
 Most games change one thing: a tree kept as JSON now goes through `engine.open`. Everything new is in the [changelog](../CHANGELOG.md).
 
