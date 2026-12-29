@@ -31,8 +31,8 @@ namespace
     }
 
     /**
-     * How many pixels a level may stand off the finest. A masked blade keeps its outline in every level and is off
-     * in its bend alone. A needle, a scale or a petal has its outline in the vertices, where a pixel is seen.
+     * How many pixels a level may stand off the finest. A broad leaf's is the game's to set. A mask only takes away,
+     * so what a coarser level cuts off the outline is gone there too.
      */
     float PixelBudget(const FTelperionElementSource& Source)
     {
@@ -43,12 +43,16 @@ namespace
         return Source.Frames ? 1.0f : 2.5f;
     }
 
+    /** Of the finest level, whose box is the mesh's: a coarser one has wider vertices of its own. */
     FVector ExtentCm(const TelperionElementView& View)
     {
         FBox Box(ForceInit);
-        for (uint32 i = 0u; i < View.vertex_count; ++i)
+        for (uint32 i = 0u; i < View.index_count; ++i)
         {
-            Box += TelperionCoords::PositionToUE(View.positions + 3u * i);
+            if (View.indices[i] < View.vertex_count)
+            {
+                Box += TelperionCoords::PositionToUE(View.positions + 3u * View.indices[i]);
+            }
         }
         return Box.GetExtent();
     }
