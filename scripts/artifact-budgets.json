@@ -82,6 +82,13 @@
       "baselineOn": "scots-pine-bark-is-a-stack-of-layers, npm run build"
     },
     {
+      "path": "dist/three-cone.js",
+      "ceilingBytes": 16000,
+      "reason": "a-cone-s-scales-stand-along-its-axis-and-stay-for-years, 29 Dec 2026: how a flower becomes a cone, held at the other small entry scripts' ceiling; the builder set it over the measured 4,220 bytes. The owner confirms or sets it",
+      "baselineBytes": 4220,
+      "baselineOn": "a-cone-s-scales-stand-along-its-axis-and-stay-for-years, npm run build"
+    },
+    {
       "path": "dist/three-stalk.js",
       "ceilingBytes": 16000,
       "reason": "three-js-trees-look-as-good-as-the-studio-s, 23 Dec 2026: the stalks of flowers, held at the other small entry scripts' ceiling; fetched only for a tree that flowers",

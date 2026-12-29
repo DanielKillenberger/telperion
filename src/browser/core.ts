@@ -172,9 +172,13 @@ export interface TreeOutput {
    * of its third word, that draws nothing else. Developing organs add one word per
    * placement. From low to high byte, normalized petal
    * scale, skin scale, ripeness and stalk emergence, each divided by 255.
+   * Flowers that become cones add `hinges`, six floats a vertex, the foot its
+   * scale turns about and the axis it turns round to shut, as long as the angle
+   * (nought off a scale; `positions` have it open), and `scales`, two bytes a
+   * placement: how large its scales are, and how far they stand open.
    * `limbIds` holds the limb nearest each floret's seat, where the tree was
    * built with `motion`. */
-  organ?: { coords: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array; stalks: Stalks | null };
+  organ?: { coords: Float32Array; development?: Uint32Array; hinges?: Float32Array; scales?: Uint8Array; positions: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array; stalks: Stalks | null };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
    * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2).
    * The roots lie outside the nodes, run after run: five f64 values a station
@@ -348,6 +352,7 @@ export class TreeEngine {
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), levels: levels(43, organLevels), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41), stalks: diagnostics.organStalks };
     // Bytes are petal scale, skin scale, ripeness, stalk growth.
     if (result.organ && e.buffer_len(36)) result.organ.development = u32(36);
+    if (result.organ && e.buffer_len(46)) Object.assign(result.organ, { hinges: f32(45), scales: u8(46) });
     if (outputs.motion) {
       if (result.foliage) result.foliage.limbIds = u32(31);
       if (result.organ) result.organ.limbIds = u32(32);

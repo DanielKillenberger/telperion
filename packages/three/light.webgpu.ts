@@ -22,6 +22,17 @@ type Node = any;
 interface Builder { geometry: BufferGeometry; renderer: { backend: { isWebGPUBackend?: boolean } }; lightsNode: { getLights(): Light[] }; environmentNode?: Node; material: { envNode?: Node; flatShading?: boolean }; context: Record<string, Node> }
 interface LightingModel { start(b: Builder): void; direct(input: Record<string, Node>, b: Builder): void; indirect(b: Builder): void }
 
+/** What a placement's petals carry behind their colour (`packed` of `./cone`):
+ * how large its scales are and how far they stand open. */
+export function coneState(t: Record<string, Node>): { size: Node; open: Node } {
+  const both = t.attribute("aPetal", "vec4").w, high = both.div(256).floor();
+  return { size: both.sub(high.mul(256)).div(255), open: high.div(255) };
+}
+/** How much of a placement has become a cone. */
+export const coneWood = (t: Record<string, Node>): Node => t.attribute("aStage", "vec4").x.div(coneState(t).size.max(1e-3)).clamp().oneMinus();
+/** How much of the point is a scale's wood. */
+export const scaleWood = (t: Record<string, Node>): Node => t.varying(t.select(t.attribute("aTurn", "vec3").length().greaterThan(0), coneWood(t), 0));
+
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
   const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : readable(LIGHT_GLSL).split(/^(?=(?!return)\w+ \w+\()/m);
@@ -76,7 +87,9 @@ export function lightNodes(
   const place = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "vec3") : t.vec3(0))(), along = place.x;
   const within = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aWithin") ? t.attribute("aWithin", "vec4").w : t.float(1))();
   // A fruit's skin stands past every petal and is lit as wood, as in `./light`.
-  const kind = t.select(along.greaterThan(1), 0, shade.y);
+  // So is a cone's scale once more of it is wood than petal.
+  const wood = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aTurn") ? scaleWood(t) : t.float(0))();
+  const kind = t.select(along.greaterThan(1).or(wood.greaterThan(0.5)), 0, shade.y);
   const draws = t.varying(shade.zw.add(place.z.floor().mul(t.vec2(...BLADE_STEP))).fract());
   // A coarser level's flat blade is lit as the round needles it stands for, as in `./light`.
   const flat = place.z.fract().mul(4).round(), front = flat.equal(1).or(flat.notEqual(2).and(t.frontFacing));
@@ -127,7 +140,8 @@ export function lightNodes(
         if (close) t.normalView.toStack();
         const pigment = ask.tree_pigment(kind, front, row.treeLeaf, row.treeLeafBack, row.treePetalThrough.xyz, row.treePetalBack,
           row.treePetalEye, along, t.fwidth(along), draws, row.treeVariation, row.treeEdge.w, hidden);
-        colour.assign(t.select(kind.greaterThan(0.25), pigment.mul(t.materialColor.xyz), colour));
+        colour.assign(t.select(kind.greaterThan(0.25), t.mix(pigment.mul(t.materialColor.xyz), colour, wood), colour));
+        for (const mirrored of [t.specularColor, t.specularColorBlended]) mirrored.assign(t.mix(mirrored, t.vec3(1e-4), wood));
         if (close) {
           colour.assign(t.mix(colour, close.colour, close.shown));
           t.roughness.assign(t.roughness.add(close.rough.sub(t.materialRoughness).mul(close.shown)).clamp(0.0525, 1));

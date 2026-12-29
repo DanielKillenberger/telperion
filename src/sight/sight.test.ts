@@ -72,6 +72,23 @@ describe("the answer against true rays", () => {
 
 describe("a leaf's mean silhouette", () => {
   const square = { positions: Float32Array.of(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0), indices: Uint32Array.of(0, 1, 2, 0, 2, 3) };
+  it("takes a cone's scales as far open as they stand", () => {
+    const family = structuredClone(presetById("scots-pine"));
+    family.age = 12;
+    Object.assign(family.bloom, {
+      flowering: 1, florets: 1, rachis: 0, pedicel: 0.006, lasts: 0.05, stagger: 0, fruitSet: 1, ovaryExpansion: 1, petals: 1, stamens: 64, petalody: 1,
+      axisGrowth: 1, persistence: 1, fruitRipening: 0.6, fruitHang: 0.4, stamenLength: 0.018, stamenWidth: 0.017, open: 88, displayPhase: (family.bloom.opens + 0.85) % 1,
+    });
+    const organ = engine.build(family, { foliage: true }).organ!, scales = organ.scales!;
+    const area = (open: number) => drawnPieces({ organ: { ...organ, scales: scales.map((v, k) => k % 2 ? open : v) } })[1].areas[0];
+    const [shut, half, wide] = [0, 128, 255].map(area);
+    expect(shut).toBeGreaterThan(0);
+    expect(half).toBeGreaterThan(1.05 * shut);
+    expect(wide).toBeGreaterThan(1.05 * half);
+    // The petals have fallen.
+    expect(drawnPieces({ organ })[0].areas.every(petals => petals === 0)).toBe(true);
+  });
+
   it("is half a flat leaf's area, and a quarter of a cube's surface", () => {
     expect(measureLeaf(square).area).toBeCloseTo(0.5, 1);
     const positions = Float32Array.from({ length: 24 }, (_, i) => (Math.floor(i / 3) >> i % 3) & 1);

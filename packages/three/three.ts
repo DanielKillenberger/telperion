@@ -232,7 +232,7 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
   if (cut) materials.push(cut.map);
   const { stalks, development } = output.organ ?? {}, also: Promise<void>[] = [];
   const stalk: Stalk | undefined = crownLight && stalks && !merged
-    ? { rows: new Vector4(...stalks.rows), load: stalks.load, colours: [new Vector3(...stalks.colours[0]), new Vector3(...stalks.colours[1])], staged: !!development } : undefined;
+    ? { rows: new Vector4(...stalks.rows), load: stalks.load, colours: [new Vector3(...stalks.colours[0]), new Vector3(...stalks.colours[1])], staged: !!development, cones: !!output.organ?.scales?.length } : undefined;
   const whole = merged ? material({ ...leaf, ...cut, vertexColors: true }, { bark, leaf: blade }) : undefined;
   if (output.surface) {
     const skin = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, { bark });

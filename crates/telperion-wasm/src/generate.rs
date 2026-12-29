@@ -37,6 +37,7 @@ pub(crate) struct Output {
     pub(crate) organ_indices: Vec<u32>,
     pub(crate) organ_coords: Vec<f32>,
     pub(crate) organ_levels: Vec<u32>,
+    pub(crate) organ_hinges: Vec<[[f32; 3]; 2]>,
     pub(crate) organ: Option<foliage::Instances>,
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
@@ -340,6 +341,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         out.organ_indices = [&organ.element.indices, rachis].concat();
         out.organ_levels = organ.element.level_indices;
         out.organ_coords = organ.element.coords;
+        out.organ_hinges = organ.element.hinges;
         out.organ = Some(organ.instances);
     }
     if moves {

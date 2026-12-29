@@ -377,7 +377,7 @@ it("lays the stalks of flowers once their file has come, on every flower but a m
   expect(skin.version).toBeGreaterThan(version);
   expect(skin.customProgramCacheKey()).not.toBe(plain);
   const { vertexShader, fragmentShader, uniforms } = compiled(skin);
-  expect(vertexShader).toContain("stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, vec2(0.0, 1.0), stalkRows, stalkLoad);");
+  expect(vertexShader).toContain("stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, vec3(0.0, 1.0, 0.0), stalkRows, stalkLoad);");
   expect(fragmentShader).toContain("stalkCup : stalkColour");
   // A stalk returns a leaf's green among its flowers, not a petal's colour.
   expect(fragmentShader).toContain("treeKind = 1.0;");
@@ -392,6 +392,43 @@ it("lays the stalks of flowers once their file has come, on every flower but a m
     expect(hangs.map((_, i) => array[16 * i] ** 2 + array[16 * i + 1] ** 2 + array[16 * i + 2] ** 2 > 0)).toEqual(hangs.map(own => !own));
     other.dispose();
   }
+});
+
+/** A pine whose every flower has become a cone. */
+function coned(year: number): Family {
+  const family = structuredClone(PRESETS.find(p => p.id === "scots-pine")!);
+  family.age = 12;
+  const bloom = Object.assign(family.bloom, {
+    flowering: 1, florets: 1, rachis: 0, pedicel: 0.006, pedicelWidth: 0.001, lasts: 0.05, stagger: 0, fruitSet: 1, ovaryExpansion: 1, petals: 1,
+    stamens: 64, petalody: 1, axisGrowth: 1, persistence: 1, fruitRipening: 0.6, fruitHang: 0.4, stamenLength: 0.018, stamenWidth: 0.017, open: 88,
+  });
+  bloom.displayPhase = (bloom.opens + year) % 1;
+  return family;
+}
+
+it("turns a cone's scales about their feet, within the sixteen attributes a mesh may have", async () => {
+  const family = coned(0.8), output = engine.build(family, { foliage: true, motion: true });
+  const { hinges, scales, positions, development } = output.organ!;
+  expect(hinges!.length).toBe(2 * positions.length);
+  expect(scales!.length).toBe(2 * development!.length);
+  const tree = buildThreeTree(output, family), flowers = parts(tree).flowers!, { aFoot, aTurn, aPetal } = flowers.geometry.attributes;
+  await tree.ready;
+  const turning = Array.from({ length: aTurn.count }, (_, i) => Math.hypot(aTurn.getX(i), aTurn.getY(i), aTurn.getZ(i)));
+  expect(turning.some(angle => angle > 0.5)).toBe(true);
+  // A vertex is the body's or a scale's, never both.
+  expect(turning.some((angle, i) => angle > 0 && aFoot.getW(i))).toBe(false);
+  expect([aPetal.getW(0) % 256, Math.floor(aPetal.getW(0) / 256)]).toEqual([...scales!.subarray(0, 2)]);
+  for (const material of [flowers.material as Material, flowers.customDepthMaterial!, flowers.customDistanceMaterial!]) {
+    const { vertexShader } = compiled(material);
+    expect(vertexShader).toContain("tree_shut(position - aFoot.xyz");
+    const asked = new Map([...vertexShader.matchAll(/^\s*attribute \w+ ([^;]+);/gm)].flatMap(([, names]) => names.split(/,\s*/).map(name => [name, 1] as const)));
+    // Position, normal and the four columns of the instance come from Three.js.
+    expect(asked.size + 6).toBeLessThanOrEqual(16);
+  }
+  const { vertexShader, fragmentShader } = compiled(flowers.material as Material);
+  expect(vertexShader).toContain("coneWood(aStage.x)");
+  expect(fragmentShader).toContain("tree_scale(fruitColour, fruitRgb,");
+  tree.dispose();
 });
 
 it("develops ripe skin in the same Three.js instanced flower and shadow draw", async () => {
@@ -410,7 +447,7 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   const early = (flowers!.material as Material).customProgramCacheKey();
   await tree.ready;
   expect((flowers!.material as Material).customProgramCacheKey()).not.toBe(early);
-  expect(compiled(flowers!.material as Material).vertexShader).toContain("tree_stalk(aAlong.xy, instanceMatrix, aStage.yw,");
+  expect(compiled(flowers!.material as Material).vertexShader).toContain("tree_stalk(aAlong.xy, instanceMatrix, vec3(aStage.yw, 0.0),");
   expect(flowers!.morphTexture).toBeNull();
   const draw = flowers!.onBeforeRender as unknown as (renderer: object) => void;
   expect(() => draw({ isWebGPURenderer: true })).toThrow("buildThreeTree(output, family, { tsl })");

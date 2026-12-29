@@ -35,11 +35,17 @@ function barkFunction(t: Record<string, Node>, wgpu: boolean, { marks }: Bark): 
   return (wgpu ? t.wgslFn : t.glslFn)(entry + handed + source.slice(at + entry.length), [(wgpu ? t.wgsl : t.glsl)(own + source.slice(0, at))]);
 }
 
+const columns = new WeakMap<object, Node[]>();
 /** The columns of an instance's matrix: views of the matrices, as Three.js
- * makes them, so that all share one buffer. */
+ * makes them, so that all share one buffer, and the same ones for all who ask,
+ * so that they take four of a mesh's sixteen attributes once. */
 export function placedColumns(t: Record<string, Node>, { instanceMatrix }: InstancedMesh): Node[] {
+  const held = columns.get(instanceMatrix);
+  if (held) return held;
   const attribute = instanceMatrix.usage === DynamicDrawUsage ? t.instancedDynamicBufferAttribute : t.instancedBufferAttribute;
-  return [0, 4, 8, 12].map(at => attribute(new InterleavedBufferAttribute(instanceMatrix as never, 4, at)));
+  const made = [0, 4, 8, 12].map(at => attribute(new InterleavedBufferAttribute(instanceMatrix as never, 4, at)));
+  columns.set(instanceMatrix, made);
+  return made;
 }
 
 /** Where the tree stands and its size, which its bark is measured from. */

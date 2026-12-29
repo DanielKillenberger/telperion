@@ -276,13 +276,17 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
   function foliage(batch: TreeOutput["foliage"] | TreeOutput["organ"], bloom: boolean) {
     if (!batch?.reference) return;
     // Use the generated prototype's size, including any override.
-    let skinRadius = 0, skinHeight = 0;
+    let skinRadius = 0, skinHeight = 0, shutRadius = 0;
     const state = bloom ? tree.organ?.development : undefined;
-    const skin = (vertex: number) => state !== undefined && tree.organ?.coords?.[2 * vertex] === 2;
+    // A cone's scales stand with its body, wide open in the mesh.
+    const { hinges, scales } = (bloom && tree.organ) || {};
+    const hinged = (vertex: number) => !!hinges && [3, 4, 5].some(k => hinges[6 * vertex + k]);
+    const skin = (vertex: number) => state !== undefined && (tree.organ?.coords?.[2 * vertex] === 2 || hinged(vertex));
     for (let i = 0; i < batch.positions.length / 3; i++) {
       if (!skin(i)) continue;
       skinRadius = Math.max(skinRadius, Math.abs(batch.positions[3 * i]));
       skinHeight = Math.max(skinHeight, batch.positions[3 * i + 1]);
+      if (!hinged(i)) shutRadius = Math.max(shutRadius, Math.abs(batch.positions[3 * i]));
     }
     const shape = bloom ? blade(batch, skin) : leaf;
     for (let i = 0; i < batch.leaves.length / LEAF_WORDS; i++) {
@@ -302,10 +306,12 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
         : turning ? palette.autumn(clock, (position[1] - bottom) / (top - bottom || 1), across) : palette.leaf;
       const light = 1.05 + 0.83 * (y - bottom) / (top - bottom || 1) + 0.42 * axis[1] - 0.35 * axis[0];
       if (state) {
-        const growth = leafScale(words) * ((state[i] >>> 8) & 255) / 255;
-        const radius = skinRadius * growth;
-        if (radius) {
-          const centre = 0.5 * skinHeight * growth;
+        const growth = leafScale(words) * (scales ? scales[2 * i] : (state[i] >>> 8) & 255) / 255;
+        const radius = growth * (scales ? shutRadius + (skinRadius - shutRadius) * scales[2 * i + 1] / 255 : skinRadius);
+        // A fruit is one mark, and a cone, longer than wide, a row of them.
+        const row = scales ? Math.ceil(skinHeight * growth / (1.5 * radius)) || 0 : 1;
+        for (let k = 0; radius && k < row; k++) {
+          const centre = (k + 0.5) / row * skinHeight * growth;
           dab(cx + (x + centre * axis[0]) * scale, cy - (y + centre * axis[1]) * scale,
             z + centre * axis[2], Math.max(0.65, radius * scale),
             palette.fruit(((state[i] >>> 16) & 255) / 255), light);

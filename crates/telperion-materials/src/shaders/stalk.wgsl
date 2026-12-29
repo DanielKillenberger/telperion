@@ -76,7 +76,7 @@ fn pedicel_ring(ring: u32, share: f32) -> vec3<f32> {
 // How far a pedicel's vertex moves where the flower has become a cone: its
 // calyx is gone, and the stalk widens evenly and runs on into the cone's foot.
 fn cone_stalk(frame: mat3x3f, ring: u32, side: u32, share: f32) -> vec3f { // FRUIT
-    if ring < 8u { return vec3f(0.0); } // FRUIT
+    if ring < 8u { return vec3f(0.0, 0.0, 0.0); } // FRUIT
     let turn = STALK_TAU * f32(side) / f32(STALK_SIDES); // FRUIT
     let out = frame[0] * cos(turn) + frame[2] * sin(turn); // FRUIT
     let at = f32(min(ring - 8u, 6u)) / 6.0; // FRUIT
