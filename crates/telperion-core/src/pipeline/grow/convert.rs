@@ -7,8 +7,8 @@ use super::arena::{try_mark_main_stem, Arena, Segment, FLAG_SEVERED, FLAG_STOOL}
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
-use super::rings::Taper;
-use super::rng::{norm, sub, V3};
+use super::rings::{tip_radius, Taper};
+use super::rng::V3;
 use super::sag::SaggedPose;
 use super::setting::{writhe, writhes, Setting};
 use super::traits::{ModelConstants, Traits};
@@ -392,11 +392,6 @@ fn side_seat(pose: &SaggedPose, bud: usize, shoot: usize) -> Option<f64> {
 /// The shoots a cut met that the season is still drawing out, by segment: how
 /// far it has brought them, and what a cut left of them, as shares of the whole.
 type Opening = std::collections::BTreeMap<u32, (f64, f64)>;
-
-/// A tip is a millimetre thick at least, and no thicker than its foot.
-fn tip_radius(tip: f64, foot: f64) -> f64 {
-    tip.max(0.001).min(foot)
-}
 
 /// How far behind a cut face the last twig of a limb stands, in the limb's
 /// radii there: one that leaves at 27° to the limb or more comes out of the
@@ -969,33 +964,24 @@ pub(super) fn limb_wood(
             r_base
         };
         let (mut taper, mut whole_shoot) = (sawn.get(&(i as u32)).copied(), None);
+        let mut grown_length = s.length;
         if let (Some(taper), true) = (&mut taper, elong < 1.0) {
-            let whole = arena.uncut().and_then(|before| before.limb(s.key));
-            // One that bore no leaf is not in it, but narrowed to its tip.
-            let lost = 1.0 - tip_radius(0.72 * r_base, r_base) / r_base;
-            let left = whole.map_or(taper.lost / lost, |was| {
-                s.length / norm(sub(was.span.p1, was.span.p0))
-            });
-            let left = if left > 0.0 { left.min(1.0) } else { 1.0 };
-            let whole = s.length / left;
+            let was = arena.uncut().and_then(|before| before.hung(s.key));
+            grown_length = was.map_or(s.length, |was| f64::from(was.length).max(s.length));
+            let left = s.length / grown_length;
             opening.insert(i as u32, (elong, left));
-            let out = (elong / left).min(1.0);
+            let (narrowed, out, lost) = taper.opening(r, elong, left);
             if out == 1.0 {
-                whole_shoot = Some((elong * whole, r, taper.lost / left));
+                whole_shoot = Some((elong * grown_length, r, lost));
             }
-            *taper = taper.opening(elong, out);
-            elong = out;
+            (*taper, elong) = (narrowed, out);
         }
         let par_r = nodes[par_node as usize].radius;
         // Wood narrows to the tip it grew, not to the end a saw gave it: a cut
         // piece keeps the taper it had.
         let grown_tip = best_child[i] == u32::MAX && taper.is_none();
         let foot_r = if is_lateral { r } else { par_r.max(r) };
-        let tip_r = if grown_tip {
-            tip_radius(r * 0.72, r)
-        } else {
-            r
-        };
+        let tip_r = if grown_tip { tip_radius(r) } else { r };
         let p1 = if shifted || (ordinary && p0 != raw_p0) {
             Vec3::new(
                 p0.x + (raw_p1.x - raw_p0.x) * elong,
@@ -1026,7 +1012,6 @@ pub(super) fn limb_wood(
             p0 + h_y.normalized() * SLIVER_M
         };
         let s_y = to_yup(pose.sides[i]);
-        let grown_length = whole_shoot.map_or(s.length, |shoot| shoot.0 / opening[&(i as u32)].0);
         let steps = seg_steps(grown_length, has_rosette_or_bases && is_main[i]);
         // How far from its foot a shoot cut while it opens had its rings.
         let rings = |k: usize| whole_shoot.map(|(long, ..)| long * k as f64 / steps as f64);
@@ -1248,8 +1233,7 @@ pub(super) fn limb_wood(
                 let at = f * s.length;
                 let next = (1..=steps).filter_map(rings).find(|&ring| ring > at);
                 let next = next.unwrap_or(long).max(at);
-                let tip = own * (1.0 - lost * next / long);
-                (idx, [next - at, tip_radius(tip, own)])
+                (idx, [next - at, own * (1.0 - lost * next / long)])
             }));
             if let Some(owners) = owners.as_deref_mut() {
                 owners.push((i as u32, f / end_share));

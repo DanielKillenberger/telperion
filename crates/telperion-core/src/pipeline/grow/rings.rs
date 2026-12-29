@@ -107,6 +107,11 @@ impl Rings {
     }
 }
 
+/// How thick a shoot ends that is `own` thick: a millimetre at least.
+pub(super) fn tip_radius(own: f64) -> f64 {
+    (own * 0.72).max(0.001).min(own)
+}
+
 /// How the wood of a cut segment narrows: as it did before the cut.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Taper {
@@ -125,12 +130,18 @@ impl Taper {
     }
 
     /// The same wood while the season has drawn the whole shoot out to the share
-    /// `open` of its length, and what a cut left of it to `out`.
-    pub fn opening(self, open: f64, out: f64) -> Self {
-        Self {
-            reach: self.reach * open,
-            lost: self.lost * out / open,
-        }
+    /// `open` of its length and made it `own` thick, where a cut leaves the share
+    /// `left` of it. With how much of that is out, and what the whole shoot has
+    /// lost at its tip: nothing, where another went on from there.
+    pub fn opening(self, own: f64, open: f64, left: f64) -> (Self, f64, f64) {
+        let tip = if self.lost > 0.0 {
+            tip_radius(own)
+        } else {
+            own
+        };
+        let (whole, out) = (1.0 - tip / own, (open / left).min(1.0));
+        let (reach, lost) = (self.reach * open, whole * out * left / open);
+        (Self { reach, lost }, out, whole)
     }
 
     /// The radius the share `f` along a segment `length` long, whose own
