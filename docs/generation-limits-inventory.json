@@ -330,6 +330,18 @@
     "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no bases."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The half-width a base's centreline is averaged over is none for a base past the end of its clothed run; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "A segment of the stem's polyline without length divides by no zero; it does not limit generated populations."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/drawn.rs",
     "site": ". clamp ( 1e - 4 , 1 . 0 )",
     "classification": "numeric",
