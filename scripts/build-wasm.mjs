@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, mkdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { place } from './place.mjs';
@@ -14,7 +15,8 @@ const target = pathToFileURL(resolve(fileURLToPath(root), process.env.CARGO_TARG
 // reader sees one small request a build, so it is built for size alone.
 // A CI job builds the three modules in one cargo run first (tests.yml).
 if (!process.env.WASM_BUILT) execFileSync('cargo', [
-  'rustc', '--config', 'profile.release.opt-level=2',
+  'rustc', '--config', `target.wasm32-unknown-unknown.rustflags=${JSON.stringify(samePaths())}`,
+  '--config', 'profile.release.opt-level=2',
   '--config', 'profile.release.package.serde_json.opt-level="z"', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-wasm',
   '--', '-C', 'opt-level=s', '-C', 'link-arg=--compress-relocations', '-C', 'link-arg=--strip-debug',
 ], { cwd: root, stdio: 'inherit', timeout: 600_000 });
@@ -65,6 +67,18 @@ if (typeof ceiling !== 'number') throw Error('scripts/artifact-budgets.json has 
 const left = ceiling - shipped.length;
 console.log(`Built the Wasm; the family metadata was ${process.env.TELPERION_WRITE_REFERENCE ? 'rewritten' : 'current'}.`);
 console.log(`dist/telperion.wasm: ${shipped.length} bytes, ceiling ${ceiling} (${left} bytes left).`);
+
+/** The flags that name the sources of Cargo's crates and of the standard library
+ * alike on every machine. Panic messages carry those paths, so the module would
+ * otherwise differ from builder to builder. Where a toolchain has no copy of the
+ * standard library's source, rustc names it `/rustc/<commit>` itself. */
+function samePaths() {
+  const rustc = (...args) => execFileSync('rustc', args, { cwd: root, encoding: 'utf8' }).trim();
+  const [, commit] = /^commit-hash: (\w+)$/m.exec(rustc('-vV'));
+  const cargo = process.env.CARGO_HOME ?? resolve(homedir(), '.cargo');
+  return [`${resolve(rustc('--print', 'sysroot'), 'lib/rustlib/src/rust')}=/rustc/${commit}`, `${cargo}=/cargo`]
+    .map(names => `--remap-path-prefix=${names}`);
+}
 
 /** The module `source` rewritten by binaryen, as a file. That takes some forty
  * seconds, so the answer is kept beside Cargo's under a hash of all it depends

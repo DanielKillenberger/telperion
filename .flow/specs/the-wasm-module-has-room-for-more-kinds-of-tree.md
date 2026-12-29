@@ -11,7 +11,7 @@ title: "The Wasm module has room for more kinds of tree"
 
 ## Acceptance Criteria
 
-- **R1:** `npm run build` writes a `dist/telperion.wasm` at least 60 KB smaller than before. The version of binaryen is pinned, and the same module from Cargo gives the same file on every machine. The ceiling of 2,000,000 stays.
+- **R1:** `npm run build` writes a `dist/telperion.wasm` at least 60 KB smaller than before. CI and a local build of one commit write the same file: the version of binaryen is pinned, and the module names no folder of whoever built it. The ceiling of 2,000,000 stays.
 - **R2:** Trees are the same to the byte: every shipped preset at two seeds, a redwood and a fern, in all outputs, with their bark's map and their motion. CI's package job holds two presets to that on every build, and fails on a module that differs.
 - **R3:** Growing a tree takes no longer: a silver birch, an oak of 60 years, a dawn redwood of 30, a Scots pine, a date palm and a male fern, in Node and in headless Chrome, within what the old module shows against itself.
 - **R4:** Memory grows as before, and the module still runs on one thread.

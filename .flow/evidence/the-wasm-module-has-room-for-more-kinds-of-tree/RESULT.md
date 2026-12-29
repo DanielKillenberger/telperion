@@ -2,6 +2,8 @@
 
 29 Dec 2026, on `7d59735a8`: rustc 1.98.1, binaryen 134.0.0 from npm, Node 26.13.1, headless Chrome 153. Other work was using the machine. npm's `wasm-opt` is itself JavaScript and Wasm, so it does not depend on the machine it runs on.
 
+The tables were measured on the pass alone. The shipped module also names its sources alike on every machine, which changes text in panic messages and no code: 1,893,750 bytes, 106,250 free.
+
 ## Size and time
 
 | Module | Bytes | gzip -9 | Free under 2,000,000 |
@@ -55,7 +57,7 @@ The redwood and the pine have few builds and scatter by up to 10 %, so for those
 
 ## The same trees
 
-Eleven presets at their own seed and at 7, the redwood and the fern: wood, leaves, flowers, structure, steps, field, 20 steps of motion and the bark's map give the same hash in both modules, and the memory ends at the same size. `node scripts/test-dist.mjs --same` holds a birch and a cherry to it. It failed on a module in which one constant was changed by a ten-billionth.
+Eleven presets at their own seed and at 7, the redwood and the fern: wood, leaves, flowers, structure, steps, field, 20 steps of motion and the bark's map give the same hash in the old module and in the shipped one, and the memory ends at the same size. `node scripts/test-dist.mjs --same` holds a birch and a cherry to it. It failed on a module in which one constant was changed by a ten-billionth.
 
 ## What fills the module
 
@@ -88,7 +90,7 @@ What a group of entry points costs alone, measured by taking it out of the rewri
 
 What few or none need. None of it is changed here:
 
-1. **Source paths in panic messages, 11 KB of text.** The standard library's paths stand in full, with the home folder of whoever built it, so Cargo's own module is not the same file on two machines. `--remap-path-prefix` shortens them.
+1. **Source paths in panic messages, about 10 KB of text.** Every path of the standard library stands in full. `--remap-path-prefix` could make each a few letters.
 2. **The second set of maths functions, up to 18 KB.** Some calls go to the compiler's own, others to `libm`. One set would do if both give the same bits, which was not checked.
 3. **Sorting.** Many of the copies sort a few items by a number, and could share one. How much that gives was not measured; places that sort much must stay as they are.
 4. **Cutting, 89 KB for everybody.** The worker that cuts loads the module by itself, so it could load one of its own. The grower would then be in both, and whoever cuts would download more.

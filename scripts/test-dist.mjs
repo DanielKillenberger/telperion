@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -115,7 +116,8 @@ async function moves() {
   return { limbs, swayed };
 }
 
-/** Every number in `value`, a buffer as its bytes, what a build took left out. */
+/** Every number in `value`, a buffer as its bytes. The times a build took are
+ * left out, and `motion`, which answers through its methods. */
 function* numbers(value, path = '') {
   if (ArrayBuffer.isView(value)) yield [path, Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('latin1')];
   else if (value === null || typeof value !== 'object') yield [path, value];
@@ -132,8 +134,9 @@ async function same() {
     for (const id of ['silver-birch', 'yoshino-cherry']) {
       const family = PRESETS.find(p => p.id === id);
       const tree = engine.build(family, { surface: true, foliage: true, structure: true, steps: true, motion: true });
+      all.push(tree, tree.motion.limbs, tree.motion.poses().slice());
       tree.motion.setWind(0.7);
-      all.push(tree, ...[1, 2, 3].map(k => tree.motion.advance(k / 60).slice()), engine.bake(tree.maps.bark, 64), engine.build(family, { field: { n: 36 } }));
+      all.push(...[1, 2, 3].map(k => tree.motion.advance(k / 60).slice()), engine.bake(tree.maps.bark, 64), engine.build(family, { field: { n: 36 } }));
     }
     return [...numbers([...all, engine.memoryBytes])];
   };
@@ -236,6 +239,8 @@ if (args[0] === '--refused') {
   const core = new WebAssembly.Module(readFileSync(new URL('telperion.wasm', dist)));
   const custom = ['name', 'producers', 'target_features'].filter(n => WebAssembly.Module.customSections(core, n).length);
   if (custom.length) throw Error(`telperion.wasm ships custom sections: ${custom.join(', ')}`);
+  // Nor does it name the folders of whoever built it (samePaths in build-wasm.mjs).
+  if (readFileSync(new URL('telperion.wasm', dist)).includes(homedir())) throw Error(`telperion.wasm names ${homedir()}`);
   const { PRESETS, decodeNormals } = await import(new URL('telperion.js', dist));
   if (typeof decodeNormals !== 'function') throw Error('telperion.js does not export decodeNormals');
   // Each case in a process of its own, four at a time, the longest first.
