@@ -220,13 +220,10 @@ fn basal(s: f32, v: &Outline) -> Option<[f32; 3]> {
     })
 }
 
-/// How far out the notch between the lobes behind the stalk reaches at `s`:
-/// nothing from the stalk's end on.
+/// How far out the notch between the lobes behind the stalk reaches at `s`.
 #[inline]
-fn notch(s: f32, v: &Outline) -> f32 {
-    basal(s, v).map_or(-1.0, |[apart, round, _]| {
-        apart * mix(1.0 - s / v[11], 1.0 - round, 0.5)
-    })
+fn notch(s: f32, v: &Outline) -> Option<f32> {
+    basal(s, v).map(|[apart, round, _]| apart * mix(1.0 - s / v[11], 1.0 - round, 0.5))
 }
 
 /// The blade's width at `s` without the lobes behind its stalk. A base that
@@ -244,7 +241,19 @@ fn profile(s: f32, v: &Outline) -> f32 {
         return width;
     }
     let broad = rise.powf_fixed(v[2].min(0.5));
-    mix(width, broad, (v[11] / 0.06).min(1.0))
+    mix(width, broad, broadened(widest, v))
+}
+
+/// How far a base has grown broad: all the way at 0.06, and later the more its
+/// leaf gains by it, so that a leaf of little area does not leap.
+#[inline]
+fn broadened(widest: f32, v: &Outline) -> f32 {
+    // The mean of a quarter wave to the power of `full`, within a fiftieth.
+    let mean = |full: f32| 1.0 / (1.0 + 1.5707963 * full).sqrt();
+    let base = widest * mean(v[2]);
+    let gain = widest * mean(v[2].min(0.5)) - base;
+    let all = base + (1.0 - widest) * mean(v[3]);
+    (v[11] / (0.14 * gain / all).max(0.06)).min(1.0)
 }
 
 /// How far out the mesh under a cut blade reaches: `half_width` in
@@ -271,6 +280,14 @@ fn ray_edge([along, across]: [f32; 2], teeth: f32, v: &Outline) -> f32 {
     edge.min(along * 0.25)
 }
 
+/// How far inside the neck a place lies on which the main veins stand above
+/// the stalk's end: no wider than one of them, whatever is cut between them.
+#[inline]
+fn neck(s: f32, r: f32, v: &Outline) -> f32 {
+    let rise = (s - v[11]).min(0.047) - 0.61 * r;
+    rise.min(stalk(v) + 0.047 - s)
+}
+
 /// Kept as one copy: the module for the web has a ceiling, and this is most of
 /// the law.
 #[inline(never)]
@@ -294,7 +311,7 @@ fn boundary(s: f32, side: f32, ray: &Ray, v: &Outline) -> f32 {
     let contour = mix(envelope, bulb, 0.72 * lobes * v[10]);
     let width = contour * (1.0 - lobes * mix(0.15, 0.84 - 0.88 * crest, tip));
     let axial = width * (1.0 - 0.115 * teeth * tooth(s, r, v[8])) - r;
-    let axial = axial.min(r - notch(s, v));
+    let axial = notch(s, v).map_or(axial, |notch| axial.min(r - notch));
     // Where the blade stands whole its own edge has the teeth, and a vein's
     // stays just inside it.
     let own = teeth * (1.0 - 5.0 * whole(v)).max(0.0);
@@ -306,7 +323,10 @@ fn boundary(s: f32, side: f32, ray: &Ray, v: &Outline) -> f32 {
     let bx = s - 0.102;
     let by = 0.55 * side;
     let base = 0.102 * (1.0 - turned(v)) - (bx * bx + by * by).sqrt();
-    let palm = base.max(finger.min(s - 0.055 + 0.012 * (side * 6.0).sin_fixed()));
+    let mut palm = base.max(finger.min(s - 0.055 + 0.012 * (side * 6.0).sin_fixed()));
+    if v[11] > 0.0 {
+        palm = palm.max(neck(s, r, v));
+    }
     let between = (web(side, ray, teeth, v) - palm).max(0.0);
     let palm = palm + between * (50.0 * whole(v)).min(1.0);
     mix(1.0 - s.max(r), mix(axial, 3.0 * palm, fan), carrier)
@@ -388,3 +408,7 @@ impl Cut {
 #[cfg(test)]
 #[path = "margin_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "margin_base_tests.rs"]
+mod base_tests;

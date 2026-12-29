@@ -97,11 +97,12 @@ pub(crate) fn compound(
         Some(a) => (a.vertices.end, base.positions[a.vertices.end + 9]),
         None => (whole, Vec3::ZERO),
     };
-    // The blade's own base, which an appressed scale draws back down its
-    // connector (`element::build_element`): that is what stands on a station.
+    // Where the blade meets its stalk, which an appressed scale draws back
+    // down its connector (`element::build_element`): that is what stands on a
+    // station.
     let seat = match &base.anatomy {
-        Some(a) => base.positions[a.vertices.start].y,
-        None => hastula.y,
+        Some(_) => base.stalk_end(base.basal()),
+        None => hastula,
     };
     // The connector's vertices, and whether the rachis is drawn with them:
     // only where its end is a point of its own.
@@ -136,7 +137,7 @@ pub(crate) fn compound(
         reserve(&mut texture, drawn_vertices.saturating_mul(2), STORE)?;
     }
     for (i, segment) in stood(p, count, hastula, rachis).enumerate() {
-        let stood = |v: Vec3| segment.point(Vec3::new(v.x, v.y - seat, v.z));
+        let stood = |v: Vec3| segment.point(v - seat);
         if let Some(stem) = stem {
             stemmed.extend(petiolule(
                 &base.positions[blade..],

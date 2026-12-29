@@ -67,15 +67,20 @@ The plane varies from straight to clearly notched. Lime rests on four sheets of 
   - Toothed and palmate leaves lose at most 1.5, but for the plane at 4 sections (2.1).
   - An entire leaf loses up to 4.3 with 3 to 7 sections, 5.8 with a full base (`baseFullness` 0.25) at 4, and 9.7 with its widest place at 0.3 at 4. At 8 sections one with a full base loses 2.9, at 9 2.1, and from 10 on all are under 2.
   - A leaf with a pointed base grows broad and then loses what a broad leaf does, about 24 to 26 % in all. That is 8 points more than its pointed self at `baseFullness` 1.3 and 21 at 2.5. A second test holds it to a broad leaf without a notch, within 2 points.
-- A pointed base grows broad with the notch (host, 29 Dec 2026): below its widest place the leaf goes from its own fullness to one of 0.5, all the way at 0.06, and runs on into the lobes without a corner. A base fuller than 0.5 stays as it is. The largest change in a step of 0.002 is 1.8 %, on the most pointed base the row takes.
-- The module for the web has a ceiling of 2,000,000 bytes. The row brings it from 1,992,248 to 1,997,087; one part of the outline law is kept as a single copy for that.
+- A pointed base grows broad with the notch (host, 29 Dec 2026): below its widest place the leaf goes from its own fullness to one of 0.5, all the way at 0.06, later on a leaf that gains much area by it, and runs on into the lobes without a corner. A base fuller than 0.5 stays as it is. From 0.01 on no step of 0.002 changes a leaf by 2 %, the most pointed the rows take among them.
+- The module for the web has a ceiling of 2,000,000 bytes. The row brings it from 1,992,248 to 1,998,362; one part of the outline law is kept as a single copy for that.
 - The comparison of shader and CPU never looked at the base of a leaf. A grid of 128 places over the base now does (R6).
 - The edge of a leaf without teeth or lobes is not cut at all; the row turns the cut on within its first hundredth. A lime with teeth of 0.03 stands half way, and that half state draws it a small drip tip. The row takes the tip away, as deeper teeth or none do.
 
+- The stalk ends on the mesh, which runs straight between its sections, not on the curve they stand for. A leaflet of a compound leaf stands on its stalk by its notch.
+- Where a palmate leaf is cut to its stalk, a neck no wider than a vein holds its veins on it, from the first value on.
+
 **Known weak spots.**
+- R5 does not hold in the row's first hundredth on leaves of very little area. The notch opens there, and that alone changes 2.0 to 2.5 % in one step; with the base growing broad it is up to 2.9 % (`widestAt` 0.95, `baseFullness` 8, `tipSharpness` 8). Opened over two hundredths it would be 2.0 % at most, and the notch would open at 0.02 in place of 0.01. For the host to decide.
+- Leaflets joined to each other (`leafletJoin` above 0) still stand on the bottom of their lobes. Moved to the notch, their far levels break.
 - At 0.3 the notch of a palmate leaf is about 0.16 to 0.20 deep, less than the row says.
 - How far apart the two lobes hang, and how open the notch is, follow from the leaf's width. No row sets them.
-- With a `baseFullness` near its most, 8, the base is a neck at 0.01 to 0.04 before it is broad.
+- With a `baseFullness` near its most, 8, the base is a neck before it is broad: up to 0.04 with the widest place at 0.4, up to about 0.2 with it at 0.95.
 - With few sections the first strip of the mesh clips the lobes' lowest corners.
 - A drip tip needs a row of its own. The lime's was never one (host, 29 Dec 2026: filed apart).
 - The renderer tilts and stretches each leaf a little by itself, about the blade's lowest place, which was the stalk's end. On a notched leaf that is the bottom of the lobes, so the notch moves off the stalk's end. The mesh is right (R8). Drawn, it was not seen on the leaves looked at up to 0.15, and was about a twentieth of the leaf's length at 0.3.

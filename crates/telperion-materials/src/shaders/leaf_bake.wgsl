@@ -134,9 +134,8 @@ fn basal_lobes(s: f32, p: BakeInputs) -> vec3f {
     return vec3f(min(0.35,0.5*top),sqrt(max(0.0,1.0-down*down)),top);
 }
 
-// How far out the notch between them reaches.
+// How far out the notch between them reaches, behind the stalk's end.
 fn notch(s: f32, p: BakeInputs) -> f32 {
-    if (s >= p.veins.z) { return -1.0; }
     let basal = basal_lobes(s,p);
     return basal.x*mix(1.0-s/p.veins.z,1.0-basal.y,0.5);
 }
@@ -146,8 +145,11 @@ fn profile(s: f32, p: BakeInputs) -> f32 {
     let rise = max(0.0,sin(1.5707963*min(s/widest,(1.0-s)/(1.0-widest))));
     let width = pow(rise,select(p.profile.z,p.profile.y,s<widest));
     if (s >= widest || p.veins.z == 0.0) { return width; }
-    // A base that grows back past the stalk grows broad with it.
-    return mix(width,pow(rise,min(p.profile.y,0.5)),min(1.0,p.veins.z/0.06));
+    // A base that grows back past the stalk grows broad with it, later the more
+    // its leaf gains by it.
+    let mean = 1.0/sqrt(1.0+1.5707963*vec3f(p.profile.yz,min(p.profile.y,0.5)));
+    let gain = widest*(mean.z-mean.x)/mix(mean.y,mean.x,widest);
+    return mix(width,pow(rise,min(p.profile.y,0.5)),min(1.0,p.veins.z/max(0.06,0.14*gain)));
 }
 
 // How far out the mesh under a cut blade reaches: `half_width` in the
@@ -192,14 +194,20 @@ fn boundary(s: f32, side: f32, ray: Ray, p: BakeInputs) -> f32 {
     let bulb = sqrt(max(0.0,1.0-pow(abs(2.0*s-1.0),2.0)));
     let contour = mix(envelope,bulb,0.72*lobes*p.veins.y);
     let width = contour*(1.0 - lobes*mix(0.15,0.84-0.88*crest,tip));
-    let axial = min(width*(1.0-0.115*teeth*tooth(s,r,p.margin.w)) - r,r-notch(s,p));
+    var axial = width*(1.0-0.115*teeth*tooth(s,r,p.margin.w)) - r;
+    if (s < p.veins.z) { axial = min(axial,r-notch(s,p)); }
     let whole = 1.0-p.margin.x;
     let own = teeth*max(0.0,1.0-5.0*whole);
     var finger = ray_edge(vec2f(ray.along,ray.across),own,p);
     if (ray.grown < 1.0) { finger = mix(ray_edge(ray.inner,own,p),finger,ray.grown); }
     finger -= 0.02*whole;
     let base = 0.102*(1.0-turned(p))-length(vec2f(s-0.102,0.55*side));
-    let fingers = max(base,min(finger,s-0.055+0.012*sin(side*6.0)));
+    var fingers = max(base,min(finger,s-0.055+0.012*sin(side*6.0)));
+    // A neck no wider than a vein holds them on the stalk, whatever is cut.
+    if (p.veins.z > 0.0) {
+        let neck = min(s-p.veins.z,0.047)-0.61*r;
+        fingers = max(fingers,min(neck,stalk(p)+0.047-s));
+    }
     let palm = fingers + max(web(side,ray,teeth,p)-fingers,0.0)*min(1.0,50.0*whole);
     return mix(1.0-max(s,r),mix(axial, 3.0*palm,fan),carrier);
 }

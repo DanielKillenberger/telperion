@@ -211,6 +211,12 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         };
         let (_, mut red_oak) = of("oregon-white-oak");
         red_oak.element.lobe_bluntness = 0.0;
+        let (_, mut pointed) = of("silver-birch");
+        let e = &mut pointed.element;
+        (e.widest_at, e.base_fullness, e.tip_sharpness) = (0.95, 8.0, 8.0);
+        let (_, mut mixed) = hand("", [7.0, 1.0, 0.0, 0.0]);
+        let e = &mut mixed.element;
+        (e.widest_at, e.lobe_count, e.palmate) = (0.68, 1, 0.42);
         let heart = |name, (_, mut f): (_, Family), back| {
             f.element.cordation = back;
             (name, f)
@@ -226,6 +232,10 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             heart("a birch with a notch", of("silver-birch"), 0.15),
             heart("a redbud", hand("", [7.0, 0.0, 1.0, 0.0]), 0.1),
             heart("a plane", hand("", [5.0, 0.33, 0.0, 5.0]), 0.02),
+            heart("a divided leaf", hand("", [7.0, 1.0, 0.0, 0.0]), 0.03),
+            heart("a divided leaf", hand("", [7.0, 1.0, 0.0, 0.0]), 0.05),
+            heart("a pointed leaf", ("", pointed), 0.1),
+            ("rays and a pointed lobe", mixed),
         ]
     }
 

@@ -336,7 +336,41 @@ pub struct Element {
     /// `positions`, so bounds add it about each origin. Zero on a leaf.
     pub stalk: f64,
 }
+/// Where a blade standing on `base` meets its stalk: `basal` of the way along
+/// its midrib as it is drawn, straight between the two sections about there.
+/// `blade` is its vertices with their coordinates.
+pub fn stalk_end(
+    base: Vec3,
+    blade: impl IntoIterator<Item = (Vec3, [f32; 2])>,
+    basal: f32,
+) -> Vec3 {
+    let (mut below, mut above) = ((0., base), (f32::INFINITY, base));
+    let midrib = blade.into_iter().filter(|(_, on)| on[1] == 0.);
+    for (p, [s, _]) in midrib.filter(|_| basal > 0.) {
+        if s <= basal && s > below.0 {
+            below = (s, p);
+        } else if s > basal && s < above.0 {
+            above = (s, p);
+        }
+    }
+    let ((s, p), (t, q)) = (below, above);
+    p + (q - p) * f64::from((basal - s) / (t - s))
+}
+
 impl Element {
+    /// Where this one blade, still without its stalk or with it, meets that,
+    /// with `basal` of its length behind there.
+    pub(super) fn stalk_end(&self, basal: f32) -> Vec3 {
+        let blade = self.positions.iter().zip(self.coords.as_chunks::<2>().0);
+        stalk_end(self.positions[0], blade.map(|(&p, &on)| (p, on)), basal)
+    }
+
+    /// How much of each blade's length lies behind the end of its stalk.
+    pub fn basal(&self) -> f32 {
+        let cut = self.anatomy.as_ref().map(|a| a.outline);
+        cut.map_or(0., |[.., basal]| basal)
+    }
+
     /// The surface its finest triangles draw, in square metres.
     pub(crate) fn surface(&self) -> f64 {
         self.surface_of(&self.indices)
@@ -553,7 +587,8 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
     } else {
         p.width * (0.018 + p.section_roundness * (0.175 - 0.018)) * (1.0 - 0.45 * s)
     };
-    connector(&mut e, conn_len, conn_rad, lamina.bend(outline::basal(&p)));
+    let rise = e.stalk_end(outline::basal(&p) as f32).z;
+    connector(&mut e, conn_len, conn_rad, rise);
     // Match the authored float32 element before culling or computing bounds.
     for v in &mut e.positions {
         *v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);

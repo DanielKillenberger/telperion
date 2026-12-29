@@ -341,6 +341,97 @@ fn the_stalk_ends_at_the_top_of_the_notch_and_no_triangle_is_added() {
     }
 }
 
+/// The mesh runs straight between its sections, and the stalk ends on it
+/// however few they are and however far the blade bends.
+#[test]
+fn the_stalk_ends_on_the_mesh_of_a_curled_blade() {
+    for axial_segments in [2, 3, 5, 12] {
+        for cordation in [0.04, 0.15, 0.3] {
+            for curl in [2., -2.] {
+                let e = build_element(ElementParams {
+                    axial_segments,
+                    cordation,
+                    curl,
+                    ..hearts(0.)[0]
+                })
+                .unwrap();
+                let a = e.anatomy.as_ref().unwrap();
+                let middle = |r: &std::ops::Range<usize>| {
+                    let i = (r.start + r.end) / 2;
+                    (f64::from(e.coords[2 * i]), e.positions[i])
+                };
+                let sections: Vec<_> = a.sections.iter().map(middle).collect();
+                let above = sections.iter().position(|(s, _)| *s > cordation).unwrap();
+                let [(s, p), (t, q)] = [above - 1, above].map(|i| sections[i]);
+                let top = p + (q - p) * ((cordation - s) / (t - s));
+                let gap = (top - *e.positions.last().unwrap()).length() / hearts(0.)[0].length;
+                assert!(gap < 1e-5, "{axial_segments} {cordation} {curl}: {gap}");
+            }
+        }
+    }
+}
+
+/// However little leaf a pointed blade has, a step of the row changes no more
+/// than a fiftieth of it, once the first hundredth has opened the notch.
+#[test]
+fn a_pointed_leaf_grows_broad_at_the_rate_of_its_own_area() {
+    for (widest_at, base_fullness, tip_sharpness) in [
+        (0.95, 8., 8.),
+        (0.95, 2.5, 8.),
+        (0.7, 8., 8.),
+        (0.7, 4., 2.),
+        (0.4, 8., 0.8),
+        (0.4, 8., 8.),
+    ] {
+        let area = |step: u32| {
+            let leaf = ElementParams {
+                widest_at,
+                base_fullness,
+                tip_sharpness,
+                cordation: 0.002 * f64::from(step),
+                ..hearts(0.)[0]
+            };
+            build_element(leaf).unwrap().leaf_area()
+        };
+        let areas: Vec<_> = (5..=150).map(area).collect();
+        let steps = areas.windows(2).map(|a| (a[1] / a[0] - 1.).abs());
+        let most = steps.fold(0., f64::max);
+        assert!(
+            most < 0.02,
+            "{widest_at} {base_fullness} {tip_sharpness}: {most}"
+        );
+    }
+}
+
+/// A leaflet's notch, not the bottom of its lobes, stands where its stalk is:
+/// as far as it grows back, its tip draws in.
+#[test]
+fn a_notched_leaflet_stands_on_its_station() {
+    let tips = |back: f64| -> Vec<Vec3> {
+        let p = hearts(back)[0];
+        let canopy = CanopyParams {
+            leaflet_count: 3.,
+            leaflet_fan_arc: 200.,
+            size_variation: 0.,
+            rachis_length: 0.08,
+            ..CanopyParams::default()
+        };
+        let e = compound(build_element(p).unwrap(), &p, &canopy, 3).unwrap();
+        let on = e.coords.as_chunks::<2>().0.iter().zip(&e.positions);
+        on.filter(|(on, _)| **on == [1., 0.])
+            .map(|(_, p)| *p)
+            .collect()
+    };
+    let was = tips(0.);
+    assert_eq!(was.len(), 3);
+    for back in [0.12, 0.3] {
+        for (was, now) in was.iter().zip(tips(back)) {
+            let drawn_in = (*was - now).length() / hearts(0.)[0].length;
+            assert!((drawn_in - back).abs() < 0.01, "{back}: {drawn_in}");
+        }
+    }
+}
+
 #[test]
 fn a_needle_has_no_notch_and_a_scale_loses_it() {
     let grown = |p: ElementParams| {
