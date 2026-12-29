@@ -242,7 +242,7 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
     for preset in DORMANT_PRESETS {
         let mut t = traits(preset);
         let expected = match preset {
-            Preset::YoshinoCherry => (6.5, 0.53),
+            Preset::YoshinoCherry => (6.5, 0.33),
             Preset::Ordinary => (12., 0.7),
             Preset::EuropeanBeech => (10.5, 0.5),
             Preset::SilverBirch => (18., 0.),

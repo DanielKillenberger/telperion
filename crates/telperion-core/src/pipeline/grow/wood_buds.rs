@@ -9,7 +9,7 @@ use crate::{
         contract::{child, draw},
         lineage_keys::WOOD_BUD,
     },
-    tree::{Bloom, NodeKind, Tree, WoodBloom},
+    tree::{Bloom, CutFace, NodeKind, Tree, WoodBloom},
     Result,
 };
 use std::f64::consts::TAU;
@@ -116,6 +116,42 @@ pub(super) fn place(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
         on_twigs(tree, stock, buds.lateral)?;
     }
     Ok(())
+}
+
+/// A saw that meets a limb at a slant takes more of its bark on one side: the
+/// buds that sit past the face there are gone with it.
+pub(crate) fn go_with_the_bark(tree: &mut Tree) {
+    if tree.faces.is_empty() || tree.wood_blooms.is_empty() {
+        return;
+    }
+    let nodes = &tree.nodes;
+    let end = |face: &CutFace| {
+        let [x, y, z] = face.drawn.aside;
+        let (middle, normal) = (Vec3::new(x, y, z), face.plane.normal);
+        let middle = nodes[face.at as usize].position + middle;
+        // Farther down the saw met no wood that stands clear of its plane, nor
+        // any that comes back from past it.
+        let behind = |n: u32| (middle - nodes[n as usize].position).dot(normal);
+        let mut met = face.at;
+        while let Some(below) = nodes[met as usize].parent.filter(|&n| behind(n) > 0.0) {
+            met = below;
+            if behind(met) > 2.0 * nodes[met as usize].radius {
+                break;
+            }
+        }
+        (nodes[face.at as usize].branch, met..face.at, middle, normal)
+    };
+    let mut ends: Vec<_> = tree.faces.iter().map(end).collect();
+    ends.sort_by_key(|end| end.0);
+    tree.wood_blooms.retain(|bud| {
+        let on = bud.bloom.node;
+        let run = nodes[on as usize].branch;
+        let Ok(k) = ends.binary_search_by_key(&run, |end| end.0) else {
+            return true;
+        };
+        let (_, met, middle, normal) = &ends[k];
+        on <= met.start || on > met.end || (bud.seat - *middle).dot(*normal) <= 0.
+    });
 }
 
 /// The buds the grower still counts on each year's wood.

@@ -41,6 +41,7 @@
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "UObject/Linker.h"
 #include "UObject/SavePackage.h"
 #endif
 

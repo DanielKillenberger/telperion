@@ -23,7 +23,7 @@ scripts/ue-visual-qa.sh
 What this does:
 1. Builds release `libtelperion_ffi.so` (`cargo build --release -p telperion-ffi`; pass `--skip-cargo` if already current).
 2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/var/tmp/telperion-ue-qa-project/`.
-3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
+3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9. Then it compiles the plugin alone for a packaged game, Development and Shipping, without unity builds and shared headers: the editor's headers hide a missing include that stops a game from being packaged. `--tree-checks` does the same; `--only` and the runs that take single views leave it out. It takes about two minutes.
 4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
 5. Captures 14 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
 6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.
@@ -92,7 +92,7 @@ All 12 shots are rendered at `1280x720` into a 16-bit float render target (`RTF_
 | `06b_maple_leaf_grazing.png` | Grazing-angle close-up of the same outer Japanese Maple leaf cluster to permanently regression-test against double-Fresnel blue-cyan / purple metallic foil at shallow viewing angles. |
 | `07_maple_ground_shadow_with_leaves.png` | Elevated view of the Japanese Maple cast canopy shadow with masked palmate leaves casting shadows. |
 | `07b_maple_ground_shadow_trunk_only.png` | Exact A/B counterpart to `07` toggling only `LeafInstances` shadow casting to prove masked palmate leaves cast real VSM shadows. |
-| `08_maple_bark_closeup.png` | Tight macro close-up of the sunlit Age-20 Japanese Maple lower trunk verifying smooth grey-brown periderm bark with fine micro-fibre and zero oak-style coarse ridges. |
+| `08_maple_bark_closeup.png` | Tight macro close-up of the sunlit Age-20 Japanese Maple lower trunk, from the side nearest the sun view where the fewest leaves and twigs hang before it, verifying smooth grey-brown periderm bark with fine micro-fibre and zero oak-style coarse ridges. |
 
 ## 4. Quantitative Pass / Fail Gates (`scripts/check-ue-visual-qa.py`)
 

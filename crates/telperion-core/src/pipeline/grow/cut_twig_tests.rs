@@ -1,9 +1,11 @@
 //! What a cut leaves of the fine twigs, on the tree as it is drawn.
-use super::Solid;
+use super::{go_with_the_bark, Solid};
+use crate::math::Vec3;
 use crate::mesh::{Foliage, GrowthSession, TreeMesh};
 use crate::over_seeds::{over_seeds, worst_of};
 use crate::pipeline::surface::{Curve, CurvePoint, CurveRun};
 use crate::presets::{Family, Preset};
+use crate::tree::{Bloom, CutFace, Node, Tree, WoodBloom};
 
 /// A species, its age and its seed.
 pub(super) type Specimen = (Preset, f64, u32);
@@ -155,7 +157,9 @@ const STEP: f64 = 1e-3;
 
 #[test]
 fn a_cut_leaves_nothing_drawn_inside_it() {
-    for tree in &TREES[..2] {
+    // The last had flowers on bark the saw took at a slant, 5 mm past the face.
+    let flowering = (Preset::YoshinoCherry, 26., 40);
+    for tree in TREES[..2].iter().chain([&flowering]) {
         assert!(deepest(*tree).0 <= STEP);
     }
     let mut side = Vec::new();
@@ -243,4 +247,53 @@ fn an_uncut_node_is_written_as_before() {
         serde_json::from_str::<crate::tree::Node>(&text).unwrap(),
         node
     );
+}
+
+/// The buds, each a node and a place, that a saw along `normal` through the end
+/// of a limb leaves.
+fn left_on(limb: [(f64, f64); 4], normal: (f64, f64), buds: &[(u32, f64, f64)]) -> Vec<usize> {
+    let at = |(x, y)| Vec3::new(x, y, 0.);
+    let node = |(i, place): (usize, (f64, f64))| Node {
+        position: at(place),
+        radius: 0.01,
+        parent: i.checked_sub(1).map(|at| at as u32),
+        ..Node::root()
+    };
+    let bud = |(key, &(node, x, y)): (usize, &(u32, f64, f64))| WoodBloom {
+        bloom: Bloom { node, share: 0.5 },
+        key: key as u64,
+        origin: Vec3::ZERO,
+        seat: at((x, y)),
+        outward: Vec3::X,
+        radius: 0.01,
+    };
+    let mut tree = Tree {
+        nodes: limb.into_iter().enumerate().map(node).collect(),
+        wood_blooms: buds.iter().enumerate().map(bud).collect(),
+        faces: vec![CutFace::plain(3, at(normal).normalized())],
+        ..Tree::default()
+    };
+    go_with_the_bark(&mut tree);
+    tree.wood_blooms
+        .iter()
+        .map(|bud| bud.key as usize)
+        .collect()
+}
+
+#[test]
+fn only_the_flowers_at_the_cut_go_with_its_bark() {
+    // Rises, bends over and comes down on a slanted saw. The first bud lies past
+    // the saw's plane too, on wood it never met.
+    let over = [(0., -0.4), (0., 0.2), (0.2, 0.2), (0.2, 0.1)];
+    let buds = [(1, -0.01, -0.2), (3, 0.19, 0.102), (3, 0.21, 0.102)];
+    assert_eq!(left_on(over, (0.6, -0.8), &buds), [0, 1]);
+    // Dips a little below a level saw and comes up to it again.
+    let dips = [(-0.2, 0.03), (-0.15, 0.02), (-0.05, -0.015), (0., 0.)];
+    let buds = [
+        (1, -0.175, 0.035),
+        (3, -0.01, 0.006),
+        (3, -0.01, -0.012),
+        (2, -0.1217, 0.0207),
+    ];
+    assert_eq!(left_on(dips, (0., 1.), &buds), [0, 2, 3]);
 }

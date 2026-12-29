@@ -226,8 +226,9 @@ pub struct Tree {
     /// reads its limbs from. A run goes on into wood that bears.
     #[cfg_attr(feature = "json", serde(skip))]
     pub bearing: Vec<u32>,
-    /// The nodes cuts end twigs at, in node order: how many metres the
-    /// internode went on past the saw, and the radius it had at its end.
+    /// The nodes cuts gave twigs, and shoots still growing out, in node order:
+    /// how many metres the wood went on from there to its next ring, and how
+    /// thick it was at that.
     #[cfg_attr(feature = "json", serde(skip))]
     pub past: Vec<(u32, [f64; 2])>,
     /// Free tips of bearing wood marked during expansion, before the sweep.
@@ -320,6 +321,25 @@ pub struct CutFace {
     pub grain: Grain,
     /// How the whole limb was drawn where the saw met it.
     pub drawn: Drawn,
+}
+
+#[cfg(test)]
+impl CutFace {
+    /// A face at node `at` that looks along `normal`, and no more to it.
+    pub(crate) fn plain(at: u32, normal: Vec3) -> Self {
+        Self {
+            at,
+            rings: Vec::new(),
+            sawn: 0,
+            heartwood: 0.,
+            plane: SawPlane { normal, offset: 0. },
+            tool: CutTool::CHAINSAW,
+            seed: 0,
+            wood: 0,
+            grain: Grain::default(),
+            drawn: Drawn::default(),
+        }
+    }
 }
 
 /// How a limb was drawn where it was cut, beside the wood it has there.

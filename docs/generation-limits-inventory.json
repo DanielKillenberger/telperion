@@ -330,6 +330,18 @@
     "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no bases."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The half-width a base's centreline is averaged over is none for a base past the end of its clothed run; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "A segment of the stem's polyline without length divides by no zero; it does not limit generated populations."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/drawn.rs",
     "site": ". clamp ( 1e - 4 , 1 . 0 )",
     "classification": "numeric",
@@ -1879,12 +1891,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". max ( 0 . 001 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 0 . 0015 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2032,6 +2038,12 @@
     "site": ". max ( SLIVER_M )",
     "classification": "numeric",
     "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The last ring of a cut shoot lies at its end, not a rounding past it."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
@@ -3960,6 +3972,18 @@
     "reason": "Visits each bud the species' stock seats along a twig's segment, until the segment ends."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": "while let Some ( below ) = nodes [ met as usize ] . parent . filter ( | & n | behind ( n ) > 0 . 0 ) {",
+    "classification": "algorithm",
+    "reason": "The walk down from a cut end stops at wood past the saw's plane, which stands and so was not met; it limits nothing grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": "if behind ( met ) > 2 . 0 * nodes [ met as usize ] . radius {",
+    "classification": "algorithm",
+    "reason": "A saw's plane meets no bark of a ring that stands clear of it by twice its radius: where the walk down from a cut end stops, not a limit on what grows."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/input/folds.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -5530,6 +5554,12 @@
     "site": "if n < 2 {",
     "classification": "algorithm",
     "reason": "An edge or fork requires at least two endpoints/stems; empty/root-only topology has no segment to process."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/paths.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Floating-point degeneracy tolerance for the length of a chord; it does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/prepared.rs",
@@ -8616,6 +8646,18 @@
     "reason": "Keeps the fit of the kept widths to the limb free of a division by zero."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/rings.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A shoot that opens stands out as far as the season brought it or as the cut left it, whichever is less."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/rings.rs",
+    "site": ". max ( 0 . 001 )",
+    "classification": "numeric",
+    "reason": "A shoot's tip is drawn a millimetre thick at least, or as thick as its foot; it limits nothing grown."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/saw.rs",
     "site": ". max ( FLATTEST )",
     "classification": "numeric",
@@ -9052,6 +9094,12 @@
     "site": ". max ( 2 . 0 * radius )",
     "classification": "algorithm",
     "reason": "The rings before a cut end move with it over at least its width; the length of an ease, it limits nothing grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": "for ( ring , & node ) in samples [ from . . ] . iter_mut ( ) . zip ( path ) . skip ( 1 ) {",
+    "classification": "algorithm",
+    "reason": "A run has its foot first, which no cut gave it; every other ring is asked."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",

@@ -111,7 +111,7 @@ try {
       // An incomplete filtered sheet already has its own matching stills.
       await page.goto(site + '/?new&mood=small');
       await help.waitFor();
-      await page.locator('[data-find=o19]').waitFor();
+      await page.locator('button.tile[data-find]').first().waitFor();
       const heights = await page.evaluate(async () => {
         const { finds } = await (await fetch('/finds/finds.json')).json();
         return [...document.querySelectorAll('button.tile')].map(card =>
@@ -132,7 +132,7 @@ try {
         await phone.goto(site + '/?new&mood=small');
         await phone.waitForFunction(() => !!window.refuse);
         const cards = () => phone.locator('button.tile').evaluateAll(list => list.map(card => card.dataset.find));
-        await phone.locator('[data-find=o19]').waitFor();
+        await phone.locator('button.tile[data-find]').first().waitFor();
         const pictured = await cards();
         await phone.getByText('Twelve others').click();
         assert.deepEqual(await cards(), []);

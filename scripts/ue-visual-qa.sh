@@ -227,6 +227,19 @@ if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
   exit 0
 fi
 
+# A game sees fewer headers than the editor, and unity builds and shared headers hide what a file
+# forgot to include. A run that looks at one thing only skips this.
+if (( ! ${#OPTICS[@]} && ${#ONLY[@]} > 1 )); then
+  for config in Development Shipping; do
+    echo "Compiling the plugin for a packaged game, $config..."
+    env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH \
+      "$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" UnrealGame Linux "$config" \
+      -Project="$QA_PROJECT_DIR/TelperionVisualQA.uproject" \
+      -Plugin="$QA_PROJECT_DIR/Plugins/Telperion/Telperion.uplugin" \
+      -NoPCH -NoSharedPCH -DisableUnity -WaitMutex
+  done
+fi
+
 if (( ${#TREE_CHECKS[@]} )); then
   # Ray tracing on, so the crown's shadow pieces are built and counted too.
   echo "[4/4] Counting what the plugin draws..."

@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
-The npm package.
+29 Dec 2026 · Against 0.6.2. The npm package.
 
 **A saved tree opens with one call, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses five old names: two of bark, two of the clear trunk and `limbLift`. In npm the rest of most games' code stays as it is; C and Unreal change more. The same seed grows a different tree of the same character, a saved one too. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
 
@@ -27,6 +27,13 @@ You change no code, unless yours reads `aAlong` in the steps: [its layout change
 - **Drawing them takes the same triangles and a little more time.** In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, and the steps of a spruce are some 9 % larger in memory.
 - **Making the steps of a tree takes about twice as long as in 0.6.2**, with all that changed for them in this release: on a Mac 0.5 s for an oak of 40 years where it took 0.24, and 0.95 s for a spruce of 30 years, which has two and a half times the leaves, where it took 0.38.
 - **`output.steps.leaf`**, of the new type `FarLeaf`, holds what a leaf shows from afar. Steps you stored with 0.6.2 lack it and are drawn as before.
+
+### A cherry in flower keeps its colour as you step back
+
+You change no code. This is for a single tree in Studio, and for the trees near you in a forest there, which draw the full flower.
+
+- **Far flowers keep the dark red cup under their petals.** It was left out from about 5 m on, so against a low sun a cherry's flowers were up to 8.5 % brighter from afar than up close. They are now at most 6.3 % brighter in the steps between; a flower under four pixels across, from about 13 m on, is still a flat patch of petal colour without a cup.
+- **Close by, drawing it takes longer**: 18.4 ms where it took 14.0 at 6 m from a tree with 135,000 flowers, 9.9 for 8.9 at 10 m, and the same from 12 m on (1080p, M3 Max).
 
 ### Bark breaks into plates and flakes, never into level bands
 
@@ -88,6 +95,7 @@ This is for a tree that is cut and grows on, or is saved and opened again: in C,
 
 - **It keeps the ends the saw showed.** Built again, a cut limb ended thinner, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps its width and place: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood.
 - **A saved cut tree opens as it was shown**, with `ApplyCuts` in Unreal and `telperion_session_cut` in C: but for a few, the same leaves stand in the same places, and sawn twigs show their wood. The cuts you stored stay as they are.
+- **A tree cut in spring opens as it stood.** A pine's or a cherry's new shoot, cut while it was still growing out, came back shorter and thinner. A cut limb also drew less leaf than it kept, and a few flowers stood up to a centimetre in front of a slanted cut.
 - **The limbs lift in the year after the cut.** A limb that had lost weight jumped up at once. It now rises as the tree grows its next year.
 - **A tree that loses its top gets a new leader while a living tip is left.** Now and then a spruce stayed headless for good. When the new leader is cut in a later year, the next branch follows it.
 - **What still differs when it is opened again.** The face of a leaning limb can lean another way, and is then longer or shorter. A tree cut when it is not in full leaf can lack up to 1 leaf in 25. A drooping limb that the saw only grazed stands again, and a palm cut below its crown loses its lowest fronds.
@@ -230,6 +238,7 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 ### Fixed
 
 - **Each tree wears its own bark under `WebGPURenderer`.** Of several trees built without bark maps, all wore the bark and the light of the first one drawn: a birch beside a cherry stood in the cherry's bark. Seen in 0.6.2.
+- **A palm whose trunk winds back on itself no longer grows planks.** With `tropism` near 0 and `wanderRadPerM` of 0.85 or more, leaf bases could stand metres out of the trunk. Tested on the date palm up to a wander of 3, at 48 seeds each; in a tight hairpin a base can still stand out by up to two trunk radii. The date palm as shipped moves by up to 0.013 mm.
 - **No twig leaps round its limb as a tree grows.** On trees whose sprays lie more or less flat (spruce, Japanese maple, beech, willow, pine, Telperion, Laurelin and the ordinary tree), a twig could jump to another side of its limb from one year to the next: some 36 twigs of a 30-year-old spruce each year. Now each keeps its side. The whole tree looks the same; single twigs stand elsewhere than in 0.6.2.
 
 ### Not in the npm package
