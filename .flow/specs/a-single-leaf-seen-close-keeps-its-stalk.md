@@ -37,8 +37,8 @@ Who asked: the host, 29 Dec 2026. No shipped tree has such leaves, but the tree 
 - On a grown tree the coarser levels are often made anew afterwards (`steps.rs`), of the parts seen most, and the stalks are not among them. Drawn at 640 pixels where those levels take over, at 3.5 and 11.5 m, the shoot looks as it does on its finest level. The stalk is a tenth of a pixel wide there.
 
 **Known weak spots.**
-- A leaf with so few sections that its shoot already drew whole stalks on the finest level gets the stalk on its next level at once, not by degree.
-- One side of a stalk is a flat strip, and seen on edge it vanishes.
+- A leaf with so few sections that its shoot already drew whole stalks on the finest level gets the stalk on its next level at once, not by degree. Left so (host, 29 Dec 2026).
+- One side of a stalk is a flat strip, and seen on edge it vanishes. Left so (host, 29 Dec 2026).
 
 ## Open Questions
 
