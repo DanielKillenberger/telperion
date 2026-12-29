@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Shoots can harden into thorns
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/shootHardening`**, from 0 to 1, says how readily a young shoot's tip dies back into a thorn, as a blackthorn's do. The shoot stops short and its end is bare wood that comes to a point. Short shoots harden first; at 1 every shoot does.
+- **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
+- **It costs next to nothing.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 3.5 % more memory on the graphics card.
+
 ## 0.7.0
 
 29 Dec 2026 · Against 0.6.2. The npm package.
