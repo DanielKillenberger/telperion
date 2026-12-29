@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
-The npm package.
+29 Dec 2026 · Against 0.6.2. The npm package.
 
 **A saved tree opens with one call, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses five old names: two of bark, two of the clear trunk and `limbLift`. In npm the rest of most games' code stays as it is; C and Unreal change more. The same seed grows a different tree of the same character, a saved one too. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
 
