@@ -67,14 +67,51 @@ The earlier counts, 438 of 4,350 for the spruce with cones and 308 of 565 for th
   | Commit the year when its buds open | none | 0 % | 0 % | none |
   | The same, and keep the ends' rows until their fruit falls | 0.33 MB | 1.6 % | 0.1 % | 2 ms |
 
-- **Proposed, for the host to decide:** the last row. Until the buds open the tree is the one of last autumn, so R1 holds by itself.
+- **Decided** (host, 29 Dec 2026): the last row. "The third way is clearly the best: the cause goes away instead of being covered." Until the buds open the tree is the one of last autumn, so R1 holds by itself. Growing again from seed is fine if the page keeps the tree it has until the new one is ready, with no halt over 100 ms, and no shipped preset takes over 3 seconds.
+- **Decided** (host, 29 Dec 2026): the twigs that today's law drops may go at bud burst. That they go in one moment, and that a twig is laid out anew, is `a-twig-keeps-the-way-it-once-grew`.
 - **At bud burst** today's law lays the twigs of last year's wood anew. Of those standing before it there stay, at 12 / 24 / 40 years: spruce 91 / 91 / 93 %, pine 76 / 86 / 88 %, cherry 74 / 83 / 87 %, birch 87 / 93 / 95 %.
 - **The far cherry tip.** Its foot moves 3 cm. It stands on a side twig whose mother keeps its way within about 2 degrees, while the side twig itself turns by about 25 degrees and becomes 5 cm shorter. A twig is laid each year as if it had grown in that year's light and by that year's limb (here the light fell from 0.55 to 0.38), instead of keeping the way it once grew. Which of these turns it is not isolated. A limb that grows on also shortens its twigs, one of them from 0.69 to 0.49 m. Both are a fault of their own.
 - The crab apple has no preset. R8 uses the series' `japanese-flowering-crabapple`, or a cherry with crab apple fruit if that tree is not there yet. Its numbers of today are unknown.
 - The trial is a scratch patch outside the repository; nothing of it is kept as code.
 
+## What was built
+
+- **A year is grown when its buds open** (`pipeline/grow/budburst.rs`). `springs(age)` says how many years a tree of an age has grown; the build, the sessions, a cut and the forest's trees all ask it. The buds count as closed until a new shoot has 1 % of its length.
+- **Fruit that outlasts bud burst** hangs on the wood it grew on until it falls or this year's flowers open (`pipeline/grow/autumn.rs`). Only a tree that fruits so late keeps that wood.
+- **Bare boughs stand as the leaves bent them** until the next leaves come. They used to rise by up to 12 mm at New Year, and one birch tip in 434 went with it.
+- **Playing the last year grows the tree again from seed**, since the tree on show is a spring ahead.
+- Growing a tree in, and stepping years in C and Unreal, still shows a year's shoots all year long, as before.
+
+### Measured
+
+- **New Year** at 12 years: spruce 428, pine 93, cherry 220 and beech 1,212 flowering tips, all kept, none moved. Leaves and organs are equal.
+- **31 December to bud burst**, tips kept and how far they move:
+
+  | Tree | Kept | Median | Farthest |
+  | --- | --- | --- | --- |
+  | Norway spruce, 12 years | 422 of 428 | 1.4 cm | 7.3 cm |
+  | Norway spruce, 24 | 2,653 of 2,710 | 2.7 cm | 17.8 cm |
+  | Scots pine, 24 | 346 of 371 | 1.8 cm | 7.9 cm |
+  | Yoshino cherry, 24 | 724 of 761 | 0.2 cm | 2.8 cm |
+  | Silver birch, 24 | 434 of 434 | 0.1 cm | 1.0 cm |
+
+- **R7**, the 100-year spruce with cones: the session holds 21.5 MB and 0.60 MB more (2.8 %). A whole build takes 3.52 s against 3.50 s (0.6 %), its peak is the same within the spread of the runs. The one year in which it remembers takes 7 ms more.
+- **Growing again in the browser**, in the Studio's worker up to the first new tree, on an Apple M3 Max: date palm 74 ms, oak 169, birch 188, cherry 212, beech 217, willow 301, maple 357, spruce 576, pine 705, Laurelin 811, Telperion 977. In the Studio itself the longest time between two frames is 93 ms (Telperion; spruce 80, Laurelin 85, all others under 70), 92 ms for a spruce with cones. The page is never empty.
+- The eleven named trees at their whole ages are the same to the byte. At 24 years each is also the same at six times from bud burst to the end of December (0.3 to 0.98 of the year), and differs before bud burst, as it should.
+- The Wasm grew by 15 KB, to 1,946,835 of 2,000,000 bytes.
+
+- **Seen live** in the MergeFoundry browser, WebGPU: spruce with cones, cherry and a cherry with crab apple's fruit in three.js on 31 December, 1 January, in February and in March; the year of the spruce and of the crab apple cherry played in the Studio; the forest page growing to year 50.
+
+### Known gaps
+
+- At bud burst some twigs still go in one moment, with the fruit on them.
+- A twig at an end is laid out anew once last year's fruit has fallen or this year's flowers open.
+- A year seen at one whole age still runs from January before its growth to December after it (host).
+- A cut made in autumn gives the limbs it met this year's twigs in spring.
+- Bark brightness still steps at New Year on a leafless tree: last summer's leaves shade it until then. It did before.
+- `telperion_session_build_mesh` refuses an autumn or winter day whose next spring the session has grown. `telperion_session_build_seasonal_mesh` takes it.
+- A species that flowered before its buds open would show the change at bud burst with its flowers on. No preset does.
+
 ## Open Questions
 
-- For the host: which way (Decision Context), and what a session within a year shows in autumn. Today it already draws the coming year's shoots from the day after midsummer and hides them at New Year.
-- For the host: may the twigs that today's law drops go at bud burst?
-- Decided, 29 Dec 2026 (host): a year seen at one age stays as it is, from January before the growth to December after it.
+None.
