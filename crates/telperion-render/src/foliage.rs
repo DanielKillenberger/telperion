@@ -65,6 +65,15 @@ pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
         .collect()
 }
 
+/// Where each vertex lies on the leaf's outline, of what [`coordinates`] says.
+pub(crate) fn places(coordinates: &[f32]) -> Vec<f32> {
+    let place = |c: &[f32]| [c[0], c[1]];
+    coordinates
+        .chunks_exact(COORD_FLOATS)
+        .flat_map(place)
+        .collect()
+}
+
 /// The element's own vertex normals, area-weighted over the triangles that
 /// share each vertex. The core ships positions and indices only, and a leaf
 /// with no normal has no cup and no curl to see. The whole element is summed,
