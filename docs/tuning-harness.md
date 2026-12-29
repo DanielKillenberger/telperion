@@ -144,8 +144,11 @@ material and surface rows need none.
 
 The metrics are the core's own (`crates/telperion-core/examples/species_metrics`),
 taken of the tree at each seed at the brief's age: `height_m`,
-`crown_width_m` (the crown's body: twice the middle one of its reaches to
-twelve sides, in the height band where that is widest), `crown_span_m` (from
+`crown_width_m` (the crown's body: what 99 % of its leaf spans, seen along 24
+directions and taken a quarter of the way up from the narrowest, in the height
+band where that is widest; one bough with a twentieth of the leaf was seen to
+add up to a twentieth where it reached 3.5 times as far as the crown, 18 % at
+4.75 times, and a longer one can add more, so compare it with the full span), `crown_span_m` (from
 the tip of one farthest bough to the other), `dbh_m`, `crown_base_m`, `leaf_area_m2`, `branch_count`,
 `crown_open_share` (the share of the crown's outline no leaf stands in, seen
 from two sides), `twig_hang_deg` (how far the thin twigs point below level), `leaf_hang_deg` (how far the middle leaf points below

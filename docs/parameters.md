@@ -2698,17 +2698,17 @@ Propensity for a leafy shoot to flower. Enabled age overrides take precedence.
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Bloom site, rank 29, as invalid input `bloom flowering`
-- dormant: enabled flowering ages or no shoots
+- dormant: enabled flowering ages, or neither shoots nor fronds
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/axillaryShare`
 
-How strongly flower buds develop in distal leaf axils instead of at shoot tips.
+How strongly flower buds develop in distal leaf axils instead of at shoot tips. A crown of fronds has no other place for them.
 
 - real, share, [0, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 30, as invalid input `bloom axillary share`
-- dormant: no flowering shoots
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/oldWoodFlowering`
@@ -2847,12 +2847,32 @@ Florets on one inflorescence. The fractional part is the last floret's size, so 
 
 ### `/bloom/rachis`
 
-Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin.
+Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin. A Mexican fan palm's grows to 3.6 m and a California fan palm's to 5 m.
 
-- real, m, [0, 1], default 0
+- real, m, [0, 5], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 1, as invalid input `bloom rachis`
 - dormant: no flowering
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/peduncle`
+
+How much of the axis is bare before its first stalk, as a share: a date palm's fruit hangs clear of the crown at the end of it.
+
+- real, share of the axis, [0, 0.95], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 43, as invalid input `bloom peduncle`
+- dormant: no flowering, or `rachis` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/axilDelay`
+
+How old a frond is when the cluster in its axil may flower, as a share of a frond's life; it opens in the next flowering window. The share may pass 1: below it the clusters stand among the living fronds, above it below them, as a royal palm's do.
+
+- real, share of a frond's life, [0, 3], default 0.4
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 44, as invalid input `bloom axil delay`
+- dormant: no flowering, or `axillaryShare` or `rosetteFronds` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/droop`
@@ -2867,9 +2887,9 @@ How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 st
 
 ### `/bloom/pedicel`
 
-Metres of stalk between the axis and each floret.
+Metres of stalk between the axis and each floret: a Mexican fan palm's longest side stalk is 1.8 m.
 
-- real, m, [0, 0.5], default 0.01
+- real, m, [0, 2], default 0.01
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 3, as invalid input `bloom pedicel`
 - dormant: no flowering
@@ -3459,7 +3479,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/rachis` while the group is on; unset, the natural row.
 
-- optional real, m, [0, 1], default unset
+- optional real, m, [0, 5], default unset
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `supernatural bloom rachis`
 - dormant: `/supernatural/enabled` off
@@ -3479,7 +3499,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/pedicel` while the group is on; unset, the natural row.
 
-- optional real, m, [0, 0.5], default unset
+- optional real, m, [0, 2], default unset
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `supernatural bloom pedicel`
 - dormant: `/supernatural/enabled` off

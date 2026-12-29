@@ -18,6 +18,7 @@ use crate::math::{smoothstep, sort_by, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{burial, establishment, waited, CanopyParams};
 use crate::pipeline::{GrowInput, SLIVER_M};
+use crate::supernatural::Supernatural;
 use crate::tree::{
     Before, BudFate, Drawn, Node, NodeIdentity, NodeKind, ShootState, Stood, Tree, Year,
 };
@@ -61,10 +62,9 @@ pub(super) fn effective_scale(input: &GrowInput<'_>) -> f64 {
 }
 
 /// An explicit legacy schedule owns initiation, even when all its values are zero.
-fn flowering_share(input: &GrowInput<'_>) -> f64 {
-    if input.supernatural.enabled {
-        if let Some(best) = input
-            .supernatural
+pub(crate) fn flowering_share(supernatural: &Supernatural, natural: f64) -> f64 {
+    if supernatural.enabled {
+        if let Some(best) = supernatural
             .flowering
             .shares()
             .filter_map(|(_, share)| share)
@@ -73,7 +73,7 @@ fn flowering_share(input: &GrowInput<'_>) -> f64 {
             return best.clamp(0.0, 1.0);
         }
     }
-    input.flowering
+    natural
 }
 
 /// Apply smooth `/skeleton/bias/supernatural` writhe and spiral displacement (dormant when off).
@@ -1621,7 +1621,7 @@ pub(crate) fn tree_from_parts(
     let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
     let scale = effective_scale(input);
-    let flowering = flowering_share(input);
+    let flowering = flowering_share(&input.supernatural, input.flowering);
     convert_parts(
         arena,
         light,
@@ -1661,7 +1661,7 @@ pub(crate) fn tree_from_parts_with_env(
     let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
     let scale = effective_scale(input);
-    let flowering = flowering_share(input);
+    let flowering = flowering_share(&input.supernatural, input.flowering);
     convert_parts(
         arena,
         light,
@@ -1704,7 +1704,7 @@ pub(crate) fn tree_with_owners(
         traits,
         &input.canopy,
         has_rosette_or_bases,
-        flowering_share(input),
+        flowering_share(&input.supernatural, input.flowering),
         effective_scale(input),
         input.bias_supernatural,
         input.seed,

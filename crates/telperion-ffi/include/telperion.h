@@ -649,7 +649,7 @@ TelperionStatus telperion_mesh_leaf_element(const TelperionMesh* mesh, Telperion
 TelperionStatus telperion_mesh_leaf_element_lods(const TelperionMesh* mesh, TelperionElementLodView* out_lods);
 TelperionStatus telperion_mesh_organ_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
 TelperionStatus telperion_mesh_organ_element_lods(const TelperionMesh* mesh, TelperionElementLodView* out_lods);
-/* Borrowed per-organ opening draws in [0, 1) (-1.0 for rachis) for seasonal meshes; count is 0 on single-phase builds. */
+/* Borrowed per-organ opening draws in [0, 1) (-1.0 for rachis, up to 2 in the axil of a frond that flowers all year) for seasonal meshes; count is 0 on single-phase builds. */
 TelperionStatus telperion_mesh_organ_opening_draws(
     const TelperionMesh* mesh,
     const float** out_draws,

@@ -704,6 +704,19 @@ pub(crate) fn along(
     want: f64,
 ) -> (usize, Vec3, Vec3, f64) {
     let deepest = stem.len() - 1;
+    if deepest == 0 {
+        // A stem of one node is the edge below it, taken at its end.
+        let node = &tree.nodes[stem[0]];
+        let foot = node
+            .parent
+            .map_or(Vec3::ZERO, |p| tree.nodes[p as usize].position);
+        let along = node.position - foot;
+        let axis = match along.length_squared() > 1e-18 {
+            true => along.normalized(),
+            false => Vec3::Y,
+        };
+        return (stem[0], node.position, axis, node.radius);
+    }
     let lower = depth
         .iter()
         .position(|&d| d >= want)

@@ -31,11 +31,19 @@ fn a_bough_that_juts_out_widens_the_span_and_not_the_crown() {
     let even = crown(&at);
     let [width, span] = ["crown_width_m", "crown_span_m"].map(|key| value(&even, key));
     assert!((width / span - 1.).abs() < 0.08, "{width} of {span}");
-    at.extend((0..120).map(|i| (out(0.1, 4. + f64::from(i) / 20.), 0.1)));
-    let jutting = crown(&at);
-    assert!(value(&jutting, "crown_span_m") > span + 5.);
-    let held = value(&jutting, "crown_width_m");
-    assert!((held / width - 1.).abs() < 0.05, "{held} was {width}");
+    // One bough with a twentieth of the leaf, whichever way it points: past the
+    // four metres of the crown by 5, 7.5 and 10 more.
+    let body = at.len();
+    for (long, bound) in [(5., 0.005), (7.5, 0.01), (10., 0.04)] {
+        for turn in round(96) {
+            at.truncate(body);
+            at.extend((0..120).map(|i| (out(turn, 4. + long * f64::from(i) / 120.), turn)));
+            let jutting = crown(&at);
+            assert!(value(&jutting, "crown_span_m") > span + 1.);
+            let held = value(&jutting, "crown_width_m") / width - 1.;
+            assert!(held < bound, "{held} at {turn}, {long} m out");
+        }
+    }
     // A palm's few leaves are a crown as wide as they are long.
     let palm: Vec<_> = round(30)
         .map(|turn| (Vec3::new(3., 6., 0.), turn))
@@ -124,7 +132,13 @@ fn a_leaf_hangs_with_all_its_blades_and_a_needle_for_itself() {
         (hang(&foliage.element) - hang(&first)).abs()
     };
     let preset = |id| telperion_core::presets::by_identity(id).unwrap();
-    assert_eq!(read(preset("norway-spruce")), 0.);
+    let spruce = preset("norway-spruce");
+    // The broad needles of a kauri: flat, and many on a shoot all the same.
+    let mut kauri = spruce.clone();
+    kauri.element.section_roundness = 0.15;
+    for needled in [spruce, kauri] {
+        assert_eq!(read(needled), 0.);
+    }
     let mut hand = preset("european-beech");
     let c = &mut hand.canopy;
     (c.upward, c.axillary_flush) = (-2., 0.);
