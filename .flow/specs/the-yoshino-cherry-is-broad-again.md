@@ -70,6 +70,7 @@ At other ages, width / height and flowers in thousands:
 - 29 Dec 2026, builder: the check that planted trees and the parameter's wood are not counted twice asks four woods of nine trees instead of one, for all three of its species. Its bars are as they were. The cherry's bare share differs by 0.01 to 0.09 from wood to wood by chance, against a bar of 0.08.
 - 29 Dec 2026, builder: `leaves_fall_when_the_core_drops_them` asks sixteen young half-evergreen trees for the share of leaf they keep in winter instead of one, with its bar of 0.4 ± 0.1. Over 48 seeds that share is 0.46 on average (before: 0.45), and one tree alone misses the bar in 15 of 48 (before: 9).
 
+- 29 Dec 2026, builder: `tree-space-walk` asks 41 trees where the middle one of nine misses its bar; the bars are as they were. This cherry's first step towards the date palm moved its leaves by 1.4 % in the middle of nine trees (bar 1.1 %) and by 0.6 % in the middle of forty; single trees scatter by 2 % either way.
 - 29 Dec 2026, host: this crown is the one that ships. Limbs that start 0.85 m up on average are right by the photograph from Yokohama; the 1.5 m is dropped.
 
 ## Open Questions

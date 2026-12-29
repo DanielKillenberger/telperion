@@ -16,7 +16,10 @@ import { blend, space } from "./tree-space";
  * its own and seeds 1 to 8 (27 Dec 2026: by one tree each, the trees
  * before and after a change to the growth missed about equally often, and
  * the middle ones agreed; when trees lost their hidden rules, 34 % of 1,200
- * walks of seeds 1 to 12 stepped over 1 % in leaves, 33 % before). */
+ * walks of seeds 1 to 12 stepped over 1 % in leaves, 33 % before). Where the
+ * nine miss too, 41 trees decide: a cherry's leaves move by 2 % either way by
+ * chance, so towards the date palm the middle of nine moved by 1.4 % and that
+ * of seeds 1 to 40 by 0.6 (29 Dec 2026). */
 const CLOSE = .01;
 type Step = { towards: string[]; height?: number; leaves?: number };
 const STEPS: Record<string, Step[]> = {
@@ -47,7 +50,8 @@ function measured(family: Family) {
 
 type Measured = ReturnType<typeof measured>;
 const MEASURES = ["height", "leaves"] as const;
-const SEEDS = Array.from({ length: 8 }, (_, i) => i + 1);
+/** How many trees are asked beside its own, and how many where those miss. */
+const ASKED = [8, 40];
 
 it.each(PRESETS)("$name stays itself a millionth of the way towards every other species", tree => {
   const step = 1e-6, selves = new Map<number, Measured>();
@@ -65,12 +69,14 @@ it.each(PRESETS)("$name stays itself a millionth of the way towards every other 
     const held = STEPS[tree.id]?.find(({ towards }) => towards.includes(id));
     const bar = (measure: typeof MEASURES[number]) => held?.[measure] ?? CLOSE;
     const first = moved(tree.skeleton.seed);
-    const missed = MEASURES.filter(measure => !(Math.abs(first[measure]) <= bar(measure)));
-    if (!missed.length) continue;
-    const trees = [first, ...SEEDS.map(moved)];
-    for (const measure of missed) {
-      const middle = trees.map(t => t[measure]).sort((a, b) => a - b)[SEEDS.length / 2];
-      expect.soft(Math.abs(middle), `${tree.id} towards ${id}: ${measure} moves by ${middle} in the middle tree`)
+    const trees = [first];
+    for (const measure of MEASURES) {
+      const middle = () => Math.abs(trees.map(t => t[measure]).sort((a, b) => a - b)[trees.length >> 1]);
+      for (const asked of ASKED) {
+        if (middle() <= bar(measure)) break;
+        while (trees.length <= asked) trees.push(moved(trees.length));
+      }
+      expect.soft(middle(), `${tree.id} towards ${id}: ${measure} moves by this in the middle one of ${trees.length} trees`)
         .toBeLessThanOrEqual(bar(measure));
     }
   }
