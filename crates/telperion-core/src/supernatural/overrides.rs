@@ -115,7 +115,7 @@ crate::catalogue::rows! {
             dial: OVERRIDE,
         },
         /// `/bloom/rachis` while the group is on; unset, the natural row.
-        pub rachis: Option<f64> = "rachis" "m" Bounds::closed(0.0, 1.0) => [Expand] {
+        pub rachis: Option<f64> = "rachis" "m" Bounds::closed(0.0, 5.0) => [Expand] {
             wire: 216,
             check: input(Site::Supernatural, 1, "supernatural bloom rachis"),
             applies: "`/supernatural/enabled` off",
@@ -131,7 +131,7 @@ crate::catalogue::rows! {
             dial: OVERRIDE,
         },
         /// `/bloom/pedicel` while the group is on; unset, the natural row.
-        pub pedicel: Option<f64> = "pedicel" "m" Bounds::closed(0.0, 0.5) => [Expand] {
+        pub pedicel: Option<f64> = "pedicel" "m" Bounds::closed(0.0, 2.0) => [Expand] {
             wire: 218,
             check: input(Site::Supernatural, 3, "supernatural bloom pedicel"),
             applies: "`/supernatural/enabled` off",

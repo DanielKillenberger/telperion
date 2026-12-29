@@ -88,6 +88,8 @@ fn seat(tree: &Tree, node: usize, distance: f64, angle: f64) -> Option<WoodBloom
         seat: origin + outward * radius,
         outward,
         radius,
+        heading: outward,
+        opening: None,
     })
 }
 

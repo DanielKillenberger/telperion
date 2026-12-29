@@ -12,6 +12,12 @@ You change no code, and every tree you have looks as before. Nine new rows under
 - **A flower can be double**: `petalody` is the share of its stamens that have grown into petals.
 - **A wing lets no light through yet**, so it looks dark against the sun.
 
+### A limb the saw only grazes falls when a cut tree is opened again
+
+This is for a tree that is cut and saved: in C, Unreal and Rust. You change no code, and the cuts you stored stay as they are.
+
+- **A drooping limb whose crest just touches the saw falls there, as it did on screen.** Opened again, the tree had the limb back, on one spruce with 850 of its 14,000 needles.
+
 ### Shadows seen from close by have no squares
 
 You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.
@@ -22,6 +28,17 @@ You change no code. This is for a single tree in Telperion's own renderer; a for
 ### The engine's Wasm file is 5 % smaller
 
 You change no code, and every tree is the same to the byte. `telperion.wasm` has 94 KB less, 13 KB less as a gzip download, and grows trees as fast as before.
+
+### A palm flowers and fruits among its fronds
+
+You change no code, and no shipped tree changes. A palm you saved with both `flowering` and `axillaryShare` raised now bears clusters, and a saved cluster with a `rachis` and fruit bends by a new law.
+
+- **A palm bears clusters in the axils of its fronds.** Until now a tree with a crown of fronds flowered nowhere, whatever its rows said. Raise `/bloom/flowering` and `/bloom/axillaryShare`, and each frond's axil may bear one cluster: flowers, then fruit. How many hang at once follows from the fronds the palm makes. A coconut carries clusters of every age all year, a date palm one crop.
+- **Two new rows.** `/bloom/axilDelay` is how old a frond is when its axil may flower, as a share of a frond's life. `/bloom/peduncle` is how much of a cluster's stalk is bare, on any tree.
+- **Clusters may be as long as a fan palm's**: `/bloom/rachis` goes to 5 m, `/bloom/pedicel` to 2 m.
+- **A thick stalk arches under its fruit** where a thin one hangs. This moves only a cluster that has both a `rachis` and fruit; no preset does.
+- **Unreal shows a palm's flowers but not its fruit**, as on every tree there today.
+- Still missing: the crownshaft, the green sheath a royal palm's clusters hang under.
 
 ## 0.7.0
 

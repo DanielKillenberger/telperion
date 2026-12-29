@@ -2698,17 +2698,17 @@ Propensity for a leafy shoot to flower. Enabled age overrides take precedence.
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Bloom site, rank 29, as invalid input `bloom flowering`
-- dormant: enabled flowering ages or no shoots
+- dormant: enabled flowering ages, or neither shoots nor fronds
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/axillaryShare`
 
-How strongly flower buds develop in distal leaf axils instead of at shoot tips.
+How strongly flower buds develop in distal leaf axils instead of at shoot tips. A crown of fronds has no other place for them.
 
 - real, share, [0, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 30, as invalid input `bloom axillary share`
-- dormant: no flowering shoots
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/oldWoodFlowering`
@@ -2767,7 +2767,7 @@ How much longer a fruit grows between its two ends once it is as wide as it gets
 
 - real, half widths, [0, 80], default 0
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 50, as invalid input `ovary elongation`
+- checked: Bloom site, rank 52, as invalid input `ovary elongation`
 - dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -2777,7 +2777,7 @@ How much less a fruit grows through its thickness than across, as a share: at ze
 
 - real, share, [0, 0.98], default 0
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 43, as invalid input `ovary flattening`
+- checked: Bloom site, rank 45, as invalid input `ovary flattening`
 - dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -2787,7 +2787,7 @@ How far the margin of a fruit's wall grows out into a thin wing, in the fruit's 
 
 - real, half widths, [0, 20], default 0
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 44, as invalid input `wing`
+- checked: Bloom site, rank 46, as invalid input `wing`
 - dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -2797,7 +2797,7 @@ Where round the fruit its wing grows most: 0 at the tip as an ash's, 90 at both 
 
 - real, degrees, [0, 180], default 0
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 45, as invalid input `wing at`
+- checked: Bloom site, rank 47, as invalid input `wing at`
 - dormant: no fruit set, or `wing` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -2807,7 +2807,7 @@ How far round the fruit its wing reaches from there: a small share is a blade, o
 
 - real, share, [0.05, 1], default 0.4
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 46, as invalid input `wing spread`
+- checked: Bloom site, rank 48, as invalid input `wing spread`
 - dormant: no fruit set, or `wing` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -2817,7 +2817,7 @@ How much less the wing grows on one side of the fruit than on the other: at one,
 
 - real, share, [0, 1], default 0
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 47, as invalid input `wing asymmetry`
+- checked: Bloom site, rank 49, as invalid input `wing asymmetry`
 - dormant: no fruit set, or `wing` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -2827,7 +2827,7 @@ Parts an ovary grows in: at two each makes a fruit of its own, joined at the sta
 
 - real, parts, [1, 2], default 1
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 48, as invalid input `carpels`
+- checked: Bloom site, rank 50, as invalid input `carpels`
 - dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -2837,7 +2837,7 @@ The degrees between an ovary's two parts: at zero they stand side by side, at 18
 
 - real, degrees, [0, 180], default 90
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 49, as invalid input `carpel spread`
+- checked: Bloom site, rank 51, as invalid input `carpel spread`
 - dormant: no fruit set, or `carpels` one
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -2927,12 +2927,32 @@ Florets on one inflorescence. The fractional part is the last floret's size, so 
 
 ### `/bloom/rachis`
 
-Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin.
+Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin. A Mexican fan palm's grows to 3.6 m and a California fan palm's to 5 m.
 
-- real, m, [0, 1], default 0
+- real, m, [0, 5], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 1, as invalid input `bloom rachis`
 - dormant: no flowering
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/peduncle`
+
+How much of the axis is bare before its first stalk, as a share: a date palm's fruit hangs clear of the crown at the end of it.
+
+- real, share of the axis, [0, 0.95], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 43, as invalid input `bloom peduncle`
+- dormant: no flowering, or `rachis` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/axilDelay`
+
+How old a frond is when the cluster in its axil may flower, as a share of a frond's life; it opens in the next flowering window. The share may pass 1: below it the clusters stand among the living fronds, above it below them, as a royal palm's do.
+
+- real, share of a frond's life, [0, 3], default 0.4
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 44, as invalid input `bloom axil delay`
+- dormant: no flowering, or `axillaryShare` or `rosetteFronds` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/droop`
@@ -2947,9 +2967,9 @@ How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 st
 
 ### `/bloom/pedicel`
 
-Metres of stalk between the axis and each floret.
+Metres of stalk between the axis and each floret: a Mexican fan palm's longest side stalk is 1.8 m.
 
-- real, m, [0, 0.5], default 0.01
+- real, m, [0, 2], default 0.01
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 3, as invalid input `bloom pedicel`
 - dormant: no flowering
@@ -3161,7 +3181,7 @@ The share of a flower's stamens that have grown into petals, as in the double fl
 
 - real, share of the stamens, [0, 1], default 0
 - read by plan; removed growth path: as the direct build
-- checked: Bloom site, rank 51, as invalid input `bloom petalody`
+- checked: Bloom site, rank 53, as invalid input `bloom petalody`
 - dormant: no flowering, or `stamens` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
@@ -3549,7 +3569,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/rachis` while the group is on; unset, the natural row.
 
-- optional real, m, [0, 1], default unset
+- optional real, m, [0, 5], default unset
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `supernatural bloom rachis`
 - dormant: `/supernatural/enabled` off
@@ -3569,7 +3589,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/pedicel` while the group is on; unset, the natural row.
 
-- optional real, m, [0, 0.5], default unset
+- optional real, m, [0, 2], default unset
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `supernatural bloom pedicel`
 - dormant: `/supernatural/enabled` off

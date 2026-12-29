@@ -1,5 +1,5 @@
 //! The ovary and corolla share a floret's lineage, pedicel and placement.
-use super::{cover, presence, smooth, unit, wing, BloomParams, Element, Vec3, OPENING};
+use super::{cover, presence, smooth, unit, wing, BloomParams, Element, Vec3};
 use crate::{math::Transcendental, support::lineage_keys::FRUIT_SET};
 use std::f64::consts::{PI, TAU};
 
@@ -9,25 +9,30 @@ pub(super) struct Ovary {
     pub ripe: f64,
     // Volume relative to a sphere of 2 cm radius.
     pub load: f64,
+    /// The most it has weighed: a stalk that bent keeps its bend.
+    pub borne: f64,
 }
 
 pub(super) fn active(p: &BloomParams) -> bool {
     p.fruit_set > 0. && p.ovary_expansion > 0. && p.lasts > 0.
 }
 
-pub(super) fn develop(p: &BloomParams, key: u64, now: f64, vigour: f64) -> Ovary {
+/// The ovary of the floret keyed `key` that opens at `opening` of the spread.
+pub(super) fn develop(p: &BloomParams, (key, opening): (u64, f64), now: f64, vigour: f64) -> Ovary {
     let life = p.life();
-    let offset = unit(key, OPENING) * (p.lasts - life);
+    let offset = opening * (p.lasts - life);
     let elapsed = (now - p.opens - offset).rem_euclid(1.);
     let u = (elapsed - FADES * life) / (1. - FADES * life);
     let (ripe, half) = (p.fruit_ripening, 0.5 * p.hangs());
-    let growth = smooth(u / (0.9 * ripe)) * (1. - smooth((u - (ripe + half)) / half));
-    let scale = vigour * presence(p.fruit_set, unit(key, FRUIT_SET)) * growth;
-    let radius = p.petal_length * p.ovary_expansion * scale;
+    let set = vigour * presence(p.fruit_set, unit(key, FRUIT_SET));
+    let grown = smooth(u / (0.9 * ripe));
+    let scale = set * (grown * (1. - smooth((u - (ripe + half)) / half)));
+    let weighs = |scale: f64| load(p.petal_length * p.ovary_expansion * scale, p.solid());
     Ovary {
         scale,
         ripe: smooth((u - 0.5 * ripe) / (0.5 * ripe)),
-        load: load(radius, p.solid()),
+        load: weighs(scale),
+        borne: weighs(set * grown),
     }
 }
 
@@ -116,8 +121,12 @@ impl BloomParams {
     /// not its wing, which weighs next to nothing.
     pub(super) fn solid(&self) -> f64 {
         let parts = 1. + (self.carpels - 1.).powi(3);
-        let long = self.axial_expansion + 0.5 * self.ovary_elongation;
-        long * (1. - self.ovary_flattening) * parts
+        self.half_length() * (1. - self.ovary_flattening) * parts
+    }
+
+    /// Half a fruit's length in its own half widths.
+    pub(super) fn half_length(&self) -> f64 {
+        self.axial_expansion + 0.5 * self.ovary_elongation
     }
 }
 
@@ -129,7 +138,25 @@ pub(super) fn flex(moment: f64) -> f64 {
 /// A compliant stalk tends to the full angle of gravity as its load
 /// increases. An upright shoot buckles in its bud's own plane.
 pub(super) fn sag(direction: Vec3, moment: f64, key: u64) -> Vec3 {
-    if moment <= 0. {
+    turn(direction, flex(moment), key)
+}
+
+/// What one unit of load weighs, in newtons: a ball of water 2 cm in radius.
+const WEIGHT: f64 = 0.329;
+/// How stiff a green stalk is, in pascals.
+const GREEN: f64 = 1e9;
+
+/// A cluster's axis `long` metres and `radius` thick, bent as a beam of that
+/// section is by its fruit: a thread hangs, a palm's thick stalk arches.
+pub(super) fn bow(direction: Vec3, moment: f64, (long, radius): (f64, f64), key: u64) -> Vec3 {
+    let section = 0.25 * PI * radius.powi(4);
+    let angle = moment * WEIGHT * long / (GREEN * section).max(1e-12);
+    turn(direction, angle / (angle + 1.), key)
+}
+
+/// `direction` turned a `share` of the way to straight down.
+fn turn(direction: Vec3, share: f64, key: u64) -> Vec3 {
+    if share <= 0. {
         return direction;
     }
     let cross = direction.cross(-Vec3::Y);
@@ -140,7 +167,7 @@ pub(super) fn sag(direction: Vec3, moment: f64, key: u64) -> Vec3 {
         let (s, c) = (TAU * unit(key, super::ROLL)).sin_cos_fixed();
         Vec3::new(c, 0., s)
     };
-    direction.rotate(axis, angle * flex(moment))
+    direction.rotate(axis, angle * share)
 }
 
 /// Closed skin, +Y from the pedicel into the ovary. The two ends grow
