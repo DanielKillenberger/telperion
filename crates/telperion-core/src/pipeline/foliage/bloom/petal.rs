@@ -8,8 +8,8 @@ use super::super::{
     levels::distance_to_triangle,
     outline::{carrier, half_width},
 };
-use super::{stalk::Round, Cut};
-use crate::math::Vec3;
+use super::{stalk::Round, Cut, Element};
+use crate::math::{Transcendental, Vec3};
 
 /// The steps from a petal's base to its end, and across it.
 const ALONG: usize = 8;
@@ -61,6 +61,29 @@ pub(super) struct Petal {
     pub coords: Vec<f32>,
     /// Coarsest first, the last the whole sheet at deviation zero.
     pub levels: Vec<Cut>,
+}
+
+impl Petal {
+    /// Stands the petal in a flower: `turn` about its axis, `open` degrees off
+    /// it, `size` times as large and `wide` times as wide for that. Returns
+    /// its first corner. One copy on wasm, for the package's size.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    pub fn lay(&self, e: &mut Element, turn: f64, open: f64, (wide, size): (f64, f64)) -> u32 {
+        let (s, c) = open.to_radians().sin_cos_fixed();
+        let (sin, cos) = turn.sin_cos_fixed();
+        let radial = Vec3::new(cos, 0.0, sin);
+        let along = Vec3::Y * c + radial * s;
+        let face = Vec3::Y * s - radial * c;
+        let side = along.cross(face);
+        let first = e.positions.len() as u32;
+        e.positions.extend(self.positions.iter().map(|v| {
+            let at = (side * (v.x * wide) + along * v.y + face * v.z) * size;
+            Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64)
+        }));
+        // Petals use radial distance on both sides of their axis.
+        e.coords.extend(self.coords.iter().map(|x| x.abs()));
+        first
+    }
 }
 
 /// The end of the petal at `u` of its half width, as a share of its length:
