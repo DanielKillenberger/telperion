@@ -62,6 +62,7 @@ export interface Ray {
 /** Where a ray met the summer wood: `drawn` is the place on the canvas,
  *  which is where a cut's region goes. */
 export interface WoodHit {
+  /** Pieces of dead limbs are numbered on from the last living segment. */
   segment: number;
   fraction: number;
   drawn: Point;

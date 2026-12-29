@@ -7,7 +7,8 @@ use crate::{math::Vec3, pipeline, Error, Result};
 /// Where a ray met a growing tree's summer wood.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WoodHit {
-    /// The arena segment met, and how far along it, 0 at its base to 1.
+    /// The arena segment met, and how far along it, 0 at its base to 1. The
+    /// pieces of dead limbs are numbered on from the last segment.
     pub segment: u32,
     pub fraction: f64,
     /// The place on the wood's centreline, world metres, Y up: the frame of a
@@ -122,6 +123,10 @@ pub(super) fn pieces(tree: &crate::tree::Tree, owners: &[(u32, f64)]) -> Vec<Woo
     for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
         let drawn = &tree.nodes[node];
         let Some(parent) = drawn.parent else { continue };
+        // A dead limb's foot only says where on its bearer it stands.
+        if segment == u32::MAX || tree.is_dead_foot(node) {
+            continue;
+        }
         // A segment's joints follow one another, from its foot on.
         let (before, reached) = owners[node - 1];
         let foot = tree.cane_foot(node);
@@ -179,7 +184,7 @@ impl GrowthSession {
         Ok(self.wood.as_ref())
     }
 
-    /// The living wood a ray meets first, as the committed year draws it in
+    /// The wood a ray meets first, living or dead, as the committed year draws it in
     /// summer: the pose `cut` tests. `ray` need not be a unit vector. The
     /// ray meets wood it passes within the wood's drawn radius of, widened by
     /// `tolerance` metres for each metre from `origin` (a finger's reach on

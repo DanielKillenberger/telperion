@@ -116,7 +116,11 @@ impl Reach {
     /// corners, exactly (fn-212 task 4).
     pub(crate) fn wood_box(self, tree: &Tree, keep: impl Fn(usize) -> bool) -> (Vec3, Vec3) {
         let first = tree.nodes.first().map_or(Vec3::ZERO, |n| n.position);
-        let kept = tree.nodes.iter().enumerate().filter(|&(i, _)| keep(i));
+        let kept = tree
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|&(i, n)| keep(i) && !n.dead);
         kept.fold((first, first), |(lo, hi), (_, n)| {
             let wood = n.radius.max(n.start_radius).max(n.base_radius);
             let out = self.out(wood);

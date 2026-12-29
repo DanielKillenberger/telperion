@@ -189,3 +189,34 @@ fn cones_move_to_the_limbs_by_degree() {
         "{some} of {limbs}"
     );
 }
+
+/// Dead limbs that still stand bear no cones, and move none of the living.
+#[test]
+fn dead_wood_leaves_the_cones_where_they_are() {
+    let grown = |dead: f64| {
+        let mut f = Preset::ScotsPine.parameters();
+        f.age = 24.;
+        f.supernatural.enabled = false;
+        f.traits.form.dead_wood_years_per_cm = dead;
+        f.bloom = BloomParams {
+            flowering: 1.,
+            florets: 1.,
+            rachis: 0.,
+            persistence: 5.,
+            ..cone()
+        };
+        build(&f, Request::drawn()).unwrap().skeleton.tree
+    };
+    let (bare, dead) = (grown(0.), grown(8.));
+    assert!(dead.nodes.iter().filter(|n| n.dead).count() > 20);
+    let seats = |tree: &Tree| -> Vec<_> {
+        let at = on_limbs(tree).into_iter();
+        at.map(|(key, b)| {
+            assert!(!tree.nodes[b.bloom.node as usize].dead);
+            (key, tree.nodes[b.bloom.node as usize].position, b.stay)
+        })
+        .collect()
+    };
+    assert!(seats(&bare).len() > 100);
+    assert_eq!(seats(&bare), seats(&dead));
+}

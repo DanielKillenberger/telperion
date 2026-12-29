@@ -3187,7 +3187,7 @@ The share of a flower's stamens that have grown into petals, as in the double fl
 
 ### `/bloom/axisGrowth`
 
-Share of its fruit's length a flower's inner petals stand along, in one spiral up its axis. At nought they all stand in one place.
+Share of its fruit's length a flower's inner petals stand along, in one spiral up its axis. At nought they all stand in one place. A cone's fruit is its thin core: `petalLength` times `ovaryExpansion` is how thick it is, and one thicker than about half of `stamenLength` hides its scales.
 
 - real, share of the fruit's length, [0, 1], default 0
 - read by plan; removed growth path: as the direct build
@@ -4983,6 +4983,15 @@ The length of a grown thorn, from its foot to its point. Read where `shootHarden
 - real, m, [0.0001, ∞], default 0.02
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 50, as invalid value `thornLength`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/deadWoodYearsPerCm`
+
+How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
+
+- real, yr/cm, [0, ∞], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 51, as invalid value `deadWoodYearsPerCm`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

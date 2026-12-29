@@ -435,7 +435,10 @@ crate::catalogue::rows! {
             dial: FLOWERS,
         },
         /// Share of its fruit's length a flower's inner petals stand along, in one
-        /// spiral up its axis. At nought they all stand in one place.
+        /// spiral up its axis. At nought they all stand in one place. A cone's
+        /// fruit is its thin core. Its radius is `petalLength` times
+        /// `ovaryExpansion`: more than about half of `stamenLength`, and the
+        /// core hides the scales.
         #[cfg_attr(feature = "json", serde(default))]
         pub axis_growth: f64 = "axisGrowth" "share of the fruit's length"
             Bounds::closed(0.0, 1.0) => [Plan] {
