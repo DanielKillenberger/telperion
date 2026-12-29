@@ -1,6 +1,8 @@
 //! Last year's litter on a short stretch of woodland floor. Fixed world
 //! positions and a feathered edge keep the bed still as the eye moves.
+mod details;
 use super::ground::{creek_x, fbm, mesh_height, smoothstep, unit, water, BED_HALF_WIDTH};
+use super::LandscapeTree;
 use crate::{
     device::{RenderError, Result},
     forest::{
@@ -8,6 +10,7 @@ use crate::{
         ForestRenderer, UndergrowthData,
     },
 };
+use details::stick;
 use std::f64::consts::TAU;
 use telperion_core::{foliage::ElementParams, math::Vec3, pipeline::executor};
 
@@ -17,12 +20,31 @@ impl ForestRenderer {
     /// canopy's element rows, independent of the current year's season.
     pub fn set_woodland_floor(
         &mut self,
-        mut data: UndergrowthData,
+        data: UndergrowthData,
         centre: [f64; 2],
         blade: ElementParams,
     ) -> Result<()> {
-        let leaves = dried(blade)?;
+        self.set_woodland_floor_with_trees(data, centre, &[blade], &[])
+    }
+
+    /// Litter from the surrounding canopies. Catch drifts and moss at
+    /// actual root collars, including trees outside the planted stands.
+    pub fn set_woodland_floor_with_trees(
+        &mut self,
+        mut data: UndergrowthData,
+        centre: [f64; 2],
+        blades: &[ElementParams],
+        trees: &[LandscapeTree],
+    ) -> Result<()> {
+        let mut leaves = Vec::new();
+        for &blade in blades {
+            leaves.extend(dried(blade)?);
+        }
+        if leaves.is_empty() {
+            return Err(RenderError::Scene("empty litter palette".into()));
+        }
         let mut pieces = bed(centre, &leaves)?;
+        details::clumps(centre, trees, &leaves, &mut pieces);
         drift(centre, &leaves, &mut pieces, &mut data);
         self.set_floor_layers(Some(&data), Some(&pieces))?;
         self.scene.bank_side = (centre[0] - creek_x(centre[1])).signum() as f32;
@@ -45,6 +67,7 @@ fn arc(a: f64) -> [f64; 2] {
 }
 
 struct Blade {
+    params: ElementParams,
     points: Vec<Vec3>,
     normals: Vec<Vec3>,
     indices: Vec<u32>,
@@ -54,12 +77,44 @@ struct Blade {
 fn dried(p: ElementParams) -> Result<Vec<Blade>> {
     // Resolve the large folds here. Fine margin roll on the crown
     // would expand every fallen blade to sixteen columns.
-    let e = executor::element(ElementParams {
-        axial_segments: 6,
+    let mut e = executor::element(ElementParams {
+        axial_segments: (2 * p.lobe_count.min(5) + 2).max(5),
         cross_segments: 2,
         margin_roll: 0.,
         ..p
     })?;
+    // A dry leaf has no atlas to cut away the carrier outside its
+    // lobes. Pull the two outer vertices of each row to the same margin
+    // the crown uses. A few samples cannot resolve every tooth.
+    if let Some(a) = &e.anatomy {
+        use telperion_core::foliage::margin::{margin, ray_frame};
+        let mut outline = [p.section_roundness as f32; 9];
+        outline[1..].copy_from_slice(&a.outline);
+        for i in a.vertices.clone() {
+            let (s, side) = (e.coords[i * 2], e.coords[i * 2 + 1]);
+            if side == 0. {
+                continue;
+            }
+            let (mut lo, mut hi) = (0., 1.);
+            for _ in 0..7 {
+                let mid = 0.5 * (lo + hi);
+                let u = side * mid;
+                if margin(s, u, ray_frame(s, u), &outline)[1] >= 0. {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            e.positions[i].x *= f64::from(lo);
+        }
+        // Shell one tapered petiole strip instead of doubling a closed peg.
+        e.positions.truncate(a.vertices.end);
+        e.indices.truncate(a.indices.end);
+        let start = e.positions.len() as u32;
+        let r = 0.018 * p.width;
+        e.positions.extend([Vec3::X * -r, Vec3::X * r]);
+        e.indices.extend([start, start + 1, 0]);
+    }
     let mut edges = std::collections::BTreeSet::new();
     let mut indices = Vec::new();
     for t in e.indices.chunks_exact(3) {
@@ -117,6 +172,7 @@ fn dried(p: ElementParams) -> Result<Vec<Blade>> {
             }
         }
         Blade {
+            params: p,
             points,
             normals,
             indices: indices.clone(),
@@ -181,42 +237,12 @@ impl Blade {
     }
 }
 
-/// A tapered, slightly bent stick. Needles use the same section at a
-/// smaller scale. The centre rises off the ground between the ends.
-fn stick(mesh: &mut GrowthMesh, at: Vec3, yaw: f64, len: f64, r: f64, tone: f32) {
-    let (s, c) = yaw.sin_cos();
-    let side = Vec3::new(c, 0., -s);
-    let end = at + Vec3::new(s, 0., c) * len;
-    let end = Vec3::new(end.x, mesh_height(end.x, end.z), end.z);
-    let base = mesh.vertices.len() as u32;
-    for j in 0..=2 {
-        let t = j as f64 * 0.5;
-        let bend = if j == 1 { 1. } else { 0. };
-        let p = at.lerp(end, t) + side * (bend * len * 0.047) + Vec3::Y * (r * (0.85 + bend));
-        for k in 0..5 {
-            let (u, v) = (TAU * k as f64 / 5.).sin_cos();
-            let n = side * u + Vec3::Y * v;
-            mesh.vertices.push(UndergrowthVertex {
-                pos: xyz(p + n * (r * (1. - 0.62 * t))),
-                normal: xyz(n),
-                height_frac: tone,
-                color_hint: 0.8 + 0.1 * k as f32,
-            });
-            if j > 0 {
-                let a = base + (j - 1) * 5 + k;
-                let b = base + (j - 1) * 5 + (k + 1) % 5;
-                mesh.indices.extend([a, a + 5, b, b, a + 5, b + 5]);
-            }
-        }
-    }
-}
-
 fn bed([cx, cz]: [f64; 2], leaves: &[Blade]) -> Result<GrowthMesh> {
     if !cx.is_finite() || !cz.is_finite() || cx.hypot(cz) > super::EXTENT_M / 2. - 10. {
         return Err(RenderError::Scene("litter bed outside the valley".into()));
     }
     let mut mesh = GrowthMesh::default();
-    for i in 0..39000 {
+    for i in 0..31000 {
         let draw = |n| unit(i, n);
         let x = cx + 18. * (draw(20) - 0.5);
         let z = cz + 18. * (draw(21) - 0.5);
@@ -228,7 +254,8 @@ fn bed([cx, cz]: [f64; 2], leaves: &[Blade]) -> Result<GrowthMesh> {
         let at = Vec3::new(x, mesh_height(x, z), z);
         let yaw = TAU * draw(23);
         let tone = draw(24) as f32;
-        if draw(25) < 0.05 {
+        let leaf = &leaves[(draw(27) * leaves.len() as f64) as usize];
+        if draw(25) < 0.06 {
             stick(
                 &mut mesh,
                 at,
@@ -237,19 +264,19 @@ fn bed([cx, cz]: [f64; 2], leaves: &[Blade]) -> Result<GrowthMesh> {
                 0.003 + 0.006 * draw(27),
                 0.22 * tone,
             );
-        } else if draw(25) < 0.28 {
+        } else if leaf.params.section_roundness >= 0.5 {
             for turn in [yaw, yaw + 0.18 + 0.6 * draw(27)] {
                 stick(
                     &mut mesh,
                     at,
                     turn,
-                    0.04 + 0.05 * draw(26),
-                    0.001,
+                    leaf.params.length * (0.78 + 0.55 * draw(26)),
+                    leaf.params.width * 0.5,
                     0.25 + 0.35 * tone,
                 );
             }
         } else {
-            leaves[(draw(27) * 8.) as usize].lay(
+            leaf.lay(
                 &mut mesh,
                 at,
                 yaw,
@@ -286,12 +313,13 @@ fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut
             continue;
         }
         let beyond = smoothstep(4., 9., distance).max(gravel);
-        let density = edge * beyond * smoothstep(0.25, 1.2, bank) * (0.08 + 0.79 * patch);
+        let density = edge * beyond * smoothstep(0.25, 1.2, bank) * (0.06 + 0.56 * patch);
         if draw(7) >= density {
             continue;
         }
         let at = Vec3::new(x, mesh_height(x, z), z);
         let tone = draw(8) as f32;
+        let leaf = &leaves[(draw(10) * leaves.len() as f64) as usize];
         if draw(9) < 0.13 {
             stick(
                 mesh,
@@ -301,14 +329,8 @@ fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut
                 0.005 + 0.009 * draw(11),
                 tone * 0.24,
             );
-        } else {
-            leaves[(draw(10) * leaves.len() as f64) as usize].lay(
-                mesh,
-                at,
-                yaw,
-                0.86 + 0.62 * draw(11),
-                0.16 + 0.81 * tone,
-            );
+        } else if leaf.params.section_roundness < 0.5 {
+            leaf.lay(mesh, at, yaw, 0.86 + 0.62 * draw(11), 0.16 + 0.81 * tone);
         }
     }
 }
