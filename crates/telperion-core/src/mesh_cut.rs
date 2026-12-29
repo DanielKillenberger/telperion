@@ -57,6 +57,7 @@ impl StandingTree {
         let (family, mut tree) = session.tree_at_season(season, detail, Some(&mut owners))?;
         let request = pipeline::Request {
             season: Some(family.bloom.phase(age)),
+            age: Some(age),
             motion: true,
             curve_tables: false,
             ..pipeline::Request::mesh()

@@ -459,6 +459,7 @@ impl GrowthSession {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
+            age: Some(at),
             detail,
             clustered,
             ..pipeline::Request::drawn()
@@ -480,6 +481,7 @@ impl GrowthSession {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
+            age: Some(at),
             motion: true,
             detail,
             wood_radial_cap,
@@ -565,6 +567,7 @@ impl GrowthSession {
         };
         let request = pipeline::Request {
             season: Some(bloom_season),
+            age: Some(at),
             motion: true,
             detail,
             wood_radial_cap,

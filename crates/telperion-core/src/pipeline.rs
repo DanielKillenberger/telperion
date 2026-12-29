@@ -73,6 +73,9 @@ pub struct Request {
     /// The time of year flowers are drawn at, as a share of the year; none
     /// uses the family’s display phase plus its season advance.
     pub season: Option<f64>,
+    /// The age drawn, in years, where the tree handed over has grown on to the
+    /// end of that year; none is the tree's own age.
+    pub age: Option<f64>,
     /// Milliseconds from any fixed origin; stage timings are its differences.
     pub clock: fn() -> f64,
     /// How much of the grown tree is realized past its structure; full by
@@ -107,6 +110,7 @@ impl Default for Request {
             steps: None,
             schedule: Schedule::default(),
             season: None,
+            age: None,
             clock,
             detail: Detail::FULL,
             clustered: 0.0,
@@ -360,7 +364,8 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
         return Ok(());
     }
     let rows = (&inputs.bloom, &inputs.plan.canopy);
-    foliage::frond_axils::place(tree, rows, inputs.flowering, request.season)?;
+    let when = (request.season, request.age);
+    foliage::frond_axils::place(tree, rows, inputs.flowering, when)?;
     if tree.wood_blooms.is_empty() {
         return Ok(());
     }
@@ -368,8 +373,11 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
     let selected = tree
         .wood_blooms
         .iter()
-        .map(|b| tree.nodes[b.bloom.node as usize].identity)
-        .collect();
+        .map(|b| Some(tree.nodes.get(b.bloom.node as usize)?.identity))
+        .collect::<Option<_>>()
+        .ok_or(crate::Error::InvalidInput(
+            "old wood bud names a node the tree has not",
+        ))?;
     let bark = surface::AttachmentSurface::selected_with_extra(
         tree,
         surface.height,

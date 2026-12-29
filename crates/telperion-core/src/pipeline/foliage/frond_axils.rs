@@ -24,8 +24,6 @@ use crate::{
 /// it hangs beside the frond's stalk and not through it.
 const LIFT: f64 = 0.6;
 const ASIDE: f64 = 0.7;
-/// Years within which two seasons are one, whatever they were rounded to.
-const SAME_DAY: f64 = 1e-6;
 
 /// Whether these rows let a frond's axil flower: `flowering` as the grower
 /// reads it.
@@ -51,22 +49,20 @@ impl BloomParams {
     }
 }
 
-/// Every flowering axil's seat, added to the tree's buds on its wood.
+/// Every flowering axil's seat, added to the tree's buds on its wood, as they
+/// stand at the `season` and the `age` a request draws.
 pub(crate) fn place(
     tree: &mut Tree,
     (p, c): (&BloomParams, &CanopyParams),
     flowering: f64,
-    season: Option<f64>,
+    (season, age): (Option<f64>, Option<f64>),
 ) -> Result<()> {
     tree.wood_blooms.retain(|b| b.opening.is_none());
     let Some(year) = tree.year.filter(|_| flowers(p, c, flowering)) else {
         return Ok(());
     };
-    // The date drawn, in years of the tree: when its season last came round by
-    // the tree's age, which a growing tree has only at the end of its year.
     let now = now(p, season);
-    let ago = (p.phase(year.age) - now + SAME_DAY).rem_euclid(1.) - SAME_DAY;
-    let date = year.age - ago;
+    let date = age.unwrap_or(year.age);
     let mut buds = Vec::new();
     for rosette in crowns(tree) {
         let node = stem_node(tree, &rosette);

@@ -161,8 +161,8 @@ fn falls_whole(f: Family) {
 
 /// The clusters `tree` bears when the family's year stands at `at`.
 fn borne(tree: &mut Tree, f: &Family, at: f64) -> Vec<u64> {
-    let season = Some(f.bloom.phase(at));
-    super::place(tree, (&f.bloom, &f.canopy), 1., season).unwrap();
+    let when = (Some(f.bloom.phase(at)), Some(at));
+    super::place(tree, (&f.bloom, &f.canopy), 1., when).unwrap();
     tree.wood_blooms.iter().map(|b| b.key).collect()
 }
 
@@ -181,8 +181,26 @@ fn a_cluster_stays_from_one_day_to_the_next() {
         let was = borne(&mut tree, &f, day);
         shared(&was, &borne(&mut tree, &f, day + 0.02));
     }
-    let was = borne(&mut tree, &f, 39.99);
-    shared(&was, &borne(&mut next, &older, 40.01));
+    for (last, first) in [(39.99, 40.01), (40., 40.000_000_5), (40., 40.000_002)] {
+        let was = borne(&mut tree, &f, last);
+        shared(&was, &borne(&mut next, &older, first));
+    }
+}
+
+/// A season asked for is the one drawn, whatever the family's own advance.
+#[test]
+fn an_explicit_season_overrides_the_advance() {
+    let borne = |advance: f64| {
+        let mut f = all_year();
+        f.bloom.season_advance = advance;
+        let request = Request {
+            season: Some(0.4),
+            ..Request::drawn()
+        };
+        build(&f, request).unwrap().skeleton.tree.wood_blooms
+    };
+    assert!(!borne(0.).is_empty());
+    assert_eq!(borne(0.), borne(0.3));
 }
 
 /// A whole year's advance is none.

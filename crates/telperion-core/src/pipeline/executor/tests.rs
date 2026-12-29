@@ -225,3 +225,16 @@ fn evergreen_wood_ignores_display_prefix_and_field_only_skips_coverage() {
     assert!(field.outputs.field.is_some() && field.outputs.element.is_none());
     assert!(field.skeleton.tree.leafy_ends.is_empty());
 }
+
+/// A tree handed in from outside may name a node it has not.
+#[test]
+fn a_handed_tree_rejects_an_invalid_wood_bloom_node() {
+    let mut f = Preset::YoshinoCherry.parameters();
+    f.age = 12.0;
+    let mut tree = grow(&f).unwrap().expansion().unwrap().tree().clone();
+    let nodes = tree.nodes.len() as u32;
+    let bud = tree.wood_blooms.first_mut().expect("a bud on old wood");
+    bud.bloom.node = nodes;
+    let refused = expand(tree, &f).err();
+    assert!(matches!(refused, Some(crate::Error::InvalidInput(_))));
+}

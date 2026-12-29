@@ -41,3 +41,7 @@ The nine: Canary Island date palm, coconut, queen palm, Cuban royal palm, Califo
 - **In a drawn cut a cluster goes with its seat** (build), however low its fruit hangs, so none stays in the air.
 - **The crownshaft stays out** (host). A royal palm's clusters come to hang below its fronds, but the green sheath they stand under is missing. Whether that is built is the host's later decision.
 - **Unreal shows the flowers and not the fruit**, as on every tree there today: the C interface hands over no growth or ripeness of a fruit. Its material also holds a flower's opening to 1, so on a palm that flowers all year some clusters flower in the wrong month there. Left to a spec of its own (build, put to the host 29 Dec 2026).
+- **A cluster's date is the age drawn** (build). A growing tree is grown on to the end of its year, so a request hands over the age it draws; the season a caller asks for says only how far the flowers are.
+- **A season as long as the year never closes** (build). Only then may a cluster open after the spread of openings and flower on past the year's end. Any shorter window ends on its day.
+- **A frond's stalk is green by its rows** (host). It is wood and wears `/material/bark*` below `/material/matureRadius`, the trunk's colours above it. A dead frond's stalk stays green, since no row turns it.
+- **The tree maker's readings of the shipped trees are not taken again here** (host, 29 Dec 2026). The new and widened rows make them stale; the twig builder changes the same ones, so they are taken once for both.

@@ -1,6 +1,6 @@
 # Result
 
-A crown of fronds bears clusters in the axils of its fronds: flowers, then fruit. Built 29 Dec 2026 on 9cb5ea5da.
+A crown of fronds bears clusters in the axils of its fronds: flowers, then fruit. Built 29 Dec 2026.
 
 ## The three palms
 
@@ -26,17 +26,17 @@ The date palm bears more strands than the source's most (150), since one strand 
 
 ## Clusters a crown bears
 
-Nobody sets a number. Four seeds each: coconut 12, 12, 12, 12; date palm 16, 10, 12, 12.
+Nobody sets a number. The mean of four seeds: coconut 11, date palm 13, fan palm 7. Of a coconut's, about 4 bear fruit, 5 flower and the rest are young or empty; the other bunches show from other sides.
 
 ## Seats
 
 A point counts as inside when the middle of a fruit lies inside a frond's stalk or the trunk.
 
-| | Fruit in a stalk | Fruit in the trunk | Axis in a stalk | Axis in the trunk |
+| 4 seeds each | Fruit in a stalk | Fruit in the trunk | Axis in a stalk | Axis in the trunk |
 |---|---|---|---|---|
-| Coconut, 4 seeds | 1.3 % | 0 | 4.0 % | 0 |
-| Date palm, 4 seeds | 1.6 % | 0 | 8.5 % | 0 |
-| Fan palm, 4 seeds | 0 | 0 | 0 | 0 |
+| Coconut | 1.4 % | 0 | 3.8 % | 0 |
+| Date palm | 2.5 % | 0 | 8.1 % | 0 |
+| Fan palm | 0 | 0 | 0 | 0 |
 
 An axis starts between the stalks it grows from and leans on them, as a real one does.
 
@@ -46,11 +46,11 @@ Taken after the join with master; see below.
 
 ## Same to the byte
 
-30 trees (12 presets, 11 starts, 7 saved test families) at seeds 1 and 7, whole mesh, base 9cb5ea5da against this build: 30 the same.
+30 trees (12 presets, 11 starts, 7 saved test families) at seeds 1 and 7, whole mesh, this build against its base: 30 the same.
 
 ## Size
 
-`dist/telperion.wasm`: 1,997,141 bytes on the old base, 8,387 more than it; see the pull request for the joined head.
+`dist/telperion.wasm`: 1,903,084 bytes, 96,916 under the ceiling.
 
 ## Pictures
 
