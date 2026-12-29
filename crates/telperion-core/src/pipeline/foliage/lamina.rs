@@ -217,7 +217,8 @@ impl Lamina {
             let area = ((1. - round) * doubled(quad) + round * doubled(shown)) / 2.;
             all += area;
             let [s, side] = [along as f32, across as f32];
-            if whole || margin::margin(s, side, margin::ray_frame(s, side), &leaf)[1] >= 0. {
+            if whole || margin::margin(s, side, &margin::ray_frame(s, side, &leaf), &leaf)[1] >= 0.
+            {
                 within += area;
             }
         });

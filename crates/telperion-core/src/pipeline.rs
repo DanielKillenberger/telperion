@@ -370,14 +370,14 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
         return Ok(());
     }
     let surface = &inputs.surface;
-    let selected = tree
-        .wood_blooms
-        .iter()
-        .map(|b| Some(tree.nodes.get(b.bloom.node as usize)?.identity))
-        .collect::<Option<_>>()
-        .ok_or(crate::Error::InvalidInput(
+    let mut selected = std::collections::BTreeSet::new();
+    for bud in &tree.wood_blooms {
+        let node = tree.nodes.get(bud.bloom.node as usize);
+        let node = node.ok_or(crate::Error::InvalidInput(
             "old wood bud names a node the tree has not",
         ))?;
+        selected.insert(node.identity);
+    }
     let bark = surface::AttachmentSurface::selected_with_extra(
         tree,
         surface.height,

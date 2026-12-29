@@ -32,7 +32,8 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   if (tsl) {
     const { attribute, mix, positionLocal, vec3 } = tsl;
     const mask = attribute("aFruitSkin", "float");
-    const origin = attribute("aOrigin", "vec3"), state = attribute("aStage", "vec4");
+    // Four numbers: a stem that a cut let go of has its name in the last (`./cutstems`).
+    const origin = attribute("aOrigin", "vec4").xyz, state = attribute("aStage", "vec4");
     const grown = positionLocal.sub(origin).mul(mix(state.x, state.y, mask)).add(origin);
     const pigment = mix(vec3(0.10, 0.24, 0.028), vec3(...ripe), state.z);
     Object.assign(surface, {

@@ -360,8 +360,10 @@ impl Tally {
         if self.overflow.is_empty() {
             return;
         }
-        let mut all: Vec<(u64, f64)> = self.overflow.into_iter().collect();
-        all.sort_unstable_by_key(|e| e.0);
+        // The keys alone, which the foliage's own order sorts as well.
+        let mut keys: Vec<u64> = self.overflow.keys().copied().collect();
+        keys.sort_unstable();
+        let all = keys.into_iter().map(|key| (key, self.overflow[&key]));
         if best_val.is_empty() {
             let mut best: Option<(usize, f64)> = None;
             for (key, sum) in all {
