@@ -346,6 +346,22 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // Beside slot 15: how each vertex's blade shows, one byte
         // (`frame::flat`).
         44 => of(&o.element_blades),
+        // The prickles on its bark, as slots 27 to 29, 41 and 43 are the
+        // flowers, but one f32 a vertex, how far up it is, for the coords; and
+        // where the tree moves the limb of each.
+        45 => o.prickles.as_ref().map_or(EMPTY, |p| of(&p.positions)),
+        46 => o.prickles.as_ref().map_or(EMPTY, |p| of(&p.up)),
+        47 => o.prickles.as_ref().map_or(EMPTY, |p| of(&p.levels)),
+        48 => o.prickles.as_ref().map_or(EMPTY, |p| {
+            let leaves = &p.instances.leaves;
+            let words = leaves.len() * telperion_core::foliage::WORDS;
+            (leaves.as_ptr().cast(), words)
+        }),
+        49 => o
+            .prickles
+            .as_ref()
+            .map_or(EMPTY, |p| of(&p.instances.sky_visibility)),
+        50 => o.motion.as_ref().map_or(EMPTY, |m| of(&m.prickles)),
         _ => EMPTY,
     }
 }

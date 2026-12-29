@@ -52,7 +52,7 @@ export interface CutMade {
   ways: Float32Array;
   /** Of each up to the last that falls one more than the stem it falls with, or
    * zero. */
-  leaves: Uint32Array; flowers: Uint32Array;
+  leaves: Uint32Array; flowers: Uint32Array; prickles: Uint32Array;
   faces: CutFaces;
   /** For each limb it ended the chunk, and a vertex of it. */
   seats: [chunk: number, vertex: number][];
@@ -63,7 +63,7 @@ export interface CutMade {
 }
 /** What tells the held tree from another: how much each chunk holds and the
  * sum of its positions, and the placements. */
-export interface CutHeld { chunks: [vertices: number, indices: number, sum: number][]; leaves: number; flowers: number }
+export interface CutHeld { chunks: [vertices: number, indices: number, sum: number][]; leaves: number; flowers: number; prickles: number }
 export type CutRequest = { hold: Family } | { region: CutRegion; tool: CutTool } & CutOptions;
 export type CutAnswer = { held: CutHeld } | { made: CutMade | null; more: boolean } | { faces: CutFaces } | { error: string };
 
@@ -105,7 +105,7 @@ function faces(core: Core, fine: boolean): CutFaces {
 }
 const buffers = (of: object): ArrayBufferLike[] => Object.values(of).filter(ArrayBuffer.isView).map(view => view.buffer);
 
-/** Of each leaf or flower the stem it falls with (`CutMade.leaves`). */
+/** Of each leaf, flower or prickle the stem it falls with (`CutMade.leaves`). */
 function falls(core: Core, field: number): Uint32Array {
   const fallen = read(core, Uint32Array, field, 0, 2), all = new Uint32Array((fallen.at(-2) ?? -1) + 1);
   for (let k = 0; k < fallen.length; k += 2) all[fallen[k]] = fallen[k + 1] + 1;
@@ -145,7 +145,7 @@ worker.onmessage = async ({ data }) => {
       };
     });
     const { more, ...told } = said, light = said.stems.slice(said.own), pieces = [...said.stems.slice(0, said.own), ...light.length ? [together(light)] : []];
-    const made: CutMade = { ...told, chunks, pieces, ways: read(held, Float32Array, 11), leaves: falls(held, 4), flowers: falls(held, 5), faces: faces(held, false) };
+    const made: CutMade = { ...told, chunks, pieces, ways: read(held, Float32Array, 11), leaves: falls(held, 4), flowers: falls(held, 5), prickles: falls(held, 12), faces: faces(held, false) };
     const parted = chunks.flatMap(c => typeof c === "number" ? [] : [c.stays, ...c.falls].flatMap(buffers));
     worker.postMessage({ made, more }, [...parted, ...buffers(made), ...buffers(made.faces)]);
     if (more) {

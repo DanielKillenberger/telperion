@@ -138,13 +138,13 @@ export class Cutter {
   private finer: Promise<void> = Promise.resolve();
   /** What the tree was made of, and what was cut since: a tree held anew is cut the same. */
   private readonly whole: string;
-  /** Whether it was drawn with leaves, and with flowers: a cut may take them all. */
+  /** Whether it was drawn with leaves, with flowers and with prickles: a cut may take them all. */
   private readonly clad: boolean[];
   private readonly made: CutRequest[] = [];
 
   constructor(private readonly of: Standing) {
     this.wood = of.parts.filter(part => !(part instanceof InstancedMesh));
-    this.crowns = ["foliage", "flowers"].map(name => of.instanced.filter(mesh => mesh.name === name)
+    this.crowns = ["foliage", "flowers", "prickles"].map(name => of.instanced.filter(mesh => mesh.name === name)
       .map(mesh => ({ mesh, held: numbered(mesh.count) })));
     // Some of a placement's rows are the tree output's own, which stays as it is.
     for (const { mesh } of this.crowns.flat()) for (const { from } of rows(mesh)) from.array = from.array.slice();
@@ -198,7 +198,7 @@ export class Cutter {
     worker.onerror = ({ message }) => this.refuse(message || "its worker did not start");
     const { held } = await this.ask({ hold: skin.family }) as { held: CutHeld };
     // Its shape is compared, not its colours: the wood inside was not seen until now, and shows the family's as it is now.
-    const placed = [held.leaves, held.flowers].map((count, k) => this.clad[k] ? count : undefined);
+    const placed = [held.leaves, held.flowers, held.prickles].map((count, k) => this.clad[k] ? count : undefined);
     if (String([...held.chunks, ...placed]) !== this.whole) throw failed("its family no longer grows this tree. Leave it as it was, or cut a copy of the tree built from what it is now");
     this.skin = skin;
     for (const cut of this.made) await (await this.told(cut)).fine;
@@ -388,10 +388,10 @@ export class Cutter {
     for (const mesh of old) if (!mesh.parent) mesh.geometry.dispose();
   }
 
-  /** Gives the pieces the leaves and the flowers that fall. Of each mesh the
+  /** Gives the pieces the leaves, the flowers and the prickles that fall. Of each mesh the
    * largest part keeps it, and the others move out. */
-  private *shed({ leaves, flowers }: CutMade, fall: Fall): Iterable<number> {
-    for (const [kind, falls] of [leaves, flowers].entries()) {
+  private *shed({ leaves, flowers, prickles }: CutMade, fall: Fall): Iterable<number> {
+    for (const [kind, falls] of [leaves, flowers, prickles].entries()) {
       const stand: Crown[] = [];
       for (const crown of this.crowns[kind]) {
         const { mesh, held } = crown, goes = (slot: number) => falls[held[slot]] ?? 0, counts = new Uint32Array(fall.groups.length + 1);

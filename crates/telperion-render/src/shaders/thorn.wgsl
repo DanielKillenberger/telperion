@@ -9,7 +9,7 @@ const THORN_COORD: f32 = -4.0;
 /// What a level's deviation is stored over (`thorn.rs`, `APART`).
 const THORN_APART: f32 = 1e-20;
 /// The colour of its cork, which its foot hides in the bark's own.
-const THORN_CORK: vec3f = vec3f(0.205, 0.178, 0.15);
+const THORN_CORK: vec3f = vec3f(0.29, 0.255, 0.22);
 
 fn is_thorn(words: vec3<u32>) -> bool {
     return (words.z >> 16u) >= THORN_MARK && !leaf_withered(words);

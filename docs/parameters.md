@@ -4965,6 +4965,42 @@ The length of a grown thorn, from its foot to its point. Read where `shootHarden
 - checked: Traits site, rank 50, as invalid value `thornLength`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/prickleDensity`
+
+How many prickles young bark bears, each a cone of cork that stands on the bark and not in the wood, as on a kapok's trunk. A trunk's bark widens as it thickens, and only the bark a year adds brings prickles of its own, so those that stand there move apart: slow old wood ends up nearly bare. Dormant at zero.
+
+- real, /m², [0, ∞], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 51, as invalid value `prickleDensity`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/prickleLength`
+
+How far a large full-grown prickle stands out of the bark. Others stay down to two thirds of it, and those on wood hardly thicker than their own foot stay smaller. Read where `prickleDensity` is above zero.
+
+- real, m, [0.0001, ∞], default 0.022
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 52, as invalid value `prickleLength`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/prickleHook`
+
+How far a prickle's point bends back toward the foot of its limb: at 0 it stands straight out, at 1 it is a rose's hook. Read where `prickleDensity` is above zero.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 53, as invalid value `prickleHook`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/prickleLife`
+
+How long a prickle lasts in the mean before the bark sheds it, wearing down over its last years. Each has its own span, from half of this to one and a half times it. Read where `prickleDensity` is above zero.
+
+- real, yr, [0, ∞], default 15
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 54, as invalid value `prickleLife`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
 ## `/traits/roots`
 
 ### `/traits/roots/plate`

@@ -172,7 +172,8 @@ pub(super) fn outputs(
     tag::at(tag::ORGAN);
     let (organ, organ_opening_draws) = organ(tree, inputs, request, &prepared, florets.flatten())?;
     let traced_curve = drawn_from.or(alone);
-    let thorns = match request.leaves && request.leaves_drawn {
+    let bare = request.leaves && !request.leaves_drawn;
+    let thorns = match (request.wood || request.leaves) && !bare {
         true => {
             let runs = traced_curve.as_ref().map(|(_, runs)| runs.as_slice());
             foliage::thorns(tree, surface, runs, request.detail.min_wood_radius)?

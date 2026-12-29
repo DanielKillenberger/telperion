@@ -30,6 +30,12 @@ pub struct Thorns {
     pub runs: Vec<u32>,
 }
 
+#[cfg(feature = "geometry")]
+impl Thorns {
+    /// The colour of its cork: linear red, green and blue.
+    pub const CORK: [f32; 3] = [0.29, 0.255, 0.22];
+}
+
 /// Everything a renderer needs for one tree: the wood as curves, which the
 /// renderer surfaces at the screen's error (fn-208), foliage as one element
 /// plus its instances, and the union bounds. `wood` is the same wood as the

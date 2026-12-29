@@ -105,3 +105,11 @@ fn every_wire_carries_them() {
         all.instances.len()
     );
 }
+
+/// The other renderers and the export colour it by the core's own numbers.
+#[test]
+fn the_shaders_cork_is_the_cores() {
+    let [r, g, b] = Thorns::CORK;
+    let line = format!("const THORN_CORK: vec3f = vec3f({r}, {g}, {b});");
+    assert!(include_str!("shaders/thorn.wgsl").contains(&line));
+}

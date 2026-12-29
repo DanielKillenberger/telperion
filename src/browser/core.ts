@@ -99,6 +99,8 @@ export interface Diagnostics {
   /** The box every packed floret position is quantised against; null where
    * the tree grew no flowers. */
   organReference: LeafReference | null;
+  /** The box every packed prickle is quantised against; null where its bark bears none. */
+  prickleReference: LeafReference | null;
   /** What the flowers' stalks are laid from; null where the tree grew none. */
   organStalks: Stalks | null;
   /** The grid a field request was read out to; null without one. */
@@ -175,6 +177,13 @@ export interface TreeOutput {
    * `limbIds` holds the limb nearest each floret's seat, where the tree was
    * built with `motion`. */
   organ?: { coords: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array; stalks: Stalks | null };
+  /** The prickles on its bark, one mesh and three Uint32 words each as the
+   * flowers have, decoded against `reference` by `./leaf`. Present only where
+   * the surface was asked for and the bark bears some. `up` says how far up a
+   * prickle each vertex stands, from 0 at the bark, whose colour it has there,
+   * to 1 at its point, which is cork. `limbIds` holds the limb of the wood each
+   * stands on, where the tree was built with `motion`. */
+  prickles?: { positions: Float32Array; up: Float32Array; indices: Uint32Array; levels: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
    * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2).
    * The roots lie outside the nodes, run after run: five f64 values a station
@@ -332,7 +341,7 @@ export class TreeEngine {
     this.check(e.build());
     const transfer = performance.now();
     type Range = [first: number, end: number, error: number];
-    const { steps, stepsCut, stepsLeaf, twigs, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { stepsCut?: boolean; stepsLeaf?: number[] | null; steps: { error: number; far: boolean; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[] };
+    const { steps, stepsCut, stepsLeaf, twigs, foliageLevels, organLevels, prickleLevels, ...rest } = this.metadata() as Diagnostics & { stepsCut?: boolean; stepsLeaf?: number[] | null; steps: { error: number; far: boolean; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[]; prickleLevels: Range[] };
     const diagnostics: Diagnostics = rest;
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
@@ -348,9 +357,14 @@ export class TreeEngine {
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), levels: levels(43, organLevels), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41), stalks: diagnostics.organStalks };
     // Bytes are petal scale, skin scale, ripeness, stalk growth.
     if (result.organ && e.buffer_len(36)) result.organ.development = u32(36);
+    if (outputs.surface && diagnostics.prickleReference) {
+      const ladder = levels(47, prickleLevels);
+      result.prickles = { positions: f32(45), up: f32(46), indices: ladder.at(-1)!.indices, levels: ladder, leaves: u32(48), reference: diagnostics.prickleReference, skyVisibility: u8(49) };
+    }
     if (outputs.motion) {
       if (result.foliage) result.foliage.limbIds = u32(31);
       if (result.organ) result.organ.limbIds = u32(32);
+      if (result.prickles) result.prickles.limbIds = u32(50);
       result.motion = new TreeMotion(this.moving(diagnostics.revision), f32(33), u32(34));
     }
     if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s)), mask: stepsCut === false ? null : this.mask(), ...(stepsLeaf && { leaf: farLeaf(stepsLeaf) }), ...(twigs && { twigs: { ...this.step(steps.length, twigs), under: twigs.under } }) };

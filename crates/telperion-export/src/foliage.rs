@@ -164,7 +164,7 @@ pub(crate) fn flower_triangles(e: &Element, stalks: &Stalks) -> Vec<u32> {
 
 /// A mesh once per material, sharing its accessors, with its texture
 /// coordinates where `uv` holds them.
-fn element(
+pub(crate) fn element(
     doc: &mut Doc,
     positions: &[Vec3],
     triangles: &[u32],
@@ -216,7 +216,7 @@ fn element(
 /// One instancing node a (joint, kind) group of `n` instances: `of` names the
 /// mesh and the joint of each, or leaves it out. The node hangs under the
 /// joint's, or under the root where there is none.
-fn place(
+pub(crate) fn place(
     doc: &mut Doc,
     root: usize,
     n: usize,
@@ -273,7 +273,7 @@ fn place(
 }
 
 /// Where a leaf or flower stands.
-fn instance(placed: &Instances, i: usize) -> Placement {
+pub(crate) fn instance(placed: &Instances, i: usize) -> Placement {
     let m = placed.matrix(i);
     let (rotation, scale) = decompose(&m);
     (

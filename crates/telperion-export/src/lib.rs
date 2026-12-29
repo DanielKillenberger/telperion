@@ -14,6 +14,7 @@
 mod capsules;
 mod doc;
 mod foliage;
+mod prickle;
 mod rig;
 mod stalk;
 mod wood;
@@ -358,6 +359,7 @@ fn write_scene(
             mask,
             &stalks,
         )?;
+        prickle::prickles(&mut doc, root, mesh, scene.material, joints.as_ref())?;
     }
     capsules::capsules(&mut doc, root, scene.colliders, joints.as_ref());
     doc.finish(&roots)
@@ -496,6 +498,23 @@ fn summarize(
                 bin_bytes = add(bin_bytes, add(mesh, mul(n, 40)?)?)?;
             }
         }
+    }
+
+    if let Some(thorns) = mesh.thorns.as_ref().filter(|_| include_foliage) {
+        let e = &thorns.foliage.element;
+        let tris = (e.indices.len() / 3) as u64;
+        let n = thorns.foliage.instances.len() as u64;
+        foliage_element_triangles = add(foliage_element_triangles, tris)?;
+        foliage_instances = add(foliage_instances, n)?;
+        foliage_triangles = add(foliage_triangles, mul(tris, n)?)?;
+        let groups = match skinned {
+            true => (joint_count as u64).max(1),
+            false => 1,
+        };
+        foliage_groups_est = add(foliage_groups_est, groups)?;
+        // POSITION (12) + COLOR_0 (12), the indices, and 40 a prickle.
+        let mesh = 24 * e.positions.len() as u64 + 4 * e.indices.len() as u64;
+        bin_bytes = add(bin_bytes, add(mesh, mul(n, 40)?)?)?;
     }
 
     let mut json_est = 900u64;

@@ -27,6 +27,9 @@ class SameThread {
 }
 const family = (id: string, age: number): Family => ({ ...PRESETS.find(p => p.id === id)!, age });
 const birch = family("silver-birch", 12), cherry = family("yoshino-cherry", 8);
+/** One that bears prickles too. */
+const prickly = structuredClone(cherry);
+Object.assign(prickly.traits.form, { prickleDensity: 200, prickleLife: 40 });
 /** A birch whose trunk has limbs beside it at breast height. */
 const forked = { ...family("silver-birch", 20) };
 forked.skeleton = { ...forked.skeleton, seed: 7 };
@@ -36,6 +39,7 @@ afterAll(() => engine.dispose());
 beforeAll(async () => {
   engine = await TreeEngine.create();
   outputs.set(cherry, engine.build(cherry, { surface: true, foliage: true }));
+  outputs.set(prickly, engine.build(prickly, { surface: true, foliage: true }));
   outputs.set(forked, engine.build(forked, { surface: true, foliage: true }));
   // The last one built: a tree sways only until its engine builds again.
   outputs.set(birch, engine.build(birch, { surface: true, foliage: true, motion: true }));
@@ -69,8 +73,9 @@ const placed = (of: TelperionThreeTree | CutPiece | CutPiece[], name: string) =>
 });
 
 it("parts the wood and the leaves between the tree and the piece, and loses none", async () => {
-  for (const [of, names] of [[birch, ["foliage"]], [cherry, ["foliage", "flowers"]]] as const) {
+  for (const [of, names] of [[birch, ["foliage"]], [cherry, ["foliage", "flowers"]], [prickly, ["foliage", "flowers", "prickles"]]] as const) {
     const tree = grown(of), before = wood(tree), all = names.map(name => placed(tree, name).sort());
+    expect(all.every(rows => rows.length > 0)).toBe(true);
     const pieces: CutPiece[][] = [];
     // The second goes through chunks the first one made, and leaves less than it takes.
     for (const y of [2.5, 1]) {
