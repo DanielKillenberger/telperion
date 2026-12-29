@@ -105,8 +105,14 @@ pub fn first(from: &[(String, f64)]) -> &str {
     most.map_or("", |(id, _)| id)
 }
 
-/// The point between the starts `named`, each with its weight, at `age`.
-pub fn between(starts: &[Start], from: &[(String, f64)], age: f64) -> Result<Family, Stop> {
+/// The point between the starts `named`, each with its weight, at `age`, in the
+/// wood of the start `wood`: neither weight nor order says whose timber is near.
+pub fn between(
+    starts: &[Start],
+    from: &[(String, f64)],
+    wood: &str,
+    age: f64,
+) -> Result<Family, Stop> {
     let mut points = Vec::new();
     for (id, weight) in from {
         points.push((&named(starts, id)?.family, *weight));
@@ -115,7 +121,7 @@ pub fn between(starts: &[Start], from: &[(String, f64)], age: f64) -> Result<Fam
     let mut family = blend::centroid(&points).map_err(|e| bad(e.to_string()))?;
     family.age = age;
     // Physiology between two species is measured of neither.
-    family.traits.wood = named(starts, first(from))?.family.traits.wood;
+    family.traits.wood = named(starts, wood)?.family.traits.wood;
     let judged = family.validate();
     judged.map_err(|e| bad(format!("at age {age}: {e}")))?;
     Ok(family)
@@ -280,17 +286,17 @@ mod tests {
     }
 
     #[test]
-    fn a_mix_keeps_the_wood_of_its_largest_share() {
+    fn a_mix_stands_in_the_wood_that_is_named() {
         let start = |id: &str| Start::new(id, params::by_identity(id).unwrap());
-        let starts = [start("norway-spruce"), start("european-beech")];
-        let of = |beech: f64| {
-            let from = [(starts[0].id.clone(), 1.0), (starts[1].id.clone(), beech)];
-            between(&starts, &from, 40.0).unwrap().traits.wood
-        };
+        let starts = ["norway-spruce", "european-beech", "silver-birch"].map(start);
+        let from = [0, 1].map(|n| (starts[n].id.clone(), 0.5));
         let own = |n: usize| format!("{:?}", starts[n].family.traits.wood);
+        for n in 0..3 {
+            let mixed = between(&starts, &from, &starts[n].id, 40.0).unwrap();
+            assert_eq!(format!("{:?}", mixed.traits.wood), own(n));
+        }
         assert_ne!(own(0), own(1));
-        assert_eq!(format!("{:?}", of(0.5)), own(0));
-        assert_eq!(format!("{:?}", of(2.0)), own(1));
+        assert!(between(&starts, &from, "granite", 40.0).is_err());
     }
 
     #[test]

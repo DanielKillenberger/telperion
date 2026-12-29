@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 use telperion_core::pipeline::Detail;
-use telperion_core::{foliage::Instances, Family};
+use telperion_core::Family;
 
 use crate::{layers, sky};
 
@@ -32,36 +32,6 @@ fn distance(value: f64, [low, high]: [f64; 2]) -> f64 {
 
 /// Every metric of a measurement by name, none where it could not be taken.
 pub type Flat = BTreeMap<String, Option<f64>>;
-
-/// The crown's width in each of `BANDS` equal height bands, as shares of
-/// the tree's height: where the leaves stand, read the way the crown's own
-/// width is (the wider of its two horizontal spans).
-fn profile(leaves: &Instances, ground: f64, height: f64) -> Vec<f64> {
-    let mut spans = [[
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ]; BANDS];
-    for index in 0..leaves.len() {
-        let at = leaves.position(index);
-        let band = (((at.y - ground) / height) * BANDS as f64).floor();
-        let s = &mut spans[(band.max(0.0) as usize).min(BANDS - 1)];
-        *s = [
-            s[0].min(at.x),
-            s[1].max(at.x),
-            s[2].min(at.z),
-            s[3].max(at.z),
-        ];
-    }
-    spans
-        .iter()
-        .map(|s| match s[0].is_finite() {
-            true => (s[1] - s[0]).max(s[3] - s[2]) / height,
-            false => 0.0,
-        })
-        .collect()
-}
 
 /// The share of the height the crown is widest at: the middle of its widest
 /// band, the lowest of equals.
@@ -115,10 +85,11 @@ pub fn tree(family: &Family, sparing: bool) -> Result<Flat, String> {
 
 fn profiled(built: species_metrics::Specimen) -> Value {
     let mut m = built.metrics;
-    if let Some(height) = m["height_m"]["value"].as_f64().filter(|h| *h > 0.0) {
-        let bands = profile(&built.leaves, built.ground, height);
+    let bands = m["crown_profile"]
+        .as_array()
+        .map(|b| b.iter().filter_map(Value::as_f64));
+    if let Some(bands) = bands.map(Iterator::collect::<Vec<_>>) {
         m["crown_widest_share"] = widest(&bands);
-        m["crown_profile"] = json!(bands);
     }
     m["build_ms"] = json!(built.build_ms);
     m
