@@ -47,8 +47,6 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
-#include <cmath>
-
 DEFINE_LOG_CATEGORY_STATIC(LogTelperionVisualQA, Log, All);
 
 UTelperionVisualQACommandlet::UTelperionVisualQACommandlet()
@@ -80,8 +78,7 @@ namespace
 {
     // Dispatch the material's actual clearance function against the live upload.
     // The synchronous readback is confined to QA, outside both timing windows.
-    bool CheckGpuPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, const FVector& Expected, int32 Count,
-        double CarriedCm = 1e-4)
+    bool CheckGpuPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, const FVector& Expected, int32 Count)
     {
         Tree.UpdateGpuPosesNow();
         UTexture2D* Pose = Tree.GetLimbPoseTexture();
@@ -123,36 +120,12 @@ namespace
         });
         FlushRenderingCommands();
         const FVector Actual(Output.X, Output.Y, Output.Z);
-        if (Output.W != 1 || !Actual.Equals(Expected, CarriedCm))
+        if (Output.W != 1 || !Actual.Equals(Expected, 0.0001))
         {
-            UE_LOG(LogTelperionVisualQA, Error, TEXT("LiveCount %d GPU=%s CPU=%s, %.7f cm apart where %.7f are carried"),
-                Count, *Actual.ToString(), *Expected.ToString(), (Actual - Expected).GetAbsMax(), CarriedCm);
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("LiveCount %d GPU=%s CPU=%s"), Count, *Actual.ToString(), *Expected.ToString());
             return false;
         }
         return true;
-    }
-
-    // How far the CPU's own answer moves when one coordinate of one contact moves by one float step: what a point
-    // squeezed between two contacts carries. There a last digit grows, on the GPU as here, and 1e-4 cm is below it.
-    double SqueezeCarriesCm(UTelperionTreeComponent& Tree, const float Rest[3], const TArray<TelperionContact>& Contacts,
-        const TArray<float>& Radii, const FVector& Answer)
-    {
-        double Carried = 1e-4;
-        for (int32 Coordinate = 0; Coordinate < Contacts.Num() * 3; ++Coordinate)
-        {
-            for (float Toward : {-FLT_MAX, FLT_MAX})
-            {
-                TArray<TelperionContact> Moved = Contacts;
-                float& Value = Moved[Coordinate / 3].center[Coordinate % 3];
-                Value = std::nextafter(Value, Toward);
-                Tree.SetCustomWindContacts({});
-                Tree.SetCustomWindContacts(Moved, Radii);
-                Carried = FMath::Max(Carried, (Tree.EvaluateDeformedPointLocal(0, Rest) - Answer).GetAbsMax());
-            }
-        }
-        Tree.SetCustomWindContacts({});
-        Tree.SetCustomWindContacts(Contacts, Radii);
-        return Carried;
     }
 
     // A fixed pose isolates clearance from spring motion. The contact must work
@@ -271,10 +244,8 @@ namespace
             TelperionCoords::PositionToTelperion(Right, B.center);
             Tree.SetCustomWindContacts({A, B}, {0.35f, 0.35f});
             const FVector Pinched = Tree.EvaluateDeformedPointLocal(0, Rest);
-            const double Carried = SqueezeCarriesCm(Tree, Rest, {A, B}, {0.35f, 0.35f}, Pinched);
-            UE_LOG(LogTelperionVisualQA, Display, TEXT("Pinched gap %.2f carries %.7f cm"), Gap, Carried);
             if ((Pinched - Left).Size() < Radius - 0.001 || (Pinched - Right).Size() < Radius - 0.001 ||
-                (Pinched - Pivot).Size() > 10 || !CheckGpuPivot(Tree, Pivot, Pinched, 2, Carried))
+                (Pinched - Pivot).Size() > 10 || !CheckGpuPivot(Tree, Pivot, Pinched, 2))
             {
                 UE_LOG(LogTelperionVisualQA, Error, TEXT("Pinched gap %.2f moved %.4f"), Gap, (Pinched - Pivot).Size());
                 return false;
