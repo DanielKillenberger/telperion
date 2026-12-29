@@ -174,6 +174,87 @@ while tracking the tip also exceeded the reference, by 0.00870 at 0.05
 and 0.00172 at 0.02. All three are smaller than one code at white.
 These values are integrated linear differences, not 8-bit code counts.
 
+### The same display for both controls
+
+After joining c0f3929ff, capture the same eight shoots again. Each
+control now averages sixteen four-sample images pixel by pixel, in
+linear RGB. Encode that mean once with the sRGB transfer function
+and round to the nearest 8-bit code, ties to even. The input images
+are already 8-bit sRGB, just like the live view. The old test tracked
+each jittered image separately and averaged row readings. The middle
+column below uses the same pixels as the new test without the final
+encoding. Values show the largest positive jump excess in 1,160 rows.
+
+| Wind | Old | Average pixels | Display |
+| --- | ---: | ---: | ---: |
+| 0 | 0 | 0 | 0 |
+| 0.02 | 0.001720 | 0 | 0 |
+| 0.05 | 0.008696 | 0 | 0 |
+| 0.10 | 0 | 0 | 0 |
+| 0.44 | 0.004560 | 0.000680 | 0.000451 |
+
+One channel rounded from code 254.5 to white changes at most 0.004455
+in linear light. With the sky held fixed, two occupied pixels in each
+of two frames give an upper bound of 0.01782 for the jump error. The
+original 0.00456 lies inside it. That bound alone does not identify
+the cause. Only 0.000229 of the reduction came from the last rounding.
+
+Replaying the recorded shader mutations through the new Rust readout,
+opaque wood failed at 0.32857 and the dotted trial at 0.27089, both
+against 0.05937. Missing tips failed on 30 blank rows at 2 m and 32 at
+0.4 m, with errors of 0.06924 and 0.06906. A one-pixel change from
+154 to 152 against a constant control trips the jump assertion at
+0.0091545. The new unit test expects that specific rejection.
+
+The remaining gust failure was shoot three, row 24, poses 4 to 5.
+Instrumenting the four samples in the composite showed four hits in
+column 175 becoming two there and two in column 176. Area went from
+0.429565 to 0.429199, wood light from 0.0274 to 0.0276. The change in
+the same five pixels was 0.000429 before display and 0.004485 after.
+Recentring each image separately changed which sky pixels were read
+and added 0.029052 to the measured jump. The live jump of 0.033537
+exceeded the controls' maximum of 0.033085. In an offline diagnostic,
+using one common window for each pair across all three draws left no
+positive excess in any of the five pans. The strict test still fails
+with independent windows.
+
+### Final test with a common window
+
+For each pair of frames take the midpoint, rounded down, of the leftmost
+and rightmost centres among those six readings. Keep the same five pixels
+and the same two sky taps there for both frames and both controls. Each
+centre must fit within one pixel of that midpoint so that even a shoot
+split over two pixels fits. A centre at the edge of its tracking lane
+fails too. The individual brightness, presence and width checks still
+use the original five pixels about each centre. The allowed excess is
+still zero. The change is confined to measurement.
+
+Replaying the same samples through the Rust test gave these results.
+The last column is the smallest distance to the jump limit over all
+rows, computed independently from the pixel bands.
+
+| Wind | First test | Display only | Common window | Least headroom |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 0 | 0 | 0 | 0.005339 |
+| 0.02 | 0.001720 | 0 | 0 | 0.007236 |
+| 0.05 | 0.008696 | 0 | 0 | 0.007265 |
+| 0.10 | 0 | 0 | 0 | 0.003487 |
+| 0.44 | 0.004560 | 0.000451 | 0 | 0.005357 |
+
+On the traced row the maximum jump over the pan was 0.005775 in
+the live view and 0.008665 and 0.024726 in the controls. The same
+three shader mutations still failed at 0.32857, 0.27089 and 30 blank
+rows on the first failing pose. The planted jump failed at 0.00915
+in the middle and 0.00919 split across a pixel boundary while the
+tracked centre changed columns. A three-column displacement failed
+the window check. No row was skipped.
+
+The native rerun of all six `forest::twig_light` tests on the joined
+branch passed in 54.85 seconds. That includes the three scheduled pans
+(0, 0.10 and 0.44). The two exploratory winds use the captured bands
+above. The generation limit, shader size, validation and CPU stroke
+checks passed as well.
+
 ## Cost
 
 Provisional. One paired moving creek walk at 2560 × 1440, four samples,

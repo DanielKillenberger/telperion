@@ -22,3 +22,13 @@ camera. Locating it took a diagnostic turn of 54 seconds plus the wait
 for the card. Keep the same image scale with a longer lens in the gust.
 The final stills waited about eight minutes. Keep the stand loaded
 when comparing several leaf responses.
+
+2026-12-29. Five pans waited about ten minutes for the card. Saving
+just the measured bands let the old and new tests read identical
+inputs and allowed a second calculation without another card turn.
+
+2026-12-29. A temporary shader probe restored the single-wind entry
+point instead of the three-wind test. The native run failed before its
+pan, costing a 30-second card turn and about four minutes waiting.
+Keep the probe in a separate source copy and check the final diff
+against the committed test before rebuilding.

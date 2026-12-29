@@ -32,41 +32,75 @@ pub(crate) fn reference(source: String) -> String {
 const SIZE: u32 = 512;
 const PPM: f64 = 160.;
 const FRAMES: usize = 12;
-type Rows = Vec<f64>;
+type Rows = Vec<Row>;
 
-fn read(still: &Still, offsets: &[f64], ppm: f64, follow: bool) -> Rows {
+struct Row {
+    centre: usize,
+    // Five pixels, sky five places either side, one place to recenter.
+    light: [f64; 13],
+}
+
+impl Row {
+    fn loss(&self, at: usize) -> f64 {
+        // Keep room for a two-pixel shoot on either side of its peak.
+        assert!(self.centre.abs_diff(at) <= 1, "shoot outside common window");
+        let c = 6 + at - self.centre;
+        let sky = 0.5 * (self.light[c - 5] + self.light[c + 5]);
+        self.light[c - 2..=c + 2].iter().map(|l| sky - l).sum()
+    }
+
+    fn own(&self) -> f64 {
+        self.loss(self.centre)
+    }
+}
+
+fn band(ppm: f64) -> std::ops::Range<usize> {
+    10..ppm as usize - 5
+}
+
+fn linear(v: u8) -> f64 {
+    let c = f64::from(v) / 255.;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+// STILL_FORMAT is Rgba8UnormSrgb. Resolve in linear light, then
+// encode once before measuring the same displayed pixels as the page.
+fn display(light: f64) -> u8 {
+    let c = if light <= 0.0031308 {
+        12.92 * light
+    } else {
+        1.055 * light.powf(1. / 2.4) - 0.055
+    };
+    (255. * c).round_ties_even() as u8
+}
+
+fn read(rgba: &[u8], offsets: &[f64], ppm: f64, follow: bool) -> Rows {
     let mut rows = Vec::new();
     for x in offsets {
-        for row in 10..ppm as usize - 5 {
-            let centre = (256.0 + ppm * x + (row as f64 + 0.5) * 0.12).floor() as usize;
+        for row in band(ppm) {
+            let centre =
+                (f64::from(SIZE) / 2. + ppm * x + (row as f64 + 0.5) * 0.12).floor() as usize;
+            let start = 4 * (SIZE as usize / 2 - 1 - row) * SIZE as usize;
             let light = |i| {
-                let at = 4 * ((255 - row) * SIZE as usize + i);
-                still.rgba[at..at + 3]
-                    .iter()
-                    .map(|&v| {
-                        let c = f64::from(v) / 255.;
-                        if c <= 0.04045 {
-                            c / 12.92
-                        } else {
-                            ((c + 0.055) / 1.055).powf(2.4)
-                        }
-                    })
-                    .sum::<f64>()
-                    / 3.
+                let at = start + 4 * i;
+                rgba[at..at + 3].iter().map(|&v| linear(v)).sum::<f64>() / 3.
             };
             // In wind track the shoot in its own lane. Its neighbours
             // are 49.76 pixels away. Outside wind keep the old centre.
             let value = |col| {
-                let at = 4 * ((255 - row) * SIZE as usize + col);
-                still.rgba[at..at + 3]
-                    .iter()
-                    .map(|&v| i32::from(v))
-                    .sum::<i32>()
+                let at = start + 4 * col;
+                rgba[at..at + 3].iter().map(|&v| i32::from(v)).sum::<i32>()
             };
             let centre = if follow {
-                (centre - 18..=centre + 18)
+                let peak = (centre - 18..=centre + 18)
                     .max_by_key(|&i| value(i - 5) + value(i + 5) - 2 * value(i))
-                    .unwrap()
+                    .unwrap();
+                assert!(centre.abs_diff(peak) < 18, "shoot at tracking boundary");
+                peak
             } else {
                 centre
             };
@@ -77,8 +111,10 @@ fn read(still: &Still, offsets: &[f64], ppm: f64, follow: bool) -> Rows {
                     .count();
                 assert!(width <= 2);
             }
-            let sky = 0.5 * (light(centre - 5) + light(centre + 5));
-            rows.push((centre - 2..=centre + 2).map(|i| sky - light(i)).sum());
+            rows.push(Row {
+                centre,
+                light: std::array::from_fn(|i| light(centre + i - 6)),
+            });
         }
     }
     rows
@@ -100,20 +136,106 @@ impl Draw {
         mut render: impl FnMut([f32; 2]) -> Still,
     ) -> Rows {
         let slope = match self {
-            Self::Page => return read(&render([0.; 2]), offsets, ppm, follow),
+            Self::Page => return read(&render([0.; 2]).rgba, offsets, ppm, follow),
             Self::First => 7,
             Self::Second => 5,
         };
-        let mut sum = vec![0.; offsets.len() * (ppm as usize - 15)];
+        let table = std::array::from_fn::<_, 256, _>(|v| linear(v as u8));
+        // Only the band containing the measured rows needs resolving.
+        let edge = |row| (SIZE as usize / 2 - row) * SIZE as usize * 4;
+        let first = edge(band(ppm).end);
+        let end = edge(band(ppm).start);
+        let mut sum = vec![0.; end - first];
         for i in 0..16 {
             let phase = [i, (i * slope) % 16].map(|v| (v as f32 - 7.5) / 16.);
-            let rows = read(&render(phase), offsets, ppm, follow);
-            for (total, light) in sum.iter_mut().zip(rows) {
-                *total += light / 16.;
+            let still = render(phase);
+            for (total, &v) in sum.iter_mut().zip(&still.rgba[first..end]) {
+                *total += table[v as usize];
             }
         }
-        sum
+        let mut rgba = vec![0; end];
+        for (byte, total) in rgba[first..].iter_mut().zip(sum) {
+            *byte = display(total / 16.);
+        }
+        read(&rgba, offsets, ppm, follow)
     }
+}
+
+fn excess_jump(page: &[Rows], a: &[Rows], b: &[Rows]) -> f64 {
+    let mut excess = 0_f64;
+    for row in 0..page[0].len() {
+        let mut peak = [0_f64; 3];
+        for f in 1..page.len() {
+            // Moving a sky tap by a pixel can change the reading even
+            // on a still image. Use one window for all six observations.
+            let pairs = [page, a, b].map(|series| [&series[f - 1][row], &series[f][row]]);
+            let centres = pairs.iter().flatten().map(|r| r.centre);
+            let at = (centres.clone().min().unwrap() + centres.max().unwrap()) / 2;
+            for (largest, [before, after]) in peak.iter_mut().zip(pairs) {
+                *largest = largest.max((after.loss(at) - before.loss(at)).abs());
+            }
+        }
+        excess = excess.max(peak[0] - peak[1].max(peak[2]));
+    }
+    excess
+}
+
+fn planted_jump(split: bool) {
+    compare(
+        |draw| {
+            let mut first = [linear(180); 13];
+            let last = if split { 7 } else { 6 };
+            first[6..=last].fill(linear(154));
+            let mut second = first;
+            let code = match draw {
+                Draw::Page if split => 153,
+                Draw::Page => 152,
+                Draw::First | Draw::Second => display((linear(153) + linear(155)) / 2.),
+            };
+            second[6..=last].fill(linear(code));
+            let mut centre = 128;
+            if split {
+                // Track the other half of the same border in the second frame.
+                second.rotate_left(1);
+                centre += 1;
+            }
+            vec![
+                vec![Row {
+                    centre: 128,
+                    light: first,
+                }],
+                vec![Row {
+                    centre,
+                    light: second,
+                }],
+            ]
+        },
+        true,
+    );
+}
+
+#[test]
+#[should_panic(expected = "excess <= 0.")]
+fn a_two_code_jump_at_the_centre_is_rejected() {
+    planted_jump(false);
+}
+
+#[test]
+#[should_panic(expected = "excess <= 0.")]
+fn a_jump_split_at_a_pixel_border_is_rejected() {
+    planted_jump(true);
+}
+
+#[test]
+#[should_panic(expected = "shoot outside common window")]
+fn an_escaping_shoot_fails_the_pan() {
+    let frames = [128, 131].map(|centre| {
+        vec![Row {
+            centre,
+            light: [0.; 13],
+        }]
+    });
+    excess_jump(&frames, &frames, &frames);
 }
 
 fn compare(mut draw: impl FnMut(Draw) -> Vec<Rows>, moving: bool) {
@@ -126,14 +248,14 @@ fn compare(mut draw: impl FnMut(Draw) -> Vec<Rows>, moving: bool) {
         let noise = aa
             .iter()
             .zip(bb)
-            .map(|(x, y)| (x - y).abs())
+            .map(|(x, y)| (x.own() - y.own()).abs())
             .fold(0., f64::max);
         let mut worst = 0_f64;
         let mut missing = 0;
         for ((x, y), r) in aa.iter().zip(bb).zip(rr) {
-            let want = (x + y) / 2.;
-            missing += usize::from(want > 0. && *r <= 0.);
-            worst = worst.max((want - r).abs());
+            let want = (x.own() + y.own()) / 2.;
+            missing += usize::from(want > 0. && r.own() <= 0.);
+            worst = worst.max((want - r.own()).abs());
         }
         eprintln!("pose {pose}, blank {missing}, spread {noise:.4}, most {worst:.4}");
         // At most two occupied pixels. Allow one sRGB code at each of
@@ -142,16 +264,7 @@ fn compare(mut draw: impl FnMut(Draw) -> Vec<Rows>, moving: bool) {
         assert!(worst <= noise + 4. * 0.009);
     }
     if moving {
-        let mut excess = 0_f64;
-        for row in 0..page[0].len() {
-            let jump = |frames: &[Rows]| {
-                frames
-                    .windows(2)
-                    .map(|pair| (pair[1][row] - pair[0][row]).abs())
-                    .fold(0., f64::max)
-            };
-            excess = excess.max(jump(&page) - jump(&a).max(jump(&b)));
-        }
+        let excess = excess_jump(&page, &a, &b);
         eprintln!("largest excess jump {excess:.5}");
         assert!(excess <= 0.);
     }
@@ -271,6 +384,7 @@ fn eight_streamed_shoots_are_connected() {
 fn rows_during_a_slow_pan_in_calm_and_wind() {
     let Some(gpu) = test_gpu() else { return };
     for wind in [0., 0.1, 0.44] {
+        eprintln!("wind {wind}");
         compare(|draw| streamed(&gpu, 0.0003, wind, draw, true), true);
     }
 }
