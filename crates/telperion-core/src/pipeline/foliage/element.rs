@@ -13,7 +13,7 @@ pub enum FoliageUnit {
 pub struct AnatomyGeometry {
     pub unit: FoliageUnit,
     /// Envelope, axial lobes and fine margin controls for the coverage field.
-    pub outline: [f32; 10],
+    pub outline: [f32; 11],
     pub vertices: std::ops::Range<usize>,
     /// Offsets into Element::indices, not triangle numbers.
     pub indices: std::ops::Range<usize>,
@@ -144,6 +144,17 @@ crate::catalogue::rows! {
             applies: "`lobeCount` or `lobeDepth` zero, and `palmate` zero",
             dial: bounded("leaf_lobe_bluntness", "how blunt lobes and rays end, pointed at zero \
                 and round at one", [0.15, 0.3]),
+        },
+        /// How much of the blade's length lies behind the end of its stalk, in
+        /// two lobes with a notch between them, as a lime's or a redbud's: its
+        /// margin went on growing back past the stalk. At zero the blade
+        /// begins where the stalk ends.
+        pub cordation: f64 = "cordation" "share" Bounds::closed(0.0, 0.3) => [Plan, Draw] {
+            wire: 526,
+            check: input(Site::Leaf, 16, "leaf cordation"),
+            applies: "`card` or needle",
+            dial: bounded("leaf_cordation", "how far the blade grows back past the end of its stalk, \
+                in two lobes with a notch between them; zero is no notch", [0.03, 0.06]),
         },
         /// How far the blade is laid out about main veins that leave the stalk
         /// together, instead of along one midrib. `mainVeins` counts them and
@@ -286,6 +297,7 @@ impl Default for ElementParams {
             lobe_count: 0,
             lobe_depth: 0.,
             lobe_bluntness: 0.,
+            cordation: 0.,
             palmate: 0.,
             main_veins: 7.,
             serration_depth: 0.,
@@ -541,7 +553,7 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
     } else {
         p.width * (0.018 + p.section_roundness * (0.175 - 0.018)) * (1.0 - 0.45 * s)
     };
-    connector(&mut e, conn_len, conn_rad);
+    connector(&mut e, conn_len, conn_rad, lamina.bend(outline::basal(&p)));
     // Match the authored float32 element before culling or computing bounds.
     for v in &mut e.positions {
         *v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);
@@ -550,7 +562,7 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
     e.anatomy.as_mut().expect("anatomy just recorded").share = share;
     let (buffer, list) = {
         let a = e.anatomy.as_ref().expect("anatomy just recorded");
-        levels::build(&e.positions, &e.indices, &a.sections)
+        levels::build(&e.positions, &e.indices, &a.sections, &lamina.lean())
     };
     (e.level_indices, e.levels) = (buffer, list);
     e.validate()?;
@@ -576,20 +588,23 @@ fn card(p: ElementParams) -> Result<Element> {
         ..Element::default()
     };
     // Two triangles are already the coarsest a card gets.
-    (e.level_indices, e.levels) = levels::build(&e.positions, &e.indices, &[]);
+    (e.level_indices, e.levels) = levels::build(&e.positions, &e.indices, &[], &[]);
     Ok(e)
 }
 
-fn connector(e: &mut Element, length: f64, radius: f64) {
+/// The stalk, its far end `rise` out of the plane, as the blade is there. A
+/// leaf that bends down has a rise of minus nought at its base, and adding it
+/// to nought is what keeps that sign off the mesh.
+fn connector(e: &mut Element, length: f64, radius: f64, rise: f64) {
     let start = e.positions.len() as u32;
-    for y in [0., length] {
+    for (y, out) in [(0., 0.), (length, rise)] {
         for (x, z) in [(1., 0.), (0., 1.), (-1., 0.), (0., -1.)] {
-            e.positions.push(Vec3::new(x * radius, y, z * radius));
+            e.positions.push(Vec3::new(x * radius, y, z * radius + out));
         }
     }
     let base = e.positions.len() as u32;
     e.positions.push(Vec3::ZERO);
-    e.positions.push(Vec3::new(0., length, 0.));
+    e.positions.push(Vec3::new(0., length, 0. + rise));
     // The peg is below the blade and has no blade coordinate of its own; it
     // takes the base's, so a shader reading them sees no seam at the join.
     e.coords.resize(2 * e.positions.len(), 0.);

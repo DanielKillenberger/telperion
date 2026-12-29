@@ -181,6 +181,7 @@ const HELD: &[&str] = &[
     "/material/plateFurrowWidth",
     "/canopy/maxInstances",
     "/element/card",
+    "/element/cordation",
     "/element/curl",
     "/element/mainVeins",
     "/skeleton/seed",

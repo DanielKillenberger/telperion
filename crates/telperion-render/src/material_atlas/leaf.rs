@@ -67,6 +67,13 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         light = vec4f(textureLoad(b,vec2i(1024.0*arc),i32(id.z),0).z,
                           textureLoad(b,vec2i(1024.0*axial),i32(id.z),0).z,0,0);
     }
+    // At level nine a grid over the base of one half, where the stalk ends.
+    if (mip == 9) {
+        for (var i=0u;i<4u;i++) {
+            let place = vec2u(8u+18u*(id.x%8u),516u+22u*(4u*(id.x/8u)+i));
+            light[i] = textureLoad(b,vec2i(place),i32(id.z),0).z;
+        }
+    }
     // The last mip repeats one texel. Use those duplicate rays to sweep
     // from a resolved cuticle to the fully filtered endpoint.
     if (mip == 10) {
@@ -204,6 +211,10 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         };
         let (_, mut red_oak) = of("oregon-white-oak");
         red_oak.element.lobe_bluntness = 0.0;
+        let heart = |name, (_, mut f): (_, Family), back| {
+            f.element.cordation = back;
+            (name, f)
+        };
         vec![
             of("japanese-maple"),
             of("oregon-white-oak"),
@@ -212,6 +223,9 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             hand("a whole round leaf", [7.0, 0.0, 1.0, 0.0]),
             hand("a hand between five veins and seven", [5.6, 0.4, 0.5, 6.0]),
             ("a red oak", red_oak),
+            heart("a birch with a notch", of("silver-birch"), 0.15),
+            heart("a redbud", hand("", [7.0, 0.0, 1.0, 0.0]), 0.1),
+            heart("a plane", hand("", [5.0, 0.33, 0.0, 5.0]), 0.02),
         ]
     }
 
@@ -251,6 +265,17 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
                 telperion_materials::LeafBakeInputs::from_material_and_element(&f.material, &e)
                     .unwrap();
             let cpu = telperion_materials::cpu::bake_leaf_maps(&cpu_in, 1024, true);
+            // The base, where the knob at a stalk or the notch behind it lies.
+            let (mut apart, mut on) = (0.0_f32, 0);
+            for i in 0..128usize {
+                let (x, y) = (8 + 18 * (i / 4 % 8), 516 + 22 * (4 * (i / 32) + i % 4));
+                let drawn = rows[(11 * layer + 9) * 32 + i / 4][8 + i % 4] * 255.0;
+                let expected = f32::from(cpu.mip_b(0).unwrap()[(y * 1024 + x) * 4 + 2]);
+                apart = apart.max((drawn - expected).abs());
+                on += usize::from(expected > 127.0);
+            }
+            assert!(apart < 1.5, "{id}: {apart}/255 apart at the base");
+            assert!(f.element.cordation == 0.0 || (1..128).contains(&on), "{id}");
             let m = &f.material;
             let peak = m
                 .transmission_red

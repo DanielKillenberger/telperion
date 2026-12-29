@@ -21,6 +21,14 @@ fn meshed(p: ElementParams, axial_segments: u32, cross_segments: u32) -> Element
 /// What the mesh of a blade draws inside its cut margin, and its stalk's
 /// outline: taken triangle by triangle, apart from `Lamina::area`.
 fn drawn(e: &Element) -> (f64, f64) {
+    let a = e.anatomy.as_ref().unwrap();
+    let peg = &e.positions[a.vertices.end..];
+    let blade = inside(e, &e.indices[a.indices.clone()]);
+    (blade, 2. * peg[0].x * peg[4].y)
+}
+
+/// What the triangles `of` a blade draw inside its cut margin.
+fn inside(e: &Element, of: &[u32]) -> f64 {
     const PLACES: u32 = 24;
     let a = e.anatomy.as_ref().unwrap();
     let leaf = margin::outline(e.section_roundness, a.outline);
@@ -28,7 +36,7 @@ fn drawn(e: &Element) -> (f64, f64) {
     let on = e.coords.as_chunks::<2>().0;
     let at = |i: u32| (f64::from(i) + 1. / 3.) / f64::from(PLACES);
     let mut blade = 0.;
-    for t in e.indices[a.indices.clone()].as_chunks::<3>().0 {
+    for t in of.as_chunks::<3>().0 {
         let [p, q, r] = t.map(|i| e.positions[i as usize]);
         let on = t.map(|i| on[i as usize]);
         let places = (0..PLACES).flat_map(|i| (0..PLACES - i).map(move |j| (at(i), at(j))));
@@ -39,8 +47,7 @@ fn drawn(e: &Element) -> (f64, f64) {
         let share = inside.count() as f64 / places.count() as f64;
         blade += 0.5 * (q - p).cross(r - p).length() * share;
     }
-    let peg = &e.positions[a.vertices.end..];
-    (blade, 2. * peg[0].x * peg[4].y)
+    blade
 }
 
 /// Every flat leaf the presets have covers the area it is counted for, on
@@ -284,4 +291,130 @@ fn a_frond_among_shoots_holds_its_own_leaf() {
         stood += 1;
     }
     assert!((3..12).contains(&stood), "{stood} trees stand a frond");
+}
+
+/// A lime's leaf and a redbud's, flat and curled, grown `cordation` back.
+fn hearts(cordation: f64) -> [ElementParams; 3] {
+    let lime = ElementParams {
+        length: 0.07,
+        width: 0.065,
+        connector_length: 0.03,
+        widest_at: 0.35,
+        base_fullness: 0.5,
+        tip_sharpness: 1.2,
+        axial_segments: 8,
+        cordation,
+        ..ElementParams::default()
+    };
+    let curled = ElementParams {
+        curl: 0.3,
+        cup: 0.2,
+        ..lime
+    };
+    let redbud = ElementParams {
+        palmate: 1.,
+        lobe_bluntness: 1.,
+        width: 0.08,
+        ..lime
+    };
+    [lime, curled, redbud]
+}
+
+#[test]
+fn the_stalk_ends_at_the_top_of_the_notch_and_no_triangle_is_added() {
+    for (heart, whole) in hearts(0.15).into_iter().zip(hearts(0.)) {
+        let (e, was) = (build_element(heart).unwrap(), build_element(whole).unwrap());
+        assert_eq!(e.indices, was.indices);
+        let blade = e.anatomy.as_ref().unwrap().vertices.clone();
+        let end = *e.positions.last().unwrap();
+        assert!((end.y - heart.connector_length).abs() < 1e-7);
+        // Where the blade's middle has the coordinate the notch ends at.
+        let middle: Vec<_> = blade
+            .filter(|&i| e.coords[2 * i + 1] == 0.)
+            .map(|i| (f64::from(e.coords[2 * i]), e.positions[i]))
+            .collect();
+        let above = middle.iter().position(|(s, _)| *s > 0.15).unwrap();
+        let ((s0, a), (s1, b)) = (middle[above - 1], middle[above]);
+        let top = a + (b - a) * ((0.15 - s0) / (s1 - s0));
+        let gap = (top - end).length() / heart.length;
+        assert!(gap < 0.01, "{gap} of the leaf between stalk and blade");
+    }
+}
+
+#[test]
+fn a_needle_has_no_notch_and_a_scale_loses_it() {
+    let grown = |p: ElementParams| {
+        build_element(ElementParams {
+            cordation: 0.2,
+            ..p
+        })
+        .unwrap()
+    };
+    for id in ["norway-spruce", "scots-pine"] {
+        let p = Preset::from_id(id).unwrap().parameters().element;
+        assert_eq!(grown(p), build_element(p).unwrap(), "{id}");
+    }
+    let [leaf, ..] = hearts(0.);
+    let card = ElementParams { card: true, ..leaf };
+    assert_eq!(grown(card), build_element(card).unwrap());
+    let notch = [0., 0.5, 1.].map(|scale_appress| {
+        let e = grown(ElementParams {
+            scale_appress,
+            ..leaf
+        });
+        e.anatomy.unwrap().outline[10]
+    });
+    assert_eq!(notch, [0.2, 0.1, 0.]);
+}
+
+/// From afar a leaf keeps four triangles, and its first strip begins in a
+/// point: that cuts hardly more from the lobes behind a stalk than from a leaf
+/// without them.
+#[test]
+fn far_meshes_keep_the_lobes_behind_a_stalk() {
+    let lost = |p: ElementParams| {
+        let e = build_element(p).unwrap();
+        let far = e.levels[0].indices.clone();
+        assert_eq!(far.len(), 12);
+        let far = inside(&e, &e.level_indices[far.start as usize..far.end as usize]);
+        1. - far / inside(&e, &e.indices[e.anatomy.as_ref().unwrap().indices.clone()])
+    };
+    let leaves = |back| {
+        let [entire, _, redbud] = hearts(back);
+        let lime = ElementParams {
+            serration_count: 30.,
+            serration_depth: 0.3,
+            ..entire
+        };
+        let plane = ElementParams {
+            main_veins: 5.,
+            lobe_depth: 0.33,
+            lobe_bluntness: 0.,
+            ..redbud
+        };
+        [entire, lime, redbud, plane]
+    };
+    // A pointed leaf grows broad with its notch, and then loses what a broad
+    // leaf does.
+    let along = |base_fullness: f64, cordation: f64| {
+        lost(ElementParams {
+            base_fullness,
+            widest_at: 0.4,
+            cordation,
+            ..hearts(0.)[0]
+        })
+    };
+    let broad = along(0.5, 0.);
+    for back in [0.05, 0.1, 0.15, 0.2, 0.3] {
+        for pointed in [1.3, 2.5] {
+            let now = along(pointed, back);
+            assert!(now < broad + 0.02, "{pointed} {back}: {now}, broad {broad}");
+        }
+    }
+    let was = leaves(0.).map(lost);
+    for back in [0.01, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3] {
+        for (now, was) in leaves(back).map(lost).into_iter().zip(was) {
+            assert!(now < was + 0.02, "{back}: {now} of the leaf, {was} at 0");
+        }
+    }
 }

@@ -32,13 +32,15 @@ fn area(leaf: &[bool]) -> f64 {
 /// A palmate leaf of `veins` main veins, open `depth` deep, `blunt` lobes and
 /// a few teeth.
 fn hand(veins: f32, depth: f32, blunt: f32) -> Outline {
-    [0.0, 0.5, 0.7, 0.8, 0.0, depth, 1.0, 0.5, 8.0, veins, blunt]
+    [
+        0.0, 0.5, 0.7, 0.8, 0.0, depth, 1.0, 0.5, 8.0, veins, blunt, 0.0,
+    ]
 }
 
 #[test]
 fn no_step_along_a_row_jumps() {
     // A row, its ends, and the leaves it is walked on.
-    let oak = [0.0, 0.5, 0.7, 0.8, 4.0, 0.6, 0.0, 0.0, 0.0, 7.0, 0.0];
+    let oak = [0.0, 0.5, 0.7, 0.8, 4.0, 0.6, 0.0, 0.0, 0.0, 7.0, 0.0, 0.0];
     let mut both = oak;
     (both[6], both[9]) = (0.5, 5.0);
     let hands = [
@@ -46,8 +48,15 @@ fn no_step_along_a_row_jumps() {
         hand(5.0, 0.0, 1.0),
         hand(5.0, 0.95, 0.5),
         both,
+        pointed(2.0),
     ];
-    for (row, [low, high]) in [(9, [1.0, 11.0]), (5, [0.0, 1.0]), (10, [0.0, 1.0])] {
+    let rows = [
+        (9, [1.0, 11.0]),
+        (5, [0.0, 1.0]),
+        (10, [0.0, 1.0]),
+        (11, [0.0, 0.3]),
+    ];
+    for (row, [low, high]) in rows {
         for mut leaf in hands.into_iter().chain((row != 9).then_some(oak)) {
             const STEPS: usize = 1_000;
             let mut last: Option<Vec<bool>> = None;
@@ -150,8 +159,10 @@ fn hand_without_teeth(veins: f32) -> Outline {
 /// stands as the law before them said.
 #[test]
 fn a_maple_and_an_oak_are_as_they_were() {
-    let maple = [0.0, 0.41, 0.72, 1.25, 3.0, 1.0, 1.0, 0.42, 22.0, 7.0, 0.0];
-    let oak = [0.0, 0.55, 0.6, 0.6, 5.0, 0.64, 0.0, 0.0, 0.0, 7.0, 1.0];
+    let maple = [
+        0.0, 0.41, 0.72, 1.25, 3.0, 1.0, 1.0, 0.42, 22.0, 7.0, 0.0, 0.0,
+    ];
+    let oak = [0.0, 0.55, 0.6, 0.6, 5.0, 0.64, 0.0, 0.0, 0.0, 7.0, 1.0, 0.0];
     let places = [
         [0.08, 0.1],
         [0.3, 0.3],
@@ -164,5 +175,123 @@ fn a_maple_and_an_oak_are_as_they_were() {
         for (now, was) in at(&leaf).into_iter().zip(was) {
             assert!((now - was).abs() < 1e-5, "{:?}", at(&leaf));
         }
+    }
+}
+
+/// A leaf along one midrib whose base is as pointed as `fullness` is high.
+fn pointed(fullness: f32) -> Outline {
+    let mut leaf = hand(7.0, 0.0, 0.0);
+    (leaf[1], leaf[2], leaf[6]) = (0.4, fullness, 0.0);
+    leaf
+}
+
+/// A pointed leaf's, a lime's, a redbud's, a plane's and a fig's.
+fn hearts() -> [Outline; 5] {
+    let mut lime = hand(7.0, 0.0, 0.0);
+    (lime[1], lime[2], lime[6]) = (0.35, 0.5, 0.0);
+    let round = hand_without_teeth(7.0);
+    [
+        pointed(1.3),
+        lime,
+        round,
+        hand(5.0, 0.33, 0.0),
+        hand(5.0, 0.5, 1.0),
+    ]
+}
+
+/// Where the leaf is drawn that grows `back` past its stalk: its lowest place
+/// left and right of the stalk, and its width.
+fn extent(mut v: Outline, back: f32) -> ([f32; 2], f32) {
+    const FINE: usize = 400;
+    v[11] = back;
+    let (mut low, mut wide) = ([1.0_f32; 2], [0.0_f32; 2]);
+    for k in 0..FINE * FINE {
+        let at = |k: usize| (k as f32 + 0.5) / FINE as f32;
+        let (s, side) = (at(k % FINE), 2.0 * at(k / FINE) - 1.0);
+        let on = margin(s, side, &ray_frame(s, side, &v), &v)[1] >= 0.0;
+        if on && side.abs() <= mesh_reach(s, &v) {
+            let half = usize::from(side > 0.0);
+            low[half] = low[half].min(s);
+            wide[half] = wide[half].max(side.abs());
+        }
+    }
+    (low, wide[0] + wide[1])
+}
+
+#[test]
+fn a_blade_grows_back_past_its_stalk_and_leaves_a_notch() {
+    let on = |v: &Outline, s: f32, side: f32| margin(s, side, &ray_frame(s, side, v), v)[1] >= 0.0;
+    for leaf in hearts() {
+        let (_, was) = extent(leaf, 0.0);
+        for back in [0.02_f32, 0.05, 0.1, 0.15, 0.2, 0.3] {
+            let mut v = leaf;
+            v[11] = back;
+            // The blade begins at the stalk's end, and nothing is beside the
+            // stalk but the lobes.
+            assert!(on(&v, back + 0.01, 0.0), "{v:?}: a gap at the stalk's end");
+            // On a palmate leaf it opens as the knob goes.
+            assert!(
+                v[6] > 0.0 && back < 0.03 || !on(&v, 0.75 * back, 0.0),
+                "{v:?}: no notch"
+            );
+            let (low, wide) = extent(leaf, back);
+            assert!((wide / was - 1.0).abs() < 0.03, "{v:?}: {wide} of {was}");
+            if back == 0.15 {
+                for deep in low.map(|low| back - low) {
+                    assert!((0.12..=0.17).contains(&deep), "{v:?}: {deep} deep");
+                }
+            }
+        }
+    }
+}
+
+/// The knob is where a palmate leaf's edge swells again on its way from the
+/// last main vein to the stalk.
+#[test]
+fn the_knob_at_the_stalk_goes_as_the_blade_grows_back() {
+    let knob = |mut v: Outline, back: f32| {
+        v[11] = back;
+        let turns = (0..=80).map(|k| 1.8 + 1.3 * k as f32 / 80.0);
+        let walk: Vec<_> = turns.map(|turn| edge(turn, &v)).collect();
+        let swells = walk.windows(2).map(|w| (w[1] - w[0]).max(0.0));
+        swells.sum::<f32>()
+    };
+    for leaf in &hearts()[3..] {
+        let [was, half, gone @ ..] = [0.0, 0.004, 0.03, 0.05, 0.15].map(|back| knob(*leaf, back));
+        assert!(was > 0.02 && half < was && half > 0.0, "{was} {half}");
+        assert!(gone.iter().all(|k| *k < 0.002), "{gone:?}");
+    }
+}
+
+/// No tab hangs under a pointed base: from the lobes' lowest place the edge
+/// widens all the way to the widest place, and turns nowhere at a corner.
+#[test]
+fn a_pointed_base_grows_broad_and_meets_its_lobes_without_a_corner() {
+    const STEP: f32 = 0.005;
+    for fullness in [0.25, 0.5, 1.0, 1.3, 2.5, 8.0] {
+        for back in [0.01, 0.03, 0.05, 0.1, 0.15, 0.2, 0.3] {
+            let mut v = pointed(fullness);
+            v[11] = back;
+            // Half the blade is about half as wide as it is long.
+            let edge: Vec<f32> = (0..80)
+                .map(|k| 0.5 * blade_envelope(k as f32 * STEP, &v))
+                .collect();
+            let turns: Vec<f32> = edge.windows(2).map(|w| (w[1] - w[0]).atan2(STEP)).collect();
+            assert!(turns.iter().all(|t| *t > 0.0), "{fullness} {back}: a tab");
+            // The lobe's own round is behind it.
+            let corner = turns[4..]
+                .windows(2)
+                .map(|w| w[1] - w[0])
+                .fold(0.0, f32::max);
+            assert!(corner < 0.1, "{fullness} {back}: a corner of {corner}");
+        }
+        // As pointed as it was without the row, and broad with it.
+        let near = |back: f32| {
+            let mut v = pointed(fullness);
+            v[11] = back;
+            blade_envelope(0.12, &v)
+        };
+        assert!(near(0.06) > 0.6, "{fullness}: {}", near(0.06));
+        assert!(near(0.03) >= near(0.0) && near(0.06) >= near(0.03));
     }
 }
