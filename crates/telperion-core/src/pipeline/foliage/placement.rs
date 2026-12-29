@@ -320,6 +320,9 @@ fn shoots(tree: &Tree, max_radius: f64) -> Vec<Vec<usize>> {
     let mut children = vec![Vec::new(); n];
     for i in 1..n {
         let at = stands[tree.nodes[i].parent.unwrap() as usize];
+        if tree.nodes[i].dead {
+            continue;
+        }
         if tree.nodes[i].position.distance(tree.nodes[at].position) > 1e-9 {
             stands[i] = i;
             children[at].push(i)

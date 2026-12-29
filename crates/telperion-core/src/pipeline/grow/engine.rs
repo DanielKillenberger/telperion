@@ -6,6 +6,7 @@ use super::arena::{
 };
 use super::convert::{stood, summer_limbs};
 use super::damage::{sever, CutOutcome, Ended};
+use super::dead;
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
 use super::lean_year::{drop_darkest, shed_costliest, Lit, Turn};
 use super::light::{sky_directions_tilted, LightField, LightScratch};
@@ -299,6 +300,7 @@ impl GrowthSession {
             cohorts: init_list,
             storage: Vec::new(),
             scars: Vec::new(),
+            dead: Vec::new(),
             root_frames: Vec::new(),
             reiter: Vec::new(),
             trims: Vec::new(),
@@ -440,6 +442,13 @@ impl GrowthSession {
                 &mut ended,
                 (self.age, tool, grain),
             )?;
+            let years_per_cm = self.traits.dead_wood_years_per_cm;
+            let dead = dead::meets(
+                &self.arena,
+                (&pose, &limbs, &placed),
+                region,
+                (self.age, years_per_cm),
+            )?;
             if pass.is_none() {
                 pass = trim(
                     &mut self.arena,
@@ -454,6 +463,7 @@ impl GrowthSession {
                 )?;
             }
             let Some(pass) = pass else {
+                total.severed += self.arena.dead_cut(&dead);
                 if total.removed_reserve > 0.0 {
                     // Reconcile multi-pass reserve accounting under one subtraction
                     // so `self.c_res == c_res_before - total.removed_reserve` holds
@@ -467,6 +477,7 @@ impl GrowthSession {
             self.arena.stood = before.clone();
             first = self.arena.unfolded.clone();
             compact_dead(&mut self.arena, &mut self.borne);
+            self.arena.keep_dead(&[], self.age, years_per_cm);
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
             total.removed_segments += pass.removed_segments;
@@ -545,6 +556,7 @@ impl GrowthSession {
     pub(crate) fn held(&self) -> usize {
         let a = &self.arena;
         let wood = size_of_val(&*a.segs) + size_of_val(&*a.cohorts) + size_of_val(&*self.borne);
+        let wood = wood + size_of_val(&*a.dead);
         let organs = size_of_val(&*a.storage) + size_of_val(&*a.scars) + size_of_val(&*a.reiter);
         let stood = a.stood.a_cut();
         let stood = stood.map_or(0, |s| size_of_val(s) + size_of_val(&*s.coats));
@@ -807,6 +819,8 @@ impl GrowthSession {
         let c_in = summer.c_gross + self.c_res;
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
+        let years_per_cm = traits.dead_wood_years_per_cm;
+        let ended = (years_per_cm > 0.0).then(|| self.arena.ended_early(y));
         let p2b = run_pass2b_turnover(&mut self.arena, &summer, &light, r_ls, n_sap, y, traits, mc);
         let n = self.arena.segs.len();
 
@@ -935,6 +949,9 @@ impl GrowthSession {
         self.arena
             .rings
             .record(column, &self.arena.segs, &p2b.snapshot.t_prev);
+        if let Some(ended) = ended {
+            self.arena.keep_dead(&ended, y, years_per_cm);
+        }
         if p2b.detached_count > 0 {
             compact_dead(&mut self.arena, &mut self.borne);
         }

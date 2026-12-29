@@ -537,11 +537,12 @@ impl GrowthSession {
         validate_wood_radial_cap(wood_radial_cap)?;
         self.validate_at(at)?;
         let mut owners = Vec::new();
-        let (family_at, mut tree) = self.tree_at_season(
-            pipeline::grow::SeasonPose::summer(),
-            detail,
-            growth.is_some().then_some(&mut owners),
-        )?;
+        let summer = pipeline::grow::SeasonPose {
+            passed: pipeline::grow::year_passed(at),
+            ..pipeline::grow::SeasonPose::summer()
+        };
+        let (family_at, mut tree) =
+            self.tree_at_season(summer, detail, growth.is_some().then_some(&mut owners))?;
         if let Some(g) = growth.as_mut() {
             let segs = &self.inner.arena().segs;
             g.new_nodes = owners

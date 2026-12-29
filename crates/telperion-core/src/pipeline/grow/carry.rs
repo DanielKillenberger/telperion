@@ -3,6 +3,7 @@
 
 use super::arena::{Arena, ArenaStocks};
 use super::competition::{CrownSummary, ExternalCanopy};
+use super::dead::DeadPiece;
 use super::engine::GrowthSession;
 use super::light::LightField;
 use super::rest::{take, Small};
@@ -77,6 +78,9 @@ plain! {
     ExternalCanopy { 0 }
     Wood { gap, base, top, depth }
     Scar { parent, station, heading, radius, year }
+    DeadPiece {
+        on, on_dead, onward, key, year, at, off, way, side, radius, tip, wide
+    }
     Trim { seg, share }
     TwigEnd { seg, length, run, saw }
     Hung { key, lever, length, order }
@@ -339,6 +343,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         cohorts: _,
         storage,
         scars,
+        dead,
         reiter,
         root_frames,
         trims,
@@ -384,6 +389,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
     put_all(&mut out, &small.cohorts)?;
     put_all(&mut out, storage)?;
     put_all(&mut out, scars)?;
+    put_all(&mut out, dead)?;
     put_all(&mut out, reiter)?;
     put_all(&mut out, root_frames)?;
     put_all(&mut out, trims)?;
@@ -429,6 +435,7 @@ pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Smal
         cohorts: Vec::new(),
         storage: get_all(from)?,
         scars: get_all(from)?,
+        dead: get_all(from)?,
         reiter: get_all(from)?,
         root_frames: get_all(from)?,
         trims: get_all(from)?,

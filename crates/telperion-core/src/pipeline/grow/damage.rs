@@ -121,6 +121,7 @@ fn truncate(arena: &mut Arena, i: usize, t: f64) {
     s.dormant_buds *= t;
     s.flags &= !FLAG_TERMINAL_ALIVE;
     thin(arena, i, t);
+    arena.dead_shorten(i, t);
 }
 
 /// Leaves the share `t` of each cohort's shoots on segment `i`.

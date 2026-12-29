@@ -17,6 +17,14 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 - **Limbs beside the trunk no longer fall as one stiff body with it.** A level cut through a birch gives one piece for the trunk and one for each limb nothing joins to it, heaviest first, each with its weight and its middle.
 - **Twigs too light for a body fall and lie down by themselves.** They come in one last piece; call its `fall(seconds)` in every frame. Below which weight a stem counts as light is an option, 1 kg unless you say otherwise.
 
+### Old trees may keep their dead limbs
+
+You change no code, and no shipped tree changes.
+
+- **One new row, `/traits/form/deadWoodYearsPerCm`: how long a dead limb stands, by its thickness.** At 4, a limb 5 cm thick stands 20 years. Its thin ends go first, so a long limb shortens to a stub before it falls. At 0, the default, a limb is gone the year it dies, as before. The living tree is the same at every value.
+- **A saw takes dead limbs too**, and a tree that is saved or handed to another worker keeps them.
+- Still missing: dead limbs have the bark colour of living ones and sway like them. The top of a tree never dies.
+
 ### A limb the saw only grazes falls when a cut tree is opened again
 
 This is for a tree that is cut and saved: in C, Unreal and Rust. You change no code, and the cuts you stored stay as they are.
