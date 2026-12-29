@@ -10,7 +10,7 @@ use crate::pipeline::surface::{Curve, CurveRun};
 use crate::pipeline::{self, Built, Request};
 use crate::presets::{Family, Preset};
 use crate::tree::{Node, Tree};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 fn family(preset: Preset, seed: u32, age: f64, years_per_cm: f64) -> Family {
     let mut family = preset.parameters();
@@ -139,48 +139,48 @@ fn drawn(session: &GrowthSession, family: &Family, passed: f64) -> Tree {
 }
 
 #[test]
-fn dead_wood_wears_through_the_turn_of_a_year_without_a_jump() {
+fn dead_wood_wears_away_all_through_a_year() {
     for (preset, seed, age) in TREES {
         let family = family(preset, seed, age, 6.);
-        let mut session = session(&family);
-        let whole = |s: &GrowthSession, passed| drawn(s, &family, passed);
-        let steps = [0., 0.25, 0.5, 0.75, 1.].map(|at| standing(&whole(&session, at)));
+        let session = session(&family);
+        let stands = |passed| standing(&drawn(&session, &family, passed));
+        let steps = [0., 0.25, 0.5, 0.75, 1.].map(stands);
         let wears = steps.windows(2).all(|w| w[1] <= w[0] + 1e-9);
         assert!(wears && steps[4] < steps[0], "{preset:?}: {steps:?} m");
-        let before = whole(&session, 1.);
-        let old: BTreeSet<u64> = session.arena().dead.iter().map(|p| p.key).collect();
-        let living =
-            |s: &GrowthSession| -> BTreeSet<u64> { s.arena().segs.iter().map(|s| s.key).collect() };
-        let lived = living(&session);
-        session.grow_to(age as u32 + 1);
-        let after = whole(&session, 0.);
-        let still = living(&session);
-        // How far the nodes both years draw have moved, of the dead limbs that
-        // stood already and of the living.
-        let mut moved = [0.0f64; 2];
-        let mut of = [0usize; 2];
-        let at: BTreeMap<u64, &Node> = before
-            .nodes
-            .iter()
-            .map(|n| (n.identity.birth_order(), n))
-            .collect();
-        for node in &after.nodes[1..] {
-            let key = node.identity.birth_order();
-            let Some(was) = at.get(&key).filter(|was| was.dead == node.dead) else {
-                continue;
-            };
-            let known = if node.dead { &old } else { &lived };
-            let both = (0..4).any(|n| known.contains(&key.wrapping_sub(n)));
-            if both && (node.dead || still.contains(&key) || still.contains(&key.wrapping_sub(1))) {
+    }
+}
+
+/// From birth on, a dead limb moves no more at the turn of a year than the
+/// living do, and neither does one that dies.
+#[test]
+fn no_dead_limb_jumps_at_the_turn_of_a_year() {
+    for (preset, seed, age) in TREES {
+        let family = family(preset, seed, age, 6.);
+        let mut session = session(&Family {
+            age: 5.,
+            ..family.clone()
+        });
+        let mut before = drawn(&session, &family, 1.);
+        let mut told = 0;
+        for year in 6..=age as u32 {
+            session.grow_to(year);
+            let after = drawn(&session, &family, 0.);
+            let key = |n: &Node| n.identity.birth_order();
+            let at: BTreeMap<u64, &Node> = before.nodes.iter().map(|n| (key(n), n)).collect();
+            // How far the nodes of both years moved, living and dead.
+            let mut moved = [0.0f64; 2];
+            for node in &after.nodes[1..] {
+                let Some(was) = at.get(&key(node)) else {
+                    continue;
+                };
                 let k = usize::from(node.dead);
-                of[k] += 1;
+                told += k;
                 moved[k] = moved[k].max(was.position.distance(node.position));
             }
+            assert!(moved[1] <= moved[0], "{preset:?} {year}: {moved:?}");
+            before = drawn(&session, &family, 1.);
         }
-        assert!(
-            of[1] > 0 && moved[1] <= moved[0].max(0.01),
-            "{preset:?}: {moved:?}"
-        );
+        assert!(told > 100, "{preset:?} tells {told}");
     }
 }
 
