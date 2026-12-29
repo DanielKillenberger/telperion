@@ -31,7 +31,7 @@ Who asked: the host, 29 Dec 2026. No shipped tree has such leaves, but the tree 
 **Cause.** From the second leaf on a shoot drew no stalk. It pulled the blade's lowest corner to the twig, so the blade tapered down to it. With a notch the mask cuts that part away.
 
 **Built, 29 Dec 2026.**
-- A notched leaf keeps one side of its stalk, four triangles, on corners the shoot already stored (`spray/seat.rs`). Over the row's first two hundredths its lowest corner goes back from the twig to its own place, and the stalk grows from nothing to full width.
+- A notched leaf keeps one side of its stalk, four triangles, on corners the shoot already stored (`spray/seat.rs`). Over the row's first two hundredths its lowest corner goes back from the twig to its own place, and the stalk grows from nothing to full width. A stalk too thin for its triangles to have an area is left out of them, and the clusters of the middle level take their width from the blades alone, so the first trace of a notch changes nothing else (review, round 1).
 - A willow's leaf made 5 by 1 cm on a stalk of 2 cm, `cordation` 0.15: the shoot's finest level has 884 triangles, 160 of them the new stalks of 40 leaves. Its coarser levels have 6, 64 and 120.
 - The leaf meshes of 20 shipped trees are the same before and after.
 - On a grown tree the coarser levels are often made anew afterwards (`steps.rs`), of the parts seen most, and the stalks are not among them. Drawn at 640 pixels where those levels take over, at 3.5 and 11.5 m, the shoot looks as it does on its finest level. The stalk is a tenth of a pixel wide there.
@@ -39,6 +39,7 @@ Who asked: the host, 29 Dec 2026. No shipped tree has such leaves, but the tree 
 **Known weak spots.**
 - A leaf with so few sections that its shoot already drew whole stalks on the finest level gets the stalk on its next level at once, not by degree. Left so (host, 29 Dec 2026).
 - One side of a stalk is a flat strip, and seen on edge it vanishes. Left so (host, 29 Dec 2026).
+- The card's width is counted in cells of a grid, so a trace of a notch can move it by a cell, about 0.02 mm on a shoot of leaves 5 mm long.
 
 ## Open Questions
 

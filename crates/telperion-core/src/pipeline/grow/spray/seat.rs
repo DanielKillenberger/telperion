@@ -1,7 +1,7 @@
 //! How each leaf of a shoot of narrow leaves stands on the twig. A plain
 //! leaf's blade is drawn down to it, for a few triangles fewer. Of a notched
 //! one the mask cuts just that part away, so it keeps its stalk.
-use super::stands_on_peg;
+use super::{keep_solid, stands_on_peg};
 use crate::math::Vec3;
 use crate::pipeline::foliage::Element;
 use std::borrow::Cow;
@@ -42,6 +42,15 @@ impl<'a> Seat<'a> {
         [blade, &self.base.indices[first..first + 12]]
             .concat()
             .into()
+    }
+
+    /// Lets go what a seated copy's triangles, those of `list` past `first`,
+    /// hold without an area: a stalk begins at no width.
+    pub fn keep(&self, positions: &[Vec3], list: &mut Vec<u32>, first: usize) {
+        if self.peg.is_some() && self.free > 0. {
+            let copy = list.split_off(first);
+            keep_solid(positions, &copy, list);
+        }
     }
 
     /// Seats a copy, its vertices `at`, on the twig at `foot`: the blade's
