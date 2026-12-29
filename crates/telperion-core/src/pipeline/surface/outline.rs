@@ -71,8 +71,10 @@ pub(crate) fn entered(
         samples::sample_path(
             tree, height, params, extra, &paths, run, &distance, &mut line,
         );
-        let at = first_entry(&line, region, run.parent != usize::MAX)?;
         let nodes = &paths.nodes[run.start..run.end];
+        // A cane on ground of its own is borne by none, as in the drawn curve.
+        let borne = run.parent != usize::MAX && !tree.grounded_cane(nodes[1]);
+        let at = first_entry(&line, region, borne)?;
         let k = (1..nodes.len()).find(|&k| distance[nodes[k]] >= at)?;
         let [below, on] = [nodes[k - 1], nodes[k]];
         let (mut from, mut longer) = (distance[below], 1.0);
