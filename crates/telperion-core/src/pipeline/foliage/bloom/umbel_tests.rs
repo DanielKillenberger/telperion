@@ -5,7 +5,7 @@ use crate::tree::{Node, NodeIdentity, WoodBloom};
 
 /// Sixty sessile umbels on the side of a level shoot, one a node.
 pub(super) fn umbels(p: &BloomParams) -> Vec<Vec<(Matrix, f64)>> {
-    let share = |(m, s): (Matrix, [u8; 4])| (m, f64::from(s[3]) / 255.);
+    let share = |(m, s): (Matrix, [u8; 6])| (m, f64::from(s[3]) / 255.);
     let clusters = staged(p).into_iter();
     clusters
         .map(|c| c.into_iter().map(share).collect())
@@ -13,7 +13,7 @@ pub(super) fn umbels(p: &BloomParams) -> Vec<Vec<(Matrix, f64)>> {
 }
 
 /// The same clusters with each floret's stage of growth.
-pub(super) fn staged(p: &BloomParams) -> Vec<Vec<(Matrix, [u8; 4])>> {
+pub(super) fn staged(p: &BloomParams) -> Vec<Vec<(Matrix, [u8; 6])>> {
     let mut shoot = Node::root();
     shoot.position = Vec3::new(1., 3., 0.);
     shoot.parent = Some(0);

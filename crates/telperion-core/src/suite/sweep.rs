@@ -116,6 +116,8 @@ const HELD: &[&str] = &[
     "/bloom/lowerLipScale",
     "/bloom/stamenLength",
     "/bloom/petalody",
+    "/bloom/axisGrowth",
+    "/bloom/persistence",
     "/canopy/clumpSystemOrder",
     "/canopy/limbClumping",
     "/canopy/rosetteFronds",

@@ -11,6 +11,9 @@ pub(super) struct Ovary {
     pub load: f64,
     /// The most it has weighed: a stalk that bent keeps its bend.
     pub borne: f64,
+    /// How much of its scales stays, and how far they stand open.
+    pub held: f64,
+    pub open: f64,
 }
 
 pub(super) fn active(p: &BloomParams) -> bool {
@@ -33,6 +36,8 @@ pub(super) fn develop(p: &BloomParams, (key, opening): (u64, f64), now: f64, vig
         ripe: smooth((u - 0.5 * ripe) / (0.5 * ripe)),
         load: weighs(scale),
         borne: weighs(set * grown),
+        held: 1. - smooth((u - p.persistence * (ripe + 2. * half)) / half),
+        open: smooth((u - ripe) / half),
     }
 }
 

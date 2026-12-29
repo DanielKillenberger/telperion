@@ -100,7 +100,9 @@ pub(crate) fn states(instances: &Instances) -> Vec<u8> {
     let mut padded = Vec::with_capacity(development.len() * 8);
     for (i, state) in development.iter().enumerate() {
         padded.extend_from_slice(state);
-        padded.extend_from_slice(&[raw.get(i).copied().unwrap_or(255), 0, 0, 0]);
+        let sky = raw.get(i).copied().unwrap_or(255);
+        let cone = instances.scales.get(i);
+        padded.extend(cone.map_or([sky, 0, 0, 0], |&[size, open]| [sky, size, open, 255]));
     }
     padded
 }

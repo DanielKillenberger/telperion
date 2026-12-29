@@ -1057,7 +1057,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
-    "site": "if self . positions . iter ( ) . any ( | p | ! p . is_finite ( ) | | [ p . x , p . y , p . z ] . iter ( ) . any ( | v | ! ( * v as f32 ) . is_finite ( ) ) ) | | ! self . indices . len ( ) . is_multiple_of ( 3 ) | | self . indices . iter ( ) . any ( | i | * i as usize > = self . positions . len ( ) ) | | ( ! self . coords . is_empty ( ) & & self . coords . len ( ) ! = 2 * self . positions . len ( ) ) {",
+    "site": "if self . positions . iter ( ) . any ( | p | ! p . is_finite ( ) | | [ p . x , p . y , p . z ] . iter ( ) . any ( | v | ! ( * v as f32 ) . is_finite ( ) ) ) | | ! self . indices . len ( ) . is_multiple_of ( 3 ) | | self . indices . iter ( ) . any ( | i | * i as usize > = self . positions . len ( ) ) | | ( ! self . coords . is_empty ( ) & & self . coords . len ( ) ! = 2 * self . positions . len ( ) ) | | ( ! self . hinges . is_empty ( ) & & self . hinges . len ( ) ! = self . positions . len ( ) ) {",
     "classification": "parameter",
     "reason": "Existing named parameter/geometry validation rejects invalid input explicitly; it does not silently truncate generation."
   },
@@ -9334,6 +9334,36 @@
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no strands."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Keeps the half-width of a cone's outline real where rounding would take a root of less than nought; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". max ( 1e - 3 )",
+    "classification": "algorithm",
+    "reason": "A scale that need not turn keeps a turn too small to see, because a turn of nought marks a corner that is no scale; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of the scales that stand along the axis is a share of one; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A scale's place along the axis is a share of its length, so a count below the scales asked for never puts one past the tip; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/scales.rs",
+    "site": ". min ( CLOSED + 0 . 4 * lean + FOOT . 0 * low )",
+    "classification": "algorithm",
+    "reason": "A closed scale lies no wider than an open one, so opening never folds it inward; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",

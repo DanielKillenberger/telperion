@@ -29,7 +29,13 @@ pub(super) fn over(e: &mut Element, coarse: &mut [u32], whole: &[u32], centre: V
     let sky = Sky::over(&e.positions, whole);
     let hidden = sky.hidden(&e.positions, whole);
     let seen = (&sky, None, hidden);
-    own(e, coarse, seen, (up, 1.5, up != 1.), |_| centre)
+    // A scale grows about its own foot.
+    let feet = e.hinges.clone();
+    let foot = |i: usize| match feet.get(i) {
+        Some(&[[x, y, z], turn]) if turn != [0.; 3] => Vec3::new(x.into(), y.into(), z.into()),
+        _ => centre,
+    };
+    own(e, coarse, seen, (up, 1.5, up != 1.), foot)
 }
 
 /// Gives `coarse` corners of its own, as much farther from where `middle`
@@ -83,6 +89,10 @@ fn own(
             let to = grown(i, e.positions[i], size);
             farthest = farthest.max((to - e.positions[i]).length());
             e.positions.push(to);
+            if let Some(&hinge) = e.hinges.get(i) {
+                e.hinges.resize(e.positions.len() - 1, Default::default());
+                e.hinges.push(hinge);
+            }
             e.coords.extend([e.coords[2 * i] * up, e.coords[2 * i + 1]]);
             e.positions.len() as u32 - 1
         });

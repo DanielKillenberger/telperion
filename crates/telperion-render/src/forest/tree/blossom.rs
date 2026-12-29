@@ -150,6 +150,7 @@ fn element_of(whole: &Element, part: Part) -> Option<Element> {
         level_indices: Vec::new(),
         levels: Vec::new(),
         stalk: 0.0,
+        hinges: Vec::new(),
     };
     let mut kept = |triangles: &[u32]| -> Vec<u32> {
         let triangles = triangles.as_chunks::<3>().0.iter();
@@ -210,6 +211,7 @@ mod tests {
                 deviation: 0.0,
             }],
             stalk: 0.0,
+            hinges: Vec::new(),
         };
         let petals = element_of(&whole, Part::Petals).unwrap();
         assert_eq!((petals.positions.len(), petals.coords.len()), (3, 6));

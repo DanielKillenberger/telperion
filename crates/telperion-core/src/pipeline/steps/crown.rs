@@ -8,7 +8,7 @@ use super::{
     facing::{normals, Facing},
     fit::{Fit, Own},
     levels::{CrownPiece, Stamp},
-    parts::{skin, Mesh},
+    parts::{tissue, Mesh, Stage},
     solid::Solid,
     spread::Spread,
     StepFoliage,
@@ -71,7 +71,7 @@ pub(super) struct Crown<'a> {
     held: (Vec3, Vec3),
     /// Where the coarsest mesh lies at each stage of growth there is, before
     /// it is placed; one stage where none is told.
-    stages: Vec<([u8; 2], Spread)>,
+    stages: Vec<(Stage, Spread)>,
     /// What the faces of its leaf look at, for `balance`.
     looks: Vec<Vec3>,
 }
@@ -102,7 +102,10 @@ impl<'a> Crown<'a> {
         if drawn.is_empty() {
             return None;
         }
-        let fruit = element.level_indices.iter().any(|&v| skin(element, v));
+        let fruit = element
+            .level_indices
+            .iter()
+            .any(|&v| tissue(element, v) > 0);
         let orders = if fruit { &[false, true][..] } else { &[false] };
         let mesh = |&ripe: &bool| Mesh::of(element, coarsest, ripe);
         let mut crown = Self {
@@ -118,7 +121,7 @@ impl<'a> Crown<'a> {
             looks: Vec::new(),
         };
         let mut stages = match instances.development.is_empty() {
-            true => vec![[255, 255]],
+            true => vec![[255; 4]],
             false => crown
                 .drawn
                 .iter()
@@ -130,7 +133,7 @@ impl<'a> Crown<'a> {
         let all = crown.meshes[0].len();
         let lies = |stage| (stage, Spread::of(&crown.piece(stage, all)));
         crown.stages = stages.into_iter().map(lies).collect();
-        let whole = crown.piece([255, 255], all);
+        let whole = crown.piece([255; 4], all);
         crown.looks = crown.meshes[0].faces(&whole).collect();
         if bare == 0 {
             crown.facing = crown.faced();
@@ -170,7 +173,7 @@ impl<'a> Crown<'a> {
 
     /// How the blades of its coarsest mesh lean.
     fn faced(&self) -> Option<Facing> {
-        let whole = self.piece([255, 255], self.meshes[0].len());
+        let whole = self.piece([255; 4], self.meshes[0].len());
         let along = Spread::of(&whole).axes(Vec3::Y, Vec3::Z).0[0];
         Facing::of(self.element, along, &self.meshes[0], &whole)
     }
@@ -191,27 +194,28 @@ impl<'a> Crown<'a> {
         self.drawn.iter().map(middle)
     }
 
-    /// How far a flower's petals and its fruit's skin have grown.
-    fn stage(&self, i: usize) -> [u8; 2] {
+    /// How far the organ `i` has grown.
+    fn stage(&self, i: usize) -> Stage {
         let stage = self.instances.development.get(i);
-        stage.map_or([255, 255], |s| [s[0], s[1]])
+        let [scales, open] = self.instances.scales.get(i).copied().unwrap_or_default();
+        stage.map_or([255; 4], |s| [s[0], s[1], scales, open])
     }
 
-    fn grown(&self, vertex: u32, stage: [u8; 2]) -> Vec3 {
+    fn grown(&self, vertex: u32, stage: Stage) -> Vec3 {
         let (v, e) = (vertex as usize, self.element);
-        let skin = stage[0] != stage[1] && skin(e, vertex);
-        e.positions[v] * (f64::from(stage[usize::from(skin)]) / 255.0)
+        let of = |byte: u8| f64::from(byte) / 255.0;
+        e.posed(v, of(stage[3])) * of(stage[tissue(e, vertex)])
     }
 
     /// The coarsest mesh, led by what has grown the larger at `stage`: petals
     /// or skin. One yet to grow, or fallen, would leave a piece with nothing.
-    fn mesh(&self, stage: [u8; 2]) -> &Mesh {
+    fn mesh(&self, stage: Stage) -> &Mesh {
         let leads = |ripe: &&Mesh| ripe.share(stage, 1) > self.meshes[0].share(stage, 1);
         self.meshes.get(1).filter(leads).unwrap_or(&self.meshes[0])
     }
 
     /// The vertices of the coarsest mesh's first `parts` at a stage of growth.
-    fn piece(&self, stage: [u8; 2], parts: usize) -> Vec<Vec3> {
+    fn piece(&self, stage: Stage, parts: usize) -> Vec<Vec3> {
         let of = |&v: &u32| self.grown(v, stage);
         self.mesh(stage).first(parts).0.iter().map(of).collect()
     }
@@ -227,7 +231,7 @@ impl<'a> Crown<'a> {
     }
 
     fn cover_each(&self, covers: &mut [Cover], cut: Option<Cutout>) {
-        let mut solids: Vec<([u8; 2], Solid)> = Vec::new();
+        let mut solids: Vec<(Stage, Solid)> = Vec::new();
         for &i in &self.drawn {
             let m = &self.matrix(i);
             let stage = self.stage(i as usize);
@@ -316,7 +320,7 @@ impl<'a> Crown<'a> {
         largest: impl Iterator<Item = u32>,
         mut each: impl FnMut(usize, &[u32], (&Mesh, usize), f64, &Own),
     ) {
-        let whole = |parts| Own::of(self.piece([255, 255], parts));
+        let whole = |parts| Own::of(self.piece([255; 4], parts));
         let grown: Vec<Own> = (1..=self.meshes[0].len()).map(whole).collect();
         for (k, (group, largest)) in pieces.groups.iter().zip(largest).enumerate() {
             let group = &pieces.order[group.clone()];

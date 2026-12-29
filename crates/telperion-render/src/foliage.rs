@@ -60,14 +60,22 @@ pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
         &element.level_indices,
     );
     let uv = buffer::attributes(&element.coords, element.positions.len() * 2);
-    uv.chunks_exact(2)
+    let mut each = uv
+        .chunks_exact(2)
         .zip(sheets.frames)
         .zip(sheets.pivots)
         .zip(sheets.faces)
         .flat_map(|(((c, frame), pivot), face)| {
             c.iter().copied().chain(frame).chain(pivot).chain(face)
         })
-        .collect()
+        .collect::<Vec<f32>>();
+    // A flower reads neither where its petals stand nor how they face, so a
+    // cone's hinges take those places.
+    for (row, [foot, turn]) in each.chunks_exact_mut(COORD_FLOATS).zip(&element.hinges) {
+        row[6..9].copy_from_slice(foot);
+        row[10..13].copy_from_slice(turn);
+    }
+    each
 }
 
 /// The element's own vertex normals, area-weighted over the triangles that

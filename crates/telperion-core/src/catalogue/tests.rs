@@ -204,9 +204,12 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // a fruit's flat sides, its wing and its two parts 506 through 512, a pod's length 513,
     // the stamens of a double flower that are petals 514,
     // how readily a shoot hardens 515 and how long its thorn grows 516.
+    // how far a flower's inner petals stand along the fruit and how long they stay 522 and 523:
+    // 517 through 521 belong to rows still being built.
     // Retired `/canopy/divergence` vacated 24, the two rows of a trunk kept bare to a height 343
     // and 390, and `/traits/form/limbLift` 371.
     let expected: Vec<u16> = (0..=516)
+        .chain([522, 523])
         .filter(|r| !(13..=15).contains(r) && ![24, 343, 371, 390].contains(r))
         .collect();
     assert_eq!(ranks, expected);

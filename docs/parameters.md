@@ -3169,7 +3169,7 @@ A stamen's length in metres, from the floret's centre.
 
 A stamen's width in metres.
 
-- real, m, [0.00001, 0.01], default 0.0004
+- real, m, [0.00001, 0.05], default 0.0004
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 19, as invalid input `bloom stamen width`
 - dormant: no flowering, or `stamens` zero
@@ -3183,6 +3183,26 @@ The share of a flower's stamens that have grown into petals, as in the double fl
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 53, as invalid input `bloom petalody`
 - dormant: no flowering, or `stamens` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/axisGrowth`
+
+Share of its fruit's length a flower's inner petals stand along, in one spiral up its axis. At nought they all stand in one place.
+
+- real, share of the fruit's length, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 54, as invalid input `bloom axis growth`
+- dormant: no fruit set, or `stamens` or `petalody` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/persistence`
+
+How long a flower's inner petals stay: up to one, for that share of the fruit's time, growing with it as a cone's scales do. They are then as large as `stamenLength` and `stamenWidth` say.
+
+- real, years, [0, 30], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Bloom site, rank 55, as invalid input `bloom persistence`
+- dormant: no fruit set, or `stamens` or `petalody` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/scatter`
@@ -3709,7 +3729,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/stamenWidth` while the group is on; unset, the natural row.
 
-- optional real, m, [0.00001, 0.01], default unset
+- optional real, m, [0.00001, 0.05], default unset
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 19, as invalid input `supernatural bloom stamenWidth`
 - dormant: `/supernatural/enabled` off

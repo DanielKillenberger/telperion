@@ -299,8 +299,33 @@ pub struct Element {
     /// fn-297): laid from the instance by the draw, not stored in
     /// `positions`, so bounds add it about each origin. Zero on a leaf.
     pub stalk: f64,
+    /// The hinge of every corner of a cone's scales: the scale's foot, and the
+    /// axis it turns about there to close, as long as the angle in radians.
+    /// `positions` have it open. Nought on every other corner of the element,
+    /// and empty where it has no scale.
+    pub hinges: Vec<[[f32; 3]; 2]>,
 }
 impl Element {
+    /// Where corner `i` stands with its scale `open`, one being wide.
+    pub fn posed(&self, i: usize, open: f64) -> Vec3 {
+        let at = self.positions[i];
+        let Some(&[foot, turn]) = self.hinges.get(i) else {
+            return at;
+        };
+        let [foot, turn] = [foot, turn].map(|[x, y, z]| Vec3::new(x.into(), y.into(), z.into()));
+        match turn.length() {
+            angle if angle > 0. => foot + (at - foot).rotate(turn / angle, angle * (1. - open)),
+            _ => at,
+        }
+    }
+
+    /// Corner `i` open and, where that is elsewhere, half and quite closed.
+    pub(crate) fn poses(&self, i: usize) -> impl Iterator<Item = Vec3> + '_ {
+        let hinged = self.hinges.get(i).is_some_and(|h| h[1] != [0.; 3]);
+        let poses: &[f64] = if hinged { &[1., 0.5, 0.] } else { &[1.] };
+        poses.iter().map(move |open| self.posed(i, *open))
+    }
+
     /// The surface its finest triangles draw, in square metres.
     pub(crate) fn surface(&self) -> f64 {
         self.surface_of(&self.indices)
@@ -365,8 +390,8 @@ impl Element {
         for &i in self.indices.iter().chain(drawn.flatten()) {
             used[i as usize] = true;
         }
-        let each = self.positions.iter().zip(used);
-        each.filter(|(_, used)| *used).map(|(p, _)| *p).collect()
+        let used = used.iter().enumerate().filter(|(_, used)| **used);
+        used.flat_map(|(i, _)| self.poses(i)).collect()
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -380,6 +405,7 @@ impl Element {
                 .iter()
                 .any(|i| *i as usize >= self.positions.len())
             || (!self.coords.is_empty() && self.coords.len() != 2 * self.positions.len())
+            || (!self.hinges.is_empty() && self.hinges.len() != self.positions.len())
         {
             return Err(Error::InvalidInput("leaf element"));
         }

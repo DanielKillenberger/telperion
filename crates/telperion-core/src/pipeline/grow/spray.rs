@@ -947,6 +947,7 @@ fn build_conifer_frond(
     )?;
     Ok((
         Element {
+            hinges: Vec::new(),
             section_roundness: base.section_roundness,
             positions,
             indices,
@@ -1118,6 +1119,7 @@ fn copies(base: Element, k: usize, at: &mut dyn FnMut(usize) -> (Vec3, f64)) -> 
         });
     }
     Ok(Element {
+        hinges: Vec::new(),
         section_roundness: base.section_roundness,
         positions,
         indices,

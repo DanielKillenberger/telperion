@@ -125,6 +125,8 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/bloom/spreadVariation", 0.0),
     ("/bloom/stalkBranching", 0.0),
     ("/bloom/petalody", 0.0),
+    ("/bloom/axisGrowth", 0.0),
+    ("/bloom/persistence", 0.0),
     ("/bloom/fruitSet", 0.0),
     ("/bloom/ovaryExpansion", 1.0),
     ("/bloom/axialExpansion", 1.0),

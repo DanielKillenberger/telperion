@@ -1,7 +1,7 @@
 //! The petals of a double flower past its first ring: stamens that have grown
 //! into petals (`/bloom/petalody`). Each stands a little further in than the
 //! last, is nearer a stamen still in length and width, and more upright.
-use super::{cover, petal, BloomParams, Cut, Element, ElementParams};
+use super::{cover, petal, scales, BloomParams, Cut, Element, ElementParams};
 use std::f64::consts::PI;
 
 /// How much nearer a stamen each ring is than the ring round it: in length,
@@ -37,10 +37,12 @@ pub(super) fn append(p: &BloomParams, blade: &ElementParams, e: &mut Element) ->
                 least + (1. - least) * share
             };
             let long = of(p.petal_length, p.stamen_length);
-            let wide = of(p.petal_width, p.stamen_width) / long;
-            let size = long * (drawn_of - i as f64).min(1.);
+            let wide = of(p.petal_width, p.stamen_width);
+            let stand = scales::stand(p, (at, count), [long, wide, p.open * share]);
+            let size = stand.long * (drawn_of - i as f64).min(1.);
             let turn = PI / p.petals + golden * i as f64;
-            let first = petal.lay(e, turn, p.open * share, (wide, size));
+            let first = petal.lay(e, turn, stand.open, (stand.wide / stand.long, size));
+            scales::hang(p, e, first, turn, &stand);
             for (out, (level, far)) in drawn.iter_mut().zip(DRAWN) {
                 if far == distant {
                     out.extend(petal.levels[level].petals.iter().map(|k| first + k));

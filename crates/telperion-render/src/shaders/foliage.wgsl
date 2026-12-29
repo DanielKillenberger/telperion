@@ -170,7 +170,7 @@ fn placement_tint(id: u32, words: vec3<u32>) -> f32 {
 fn placement_depth(id: u32, at: vec3f) -> f32 {
     if (u.crown_shade.w > 0.5) {
         var sky = leaf_sky_visibility(id);
-        sky = f32(sky_vis_buf[id * 2u + 1u]) / 255.0; // FRUIT
+        sky = unpack4x8unorm(sky_vis_buf[id * 2u + 1u]).x; // FRUIT
         return 1.0 - sky;
     }
     return depth_in_crown(at);
@@ -217,6 +217,16 @@ fn foliage_pose(id: u32, seat: vec3f) -> LimbTransform {
     return studio_wind(blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]),
         u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
 }
+
+/// The sky a flower sees, how large its cone's scales are, how far they stand
+/// open, and one where it has any.
+fn cone_state(id: u32) -> vec4f { return unpack4x8unorm(sky_vis_buf[id * 2u + 1u]); } // FRUIT
+/// A scale's colour: its petal's until the petals fall, green as the young
+/// fruit then, and the fruit's own once it is `ripe`.
+fn scale_colour(petal: vec3f, petals: f32, ripe: f32) -> vec3f { // FRUIT
+    let young = mix(vec3f(0.10, 0.24, 0.028), petal, saturate(petals)); // FRUIT
+    return mix(young, u.leaf_dead.rgb, ripe); // FRUIT
+} // FRUIT
 
 struct FruitSun { projection: mat4x4f, at_rest: f32 } // FRUIT
 @group(2) @binding(0) var<uniform> fruit_sun: FruitSun; // FRUIT
@@ -318,7 +328,15 @@ fn vertex(
     expanded.x *= chir;
     leaf_nrm.x *= chir;
     let organ_state = unpack4x8unorm(sky_vis_buf[id * 2u]); // FRUIT
-    if (!stalk) { // FRUIT
+    let cone = cone_state(id); // FRUIT
+    let angle = select(0.0, length(face), cone.w > 0.0 && !stalk); // FRUIT
+    if (angle > 0.0) { // FRUIT
+        // A scale's hinge: `pivot` is its foot and `face` turns it shut.
+        let turn = 0.5 * angle * (1.0 - cone.z); // FRUIT
+        let q = vec4f(face * (sin(turn) / angle), cos(turn)); // FRUIT
+        leaf_pos = (pivot.xyz + qrot(q, leaf_pos - pivot.xyz)) * cone.y; // FRUIT
+        leaf_nrm = qrot(q, leaf_nrm); // FRUIT
+    } else if (!stalk) { // FRUIT
         leaf_pos *= select(organ_state.x,organ_state.y,skin); // FRUIT
     } // FRUIT
     var world = placement * vec4<f32>(leaf_pos * leaf_draw_scale, 1.0);
@@ -495,6 +513,14 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // from their base up the row's share of their length, and the stamens,
     // which stand at the base, take it whole. None on a leaf.
     let petal = flower && unit.stalk < 0.5 && in.coord.x > 0.0;
+    let cone = cone_state(in.unit.x); // FRUIT
+    if (petal && cone.w > 0.0) { // FRUIT
+        let row = in.unit.y * 13u + 10u; // FRUIT
+        if (any(vec3f(sheets[row], sheets[row + 1u], sheets[row + 2u]) != vec3f(0.0))) { // FRUIT
+            let grown = unpack4x8unorm(sky_vis_buf[in.unit.x * 2u]); // FRUIT
+            face = scale_colour(face, grown.x / max(cone.y, 1e-3), grown.z); // FRUIT
+        } // FRUIT
+    } // FRUIT
     if (u.bloom_eye.w > 0.0) {
         face = mix(face, u.bloom_eye.rgb, eye_share(in.coord.x, u.bloom_eye.w, select(0.0, 1.0, petal), pixel.x));
     }

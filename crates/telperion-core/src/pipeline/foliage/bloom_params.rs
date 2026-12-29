@@ -417,7 +417,7 @@ crate::catalogue::rows! {
             dial: FLOWERS,
         },
         /// A stamen's width in metres.
-        pub stamen_width: f64 = "stamenWidth" "m" Bounds::closed(1e-5, 0.01) => [Plan] {
+        pub stamen_width: f64 = "stamenWidth" "m" Bounds::closed(1e-5, 0.05) => [Plan] {
             wire: 254,
             check: input(Site::Bloom, 19, "bloom stamen width"),
             applies: "no flowering, or `stamens` zero",
@@ -432,6 +432,26 @@ crate::catalogue::rows! {
             wire: 514,
             check: input(Site::Bloom, 53, "bloom petalody"),
             applies: "no flowering, or `stamens` zero",
+            dial: FLOWERS,
+        },
+        /// Share of its fruit's length a flower's inner petals stand along, in one
+        /// spiral up its axis. At nought they all stand in one place.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub axis_growth: f64 = "axisGrowth" "share of the fruit's length"
+            Bounds::closed(0.0, 1.0) => [Plan] {
+            wire: 522,
+            check: input(Site::Bloom, 54, "bloom axis growth"),
+            applies: "no fruit set, or `stamens` or `petalody` zero",
+            dial: FLOWERS,
+        },
+        /// How long a flower's inner petals stay: up to one, for that share of the
+        /// fruit's time, growing with it as a cone's scales do. They are then as
+        /// large as `stamenLength` and `stamenWidth` say.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub persistence: f64 = "persistence" "years" Bounds::closed(0.0, 30.0) => [Plan, Expand] {
+            wire: 523,
+            check: input(Site::Bloom, 55, "bloom persistence"),
+            applies: "no fruit set, or `stamens` or `petalody` zero",
             dial: FLOWERS,
         },
         /// How far a floret's size varies from one to the next, as a share.
@@ -583,6 +603,8 @@ impl Default for BloomParams {
             stamen_length: 0.008,
             stamen_width: 0.0004,
             petalody: 0.0,
+            axis_growth: 0.0,
+            persistence: 0.0,
             scatter: 0.1,
             opens: 0.45,
             lasts: 0.1,
