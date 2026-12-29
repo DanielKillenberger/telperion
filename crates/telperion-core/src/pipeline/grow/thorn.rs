@@ -1,11 +1,15 @@
 //! A shoot that hardens. Its bud gives up, so it stops short, and its last
 //! stretch turns to bare wood that ends in a point: a blackthorn's side shoots,
 //! a sea buckthorn's twig ends. It is the shoot's own wood, so it adds no run,
-//! bends and is cut with its twig, and goes when the twig does.
+//! bends and is cut with its twig, and goes when the twig does. The end of a
+//! limb hardens as a shoot does, and is as long as it grew: where its bud
+//! grows on next year, the thorn is this year's end.
 use super::rng::{add, norm, scale, sub, unit_or};
 use super::traits::Traits;
 use super::twigs::{Joint, Shoot};
+use crate::math::Vec3;
 use crate::pipeline::SLIVER_M;
+use crate::tree::{BudFate, Node};
 
 /// How late the longest shoot begins to harden, as a share of the row. A short
 /// one, whose growth was nearly done, begins at once.
@@ -20,6 +24,13 @@ const STOPS_AT: f64 = 4.;
 
 /// The radius of a grown point, in metres.
 pub(super) const POINT: f64 = 5e-5;
+
+/// How thin the end of a shoot `radius` thick is once it is `hard`: it comes
+/// to a point before it has dried far back, so stout wood never ends blunt.
+fn sharpened(radius: f64, hard: f64) -> f64 {
+    let left = 1. - hard;
+    POINT + (radius - POINT) * left * left * left
+}
 
 impl Traits {
     /// How far a shoot that would grow `length` long hardens, in `[0, 1]`.
@@ -58,7 +69,7 @@ pub(super) fn point(traits: &Traits, sh: &Shoot, chain: &mut Vec<Joint>) {
         bud: [0.; 3],
         ..tip
     };
-    tip.radius += sh.hard * (POINT - tip.radius);
+    tip.radius = sharpened(tip.radius, sh.hard);
     // Its bud no longer turns the end: a thorn is straight.
     if tip.bud != [0.; 3] {
         let straight = add(scale(tip.bud, 1. - sh.hard), scale(tip.dir, sh.hard));
@@ -77,6 +88,32 @@ pub(super) fn point(traits: &Traits, sh: &Shoot, chain: &mut Vec<Joint>) {
         }
         chain.push(tip);
     }
+}
+
+/// Turns the end of a limb, `tip`, into a thorn as far as it is `hard`, back
+/// towards `from`. `tip` stays as the thorn's foot, where its twigs stand; the
+/// point is handed back, with the share of the way that the foot stands at.
+/// None where the thorn is too short to draw.
+pub(super) fn end_limb(
+    traits: &Traits,
+    hard: f64,
+    from: Vec3,
+    tip: &mut Node,
+) -> Option<(Node, f64)> {
+    let way = tip.position.distance(from);
+    let bare = (hard * traits.thorn_length).min(0.5 * way);
+    if bare < SLIVER_M {
+        return None;
+    }
+    let share = 1. - bare / way;
+    let mut point = tip.clone();
+    point.radius = sharpened(tip.radius, hard);
+    tip.position = from.lerp(tip.position, share);
+    tip.radius = tip.start_radius + (tip.radius - tip.start_radius) * share;
+    point.start_radius = tip.radius;
+    point.shoot.bud_fate = BudFate::Terminal;
+    point.codominant = None;
+    Some((point, share))
 }
 
 #[cfg(test)]
@@ -176,20 +213,42 @@ mod tests {
     #[test]
     fn shoots_harden_by_degree_and_none_is_added() {
         let whole = twigs(&grown(&shrub(0.)));
-        let mut points = 0;
+        let mut pointed = 0.;
         for tenth in 1..=10 {
             let row = f64::from(tenth) / 10.;
             let now = twigs(&grown(&shrub(row)));
-            assert!(now.points >= points, "{row}: fewer points");
+            let share = now.points as f64 / now.shoots as f64;
+            assert!(share >= pointed, "{row}: {share} pointed after {pointed}");
             assert!(now.shoots <= whole.shoots, "{row}: more shoots");
             assert!(now.wood <= whole.wood * 1.01, "{row}: more wood");
-            points = now.points;
+            pointed = share;
             // Next to it on the row stands almost the same plant.
             let near = twigs(&grown(&shrub(row - 1e-4)));
             for (a, b) in [(now.bare, near.bare), (now.wood, near.wood)] {
                 assert!((a - b).abs() < 0.005 * whole.wood, "{row}: {a} after {b}");
             }
         }
-        assert!(points * 3 > whole.shoots, "{points} of {}", whole.shoots);
+        assert!(pointed > 0.9, "{pointed} pointed at the most");
+    }
+
+    /// The end of a limb is a shoot too: no stout one is left as if sawn.
+    #[test]
+    fn a_limb_ends_in_a_point_at_every_thickness() {
+        let ends = |row: f64| {
+            let tree = grown(&shrub(row));
+            let bears = |n: &&Node| n.kind != NodeKind::Twig;
+            let limbs = tree.nodes.iter().filter(bears);
+            let on: HashSet<u32> = limbs.filter_map(|n| n.parent).collect();
+            let nodes = tree.nodes.iter().enumerate();
+            let free = nodes.filter(|(i, n)| bears(n) && !on.contains(&(*i as u32)));
+            free.map(|(_, n)| n.radius).collect::<Vec<_>>()
+        };
+        let (blunt, sharp) = (ends(0.), ends(1.));
+        // A shoot that stood on the very tip stands on the thorn's foot.
+        assert!(sharp.len() >= blunt.len());
+        assert!(blunt.iter().all(|&r| r > 5e-4));
+        assert!(sharp.iter().all(|&r| r <= POINT), "{sharp:?}");
+        let half = sharpened(0.004, 0.5);
+        assert!(half < 0.004 / 7., "{half} half way");
     }
 }

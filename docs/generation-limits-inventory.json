@@ -3253,6 +3253,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". min ( 0 . 5 * way )",
+    "classification": "algorithm",
+    "reason": "A limb's thorn takes at most half of its last internode, so its foot keeps wood below it; no limb is refused."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
     "reason": "How far one shoot hardens is a share of it; it limits no population."
