@@ -314,8 +314,24 @@ function drawn({ indices, levels, leaves }: { indices: Uint32Array; levels?: Ele
 export function outline({ edge, texels, uv }: LeafMask, vertices = uv.length / 2): DataTexture {
   if (texels.length !== 4 * edge * edge || uv.length !== 2 * vertices) throw Error("The leaf mask is malformed");
   return Object.assign(new DataTexture(texels, edge, edge), {
-    magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true,
+    magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: false, mipmaps: smaller(edge, texels), needsUpdate: true,
   });
+}
+
+/** The outline and its copies for a leaf that shows smaller, each half as wide
+ * down to one texel and each texel the mean of the four it stands for. Those
+ * `WebGPURenderer` makes itself lose a thin lobe on some graphics cards. */
+function smaller(edge: number, texels: Uint8Array): { data: Uint8Array; width: number; height: number }[] {
+  const all = [{ data: texels, width: edge, height: edge }];
+  for (let e = edge >> 1, from = texels; e; from = all.at(-1)!.data, e >>= 1) {
+    const data = new Uint8Array(4 * e * e).fill(255), row = 8 * e;
+    for (let y = 0; y < e; y++) for (let x = 0; x < e; x++) {
+      const i = 2 * y * row + 8 * x + 3;
+      data[4 * (y * e + x) + 3] = (from[i] + from[i + 4] + from[i + row] + from[i + row + 4] + 2) >> 2;
+    }
+    all.push({ data, width: e, height: e });
+  }
+  return all;
 }
 
 /** Gives a part what one material reads of every part of a merged tree: a

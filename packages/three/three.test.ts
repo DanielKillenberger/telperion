@@ -130,6 +130,11 @@ function checkOutline(mesh: InstancedMesh, foliage: NonNullable<TreeOutput["foli
   expect([Boolean(foliage.mask), Boolean(map), mesh.geometry.hasAttribute("uv"), alphaTest]).toEqual([cut, cut, cut, cut ? 0.5 : 0]);
   if (!cut) return;
   const { edge, texels, uv } = foliage.mask!;
+  // Its smaller copies are ours, each texel the mean of four: a graphics card's own may lose a thin lobe.
+  const sizes = Array.from({ length: Math.log2(edge) + 1 }, (_, k) => edge >> k), held = map!.mipmaps as unknown as { data: Uint8Array; width: number }[];
+  expect([map!.generateMipmaps, held.map(m => m.width)]).toEqual([false, sizes]);
+  const shown = held.map(({ data, width }) => data.reduce((sum, v, i) => i % 4 === 3 ? sum + v : sum, 0) / width ** 2);
+  for (const share of shown) expect(Math.abs(share - shown[0])).toBeLessThan(2);
   expect(map!.image).toMatchObject({ width: edge, height: edge, data: texels });
   expect(uv.every(c => c >= 0 && c <= 1)).toBe(true);
   // Every vertex's own coordinate: along the blade, and across it from the left margin.
