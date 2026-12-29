@@ -562,15 +562,27 @@ mod steps;
 #[cfg(all(test, feature = "geometry"))]
 mod tests;
 
-/// How `family`'s `tree` is drawn at each of `places`, a node and the share of
-/// the way to it from the one before, where `region` cuts it.
+/// How `family` draws the limbs of a tree where `region` cuts them.
 #[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
-pub(crate) fn outline(
-    family: &Family,
-    tree: &Tree,
-    region: &grow::Solid,
-    places: &[crate::tree::CutPlace],
-) -> Result<Vec<crate::tree::Seen>> {
-    let s = Inputs::grown(family, tree).surface;
-    surface::outline(tree, s.height, &s.params, s.extra, (region, places))
+pub(crate) struct DrawnLimbs<'a> {
+    pub family: &'a Family,
+    pub region: &'a grow::Solid,
+}
+
+#[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
+impl grow::Outline for DrawnLimbs<'_> {
+    fn seen(
+        &self,
+        tree: &Tree,
+        places: &[crate::tree::CutPlace],
+    ) -> Result<Vec<crate::tree::Seen>> {
+        let s = Inputs::grown(self.family, tree).surface;
+        surface::outline(tree, s.height, &s.params, s.extra, (self.region, places))
+    }
+
+    fn entered(&self, tree: &Tree, near: &[u32]) -> Result<Option<Vec<(u32, f64)>>> {
+        let s = Inputs::grown(self.family, tree).surface;
+        let into = (self.region, near);
+        surface::entered(tree, s.height, &s.params, s.extra, into).map(Some)
+    }
 }
