@@ -33,6 +33,12 @@ const STEPS: &[(u64, fn(&mut Value))] = &[
     (1, answer_younger),
 ];
 
+/// The old names two of those steps read, each with its new one.
+const RENAMED: [(&str, &str); 2] = [
+    ("/material/plateElongation", "/material/plateStretch"),
+    ("/material/exfoliation", "/material/barkShedding"),
+];
+
 /// Every parameter gone so far that shaped its tree went before 0.6.0.
 const OLDER: &str = "Trees saved with 0.6.0 or later open; for one from 0.5.0 or earlier see \
     https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md";
@@ -162,8 +168,17 @@ pub fn open(document: &Value) -> Result<Family, String> {
         }
     }
     if let Some(path) = unknown_path(&tree) {
+        // Its step leaves an old name only where the new one stands beside it.
+        if let Some((_, new)) = RENAMED.iter().find(|(old, _)| *old == path) {
+            return Err(format!(
+                "the saved tree states both {path} and {new}, its new name: keep one"
+            ));
+        }
         return Err(match catalogue::retired(&path) {
-            Some(why) => format!("{why}. {OLDER}"),
+            Some(why) => format!(
+                "{}. {OLDER}",
+                why.strip_suffix(catalogue::OPENS).unwrap_or(why)
+            ),
             None => format!("unknown parameter {path}"),
         });
     }
