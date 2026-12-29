@@ -202,8 +202,6 @@ fn stiff(id: &str, age: Option<f64>, seed: u32) -> Family {
     let mut family = if id == "english-oak" {
         let values = include_str!("../tests/bark_folds/english-oak.json");
         crate::params::overlay(&Family::default(), &serde_json::from_str(values).unwrap()).unwrap()
-    } else if id == "yoshino-cherry" {
-        crate::controls::narrow_cherry()
     } else {
         presets::by_identity(id).unwrap()
     };

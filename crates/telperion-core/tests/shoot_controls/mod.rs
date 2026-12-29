@@ -33,26 +33,3 @@ pub fn rising_spruce() -> Family {
     form.twig_droop_lo = 0.18;
     family
 }
-
-/// The shipped cherry with the crown it had before 29 Dec 2026, which the
-/// checks of a cut and of the wood round a tree were measured on. Why they do
-/// not all hold on the shipped one yet is the open spec
-/// `a-cut-cherry-shows-all-its-leaf-and-no-wood-in-the-cut`.
-#[allow(dead_code)] // Read by the core's own tests alone.
-pub fn narrow_cherry() -> Family {
-    let mut family = Preset::YoshinoCherry.parameters();
-    let form = &mut family.traits.form;
-    form.shoot_max_m = 0.95;
-    form.branch_readiness = 3.6;
-    form.pa_step_branch = 0.23;
-    form.insertion_rad = 0.66;
-    form.insertion_pa_slope = 0.35;
-    form.lateral_angle_target = 1.1;
-    form.tropism = 0.3;
-    form.sympodial_abort = 0.25;
-    form.sympodial_order_decay = 0.53;
-    form.bud_stock_per_m = 60.0;
-    form.fine_shoot_leaf_m2 = 0.032;
-    form.twig_droop_hi = 0.48;
-    family
-}

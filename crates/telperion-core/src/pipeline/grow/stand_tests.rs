@@ -115,14 +115,14 @@ fn a_spruce_in_a_stand_keeps_a_straight_trunk() {
 
 /// Nine trees in a planted wood `spacing` metres apart that never ends: the
 /// ninth's neighbour is the first again, so each of them stands in the middle.
-/// Their mean height, bare share of it and crown width.
-fn planted(preset: Preset, closeness: f64, spacing: f64, years: u32) -> [f64; 3] {
-    let mut traits = match preset {
-        Preset::YoshinoCherry => crate::controls::narrow_cherry().traits.to_traits(),
-        _ => traits_of(preset),
-    };
+/// Their mean height, bare share of it and crown width. `first` is the first
+/// of their nine seeds.
+fn planted(preset: Preset, closeness: f64, spacing: f64, years: u32, first: u64) -> [f64; 3] {
+    let mut traits = traits_of(preset);
     traits.neighbour_closeness = closeness;
-    let mut wood: Vec<_> = (1..=9).map(|seed| session(traits, seed)).collect();
+    let mut wood: Vec<_> = (first..first + 9)
+        .map(|seed| session(traits, seed))
+        .collect();
     for year in 1..=years {
         let crowns: Vec<_> = wood.iter().map(GrowthSession::crown_summary).collect();
         for (i, tree) in wood.iter_mut().enumerate() {
@@ -144,7 +144,8 @@ fn planted(preset: Preset, closeness: f64, spacing: f64, years: u32) -> [f64; 3]
 
 /// Trees planted around it and the wood it grew up in never add up: each ray
 /// pays for the darker of the two. In a wood as close as its own a tree is
-/// hardly barer for having the parameter.
+/// hardly barer for having the parameter. One wood of nine answers by chance: a
+/// cherry's bare share differs by 0.01 to 0.09 from wood to wood. So four are asked.
 #[test]
 fn a_planted_wood_and_the_parameters_wood_are_not_counted_twice() {
     for (preset, closeness, spacing) in [
@@ -152,8 +153,13 @@ fn a_planted_wood_and_the_parameters_wood_are_not_counted_twice() {
         (Preset::SilverBirch, 0.23, 5.),
         (Preset::YoshinoCherry, 0.2, 5.),
     ] {
-        let without = planted(preset, 0., spacing, 40);
-        let with = planted(preset, closeness, spacing, 40);
+        let mean = |closeness| {
+            [1, 10, 19, 28].into_iter().fold([0.; 3], |sum, first| {
+                let wood = planted(preset, closeness, spacing, 40, first);
+                [0, 1, 2].map(|k| sum[k] + wood[k] / 4.)
+            })
+        };
+        let (without, with) = (mean(0.), mean(closeness));
         eprintln!("{preset:?}: height, bare, width {without:.2?}, {with:.2?}");
         assert!((with[1] - without[1]).abs() < 0.08, "{preset:?}");
         assert!((with[0] / without[0] - 1.).abs() < 0.15, "{preset:?}");

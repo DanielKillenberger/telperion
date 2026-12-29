@@ -68,7 +68,6 @@ impl Tree {
     fn sawn(preset: Preset, seed: u32, at: impl Fn(Bounds) -> Vec<([f64; 3], [f64; 3])>) -> Self {
         let mut family = match preset {
             Preset::NorwaySpruce => crate::controls::rising_spruce(),
-            Preset::YoshinoCherry => crate::controls::narrow_cherry(),
             _ => preset.parameters(),
         };
         family.skeleton.seed = seed;

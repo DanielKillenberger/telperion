@@ -26,7 +26,6 @@ struct Grown {
 fn grown((preset, age, seed): Specimen) -> Grown {
     let mut family = match preset {
         Preset::NorwaySpruce => crate::controls::rising_spruce(),
-        Preset::YoshinoCherry => crate::controls::narrow_cherry(),
         _ => preset.parameters(),
     };
     family.skeleton.seed = seed;
@@ -425,10 +424,11 @@ fn a_cut_twig_stays_the_same_stub_for_ten_years() {
 /// Leaf drawn, in squared scales of one leaf, to a square metre of leaf grown,
 /// on `tree` in the year `region` is cut from it and ten years on.
 fn cover(tree: Specimen, region: Option<&Solid>) -> [f64; 2] {
-    let mut inner = grown(tree);
-    let mut family = inner.family.clone();
+    let mut family = tree.0.parameters();
     family.age = tree.1 + 10.;
+    family.skeleton.seed = tree.2;
     let mut drawn = crate::mesh::GrowthSession::begin(family).unwrap();
+    let mut inner = grown(tree);
     drawn.grow_to(tree.1).unwrap();
     if let Some(region) = region {
         assert_eq!(drawn.cut(region), Ok(inner.cut(region)));
