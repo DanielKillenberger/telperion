@@ -25,6 +25,43 @@ fn break_reeds(data: &mut UndergrowthData, [cx, cz]: [f64; 2]) {
     });
 }
 
+/// Isolated colonies on the facing waterline. Their spread runs along
+/// the water so a few high tips still stand above the view across it.
+fn facing_reeds(data: &mut UndergrowthData, [cx, cz]: [f64; 2], floor: &Floor<'_>, density: f64) {
+    let side = (creek_x(cz) - cx).signum();
+    for i in 0..300 {
+        let (a, b) = r2(i + (6 << 22));
+        let z = cz + 64. * (a - 0.5);
+        let near = 1. - smoothstep(19., 32., (z - cz).abs());
+        let bed = smoothstep(0.40, 0.65, fbm(z / 2.9, side * 3., 2, 1570));
+        if unit(i, 1571) >= near * density * bed {
+            continue;
+        }
+        let height = 0.35 + 0.65 * unit(i, 1572);
+        let lean = 0.48 * (unit(i, 1573) - 0.5);
+        for j in 0..8 {
+            let draw = |salt| unit(i * 8 + j, salt);
+            let z = z + 0.86 * (draw(1574) - 0.5);
+            let x = creek_x(z) + side * (SHORE_M + 0.72 * b + 0.42 * (draw(1575) - 0.5));
+            if x.abs().max(z.abs()) >= super::super::EXTENT_M / 2.
+                || floor.root_clearance(x, z) < 0.2
+            {
+                continue;
+            }
+            let scale = height * (0.54 + 0.83 * draw(1576));
+            data.reeds.push(instance(
+                [x, mesh_height(x, z), z, scale],
+                [
+                    TAU * draw(1577),
+                    lean + 0.52 * (draw(1578) - 0.5),
+                    floor.shade(x, z),
+                    draw(1579),
+                ],
+            ));
+        }
+    }
+}
+
 pub(in super::super) fn dress_bank(
     data: &mut UndergrowthData,
     centre: [f64; 2],
@@ -37,7 +74,11 @@ pub(in super::super) fn dress_bank(
         trees,
         shade: Shade::new(trees),
     };
-    for i in 0..7200 {
+    facing_reeds(data, centre, &floor, density);
+    // Herbs and shade grasses share the first sowing. Two lighter
+    // sowings follow the sky above the water and breaks in the canopy.
+    const SOWING: u64 = 7200;
+    for i in 0..3 * SOWING {
         let (a, b) = r2(i + (5 << 22));
         let x = cx + 24. * (a - 0.5);
         let z = cz + 24. * (b - 0.5);
@@ -49,9 +90,13 @@ pub(in super::super) fn dress_bank(
         let dark = floor.shade(x, z);
         let open = 1. - smoothstep(0.07, 0.52, dark);
         let wet = 1. - smoothstep(1., 5., bank);
+        let herb = unit(i, 1502) < 0.055 + 0.14 * dark;
+        let exposure = open.max(1. - smoothstep(3.5, 7., bank));
+        if i >= SOWING && (herb || unit(i, 1506) >= 0.9 * exposure) {
+            continue;
+        }
         let patch = smoothstep(0.31, 0.68, fbm(x / 1.3, z / 1.8, 3, 1510));
         let vigour = (0.14 + 0.86 * patch) * (0.23 + 0.77 * open.max(wet));
-        let herb = unit(i, 1502) < 0.055 + 0.14 * dark;
         let chance = if herb { 0.18 + 0.28 * patch } else { vigour };
         if unit(i, 1503) >= chance {
             continue;
@@ -122,4 +167,58 @@ fn woodland_reeds_leave_gaps_and_short_fringes() {
     assert!(data.reeds.len() < 400);
     assert!(data.reeds.iter().any(|r| r.pos_scale[3] > 0.9));
     assert!(data.reeds.iter().any(|r| r.pos_scale[3] < 0.65));
+}
+
+#[test]
+fn woodland_grass_thins_under_crowns_away_from_water() {
+    use super::super::Stand;
+    use telperion_core::math::Vec3;
+    let centre = [29.12, 54.];
+    let tree = LandscapeTree {
+        position: Vec3::new(32., 0., 54.),
+        age: 80.,
+        stand: Stand::Shade,
+        seed: 1,
+        yaw: 0.,
+        hero: false,
+    };
+    let under_crown = |trees: &[LandscapeTree]| {
+        let mut data = UndergrowthData::default();
+        dress_bank(&mut data, centre, 1., trees);
+        data.tufts
+            .iter()
+            .filter(|item| {
+                let [x, _, z, _] = item.pos_scale.map(f64::from);
+                // Exclude the root collar itself from the comparison.
+                (1.5..3.5).contains(&(x - 32.).hypot(z - 54.))
+            })
+            .count()
+    };
+    let shaded = under_crown(&[tree]);
+    assert!(shaded > 0 && under_crown(&[]) > 2 * shaded);
+}
+
+#[test]
+fn woodland_facing_shore_grows_tall_and_short_reeds_in_separate_groups() {
+    let mut data = UndergrowthData::default();
+    let floor = Floor {
+        trees: &[],
+        shade: Shade::new(&[]),
+    };
+    facing_reeds(&mut data, [29.12, 54.], &floor, 1.);
+    let mut stems = [0; 32];
+    let mut low = 0;
+    let mut high = 0;
+    for reed in &data.reeds {
+        let [x, y, z, h] = reed.pos_scale.map(f64::from);
+        assert!((SHORE_M - 0.22..SHORE_M + 0.94).contains(&(creek_x(z) - x)));
+        assert!((mesh_height(x, z) - y).abs() < 1e-3);
+        if (36. ..52.).contains(&z) {
+            stems[((z - 36.) * 2.) as usize] += 1;
+            low += usize::from(h < 0.4);
+            high += usize::from(h > 0.85);
+        }
+    }
+    assert!(stems.contains(&0) && stems.iter().any(|&n| n > 8));
+    assert!(low > 0 && high > 0);
 }

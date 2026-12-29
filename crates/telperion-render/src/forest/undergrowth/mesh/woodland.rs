@@ -72,6 +72,26 @@ pub(crate) fn woodland_tuft() -> GrowthMesh {
     mesh
 }
 
+/// Signed centre-to-edge offsets for the woodland tuft. Ribbon rows
+/// have two vertices at equal rise except for the single pointed tip.
+pub(crate) fn woodland_edges(mesh: &GrowthMesh) -> Vec<[f32; 3]> {
+    let mut edges = Vec::with_capacity(mesh.vertices.len());
+    for row in mesh
+        .vertices
+        .chunk_by(|a, b| a.height_frac == b.height_frac)
+    {
+        match row {
+            [left, right] => {
+                let offset = add(left.pos, right.pos, -1.).map(|v| v * 0.5);
+                edges.extend([offset, offset.map(|v| -v)]);
+            }
+            [_] => edges.push([0.; 3]),
+            _ => unreachable!("woodland ribbon row"),
+        }
+    }
+    edges
+}
+
 /// A rosette with narrow petioles and broad blades arching back to earth.
 pub(crate) fn woodland_herb() -> GrowthMesh {
     let mut mesh = GrowthMesh::default();
