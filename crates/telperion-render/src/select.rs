@@ -15,6 +15,7 @@ pub(crate) mod frame;
 pub(crate) mod prefix;
 
 use std::ops::Range;
+use telperion_core::foliage::Develops;
 
 use telperion_core::{
     foliage::{Instances, Reference},
@@ -66,8 +67,8 @@ pub(crate) struct CrownHead {
     pub count: u32,
     pub overlap: f32,
     pub max_leaf_scale: f32,
-    /// Its placements carry a stage of their own; some of them as fruit.
-    pub developing: bool,
+    /// What its placements carry of their own; some of them as fruit.
+    pub develops: Develops,
     pub fruiting: bool,
 }
 
@@ -80,7 +81,11 @@ impl CrownHead {
             count: instances.len() as u32,
             overlap: instances.overlap,
             max_leaf_scale: scales.fold(0.0_f64, f64::max) as f32,
-            developing: !instances.development.is_empty(),
+            develops: match (&instances.development[..], &instances.scales[..]) {
+                ([], _) => Develops::Not,
+                (_, []) => Develops::Stage,
+                _ => Develops::Cone,
+            },
             fruiting: instances.development.iter().any(|state| state[1] != 0),
         }
     }

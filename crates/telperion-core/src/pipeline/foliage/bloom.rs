@@ -530,19 +530,32 @@ fn developing(tree: &Tree, p: &BloomParams) -> bool {
 }
 
 impl BloomParams {
-    /// Whether a tree of these parameters flowers, and then whether its
-    /// organs carry their own state: what a renderer can prepare for while
-    /// the tree grows.
-    pub fn flowers(&self) -> Option<bool> {
+    /// Whether a tree of these parameters flowers, and then what its organs
+    /// carry of their own: what a renderer can prepare for while the tree grows.
+    pub fn flowers(&self) -> Option<Develops> {
         let buds = self.old_wood_flowering > 0. || self.lateral_flowering > 0.;
-        (self.flowering > 0. || buds).then(|| {
-            fruit::active(self)
-                || buds
-                || self.axillary_share > 0.
-                || self.pedicel_variation > 0.
-                || self.forks()
+        let staged = fruit::active(self)
+            || buds
+            || self.axillary_share > 0.
+            || self.pedicel_variation > 0.
+            || self.forks();
+        (self.flowering > 0. || buds).then_some(match (staged, self.scaled()) {
+            (_, true) => Develops::Cone,
+            (true, _) => Develops::Stage,
+            _ => Develops::Not,
         })
     }
+}
+
+/// What each organ of a tree carries of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Develops {
+    #[default]
+    Not,
+    /// Its stage of growth.
+    Stage,
+    /// That, and how its scales stand.
+    Cone,
 }
 
 /// What resting an inflorescence reads: the organ element's box corners,

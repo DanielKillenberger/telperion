@@ -24,8 +24,9 @@ pub mod foliage {
     pub use crate::pipeline::foliage::*;
     pub use crate::pipeline::foliage::{
         blade, leaf_senescence, transform_point, withered, AnatomyGeometry, BloomParams, Bounds,
-        CanopyParams, Crown, Element, ElementParams, FoliageUnit, Instances, Leaf, LeafShare,
-        Level, Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS, WITHERED, WORDS,
+        CanopyParams, Crown, Develops, Element, ElementParams, FoliageUnit, Instances, Leaf,
+        LeafShare, Level, Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS,
+        WITHERED, WORDS,
     };
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::foliage::{

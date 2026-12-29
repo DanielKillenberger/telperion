@@ -4,6 +4,7 @@
 //! the arrays follow as the bytes the card reads, so the page hands them over
 //! piece by piece and never decodes them.
 use std::ops::Range;
+use telperion_core::foliage::Develops;
 
 use telperion_core::{
     foliage::{Element, Leaf, Reference},
@@ -172,7 +173,7 @@ pub(crate) fn encode_detail(hero: &HeroMesh) -> Result<Vec<u8>> {
         head.vec3(crown.reference.extent);
         head.f32(crown.overlap);
         head.f32(crown.max_leaf_scale);
-        head.u8(u8::from(crown.developing));
+        head.u8(crown.develops as u8);
         head.u8(u8::from(crown.fruiting));
     }
     // The card takes writes of whole words, from whole words.
@@ -250,7 +251,11 @@ impl DetailPacket {
                     count: organs as u32,
                     overlap: r.f32()?,
                     max_leaf_scale: r.f32()?,
-                    developing: r.u8()? != 0,
+                    develops: match r.u8()? {
+                        0 => Develops::Not,
+                        1 => Develops::Stage,
+                        _ => Develops::Cone,
+                    },
                     fruiting: r.u8()? != 0,
                 },
             })
