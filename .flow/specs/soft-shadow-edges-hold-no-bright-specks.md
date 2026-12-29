@@ -29,7 +29,6 @@ Where the leaves of a crown throw a soft shadow on the ground, the half shadow i
 - **R5:** (Replaced by R8.) Before and after are shown at the same size for the wood's ground and for one tree on the plain ground.
 - **R6:** A second test draws twigs hardly wider than a texel, 0.2 m over the bark, and asks that their shadow is as the filter alone draws it, at the filter as shipped and at its widest, and that no shadow jumps while the eye draws off. It fails on master and passes after the repair.
 - **R7:** The ordinary tree in leaf, whole, at 1600 x 1600 takes at most 0.1 ms longer, by three readings. What it costs close by is measured and stated.
-- **R9:** The wood's opening walk, on the branch that carries it, is timed with and without this change, by turns. More than 0.1 ms goes to the host before a merge.
 - **R8:** Before and after are looked at for the ordinary tree, the Japanese maple, a birch in leaf and a Norway spruce, whole and close by.
 
 ## Boundaries
@@ -48,7 +47,7 @@ Where the leaves of a crown throw a soft shadow on the ground, the half shadow i
 - 29 Dec 2026: that search everywhere cost the whole tree 0.37 ms, and only where the old one finds nothing 0.20 ms with squares left on the maple. So it runs where a texel of the map covers more than two pixels, which is where its edges can be seen; further off the old search stays. Between 2 and 2.25 pixels, an eighth of the way to the tree, the two blend: switched at one distance, a shadow would appear at once while one walks (by 255 of 255 in the test, 15 with the blend).
 - 29 Dec 2026, the cost of the final form over master (RTX 3080, 1600 x 1600, vegetation pass, the ordinary tree in leaf, mean of three): whole, 2.26 ms for 2.27, within the noise; its trunk from 1.5 m, 1.68 for 1.43 (+0.25); about twice as near as the whole tree, 3.28 for 2.93 (+0.35), where the blend and the closer search both cover much of the picture. The whole birch is the same picture to the byte; one pixel of the whole spruce differs by one step.
 - 29 Dec 2026, the twigs' test: places lit wrongly at the shipped and the widest filter, 2,086 and 4,452 on master, none after. The search with one group over the place had 9 and 198.
-- 29 Dec 2026, by reading: no shader of the forest reaches `sunlight_at` or `pcss_main_shadow`, so R9 is expected to find nothing.
+- 29 Dec 2026: the forest costs nothing more, since no shader of the forest reaches the two changed functions, `sunlight_at` and `pcss_main_shadow`. Checked by following every call from each `forest_*.wgsl` file, here and on the landscape's branch (af8ef0da4): they reach `forest_near_pcss` and `forest_wide_sunlight` alone. So the host dropped the timed walk through the wood; it comes back if this is joined with a master whose forest calls either.
 - 29 Dec 2026, host: up to 0.1 ms for the whole tree is accepted, and so are 0.25 and 0.35 ms close by: a shadow must not jump while one walks. No larger map, so the twig's shadow stays dotted where the map has lost it.
 
 ## Open Questions
