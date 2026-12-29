@@ -45,6 +45,7 @@ struct GrowthVarying {
     @location(3) hint: f32,
     @location(4) shade: f32,
     @location(5) tint: f32,
+    @location(6) coverage: f32,
 };
 
 /// The mirror keeps what stands a little under the water's plane and up.
@@ -71,7 +72,7 @@ fn growth_empty() -> GrowthVarying {
 /// gusts along the wind bend each tip by the square of its height share,
 /// so roots stay planted while tips bow, with a faster flutter across.
 @vertex
-fn vertex(in: GrowthVertex) -> GrowthVarying {
+fn vertex(in: GrowthVertex, @location(6) edge: vec3f) -> GrowthVarying {
     let base = in.pos_scale.xyz;
     let dist = length(base - u.eye.xyz);
     if (dist >= kind.fade.y) {
@@ -109,6 +110,22 @@ fn vertex(in: GrowthVertex) -> GrowthVarying {
     world += vec3<f32>(push.x, -0.4 * bend * bend * height, push.y);
 
     var out: GrowthVarying;
+    out.coverage = 1.0;
+    // A fine blade can slip between samples. Measure its width across
+    // the projected tangent, spread the two banks equally, and give the
+    // covered samples the original blade's share of the wider strip.
+    if (dot(edge, edge) > 0.0) {
+        let side = growth_turn(edge, s, c) * scale;
+        let axis = growth_turn(cross(edge, in.normal), s, c);
+        let eye = u.eye.xyz - world;
+        let across = cross(eye, axis);
+        let screen = across * inverseSqrt(max(dot(across, across), 1e-18));
+        let half_width = dot(side, screen);
+        let pixel = max(-dot(eye, u.ray_forward.xyz), 0.0) / u.eye.w;
+        let stretch = clamp(0.55 * pixel / max(abs(half_width), 1e-8), 1.0, 4.0);
+        world += screen * half_width * (stretch - 1.0);
+        out.coverage = 1.0 / stretch;
+    }
     out.clip = u.view_projection * vec4<f32>(world, 1.0);
     out.world = world;
     // Inverse transpose of the local lean and horizontal wind shear.
@@ -248,7 +265,9 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     // Dry outcrops share the slate of the ledges. Creek stones are warmer.
     let damp = 1.0 - smoothstep(kind.tip.w + 0.12, kind.tip.w + 1.3, p.y);
     let granite = mix(kind.root.rgb, kind.tip.rgb, smoothstep(0.25, 0.75, h0 * 0.65 + in.tint * 0.35));
-    var albedo = granite * mix(vec3<f32>(0.40, 0.48, 0.56), vec3<f32>(1.0), damp);
+    let woodland = u.ground_colour.w != 0.0;
+    let dry = select(vec3f(0.40, 0.48, 0.56), vec3f(0.65, 0.49, 0.32), woodland);
+    var albedo = granite * mix(dry, vec3<f32>(1.0), damp);
     albedo *= (0.78 + 0.3 * grain) * (0.9 + 0.22 * speck) * (0.85 + 0.3 * in.hint);
     // Fractures follow the same tilted bedding as the gorge. Pale mineral
     // veins sit just above dark, damp joints. Fade before subpixel speckle.
@@ -259,12 +278,21 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     albedo *= (1.0 - 0.36 * crack) * (1.0 + 0.31 * vein);
     albedo *= 1.0 + fine * (0.65 * chip.x + 0.45 * chip.z + 0.46 * (speck - 0.5));
     let cap = n_geo.y + (grain - 0.5) * 0.35 + 0.12 * in.shade;
-    let lichen = smoothstep(0.24, 0.76, cap) * smoothstep(0.32, 0.64, h0);
+    var lichen = smoothstep(0.24, 0.76, cap) * smoothstep(0.32, 0.64, h0);
+    if (woodland) {
+        // Lichen also takes hold on the exposed sides. Keep the broken
+        // crust out of wet crevices, below the darker moss cushions.
+        let crust = 0.47 * grain + 0.26 * speck + 0.27 * h0 + fine * 0.18 * chip.z;
+        let exposed = smoothstep(0.38, 0.71, in.rise) * smoothstep(-0.38, 0.28, cap);
+        lichen = max(lichen, exposed * smoothstep(0.51, 0.63, crust));
+        albedo *= 1.0 + (grain - 0.5) * 0.54 + (speck - 0.5) * 0.43;
+    }
     let tuft = h0 + 0.44 * (grain - 0.5) + 0.23 * (speck - 0.5) + 0.1 * fine * chip.y;
     let moss = smoothstep(0.48, 0.81, n_geo.y) * smoothstep(0.40, 0.56, tuft);
     albedo = mix(albedo, vec3<f32>(0.084, 0.095, 0.058), 0.75 * lichen);
     albedo = mix(albedo, kind.accent.rgb * (0.48 + 0.72 * grain + 0.52 * fine * chip.x), moss);
-    let skirt = (1.0 - damp) * (1.0 - smoothstep(0.27, 0.69, in.rise + 0.18 * (h0 - 0.5)));
+    let hem = in.rise + 0.18 * (h0 - 0.5) + select(0.0, 0.21 * (grain - 0.5), woodland);
+    let skirt = (1.0 - damp) * (1.0 - smoothstep(0.27, 0.69, hem));
     albedo = mix(albedo, vec3<f32>(0.032, 0.028, 0.019), skirt);
     let above = p.y - kind.tip.w - 0.04 * (grain - 0.5);
     let wet = 1.0 - smoothstep(0.0, 0.24, above);
@@ -277,7 +305,7 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     let direct = u.sun.rgb * max(dot(n, towards), 0.0) * terminator * sun_seen;
     let under = smoothstep(-0.7, 0.4, n_geo.y) * smoothstep(0.08, 0.39, in.rise);
     let sky_light = ambient(n) * (1.0 - 0.4 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * under) * ss.x
-        + bank_fill(p, n, ss.x) * (0.46 + 0.78 * under);
+        + bank_fill(p, n, ss.x) * (0.28 + 0.89 * under) * (1.0 - 0.62 * skirt);
     let half_way = normalize(towards + to_eye);
     let lit = max(dot(n, half_way), 0.0);
     let gloss = pow(lit, 22.0) * (0.009 + 0.042 * wet) * (1.0 - 0.8 * moss);
@@ -297,7 +325,7 @@ fn fragment(in: GrowthVarying, @builtin(front_facing) front: bool) -> @location(
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(normalize(in.normal)), 1.0);
     }
-    return vec4<f32>(tone(growth_shade(in, front)), 1.0);
+    return vec4<f32>(tone(growth_shade(in, front)), in.coverage);
 }
 
 /// A reed in the creek's mirror, kept only above the water's plane.
@@ -307,6 +335,23 @@ fn mirror_fragment(in: GrowthVarying, @builtin(front_facing) front: bool) -> @lo
         discard;
     }
     return vec4<f32>(tone(growth_shade(in, front)), 1.0);
+}
+
+// The dry leaf's two coordinates follow the folds in the mesh. Its age
+// band is constant across the blade. Let the fine ribs fade into its face
+// once a pixel crosses several of them.
+fn dry_lamina(uv: vec2f, footprint: vec2f, age: f32, fleck: f32, wet: f32) -> vec3f {
+    let side = abs(uv.x);
+    let reach = uv.y;
+    let russet = mix(vec3f(0.045, 0.026, 0.011), vec3f(0.146, 0.061, 0.019), age);
+    let face = mix(russet, vec3f(0.265, 0.163, 0.056), smoothstep(0.49, 1.0, age));
+    let main = 1.0 - smoothstep(0.0, 0.045 + footprint.x, side);
+    let ribs = (reach - 0.23 * side - 0.11 * side * side) * 6.0 + 0.13 * uv.x;
+    let vein = 1.0 - smoothstep(0.01, 0.09, abs(fract(ribs + 0.5) - 0.5));
+    let trace = 1.0 - smoothstep(0.025, 0.11, footprint.y + 0.42 * footprint.x);
+    let relief = main * (0.67 - 0.52 * reach) * (0.045 / (0.045 + footprint.x))
+        + vein * trace * (1.0 - side) * 0.42;
+    return face * (0.83 + 0.37 * fleck + relief - 0.17 * side * side) * (1.0 - 0.54 * wet);
 }
 
 @fragment
@@ -322,10 +367,16 @@ fn stone_fragment(in: GrowthVarying) -> @location(0) vec4<f32> {
         // one age tone across its folds, from dark chestnut to faded tan.
         let hollow = value_noise(in.world.xz / 1.1 + vec2f(-3.1, 8.4));
         let wet = smoothstep(0.32, 0.68, hollow);
-        let chestnut = mix(vec3f(0.039, 0.027, 0.019), vec3f(0.14, 0.057, 0.028), in.rise);
-        let blade = mix(chestnut, vec3f(0.29, 0.20, 0.105), smoothstep(0.56, 1.0, in.rise));
         let fleck = value_noise(in.world.xz * 110.0);
-        var litter = blade * (1.0 - 0.58 * wet) * in.hint * (0.79 + 0.42 * fleck);
+        let uv = vec2f(in.hint - 3.0, saturate(fract(in.rise) * 2.0 - 0.5));
+        let footprint = fwidth(uv);
+        var litter = vec3f(0.0);
+        if (in.hint > 1.5) {
+            litter = dry_lamina(uv, footprint, floor(in.rise) / 15.0, fleck, wet);
+        } else if (in.hint >= 0.0) {
+            let wood = mix(vec3f(0.039, 0.027, 0.019), vec3f(0.14, 0.057, 0.028), in.rise);
+            litter = wood * (1.0 - 0.58 * wet) * in.hint * (0.79 + 0.42 * fleck);
+        }
         // The clumps in the litter bed carry one material per triangle.
         // Relief runs along each shoot or scale, including its shaded base.
         if (in.hint < 0.0) {

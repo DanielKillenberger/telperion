@@ -16,6 +16,7 @@ use crate::{
 
 const VERTEX_ATTRS: [wgpu::VertexAttribute; 4] =
     wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32];
+const PLANT_ATTRS: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 6 => Float32x3];
 const INSTANCE_ATTRS: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4];
 const CASTER_ATTRS: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
@@ -92,6 +93,7 @@ fn kinds() -> [KindUniform; 4] {
 /// into the frame and at one sample into the creek's mirror, and stones
 /// into the near shadow cascade.
 pub(crate) struct UndergrowthPipelines {
+    multisampled: bool,
     kind_layout: wgpu::BindGroupLayout,
     plant: Later<wgpu::RenderPipeline>,
     plant_mirror: Later<wgpu::RenderPipeline>,
@@ -101,10 +103,22 @@ pub(crate) struct UndergrowthPipelines {
     stone_caster: Later<wgpu::RenderPipeline>,
 }
 
-fn layouts(attributes: &[wgpu::VertexAttribute]) -> [Option<wgpu::VertexBufferLayout<'_>>; 2] {
+// Only the small, instanced plants need the distance from their blade axis.
+// The much larger litter bed and the stone caster keep their old stride.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct PlantVertex {
+    vertex: mesh::UndergrowthVertex,
+    edge: [f32; 3],
+}
+
+fn layouts(
+    attributes: &[wgpu::VertexAttribute],
+    stride: u64,
+) -> [Option<wgpu::VertexBufferLayout<'_>>; 2] {
     [
         Some(wgpu::VertexBufferLayout {
-            array_stride: STRIDE,
+            array_stride: stride,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes,
         }),
@@ -130,6 +144,12 @@ fn lit(
         gpu,
         label,
         Box::new(move |told| {
+            let plants = stage.vertex == "vertex";
+            let buffers = if plants {
+                layouts(&PLANT_ATTRS, size_of::<PlantVertex>() as u64)
+            } else {
+                layouts(&VERTEX_ATTRS, STRIDE)
+            };
             told(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&layout),
@@ -137,7 +157,7 @@ fn lit(
                     module: &module,
                     entry_point: Some(stage.vertex),
                     compilation_options: Default::default(),
-                    buffers: &layouts(&VERTEX_ATTRS),
+                    buffers: &buffers,
                 },
                 fragment: (stage.fragment != "depth_only").then_some(wgpu::FragmentState {
                     module: &module,
@@ -158,6 +178,7 @@ fn lit(
                 }),
                 multisample: wgpu::MultisampleState {
                     count: surface.samples,
+                    alpha_to_coverage_enabled: plants && surface.samples > 1,
                     ..Default::default()
                 },
                 multiview_mask: None,
@@ -209,6 +230,7 @@ impl UndergrowthPipelines {
         let stone_stage = stage("stone_vertex", "stone_fragment");
         let stone_mirror_stage = stage("stone_vertex", "stone_mirror_fragment");
         Self {
+            multisampled: surface.samples > 1,
             plant: lit(
                 gpu,
                 &layout,
@@ -259,7 +281,7 @@ impl UndergrowthPipelines {
                 &[Some(batch.shadow_light_layout())],
                 &batch.shadow_module,
                 "stone",
-                &layouts(&CASTER_ATTRS),
+                &layouts(&CASTER_ATTRS, STRIDE),
                 "undergrowth stones shadow",
             ),
             kind_layout,
@@ -351,12 +373,26 @@ impl UndergrowthGpu {
                     resource: uniform.as_entire_binding(),
                 }],
             });
+            let upload = |bytes| init("undergrowth mesh", bytes, wgpu::BufferUsages::VERTEX);
+            let vertices = if layers.len() < STONES {
+                let edges = if layers.is_empty() && litter.is_some() && pipelines.multisampled {
+                    mesh::woodland_edges(shape)
+                } else {
+                    vec![[0.; 3]; shape.vertices.len()]
+                };
+                assert_eq!(shape.vertices.len(), edges.len());
+                let plants: Vec<_> = shape
+                    .vertices
+                    .iter()
+                    .zip(edges)
+                    .map(|(&vertex, edge)| PlantVertex { vertex, edge })
+                    .collect();
+                upload(bytemuck::cast_slice(&plants))
+            } else {
+                upload(bytemuck::cast_slice(&shape.vertices))
+            };
             layers.push(Layer {
-                vertices: init(
-                    "undergrowth mesh",
-                    bytemuck::cast_slice(&shape.vertices),
-                    wgpu::BufferUsages::VERTEX,
-                ),
+                vertices,
                 indices: init(
                     "undergrowth mesh indices",
                     bytemuck::cast_slice(&shape.indices),

@@ -648,3 +648,54 @@ One test reduced the motion allowance of wood in still air from 2.5 m to 0.1 m. 
 Another test split the initial allowance for wood vertices and indices between the eight reusable groups. Their measured demand still raised the allocations as before. One pair reduced wood from 681 to 584 MB, but a second run with the tighter cull and wider spacing still reached 675 MB. Total retained hit 1534 and 1651 MB and browser PSS peaked at 1636 and 1330 MB. A small first allocation also risks cutting off limbs before demand arrives. Keep the original allowance. One of the two material arrays uses ten of sixteen layers, the other eight of eight. Each spare pair of RGBA8 layers with mipmaps takes 11.18 MB.
 
 Two intact GPU readings at either side of a shader substitution averaged 21.56 / 22.32 ms for opening / end. Removing the individual blade offsets, curls and pose gave 20.19 / 20.91 ms. Keeping shape and replacing all blade lighting by one flat colour gave 20.17 / 21.06 ms. Removing both gave 18.80 / 19.67 ms. None is suitable for display. The geometry going through both draws still costs too much. All these times are provisional. The card was locked per turn but the host was shared.
+
+### The bank and the shoal
+
+The stain on the dry stone has a separate cause from the creek. The ray through (2080, 1270) reaches terrain at (29.53, 1.69, 50.03). The stone above it stands well outside the wet sheen, which ends 0.24 m above the water. Dry granite had a 0.40, 0.48, 0.56 multiplier before the cool sky lit it. Give these surfaces a warmer mineral colour, lichen on the sides and less fill at the buried foot. Keep the actual haze. The water body was blue-green and a metre of it transmitted 12% red against 40% green and 45% blue. The woodland now transmits about 26%, 29% and 8%, with the original refraction, caustics, mirror, ripple and sun response.
+
+The knobbed shape is present before the newer plants. CPU picks against the wood of the ferns did not hit it. Projecting the actual leaf bases at 38 degrees puts 32 leaf bases of fern 85233 at (1626 ± 6, 1085–1089) and no others. Turn the view past the same frond by placing this one fern in the shelter behind the plane.
+
+The same stand has 9762 extra woodland tufts compared to an undressed bank, up from 5000. The strip within three metres of the water between z 46 and 56 went from 880 to 2238, the opening by the plane from 373 to 816. Canopy shade is estimated at placement, not read from the shadow map. The opposite shore has 1024 more reed clumps, with individual height and lean. The additional placements take 185152 bytes. Across each narrow grass ribbon a signed offset locates the midline. In the multisampled draw the projected strip widens toward 1.1 pixels, up to four times its width. Alpha to coverage reduces its share of the four samples in the same proportion. No change to grass shape in the single-sample or ordinary meadow view.
+
+With the same five canopy elements and planting, broad blades increased from 8561 to 43527 (5.08 times), with 6221 to 34802 inside six metres (5.59 times). The litter mesh changed from 25219408 to 34114752 bytes and 848092 to 821952 triangles. The buried layer shares midrib vertices and leaves off the stalk and underside. Fresh leaves on top keep the 0.9 mm shell. The distribution favours smaller blades by area. Sampling the outline loses the finest teeth. Each blade carries its own age and signed coordinates for the veins, which fade when they become too fine to resolve. A winding check caught inverted tips on compressed birch blades and the revised triangulation passed it.
+
+A second check wrote a solid identification colour for the fern alone. Its leaves covered the exact black shape. It is the edge of an upright frond. Moving that specimen removed the silhouette and kept the full number of ferns. No geometry or light was changed to hide it.
+
+At native size, comparing opening first, then portrait, then both end views against the creek photographs and game views, the smaller fallen leaves and tufts no longer read as plates on an open field. The water shows the bed in the shallows and the reflected canopy in the channel. The rushes still form a long dark band in places, some dry tips break into dots, and the ground beside the large tree in the end view has streaks. The stone is warmer but the patch of moss across it still has soft edges. Median display luma in the same opening bank window went from 34.1 to 36.3, with 1.78% below 8. On the stone 31.7 to 32.4, 2.27% below 8. The end bank went from 38.5 to 41.2, 0.46% below 8. These are single browser draws, four samples, at 2560 × 1440 and 1170 × 2532 from saved growth packets. Portrait checks framing on desktop.
+
+The moving eight-tree landscape test logged 1266 frames, partial growth, first active promotion at step 136, seven active at step 348 and 444/444 years applied and presented. All eight final full-wood requests matched their prescribed settings. It also drew 45 more frames with the woodland bed. This is a live worker check distinct from the large stand replay. It does not establish that the very first loaded frame always has an active promotion.
+
+| Provisional, one shared-host turn on the RTX 3080 | Lit shoots | Dressed banks |
+| --- | ---: | ---: |
+| GPU median / p95, ms | 21.32 / 24.23 | 21.83 / 25.72 |
+| Page median / p95, ms | 16.7 / 33.4 | 16.7 / 33.4 |
+| Intervals above 20 ms | 29.3% | 34.7% |
+| Browser PSS peak / at rest, MB | 1913 / 930 | 1275 / 978 |
+| Card after settling, MB | 1935 | 1700 |
+| Of which undergrowth, MB | 27.15 | 36.23 |
+
+The measured card totals vary with the order and sizes of the tree uploads. Wood held 919 and 729 MB respectively and leaves 380 and 330 MB. Neither drop is a benefit of the change. Load average at the start and end of the second measurement was 5.64 and 6.09 over one minute. This does not meet the frame or card target.
+
+Same-run omissions on the dressed banks. Eleven moving poses near each end, starting with and returning to the intact draw, in reverse order at the second end. Against 22.18 and 22.97 ms total, grass cost 1.18 / 1.09 ms, litter 0.13 / 0.17 ms, reeds 0.41 / 0.48 ms. Suppressing just the blade width calculation and the reduced coverage saved 0.64 / 0.62 ms. The mirror pass itself took 1.77 / 1.80 ms. Without reflected wood, 1.38 / 1.40. Without reflected leaves, 0.87 / 0.85. The mirror already uses the coarsest blade mesh, shares the visible crown prefix with the primary camera and limits the others to 35%. Halving the projected scale for selecting leaf groups in the mirror brought it to 1.62 / 1.61 ms. At one eighth it took 1.63 / 1.59. Keep the reflected silhouette.
+
+A distance limit test kept only the trees inside 35 m of the mirror camera, down from 220 m. Median reflection time fell from 1.82 to 0.55 ms, with 20.42 ms for the frame, but open sky took the place of the overhanging green crown across most of the creek. Rejected.
+
+### Small movements across the bank
+
+I turned the opening camera by a tenth of a pixel at frame centre forty times. A pulse here means that displayed luma rises then falls, or falls then rises, by more than 24 of 255 in both steps. These figures are percentages of pixel triplets. They locate the most unstable edges and include any genuine detail smaller than the motion. The measurement uses the native four samples, in still air.
+
+| At 1440p | Unadjusted blades | Grass width and coverage | Also test twig coverage down to one sample |
+| --- | ---: | ---: | ---: |
+| Straw | 0.5837 | 0.2404 | 0.2402 |
+| Blades | 0.1393 | 0.0891 | 0.0889 |
+| Bank | 0.1586 | 0.0834 | 0.0831 |
+| Birch | 0.4517 | 0.4517 | 0.2132 |
+| Far shore | 0.0019 | 0.0017 | 0.0017 |
+
+The renderer widens nearby shoots to about a pixel but treats that whole width as opaque. A depth-mask experiment used the projected diameter to choose one to four samples with the shading draw matching stored depth. It cut the bright reversals in the birch by 53%, but removed much of the silhouette of the twigs. The opening birch median changed from 88.5 to 116.1. A second trial with at least two samples gave 0.2646% on the birch.
+
+Over the 180 poses the motion-compensated full-frame residual went from 3.99 to 4.08 of 255, with 0.994% to 0.983% over 32. Crown 4.47, mist 5.07, reeds 2.94 and bank 3.68. The last two were 2.46 and 3.10 before the denser planting. More visible edges and disocclusions also contribute here. Neither test certifies the motion criterion. A reference at twice the size and the windy comparison remain to be done.
+
+Narrow tests passed, including folded margins, grass centres, clumps, shade, gaps, drift, the generation limit guard, shader size and shader validation. Two inventory and measurement helpers are outside these checks.
+
+At two samples the opening birch median was still 110.1. Some hanging shoots disappeared into the sky. The paired live GPU median changed from 21.82 to 22.19 ms, with 33.2% to 37.4% of page intervals above 20 ms. Keep the grass correction. Leave both wood trials out, since the lost connections and the extra cost need addressing together.

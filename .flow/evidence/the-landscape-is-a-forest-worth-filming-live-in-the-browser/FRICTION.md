@@ -87,3 +87,7 @@
 29 Dec 2026. Combining the leaf family's own margin with the support-plane rotation exposed a thickness regression in the existing bank test. The first targeted run took 41 s. The lower face now settles before the upper edge is offset, keeping the 0.9 mm shell even at a steep tilt. The unchanged assertion and all nine other selected renderer checks passed on the next build.
 
 29 Dec 2026. The focused edge-culling test lost its process with status 143 after 106 s waiting for a card turn. No adapter or test result was reported. Keep the existing lock and run the built test binary first in the next short turn, recording its exit status.
+
+29 Dec 2026. Checking the new floor with eight growing trees reached the last of 444 years in 398 frames. The first loaded frame had one upload and no active detail tree. The check for promotion during growth failed after ten seconds. Sampling every 50 ms loses the order of draw and upload, and growth completion does not wait for all workers. Trace every draw with the camera moving and keep the loaded view until worker and upload queues settle, checking both times.
+
+29 Dec 2026. The new 41-position micro-pan wrote all 41 luma planes in a half-minute turn and then the scratch recorder checked for 180. Give the pan its own length check and repeat the full triplet. The path still requires 180.

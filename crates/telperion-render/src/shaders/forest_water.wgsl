@@ -177,8 +177,13 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let convergence = clamp(wave.z * min(depth * 1.35, 0.72), -0.48, 0.71);
     let caustic = 1.0 / (1.0 - convergence);
     let bed_lit = bed * (0.92 * ambient(up) + u.sun.rgb * (overhead * sun_seen * caustic));
-    let through = exp(-path * vec3<f32>(2.12, 0.92, 0.79));
-    let body = WATER_BODY * (ambient(n) + u.sun.rgb * (0.3 * sun_seen));
+    // Over a bed of fallen leaves the water carries tannins. The short
+    // path across a shoal still shows the colour of the sand and gravel.
+    let wooded = u.ground_colour.w != 0.0;
+    let extinction = select(vec3f(2.12, 0.92, 0.79), vec3f(1.36, 1.24, 2.55), wooded);
+    let through = exp(-path * extinction);
+    let pigment = select(WATER_BODY, vec3f(0.033, 0.042, 0.013), wooded);
+    let body = pigment * (ambient(n) + u.sun.rgb * (0.3 * sun_seen));
     let refracted = bed_lit * through + body * (vec3<f32>(1.0) - through);
 
     let to_sun = max(dot(mirrored, u.sun_direction.xyz), 1e-4);
