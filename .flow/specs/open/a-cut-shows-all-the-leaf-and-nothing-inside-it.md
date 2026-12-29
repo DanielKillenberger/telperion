@@ -24,6 +24,9 @@ Four checks of the core are red on the shipped cherry since `the-yoshino-cherry-
 - A few widths differ a lot, 2.7 against 8.4 mm. The check may have met the face of a neighbouring limb there; not looked into.
 - The willow misses the bar of leaf in 4 of 16 trees. The width check, asked of maple, spruce, pine and beech, misses in many of their shoots.
 
+- A stub of short pieces bends as one piece does, but for 2 of 119, off by 0.002 degrees at most (before: 0 of 358). Its check passes.
+- Not readable on Telperion and Laurelin: the leaf check stopped at two cuts that ended differently, and the feet stood 0.2 to 0.8 m inside. Left unexplained.
+
 ## Acceptance Criteria
 
 - **R1:** The cause of each of the four is named from a run.

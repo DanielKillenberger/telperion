@@ -144,8 +144,8 @@ fn planted(preset: Preset, closeness: f64, spacing: f64, years: u32, first: u64)
 
 /// Trees planted around it and the wood it grew up in never add up: each ray
 /// pays for the darker of the two. In a wood as close as its own a tree is
-/// hardly barer for having the parameter. One wood of nine answers by chance: a
-/// cherry's bare share differs by 0.01 to 0.09 from wood to wood. So four are asked.
+/// hardly barer for having the parameter. Four woods, 36 trees, answer: of nine
+/// alone the bare share differs by 0.01 to 0.09 by chance in a cherry's wood.
 #[test]
 fn a_planted_wood_and_the_parameters_wood_are_not_counted_twice() {
     for (preset, closeness, spacing) in [
