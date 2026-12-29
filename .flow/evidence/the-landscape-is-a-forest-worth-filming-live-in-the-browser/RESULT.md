@@ -876,3 +876,9 @@ One joined walk, 29 Dec 2026, 06:11 CET. Headless WebGPU on the RTX 3080, 2560 Ã
 The opening and end still show the arch, pale birch, lit bank and dark water. Small gaps and large leaf faces remain in the facing trees. On the near bank, horizontal marks between the tufts and a few bright blades remain visible. No claim of a final motion pass. The open spec still needs a consumer of the composed planting and covered entry in the ordinary page. The study's temporary measurement hooks are not in the shipped module.
 
 The clean module passed `npm run typecheck` and 57 tests in the seven focused landscape and browser capture files. The full local drawing gate and the pull request Tests run remain separate checks.
+
+## First review of the 0.7 draft
+
+Three readers of `e77201a05` returned NEEDS_WORK. Contracts S1 and integration S1 showed that a reed with nonfinite tint can disappear while thinning. Check supplied layers before changing them and keep validation at upload. Correctness S1 identified the ripple band, shoreline strength, highlight compression and glint leaking to the growing valley. Limit them to the woodland floor. Correctness S3 and integration S2 concern the group and shape thresholds in the pipeline description. Correctness S2 is declined. The host explicitly approved the fog correction on lone trees after inspecting them. Retaining the extra square of visibility would attenuate scattered light a second time.
+
+Two generation guards and 20 renderer checks passed, including the malformed reed case and validation of all shaders.

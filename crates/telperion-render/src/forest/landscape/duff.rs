@@ -36,21 +36,33 @@ impl ForestRenderer {
         blades: &[ElementParams],
         trees: &[LandscapeTree],
     ) -> Result<()> {
-        let mut leaves = Vec::new();
-        for &blade in blades {
-            leaves.extend(dried(blade)?);
-        }
-        if leaves.is_empty() {
-            return Err(RenderError::Scene("empty litter palette".into()));
-        }
-        let mut pieces = bed(centre, &leaves)?;
-        details::clumps(centre, trees, &leaves, &mut pieces);
-        drift(centre, &leaves, &mut pieces, &mut data);
-        super::floor::dress_bank(&mut data, centre, 1., trees);
+        let pieces = dress_floor(&mut data, centre, blades, trees)?;
         self.set_floor_layers(Some(&data), Some(&pieces))?;
         self.scene.bank_side = (centre[0] - creek_x(centre[1])).signum() as f32;
         Ok(())
     }
+}
+
+fn dress_floor(
+    data: &mut UndergrowthData,
+    centre: [f64; 2],
+    blades: &[ElementParams],
+    trees: &[LandscapeTree],
+) -> Result<GrowthMesh> {
+    // Thinning can remove a malformed reed before the upload check.
+    data.validate()?;
+    let mut leaves = Vec::new();
+    for &blade in blades {
+        leaves.extend(dried(blade)?);
+    }
+    if leaves.is_empty() {
+        return Err(RenderError::Scene("empty litter palette".into()));
+    }
+    let mut pieces = bed(centre, &leaves)?;
+    details::clumps(centre, trees, &leaves, &mut pieces);
+    drift(centre, &leaves, &mut pieces, data);
+    super::floor::dress_bank(data, centre, 1., trees);
+    Ok(pieces)
 }
 
 fn xyz(p: Vec3) -> [f32; 3] {
@@ -424,6 +436,22 @@ fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut
 mod tests {
     use super::*;
     use telperion_core::presets::Preset;
+    #[test]
+    fn woodland_rejects_invalid_reeds_before_thinning() {
+        let mut data = UndergrowthData::default();
+        data.reeds.push(crate::forest::UndergrowthInstance {
+            pos_scale: [29., 0., 54., 1.],
+            rot_tint: [0., 0., 1., f32::NAN],
+        });
+        let result = dress_floor(
+            &mut data,
+            [29., 54.],
+            &[Preset::SilverBirch.parameters().element],
+            &[],
+        );
+        assert!(matches!(result, Err(RenderError::Scene(msg)) if msg.contains("reeds[0]")));
+    }
+
     #[test]
     fn pressed_margins_face_up_and_keep_both_sides_of_the_rib() {
         for preset in [

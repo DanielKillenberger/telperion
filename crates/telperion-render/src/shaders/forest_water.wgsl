@@ -147,9 +147,10 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let wave = terrain_ripple(world.xz, time, texel, current);
     // Short waves break up the reflected disc even in sheltered pools.
     // Retire the band before a ripple is too small to resolve.
+    let wooded = u.ground_colour.w != 0.0;
     let wrinkles = terrain_pass(2.5 * texel / 0.115);
     var slope = wave.xy;
-    if (wrinkles > 0.0) {
+    if (wooded && wrinkles > 0.0) {
         let small = creek_field((world.xz + vec2f(0.043, 0.16) * time) / 0.115);
         slope += small.xy * (0.016 * wrinkles);
     }
@@ -161,8 +162,8 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     mirrored.y = abs(mirrored.y);
     let range_m = length(u.eye.xyz - world);
     let far = smoothstep(25.0, 160.0, range_m);
-    let calm = (0.46 + 0.54 * smoothstep(0.1, 1.2, -from_water)) * (1.0 - 0.7 * far);
-    let wooded = u.ground_colour.w != 0.0;
+    let pool = smoothstep(0.1, 1.2, -from_water);
+    let calm = select(pool, 0.46 + 0.54 * pool, wooded) * (1.0 - 0.7 * far);
     let shoal = select(0.0, 1.0 - smoothstep(0.35, 2.5, -from_water), wooded);
     var blur = smoothstep(14.0, 48.0, range_m) * smoothstep(0.45, 0.9, grazing);
     if (wooded) {
@@ -199,15 +200,22 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let refracted = bed_lit * through + body * (vec3<f32>(1.0) - through);
 
     let to_sun = max(dot(mirrored, u.sun_direction.xyz), 1e-4);
-    // The mirror already contains the sun. Roll off its hottest texels as
-    // one colour and leave headroom for isolated, shadowed glints.
-    let reflected = mirror * fresnel;
-    let peak = max(reflected.r, max(reflected.g, reflected.b));
-    let held = reflected / (1.0 + max(peak - 0.8, 0.0) * 0.32);
-    let tight = mix(5200.0, 320.0, smoothstep(0.01, 0.16, texel));
-    let glint = pow(to_sun, tight) * (tight * 0.000135) + pow(to_sun, 110.0) * 0.045;
     let gold = vec3<f32>(1.0, 0.9, 0.68);
-    let surface = refracted * (1.0 - fresnel) + held + u.sun.rgb * gold * (glint * sun_seen);
+    var surface: vec3f;
+    if (wooded) {
+        // The mirror already contains the sun. Roll off its hottest texels
+        // as one colour and leave headroom for isolated, shadowed glints.
+        let reflected = mirror * fresnel;
+        let peak = max(reflected.r, max(reflected.g, reflected.b));
+        let held = reflected / (1.0 + max(peak - 0.8, 0.0) * 0.32);
+        let tight = mix(5200.0, 320.0, smoothstep(0.01, 0.16, texel));
+        let glint = pow(to_sun, tight) * (tight * 0.000135) + pow(to_sun, 110.0) * 0.045;
+        surface = refracted * (1.0 - fresnel) + held + u.sun.rgb * gold * (glint * sun_seen);
+    } else {
+        let tight = mix(2300.0, 320.0, smoothstep(0.018, 0.18, texel));
+        let glint = pow(to_sun, tight) * (tight * 0.011) + pow(to_sun, 90.0) * 0.1;
+        surface = mix(refracted, mirror, fresnel) + u.sun.rgb * gold * (glint * sun_seen);
+    }
 
     // Froth only where an eddy gathers at the edge, never a line along it.
     let bank = -from_water;

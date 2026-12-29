@@ -89,6 +89,8 @@ The host asks that each fallen blade keep its family’s size and outline, inclu
 
 - To check the cause of long page intervals, the host asked for three intact walks against three with enough work removed to reach about 15.3 ms GPU p95. Compare in one card turn. Keep the full picture in the product. The [headroom trials](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#frame-headroom-and-long-main-thread-draws) also isolate the CPU cost of promoting close plants. Prepare retained detail only where placement requests it, keeping ordinary recipe and worker behaviour.
 
+- Preserve the growing valley's original water calculation outside the woodland. Validate supplied plants before thinning as well as after generating the floor. The host approved the shared scattering correction on single trees on 28 Dec. Each shadow sample already attenuates the direct energy, so leave that correction shared.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.
