@@ -54,8 +54,9 @@ export interface FoliageAnatomy {
 }
 /** The leaf's outline as a square texture, `edge` texels a side: white RGBA
  * bytes whose alpha is the outline, with the two texture coordinates of each
- * vertex of the leaf mesh. Clamp to the edges, let the device make the mip
- * levels, and drop every fragment whose alpha is below one half. */
+ * vertex of the leaf mesh. Clamp to the edges, make each mip level the mean of
+ * the one before and the last, a single texel, at least one half, or a leaf
+ * may vanish edge-on; drop every fragment whose alpha is below one half. */
 export interface LeafMask { edge: number; texels: Uint8Array; uv: Float32Array }
 /** What `bakeMaps` draws a bark's maps from and a leaf's, null without
  * foliage; the share of a leaf its coloured margin covers; and sixteen

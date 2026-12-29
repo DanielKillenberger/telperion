@@ -78,10 +78,11 @@ function shades({ placements, flowers, skyVisibility }: TreeStep["foliage"]): Ui
 
 /** `aAlong` of a step: how far along its petal a flower's vertex stands, and
  * of a leaf which side of itself it shows (`./leaf`), as many of each as show
- * it (`FarLeaf.sides`), spread evenly over the leaves. None where it says nothing.
+ * it (`FarLeaf.sides`), spread evenly over the leaves. None where it says
+ * nothing, or tells fewer than one leaf in a hundred from the rest.
  * A flower's place goes past 1 where a fruit begins; without one a byte does. */
 function places({ placements, flowers, coords }: TreeStep["foliage"], [upper, under] = [0, 0]): BufferAttribute | undefined {
-  if (flowers === placements.length && !(upper + under)) return;
+  if (flowers === placements.length && upper + under < 0.01) return;
   const bytes = flowers === placements.length, size = bytes ? 4 : 3, out = new (bytes ? Uint8Array : Float32Array)(size * placements.length);
   placements.forEach((of, v) => {
     if (v >= flowers) { out[size * v] = coords[2 * v]; return; }
