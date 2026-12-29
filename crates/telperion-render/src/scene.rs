@@ -375,7 +375,12 @@ impl Scene {
             "organ",
         );
 
-        let shader = Module::new(gpu, "scene", shaders::scene);
+        let ground: fn() -> String = if sun.close_search {
+            shaders::scene
+        } else {
+            shaders::forest_scene
+        };
+        let shader = Module::new(gpu, "scene", ground);
         // The room takes no selection, so the group between the light and the
         // shadow map is a hole in its layout rather than a group it binds.
         let groups = [Some(&layout), None, Some(shadow)];

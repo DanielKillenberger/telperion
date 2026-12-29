@@ -39,6 +39,9 @@ pub struct Shadow {
     light_group: wgpu::BindGroup,
     light_layout: wgpu::BindGroupLayout,
     module: Module,
+    /// Whether what reads the map asks the closer search too, where the map's
+    /// texels are seen (`shaders::without_close_search`).
+    pub(crate) close_search: bool,
 }
 
 impl Shadow {
@@ -144,6 +147,7 @@ impl Shadow {
         });
 
         Self {
+            close_search: true,
             grid,
             view,
             sampler,
