@@ -321,22 +321,28 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
 
     // Damp hollows hold moss, the drier patches gather leaf fragments and
     // twigs. Share the tree floor's scatter, at twice the fragment size.
+    let to_eye = normalize(u.eye.xyz - world);
     var tilt = vec2f(0);
     // Flood debris and moss extend beyond the shade of the last crown.
     let bank = 1.0 - smoothstep(1.6, 4.8, from_water + tufts);
     let woods = max(smoothstep(0.06, 0.42, gathered), bank) * (1.0 - rocky) * (1.0 - deep_wood)
         * (1.0 - trodden) * smoothstep(0.06, 0.84, from_water);
     if (woods > 0.0) {
-        let pores = ground_grain(place, dx.xz, dy.xz, 0.018, vec2f(3.9, 1.7));
-        let crumbs = ground_grain(place, dx.xz, dy.xz, 0.047, vec2f(-8.5, 4.1));
+        // Beyond a four-to-one footprint the four strips can no longer
+        // resolve the long axis. Keep the broad moss patches and let the
+        // fine relief settle to its mean before it becomes streaks.
+        let detail = select(1.0, smoothstep(0.075, 0.25, abs(dot(n_geo, to_eye))), u.ground_colour.w != 0.0);
+        let pores = mix(0.5, ground_grain(place, dx.xz, dy.xz, 0.018, vec2f(3.9, 1.7)), detail);
+        let crumbs = mix(0.5, ground_grain(place, dx.xz, dy.xz, 0.047, vec2f(-8.5, 4.1)), detail);
+        let fleck = mix(0.5, grit, detail);
         let hollow = terrain_band(place, 1.1, texel, vec2f(-3.1, 8.4));
-        let tuft = hollow * 0.48 + fine * 0.17 + grit * 0.16 + crumbs * 0.19 + bank * 0.035;
+        let tuft = hollow * 0.48 + fine * 0.17 + fleck * 0.16 + crumbs * 0.19 + bank * 0.035;
         let softness = 0.038 + 0.12 * smoothstep(0.025, 0.15, texel);
         let damp = smoothstep(0.51 - softness, 0.51 + softness, tuft);
-        let earth = mix(SOIL, HUMUS, grit) * (0.29 + 0.55 * fine + 0.23 * crumbs);
+        let earth = mix(SOIL, HUMUS, fleck) * (0.29 + 0.55 * fine + 0.23 * crumbs);
         let moss = mix(vec3f(0.014, 0.021, 0.010), MOSS_DEEP, smoothstep(0.28, 0.71, crumbs));
         albedo = mix(albedo, mix(earth, moss, damp), woods);
-        let gather = woods * (0.37 + 0.72 * patches) * (1.0 - 0.83 * damp);
+        let gather = woods * detail * (0.37 + 0.72 * patches) * (1.0 - 0.83 * damp);
         let drift = vec2f(tufts, fine - 0.5) * 0.08;
         let bed = fallen_litter((place + drift) * 0.5, texel * 0.5, gather, grit, fine,
             ROOT_LITTER * 0.65, vec3f(0.21, 0.112, 0.048), SOIL * 0.48, 0.48);
@@ -377,7 +383,6 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     // Grass lit from behind glows along its edges at a low sun; stone takes
     // a little grazing sheen, and the wet bank (roughness about 0.3) a
     // tighter one with the sky mirrored in it.
-    let to_eye = normalize(u.eye.xyz - world);
     let behind = max(dot(-to_eye, towards), 0.0);
     let glow = u.sun.rgb * (behind * behind * behind * 0.06 * grassy * sun_seen * (1.0 - bank));
     let half_way = normalize(towards + to_eye);
