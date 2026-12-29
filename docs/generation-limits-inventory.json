@@ -661,13 +661,13 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
-    "site": ". max ( 0 . )",
+    "site": ". max ( ( FAR - 1 . ) * scales : : kept ( p ) )",
     "classification": "algorithm",
-    "reason": "A single flower of eleven petals or more leaves a far level none to add."
+    "reason": "A flower of eleven petals or more leaves a far level none to add, but a cone, which outlasts them, ten scales."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
-    "site": ". min ( ( FAR - p . petals ) . max ( 0 . ) )",
+    "site": ". min ( ( FAR - p . petals ) . max ( ( FAR - 1 . ) * scales : : kept ( p ) ) )",
     "classification": "algorithm",
     "reason": "How many petals a far level stands for the inner ones with; the flower keeps them all near by."
   },
