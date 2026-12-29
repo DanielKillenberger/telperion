@@ -225,6 +225,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         let oldest = f64::from(bases.saturating_sub(1));
         let spacing = clothed / oldest.max(1.);
         let first = out.len();
+        let highest = (top - gone).max(0.);
         for k in 0..bases {
             let age = if oldest > 0. {
                 f64::from(k) / oldest
@@ -237,7 +238,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
                 continue;
             }
             let (at, _, _, girth) = along(tree, &stem, &depth, want);
-            let (from, axis) = centreline(tree, &stem, &depth, (top - gone).max(0.), want, girth);
+            let (from, axis) = centreline(tree, &stem, &depth, highest, want, girth);
             let (sin, cos) = ((crown.rosette_fronds + f64::from(k))
                 * p.rosette_divergence.to_radians())
             .sin_cos_fixed();
@@ -282,12 +283,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
             (base.bark, base.cell) = (bark, cell);
             base.heading = base.lean(p);
             let want = top + clothed * base.age - gone;
-            let half = averaged(
-                depth[depth.len() - 1],
-                (top - gone).max(0.),
-                want,
-                base.girth,
-            );
+            let half = averaged(depth[depth.len() - 1], highest, want, base.girth);
             base.swing = swing(tree, &stem, &depth, [want - half, want + half], base);
         }
     }

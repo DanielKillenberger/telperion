@@ -55,4 +55,6 @@ A first cure walked from the bearing node as far as the trunk stays level with t
 ## Decision Context
 
 - The host asked for the cause, the spec and a red test, then approved the cure and its bound, with the smoothing's own constant and no second number (29 Dec 2026).
+- The first review found that the push asked a fixed two girths while the centreline's mean narrows near the crown and the foot. The host chose one shared length for both and a cut at its ends, and accepted the 0.013 mm on the date palm: "a bound that holds by construction is worth it" (29 Dec 2026).
+- The test's line was a base's length, the bark and two girths. It now adds the base's own height, because `swing` asks that too: the line is the bound the cure gives, no longer a number chosen beside it. It is wider by that height, and master still fails it on the shipped palm, as R1 quotes.
 - Found while the pictures for the random trees of the Studio were drawn again for 0.7 (#513).
