@@ -548,9 +548,10 @@ impl GrowthSession {
             g.new_nodes = owners
                 .iter()
                 .map(|&(i, _)| {
-                    segs.get(i as usize).is_some_and(|s| {
+                    let new = segs.get(i as usize).is_some_and(|s| {
                         s.parent != u32::MAX && u32::from(s.birth_year) == self.committed()
-                    })
+                    });
+                    (i != u32::MAX).then_some(new)
                 })
                 .collect();
         }

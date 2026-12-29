@@ -22,6 +22,7 @@ use super::rings::{dead_face_of, Sawn, Taper};
 use super::rng::{add, any_perp, cross, dot, from_f32, norm, scale, sub, to_f32, unit_or, V3};
 use super::trim::Stroke;
 use crate::tree::{CutFace, CutTool, Drawn, Grain};
+use lay::goes_on;
 pub(super) use lay::{lay, meets, Living};
 
 /// Of `DeadPiece::saw`: no cut ended it.
@@ -220,6 +221,7 @@ impl Arena {
         // The share of each that is left, none where it went with another.
         let mut left: Vec<f64> = Vec::with_capacity(self.dead.len());
         let (mut cut, mut ends) = (0, Vec::new());
+        let goes_on = goes_on(&self.dead);
         for (k, (p, met)) in self.dead.iter_mut().zip(met).enumerate() {
             if p.on_dead {
                 let bearer = left[p.on as usize];
@@ -239,8 +241,12 @@ impl Arena {
             p.way = p.way.map(|x| x * share as f32);
             let stub = p.length() >= crate::pipeline::SLIVER_M;
             left.push(if stub { share } else { 0.0 });
+            let stroke = Stroke::made(plane, made);
             if stub {
-                ends.push((k, Stroke::made(plane, made)));
+                ends.push((k, stroke));
+            } else if goes_on[k] {
+                // Cut at its joint: the face is the end of the piece before it.
+                ends.push((p.on as usize, stroke));
             }
         }
         for (k, stroke) in ends {

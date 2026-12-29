@@ -9,7 +9,7 @@ use crate::math::Vec3;
 use crate::pipeline::surface::{Curve, CurveRun};
 use crate::pipeline::{self, Built, Request};
 use crate::presets::{Family, Preset};
-use crate::tree::{Node, Tree};
+use crate::tree::{CutTool, Node, Tree};
 use std::collections::BTreeMap;
 
 fn family(preset: Preset, seed: u32, age: f64, years_per_cm: f64) -> Family {
@@ -315,13 +315,56 @@ fn a_tree_handed_over_keeps_its_dead_wood() {
 #[test]
 fn a_tree_with_dead_limbs_makes_a_mesh_that_moves_and_grows() {
     for (preset, seed, age) in TREES {
-        let mut session = crate::mesh::GrowthSession::begin(family(preset, seed, age, 6.)).unwrap();
-        session.grow_to(age).unwrap();
+        let [session, bare] = [6., 0.].map(|row| {
+            let family = family(preset, seed, age, row);
+            let mut session = crate::mesh::GrowthSession::begin(family).unwrap();
+            session.grow_to(age).unwrap();
+            session
+        });
         for at in [age - 0.4, age] {
             let full = crate::pipeline::Detail::FULL;
             let (mesh, _, _, growth) = session.mesh_with_growth(at, full, None).unwrap();
             assert!(mesh.curve.runs.iter().any(|r| r.dead), "{preset:?} at {at}");
             assert_eq!(growth.leaf_keys.len(), mesh.foliage.instances.len());
+            // The year's shoots open as they do on a tree without dead limbs.
+            let of = |g: &crate::mesh::GrowthMetadata| {
+                let new = g.leaf_is_new_flush.clone();
+                (
+                    new,
+                    g.leaf_bud_origins.clone(),
+                    g.leaf_emergence_order.clone(),
+                )
+            };
+            let (.., tidy) = bare.mesh_with_growth(at, full, None).unwrap();
+            assert!(of(&growth) == of(&tidy), "{preset:?} at {at}: the flush");
+            assert!(growth.leaf_is_new_flush.contains(&1));
         }
     }
+}
+
+/// A cut right at a joint of a dead limb leaves its face on the piece before.
+#[test]
+fn a_dead_limb_cut_at_a_joint_shows_the_face_there() {
+    let (preset, seed, age) = TREES[0];
+    let family = family(preset, seed, age, 8.);
+    let mut tree = session(&family);
+    let dead = &tree.arena().dead;
+    // A piece another goes on from, and what cuts that one at its foot.
+    let ends = |k: usize| {
+        dead.iter()
+            .any(|p| p.on_dead && p.on as usize == k && p.at == 1.)
+    };
+    let (k, key) = (0..dead.len())
+        .find(|&k| ends(k) && dead[k].standing(worn(f64::from(tree.age - dead[k].year), 8.)) == 1.)
+        .map(|k| (k as u32, dead[k].key))
+        .unwrap();
+    let plane = ([0., 0., 1.], 0.);
+    let past = |p: &DeadPiece| (p.on_dead && p.on == k && p.at == 1.).then_some((0., plane));
+    let met: Vec<_> = dead.iter().map(past).collect();
+    let made = (tree.age, &CutTool::CHAINSAW, Default::default());
+    assert!(tree.arena.dead_cut(&met, made) > 0);
+    let kept = tree.arena.dead.iter().find(|p| p.key == key).unwrap();
+    assert!(kept.saw != u32::MAX);
+    let shown = drawn(&tree, &family, 0.);
+    assert!(shown.faces.iter().any(|f| shown.nodes[f.at as usize].dead));
 }

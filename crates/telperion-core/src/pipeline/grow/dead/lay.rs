@@ -122,7 +122,7 @@ fn nearest(tree: &Tree, nodes: std::ops::Range<u32>, p: Vec3) -> u32 {
 
 /// The pieces of the dead limbs that go on from the end of the piece before
 /// them, as the widest of what that bears.
-fn goes_on(dead: &[DeadPiece]) -> Vec<bool> {
+pub(super) fn goes_on(dead: &[DeadPiece]) -> Vec<bool> {
     let mut widest = vec![u32::MAX; dead.len()];
     for (k, p) in dead.iter().enumerate().filter(|(_, p)| p.on_dead) {
         let best = &mut widest[p.on as usize];
