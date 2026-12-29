@@ -791,3 +791,39 @@ The final build repeated the combined result. The birch remained at 0.4413% agai
 The first pair used a single turn, with one-minute load 6.82 to 4.49 on the second draw. A repeat sampling PSS twice a second instead of once per two seconds saw the highest value 11 seconds from launch, while preparing the views. During the six-second path it stayed near 1000 MB. This replay loads saved growth packets, then visits the viewpoints to prepare close wood. It does not bound peak memory during independent live growth. Card values count renderer allocations, not driver allocations. The final pair meets the interval budget in one run and misses it on repeat. Neither peak browser measurement meets 1500 MB. Check the pre-walk peak and repeat in the quiet slot before making a performance claim.
 
 The growth and shader guards, 18 selected renderer checks and all three targeted card checks passed, including near and sky leaf counts. The eight-tree worker check presented all 444 steps in a moving view with seven promotions, 1036 frames and the expected full wood assignments. The large views use the same shader build and geometry settings with the saved growth packets. The page checks covered both desktop views and portrait on desktop. These provide no evidence of phone hardware speed. Each comparison opened all eight native-size pictures. The measured scene and path are still set by the browser study. The public entry, growth handoff and recording are separate work.
+
+## Quiet walks and staging close wood
+
+29 Dec 2026. Start from `8cba8c6e7` and its saved growth packets. In a fresh headless WebGPU browser open the full stand, prepare the near meshes at end, middle and opening, and select entry resolution. All runs chose native 2560 × 1440 with four samples. Move through the entire bend in six seconds with the still air held fixed. Count positive page presentation intervals within the move, excluding the interval leading into it. Separately time the first to last GPU pass of 180 evenly spaced poses using timestamps. Wait another 60 draws, then stop drawing and measure rest. This isolates the standing path. It does not measure the peak of growing the whole stand from seed or a network cold start.
+
+The three baseline walks and the extra control shared one exclusive card turn. The desktop was on. Load averages began at 6.69 / 6.25 / 5.69 and the one-minute value during the walks ranged from 5.69 to 7.06. The browser was the only new graphics process. A 66.7 ms interval in walk 1 warranted a repeat. It recurred in the control with no competing job visible. No walk has been omitted.
+
+| Walk | GPU median / p95 ms | Page median / p95 ms | Page above 20 ms | Longest ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 16.57 / 17.20 | 16.7 / 33.3 | 21/330 · 6.36% | 66.7 |
+| 2 | 16.83 / 17.41 | 16.7 / 16.8 | 14/339 · 4.13% | 50.0 |
+| 3 | 16.59 / 17.17 | 16.7 / 16.8 | 12/341 · 3.52% | 50.1 |
+| Control | 16.73 / 17.28 | 16.7 / 33.3 | 21/332 · 6.33% | 66.6 |
+| Staged 1 | 16.45 / 17.01 | 16.7 / 16.8 | 14/339 · 4.13% | 66.7 |
+| Staged 2 | 16.44 / 16.99 | 16.7 / 16.8 | 8/345 · 2.32% | 50.1 |
+| Repeat 1 | 16.69 / 17.33 | 16.7 / 16.8 | 12/341 · 3.52% | 50.1 |
+| Repeat 2 | 16.50 / 17.06 | 16.7 / 33.2 | 17/335 · 5.07% | 66.7 |
+| Repeat 3 | 16.78 / 17.29 | 16.7 / 33.3 | 27/327 · 8.26% | 50.0 |
+
+All nine walks had zero GPU spans over 20 ms. A second process took 1,150 MiB during the first staged rest period. Repeat the trial with that allocation resident and idle. The first two staged walks began at one-minute load 6.11, the three repeats at 6.09.
+
+| Decimal MB, startup peak / rest | Browser process tree PSS | Renderer allocations | Driver charge to browser on card |
+| --- | ---: | ---: | ---: |
+| 1 | 1473 / 1029 | 1432 / 1456 | 2306 / 1897 |
+| 2 | 1504 / 1013 | 1430 / 1454 | 2271 / 1899 |
+| 3 | 1469 / 986 | 1428 / 1452 | 2261 / 1892 |
+| Control | 1433 / 979 | 1439 / 1455 | 2195 / 1894 |
+| Staged 1 | 1178 / 973 | 1421 / 1438 | 2290 / 1817 |
+| Staged 2 | 1194 / 996 | 1438 / 1455 | 2374 / 1891 |
+| Repeat 1 | 1189 / 997 | 1448 / 1464 | 2314 / 1905 |
+| Repeat 2 | 1158 / 997 | 1441 / 1458 | 2389 / 1899 |
+| Repeat 3 | 1178 / 977 | 1426 / 1442 | 1901 / 1886 |
+
+Sample PSS and per-process graphics memory roughly four times a second. Rest uses the median from 1 to 3.3 seconds after the last draw. A sampled peak is a lower bound. Renderer allocations alone miss a substantial part of the charge on the card. The card limit remains unmet even at rest.
+
+The browser peak came while workers grew the close trees again. Stage two requests including those waiting for upload, keeping the earlier scheduling while trees are still growing. Preparation did 13 uploads instead of 19, still reaching 5, 8 and 9 active full meshes at the three poses. The path itself has no further uploads. Staging brought browser PSS inside 1500 MB, with walk peaks of 982–998 MB. Page intervals still exceed the 5% allowance on some runs. The worker and entry resolution tests passed, 29 checks.
