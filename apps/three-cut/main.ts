@@ -65,7 +65,7 @@ async function start() {
     const far = ray.intersectObjects(wood.filter(part => part.parent === tree), false)[0] ?? hit;
     const point = tree.worldToLocal(hit.point.clone());
     for (const [k, piece] of (await tree.cut([{ point: point.toArray(), normal: [0, -1, 0] }], tool)).entries()) {
-      if (piece.twigs.length) {
+      if (piece.twigs) {
         light.push(piece);
         continue;
       }

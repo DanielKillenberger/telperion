@@ -178,7 +178,7 @@ impl<const N: usize> Cache<N> {
 
 pub(crate) struct MaterialAtlas {
     bark: Cache,
-    leaf: Cache<20>,
+    leaf: Cache<24>,
     pub cutout: wgpu::BindGroup,
     /// Trunk carvings drawn through the same group as the bark (`carving.rs`).
     pub carvings: crate::carving::Carvings,
@@ -188,7 +188,7 @@ pub(crate) struct Assignment {
     pub layers: Layers,
     old: Option<Layers>,
     bark: Inputs,
-    leaf: Inputs<20>,
+    leaf: Inputs<24>,
 }
 
 impl MaterialAtlas {
@@ -308,7 +308,7 @@ impl MaterialAtlas {
             })
     }
 
-    fn cutout_group(gpu: &Gpu, leaf: &Cache<20>) -> wgpu::BindGroup {
+    fn cutout_group(gpu: &Gpu, leaf: &Cache<24>) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("leaf cutout"),
             layout: &Self::cutout_layout(gpu),
@@ -446,7 +446,7 @@ mod tests {
     fn bake_receives_only_continuous_vectors_and_two_single_slice_outputs() {
         for (source, max_globals, bytes) in [
             (crate::shaders::bark_bake(), 8usize, 64),
-            (crate::shaders::leaf_bake(), 3usize, 80),
+            (crate::shaders::leaf_bake(), 3usize, 96),
         ] {
             let module = naga::front::wgsl::parse_str(&source).unwrap();
             assert_eq!(module.global_variables.len(), max_globals);

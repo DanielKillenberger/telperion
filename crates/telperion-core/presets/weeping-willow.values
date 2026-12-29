@@ -51,6 +51,7 @@
 /element/tipSharpness = 1.4
 /element/lobeCount = 8
 /element/lobeDepth = 0.04
+/element/lobeBluntness = 1
 /element/axialSegments = 18
 /canopy/upward = -0.83
 /canopy/caulineStemShare = 0.05

@@ -4,6 +4,7 @@
 use crate::{status, ENGINE};
 use serde_json::{json, Value};
 use telperion_core::{
+    math::sort_by,
     mesh::{Severed, StandingTree},
     params,
     surface::{Between, FaceMesh, FaceVertex, PartedChunk, Stems, SurfaceChunk},
@@ -39,7 +40,7 @@ impl Fell {
         let mut runs: Vec<_> = (chunk.fell.iter())
             .map(|&(run, to)| (stems.of[run as usize], std::mem::replace(&mut from, to), to))
             .collect();
-        runs.sort_by_key(|run| run.0);
+        sort_by(&mut runs, |a, b| a.0.cmp(&b.0));
         let mut out = Self::default();
         for (stem, from, to) in runs {
             let stem = stem as usize;
@@ -164,9 +165,9 @@ impl Held {
     }
 
     /// Cuts the tree. The reply names each chunk's way: 0 where all of it stays,
-    /// one more than the stem where all falls with that, else a list of the stems
-    /// that have wood in it, each with its indices and its points; null where
-    /// nothing was cut. Of the `stems` it says the kilograms and the middle, and
+    /// one more than the stem where all falls with one that is a piece of its own,
+    /// else a list of the stems that have wood in it, each with its indices and its
+    /// points; null where nothing was cut. Of the `stems` it says the kilograms and the middle, and
     /// `own` how many weigh the `smallest` or more.
     pub(crate) fn cut(&mut self, request: &Value) -> Result<Value> {
         let tool = names(&request["tool"])?;
@@ -196,7 +197,7 @@ impl Held {
             let whole = chunk.indices[0].is_empty() && chunk.divided[0].is_empty();
             match fell.stems[..] {
                 [] => json!(0),
-                [[stem, _, 0]] if whole => json!(1 + stem),
+                [[stem, _, 0]] if whole && stem < own => json!(1 + stem),
                 _ => json!(fell.stems),
             }
         };
