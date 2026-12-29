@@ -352,3 +352,72 @@ fn half_the_leaves_of_a_cut_tree_stand_for_all_of_them() {
     assert!(half < all);
     assert!((half as f64 / share - all as f64).abs() < 1.5);
 }
+
+/// The crest of a drooping limb is all of it that the saw meets. The limb is
+/// drawn round there, and a hair higher than its joints stand.
+#[test]
+fn a_limb_the_saw_grazes_falls_as_it_was_shown() {
+    let mut family = presets::by_identity("norway-spruce").unwrap();
+    (family.age, family.skeleton.seed) = (25.0, 11);
+    for height in [2.683, 2.69] {
+        let tree = StandingTree::grow(family.clone()).unwrap();
+        let mut again = tree.session.clone();
+        let [(parted, ends), (leaves, curve)] = cut(tree, 25.0, &[height]);
+        // A shoot that hangs from a limb just under the saw is drawn from a foot
+        // within that limb, which the saw may meet. It stands again.
+        let (new, lost) = (alone(&leaves, &parted, 1e-3), alone(&parted, &leaves, 1e-3));
+        println!("  {} leaves, {new} new, {lost} lost", parted.len());
+        assert!(new <= parted.len() / 250 && lost == 0);
+        let gone = missing(&ends, &curve);
+        println!("  {} faces, {} gone", faces(&ends).len(), gone.len());
+        assert!(gone.is_empty());
+        let (region, tool) = (above(height), CutTool::CHAINSAW);
+        assert!(again.cut_with(&region, &tool).unwrap().removed_carbon > 0.0);
+        assert_eq!(again.cut_with(&region, &tool).unwrap(), Default::default());
+    }
+}
+
+/// A cut at or under the root's collar is refused, and the tree stays whole.
+#[test]
+fn a_cut_that_leaves_no_tree_is_refused() {
+    let mut palm = presets::by_identity("date-palm").unwrap();
+    palm.age = 25.0;
+    (palm.supernatural.enabled, palm.supernatural.scale) = (true, 0.5);
+    for family in [birch(8.0), palm] {
+        let age = family.age;
+        let mut session = StandingTree::grow(family).unwrap().session;
+        let leaves = |session: &GrowthSession| {
+            let mesh = session.mesh_with_detail(age, pipeline::Detail::FULL, None);
+            mesh.unwrap().0.foliage.instances.len()
+        };
+        let whole = leaves(&session);
+        let around = Solid::cuboid([0.0; 3], 0.0, [0.0; 3], [1.0; 3], 0.0);
+        for region in [above(-1.0), above(0.0), around] {
+            let refused = session.cut_with(&region, &CutTool::CHAINSAW);
+            assert_eq!(refused, Err(Error::InvalidInput("the cut leaves no tree")));
+        }
+        assert_eq!(leaves(&session), whole);
+    }
+}
+
+/// A stump of a millimetre or two is cut again, or refused, or left as it is.
+#[test]
+fn a_sliver_of_a_stump_is_cut_again() {
+    for scale in [1.0, 10.0] {
+        for [first, second] in [[1.6e-3, 1.2e-3], [2.2e-3, 1.1e-3], [1.05e-3, 1e-3]] {
+            let mut family = birch(8.0);
+            (family.supernatural.enabled, family.supernatural.scale) = (true, scale);
+            let mut session = StandingTree::grow(family).unwrap().session;
+            for height in [first, second] {
+                let cut = session.cut_with(&above(height), &CutTool::CHAINSAW);
+                println!("scale {scale}, {height} m: {cut:?}");
+                let refused = Err(Error::InvalidInput("the cut leaves no tree"));
+                assert!(cut.is_ok() || cut == refused);
+                // Less than the grower's sliver of wood would go.
+                if (scale, height) == (10.0, 1.2e-3) {
+                    assert_eq!(cut, Ok(Default::default()));
+                }
+            }
+        }
+    }
+}

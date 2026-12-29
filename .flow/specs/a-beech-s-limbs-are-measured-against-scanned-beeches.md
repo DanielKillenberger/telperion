@@ -31,6 +31,7 @@ The sword fern was brought to its likeness this way: measured each round against
 - Known on 29 Dec 2026 and to be checked by R1: open leaf-off laser scans of single trees exist with fitted limb models. [Wytham Woods](https://zenodo.org/records/7307956) is CC BY 4.0. [BioDiv-3DTrees](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12712040/) names beech among 19 species and 3,386 fitted models of broadleaved trees; the paper is CC BY 4.0, the dataset's own licence is not checked yet.
 - Fitted limb models are least sure on thin limbs. R2's lower thickness comes from the data, not from a wish.
 
-## Open Questions
+## Answered
 
-- Down to which thickness the scans are to be trusted.
+- Down to which thickness the scans are to be trusted: 8 cm for a limb's thickness, 3 cm for its course ([RESULT.md](../evidence/a-beech-s-limbs-are-measured-against-scanned-beeches/RESULT.md)).
+- The dataset taken is a third one, [Zenodo 18362577](https://zenodo.org/records/18362577), CC BY 4.0. Wytham Woods names no beech, and BioDiv-3DTrees' own page was down.

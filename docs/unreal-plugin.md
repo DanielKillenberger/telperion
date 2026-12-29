@@ -1,10 +1,10 @@
 # Telperion for Unreal Engine 5.9 (Linux, beta)
 
-The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. There is no download yet: the npm package has no plugin in it, and a Linux zip comes with 1.0. Until then, build the plugin from this repository with sections 1 to 3.
+The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. From 0.7.0 on there is a zip for Linux to download, below. It is early: it was tried on one Linux PC with an RTX 3080, in the editor and in a packaged game. Windows and macOS are not built or tried. The npm package has no plugin in it. To change the plugin, build it from this repository with sections 1 to 3.
 
-## Install the zip (from 1.0 on)
+## Install the zip (Linux, from 0.7.0 on)
 
-You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. Windows and macOS zips are not planned for 1.0. `<version>` below is the release you download.
+You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. `<version>` below is the release you download, such as `0.7.0`.
 
 1. Download `Telperion-<version>-UE5.9-Linux.zip` and its `.sha256` from [Releases](https://github.com/DanielKillenberger/telperion/releases). To check the download, run `sha256sum -c "Telperion-<version>-UE5.9-Linux.zip.sha256"` beside it.
 2. Unzip it into your project, so that `Plugins/Telperion/Telperion.uplugin` sits beside your `.uproject`:
@@ -365,7 +365,7 @@ Every tick, `UTelperionTreeComponent` packs the compact `N_limbs` cantilever pos
 - **3D Leaves & Flowers (`UInstancedStaticMeshComponent`):**
   - `PerInstanceCustomData[0..5]`: `(LimbId, RestPivotUE.X, RestPivotUE.Y, RestPivotUE.Z, SkyVisibility, AxisSeedOrWitheredSentinel)` uploaded once per build (10 floats for leaves, 8 for flowers) so foliage WPO evaluates the exact cantilever at the petiole pivot and rigidly rotates the blade by `BaseQuat * q_tan`, while pixel shading receives exact volumetric 3D `sky_visibility` and withered status.
   - Leaves also carry a signed cohort at `[6]` (positive emerging, zero retained, negative shedding) and the XYZ pivot offset in centimetres at `[7..9]`. All four are zero outside transitions.
-  - A flower's `[1..3]` is the seat of its inflorescence on the wood, not its own base, so that a whole cluster moves as one. `[5]` is its opening draw in [0, 1), or `-1` for a shared stalk. `[6]` is its share of the stalk's full length and `[7]` is above 0 where stalks fork, so that a stalk stands before its own flower opens. On a shared stalk `[7]` is its radius in metres. The shared stalks are a component of their own, `GetRachisInstancesComponent()`.
+  - A flower's `[1..3]` is the seat of its inflorescence on the wood, not its own base, so that a whole cluster moves as one. `[5]` is its opening draw in [0, 1), up to 2 on a palm that flowers all year, or `-1` for a shared stalk. `[6]` is its share of the stalk's full length and `[7]` is above 0 where stalks fork, so that a stalk stands before its own flower opens. On a shared stalk `[7]` is its radius in metres. The shared stalks are a component of their own, `GetRachisInstancesComponent()`.
   - **Substrate Foliage Material (`M_TelperionLeaf`):** set **Two-Sided** and `bUsedWithInstancedStaticMeshes = true`, use a `Substrate Slab BSDF` (or `Two Sided Foliage`) with **Subsurface Mean Free Path** driven by warm transmitted green/amber (`~0.08–0.25 cm` thickness) so backlit crowns glow naturally under Lumen GI and Virtual Shadow Maps, and wire `PerInstanceCustomData[0..3]` + `LimbPoseTex` / `LimbPoseTexWidth` + `LocalPosition (Primitive)` into **World Position Offset**.
 
 ## 5. Import a Real Swiss Alpine Valley (`swissALTI3D`)
@@ -389,7 +389,7 @@ In Unreal Engine 5:
 
 ## 6. Make the release zip (maintainers)
 
-`scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file, holds object or debug files, or names a folder of the build machine. It needs `bwrap` (the bubblewrap package): Unreal builds in a private `/mnt`, so that no folder of yours ends up in the library. The commit must carry one version in both `package.json` and `Telperion.uplugin`, or the script stops at once. They differ on `master` until the 1.0 release sets both. Keep the output off `/tmp`:
+`scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file, holds object or debug files, or names a folder of the build machine. It needs `bwrap` (the bubblewrap package): Unreal builds in a private `/mnt`, so that no folder of yours ends up in the library. The commit must carry one version in both `package.json` and `Telperion.uplugin`, or the script stops at once. Keep the output off `/tmp`:
 
 ```bash
 taskset -c 0-1 scripts/ue-release-zip.sh HEAD ~/.cache/telperion-release/zip

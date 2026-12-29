@@ -13,6 +13,12 @@ pub struct WoodBloom {
     pub seat: crate::math::Vec3,
     pub outward: crate::math::Vec3,
     pub radius: f64,
+    /// The way its cluster sets out: straight from the bark, or as the frond
+    /// whose axil it stands in lets it.
+    pub heading: crate::math::Vec3,
+    /// Where in the spread of openings all of it opens, in a frond's axil;
+    /// none where each flower draws its own.
+    pub opening: Option<f64>,
 }
 mod cluster;
 mod identity;

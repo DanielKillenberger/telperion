@@ -27,6 +27,8 @@ mod propose;
 mod rest;
 #[allow(unused_imports)]
 pub(crate) use rest::Small;
+#[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
+pub(crate) use rings::Outline;
 pub(crate) mod rings;
 pub(crate) mod rng;
 pub(crate) mod sag;
@@ -76,6 +78,8 @@ mod tests;
 #[cfg(all(test, feature = "geometry"))]
 mod uncapped_tests;
 
+#[cfg(feature = "geometry")]
+pub(crate) use convert::flowering_share;
 #[cfg(feature = "geometry")]
 pub(crate) use convert::tree_from_parts_with_env;
 pub(crate) use convert::{grow, tree_with_owners, SeasonPose};
