@@ -166,8 +166,8 @@ export class ThreeForest extends Group {
       if (!output.surface || !output.foliage || !output.steps?.twigs) throw Error(`Model ${k} of the forest lacks a part: build it with { surface: "limbs", foliage: true, steps: true }`);
     });
     this.models = models.map(({ output, family }) => {
-      const { levels, mask, twigs: near } = output.steps!, surface = { bounds: null, chunks: limbsOf(output.surface!.chunks, near!.under) };
-      const tree = buildThreeTree({ ...output, surface }, family, options), steps = buildThreeSteps({ ...output, steps: { levels: [...levels, near!], mask } }, family, options);
+      const { levels, twigs: near } = output.steps!, surface = { bounds: null, chunks: limbsOf(output.surface!.chunks, near!.under) };
+      const tree = buildThreeTree({ ...output, surface }, family, options), steps = buildThreeSteps({ ...output, steps: { ...output.steps!, levels: [...levels, near!] } }, family, options);
       const parts = tree.children as Mesh[], limbs = parts.filter(part => !(part instanceof InstancedMesh)), twigs = steps.steps.pop()!.wood;
       twigs.computeBoundingBox();
       const box = new Box3().setFromObject(tree).union(twigs.boundingBox!);

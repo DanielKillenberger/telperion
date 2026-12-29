@@ -45,7 +45,8 @@ fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, 
     let cx = dpdx(coord);
     let cy = dpdy(coord);
     let step = abs(cx) + abs(cy);
-    let width = select(max(step.x, step.y), 1.0, step.x + step.y == 0.0);
+    // A leaf without a place is too small to show anything, its margin too.
+    let width = select(max(step.x, step.y), 2.0, step.x + step.y == 0.0);
     let subpixel = leaf_filter(width, surface.w);
     let nv = saturate(abs(dot(n, eye)));
     let fields = leaf_detail_fields(surface);

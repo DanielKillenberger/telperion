@@ -1,6 +1,7 @@
 //! Which way the leaves behind a blade face. A shoot's coarse blades look every
 //! way round it, and all of them square to it, where the needles they stand for
-//! lean along it: on a hanging shoot half of those look up at the sun.
+//! lean along it: on a hanging shoot half of those look up at the sun. And a
+//! needle is round: its normal turns from side to side, where a blade is level.
 use super::{parts::Mesh, spread::Spread};
 use crate::{
     foliage::Element,
@@ -8,10 +9,15 @@ use crate::{
 };
 use std::f64::consts::FRAC_1_SQRT_2;
 
-/// How the faces of an element's finest mesh lean along it, for its coarsest
-/// mesh's blades to lean as they do.
+/// How the faces of an element's finest mesh lean along it and turn across
+/// themselves, for its coarsest mesh's blades to do as they do.
 pub(super) struct Facing {
     along: Vec3,
+    /// The blade of each of the coarsest mesh's vertices, and how far across it
+    /// the vertex stands, from -1 to 1.
+    across: Vec<(usize, f64)>,
+    /// The tangent of a blade's turn at its sides.
+    turn: f64,
     /// Which way each blade looks, square to the element.
     looks: Vec<Vec3>,
     /// How far each face leans, as the sine. One that leans past 45 degrees
@@ -23,25 +29,31 @@ pub(super) struct Facing {
 }
 
 impl Facing {
-    /// Of `element`, which lies `along`, for the blades that look along `looks`;
-    /// none where one of them has no side to look from, as a round needle has.
-    pub(super) fn of(
-        element: &Element,
-        along: Vec3,
-        looks: impl Iterator<Item = Vec3>,
-    ) -> Option<Self> {
+    /// Of `element`, which lies `along`, for the blades of its coarsest `mesh`,
+    /// whose vertices are at `points`; none where one of them has no side to
+    /// look from, as a round needle has.
+    pub(super) fn of(element: &Element, along: Vec3, mesh: &Mesh, points: &[Vec3]) -> Option<Self> {
         let square = |v: Vec3| v - along * v.dot(along);
-        let looks: Vec<_> = looks.map(square).collect();
+        let looks: Vec<_> = mesh.looks(points).map(square).collect();
         if looks.iter().any(|look| look.length() < 0.1) {
             return None;
         }
+        let looks: Vec<_> = looks.into_iter().map(Vec3::normalized).collect();
         // As a consumer lights the element: smoothly over its faces.
         let smooth = normals(&element.positions, &element.indices);
         let (mut leans, mut shown, mut sum) = (Vec::new(), Vec::new(), 0.0);
+        let (mut level, mut area) = (0.0, 0.0);
         for t in element.indices.as_chunks::<3>().0 {
             let [a, b, c] = t.map(|i| element.positions[i as usize]);
-            sum += square((b - a).cross(c - a)).length();
+            let face = (b - a).cross(c - a);
+            sum += square(face).length();
+            area += face.length();
             let [a, b, c] = t.map(|i| smooth[i as usize]);
+            // Across the leaf alone, whose length its long triangles run along,
+            // and at the middles of their sides, which speak for all of them.
+            let long = longest(t.map(|i| element.positions[i as usize])).normalized();
+            let turned = |n: Vec3| (n - long * n.dot(long)).normalized().dot(face);
+            level += (turned(a + b) + turned(b + c) + turned(c + a)) / 3.0;
             let lean = (a + b + c).normalized().dot(along);
             leans.push(if lean.abs() < FRAC_1_SQRT_2 {
                 lean
@@ -52,23 +64,28 @@ impl Facing {
         }
         Some(Self {
             along,
-            looks: looks.into_iter().map(Vec3::normalized).collect(),
+            across: across(along, &looks, mesh, points),
+            turn: turn(level / area.max(1e-30)),
+            looks,
             leans,
             shown,
         })
     }
 
-    /// The way `blade` looks when it leans as the face a share `at` of the way
-    /// through all that is shown.
-    pub(super) fn at(&self, blade: usize, at: f64) -> Vec3 {
+    /// The way `vertex` looks when its blade leans as the face a share `at` of
+    /// the way through all that is shown.
+    pub(super) fn at(&self, vertex: usize, at: f64) -> Vec3 {
         let at = at * self.shown.last().copied().unwrap_or(0.0);
         let face = self.shown.partition_point(|&s| s <= at);
         let lean = self.leans.get(face).copied().unwrap_or(0.0);
-        self.leaning(blade, lean)
+        let (blade, across) = self.across[vertex];
+        let look = self.looks[blade];
+        let turned = look + self.along.cross(look) * (self.turn * across);
+        self.leaning(turned.normalized(), lean)
     }
 
-    fn leaning(&self, blade: usize, lean: f64) -> Vec3 {
-        self.along * lean + self.looks[blade] * (1.0 - lean * lean).max(0.0).sqrt()
+    fn leaning(&self, look: Vec3, lean: f64) -> Vec3 {
+        self.along * lean + look * (1.0 - lean * lean).max(0.0).sqrt()
     }
 
     /// The leans between which an even spread has the mean and the width of
@@ -93,6 +110,40 @@ impl Facing {
     }
 }
 
+fn longest([a, b, c]: [Vec3; 3]) -> Vec3 {
+    let longer = |a: Vec3, b: Vec3| if b.length() > a.length() { b } else { a };
+    longer(longer(b - a, c - b), a - c)
+}
+
+/// The blade of each of `points` of `mesh`, and how far across it that stands.
+fn across(along: Vec3, looks: &[Vec3], mesh: &Mesh, points: &[Vec3]) -> Vec<(usize, f64)> {
+    let at = |(v, p): (usize, &Vec3)| {
+        let blade = mesh.part(v);
+        (blade, p.dot(along.cross(looks[blade])))
+    };
+    let mut across: Vec<_> = points.iter().enumerate().map(at).collect();
+    for blade in across.chunk_by_mut(|a, b| a.0 == b.0) {
+        let low = blade.iter().map(|v| v.1).fold(f64::MAX, f64::min);
+        let high = blade.iter().map(|v| v.1).fold(f64::MIN, f64::max);
+        for (_, at) in blade {
+            *at = (2.0 * *at - low - high) / (high - low).max(1e-30);
+        }
+    }
+    across
+}
+
+/// The tangent of the turn at the sides of a level strip whose normals, between
+/// those sides, are on average as `level` with it as this cosine.
+fn turn(level: f64) -> f64 {
+    let (mut low, mut high) = (0.0f64, 16.0f64);
+    for _ in 0..40 {
+        let t = 0.5 * (low + high);
+        let mean = (t + (1.0 + t * t).sqrt()).ln_fixed() / t;
+        *if mean > level { &mut low } else { &mut high } = t;
+    }
+    low
+}
+
 /// The normals of the blades a shoot is drawn as far off, for a renderer that
 /// draws one mesh for all shoots: from end to end each leans along the shoot as
 /// its needles do between them. None for a leaf whose coarsest mesh is made of
@@ -112,7 +163,7 @@ pub fn blade_normals(element: &Element) -> Vec<(u32, Vec3)> {
         .map(|&v| element.positions[v as usize])
         .collect();
     let along = Spread::of(&points).axes(Vec3::Y, Vec3::Z).0[0];
-    let Some(facing) = Facing::of(element, along, mesh.looks(&points)) else {
+    let Some(facing) = Facing::of(element, along, &mesh, &points) else {
         return Vec::new();
     };
     let ends = facing.ends();
@@ -121,7 +172,12 @@ pub fn blade_normals(element: &Element) -> Vec<(u32, Vec3)> {
     let normal = |(v, p): (usize, &Vec3)| {
         let up = (p.dot(along) - low) / (high - low);
         let lean = ends[0] + (ends[1] - ends[0]) * up;
-        (sources[v], facing.leaning(mesh.part(v), lean).normalized())
+        (
+            sources[v],
+            facing
+                .leaning(facing.looks[mesh.part(v)], lean)
+                .normalized(),
+        )
     };
     points.iter().enumerate().map(normal).collect()
 }
@@ -178,6 +234,14 @@ mod tests {
         }
         println!("they lean from {low:.2} to {high:.2}");
         assert!(low < -0.1 && high > 0.1, "{low} to {high}");
+    }
+
+    #[test]
+    fn a_strip_turns_across_itself_as_a_round_needle_does() {
+        assert!(turn(1.0) < 1e-3, "a level face stays level");
+        // The four sides of a square shaft each turn an eighth of a round.
+        let quarter = (1.0 + 2.0f64.sqrt()).ln_fixed();
+        assert!((turn(quarter) - 1.0).abs() < 1e-6);
     }
 
     #[test]

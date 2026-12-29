@@ -24,6 +24,12 @@ export function bare(repeats: boolean): Surface {
   return { maps: [flat(), flat()], shown: { value: 0 } };
 }
 
+/** A surface of one colour, each map its `mean`, that needs no baking. */
+export function still(mean: readonly (readonly number[])[]): Surface {
+  const [a, b] = mean.map(own => ({ value: texture(new Uint8Array(own), 1, false) }));
+  return { maps: [a, b], shown: { value: 1 } };
+}
+
 interface Shared { users: number; textures: Promise<DataTexture[]> }
 const shared = new Map<string, Shared>();
 function take(inputs: readonly number[], edge: number, repeats: boolean): { textures: Promise<DataTexture[]>; release(): void } {
