@@ -1,0 +1,1 @@
+29 Dec 2026 · Short WebGPU controls share one card. The timing comparison waited over two minutes for its first turn while other drawing checks ran. Local scheduling only. Combine the remaining controls within short turns and reserve a quiet turn for final performance.

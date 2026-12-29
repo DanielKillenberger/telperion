@@ -1,0 +1,32 @@
+---
+id: the-moving-forest-keeps-its-edges
+title: The moving forest keeps its edges
+after: [the-forest-keeps-its-startup-memory-down]
+---
+
+## Goal
+
+Moving through a backlit canopy exposes light and dark dots that last
+one frame. The effect is visible on distant stems and nearby grass too.
+The owner asked for calm edges in a moving view on 29 December 2026.
+
+## Acceptance Criteria
+
+- Compare the same camera path at fixed times in still air at 2560 × 1440.
+  Follow the picture's movement before measuring the part of a pixel's
+  change that reverses on the very next frame. Keep the browser check.
+  On the outward turn the RMS limits in 8-bit limited-range luma are 3.55
+  in crowns, 1.58 on the stem bank and 1.59 on the grass.
+- Hold the detail fixed to isolate the cause. Repeat with the normal
+  arrival of detail. Check the stationary picture, leaves against sky
+  and grass at full size. No trailing image or sudden jump in sharpness.
+- Measure the cost in memory and frame time. The moving page on the test
+  card must keep a median of at most 16.7 ms with at most 5% over 20 ms.
+  One live drawing supplies the displayed picture.
+
+## Decision Context
+
+The host requested a stack on #566 because both changes use the last
+colour target. Keep the underlying samples and the grade. Try spatial
+reconstruction in display light first. If it has to depend on movement,
+ease it over about a third of a second. [Measurements](../evidence/the-moving-forest-keeps-its-edges/RESULT.md).
