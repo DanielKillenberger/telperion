@@ -1,6 +1,6 @@
 # From 0.6.x to 0.7.0
 
-**A draft.** 0.7.0 is not released, and more may join it. Checked on 28 Dec 2026 against the published 0.6.2.
+**A draft.** 0.7.0 is not released, and more may join it. Checked on 29 Dec 2026 against the published 0.6.2.
 
 Most games change one thing: a tree kept as JSON now goes through `engine.open`. Everything new is in the [changelog](../CHANGELOG.md).
 
@@ -20,7 +20,7 @@ const tree = buildThreeTree(engine.build(family, outputs), family); // the opene
 
   For a saved tree the answer is `open`, not a change by hand. It puts the new names in place of [all five](#if-your-code-sets-parameters). Bark keeps its look; a clear trunk is usually a little shorter.
 - `open` returns the parameters alone. The `id`, `name` and `note` that `presetById` puts beside them are not in it: read those from your own file.
-- A saved tree opens at a somewhat different size and fullness, mostly with between half and two and a half times its leaves; a young cherry of the Sargent kind can have about five times as many.
+- A saved tree opens at a somewhat different size and fullness, mostly with between half and two and a half times its leaves. The Japanese maple just as 0.6.2 shipped it has nearly four times as many, and a young cherry of the Sargent kind can have about five times.
 - `open` takes a whole tree: a family, a Studio download or a library entry. A few changed values are not a tree. Set them on `presetById(...)`, as before.
 - The age must be a whole number of years, 1 at least. C and Unreal used to round it, so round the ages in your files first.
 - A tree saved with 0.7.0 does not open in 0.6.x. Update every place that reads your trees, a server too.
@@ -46,7 +46,7 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them. One c
 ## What looks different
 
 - **The same seed grows a different tree**, more so than after 0.6.1 and 0.6.2: limbs hang by their weight and go once they no longer earn their keep. Trees stay where you planted them. If a path or a hut fits closely round one trunk, look at it again.
-- **Eleven species from `presetById` were set anew by photographs**, all but the date palm. At 80 years the birch is about 7 m lower, the ordinary tree 5 m lower and the Scots pine 3 m higher; beech and oak are about as tall as before. Bare trunks are mostly shorter. A tree you saved keeps its own values.
+- **Every species from `presetById` but the date palm was set anew**, most by photographs. At 80 years the birch is about 7 m lower, the ordinary tree 5 m lower and the Scots pine 3 m higher; beech and oak are about as tall as before. Bare trunks are mostly shorter. A tree you saved keeps its own values.
 - **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold half as much again with `finest: 0.07` and a third more with 0.2. A spruce you saved keeps its own values, and its needles change, as the next point says.
 - **A leaf counts for what its outline covers**, so a tree you saved carries another number of leaves: from this alone a Japanese maple 80 % more, most others up to 12 % more or fewer. Needles are drawn as wide as their `width` says, where the mesh used to cut them 15 to 20 % narrower. Every leaf a tree grows is now drawn, so many conifers look much fuller, and a weeping willow too. The shipped Norway spruce and Scots pine have needles 1.5 mm wide: set a saved one's `/element/width` to 0.0015, or its fewer, wider needles look thin.
 - **Each trunk has its own bark marks**, and young stems are smooth.
@@ -60,7 +60,8 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them. One c
 - `output.steps.mask` is `null` more often, for a birch for one. Those steps have no `uv` and need no texture. The type said so before.
 - Your own bark material: without `const [turn, rise] = output.diagnostics.barkPlace` all trees of a species keep the same marks. The metres along the wood are `aBark.x * aBark.w * 1024 + rise`, the turn round it is `aBark.y + turn`.
 - `output.maps.bark` holds 16 numbers, where it held 12. `bakeMaps` and `engine.bake` still take 12 you kept.
-- The leaves in the steps of `buildThreeSteps` can now have an `aAlong` of four bytes, also where nothing flowers. If your own shader takes it for a petal's, read its first number: it is 0 on a leaf. Steps you stored with 0.6.2 lack `leaf` and still draw.
+- If you make the texture of `mask` yourself and draw with `WebGPURenderer`, take `outline(mask)` from `telperion/three` instead. With the smaller copies that the renderer makes, a Japanese maple's leaf vanishes where it is seen edge-on.
+- In the steps of `buildThreeSteps`, needles and folded leaves, as a date palm's, now have an `aAlong` of four bytes, also where nothing flowers. If your own shader takes it for a petal's, read its first number: it is 0 on a leaf. Steps you stored with 0.6.2 lack `leaf` and still draw.
 - Coming from 0.6.0 or 0.6.1, do not pick a step of `buildThreeSteps` by its place in the list. 0.6.2 put 3 or 4 coarser ones in front. Pick by `error`, as [the loop](../packages/three/README.md#your-own-instancing) does.
 - `surface: "limbs"`, beside `steps`, builds only the wood a forest draws close by and saves up to half the memory while `ThreeForest` is made. `surface: true` works as before. A tree drawn alone needs `true`, and without `steps` it is refused.
 

@@ -90,7 +90,7 @@ This is for a tree that is cut and grows on, or is saved and opened again: in C,
 - **A saved cut tree opens as it was shown**, with `ApplyCuts` in Unreal and `telperion_session_cut` in C: but for a few, the same leaves stand in the same places, and sawn twigs show their wood. The cuts you stored stay as they are.
 - **The limbs lift in the year after the cut.** A limb that had lost weight jumped up at once. It now rises as the tree grows its next year.
 - **A tree that loses its top gets a new leader while a living tip is left.** Now and then a spruce stayed headless for good. When the new leader is cut in a later year, the next branch follows it.
-- **What still differs when it is opened again.** The face of a leaning limb can lean another way, and is then longer or shorter. A tree out of full leaf, as a cherry on its birthday, can lack up to 1 leaf in 25. A drooping limb that the saw only grazed stands again, and a palm cut below its crown loses its lowest fronds.
+- **What still differs when it is opened again.** The face of a leaning limb can lean another way, and is then longer or shorter. A tree cut when it is not in full leaf can lack up to 1 leaf in 25. A drooping limb that the saw only grazed stands again, and a palm cut below its crown loses its lowest fronds.
 - **In Rust**, a crate that uses `telperion-core` without its default features asks for `cuts` to call `GrowthSession::cut`.
 
 ### Thin shoots no longer stand as dark dots
@@ -107,7 +107,7 @@ You change no code, but **every tree grows differently**, a saved one too: the s
 - **A tree starts as a real seedling.** Every tree began as a bare stem half a metre long with food for years. Now it starts 6 to 10 cm tall, and its own leaves pay for the rest. First limbs therefore start nearer the ground, on grown trees too.
 - **New in `/traits/wood`:** `limbMoeShare`, `creepRatio` and `reactionStrain`. A saved tree takes a broadleaf's values; give a saved conifer 0.28 and 0.7 for the first two.
 - **`/traits/form/limbLift` is gone.** `build` refuses it by name and `engine.open` drops it; `reactionStrain` does its work.
-- **Five broadleaves have a stronger leader when young:** Japanese maple, Oregon white oak, silver birch, weeping willow and Yoshino cherry. Without it their new low limbs grew into second stems. A saved family keeps its own value; raise `/traits/form/apicalControl` if it gets one.
+- **A young broadleaf you saved may grow a low limb into a second stem,** since its first limbs start nearer the ground. If one does, raise its `/traits/form/apicalControl`.
 
 ### A tree that stores water is ready sooner
 
@@ -139,7 +139,7 @@ A trunk is bare where neighbours once took the light from the side and its low l
 - **In a planted forest the shade counts once.** Where real neighbours stand, each direction of the sky is darkened by them or by the parameter, whichever is darker. Before, the height rule came on top.
 - **A limb goes once it no longer earns its keep.** Long bare limbs with a tuft at the end used to stay. A limb is now given up after two years in which its leaves made less than half of what the tree's leaves make on average, and bare shoots go with their leaves.
 - **Every tree with limbs grows differently from the same seed.**
-- **Eleven shipped species were set anew by their photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown, and the birch and the willow hang in curtains. Bare trunks are mostly shorter than before. At 80 years the birch and the ordinary tree are lower, by about 7 and 5 m, and the pine is some 3 m higher. Start from a preset again to get the new values; a saved family keeps its own.
+- **All shipped species but the date palm were set anew, most by photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown, and the birch and the willow hang in curtains. Bare trunks are mostly shorter than before. At 80 years the birch and the ordinary tree are lower, by about 7 and 5 m, and the pine is some 3 m higher. Start from a preset again to get the new values; a saved family keeps its own.
 
 ### Thin shoots hang, and far trees keep their shape
 
@@ -203,7 +203,8 @@ Trees of one species no longer carry the same bark marks. You change no code and
 
 **A maple far away is as full as the maple it stands for.** You change no code and no saved family.
 
-- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Oak, beech, birch and willow change by a few percent; trees with plain leaves or needles are the same to the byte. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
+- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Oak, beech, birch and willow change by a few percent by this, and trees with plain leaves or needles not at all. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
+- **Under `WebGPURenderer` it is as full as under WebGL.** There a maple's leaf vanished where it was seen edge-on. `telperion/three` now makes the smaller copies of the outline itself, which takes about 0.4 ms and 0.35 MB for each model with lobed or toothed leaves. If you make that texture yourself, take [`outline(mask)`](packages/three/README.md#the-leafs-outline).
 - **A maple in our own forest no longer thins out half way.** While its leaves turned into simpler ones, around 60 m at the usual detail, each was cut out in the wrong place and the tree covered 88 % of what it should. It now covers about 100 %. Memory stays as it is.
 
 ### A saved tree opens with one call
