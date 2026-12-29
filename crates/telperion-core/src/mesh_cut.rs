@@ -101,15 +101,13 @@ impl StandingTree {
         for (end, edge) in ends.iter_mut().zip(&edges) {
             end.shape.fit(&edge.pieces);
         }
-        let leaves = fallen(
-            &mut self.leaves,
-            &self.mesh.foliage.instances,
-            &parting,
-            curve,
-        );
+        let placed = &self.mesh.foliage.instances;
+        let leaves = fallen(&mut self.leaves, |k| placed.position(k), &parting, curve);
         let organ = self.mesh.organ.as_ref();
         let flowers = organ.map_or(Vec::new(), |organ| {
-            fallen(&mut self.flowers, &organ.instances, &parting, curve)
+            // A cluster falls whole, however far below the cut its fruit hangs.
+            let held = crate::wind::held(&organ.instances);
+            fallen(&mut self.flowers, |k| held[k], &parting, curve)
         });
         let ended = self.kept.iter().zip(&parting.kept).enumerate();
         let bared = ended
@@ -235,13 +233,13 @@ fn drawn(piece: &WoodPickPiece) -> [Vec3; 2] {
 /// The placements that fall, each let go by its limb.
 fn fallen(
     limbs: &mut [Option<u32>],
-    placed: &crate::foliage::Instances,
+    held: impl Fn(usize) -> Vec3,
     parting: &Parting,
     curve: &Curve,
 ) -> Vec<u32> {
     let mut out = Vec::new();
     for (k, limb) in limbs.iter_mut().enumerate() {
-        let falls = limb.is_some_and(|run| parting.takes(curve, run, placed.position(k)));
+        let falls = limb.is_some_and(|run| parting.takes(curve, run, held(k)));
         if falls {
             *limb = None;
             out.push(k as u32);

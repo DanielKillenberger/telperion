@@ -216,6 +216,25 @@ fn seated(grid: &SpatialGrid, inst: &Instances) -> Vec<u32> {
     limbs
 }
 
+/// Where each floret of `inst` is held: at the seat of its cluster, or where it
+/// stands if it has none.
+#[cfg(feature = "geometry")]
+pub(crate) fn held(inst: &Instances) -> Vec<crate::math::Vec3> {
+    let mut seat = None;
+    let mut all: Vec<_> = (0..inst.len())
+        .rev()
+        .map(|i| {
+            let at = inst.position(i);
+            if withered(inst.leaves[i]) {
+                seat = Some(at);
+            }
+            seat.unwrap_or(at)
+        })
+        .collect();
+    all.reverse();
+    all
+}
+
 /// The run of `curve` each floret of `inst` hangs on.
 #[cfg(feature = "geometry")]
 pub(crate) fn seats(curve: &crate::surface::Curve, inst: &Instances) -> Vec<u32> {

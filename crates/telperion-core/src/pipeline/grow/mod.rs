@@ -76,6 +76,8 @@ mod tests;
 mod uncapped_tests;
 
 #[cfg(feature = "geometry")]
+pub(crate) use convert::flowering_share;
+#[cfg(feature = "geometry")]
 pub(crate) use convert::tree_from_parts_with_env;
 pub(crate) use convert::{grow, tree_with_owners, SeasonPose};
 #[allow(unused_imports)]

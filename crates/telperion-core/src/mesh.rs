@@ -551,7 +551,9 @@ impl GrowthSession {
                 })
                 .collect();
         }
-        let has_bloom = (!tree.blooms.is_empty() || !tree.wood_blooms.is_empty())
+        let has_bloom = (!tree.blooms.is_empty()
+            || !tree.wood_blooms.is_empty()
+            || pipeline::fronds_flower(&family_at))
             && family_at.bloom.lasts > 0.0;
         let bloom_season = if has_bloom {
             (family_at.bloom.opens + 0.5 * family_at.bloom.lasts).rem_euclid(1.0)

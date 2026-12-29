@@ -277,7 +277,8 @@ pub struct Outputs {
     /// that flowers nowhere.
     #[cfg(feature = "geometry")]
     pub organ: Option<crate::mesh::Foliage>,
-    /// Canonical per-floret opening draws in `[0, 1)` (`-1.0` for rachis) in
+    /// Canonical per-floret opening draws in `[0, 1)` (`-1.0` for rachis; up to
+    /// 2 for a frond's cluster that flowers all year) in
     /// lockstep with `organ.instances.leaves` when `Request::full_bloom_phenology`
     /// is set; empty otherwise.
     #[cfg(feature = "geometry")]
@@ -404,6 +405,19 @@ pub(crate) fn from_tree(
     )
 }
 
+/// The share of its seats a family flowers at, its schedule laid over the row.
+#[cfg(feature = "geometry")]
+fn flowering(family: &Family) -> f64 {
+    grow::flowering_share(&family.supernatural, family.bloom.flowering)
+}
+
+/// Whether the crown's fronds may bear clusters in their axils, which are
+/// seated only when the tree is drawn.
+#[cfg(feature = "geometry")]
+pub(crate) fn fronds_flower(family: &Family) -> bool {
+    foliage::frond_axils::flowers(&family.bloom, &family.canopy, flowering(family))
+}
+
 pub(crate) fn from_tree_tracking(
     family: &Family,
     tree: &mut Tree,
@@ -423,6 +437,11 @@ pub(crate) fn from_tree_tracking(
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::grown(family, tree);
     clothe(tree, &inputs, request)?;
+    #[cfg(feature = "geometry")]
+    if request.leaves || request.field.is_some() {
+        let rows = (&inputs.bloom, &inputs.plan.canopy);
+        foliage::frond_axils::place(tree, rows, flowering(family), request.season)?;
+    }
     #[cfg(feature = "geometry")]
     if !tree.wood_blooms.is_empty() && (request.leaves || request.field.is_some()) {
         let surface = &inputs.surface;

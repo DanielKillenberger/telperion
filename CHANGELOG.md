@@ -13,6 +13,17 @@ You change no code. This is for a single tree in Telperion's own renderer; a for
 
 You change no code, and every tree is the same to the byte. `telperion.wasm` has 94 KB less, 13 KB less as a gzip download, and grows trees as fast as before.
 
+### A palm flowers and fruits among its fronds
+
+You change no code, and no tree you have changes.
+
+- **A palm bears clusters in the axils of its fronds.** Until now a tree with a crown of fronds flowered nowhere, whatever its rows said. Raise `/bloom/flowering` and `/bloom/axillaryShare`, and each frond's axil may bear one cluster: flowers, then fruit. How many hang at once follows from the fronds the palm makes. A coconut carries clusters of every age all year, a date palm one crop.
+- **Two new rows.** `/bloom/axilDelay` is how old a frond is when its axil may flower, as a share of a frond's life. `/bloom/peduncle` is how much of a cluster's stalk is bare, on any tree.
+- **Clusters may be as long as a fan palm's**: `/bloom/rachis` goes to 5 m, `/bloom/pedicel` to 2 m.
+- **A thick stalk arches under its fruit** where a thin one hangs. This moves only a cluster that has both a `rachis` and fruit; no preset does.
+- **Unreal shows a palm's flowers but not its fruit**, as on every tree there today.
+- Still missing: the crownshaft, the green sheath a royal palm's clusters hang under.
+
 ## 0.7.0
 
 29 Dec 2026 · Against 0.6.2. The npm package.
