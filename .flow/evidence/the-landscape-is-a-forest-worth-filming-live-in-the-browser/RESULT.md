@@ -593,3 +593,22 @@ The next paired whole-path test used the same 153 mature packets and 34 ferns. I
 The trial retained 1652 MB against 1731 MB for the control. Wood held 682 MB, leaves 330 MB, material textures 268 MB, post and ambient occlusion 229 MB, detail pool 66 MB, terrain and mirror 44 MB, undergrowth 29 MB, tables 2 MB. The browser reached 1309 MB PSS and fell to 962 MB. That replay starts after growth.
 
 Keep the tighter leaf cull for a still woodland. The same frustum and element sphere still include 25 cm beyond the extremities. Wind, a grid pulse or a pushed limb restores the full allowance and changes the selection cache key. The focused six-plane GPU test passed, including switching from still air to wind at the same eye. Both generation guards and the ten selected renderer checks passed.
+
+### Stable shadows in the still stand
+
+The next pair changed two things. The near light uses the fine map's own texels and stem and leaf positions from the resident pages, without following camera-dependent twig detail. The crop moves in steps of 256 whole texels and includes all the trees intersecting it. Direct illumination still uses both cascades. For elements with disjoint levels keep the original screen widths. The spruce now holds its finer divisions against the sky. The bright ground at the plane's foot shifted slightly. Even in the better result the far bank is more uniform than in the photographs and the ground is sparse beside the game views.
+
+| Provisional, 1440p | First trial repeated | Stable base crowns, finer sprays |
+| --- | ---: | ---: |
+| GPU median / p95, ms | 23.16 / 24.04 | 20.36 / 21.15 |
+| Page median / p95, ms | 16.7 / 33.4 | 16.7 / 33.4 |
+| Intervals over 20 ms | 43.7% | 27.4% |
+| Near shadows, ms | 3.88 | 0.00 |
+| Leaf depth, ms | 3.43 | 3.82 |
+| Lit vegetation, ms | 8.53 | 9.30 |
+| Card after settling, MB | 1651 | 1678 |
+| Browser peak PSS, MB | 1281 | 1314 |
+
+The 704 MB of wood on the card includes 27 MB of base wood, 62 MB of resident curves and 615 MB of reusable tessellation space. That last part is transient in content only. The device keeps it. Browser PSS reached 966 MB after settling. The steady map test is in still air with no contacts. Wind, gusts or active pushes resume moving shadows. Neither pair reaches the motion bar.
+
+Paired rerun with the eight standing groups followed by one shared wood output and more aggressive broadleaf grouping. GPU 20.57 → 20.71 ms. The single output made wood take 2.37 instead of 0.96 ms and retained 650 instead of 596 MB in tessellation space. The broadleaf change saved 0.53 ms in depth and 0.59 ms in colour but gave leaves at the left edge of the sky a blocky outline. Drop both changes. Keep the milder widths as a candidate, scaling the two widths on the CPU before creating selection jobs. The new grid and width tests, generation guard, shader size and validation tests passed.

@@ -4,7 +4,7 @@
 
 struct ForestLight {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // x = the map (foliage: 1 near, 0 the only one, -1 wide) or detail texel width (wood), y = wind strength, or < 0 in a calm pass following a contact's push, z = max_scale, w = is_detail (> 0.5)
+    caster: vec4<f32>, // x = the map (foliage: 1 near, 0 single, -1 wide, -2 near base) or detail texel width (wood), y = wind strength, or < 0 in a calm pass following a contact's push, z = max_scale, w = is_detail (> 0.5)
     centre: vec4<f32>, // xyz = surface centre, w = first connector vertex
 };
 
@@ -145,7 +145,7 @@ fn foliage(
     let tree_id = pair.y;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
 
-    let count = select(tree.shadow_meta.z, tree.shadow_meta.w, light.caster.x > 0.5);
+    let count = select(tree.shadow_meta.z, tree.shadow_meta.w, light.caster.x > 0.5 || light.caster.x < -1.5);
     let tail_area = count - (ceil(count) - 1.0);
     let weight = select(1.0, tail_area, (pair.x & 0x80000000u) != 0u);
     let detail = light.caster.w > 0.5;

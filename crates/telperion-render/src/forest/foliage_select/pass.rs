@@ -120,12 +120,33 @@ impl FoliageScratch {
 /// element any of them can need.
 type SlotJobs = (Vec<FoliageSelectJob>, u32, u32);
 
+/// A broad sheet can lose subdivisions before its neighbours merge.
+/// Keep the ordinary thresholds on disjoint levels: a whole spray changing
+/// to its envelope can otherwise turn a slender branch into a bar.
+fn widths([thinned, share]: [f32; 2], simple: bool) -> [f32; 3] {
+    let far = if simple { 1. - share } else { 0. };
+    [thinned, share / (1. + 1.6 * far), share / (1. + 3.5 * far)]
+}
+
+#[cfg(test)]
+#[test]
+fn woodland_keeps_the_near_blade_and_disjoint_sprays() {
+    assert_eq!(widths([0.7, 1.], true), [0.7, 1., 1.]);
+    assert_eq!(widths([0.7, 0.5], false), [0.7, 0.5, 0.5]);
+    let mut last = [0.; 3];
+    for i in 0..=100 {
+        let now = widths([0.7, 0.5 + i as f32 * 0.005], true);
+        assert!(now[1] > last[1] && now[2] > last[2] && now[2] <= now[1]);
+        last = now;
+    }
+}
+
 /// Adds the levels of one tree's page that a view can draw, the widest
 /// groups first and none finer than `floor`, and returns the most of its
 /// nodes that can be drawn at once. The groups of a level nest in the next
 /// and one level covers the crown, so that is the count of the finest.
-/// The leaves come out of their groups only as far as `leaves`. `thinned` and
-/// `share` say how much smaller they count (`seen`).
+/// The leaves come out of their groups only as far as `leaves`. `thinned`,
+/// `group` and `share` scale the prefix, group and leaf widths respectively.
 fn push_levels(
     entry: &mut SlotJobs,
     tree_id: u32,
@@ -133,7 +154,7 @@ fn push_levels(
     floor: usize,
     leaves: f32,
     scale: f32,
-    [thinned, share]: [f32; 2],
+    [thinned, group, share]: [f32; 3],
     max_pixels: f32,
 ) -> u32 {
     let clusters = &span.clusters;
@@ -146,7 +167,7 @@ fn push_levels(
     let leaves = (leaves.clamp(0.0, 1.0) * JOB_LEAVES_STEPS).round() as u32;
     let mut drawn = 0;
     for level in (floor..=top).rev() {
-        let size = clusters.size * 0.5 * (1 << level) as f32 * share;
+        let size = clusters.size * 0.5 * (1 << level) as f32 * group;
         // The shader clamps a group below those it lies in; a level is reached
         // only where the groups above it can split.
         let split = 2.0 * size * max_pixels * thinned > CLUSTER_SPLIT_LO_PX * 0.9;
@@ -301,6 +322,7 @@ struct FoliagePassKey {
     fading: Vec<usize>,
     force_coarsest: bool,
     culling: bool,
+    woodland: bool,
     still_air: bool,
 }
 
@@ -670,6 +692,7 @@ impl FoliagePassState {
             fading: fading.to_vec(),
             force_coarsest,
             culling,
+            woodland: gpu_table.woodland,
             still_air: gpu_table.still_air,
         };
         let same = self.cache_key.as_ref() == Some(&key);
@@ -866,10 +889,12 @@ impl FoliagePassState {
                 + (rcen[2] - eye_f32[2]) * fwd_f32[2];
             let min_depth = (cen_depth - depth_extent - ulp_pad).max(base_cfg.eye[3]);
             let max_pixels = base_cfg.forward[3] / min_depth;
+            let simple = gpu_table.woodland && !bucket.blossom && bucket.disjoint_mask == 0;
+            let seen = widths(seen, simple);
             let level = max_reachable_level(
                 bucket,
                 span.max_leaf_scale,
-                max_pixels * seen[1],
+                max_pixels * seen[2],
                 force_coarsest,
             );
 

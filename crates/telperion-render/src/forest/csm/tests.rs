@@ -317,3 +317,29 @@ fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
         }
     }
 }
+
+#[test]
+fn woodland_grid_holds_the_texels_as_the_eye_walks() {
+    let row = SceneRow {
+        sun_azimuth: 202.,
+        sun_elevation: 13.,
+        ..Default::default()
+    };
+    let grid = |x| {
+        let eye = Vec3::new(x, 1.6, 0.);
+        let view = cam(eye, eye - Vec3::Z * FOCUS_AHEAD_M);
+        fit_near_grid(&row, &view, forest_box(), NEAR_HALF_EXTENT_M, 256).0
+    };
+    let a = grid(0.);
+    let step = 256. * a.texel_size;
+    assert_eq!(a, grid(step * 0.1));
+    let b = grid(step * 2.);
+    assert_ne!(a, b);
+    assert_eq!(a.texel_size, b.texel_size);
+    let old = project(&a, Vec3::ZERO);
+    let new = project(&b, Vec3::ZERO);
+    for delta in [old.0 - new.0, old.1 - new.1] {
+        let cells = delta * f64::from(RESOLUTION) / 512.;
+        assert!((cells - cells.round()).abs() < 1e-5);
+    }
+}

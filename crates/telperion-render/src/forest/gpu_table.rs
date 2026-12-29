@@ -344,6 +344,7 @@ impl ForestMaterialGpu {
 
 /// Manages growing GPU storage buffers for `ForestTreeGpu` and `ForestMaterialGpu`.
 pub(crate) struct ForestGpuTable {
+    pub(super) woodland: bool,
     /// No leaf in this frame can move away from its rest position.
     pub(super) still_air: bool,
     trees: Vec<ForestTreeGpu>,
@@ -369,6 +370,7 @@ impl ForestGpuTable {
             & !3;
         Self {
             still_air: false,
+            woodland: false,
             trees: Vec::new(),
             blossoms: Default::default(),
             materials: Vec::new(),

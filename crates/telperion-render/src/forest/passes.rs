@@ -383,7 +383,26 @@ impl ForestRenderer {
                 max: telperion_core::math::Vec3::new(1.0, 1.0, 1.0),
             },
         };
-        let near = if wide_shadow && (!self.trees.is_empty() || has_stones) {
+        let contact_posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let grid_pulsing = self.shadow.grid.pulsing(self.wind_time);
+        // Match the three ways a leaf can move in forest_leaf.wgsl. A tree
+        // pushed by contact can carry a live pose even at zero wind strength.
+        self.gpu_table.woodland = self.scene.bank_side != 0.;
+        self.gpu_table.still_air = self.gpu_table.woodland
+            && world_row.wind_strength == 0.
+            && !grid_pulsing
+            && !contact_posed;
+        let has_near = wide_shadow && (!self.trees.is_empty() || has_stones);
+        let stable = self.gpu_table.still_air && has_near;
+        let near = if stable {
+            Some(super::csm::fit_near_grid(
+                &world_row,
+                camera,
+                forest_bounds,
+                NEAR_HALF_EXTENT_M,
+                256,
+            ))
+        } else if has_near {
             Some(fit_near_light(
                 &world_row,
                 camera,
@@ -415,6 +434,7 @@ impl ForestRenderer {
             ShadowFootprint {
                 camera,
                 planes: seen,
+                stable,
                 ppm: crate::select::frame::pixels_per_metre(1080.0, camera.field_of_view),
                 world_texel: light.texel_size,
                 near_texel: near.map(|(nl, _)| nl.texel_size),
@@ -423,14 +443,6 @@ impl ForestRenderer {
         );
 
         // 4. Both cascades use the same resident wood and leaf ranks.
-        let contact_posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
-        let grid_pulsing = self.shadow.grid.pulsing(self.wind_time);
-        // Match the three ways a leaf can move in forest_leaf.wgsl. A tree
-        // pushed by contact can carry a live pose even at zero wind strength.
-        self.gpu_table.still_air = self.scene.bank_side != 0.
-            && world_row.wind_strength == 0.
-            && !grid_pulsing
-            && !contact_posed;
         let fruit: Vec<_> = heroes
             .iter()
             .copied()
@@ -447,7 +459,9 @@ impl ForestRenderer {
                        buffer: &crate::buffer::Owned,
                        light: Light,
                        is_near: bool| {
-            let wide = wide_shadow && !is_near;
+            // Both maps can use the whole resident crowns in still air.
+            // Their footprint on the near map still uses its finer texels.
+            let base_only = wide_shadow && (!is_near || stable);
             let map = state.plan(
                 &self.trees,
                 &self.gpu_table,
@@ -459,7 +473,7 @@ impl ForestRenderer {
                 contact_posed,
                 grid_pulsing,
                 light,
-                wide,
+                base_only,
                 is_near.then_some(&near_views),
             );
             if map {
@@ -471,7 +485,7 @@ impl ForestRenderer {
                     &self.trees,
                     &self.hero_pool,
                     buffer,
-                    wide,
+                    base_only,
                     is_near,
                 ) {
                     *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
