@@ -138,8 +138,29 @@ fn the_stems_share_out_all_that_falls() {
             let sum = |k: usize| fell.stems.iter().map(|stem| stem[k]).sum::<usize>();
             assert_eq!([sum(1), sum(2)], [fell.indices.len(), fell.points.len()]);
         }
-        let known = |hung: &[[u32; 2]]| hung.iter().all(|hung| (hung[1] as usize) < stems.len());
-        assert!(!cut.leaves.is_empty() && known(&cut.leaves) && known(&cut.flowers));
+        // The core's own cut says by run what fell, and which stem each run is of.
+        let mut twin = seeded(id, 20.0, seed).tree;
+        let region = region(&json!([{"point": [0, height, 0], "normal": [0, -1, 0]}])).unwrap();
+        let twin = twin.cut(&region, &CutTool::CHAINSAW).unwrap().unwrap();
+        for (chunk, fell) in twin.wood.iter().zip(&tree.fell) {
+            let (mut wants, mut from) = (vec![Vec::<u16>::new(); stems.len()], 0);
+            for &(run, [to, _]) in &chunk.fell {
+                wants[twin.stems.of[run as usize] as usize].extend(&chunk.indices[1][from..to]);
+                from = to;
+            }
+            let mut has = vec![Vec::<u16>::new(); stems.len()];
+            from = 0;
+            for &[stem, count, _] in &fell.stems {
+                has[stem].extend(&fell.indices[from..from + count]);
+                from += count;
+            }
+            assert_eq!(has, wants);
+        }
+        for (had, by_run) in [(&cut.leaves, &twin.leaves), (&cut.flowers, &twin.flowers)] {
+            let of = |&[k, run]: &[u32; 2]| [k, twin.stems.of[run as usize]];
+            assert_eq!(*had, by_run.iter().map(of).collect::<Vec<_>>());
+        }
+        assert!(!cut.leaves.is_empty());
     }
 }
 

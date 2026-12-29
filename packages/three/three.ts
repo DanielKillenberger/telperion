@@ -117,7 +117,7 @@ export class TelperionThreeTree extends Group {
    * space, as `tool` cuts, and answers with the pieces that fall, the heaviest
    * first: none where no wood was in it. They hang on the tree until the game
    * takes them: `scene.attach(piece)`. */
-  async cut(region: CutRegion, tool: CutTool = "chainsaw", options: CutOptions = {}): Promise<CutPiece[]> { return (await this.cuts).cut({ region, tool, ...options }); }
+  async cut(region: CutRegion, tool: CutTool = "chainsaw", { smallest, ground }: CutOptions = {}): Promise<CutPiece[]> { return (await this.cuts).cut({ region, tool, smallest, ground }); }
   /** Readies the tree to be cut, so that a cut is there at once. It holds the
    * tree a second time, until `releaseCut`. */
   async prepareCut(): Promise<void> { return (await this.cuts).prepare(); }

@@ -140,3 +140,40 @@ export function bend(material: Material, uniforms: BendUniforms): void {
     shader.vertexShader = bendVertexShader(shader.vertexShader);
   };
 }
+
+/** Materials that go on drawing what falls off a moving tree in the pose the
+ * tree has now, by the tree's own programs, and what lets that go to rest. */
+export function stilled({ telperionPoses: { value: { image } }, telperionMoving }: BendUniforms) {
+  const now = (image.data as Float32Array).slice(), bent = now.slice(), rest = now.slice(), poses = poseTexture(now);
+  const uniforms = { telperionPoses: { value: poses }, telperionMoving: { value: telperionMoving.value } };
+  for (let k = 0; k < rest.length; k += POSE_FLOATS) {
+    // Where its foot is, its turn and its bend; its foot at rest and its way stay.
+    rest.copyWithin(k + 4, k, k + 3);
+    rest.set([0, 0, 0, 1], k + 8);
+    rest.fill(0, k + 16, k + 19);
+  }
+  const made = new Map<Material, Material>();
+  let had = 0;
+  return {
+    /** `material`, held so. */
+    of<M extends Material | undefined>(material: M): M {
+      if (!material || made.has(material)) return material && made.get(material) as M;
+      const held = material.clone();
+      held.onBeforeCompile = (shader, renderer) => {
+        material.onBeforeCompile(shader, renderer);
+        Object.assign(shader.uniforms, uniforms);
+      };
+      held.customProgramCacheKey = () => material.customProgramCacheKey();
+      made.set(material, held);
+      return held as M;
+    },
+    /** Lets every limb go `share` of the way to rest. None goes back. */
+    springs(share: number): void {
+      if (share <= had) return;
+      had = share;
+      for (let k = 0; k < now.length; k++) now[k] = bent[k] + share * (rest[k] - bent[k]);
+      poses.needsUpdate = true;
+    },
+    dispose(): void { for (const own of [poses, ...made.values()]) own.dispose(); },
+  };
+}

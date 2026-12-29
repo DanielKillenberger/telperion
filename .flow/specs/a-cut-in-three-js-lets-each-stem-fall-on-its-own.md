@@ -35,6 +35,8 @@ Who asked: the host, 28 Dec 2026, after the first pictures of a birch sawn at 1.
 - **The core decides, three.js sorts.** The Wasm answer names each run's stem by `Curve::stems` and `Stems::heavy`; the worker shares out triangles, leaves and faces by it. `Stems::twigs`, which gives `WindSolver::loose` its input, moved from the C crate to the core, so that C and Wasm share it.
 - **Light stems are one last piece.** `WindSolver::loose` runs in the worker, at the cut, 30 times a second until all lie or 30 seconds are over. The game gets the ways as a table and plays them with `piece.fall(seconds)`. So the page computes no fall, and a paused game pauses it.
 - **Options of the cut**: `smallest`, 1 kg, chosen by eye and not sourced; `ground`, the plane the light stems lie on, level at the trunk's foot by default.
+- **A twig straightens as it falls.** A moving tree lets its twigs go in the pose it has, and their fall is solved for twigs at rest. So a twig is shown bent as it was in the first frame, and its bend goes out in the first 0.3 s of the fall; it then lies exactly as solved. The other pieces keep the pose they fell in. `WebGPURenderer` draws every tree at rest, so nothing changes there.
+- **A piece can be cloned**, by itself or with its tree. A clone is drawn with the same meshes and materials and falls by itself.
 - **Each light stem is a `Group` of the last piece** (`piece.twigs`), moved as a rigid body. Unreal has them in one mesh with a bone each; three.js would need a skinned material for that, in WebGL and in WebGPU.
 
 ## Limits kept

@@ -7,14 +7,18 @@
  * in every frame. Once all of it is there the old leaves in one frame. */
 import { Group, InstancedMesh, Mesh, Quaternion, Vector3, type BufferGeometry, type Material, type Object3D } from "three";
 import type { CutAnswer, CutFaces, CutHeld, CutMade, CutOptions, CutPlane, CutRegion, CutRequest, CutTool } from "telperion";
-import { poseTexture } from "./bend";
-import { faceGeometry, faceMesh, SPECK, stilled, type Ends, type Skin } from "./cutface";
+import { stilled } from "./bend";
+import { faceGeometry, faceMesh, SPECK, type Ends, type Skin } from "./cutface";
 import { byRow, bytes, BYTES, dealt, divided, like, moved, numbered, pieces, rows, some, spread, type Crown, type Points } from "./cutmesh";
 
 export type { CutOptions, CutPlane, CutRegion, CutTool };
 
 /** What the adapter lets a cut have of its tree: the lists it frees by. */
 export interface Standing { skin: Skin; tree: Group; parts: Mesh[]; meshes: Object3D[]; instanced: InstancedMesh[]; materials: { dispose(): void }[]; ready: Promise<void>; gone(): boolean }
+
+/** Seconds a twig takes to spring back from the wind once it falls. The ground
+ * it comes to lie on is told for a twig at rest. */
+const SPRING = 0.3;
 
 /** Wood and leaves a cut took off a tree and that still hold together, or all
  * the stems too light to be a piece, standing where they stood, in the tree's own
@@ -26,13 +30,15 @@ export class CutPiece extends Group {
    * tree was disposed of, or let go of by `releaseCut`, before they were made. */
   ready: Promise<void> = Promise.resolve();
   private seconds = 0;
+  /** Lets the wind's bend out of its twigs, by the share of the way to rest. */
+  springs?: (share: number) => void;
   constructor(
     /** What its green wood weighs, in kilograms, and the middle of that. */
-    readonly weight: number, readonly centre: Vector3,
+    readonly weight = 0, readonly centre = new Vector3(),
     /** The stems too light to be a piece, each by itself; none in a piece that is
      * one stem. */
-    readonly twigs: readonly Group[],
-    private readonly ways: Float32Array, private readonly parts: Mesh[], private readonly own: { dispose(): void }[]) {
+    readonly twigs: readonly Group[] = [],
+    private readonly ways: Float32Array = new Float32Array(), private readonly parts: Mesh[] = [], private readonly own: { dispose(): void }[] = []) {
     super();
     if (twigs.length) this.add(...twigs);
   }
@@ -42,6 +48,7 @@ export class CutPiece extends Group {
     const { twigs, ways } = this, row = 7 * twigs.length, last = ways.length / row - 1;
     if (!row) return false;
     this.seconds = Math.min(this.seconds + seconds, last / 30);
+    this.springs?.(Math.min(this.seconds / SPRING, 1));
     const at = Math.min(Math.floor(30 * this.seconds), last - 1), share = 30 * this.seconds - at;
     twigs.forEach((twig, k) => {
       const from = row * at + 7 * k, to = from + row;
@@ -49,6 +56,14 @@ export class CutPiece extends Group {
       twig.quaternion.fromArray(ways, from + 3).slerp(new Quaternion().fromArray(ways, to + 3), share);
     });
     return this.seconds < last / 30;
+  }
+  /** Three.js clones through here. A clone is drawn with this piece's meshes and
+   * materials, falls by itself, and frees the instance buffers copied for it. */
+  copy(from: this, recursive?: boolean): this {
+    super.copy(from, recursive);
+    const { weight, centre, ways, seconds, ready } = from;
+    this.traverse(mesh => { if (mesh instanceof InstancedMesh) this.own.push(mesh); });
+    return Object.assign(this, { weight, centre: centre.clone(), ways, seconds, ready, twigs: from.twigs.map(twig => this.children[from.children.indexOf(twig)] ?? new Group()) });
   }
   dispose(): void {
     for (const own of this.own.splice(0)) own.dispose();
@@ -84,21 +99,22 @@ function falling({ stems, own: heavy, pieces: all, ways }: CutMade): Fall {
   return { pieces, parts, groups, own };
 }
 /** Holds the pieces in the pose the tree has now. */
-function still({ parts, own }: Fall, { moving, tsl }: Skin): void {
+function still({ pieces, parts, own }: Fall, { moving, tsl }: Skin): void {
   // `WebGPURenderer` draws every tree at rest, and these materials' nodes with it.
   if (!moving || tsl) return;
-  const poses = poseTexture((moving.telperionPoses.value.image.data as Float32Array).slice());
-  const pose = { telperionPoses: { value: poses }, telperionMoving: { value: moving.telperionMoving.value } };
-  const made = new Map<Material, Material>(), of = <M extends Material | undefined>(material: M): M => {
-    if (material && !made.has(material)) made.set(material, stilled(material, pose));
-    return material && made.get(material) as M;
+  const hold = (parts: Mesh[]) => {
+    const held = stilled(moving);
+    for (const part of parts) {
+      part.material = held.of(part.material as Material);
+      part.customDepthMaterial = held.of(part.customDepthMaterial);
+      part.customDistanceMaterial = held.of(part.customDistanceMaterial);
+    }
+    own.push(held);
+    return held.springs;
   };
-  for (const part of parts.flat()) {
-    part.material = of(part.material as Material);
-    part.customDepthMaterial = of(part.customDepthMaterial);
-    part.customDistanceMaterial = of(part.customDistanceMaterial);
-  }
-  own.push(poses, ...made.values());
+  const light = pieces.findIndex(piece => piece.twigs.length);
+  if (light >= 0) pieces[light].springs = hold(parts[light]);
+  hold(parts.filter((_, k) => k !== light).flat());
 }
 
 const failed = (why: string) => Error(`Cutting a tree failed: ${why}`);
@@ -144,8 +160,8 @@ export class Cutter {
   private ask(request?: CutRequest): Promise<CutAnswer> {
     return new Promise((done, refused) => {
       if (!this.worker) throw failed(RELEASED);
-      this.waits.push({ done, failed: refused });
       if (request) this.worker.postMessage(request);
+      this.waits.push({ done, failed: refused });
     });
   }
   private refuse(why: string): void {

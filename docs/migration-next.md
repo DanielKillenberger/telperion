@@ -17,8 +17,8 @@ for (const piece of pieces) scene.attach(piece);
 ```
 
 - **The list is empty** where the old call gave `null`: no wood was there.
-- **Give each piece a body of its own.** `piece.weight` (kilograms) and `piece.centre` (in the tree's own space) are what a physics engine asks for.
-- **Call `piece.fall(seconds)` on every piece in every frame.** Stems lighter than 1 kg come together in one last piece and fall by this call. Without it they stay in the air where they stood. It does nothing on the other pieces.
+- **Give each piece whose `twigs` is empty a body of its own.** `piece.weight` (kilograms) and `piece.centre` (in the tree's own space) are what a physics engine asks for.
+- **Call `piece.fall(seconds)` on every piece in every frame.** Stems lighter than 1 kg come together in one last piece, whose `twigs` lists them, and fall by this call; give that piece no body. The heaviest stem is a piece of its own even below 1 kg. Without it they stay in the air where they stood. It does nothing on the other pieces.
 - To give lighter stems a body too, lower the bound: `tree.cut(region, "chainsaw", { smallest: 0.2 })`.
 - `piece.ready` and `piece.dispose()` are as before.
 

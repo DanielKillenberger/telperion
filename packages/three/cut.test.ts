@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { Box3, InstancedMesh, Mesh, ShaderLib, Vector3, type BufferGeometry, type IUniform, type Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
-import { PRESETS, TreeEngine, type CutAnswer, type CutRequest, type Family, type TreeOutput } from "telperion";
+import { Box3, Group, InstancedMesh, Mesh, ShaderLib, Vector3, type BufferGeometry, type IUniform, type Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { deformPoint, POSE_FLOATS, PRESETS, TreeEngine, type CutAnswer, type CutRequest, type Family, type TreeOutput } from "telperion";
 import type { CutPiece } from "./cut";
 import { buildThreeTree, type TelperionThreeTree } from "./three";
 
@@ -297,9 +297,70 @@ it("hands over each stem by itself, the heaviest first, and the lighter ones in 
       for (const point of points(parts.find(mesh => mesh.name === "cut")!).filter((_, k) => k % 500 === 0))
         expect(bark.some(at => at.distanceTo(point) < 0.05)).toBe(true);
     }
+    // The leaves of a stem are those whose feet are nearest to its bark, but
+    // where two stems' twigs cross.
+    const stems = pieces.flatMap(piece => piece.twigs.length ? piece.twigs : [piece]).map(stem => stem.children as Mesh[]);
+    const barks = stems.map(parts => parts.filter(mesh => mesh.name.startsWith("wood")).flatMap(points));
+    for (const [own, parts] of stems.entries()) {
+      const feet = (parts.filter(mesh => mesh.name === "foliage") as InstancedMesh[]).flatMap(({ count, instanceMatrix: { array } }) => Array.from({ length: count }, (_, k) => new Vector3().fromArray(array, 16 * k + 12)));
+      const some = feet.filter((_, k) => k % Math.ceil(feet.length / 40) === 0);
+      const near = some.filter(foot => {
+        const off = barks.map(bark => bark.reduce((least, at) => Math.min(least, at.distanceTo(foot)), 9));
+        return off[own] === Math.min(...off);
+      });
+      expect(near.length).toBeGreaterThan(0.9 * some.length);
+    }
     free(pieces);
     tree.dispose();
   }
+});
+
+it("clones a piece, and a scene with cut trees in it", async () => {
+  const tree = grown(forked), pieces = await tree.cut(above(1.3), "chainsaw", { smallest: 20 }), light = pieces[1];
+  const scene = new Group().add(tree).clone(), [copy] = scene.children;
+  expect(copy.children.length).toBe(tree.children.length);
+  light.fall(0.2);
+  const twin = light.clone();
+  expect([twin.weight, twin.centre, twin.twigs.length]).toEqual([light.weight, light.centre, 3]);
+  expect(meshes(twin).length).toBe(meshes(light).length);
+  const stood = light.twigs[0].position.clone();
+  expect(twin.fall(0.1)).toBe(true);
+  expect(twin.twigs[0].position.y).toBeLessThan(stood.y);
+  expect(light.twigs[0].position).toEqual(stood);
+  twin.dispose();
+  expect(meshes(light).every(mesh => mesh.geometry.getAttribute("position"))).toBe(true);
+  tree.dispose();
+});
+
+it("lets a twig out of the wind's bend as it falls, and no other piece", async () => {
+  // Built last, so that it sways.
+  const tree = buildThreeTree(engine.build(forked, { surface: true, foliage: true, motion: true }), forked, { maps: false });
+  tree.setWind(1);
+  for (let t = 0; t < 60; t++) tree.updateMotion(t / 20);
+  const [trunk, light] = await tree.cut(above(1.3), "chainsaw", { smallest: 1e6 });
+  const drawn = (mesh: Mesh) => {
+    const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, IUniform> };
+    (mesh.material as Material).onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, {} as WebGLRenderer);
+    return (shader.uniforms.telperionPoses.value.image.data as Float32Array);
+  };
+  /** How far off rest the limbs' far ends are drawn, at the most. */
+  const off = (poses: Float32Array) => Math.max(...Array.from({ length: poses.length / POSE_FLOATS }, (_, limb) => {
+    const at = POSE_FLOATS * limb, rest = [0, 1, 2].map(c => poses[at + c] + poses[at + 12 + c] / (poses[at + 3] || 1)) as [number, number, number];
+    const moved = deformPoint(poses, limb, rest);
+    return Math.hypot(...moved.map((v, c) => v - rest[c]));
+  }));
+  const [heavy, twig] = [trunk, light.twigs[0]].map(part => drawn((part.children as Mesh[]).find(mesh => mesh.name.startsWith("wood"))!));
+  const bent = off(heavy);
+  expect(bent).toBeGreaterThan(0.01);
+  expect(off(twig)).toBe(bent);
+  light.fall(0.1);
+  expect(off(twig)).toBeLessThan(0.8 * bent);
+  expect(off(twig)).toBeGreaterThan(0.5 * bent);
+  light.fall(0.3);
+  expect(off(twig)).toBeLessThan(1e-5);
+  expect(off(heavy)).toBe(bent);
+  free([trunk, light]);
+  tree.dispose();
 });
 
 it("lets the light stems fall to the ground, from where they stood", async () => {

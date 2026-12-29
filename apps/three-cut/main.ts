@@ -111,7 +111,7 @@ async function start() {
       fall.turned = Math.min(fall.turned + fall.speed * passed, fall.most);
       fall.hinge.setRotationFromAxisAngle(fall.axis, fall.turned);
       const down = (1 - Math.cos(fall.turned)) / (1 - Math.cos(fall.most));
-      fall.hinge.position.y = fall.height * (1 - down) + 0.3 * down;
+      fall.hinge.position.y = fall.height * (1 - down) + 0.3 * Math.sin(fall.turned) / Math.sin(fall.most);
     }
     controls.update();
     renderer.render(scene, camera);
