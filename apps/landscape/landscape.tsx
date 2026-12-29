@@ -372,6 +372,14 @@ function LandscapeViewer() {
           const rafDtMs = Math.max(0.1, now - lastMs);
           const dtSec = Math.min(rafDtMs * 0.001, 0.1);
           lastMs = now;
+          // Drawing even an empty frame makes the entire opening stand
+          // fade in as late arrivals. Keep the still until placement. A
+          // growing stand must show its first year before it can advance.
+          if (loadingRef.current && growthRef.current.treesSprouted === 0) {
+            lastPresentedMs = now;
+            rafIdRef.current = requestAnimationFrame(tick);
+            return;
+          }
           if (!loadingRef.current && !loadRecorded) {
             loadRecorded = true;
             loadDurationMs = now - loadStartMs;

@@ -48,7 +48,7 @@ try {
   // Use presented intervals so a dropped frame counts against the budget.
   await page.evaluate(() => {
     const probe = window.growthProbe = {
-      steps: [], peakMb: 0, intervals: [], partial: false,
+      steps: [], peakMb: 0, intervals: [], partial: false, emptyDraw: false,
       firstHeroStep: null, growingHeroes: 0, growingUploads: 0,
     };
     let last = -1;
@@ -62,6 +62,7 @@ try {
         }
         if (m.treesSprouted > 0 && m.treesSprouted < 256) probe.partial = true;
         if (m.loading && m.treesMature < 256 && !m.stats.skipped) {
+          if (!m.treesSprouted) probe.emptyDraw = true;
           probe.growingUploads = Math.max(probe.growingUploads, m.heroUploads);
           probe.growingHeroes = Math.max(probe.growingHeroes, m.stats.hero);
           if (m.stats.hero > 0) probe.firstHeroStep ??= m.growthStepsApplied;
@@ -188,6 +189,7 @@ try {
   console.log('landscape headless QA:', JSON.stringify(summary));
 
   const failures = [];
+  if (probe.emptyDraw) failures.push('the page drew before planting its first tree');
   if (!probe.growingHeroes || !probe.growingUploads) {
     failures.push('no refined Hero drawn while the valley was growing');
   }

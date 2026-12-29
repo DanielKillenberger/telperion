@@ -22,6 +22,10 @@ peaked at 2,130–2,363 MB. The wider 1,500 MB goal remains separate.
   streaming in the browser. Compare loading, the driver's peak before
   and during the walk and memory at rest for both allocation patterns.
   Investigate the variation for up to 30 minutes without changing policy.
+- R4. Following the comparison the host approved holding the still until
+  the opening trees are placed. For annual growth start at the first
+  saplings, so no year waits for a draw that cannot happen. Preserve
+  fading for trees that arrive after the first frame.
 
 No near wood resizing, new leaf bound, vertex format or detail change.
 [Evidence](../evidence/the-forest-keeps-its-startup-memory-down/RESULT.md)
