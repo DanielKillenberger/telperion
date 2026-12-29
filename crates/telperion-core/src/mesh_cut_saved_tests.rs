@@ -374,23 +374,22 @@ fn a_limb_the_saw_grazes_falls_as_it_was_shown() {
 /// A cut at or under the root's collar is refused, and the tree stays whole.
 #[test]
 fn a_cut_that_leaves_no_tree_is_refused() {
-    let mut session = StandingTree::grow(birch(8.0)).unwrap().session;
-    let box_round_the_foot = Solid::cuboid([0.0; 3], 0.0, [0.0; 3], [1.0; 3], 0.0);
-    for region in [above(-1.0), above(0.0), above(5e-5), box_round_the_foot] {
-        let refused = session.cut_with(&region, &CutTool::CHAINSAW);
-        assert!(
-            matches!(refused, Err(Error::InvalidInput("the cut leaves no tree"))),
-            "{refused:?}"
-        );
+    let mut palm = presets::by_identity("date-palm").unwrap();
+    palm.age = 25.0;
+    (palm.supernatural.enabled, palm.supernatural.scale) = (true, 0.5);
+    for family in [birch(8.0), palm] {
+        let age = family.age;
+        let mut session = StandingTree::grow(family).unwrap().session;
+        let leaves = |session: &GrowthSession| {
+            let mesh = session.mesh_with_detail(age, pipeline::Detail::FULL, None);
+            mesh.unwrap().0.foliage.instances.len()
+        };
+        let whole = leaves(&session);
+        let around = Solid::cuboid([0.0; 3], 0.0, [0.0; 3], [1.0; 3], 0.0);
+        for region in [above(-1.0), above(0.0), above(2e-5), around] {
+            let refused = session.cut_with(&region, &CutTool::CHAINSAW);
+            assert_eq!(refused, Err(Error::InvalidInput("the cut leaves no tree")));
+        }
+        assert_eq!(leaves(&session), whole);
     }
-    let whole = StandingTree::grow(birch(8.0)).unwrap().session;
-    let wood = |s: &GrowthSession| {
-        s.mesh_with_detail(8.0, pipeline::Detail::FULL, None)
-            .unwrap()
-            .0
-    };
-    assert_eq!(
-        wood(&session).foliage.instances.len(),
-        wood(&whole).foliage.instances.len()
-    );
 }

@@ -428,6 +428,14 @@ pub(super) fn sever<'a>(
     if !near.contains(&true) {
         return Ok(None);
     }
+    // The drawn line keeps a hair of each limb, and the first has none to stand on.
+    let foot = |s: &SegSpan| {
+        let into = placed.enters(0, s, region);
+        into.is_some_and(|t| t * s.end * arena.segs[0].length < SLIVER_M)
+    };
+    if drawn.first().and_then(Option::as_ref).is_some_and(foot) {
+        return Err(crate::Error::InvalidInput("the cut leaves no tree"));
+    }
     let first = ended.whole.is_none();
     if first {
         let met = |i: usize| near[i];
@@ -445,9 +453,6 @@ pub(super) fn sever<'a>(
         Some(into) => kept(arena, drawn, |i, s| into[i].map(|t| t.min(short(i, s)))),
         None => kept(arena, drawn, |i, span| placed.enters(i, span, region)),
     };
-    if keep.first().is_some_and(|&k| k == 0.0) {
-        return Err(crate::Error::InvalidInput("the cut leaves no tree"));
-    }
     if (0..n).all(|i| keep[i] == 1.0 || !arena.segs[i].alive()) {
         return Ok(None);
     }
