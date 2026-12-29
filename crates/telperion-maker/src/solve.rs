@@ -1,7 +1,7 @@
 //! The solver: the walk that brings the measures into their ranges. Each round
 //! proposes steps from what is known of the rows' effects, grows them all side
-//! by side at two seeds and keeps the best; what was grown corrects what is
-//! known. It moves only rows of growth and form, by degree, within bounds.
+//! by side at a few seeds, grows the best at others too and keeps what stands
+//! there; what was grown corrects what is known. It moves only rows of growth and form, by degree, within bounds.
 use std::collections::BTreeSet;
 
 use telperion_core::Family;
@@ -63,6 +63,8 @@ const TOWARDS: f64 = 0.4;
 const BETTER: usize = 3;
 /// The rounds without gain after which more time would find none.
 const IDLE: usize = 24;
+/// How many of a round's best tries are grown at the seeds that prove them.
+const PROVEN: usize = 2;
 /// What moving away from the start costs, a row's whole range squared.
 const HOME: f64 = 1.0;
 /// How far a row moved by hand, or of the crown's texture, gives way beside
@@ -83,6 +85,22 @@ struct Point {
     metrics: Flat,
     stands: Vec<Option<f64>>,
     cost: f64,
+    /// Where it stands at the seeds every try is grown at.
+    tried: Vec<Option<f64>>,
+}
+
+impl Point {
+    /// What this try may cost at every seed, if the others differ from the few
+    /// it was grown at as they do for `known`.
+    fn hoped(&self, aims: &[Aim], known: &Point) -> f64 {
+        let others = known.stands.iter().zip(&known.tried);
+        let stands: Vec<_> = (self.tried.iter().zip(others))
+            .map(|(is, (all, few))| {
+                Some((*is)? + all.zip(*few).map_or(0.0, |(all, few)| all - few))
+            })
+            .collect();
+        self.cost - missed(aims, &self.stands) + missed(aims, &stands)
+    }
 }
 
 fn missed(aims: &[Aim], stands: &[Option<f64>]) -> f64 {
@@ -101,6 +119,7 @@ pub async fn solve(
     others: &[&Family],
     held: &BTreeSet<String>,
     seeds: &[u32],
+    proof: &[u32],
     heavy: bool,
     hands: &impl Grower,
     time: f64,
@@ -169,15 +188,36 @@ pub async fn solve(
             family,
             places,
             metrics,
+            tried: stands.clone(),
             stands,
             cost,
         }
     };
     let size = nodes(&first[0]);
+    // The best of many tries at few seeds is mostly the luckiest: what is kept
+    // has stood at seeds no try was chosen by.
+    let proven = async |tries: Vec<(Point, Vec<Flat>)>, until: Option<f64>| -> Vec<Point> {
+        let trees: Vec<Family> = (tries.iter())
+            .flat_map(|(point, _)| each_seed(&point.family, proof))
+            .collect();
+        let grew = hands.grown(size, &trees, heavy, until).await;
+        (tries.into_iter().zip(grew.chunks(proof.len())))
+            .filter_map(|((point, mut trees), more)| {
+                trees.extend(more.iter().cloned().collect::<Option<Vec<_>>>()?);
+                Some(Point {
+                    tried: point.tried,
+                    ..judged(point.family, point.places, &trees)
+                })
+            })
+            .collect()
+    };
     // What one tree took says how many a round may grow, for a few rounds.
     let fits = time * hands.fits(size) as f64 / each.max(1e-3) / ROUNDS;
-    let tried = ((fits / seeds.len() as f64) as usize).clamp(4, DAMPING.len() * MIXES);
-    let mut best = judged(family.clone(), home.clone(), &first);
+    let tries = fits - (PROVEN * proof.len()) as f64;
+    let tried = ((tries / seeds.len() as f64) as usize).clamp(4, DAMPING.len() * MIXES);
+    let best = judged(family.clone(), home.clone(), &first);
+    let start = proven(vec![(best, first)], None).await.pop();
+    let mut best = start.ok_or("the tree the solver starts from does not grow at every seed")?;
     let mut draw = Draw(1);
     let (mut count, mut rounds, mut idle, mut leash) = (seeds.len(), 0, 0, LEASH);
     // A build no small step leads to may lie towards another known tree.
@@ -205,6 +245,7 @@ pub async fn solve(
         .collect();
     early.sort_by(|a, b| a.0.cost.total_cmp(&b.0.cost));
     early.truncate(BETTER);
+    let mut whole = Vec::new();
     for (point, tree) in early {
         let rest = each_seed(&point.family, &seeds[1..]);
         let rest = hands.grown(size, &rest, heavy, None).await;
@@ -213,7 +254,10 @@ pub async fn solve(
             continue;
         };
         let trees: Vec<Flat> = std::iter::once(tree).chain(rest).collect();
-        let point = judged(point.family, point.places, &trees);
+        whole.push((judged(point.family, point.places, &trees), trees));
+    }
+    count += proof.len() * (1 + whole.len());
+    for point in proven(whole, None).await {
         if point.cost < best.cost {
             best = point;
         }
@@ -276,16 +320,21 @@ pub async fn solve(
         // begun when the time is over is left out.
         let grew = hands.grown(size, &trees, heavy, Some(ends(rounds))).await;
         count += trees.len();
-        let tried: Vec<Point> = (points.into_iter().zip(grew.chunks(seeds.len())))
+        let mut tried: Vec<(Point, Vec<Flat>)> = (points.into_iter().zip(grew.chunks(seeds.len())))
             .filter_map(|((family, places), trees)| {
-                let trees: Option<Vec<Flat>> = trees.iter().cloned().collect();
-                Some(judged(family, places, &trees?))
+                let trees = trees.iter().cloned().collect::<Option<Vec<Flat>>>()?;
+                Some((judged(family, places, &trees), trees))
             })
             .collect();
-        for point in &tried {
+        for (point, _) in &tried {
             learn(&mut slopes, &best, point);
         }
-        let next = tried.into_iter().min_by(|a, b| a.cost.total_cmp(&b.cost));
+        let hoped = |(point, _): &(Point, Vec<Flat>)| point.hoped(aims, &best);
+        tried.sort_by(|a, b| hoped(a).total_cmp(&hoped(b)));
+        tried.truncate(PROVEN);
+        count += tried.len() * proof.len();
+        let next = proven(tried, Some(ends(rounds))).await;
+        let next = next.into_iter().min_by(|a, b| a.cost.total_cmp(&b.cost));
         match next {
             Some(next) if next.cost < best.cost => {
                 idle = usize::from(next.cost > 0.97 * best.cost) * (idle + 1);
@@ -326,7 +375,7 @@ fn learn(slopes: &mut [Vec<f64>], from: &Point, to: &Point) {
         return;
     }
     for (i, row) in slopes.iter_mut().enumerate() {
-        let (Some(was), Some(is)) = (from.stands[i], to.stands[i]) else {
+        let (Some(was), Some(is)) = (from.tried[i], to.tried[i]) else {
             continue;
         };
         let told: f64 = row.iter().zip(&step).map(|(s, d)| s * d).sum();
@@ -336,68 +385,5 @@ fn learn(slopes: &mut [Vec<f64>], from: &Point, to: &Point) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::free::WIDTH;
-    use super::super::sweep::{rows_of, sweep};
-    use super::*;
-    use crate::hands::Threads;
-    use pollster::block_on;
-    use telperion_core::{catalogue::Entry, params};
-
-    const MOVED: [&str; 3] = [
-        "/traits/form/shootMaxM",
-        "/traits/form/twigReachM",
-        "/element/length",
-    ];
-
-    #[test]
-    fn the_solver_reaches_a_height_and_a_leaf_by_the_rows_given() {
-        let all = ["japanese-maple", "silver-birch"].map(|id| params::by_identity(id).unwrap());
-        let mut family = all[0].clone();
-        family.age = 12.0;
-        let mut rows = rows_of(&all);
-        // A maple has no rosettes: the row is given and must stay.
-        let absent = "/traits/form/rosetteLeafCap";
-        rows.retain(|r| MOVED.contains(&r.entry.path()) || r.entry.path() == absent);
-        assert_eq!(rows.len(), MOVED.len() + 1);
-        let known = block_on(sweep(&family, &rows, 1, &Threads)).unwrap();
-        let aim = |name: &str, by: f64| {
-            let at = read(&known.base, name).unwrap() * by;
-            Aim {
-                name: name.into(),
-                low: 0.95 * at,
-                high: 1.05 * at,
-                weight: 1.0,
-                from: String::new(),
-                estimate: false,
-            }
-        };
-        let aims = [aim("height_m", 1.25), aim("leaf_length_m", 0.8)];
-        let held = BTreeSet::from([MOVED[1].to_string()]);
-        let known = [(1.0, &known)];
-        let made = block_on(solve(
-            &family,
-            &aims,
-            &rows,
-            &known,
-            &[],
-            &held,
-            &[1, 2],
-            false,
-            &Threads,
-            20.0,
-        ))
-        .unwrap();
-        for aim in &aims {
-            let is = read(&made.metrics, &aim.name).unwrap();
-            assert!((aim.low..=aim.high).contains(&is), "{} is {is}", aim.name);
-        }
-        let shape = |f: &Family| f.element.width / f.element.length;
-        assert!((shape(&made.family) / shape(&family) - 1.0).abs() < 1e-6);
-        let still = |e: &Entry| !MOVED.contains(&e.path()) && e.path() != *WIDTH;
-        for e in rows::live().filter(still) {
-            let (was, is) = (e.get(&family).number(), e.get(&made.family).number());
-            assert!(was == is, "{} moved", e.path());
-        }
-    }
-}
+#[path = "solve_tests.rs"]
+mod tests;
