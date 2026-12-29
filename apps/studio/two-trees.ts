@@ -96,9 +96,9 @@ export function cycleOf(first: TreePreset, second: TreePreset): Cycle | null {
   return { period, checkpoints: [...peaks, ...crossings].sort((x, y) => x.seconds - y.seconds) };
 }
 
-/** Where the view opens: the first tree's peak, or the cycle's start. */
-export function openingSeconds(first: TreePreset): number {
-  const light = cycling(first);
+/** Where the view opens: the tree's peak, or the cycle's start. */
+export function openingSeconds(tree: Family): number {
+  const light = cycling(tree);
   return light === null ? 0 : peak(light);
 }
 
