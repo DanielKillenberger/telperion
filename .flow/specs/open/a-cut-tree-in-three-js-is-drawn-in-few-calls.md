@@ -60,6 +60,8 @@ The host's conditions: the targets below are the acceptance, on a quiet card in 
 
 A flower that becomes fruit has no attribute left for its stem's name in WebGPU, so `aOrigin` carries it as a fourth number.
 
+Checked on 29 Dec 2026: against the code before, 1 to 278 of 1.44 million pixels differ by more than 2 of 255 (oak, birch, a birch in wind, cherry, a birch in flower; at rest and falling), single pixels scattered in the crown. The code before drawn twice gives the same picture; with only its draw order changed, 107 to 432 pixels differ, so equal depths decided by order explain it.
+
 ## Acceptance Criteria
 
 - **R1** The oak above is drawn in at most 144 calls at rest, in both renderers. By count of meshes 140: stump 16, heaviest piece 15, twelve pieces of 3, twigs 3, twice each.

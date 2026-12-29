@@ -26,6 +26,8 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 - **Twigs too light for a body fall and lie down by themselves.** They come in one last piece; call its `fall(seconds)` in every frame. Below which weight a stem counts as light is an option, 1 kg unless you say otherwise.
 - **A felled oak costs about twice the draw calls of a whole one.** At 60 years, sawn into 13 pieces and 81 twigs, it goes from 72 to 141, shadows included.
 - **`WebGPURenderer` no longer hands a tree's wood to the graphics card again at a cut**, which took one long frame for a large tree.
+- **In WebGPU the face on the other side of a cut is no longer lit inside out.** Stump and piece now each show the tool's marks from their own side.
+- If you copy the files of `dist` by hand, two are new: `three-cut-glsl.js` and `three-cut-wgsl.js`. A page fetches the one it draws with.
 
 ### Fruit grows wings and long pods, and flowers can be double
 
