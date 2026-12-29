@@ -431,3 +431,32 @@ fn a_palm_cut_at_its_foot_can_be_meshed() {
         assert!(!mesh.unwrap().0.wood.unwrap().chunks.is_empty());
     }
 }
+
+#[test]
+fn a_cut_tree_grown_again_has_the_dead_limbs_it_had() {
+    let mut family = presets::by_identity("scots-pine").unwrap();
+    (family.age, family.skeleton.seed) = (50.0, 1);
+    family.traits.form.dead_wood_years_per_cm = 8.0;
+    let height = 5.0;
+    // Where each dead limb that stands below the cut ends.
+    let ends = |curve: &Curve, stands: &dyn Fn(u32, Vec3) -> bool| -> Vec<Vec3> {
+        let dead = curve.runs.iter().enumerate().filter(|(_, run)| run.dead);
+        let end = dead.map(|(k, run)| (k as u32, curve.run_points(run).last().unwrap().centre));
+        let below = end.filter(|&(k, p)| p.y < height - 0.05 && stands(k, p));
+        below.map(|(_, p)| p).collect()
+    };
+    let mut tree = StandingTree::grow(family).unwrap();
+    let tool = CutTool::CHAINSAW;
+    let severed = tree.cut(&above(height), &tool).unwrap().unwrap();
+    let shown = &tree.mesh.curve;
+    let was = ends(shown, &|run, p| !severed.parting.takes(shown, run, p));
+    tree.session.cut_with(&above(height), &tool).unwrap();
+    let is = ends(&tree.session.drawn(50.0).unwrap().curve, &|_, _| true);
+    let (new, lost) = (alone(&is, &was, 2e-3), alone(&was, &is, 2e-3));
+    println!(
+        "  {} dead limbs, {} again, {new} new, {lost} lost",
+        was.len(),
+        is.len()
+    );
+    assert!(was.len() > 5 && new == 0 && lost == 0);
+}
