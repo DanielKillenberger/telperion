@@ -271,6 +271,7 @@ fn vogel_rot(v: vec2<f32>, cs: vec2<f32>) -> vec2<f32> {
 /// How many pixels a texel of the sun's map covers where its edges begin to be
 /// seen, and where they are plain. The two searches blend in between.
 const SEEN_TEXEL = vec2<f32>(2.0, 2.25);
+const CLOSE_SEARCH = true;
 
 /// What stands before the sun in the very texels the filter reads, at `reach`,
 /// its widest, and all round the place, at its narrowest: the sum of their
@@ -380,6 +381,9 @@ fn pcss_main_shadow(
 
 /// How far the edges of the map's texels are seen here, from none to plain.
 fn texels_are_seen(world: vec3<f32>) -> f32 {
+    if (!CLOSE_SEARCH) {
+        return 0.0;
+    }
     let sun = u.light_view_projection;
     let view = u.view_projection;
     let map_scale = length(vec3<f32>(sun[0].x, sun[1].x, sun[2].x));
