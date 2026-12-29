@@ -25,7 +25,9 @@ At most the wood on the card grows 1 %, the tree in memory 8 % and the wood's tr
 
 **Through a year.** A leading shoot starts a year at a quarter of its length, and its thorn with it, so the point went blunt, 2.4 mm thick, and sharpened again by autumn. It now takes last year's point along (`a_living_point_moves_on_with_its_shoot`).
 
-**`dist/telperion.wasm`** has 1,898,245 bytes, 101,755 under its ceiling.
+**`dist/telperion.wasm`** has 1,948,070 bytes joined with master 287bbc66d, 51,930 under its ceiling.
+
+**In the Studio**, played from year 3 to 9 without leaves at a hardening of 0.62, the blackthorn's leading shoots lengthen steadily, and no point was seen to jump or blink. Its long leaders are mostly blunt at that value; the fully hardened plant rests on the tests.
 
 **Looked at**: the blackthorn bare at 0.3, 0.8, 3, 7, 20 and 50 m, and in leaf at 0.6 and 7 m, beside six photographs of blackthorn; the same plant at nought from 3 to 50 m, where neither shows anything floating or missing. Argan and sea buckthorn were made at a hardening of 0.93, with thorns of 1.5 and 4 cm. Every free end in them thicker than 0.3 mm carries on into the next limb or a fork, or is a bud 2 mm long. Sea buckthorn was held beside three photographs. For argan only the habit was: no close photograph of its thorns under a free licence was found.
 
