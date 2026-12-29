@@ -758,3 +758,9 @@ The first trial looked grassy all the way to the creek and added 0.54 ms. A thin
 The two sowings filled each other's gaps. On the facing bank the first bed had high vigour at z 36–38 m and the second at 39–42. Cut through both after planting. Give the thinnest end of a backlit stem more transmission where direct sunlight reaches it. In the end view, patches of gravel and stones separate short groups of reeds. The shaded tips on the left remain dark. Combined placement now passes the gap and height checks. The guards and 17 selected renderer tests passed.
 
 Shared turn, before / after. GPU 16.57 / 16.94 median and 17.23 / 17.51 ms p95. Page 16.7 median in both, p95 16.8 / 33.3 ms and 3.5 / 8.6% above 20. Browser 1401 / 1347 MB. Card at rest 1486 / 1494 MB. Only 0.08 of this 0.37 ms difference was in the lit pass. The unrelated leaf depth pass alone moved 0.19 ms. The quiet check remains necessary.
+
+### A darker reflection in the channel
+
+In the woodland extend the existing four samples of the mirror across the reflected ripple as the channel opens out. At low to moderate radiance, mix up to 42% toward the luminance and reduce the reflected light by up to 29%. Keep the bright opening and direct sun glints. Over the first 2.5 m, shorten the refracted path over the shoal. The effect is slight under the strongest reflection. Bed colour shows near the foot of the stone, but individual submerged pebbles there remain hard to pick out. No added pass or texture. The guards and 17 selected renderer checks passed.
+
+Same turn before / after. GPU 16.53 / 16.67 ms and p95 17.18 / 17.15. Page median 16.7 both, p95 16.8 / 33.3, 3.5 / 6.3% above 20. PSS 1334 / 1421 MB and card at rest 1489 / 1481. The shared lit pass went from 7.72 to 7.77 ms. In the earlier reed pair the same unchanged control now took 16.53 ms instead of 16.94.

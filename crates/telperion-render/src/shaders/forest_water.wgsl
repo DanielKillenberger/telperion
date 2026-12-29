@@ -78,8 +78,8 @@ fn terrain_mirror(clip: vec2<f32>, slope: vec2<f32>, mirrored: vec3<f32>, shade:
     let reach = length(nudge);
     let held = nudge * min(1.0, 0.018 / max(reach, 1e-6));
     let uv = clamp(screen + held, vec2<f32>(0.005), vec2<f32>(0.995));
-    // Filter fine canopy gaps in the half-resolution reflection only
-    // at distant grazing angles. Keep a single sharp tap near the bank.
+    // Filter fine canopy gaps in the half-resolution reflection.
+    // The calm edge can still take a single sharp sample.
     var seen: vec3<f32>;
     if (blur > 0.0) {
         // Rotate the kernel off the texel grid to avoid repeating square gaps.
@@ -162,10 +162,23 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let range_m = length(u.eye.xyz - world);
     let far = smoothstep(25.0, 160.0, range_m);
     let calm = (0.46 + 0.54 * smoothstep(0.1, 1.2, -from_water)) * (1.0 - 0.7 * far);
-    let blur = smoothstep(14.0, 48.0, range_m) * smoothstep(0.45, 0.9, grazing);
-    let mirror = terrain_mirror(clip, slope, mirrored, shade, calm, blur);
+    let wooded = u.ground_colour.w != 0.0;
+    let shoal = select(0.0, 1.0 - smoothstep(0.35, 2.5, -from_water), wooded);
+    var blur = smoothstep(14.0, 48.0, range_m) * smoothstep(0.45, 0.9, grazing);
+    if (wooded) {
+        // Wind ripples broaden the reflected ray across the open channel.
+        blur = max(blur, smoothstep(0.0, 2.8, -from_water) * (1.55 + 0.61 * current));
+    }
+    var mirror = terrain_mirror(clip, slope, mirrored, shade, calm, blur);
+    if (wooded) {
+        // The brightest gaps are sky, not foliage. Hold their warmth.
+        let light = dot(mirror, vec3f(0.2126, 0.7152, 0.0722));
+        let canopy = 1.0 - smoothstep(0.14, 0.86, light);
+        mirror = mix(mirror, vec3f(light), 0.42 * canopy) * (1.0 - 0.29 * canopy);
+    }
 
-    let depth = min(0.22, max(-from_water, 0.0) * 0.32) + channel * (0.53 + 0.74 * run);
+    let depth = (min(0.22, max(-from_water, 0.0) * 0.32) + channel * (0.53 + 0.74 * run))
+        * (1.0 - 0.48 * shoal);
     let ray = refract(-to_eye, n, 1.0 / 1.333);
     let path = depth / max(-ray.y, 0.45);
     let bed_place = world.xz + ray.xz * path;
@@ -179,7 +192,6 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let bed_lit = bed * (0.92 * ambient(up) + u.sun.rgb * (overhead * sun_seen * caustic));
     // Over a bed of fallen leaves the water carries tannins. The short
     // path across a shoal still shows the colour of the sand and gravel.
-    let wooded = u.ground_colour.w != 0.0;
     let extinction = select(vec3f(2.12, 0.92, 0.79), vec3f(1.36, 1.24, 2.55), wooded);
     let through = exp(-path * extinction);
     let pigment = select(WATER_BODY, vec3f(0.033, 0.042, 0.013), wooded);
