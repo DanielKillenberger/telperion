@@ -3889,7 +3889,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if limbs . is_empty ( ) | | tree_total_leaf < = 0 . 0 {",
+    "site": "if limbs . is_empty ( ) | | ( tree_total_leaf < = 0 . 0 & & ! stubs ) {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -3925,7 +3925,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if out . all | | out . total_leaf < = 0 . 0 | | out . limbs . iter ( ) . any ( | b | ! b . limb . bare ) {",
+    "site": "if known | | out . total_leaf < = 0 . 0 | | out . limbs . iter ( ) . any ( | b | ! b . limb . bare ) {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },

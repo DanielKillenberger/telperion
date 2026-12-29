@@ -1,12 +1,13 @@
 //! Pass 5 integrated Euler-Bernoulli cantilever sag (`sag/turn.rs` hanging-settle map)
 //! and pre-vs-post-sag moment/stress delta measurement.
 
-use super::arena::Arena;
+use super::arena::{Arena, Segment};
 use super::mechanics::stress_of_section;
 use super::rng::{
     add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, Mat3, MAT3_ID, V3,
 };
 use super::traits::{Traits, GRAVITY};
+use super::unfolded::Hung;
 use crate::math::{sort_by, Transcendental};
 
 /// Hardware-sqrt `hypot` for normal finite magnitudes, falling back to `hypot_fixed`
@@ -102,6 +103,33 @@ pub fn try_sag_tree_at_load(
     let mut scratch = SagScratch::default();
     sag_into(&mut scratch, arena, traits, leaf_load, None)?;
     Ok(scratch.pose)
+}
+
+/// What a bare limb of a tree no cut has met is lifted by, each by its key.
+pub(super) fn hung(arena: &Arena, traits: &Traits) -> crate::Result<Vec<Hung>> {
+    let mut scratch = SagScratch::default();
+    sag_into(&mut scratch, arena, traits, 0.0, None)?;
+    let limbs = arena.segs.iter().enumerate().filter(|(_, s)| s.alive());
+    let limb = |(i, s): (usize, &Segment)| {
+        let way = sub(s.tip_v3(), s.base_v3());
+        let (beyond, own) = (scratch.w_dist[i], scratch.w_local[i]);
+        let lever = lever(scratch.q_dist_tip[i], way, beyond, own);
+        Hung {
+            key: s.key,
+            lever: lever.map(|x| x as f32),
+            length: s.length as f32,
+        }
+    };
+    let mut out: Vec<Hung> = limbs.map(limb).collect();
+    sort_by(&mut out, |a, b| a.key.cmp(&b.key));
+    Ok(out)
+}
+
+/// The arm a limb that goes `way` is bent by, in kilogram metres: the bend a
+/// load gives a beam fixed at its base, as the turn of its whole length, takes
+/// half the load past its end and a sixth of its own.
+fn lever(q_tip: V3, way: V3, beyond: f64, own: f64) -> V3 {
+    add(q_tip, scale(way, 0.5 * beyond + own / 6.0))
 }
 
 /// What each segment last bore: the level part of its bending moment, in
@@ -303,6 +331,8 @@ fn sag_into(
     refill(q_dist_tip, n, [0.0f64; 3], needed)?;
     refill(w_local, n, 0.0f64, needed)?;
 
+    let before = arena.uncut().filter(|_| year.is_none() && leaf_load < 1.0);
+
     // Bottom-up 3D mass & first-moment gather on unsagged geometry.
     for i in (0..n).rev() {
         let s = &segs[i];
@@ -396,12 +426,18 @@ fn sag_into(
         let q_tip_turned = mat_vec(&r_parent, q_dist_tip[i]);
 
         let reit = arena.seg_reiter(i);
-        // The bend a load gives a beam fixed at its base, as the turn of its
-        // whole length: half the load past its end and a sixth of its own.
-        let lever = add(
-            q_tip_turned,
-            scale(d_turned, 0.5 * w_dist[i] + w_local[i] / 6.0),
-        );
+        let was = before.and_then(|before| before.hung(s.key));
+        let (lever, length) = match was {
+            // What is left of it lies along the chord of the whole.
+            Some(was) => {
+                let gone = was.lever.map(|x| (1.0 - leaf_load) * f64::from(x));
+                (mat_vec(&r_parent, gone), f64::from(was.length))
+            }
+            None => (
+                lever(q_tip_turned, d_turned, w_dist[i], w_local[i]),
+                s.length,
+            ),
+        };
         // The wood lies round the shoot's own first body and bends with it.
         // Storage parenchyma bears nothing, yet the fibres run all through it:
         // they bear as thinned wood of the whole width does.
@@ -442,10 +478,10 @@ fn sag_into(
                     let up = unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3]);
                     turn = add(turn, scale(up, righted(off, lift)));
                 }
-            } else if w_local[i] + w_dist[i] > 0.0 {
+            } else if was.is_some() || w_local[i] + w_dist[i] > 0.0 {
                 // What was gathered is the leaves that are gone.
                 let gone = scale(moment, -1.0);
-                turn = yielded(gone, grown, lever, s.length / stiff(radius_now), 0.0);
+                turn = yielded(gone, grown, lever, length / stiff(radius_now), 0.0);
             }
         }
         let angle = norm(turn);

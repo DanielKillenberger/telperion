@@ -270,10 +270,14 @@ fn foliage(tree: &Tree, limb: &CarriedBearer, traits: &Traits) -> f64 {
 
 /// Leaves limb `i` the share `ratio` of its twigs' shoots, and at least one
 /// where a leafy twig stands, with the same share of its leaf, and the share
-/// `ratio` of its fine wood. The share of its shoots it kept.
-fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
+/// `ratio` of its fine wood. The share of its shoots it kept: all, where the
+/// saw had left it none.
+pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
     let before: Vec<Cohort> = arena.seg_cohorts(i).to_vec();
     let whole = arena.seg_shoots(i);
+    if whole == 0 {
+        return 1.0;
+    }
     thin(arena, i, ratio);
     let last = before.iter().rfind(|c| c.shoot_count > 0);
     if let (0, true, Some(&c)) = (arena.seg_shoots(i), ratio > 0.0, last) {

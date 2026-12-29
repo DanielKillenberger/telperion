@@ -172,19 +172,44 @@ fn a_tree_cut_again_in_a_later_year_has_the_leaves_it_had() {
 }
 
 /// At its birthday a cherry is not in full leaf, and its wood stands higher by
-/// the leaf that is not there: a few millimetres less where a cut took some.
-/// The cut itself is made on the tree as it hangs in summer.
+/// the leaf that is not there. A cut takes some of that leaf, and what stays
+/// keeps still. The cut is made on the tree as it hangs in summer, so a few
+/// leaves near the saw go the other way.
 #[test]
-fn a_cherry_not_in_full_leaf_is_cut_and_grown_again() {
+fn a_cherry_not_in_full_leaf_keeps_still_when_it_is_cut() {
     let mut family = presets::by_identity("yoshino-cherry").unwrap();
-    family.age = 25.0;
-    let tree = StandingTree::grow(family).unwrap();
-    let [(parted, _), (again, _)] = cut(tree, 25.0, &[4.0, 2.5]);
-    let (new, lost) = (alone(&again, &parted, 1e-2), alone(&parted, &again, 1e-2));
-    let (was, is) = (parted.len(), again.len());
-    println!("{was} leaves, {is} again, {new} new, {lost} lost");
-    let few = was / 50;
-    assert!(was > 100 && was.abs_diff(is) <= few && new <= few && lost <= 2 * few);
+    family.age = 20.0;
+    for (seed, height) in [(3, 2.63), (11, 2.34)] {
+        family.skeleton.seed = seed;
+        let tree = StandingTree::grow(family.clone()).unwrap();
+        let [(parted, _), (again, _)] = cut(tree, 20.0, &[height]);
+        let (new, lost) = (alone(&again, &parted, 1e-3), alone(&parted, &again, 1e-3));
+        println!("{} leaves, {new} new, {lost} lost", parted.len());
+        assert!(parted.len() > 100 && 50 * new < parted.len() && 20 * lost < parted.len());
+    }
+}
+
+/// Which limbs are too thick and shaded to bear a leaf is not told anew by a
+/// cut that takes the last leafy one: this oak would put out 42 leaves.
+#[test]
+fn a_tree_cut_to_its_last_leaf_bears_none() {
+    let mut family = presets::by_identity("oregon-white-oak").unwrap();
+    (family.age, family.skeleton.seed) = (20.0, 11);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(20.0).unwrap();
+    let last = Vec3::new(0.2423, 1.5904, -0.0546);
+    let sides = [Vec3::X, Vec3::Y, Vec3::Z, -Vec3::X, -Vec3::Y, -Vec3::Z].map(|n| {
+        let at = last + n * 0.15;
+        ([at.x, at.y, at.z], [n.x, n.y, n.z])
+    });
+    let around = Solid::from_world([0.0; 3], 0.0, &sides);
+    let leaves = [above(1.6012), around].map(|region| {
+        session.cut_with(&region, &CutTool::CHAINSAW).unwrap();
+        let mesh = session.mesh_with_detail(20.0, pipeline::Detail::FULL, None);
+        mesh.unwrap().0.foliage.instances.len()
+    });
+    assert!(leaves[0] > 0);
+    assert_eq!(leaves[1], 0, "{} before", leaves[0]);
 }
 
 /// How many times as wide each face of `again` is as the likest of `parted`

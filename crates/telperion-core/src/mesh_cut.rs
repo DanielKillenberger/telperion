@@ -250,12 +250,12 @@ fn fallen(
     out
 }
 
-#[cfg(all(test, feature = "cuts"))]
+#[cfg(test)]
 #[path = "mesh_cut_saved_tests.rs"]
 mod saved_tests;
 #[cfg(test)]
 #[path = "mesh_cut_tests.rs"]
 mod tests;
-#[cfg(all(test, feature = "cuts"))]
+#[cfg(test)]
 #[path = "mesh_cut_width_tests.rs"]
 mod width_tests;

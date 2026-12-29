@@ -354,14 +354,22 @@ fn every_step_of_a_young_tree_keeps_its_height_outline_and_cover() {
 }
 
 #[test]
-fn every_step_of_a_conifer_keeps_its_height_outline_and_cover() {
+fn every_step_of_a_spruce_keeps_its_height_outline_and_cover() {
     twelve_keep_their_shape("spruce", Preset::NorwaySpruce, None);
+}
+
+#[test]
+fn every_step_of_a_pine_keeps_its_height_outline_and_cover() {
     twelve_keep_their_shape("pine", Preset::ScotsPine, None);
 }
 
 #[test]
-fn every_step_of_a_birch_and_a_willow_keeps_its_height_outline_and_cover() {
+fn every_step_of_a_birch_keeps_its_height_outline_and_cover() {
     twelve_keep_their_shape("birch", Preset::SilverBirch, None);
+}
+
+#[test]
+fn every_step_of_a_willow_keeps_its_height_outline_and_cover() {
     twelve_keep_their_shape("willow", Preset::WeepingWillow, Some(40.0));
 }
 

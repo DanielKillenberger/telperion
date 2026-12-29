@@ -433,7 +433,7 @@ pub fn place_carried_sprays(
                 continue;
             }
             // The leaves of a shoot of this size that the saw left.
-            let standing = |sc: f64| match sawn && leaves > 1 {
+            let standing = |sc: f64| match sawn && shoot.seats().next().is_some() {
                 true => {
                     let on = (end - start).normalized() * (axis_length * sc);
                     let seats = shoot.seats();

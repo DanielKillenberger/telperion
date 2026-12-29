@@ -354,7 +354,7 @@ pub struct SawPlane {
 /// Where a cut meets a limb's wood: the share `share` of the way to `node` from
 /// the node before, its middle at `wood`, on a face that looks along `normal`.
 #[derive(Debug, Clone, Copy)]
-#[cfg_attr(not(feature = "cuts"), allow(dead_code))]
+#[cfg_attr(not(any(test, feature = "cuts")), allow(dead_code))]
 pub(crate) struct CutPlace {
     pub node: u32,
     pub share: f64,
