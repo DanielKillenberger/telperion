@@ -516,22 +516,22 @@ fn build_conifer_frond(
     let forks = forks.flatten();
     let forked = open * forks.as_ref().map_or(0., |f| smoothstep(0., 0.2, f.share));
     // The leaves of the bare shoot pass, by area, into those of the forked one:
-    // each shrinks or grows where it stands. Only the first keeps its size and
-    // turns into its like, for it is the leaf a species is measured by.
+    // each shrinks or grows where it stands. Only the lowest pair turns into
+    // its like at full size, for a species is measured by its first leaf.
     let mut own = stand.len();
     if let Some(forks) = &forks {
-        let first = forks.leaves(&fan).next();
-        let first = first.map(|new| stand[0].toward(&new, forked));
-        for leaf in &mut stand {
-            *leaf = leaf.sized(1. - forked);
+        let basal = own.min(2);
+        let mut new = forks.leaves(&fan);
+        for (leaf, like) in stand.iter_mut().zip(new.by_ref().take(basal)) {
+            *leaf = leaf.toward(&like, forked);
         }
-        if let Some(first) = first {
-            stand[0] = first;
+        for leaf in &mut stand[basal..] {
+            *leaf = leaf.sized(1. - forked);
         }
         stand.retain(|leaf| leaf.size > least);
         own = stand.len();
         reserve(&mut stand, forks.count(), "leaf spray")?;
-        let new = forks.leaves(&fan).skip(1).map(|leaf| leaf.sized(forked));
+        let new = new.map(|leaf| leaf.sized(forked));
         stand.extend(new.filter(|leaf| leaf.size > least));
     }
     let n_needles = stand.len();
@@ -546,7 +546,11 @@ fn build_conifer_frond(
             1.,
             needle_cluster(base, coarse_indices, fine_indices, of_needles),
         ),
-        leaf_cluster(base, coarse_indices, fine_indices, of_leaves, stout * full),
+        if n_needles > own {
+            leaf_cluster(base, coarse_indices, fine_indices, of_leaves, stout * full)
+        } else {
+            (1., 1.)
+        },
     ];
     // Every needle, the mid level's again, the sparse level's spikes, the far
     // level's quads and the cores: each store at its final size, so none grows

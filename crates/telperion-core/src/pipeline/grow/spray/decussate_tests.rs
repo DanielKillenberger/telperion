@@ -118,6 +118,19 @@ fn a_shoot_that_begins_to_fork_blends_without_a_jump() {
     check_blend(0.15, 1.);
 }
 
+/// The old pairs, the new ones and the lowest, which turns from one to the other.
+#[test]
+fn a_pair_shares_its_foot_while_the_shoot_forks() {
+    for appress in [0.05, 0.125, 0.2, 0.3] {
+        let leaves = frond(1., appress, 0.);
+        for (i, [foot, ..]) in leaves.iter().enumerate() {
+            let mut others = leaves.iter().enumerate().filter(|(k, _)| *k != i);
+            let paired = others.any(|(_, [other, ..])| foot.distance(*other) < 1e-6);
+            assert!(paired, "leaf {i} stands alone at {appress}");
+        }
+    }
+}
+
 fn check_blend(appress: f64, flatten: f64) {
     let [alt, mid, opp] = [0., 0.5, 1.].map(needles);
     assert!(alt.len() > mid.len() && mid.len() > opp.len());
