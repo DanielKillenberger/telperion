@@ -29,7 +29,9 @@ const server = await createServer({
 });
 await server.listen();
 const site = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+// The mock draws a 2D label. Leave the graphics card to live renderer checks.
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-gpu',
+  '--disable-gpu-compositing', '--disable-vulkan', '--disable-webgpu'] });
 
 /** The Studio at `path` with an agent paired. */
 async function studio(path, phone = false) {
