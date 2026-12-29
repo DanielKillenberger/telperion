@@ -51,15 +51,6 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   'silver-birch at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.11] },
   'yoshino-cherry at 40, far': { overhead: [0.9, 1.21] }, // 1.14, any three 1.20.
   'japanese-maple at 40, groups of 1.60 m': { above: [0.93, 1.05] }, // From above it covers 0.94.
-  // A graphics card cuts too much off its leaves under WebGPU, master's steps too: 75, 80 and 91 % from one
-  // side at 4, 8 and 15 pixels a metre where these cover 89, 92 and 98. The software renderer does not
-  // (27 Dec 2026, `a-cut-leaf-keeps-its-size-under-webgpu`).
-  'japanese-maple at 40, webgpu, groups of 2.26 m': { cover: [0.84, 1.05], least: 0.79, against: [0.7, 1.1] },
-  'japanese-maple at 40, webgpu, groups of 1.60 m': { cover: [0.88, 1.05], least: 0.83, above: [0.91, 1.05], against: [0.73, 1.1] },
-  'japanese-maple at 40, webgpu, groups of 1.13 m': { cover: [0.89, 1.05], least: 0.85, against: [0.86, 1.1] },
-  'japanese-maple at 40, webgpu, groups of 0.80 m': { cover: [0.91, 1.05], least: 0.88, against: [0.78, 1.1] },
-  'japanese-maple at 40, webgpu, groups of 0.57 m': { cover: [0.93, 1.05], against: [0.87, 1.1] },
-  'japanese-maple at 40, webgpu, groups of 0.40 m': { outline: 2.5 },
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */
