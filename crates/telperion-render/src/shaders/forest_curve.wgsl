@@ -758,8 +758,9 @@ fn write_vertex(
     out_vertices[b + 1u] = y;
     out_vertices[b + 2u] = on.z;
     out_vertices[b + 3u] = n.x;
-    out_vertices[b + 4u] = pack_low(n.y, held);
-    out_vertices[b + 5u] = pack_low(n.z, ring_valley);
+    let yz = pack_section(n.yz, held, ring_valley);
+    out_vertices[b + 4u] = yz.x;
+    out_vertices[b + 5u] = yz.y;
     out_vertices[b + 6u] = along;
     out_vertices[b + 7u] = angle;
     // A cut's face carries its radius negated (`forest_wood.wgsl`).
@@ -798,8 +799,9 @@ fn ribbon_facing(p: Point, tg: vec3f, local_eye: vec3f) -> Facing {
 
 fn emit_ribbon_end(
     p: Point,
-    radius: f32,
+    detail_scale: f32,
     taper: f32,
+    full: f32,
     fine: bool,
     pixels: f32,
     tg: vec3<f32>,
@@ -813,9 +815,11 @@ fn emit_ribbon_end(
     let faced = ribbon_facing(p, tg, local_eye);
     // Restore true width up close, retaining the original distant taper.
     // Extra sample coverage only moves positions, never the bark input.
+    let radius = p.radius * detail_scale;
     let weight = ribbon_weight(radius, pixels, fine);
     let material_r = radius * max(taper, weight);
-    let drawn_r = ribbon_width(radius, pixels, faced.side, local_forward, taper, weight);
+    let strip = ribbon_profile(radius, pixels, faced.side, local_forward, taper, weight);
+    let drawn_r = strip.x;
     let side = faced.side;
     let facing = faced.crest;
     // 3-vertex cylindrical strip matching the front hemisphere of an 8-sided
@@ -826,10 +830,25 @@ fn emit_ribbon_end(
     let a_left = atan2(dot(n_left, p.binormal), dot(n_left, p.normal));
     let a_mid = atan2(dot(n_mid, p.binormal), dot(n_mid, p.normal));
     let a_right = atan2(dot(n_right, p.binormal), dot(n_right, p.normal));
-    ring_valley = 0.0;
-    write_vertex(v_at + 0u, p.centre - side * drawn_r, n_left, p.along, a_left, material_r, clear, tree_id, local_limb, p.sky_vis);
-    write_vertex(v_at + 1u, p.centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, material_r, clear, tree_id, local_limb, p.sky_vis);
-    write_vertex(v_at + 2u, p.centre + side * drawn_r, n_right, p.along, a_right, material_r, clear, tree_id, local_limb, p.sky_vis);
+    // While the two strips share a twig they must share its opacity
+    // too. Its part of a split is narrower, but no more translucent.
+    var centre = p.centre;
+    var fraction = 1.0;
+    ring_valley = strip.y;
+    if (detail_scale < 1.0) {
+        // The gathered twig draws the remaining width beside it (twig_aside).
+        let whole = ribbon_profile(p.radius, pixels, side, local_forward, full,
+            ribbon_weight(p.radius, pixels, true));
+        ring_valley = whole.y;
+        fraction = saturate(drawn_r / max(whole.x, 1e-12));
+        centre -= side * max(whole.x - drawn_r, 0.0);
+    }
+    strip_lane = strip_code(-1.0);
+    write_vertex(v_at + 0u, centre - side * drawn_r, n_left, p.along, a_left, material_r, clear, tree_id, local_limb, p.sky_vis);
+    strip_lane = strip_code(fraction - 1.0);
+    write_vertex(v_at + 1u, centre + facing * (drawn_r * 0.85), n_mid, p.along, a_mid, material_r, clear, tree_id, local_limb, p.sky_vis);
+    strip_lane = strip_code(2.0 * fraction - 1.0);
+    write_vertex(v_at + 2u, centre + side * drawn_r, n_right, p.along, a_right, material_r, clear, tree_id, local_limb, p.sky_vis);
 }
 
 fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
@@ -1177,17 +1196,8 @@ fn emit_segment(tid: u32) {
         var p=p0;
         if (emit_lane==1u) {p=p1;}
         let pixels=ribbon_pixels(ends[emit_lane]);
-        if (detail_scale<1.0) {
-            // What is left of it a gathered twig draws at its side
-            // (`twig_aside`), and the two together lie where it does.
-            let side=ribbon_facing(p,tg,local_eye).side;
-            let full=smoothstep(RIBBON_CULL_PX,RIBBON_FULL_PX,r_px/max(detail_scale,1e-3));
-            let whole=ribbon_width(p.radius,pixels,side,local_forward,full,ribbon_weight(p.radius,pixels,true));
-            let own=ribbon_width(p.radius*detail_scale,pixels,side,local_forward,taper,
-                ribbon_weight(p.radius*detail_scale,pixels,true));
-            p.centre-=side*max(whole-own,0.0);
-        }
-        emit_ribbon_end(p,p.radius*detail_scale,taper,is_fine,pixels,
+        let full = smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px / max(detail_scale, 1e-3));
+        emit_ribbon_end(p, detail_scale, taper, full, is_fine, pixels,
             tg,local_eye,local_forward,v_dst+3u*emit_lane,clear,job.tree_id,local_limb);
         if (emit_lane!=0u) {return;}
         out_indices[i_dst + 0u] = v_dst + 0u;

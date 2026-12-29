@@ -91,8 +91,10 @@ fn own_twig(radius: f32, view: TwigView) -> f32 {
 // tree's twigs are drawn wider than they are, so by then these are too. A twig
 // alone in its box is the same one in both sizes, so of the full width the wider
 // size draws the one side and the finer the other: the second lane is how far
-// aside, in half widths. The third is that full width.
-fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec3f {
+// aside, in half widths. The third is that full width. The fourth
+// discounts the minimum screen stroke only. Keep all of the area gathered
+// from the other twigs in the box.
+fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec4f {
     let pixels = view.pixels;
     let head = (job.first_point & ~TWIG_JOB) * POINT_WORDS;
     let level = job.first_seg >> TWIG_LEVEL_SHIFT;
@@ -104,11 +106,16 @@ fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec3f {
     let wider = select(1.0 - smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, 2.0 * own)
         * select(1.0, near_by, level == 0u), 0.0, level + 1u == sizes);
     let widest = own * exp2(f32(sizes - 1u - level));
-    let near = max(twig.radius, own_twig(twig.radius, view));
-    let whole = mix(twig.radius, near, smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, widest));
+    // At a wide lens edge the same screen stroke can be narrower in
+    // metres. Follow that narrowing as the twig comes in, or the box
+    // still draws a sliver beside a twig that has taken its whole place.
+    let near = own_twig(twig.radius, view);
+    let reach = smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, widest);
+    let whole = mix(twig.radius, near, select(reach, blend, near < twig.radius));
     let most = twig.radius * max(1.0, TWIG_MOST / (twig.half * pixels));
     let left = clamp(whole - own_twig(twig.radius * blend, view), 0.0, most);
-    return vec3f((1.0 - finer) * (1.0 - wider), finer - wider, 1.0) * left / twig.radius;
+    let widths = vec3f((1.0 - finer) * (1.0 - wider), finer - wider, 1.0) * left / twig.radius;
+    return vec4f(widths, twig.radius / clamp(whole, twig.radius, most) - 1.0);
 }
 
 // How far aside one drawn so wide is in metres: past the tree's own twig in its
@@ -172,14 +179,20 @@ fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32)
     p.sky_vis = twig.sky;
     let blend = saturate(tree.wind_meta.w);
     let view = twig_view(ends);
-    let drawn = twig.half * behind.w * twig_share(job, twig, view, blend);
+    let share = twig_share(job, twig, view, blend);
+    ring_valley = share.w;
+    let drawn = twig.half * behind.w * share.xyz;
     let aside = twig_aside(drawn, twig, view, blend);
+    // Both levels hit the same pixel. The composite counts the hits
+    // together, so each reports its place across the unsplit stroke.
+    let whole = max(drawn.z + (aside - drawn.y), 1e-12);
     let faced = ribbon_facing(p, tg, eye);
     for (var k = 0u; k < 2u; k++) {
         let edge = 2.0 * f32(k) - 1.0;
         let out = faced.side * edge;
         let n = normalize(faced.crest * 0.25 + out);
         let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
+        strip_lane = strip_code((edge * drawn.x + aside) / whole);
         write_vertex(v_dst + 2u * emit_lane + k, p.centre + faced.side * (edge * drawn.x + aside), n, p.along, angle,
             twig.radius, true, job.tree_id, twig.limb, p.sky_vis);
     }

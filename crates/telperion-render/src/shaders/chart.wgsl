@@ -61,6 +61,31 @@ fn unpack_low(word: f32) -> f32 {
     return f32(bitcast<u32>(word) & 127u) * (1.0 / 127.0);
 }
 
+// A strip carries its excess in the root valley's place and its
+// position across the whole strip in four more bits per component.
+fn section_lane(yz: vec2f) -> u32 {
+    let words = bitcast<vec2u>(yz);
+    return extractBits(words.x, 7u, 4u) | (extractBits(words.y, 7u, 4u) << 4u);
+}
+
+fn section_across(lane: u32) -> f32 {
+    return (f32(lane) - 128.0) / 127.0;
+}
+
+fn section_relief(z: f32, lift: f32, held: f32, lane: u32) -> vec3f {
+    let share = unpack_low(z);
+    return vec3f(select(share, -share, lane != 0u), lift, held);
+}
+
+// Intersect the physical strip with this pixel along the shorter axis.
+// Negative alpha carries the complement of the area to the composite.
+fn wood_alpha(share: f32, across: f32) -> f32 {
+    let step = max(abs(dpdx(across)), abs(dpdy(across)));
+    let edges = (vec2f(-1.0, 1.0) * saturate(1.0 + share) - across) / max(step, 1e-6);
+    let extent = saturate(edges + 0.5);
+    return select(1.0, (extent.y - extent.x) - 1.0, share < 0.0);
+}
+
 // Premultiplication keeps ordinary vertices out of the parent chart
 // on mixed triangles. Both azimuths cross the rasterizer as circles.
 fn parent_varying(charts: BarkCharts) -> vec4f {

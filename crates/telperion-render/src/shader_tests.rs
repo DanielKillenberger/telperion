@@ -482,3 +482,5 @@ mod ages;
 #[cfg(not(target_arch = "wasm32"))]
 mod exfoliation;
 mod fruit;
+#[cfg(not(target_arch = "wasm32"))]
+mod leaf_light;

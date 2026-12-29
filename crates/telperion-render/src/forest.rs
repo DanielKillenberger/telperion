@@ -31,6 +31,8 @@ mod tally;
 mod terrain;
 mod tier;
 mod tree;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) mod twig_light;
 mod undergrowth;
 mod wind_pool;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]

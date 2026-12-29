@@ -189,9 +189,38 @@ fn composite(in: PostVarying) -> CompositeOut {
 @fragment
 fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> CompositeOut {
     let xy = vec2<i32>(in.clip.xy);
-    let scene = textureLoad(samples_tex, xy, sample).rgb;
+    let scene = textureLoad(samples_tex, xy, sample);
     let d = textureLoad(depth_samples_tex, xy, sample);
-    return CompositeOut(finished(scene, in.uv), d);
+    var colour = finished(scene.rgb, in.uv);
+    if (scene.a < 0.0) {
+        // Share the physical area between the samples the strip hit.
+        var hits = 1.0;
+        var behind = vec4f(0.0);
+        for (var i = 1u; i < 4u; i++) {
+            let other = sample ^ i;
+            let back = textureLoad(samples_tex, xy, other);
+            let z = textureLoad(depth_samples_tex, xy, other);
+            hits += select(0.0, 1.0, back.a < 0.0);
+            if (back.a >= 0.0 && z >= d) { behind = vec4f(back.rgb, 1.0); }
+        }
+        if (behind.a == 0.0) {
+            let across = array<vec2i, 4>(vec2i(0, -1), vec2i(1, 0), vec2i(0, 1), vec2i(-1, 0));
+            let edge = vec2i(textureDimensions(samples_tex)) - 1;
+            for (var i = 0u; i < 4u; i++) {
+                let at = clamp(xy + across[(sample + i) % 4u], vec2i(0), edge);
+                let back = textureLoad(samples_tex, at, sample);
+                if (back.a >= 0.0 && textureLoad(depth_samples_tex, at, sample) >= d) {
+                    behind = vec4f(back.rgb, 1.0);
+                    break;
+                }
+            }
+        }
+        if (behind.a > 0.0) {
+            let fraction = saturate((1.0 + scene.a) * 4.0 / hits);
+            colour = mix(finished(behind.rgb, in.uv), colour, fraction);
+        }
+    }
+    return CompositeOut(colour, d);
 }
 
 /// Mitchell–Netravali cubic (B = C = 1/3) at the four nearest texel centres.

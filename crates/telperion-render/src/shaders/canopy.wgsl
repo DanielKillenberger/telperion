@@ -6,6 +6,28 @@
 // (`material_math.wgsl`), and the light a leaf and the wood take from the crown
 // around them beside it (`crown_light.wgsl`).
 
+// Replace the grey crown factor in leaf_open_light with the light
+// through the same opening. Keep the material and local mass factors there.
+// Only recorded sky uses this ratio: its overhead is at least 0.12
+// and ambient at least 0.48. A geometric chord has no such bounds.
+fn leaf_access(shade: LeafShade, overhead: f32, bounce: vec3f, strength: f32, recorded: bool) -> vec3f {
+    if (!recorded) {
+        return vec3f(1.0);
+    }
+    let covered = (1.0 - shade.sky) * saturate(2.4 * strength);
+    let scattered = 0.07 * LEAF_TISSUE + 0.4 * bounce;
+    return mix(vec3f(1.0), scattered, covered) / (overhead * shade.ambient);
+}
+
+// The diffuse cube includes the ground. Its constant radiance below
+// the horizon fills (1-y)/2 of a cosine-weighted hemisphere. Keep it under
+// leaf_open_light's original shade. The finite bake can give slightly
+// less than the integral, so only a positive remainder counts as sky.
+fn leaf_diffuse(ibl: vec3f, ground: vec3f, y: f32, access: vec3f) -> vec3f {
+    let sky = max(ibl - ground * (0.5 - 0.5 * y), vec3f(0.0));
+    return ibl + sky * (access - vec3f(1.0));
+}
+
 // Resolve the two axes of signed leaf coordinates on the actual triangle,
 // including reflected UVs. A degenerate mapping contributes no tilt.
 fn leaf_normal(n: vec3f, world: vec3f, coord: vec2f, encoded: vec2f, face_sign: f32, blur: f32) -> vec3f {

@@ -263,6 +263,8 @@ pub(crate) fn select() -> String {
 /// The curve's passes; `cut` where a saw's planes end its limbs.
 pub(crate) fn curve(sites: bool, burls: bool, cut: bool) -> String {
     let source = curve_source(sites, burls);
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    let source = crate::forest::twig_light::reference(source);
     without(&source, if cut { "// WHOLE" } else { "// CUT" })
 }
 
@@ -290,7 +292,7 @@ pub(crate) fn forest_pack() -> String {
 }
 
 pub(crate) fn forest_curve() -> String {
-    wgsl!(
+    let source = wgsl!(
         "shaders/ribbon.wgsl",
         "shaders/collar.wgsl",
         "shaders/forest_fell.wgsl",
@@ -301,7 +303,10 @@ pub(crate) fn forest_curve() -> String {
         "shaders/forest_twig.wgsl",
         "shaders/forest_curve.wgsl"
     )
-    .to_string()
+    .to_string();
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    let source = crate::forest::twig_light::reference(source);
+    source
 }
 
 pub(crate) fn forest_foliage_select() -> String {
