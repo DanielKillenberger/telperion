@@ -37,6 +37,12 @@ use telperion_core::foliage::Reference;
 /// would ask for the root; a crown is deep, and hides most of its own.
 pub(super) const THINNED_TO_WIDTH: f32 = 0.25;
 
+/// How far a near crown has filled up, `t` of the way in: its groups' width
+/// then changes evenly, not nearly all of it as one starts to walk up.
+pub(crate) fn filled(t: f32) -> f32 {
+    t.clamp(0.0, 1.0).powf(1.0 / THINNED_TO_WIDTH)
+}
+
 /// The leaves, or flowers, of a crown up to which it is drawn as finely as at a detail
 /// factor of 1, and from which it is drawn as coarsely as the factor says.
 const FEW_LEAVES: [f32; 2] = [2_000.0, 20_000.0];

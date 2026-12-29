@@ -11,7 +11,7 @@ mod tests;
 
 pub(crate) use pass::FoliagePassState;
 #[cfg(test)]
-pub(super) use pass::{coarsest, drawn_pages};
+pub(super) use pass::{coarsest, drawn_pages, filled};
 pub(crate) use pipeline::FoliageSelectPipelines;
 use slot::{FoliageSelectConfig, PACKED_LEAF_BYTES};
 pub(crate) use slot::{FoliageSelectSlot, DRAW_ARG_STRIDE, DRAW_SLOT_BYTES};
