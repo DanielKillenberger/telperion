@@ -255,6 +255,64 @@ fn no_density_is_worked_through_for_nothing() {
     assert!(named, "{refused:?}");
 }
 
+/// A ring without width brings no prickle, and no count is so high that a float
+/// skips from one to the next but one.
+#[test]
+fn a_ring_brings_whole_prickles_or_is_refused() {
+    let of = |before, room, from, to| super::places(before, room, from, to).map(|r| r.count());
+    assert_eq!(of(10.2, 10.2, 0., 1.).unwrap(), 0);
+    assert_eq!(of(10.2, 13.1, 0., 1.).unwrap(), 3);
+    let halves = [(0., 0.5), (0.5, 1.)].map(|(a, b)| of(10.2, 13.1, a, b).unwrap());
+    assert_eq!(halves.iter().sum::<usize>(), 3);
+    let (high, past) = (super::COUNTS, 6.3e16);
+    assert_eq!(of(high, high, 0., 1.).unwrap(), 0);
+    for (before, room) in [
+        (past, past),
+        (0., past),
+        (0., f64::INFINITY),
+        (f64::INFINITY, f64::INFINITY),
+    ] {
+        let refused = of(before, room, 0., 1.);
+        assert!(matches!(
+            refused,
+            Err(crate::Error::Memory {
+                store: "prickles",
+                ..
+            })
+        ));
+    }
+}
+
+/// However many prickles are asked for and however short they live, they are
+/// refused by name or stand there with a size.
+#[test]
+fn an_absurd_row_is_refused_or_drawn_and_never_a_number_that_is_none() {
+    let (mut drawn, mut refused) = (0, 0);
+    for (density, life) in [1e15, 1e18, 1e20, 1e25, 1e30]
+        .into_iter()
+        .flat_map(|d| [1e-20, 3e-15, 1e-10, 1e-5, 1.].map(|l| (d, l)))
+    {
+        for age in [12., 13.] {
+            let mut f = bark(density, age, 1);
+            f.traits.form.prickle_life = life;
+            match skeleton(GrowInput::of(&f).unwrap()) {
+                Ok(grown) => {
+                    let each = &grown.tree.prickles.each;
+                    let sound = |p: &super::Prickle| p.size > 0. && p.size.is_finite();
+                    assert!(each.iter().all(sound), "{density} {life} {age}");
+                    drawn += 1;
+                }
+                Err(crate::Error::Memory { store, .. }) => {
+                    assert_eq!(store, "prickles");
+                    refused += 1;
+                }
+                Err(other) => panic!("{density} {life} {age}: {other:?}"),
+            }
+        }
+    }
+    assert!(drawn > 0 && refused > 0, "{drawn} drawn, {refused} refused");
+}
+
 /// On a fluted trunk too a slanted saw leaves just those whose own bark stays.
 #[test]
 fn a_slanted_saw_through_flutes_takes_what_its_bark_bore() {

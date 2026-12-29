@@ -9852,12 +9852,6 @@
     "reason": "Visits a limb's whole length, however long it is."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
-    "site": "while ( next + 1 ) as f64 < = to {",
-    "classification": "algorithm",
-    "reason": "Places every prickle the bark has room for by its density. No budget ends it."
-  },
-  {
     "path": "crates/telperion-wasm/src/cut.rs",
     "site": "const FRAMES : f32 = 30 . 0 ;",
     "classification": "algorithm",

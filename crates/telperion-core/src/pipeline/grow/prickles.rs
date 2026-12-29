@@ -35,6 +35,8 @@ pub(crate) const FOOT: f64 = 0.5;
 /// The longest a prickle gets, in radii of its limb: one longer has a foot
 /// wider than the wood it stands in.
 const STANDS: f64 = 0.8;
+/// The count past which a float no longer tells one prickle from the next.
+const COUNTS: f64 = (1_u64 << 53) as f64;
 /// How long one lives at the least and at the most, in mean lives.
 const LIVES: [f64; 2] = [0.5, 1.5];
 
@@ -131,6 +133,24 @@ fn living(year: usize, now: f64, traits: &Traits) -> Option<(f64, f64)> {
     (from < to).then_some((from, to))
 }
 
+/// Which prickles, counted from the limb's first year, a ring brings between
+/// two shares of its year, where the count goes from `before` to `room` in it.
+/// They are whole numbers, and a ring without bark brings none.
+fn places(before: f64, room: f64, from: f64, to: f64) -> Result<std::ops::RangeInclusive<u64>> {
+    let count = |share: f64| match share < 1. {
+        true => before + share * (room - before),
+        false => room,
+    };
+    let (from, to) = (count(from), count(to));
+    if to.is_nan() || to > COUNTS {
+        return Err(Error::Memory {
+            store: "prickles",
+            needed: u64::MAX,
+        });
+    }
+    Ok(from as u64 + 1..=to as u64)
+}
+
 /// About how many prickles of limb `i` can be alive.
 fn most_on(tree: &Tree, bark: &Bark, traits: &Traits, i: usize) -> f64 {
     let Some((first, tip)) = ends(bark, i) else {
@@ -170,7 +190,7 @@ fn on_limb(
         let key = child(family, cell);
         // The count starts part of the way to the first prickle.
         let start = uniform(key, 0);
-        let (mut room, mut radius, mut next) = (start, 0., 0_u64);
+        let (mut room, mut radius) = (start, 0.);
         for (year, ring) in bark.arena.rings.of(i).enumerate() {
             let before = room;
             radius += ring * bark.scale;
@@ -179,19 +199,10 @@ fn on_limb(
             let Some((from, to)) = living(year, now, traits) else {
                 continue;
             };
-            let [from, to] = [from, to].map(|share| before + share * (room - before));
-            if to.is_nan() || to >= u64::MAX as f64 {
-                return Err(Error::Memory {
-                    store: "prickles",
-                    needed: u64::MAX,
-                });
-            }
-            next = next.max(from as u64);
-            while (next + 1) as f64 <= to {
-                let own = child(key, next + 1);
-                let born = year as f64 + ((next + 1) as f64 - before) / (room - before);
+            for place in places(before, room, from, to)? {
+                let own = child(key, place);
+                let born = year as f64 + (place as f64 - before) / (room - before);
                 let (up, round) = (uniform(own, 0), uniform(own, 1));
-                next += 1;
                 let age = now - born;
                 let life = LIVES[0] + (LIVES[1] - LIVES[0]) * uniform(own, 2);
                 let life = life * traits.prickle_life;
