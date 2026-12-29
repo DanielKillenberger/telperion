@@ -56,11 +56,11 @@ The host's conditions: the targets below are the acceptance, on a quiet card in 
 6. **The programs a cut needs are built at `prepareCut()`**, by meshes without extent that are drawn once.
 7. **A mesh is freed before the vertices it shares.** `WebGPURenderer` otherwise frees them for every mesh that draws from them, and the oak's wood went to the card again in one frame, at the cut and with each piece disposed of. Found while measuring; it was so before.
 
-8. **A cut face asks for its own side.** `WebGPURenderer` draws all of them by the nodes of the first, which had its side built in. The warm-up is a stump's face, so every piece's would have been lit as one.
+8. **A cut face asks for its own side.** `WebGPURenderer` draws all of them by the nodes of the first, which had its side built in. The warm-up is a stump's face, so every piece's would have been lit as one. Before, a piece's face came first and the stump's was lit as one: its rim black where WebGL shows white bark, its grain lit from below ([before and now](../../evidence/a-cut-tree-in-three-js-is-drawn-in-few-calls/stump-webgpu-before-now.jpg)).
 
 A flower that becomes fruit has no attribute left for its stem's name in WebGPU, so `aOrigin` carries it as a fourth number.
 
-Checked on 29 Dec 2026: against the code before, 1 to 278 of 1.44 million pixels differ by more than 2 of 255 (oak, birch, a birch in wind, cherry, a birch in flower; at rest and falling), single pixels scattered in the crown. The code before drawn twice gives the same picture; with only its draw order changed, 107 to 432 pixels differ, so equal depths decided by order explain it.
+Checked on 29 Dec 2026: against the code before, 1 to 278 of 1.44 million pixels differ by more than 2 of 255 (oak, birch, a birch in wind, cherry, a birch in flower; at rest and falling), single pixels scattered in the crown. The code before drawn twice gives the same picture; with only its draw order changed, 97 to 432 pixels differ, in WebGL and WebGPU alike, so equal depths decided by order explain it.
 
 ## Acceptance Criteria
 
