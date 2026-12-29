@@ -48,3 +48,11 @@ restored the live geometry after the physical control. The byte repeat
 caught it. Discarding the calm run cost 66 seconds plus the lock wait.
 Force a geometry refresh on every change of width and fail on the
 first repeat mismatch. The two stills use a separate probe.
+
+2026-12-29. The first two-shoot fixture also kept the first half of
+the shorter shoot. Moving the longer shoot's midpoint as well as its
+tip fixed the fixture after a second 85-second build. Check identities
+at both levels before using the card. The sunlight pass attenuated
+the first coverage labels and an equality check then lost every label.
+Those two probes took about 110 seconds. Read labels by range after
+sunlight and check the three nested counts at every pixel.

@@ -302,6 +302,73 @@ and 6.095. Discarded one calm run whose repeat reused the reference
 geometry. After refreshing the geometry on each switch the live
 pixels repeated exactly at all 32 poses.
 
+### Known gap from the second review, contracts S3
+
+The two levels need not keep the same shoots. In `Shoots::kept` the
+longest shoot and its ancestors survive in each box. Two finer boxes
+can have separate shoots where the larger box keeps only one. At the
+midpoint a shoot present only at the finer level has half the drawn
+width. The correction above gives it coordinates across a whole shoot
+as if the other half were there. For a stroke fully inside one pixel
+with two hits and physical width 0.2 pixels, the calculation credits
+0.2 instead of 0.1.
+
+**Reproduction on ae2bcfbac.** Use the existing Mid handoff fixture
+in `twig_light/transitions.rs`. After setting the trunk foot to 4.6,
+copy run 1 and its three points into run 2 starting at point 5.
+Add 0.066 m to their x coordinates and 0, 0.001 and 0.002 m to y.
+Keep the band on run 1. The 0.043967 m boxes kept both shoots.
+The 0.087934 m boxes kept only run 2. At 13 pixels per larger box
+the shorter shoot had no blanks but failed the unchanged physical
+test. Worst row error 0.1058, permitted 0.0211 + 0.036 = 0.0571.
+This separate diagnostic leaves the paired regression intact.
+
+**Visible share.** Replay the same 16 creek poses in each wind.
+For each drawn strip in a transition, look for its packed endpoints
+and limb in the adjoining level of the same tree. Count even a
+differently simplified segment as unmatched. This overestimates
+shoots missing altogether. Label ribbons, transitioning ribbons and
+unmatched ones separately in a diagnostic draw. Retain depth, the
+four sample hits and the composite's coverage weights. Sum the
+resolved labels in linear light. Counts below are mean pixel areas
+at 2560 × 1440, including the transitions that need no widening.
+
+| Air | All ribbons | In transition | Unmatched | Share of transition | Share of all |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Still | 103,318 | 757 | 389 | 51.42% | 0.377% |
+| Wind | 104,368 | 770 | 415 | 53.91% | 0.398% |
+
+**Matched motion.** Use the original live and physical draws,
+not the diagnostic colours. For each draw take the largest absolute
+step in mean display brightness of the 320 × 326 spray. The excess
+over its physical reference fell from 0.0642 to 0.0426 codes in still
+air and from 0.1073 to 0.0270 in wind. These are whole-crop display
+steps, separate from the zero-excess linear row test on isolated shoots.
+Brightness bias was −0.758% and −0.717%. Flicker fell from 8.302 and
+9.383 to 5.579 and 6.095.
+
+No unmatched coverage reached this crop in still air. In wind one
+sample reached (1209, 623) at the last pose. Even replacing that
+entire pixel by the opposite display extreme could change the mean
+by only 255 / 104320 = 0.00245 codes. The last step was 0.2273,
+well below the 0.6473 maximum ending at pose 11 (counting from zero).
+Thus the one sample in this replay could add zero to that maximum.
+
+A second wind replay counted only widened wood for which the
+composite found a background and applied the weight. Of 35,546
+pixel equivalents, 200 were in transition and 99.8 unmatched.
+None of those unmatched weights reached even the larger 960 × 720
+crop. The labels describe replays of the same poses, not a pixel
+identity claim across launches. The wind replay's live spray differed
+by 0.12 to 0.15 codes per channel on average from the earlier launch.
+The brightness and motion figures above use only the original pairs
+within one wind state. The diagnostic colours do not enter them.
+
+On 29 Dec 2026 the host chose to leave this known error if the creek
+held its brightness and motion limits. It did. Decline S3 and keep
+the composite unchanged. A different stand can expose the error,
+as the isolated draw did. No change to the row windows or limits.
+
 ## Cost
 
 Provisional. One paired moving creek walk at 2560 × 1440, four samples,

@@ -65,6 +65,12 @@ After the gust failed, the host approved the common measurement window
 on 29 Dec 2026. The trace and both earlier readings are in the evidence.
 The zero excess limit and the brightness and width checks stand.
 
+Known gap, 29 Dec 2026. A shoot with no counterpart at the next level
+can look too dark during the split. It failed a separate two-shoot
+draw. The host declined a more complex composite while the moving
+creek held its limits for brightness and flicker. See the
+[handoff measurements](../evidence/fine-wood-and-leaves-take-their-true-light/RESULT.md#known-gap-from-the-second-review-contracts-s3).
+
 Three.js uses mesh widths and neighbour light. Missing the new sky weighting is a known gap.
 Unreal uses mesh widths, native light and subsurface scattering, with sky occlusion bounded below at 0.12.
 
