@@ -137,7 +137,8 @@ fn boundary(s: f32, side: f32, ray: Ray, p: BakeInputs) -> f32 {
     let phase = n*(s - 0.04*r + 0.015*sin(10.0*s+side) + 0.014*side) - 0.5;
     let wave = 0.5 + 0.5*cos(6.2831853*phase);
     // A circular flank around each crest, with a narrow fillet at the sinus.
-    let rounded = sqrt(1.0 - pow(1.0-wave,1.42)+0.006)-0.077;
+    // A crest may round to just past one, and a power of less than nought is none.
+    let rounded = sqrt(1.0 - pow(max(1.0-wave,0.0),1.42)+0.006)-0.077;
     // A pointed lobe leans to the tip and runs straight to its point.
     let q = fract(n*(s-0.2*r+0.01*side));
     let pointed = pow(min(q/0.68,(1.0-q)/0.32),1.25);
