@@ -3187,7 +3187,7 @@ The share of a flower's stamens that have grown into petals, as in the double fl
 
 ### `/bloom/axisGrowth`
 
-Share of its fruit's length a flower's inner petals stand along, in one spiral up its axis. At nought they all stand in one place. A cone's fruit is its thin core: `petalLength` times `ovaryExpansion` is how thick it is, and one thicker than about half of `stamenLength` hides its scales.
+Share of its fruit's length a flower's inner petals stand along, in one spiral up its axis. At nought they all stand in one place. A cone's fruit is its thin core. Its radius is `petalLength` times `ovaryExpansion`: more than about half of `stamenLength`, and the core hides the scales.
 
 - real, share of the fruit's length, [0, 1], default 0
 - read by plan; removed growth path: as the direct build
