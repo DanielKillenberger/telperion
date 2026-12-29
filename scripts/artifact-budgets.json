@@ -112,8 +112,8 @@
     {
       "path": "dist/three-cut.js",
       "ceilingBytes": 26000,
-      "reason": "host, 27 Dec 2026: 40,000 for what cuts a tree and draws the wood inside, fetched with the first cut. Since 29 Dec 2026 the shared shader is a file of its own in each language, of which a page fetches one: 26,000 here and 14,000 there are the same 40,000",
-      "baselineBytes": 23935,
+      "reason": "host, 27 Dec 2026: 40,000 for what cuts a tree and draws the wood inside, fetched with the first cut. Since 29 Dec 2026 the GLSL is a file of its own: 26,000 here and 14,000 there are the same 40,000",
+      "baselineBytes": 23994,
       "baselineOn": "a-cut-tree-in-three-js-is-drawn-in-few-calls, npm run build"
     },
     {
@@ -125,8 +125,8 @@
     },
     {
       "path": "dist/three-cut-wgsl.js",
-      "ceilingBytes": 14000,
-      "reason": "the wood inside in WGSL, fetched instead of the GLSL where WebGPURenderer draws with WebGPU; it shares three-cut.js's 40,000 too",
+      "ceilingBytes": 16000,
+      "reason": "owner, 29 Dec 2026: 'Yes, allow the extra file for WebGPU', the wood inside in WGSL, fetched only with WebGPURenderer",
       "baselineBytes": 11676,
       "baselineOn": "a-cut-tree-in-three-js-is-drawn-in-few-calls, npm run build"
     },

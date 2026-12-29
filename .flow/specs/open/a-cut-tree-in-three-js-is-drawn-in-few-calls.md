@@ -52,7 +52,7 @@ The host's conditions: the targets below are the acceptance, on a quiet card in 
 2. **All leaves are parted in one go.** Where that is less than patching the gaps, each stem's are written into one new mesh, 4.3 MB for this oak.
 3. **A piece that uses few of the tree's vertices gets its own copy of them**, in the frames after it is handed over: the twelve lighter pieces 263,000 vertices, about 15 MB of memory. The heaviest goes on drawing from the tree's.
 4. **Finer faces are made ready in the worker**, and each is charged what it weighs.
-5. **The wood's shader is a file of its own in each language**, and a page fetches the one its tree is drawn in: 36.1 KB with WebGL and 35.6 KB with WebGPU, where the one file had a ceiling of 40,000 bytes. `three-cut.js` now has 26,000 of those and each language 14,000. A tree on `WebGPURenderer` that no frame drew before the worker had grown it fetches both, 47.7 KB, since that renderer may fall back to WebGL.
+5. **The wood's shader is a file of its own in each language**, and a page fetches the one its tree is drawn in: 36.1 KB with WebGL and 35.6 KB with WebGPU, where the one file had a ceiling of 40,000 bytes. The owner on 29 Dec 2026: "Yes, allow the extra file for WebGPU", so `three-cut-wgsl.js` has a ceiling of its own, 16,000, and is fetched only with `WebGPURenderer`. The 40,000 stay for what a WebGL page fetches: 26,000 for `three-cut.js` and 14,000 for `three-cut-glsl.js`. A tree on `WebGPURenderer` that no frame drew before the worker had grown it fetches both, 47.7 KB, since that renderer may fall back to WebGL.
 6. **The programs a cut needs are built at `prepareCut()`**, by meshes without extent that are drawn once.
 7. **A mesh is freed before the vertices it shares.** `WebGPURenderer` otherwise frees them for every mesh that draws from them, and the oak's wood went to the card again in one frame, at the cut and with each piece disposed of. Found while measuring; it was so before.
 
@@ -68,7 +68,7 @@ Checked on 29 Dec 2026: against the code before, 1 to 278 of 1.44 million pixels
 - **R2** The work of a cut on the page takes at most 8 ms in any frame, measured without the game's own drawing, and no frame of the cut is longer than those before it on a quiet machine.
 - **R3** The oak's pieces are there within 300 ms. Pine and birch take no longer than now.
 - **R4** The pictures of birch, pine and oak are as before, on both renderers.
-- **R5** The package's ceilings hold and are not raised.
+- **R5** The package's ceilings hold and are not raised, but for the WGSL file the owner allowed (point 5).
 
 ## Boundaries
 
