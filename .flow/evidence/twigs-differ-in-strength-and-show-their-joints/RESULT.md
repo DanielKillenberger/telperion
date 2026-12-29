@@ -42,6 +42,23 @@ Timed before the rule for young trees and the cures of the four tests. Whole bui
 | Scots pine | 21 | 920.6, 941.6 | +2.3 % | +2.3 % | +0.4 % |
 | Norway spruce | 12 | 770.6, 700.4 | -9.1 % | -9.2 % | -8.8 % |
 
+Taken again at `7097420d2` against master `f92a45908`, seed 1, the same way (29 Dec 2026), at the tenth: birch -1.3 %, beech -4.8 %, oak +0.8 %, maple -2.3 %, pine +0.5 %, spruce +1.6 %, willow +5.3 %. The willow then over six seeds: +3.5 % in the mean, from +0.7 % to +8.3 %, and +3.3 % for its fastest builds. It bears 7 to 8 % more leaves.
+
+## A slim crown from afar
+
+A far tree's leaves are gathered into groups, each drawn wide enough to hide what its leaves did. One width served the whole crown, solved on views of 192 samples across the tree: 11 cm each for an Italian cypress whose crown is 28 cm wide, and its upright edges fell alike in every row. Breadth of the drawn crown over the true one, at five heights from 0.15 to 0.75 of the test's own cypress (30 Dec 2026):
+
+| Groups up to | One width (at the middle) | A width for each height, on leaning views |
+|---|---|---|
+| 3 cm | 1.05 | 0.97 to 0.98 |
+| 6 cm | 0.93 | 0.96 to 1.02 |
+| 12 cm | 0.79 | 0.94 to 1.03 |
+| 25 cm | 0.71 | 0.95 to 1.08 |
+
+At the widest groups all of 12 cypresses were short at their middle, by 11 to 29 %. The fault was on master too: there the far tree's green was 0.71 of the truth at 80 m, and the near tree's, which the test also allows for, 0.89. With twigs of different strength the near tree came to 0.95 and the test failed. The far tree now has 0.92.
+
+Making the groups takes 226 ms for a birch of 128,460 leaves (211 before), 83 ms for an oak (70), 107 ms for a beech (94) and 554 ms for a spruce (613), once a tree.
+
 ## Scots pine, whole tree in view (seed 1, against `6322978c9`)
 
 The largest change of the seven: 4379 forks before, 5116 now (+17 %; seed 2 from 3391 to 4217, +24 %), as longer shoots have more joints; the 17832 shoots off its limbs are the same in number.
