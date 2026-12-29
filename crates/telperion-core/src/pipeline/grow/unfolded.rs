@@ -30,18 +30,19 @@ pub struct Unfolded {
     pub all: bool,
     /// The limbs a cut met, by key.
     pub limbs: Vec<Uncut>,
-    /// The leaf each limb of the tree held up, by key.
+    /// What the leaf each limb of the tree held up bends it by, by key.
     pub hung: Vec<Hung>,
 }
 
-/// The leaf a limb held up, with all it bore: its weight, and that times where
-/// it hung from the limb's foot. Out of full leaf wood stands higher by what is
-/// not there, and what a cut took is not lifted off again until the next year.
+/// What the leaf a limb held up, with all it bore, bends it by: the arm it hung
+/// on, in kilogram metres, and the limb's length. Out of full leaf wood stands
+/// higher by the leaf that is not there, and it keeps so until the next year,
+/// whatever a cut took.
 #[derive(Debug, Clone, Copy)]
 pub struct Hung {
     pub key: u64,
-    pub weight: f32,
-    pub arm: [f32; 3],
+    pub lever: [f32; 3],
+    pub length: f32,
 }
 
 /// A limb before a cut of this year met it or what it bore.

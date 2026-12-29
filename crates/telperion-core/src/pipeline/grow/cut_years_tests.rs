@@ -4,8 +4,8 @@ use super::arena::{compute_arena_stocks, Arena};
 use super::convert::{summer_limbs, tree_from_parts, tree_with_owners, SeasonPose};
 use super::cut_twig_tests::{depth, Specimen, TREES};
 use super::damage::{borne_leaf, margin, released, thin};
-use super::environment_tests::{above, height, sprouts};
-use super::rng::key_mix;
+use super::environment_tests::{above, beyond, height, sprouts};
+use super::rng::{key_mix, norm, sub};
 use super::trim::{thin_twigs, Trim};
 use super::{GrowthSession, ModelConstants, Solid};
 use crate::math::Vec3;
@@ -187,6 +187,47 @@ fn misplaced(tree: Specimen) -> f64 {
     println!("{tree:?}: {all} nodes whole, {same} to the byte, {faces} faces of {count}, radius {wider:.1e}");
     assert!(faces > 0 && faces <= count);
     worst.max(wider / 1e-5)
+}
+
+/// Out of full leaf a limb stands higher by the leaf that is not there. A cut
+/// takes some of it, and what stands keeps still until the next year bends it.
+#[test]
+fn no_wood_stirs_in_the_year_of_a_cut_whatever_leaf_hangs() {
+    for tree in [
+        (Preset::YoshinoCherry, 20., 3),
+        (Preset::SilverBirch, 20., 7),
+    ] {
+        let mut cut = grown(tree);
+        let whole = cut.session.arena().clone();
+        let hangs = |cut: &Grown| [0., 0.4, 1.].map(|load| cut.session.try_sag_at(load).unwrap());
+        let before = hangs(&cut);
+        let was: HashMap<u64, usize> = (whole.segs.iter().enumerate())
+            .map(|(i, s)| (s.key, i))
+            .collect();
+        // Across the crown, and down through the leafy ends of its side.
+        let reach = before[2].tips.iter().map(|tip| tip[0]).fold(0., f64::max);
+        cut.cut(&above(0.6 * height(&cut.session)));
+        for side in [0.8, 0.6, 0.4] {
+            cut.cut(&beyond(side * reach));
+        }
+        let arena = cut.session.arena();
+        let (mut robbed, mut most) = (0, 0f64);
+        for (before, now) in before.iter().zip(&hangs(&cut)) {
+            for (i, s) in arena.segs.iter().enumerate() {
+                let k = was[&s.key];
+                robbed += usize::from(arena.seg_leaf_area(i) < 0.9 * whole.seg_leaf_area(k));
+                let left = s.length / whole.segs[k].length;
+                let tip: [f64; 3] = std::array::from_fn(|a| {
+                    before.bases[k][a] + left * (before.tips[k][a] - before.bases[k][a])
+                });
+                let off = |a: [f64; 3], b: [f64; 3]| norm(sub(a, b));
+                most = most.max(off(before.bases[k], now.bases[i]));
+                most = most.max(off(tip, now.tips[i]));
+            }
+        }
+        println!("{tree:?}: {most:.1e} m at most, {robbed} limbs lost leaf");
+        assert!(robbed > 0 && most < 1e-6, "{tree:?}: {most} m");
+    }
 }
 
 /// Cuts of one year may take every leaf of a tree. The stubs of its twigs stand

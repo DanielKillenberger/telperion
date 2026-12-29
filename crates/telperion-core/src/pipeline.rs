@@ -533,7 +533,7 @@ mod tests;
 
 /// How `family`'s `tree` is drawn at each of `places`, a node and the share of
 /// the way to it from the one before, where `region` cuts it.
-#[cfg(any(test, feature = "cuts"))]
+#[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
 pub(crate) fn outline(
     family: &Family,
     tree: &Tree,

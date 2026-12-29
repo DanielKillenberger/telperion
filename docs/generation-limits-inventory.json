@@ -2859,12 +2859,6 @@
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
-    "reason": "The leaf a limb held up beyond its own is what is left of a rounded sum, and never below nothing; it sizes no growth (a-cut-tree-saved-and-grown-again-has-the-leaves-it-had)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
