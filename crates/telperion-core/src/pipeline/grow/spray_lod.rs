@@ -70,7 +70,7 @@ pub(super) fn clamp_into(p: &mut Vec3, (lo, hi): (Vec3, Vec3)) {
 }
 
 /// Appends the triangles of `raw` that clamping left with an area.
-fn keep_solid(positions: &[Vec3], raw: &[u32], out: &mut Vec<u32>) {
+pub(super) fn keep_solid(positions: &[Vec3], raw: &[u32], out: &mut Vec<u32>) {
     for tri in raw.chunks_exact(3) {
         let [p, q, r] = [tri[0], tri[1], tri[2]].map(|i| positions[i as usize]);
         if (q - p).cross(r - p).length_squared() > 0.0 {
@@ -354,7 +354,10 @@ pub(super) fn build_conifer_levels(
         } else {
             1.0
         };
-        let mid_rad_boost = count_ratio * topo_ratio;
+        // A cluster stands for three leaves by its width. Where it stands for
+        // more it is longer too, so it lies along its branch as they do.
+        let long = (count_ratio / 3.0).max(1.0).sqrt();
+        let mid_rad_boost = count_ratio * topo_ratio / long;
         let mut raw_mid = room(mid)?;
         for needle in mid_needles {
             let v_start = positions.len();
@@ -364,7 +367,7 @@ pub(super) fn build_conifer_levels(
                 needle.origin,
                 needle.dir,
                 needle.roll_up,
-                needle.scale,
+                needle.scale * long,
                 needle.rad_scale * mid_rad_boost,
                 positions,
                 &mut raw_mid,

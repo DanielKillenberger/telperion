@@ -1,7 +1,7 @@
 //! Deterministic optical-area, projected-silhouette, and multi-distance screen
 //! coverage tests for composite conifer shoot LODs (`conifer-distance-lod-coverage`).
 
-use super::spray::{element_optical_area, sheaths, SHOOTLET_TARGET_AREA};
+use super::spray::{cores, element_optical_area, SHOOTLET_TARGET_AREA};
 use super::spray_lod::FAR;
 use crate::math::Vec3;
 use crate::pipeline::foliage::{build_element, Element};
@@ -649,20 +649,20 @@ fn far_shoot_quads_span_both_sides_of_the_blade_atlas() {
     }
 }
 
-/// A scale spray's sheaths are counted in its reserve (palmate-compound-and-
+/// A scale spray's cores are counted in its reserve (palmate-compound-and-
 /// fan-fronds R10, review round 11): a store that outgrew its reserve was
 /// grown again by the allocator, unrefused, to at least twice it, so its
 /// spare room is then nearly its length. A store inside its reserve spares
-/// only what was not drawn: the far quads, sheaths, a skipped mid level and
+/// only what was not drawn: the far quads, cores, a skipped mid level and
 /// the triangles too thin to keep.
 #[test]
-fn a_scale_sprays_sheaths_are_inside_its_reserve() {
+fn a_scale_sprays_cores_are_inside_its_reserve() {
     for (appress, flatten) in [(0.0, 0.0), (0.5, 0.0), (1.0, 1.0)] {
         let mut f = Preset::NorwaySpruce.parameters();
         (f.age, f.skeleton.seed) = (20.0, 1);
         (f.element.scale_appress, f.canopy.spray_flatten) = (appress, flatten);
         let e = pipeline::executor::own_element(&f);
-        let sheath = sheaths();
+        let sheath = cores();
         let spare = |capacity: usize, len: usize| capacity - len;
         let vertices = spare(e.positions.capacity(), e.positions.len());
         assert!(
