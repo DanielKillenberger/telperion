@@ -41,7 +41,7 @@ Means of two draws; single draws differ by 5 degrees and by a factor of two in c
 ## Boundaries
 
 - No start and no finished tree is fitted again here. The series and the refits run with it.
-- The lowest limbs come nearer and mostly do not arrive: on these trees they are second leaders nearly as long as the tree is high. What is left is the grower's, not the fit's.
+- Hawthorn and plane reach the range, ghost gum and teak come nearer and do not arrive: their lowest limbs are second leaders nearly as long as the tree is high. What is left is the grower's, not the fit's.
 - A refit still takes the aims of the tree's last record, which may lack angles the sheet has.
 
 ## Decision Context
