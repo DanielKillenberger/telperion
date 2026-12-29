@@ -148,7 +148,8 @@ namespace
         return Count;
     }
 
-    /** The build threads that still run, by the system's own list, where Unreal shortens the name to "Telperi-arBuild". */
+    /** The build threads that still run, by the system's own list, where Unreal shortens the name to "Telperi-arBuild".
+     * The core's pool is named after the thread that first needs it: a tree made at once has to come first (Same). */
     int32 Workers()
     {
         int32 Count = 0;
@@ -457,12 +458,16 @@ namespace
 
         void Removed() const
         {
-            // The first ten fill what the allocators keep.
+            // The first rounds fill what the allocators keep, up and down by a hundred MB. What leaks is added in every round.
             RemoveTen();
-            const uint64 Before = FPlatformMemory::GetStats().UsedPhysical;
-            RemoveTen();
-            const double MoreMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
-            Stage.Check(Grew && Told == 0 && AtlasCount() == 0 && Ended && MoreMb < 200.0, FString::Printf(
+            double MoreMb = 1000.0;
+            for (int32 Round = 0; Round < 5 && MoreMb >= 50.0; ++Round)
+            {
+                const uint64 Before = FPlatformMemory::GetStats().UsedPhysical;
+                RemoveTen();
+                MoreMb = (double(FPlatformMemory::GetStats().UsedPhysical) - double(Before)) / 1048576.0;
+            }
+            Stage.Check(Grew && Told == 0 && AtlasCount() == 0 && Ended && MoreMb < 50.0, FString::Printf(
                 TEXT("oaks removed on the way are never told of, and ten leave no atlas, no worker and no tree behind (told %d, atlases %d, workers %d, %.0f MB more)"), Told, AtlasCount(), Workers(), MoreMb));
         }
 
