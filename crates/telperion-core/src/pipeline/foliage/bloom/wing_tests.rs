@@ -138,7 +138,7 @@ fn every_level_of_a_winged_pair_is_closed_and_as_cheap_far_off() {
         assert!(first > 0);
         e.levels.iter().map(of).collect()
     };
-    for wing_spread in [0.05, 0.35, 1.] {
+    for wing_spread in [0.1, 0.35, 1.] {
         for wing_at in [0., 90., 180.] {
             for (carpels, near) in [(1., 528), (1.5, 1056), (2., 1056)] {
                 let p = BloomParams {
@@ -223,7 +223,7 @@ fn no_corner_of_a_far_pair_faces_both_ways() {
 #[test]
 fn two_parts_are_joined_at_the_stalk() {
     for carpel_spread in [0., 15., 45., 90., 120., 180.] {
-        let winged = |wing_at| [(0.05, wing_at), (0.42, wing_at), (1., wing_at)];
+        let winged = |wing_at| [(0.1, wing_at), (0.42, wing_at), (1., wing_at)];
         let winged = [0., 45., 90., 135., 170., 180.]
             .into_iter()
             .flat_map(winged);
@@ -255,5 +255,25 @@ fn two_parts_are_joined_at_the_stalk() {
                 assert!(wing > 0. || depth < 0.5, "{carpel_spread}: {depth}");
             }
         }
+    }
+}
+
+/// The foot stays on its stalk, so a wing there is drawn by the ring beside it;
+/// the narrowest one still reaches that far, and so between any two rings.
+#[test]
+fn the_narrowest_wing_shows_wherever_it_stands() {
+    let bare = skin(&seed()).1;
+    for step in 0..=72 {
+        let wing_at = 2.5 * f64::from(step);
+        let p = BloomParams {
+            wing: 5.,
+            wing_at,
+            wing_spread: 0.1,
+            ..seed()
+        };
+        let grown = skin(&p).1;
+        let moved = grown.iter().zip(&bare).map(|(a, b)| (*a - *b).length());
+        let out = moved.fold(0., f64::max) / (p.wing * p.petal_length);
+        assert!(out > 0.3, "at {wing_at} only {out} of the wing shows");
     }
 }

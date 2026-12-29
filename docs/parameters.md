@@ -2805,7 +2805,7 @@ Where round the fruit its wing grows most: 0 at the tip as an ash's, 90 at both 
 
 How far round the fruit its wing reaches from there: a small share is a blade, one goes all the way round as an elm's.
 
-- real, share, [0.05, 1], default 0.4
+- real, share, [0.1, 1], default 0.4
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 48, as invalid input `wing spread`
 - dormant: no fruit set, or `wing` zero

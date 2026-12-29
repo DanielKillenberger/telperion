@@ -105,7 +105,7 @@ crate::catalogue::rows! {
         /// How far round the fruit its wing reaches from there: a small share is
         /// a blade, one goes all the way round as an elm's.
         #[cfg_attr(feature = "json", serde(default = "default_wing_spread"))]
-        pub wing_spread: f64 = "wingSpread" "share" Bounds::closed(0.05, 1.0) => [Plan] {
+        pub wing_spread: f64 = "wingSpread" "share" Bounds::closed(0.1, 1.0) => [Plan] {
             wire: 509,
             check: input(Site::Bloom, 48, "wing spread"),
             applies: "no fruit set, or `wing` zero",
