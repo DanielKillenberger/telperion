@@ -139,7 +139,7 @@ crate::catalogue::rows! {
         /// along a midrib alike: 0 pointed, as a red oak's, 1 round, as a white
         /// oak's or a fig's.
         pub lobe_bluntness: f64 = "lobeBluntness" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
-            wire: 516,
+            wire: 525,
             check: input(Site::Leaf, 15, "leaf lobe bluntness"),
             applies: "`lobeCount` or `lobeDepth` zero, and `palmate` zero",
             dial: bounded("leaf_lobe_bluntness", "how blunt lobes and rays end, pointed at zero \
@@ -158,7 +158,7 @@ crate::catalogue::rows! {
         /// them. Between two odd counts the last pair is part grown. They
         /// stand closer the more there are.
         pub main_veins: f64 = "mainVeins" "veins" Bounds::closed(1.0, 11.0) => [Plan, Draw] {
-            wire: 515,
+            wire: 524,
             check: input(Site::Leaf, 14, "leaf main veins"),
             applies: "`palmate` zero",
             dial: bounded("leaf_main_veins", "main veins that leave the stalk of a palmate leaf together", [1.0, 2.0]),

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import {
-  AgeNumber, AgeSlider, GrowOn, Icon, Milestones, Reframe, Replays, SeedLine, StepBack, StepForward, ViewSegment, WindSlider,
+  AgeNumber, AgeSlider, GrowOn, Icon, Milestones, Reframe, Replays, SeedLine, StepBack, StepForward, ViewSegment,
   type StageControls,
 } from "./Dock";
+import { WindPanel } from "./WindPanel";
 import { BarButtons, PhoneFoot, Sheet, type BarButton, type Phone } from "./Phone";
 
 /* The single tree's bar and sheets on a phone. A blend has no age or seed of
@@ -44,7 +45,7 @@ export function PhoneStudio({ editing, phone, stage, blend, keep, light, push, p
       <SeedLine {...stage}/>
     </>,
     light,
-    motion: <>{!blend && <WindSlider {...stage}/>}{push}</>,
+    motion: <>{!blend && <WindPanel {...stage}/>}{push}</>,
     view: <>
       {!blend && <div className="line specimen-view"><ViewSegment {...stage}/><Reframe {...stage}/></div>}
       <button onClick={closer}><Icon name="closer"/>Closer</button>

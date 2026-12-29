@@ -3420,6 +3420,30 @@
     "reason": "A collar that holds no parenchyma, or has died, is read as plain wood, which is the value the tissue shares take there; it caps nothing (cambial-storage-parenchyma)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "How far one shoot hardens is a share of it; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": "if self . shoot_hardening < = 0 . {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/shootHardening is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A thorn is no longer than the twig it ends, and a limb hardens as far as it has grown out; neither refuses a shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/thorn.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The bare share of a twig is all of it at most; no shoot is refused."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
@@ -3895,9 +3919,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 00025 )",
+    "site": ". max ( POINT )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "The least radius twig wood is drawn at, that of a grown thorn's point; every living tip is 0.3 mm or more. It limits no population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
@@ -4108,6 +4132,24 @@
     "site": "if known | | out . total_leaf < = 0 . 0 | | out . limbs . iter ( ) . any ( | b | ! b . limb . bare ) {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if bare > 0 . 0 & & ta + tb < SLIVER_M {",
+    "classification": "numeric",
+    "reason": "A bend a thorn has made shorter than a piece of wood is laid as one joint; no shoot is refused."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A twig cut within its thorn keeps all of its leaves, which is a share of one; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if hard > 0 . & & leafy * len < SLIVER_M {",
+    "classification": "numeric",
+    "reason": "Below the detail floor a twig that is all thorn is thinner than what is drawn and bears no leaf, so its chord has no length; at full detail it is laid."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
