@@ -187,10 +187,12 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     let water_band = smoothstep(0.0, 0.15, cover.x) * (1.0 - smoothstep(0.85, 1.0, cover.x));
     var wander = 0.0;
     if (water_band > 0.0) {
-        wander = (2.6 * (terrain_fbm(place * vec2<f32>(0.2, 0.08) + vec2<f32>(3.1, 7.7), 3) - 0.5)
-            + 0.6 * (value_noise(place * vec2<f32>(0.9, 0.45) + vec2<f32>(-4.0, 2.0)) - 0.5)
-            + 0.31 * (terrain_band(place, 0.14, texel, vec2f(4.8, 3.1)) - 0.5))
-            * water_band;
+        wander = 2.6 * (terrain_fbm(place * vec2<f32>(0.2, 0.08) + vec2<f32>(3.1, 7.7), 3) - 0.5)
+            + 0.6 * (value_noise(place * vec2<f32>(0.9, 0.45) + vec2<f32>(-4.0, 2.0)) - 0.5);
+        if (u.ground_colour.w != 0.0) {
+            wander += 0.31 * (terrain_band(place, 0.14, texel, vec2f(4.8, 3.1)) - 0.5);
+        }
+        wander *= water_band;
     }
     let from_water = (0.5 - cover.x) * 12.0 + wander;
     // The water thickens over its first 0.35 m from the waterline, so the
