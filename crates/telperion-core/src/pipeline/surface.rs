@@ -26,7 +26,7 @@ mod joints;
 mod limbs;
 #[cfg(feature = "geometry")]
 mod normals;
-#[cfg(feature = "geometry")]
+#[cfg(feature = "cuts")]
 mod outline;
 #[cfg(all(feature = "geometry", target_os = "linux", target_arch = "x86_64"))]
 mod parallel;
@@ -81,7 +81,7 @@ pub use curve::{
 };
 #[cfg(feature = "geometry")]
 pub(crate) use fluting::SurfaceExtra;
-#[cfg(feature = "geometry")]
+#[cfg(feature = "cuts")]
 pub(crate) use outline::outline;
 #[cfg(feature = "geometry")]
 use rings::Resweep;

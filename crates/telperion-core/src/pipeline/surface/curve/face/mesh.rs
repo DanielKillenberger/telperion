@@ -2,7 +2,7 @@
 //! surface it stands for by more than shows. An edge is halved for both its
 //! triangles at once, so nothing gapes between a fine part and a coarse one.
 use super::{CutShape, FaceMesh, Mark, Place, Vec3, FACE_EDGE};
-use crate::math::Transcendental;
+use crate::math::{sort_by, Transcendental};
 use std::f64::consts::TAU;
 
 /// An edge or a point there is none of.
@@ -381,7 +381,9 @@ impl FaceMaker {
         }
         // The first stands at no angle at all, and rounding may put it at a turn.
         let around = |turn: f64| if turn > 1.0 - 1e-9 { 0.0 } else { turn };
-        order.sort_by(|a, b| around(a.1).total_cmp(&around(b.1)).then(a.0.cmp(&b.0)));
+        sort_by(&mut order, |a, b| {
+            around(a.1).total_cmp(&around(b.1)).then(a.0.cmp(&b.0))
+        });
         order.dedup_by_key(|point| point.0);
         self.mesh.ring = order.len();
         let mut named = vec![NONE; self.points.len()];

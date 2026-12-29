@@ -8,7 +8,9 @@ use super::light::LightField;
 use super::rest::{take, Small};
 use super::rings::{Rings, Sawn, Taper};
 use super::storage::Scar;
-use super::trim::{Trim, TwigEnd};
+use super::trim::{Stroke, Trim, TwigEnd};
+use super::twigs::{Limb, SegSpan};
+use super::unfolded::{Uncut, Unfolded};
 use super::wood::Wood;
 use crate::tree::{Before, Coat, CutTool, Drawn, Grain, Stood};
 use crate::{Error, Result};
@@ -68,7 +70,7 @@ macro_rules! plain {
         }
     )*};
 }
-plain!(u8 u32 i32 u64 f32 f64);
+plain!(u8 u16 u32 i32 u64 f32 f64);
 plain! {
     ArenaStocks { b_wood, b_fine, b_croot, b_leaf, b_froot, total }
     CrownSummary { center, radius, half_height, leaf_area, extinction_k }
@@ -76,7 +78,8 @@ plain! {
     Wood { gap, base, top, depth }
     Scar { parent, station, heading, radius, year }
     Trim { seg, share }
-    TwigEnd { seg, length, run }
+    TwigEnd { seg, length, run, saw }
+    Stroke { plane, year, tool, grain }
     Taper { reach, lost }
     Drawn { girth, aside }
     Sawn { seg, year, heartwood, taper, drawn, plane, tool, seed, grain }
@@ -86,6 +89,8 @@ plain! {
     }
     Grain { rays, bark, spiral }
     Coat { stem, run, girth, axis }
+    Limb { key, pa, order, birth_year, length, radius, middle, shoots, leaf, ends, bare }
+    SegSpan { p0, pm, p1, end }
 }
 
 impl Plain for bool {
@@ -210,6 +215,88 @@ fn get_stood(from: &mut &[u8]) -> Result<Before> {
     Ok(stood.into())
 }
 
+/// Only a tree cut since its last spring writes more than that it was not.
+fn put_unfolded(out: &mut Vec<u8>, leaves: Option<&Unfolded>) -> Result<()> {
+    put_one(out, &leaves.is_some())?;
+    let Some(Unfolded {
+        leaf,
+        reach,
+        spread,
+        spread_whole,
+        all,
+        limbs,
+    }) = leaves
+    else {
+        return Ok(());
+    };
+    put_all(out, leaf)?;
+    put_one(out, &[*reach, *spread, *spread_whole])?;
+    put_one(out, all)?;
+    put_one(out, &limbs.len())?;
+    for limb in limbs {
+        let Uncut {
+            limb,
+            leaf,
+            span,
+            heading,
+            side,
+            flank,
+            joints,
+            radius,
+            sawn,
+            held,
+        } = limb;
+        put_one(out, limb)?;
+        put_one(out, leaf)?;
+        put_one(out, span)?;
+        put_one(out, &[*heading, *side])?;
+        put_one(out, flank)?;
+        put_all(out, joints)?;
+        put_one(out, radius)?;
+        put_one(out, sawn)?;
+        put_all(out, held)?;
+    }
+    Ok(())
+}
+
+fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
+    if !bool::get(from) {
+        return Ok(None);
+    }
+    let leaf = get_all(from)?;
+    let [reach, spread, spread_whole] = Plain::get(from);
+    let all = Plain::get(from);
+    let count = usize::get(from);
+    let mut limbs = Vec::new();
+    limbs
+        .try_reserve_exact(count)
+        .map_err(|_| no_room(count * size_of::<Uncut>()))?;
+    for _ in 0..count {
+        let (limb, leaf, span) = (Plain::get(from), Plain::get(from), Plain::get(from));
+        let [heading, side] = Plain::get(from);
+        limbs.push(Uncut {
+            limb,
+            leaf,
+            span,
+            heading,
+            side,
+            flank: Plain::get(from),
+            joints: get_all(from)?,
+            radius: Plain::get(from),
+            sawn: Plain::get(from),
+            held: get_all(from)?,
+        });
+    }
+    Ok(Some(Unfolded {
+        leaf,
+        reach,
+        spread,
+        spread_whole,
+        all,
+        limbs,
+    }))
+}
+
 /// `session` and its `small` part as bytes. A tree among occluders is refused,
 /// and so is one whose last year ran out of memory before its end.
 pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
@@ -251,9 +338,11 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         root_frames,
         trims,
         twig_ends,
+        saws,
         rings,
         sawn,
         stood,
+        unfolded,
     } = arena;
     let LightField {
         low,
@@ -294,12 +383,14 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
     put_all(&mut out, root_frames)?;
     put_all(&mut out, trims)?;
     put_all(&mut out, twig_ends)?;
+    put_all(&mut out, saws)?;
     put_one(&mut out, &rings.years().len())?;
     for year in rings.years() {
         put_all(&mut out, year)?;
     }
     put_all(&mut out, sawn)?;
     put_stood(&mut out, stood)?;
+    put_unfolded(&mut out, unfolded.as_deref())?;
     put_all(&mut out, borne)?;
     put_all(&mut out, external)?;
     put_all(&mut out, committed_external)?;
@@ -337,9 +428,11 @@ pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Smal
         root_frames: get_all(from)?,
         trims: get_all(from)?,
         twig_ends: get_all(from)?,
+        saws: get_all(from)?,
         rings: get_rings(from)?,
         sawn: get_all(from)?,
         stood: get_stood(from)?,
+        unfolded: get_unfolded(from)?.map(Into::into),
     };
     s.borne = get_all(from)?;
     s.external = get_all(from)?;

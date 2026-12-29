@@ -4,19 +4,20 @@
 //! is not kept, since the limbs move with the seasons and with growth.
 use super::arena::{mark_main_stem, Arena, Cohort, Segment};
 use super::convert::LimbWood;
-use super::damage::{borne_leaf, carbon, drain, remember, sapwood, thin, wound, CutOutcome};
+use super::damage::{borne_leaf, carbon, drain, remember, sapwood, sawn, thin, wound, CutOutcome};
 use super::foliage_pack::CarriedBearer;
-use super::light::LightField;
+use super::rings::{face_of, Taper};
 use super::rng::{key_mix, norm, sub, V3};
-use super::sag::SaggedPose;
 use super::setting::Placed;
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
 use super::twig_steer::{leaf_persistence, node_spacing};
 use super::twigs::{append_carried_twigs, bears_by};
+use super::unfolded::Leaves;
+use super::CUTS;
 use crate::math::sort_by;
 use crate::pipeline::SLIVER_M;
-use crate::tree::Tree;
+use crate::tree::{CutFace, CutTool, Grain, Tree};
 use crate::Result;
 
 /// A twig a cut ended, and the metres of it that stay from its foot; none
@@ -27,6 +28,18 @@ pub struct TwigEnd {
     pub length: f32,
     /// The key the twig is drawn from.
     pub run: u64,
+    /// What ended it, of `Arena::saws`.
+    pub saw: u32,
+}
+
+/// One side of a cut that went through twigs: its plane where the tree is
+/// drawn, its normal into the wood it took, and what made it, in which year.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stroke {
+    pub plane: (V3, f64),
+    pub year: u32,
+    pub tool: CutTool,
+    pub grain: Grain,
 }
 
 /// The share of its shoots a cut left a limb, of those it would bear whole.
@@ -60,8 +73,32 @@ impl Arena {
         &ends[..ends.partition_point(|e| e.seg == i as u32)]
     }
 
-    /// Adds `ends`, the shorter where a twig has two.
-    fn end_twigs(&mut self, ends: Vec<TwigEnd>) {
+    /// The faces the twigs show that end at the nodes and by the saws `ended`.
+    pub(super) fn twig_faces(&self, ended: &[(u32, TwigEnd)]) -> Vec<CutFace> {
+        let face = |&(node, end): &(u32, TwigEnd)| {
+            let Stroke {
+                plane,
+                year,
+                tool,
+                grain,
+            } = self.saws[end.saw as usize];
+            let made = (year, &tool, grain);
+            let sawn = sawn(self, end.seg as usize, Taper::default(), plane, made);
+            face_of(self, &sawn, node)
+        };
+        ended.iter().map(face).collect()
+    }
+
+    /// Adds `ends`, each made by one of `saws`, the shorter where a twig has two.
+    fn end_twigs(&mut self, mut ends: Vec<TwigEnd>, saws: &[Stroke]) {
+        for end in &mut ends {
+            let saw = saws[end.saw as usize];
+            let known = self.saws.iter().position(|s| *s == saw);
+            end.saw = known.unwrap_or(self.saws.len()) as u32;
+            if known.is_none() {
+                self.saws.push(saw);
+            }
+        }
         self.twig_ends.extend(ends);
         sort_by(&mut self.twig_ends, |a, b| {
             let run = (a.seg, a.run).cmp(&(b.seg, b.run));
@@ -89,15 +126,32 @@ pub(super) struct Shears<'a> {
     pub found: &'a mut Vec<TwigEnd>,
     /// The chords it ends, by the key `chord_of` their twig's.
     pub chords: &'a mut Vec<TwigEnd>,
+    /// The sides of the region they end at, and what makes the cut.
+    pub planes: &'a mut Vec<Stroke>,
+    pub made: (u32, &'a CutTool, Grain),
 }
 
 impl Shears<'_> {
     /// The share of the way from `a` to `b`, on a twig standing on node `foot`,
-    /// at which it goes into the region as it is drawn; `spare` in the grower's metres.
-    fn enters(&self, foot: u32, ends: (V3, V3), spare: f64) -> Option<f64> {
+    /// at which it goes into the region as it is drawn, and by which of `planes`;
+    /// `spare` in the grower's metres.
+    fn enters(&mut self, foot: u32, ends: (V3, V3), spare: f64) -> Option<(f64, u32)> {
         let region = self.region?;
         let [a, b] = [ends.0, ends.1].map(|p| self.placed.place_twig(foot, p));
-        region.first_entered(a, b, spare * self.placed.scale())
+        let share = region.first_entered(a, b, spare * self.placed.scale())?;
+        let (year, tool, grain) = self.made;
+        let stroke = Stroke {
+            plane: region.nearest_face(std::array::from_fn(|k| a[k] + (b[k] - a[k]) * share)),
+            year,
+            tool: *tool,
+            grain,
+        };
+        let known = self.planes.iter().position(|s| *s == stroke);
+        let saw = known.unwrap_or(self.planes.len()) as u32;
+        if known.is_none() {
+            self.planes.push(stroke);
+        }
+        Some((share, saw))
     }
 }
 
@@ -116,20 +170,29 @@ pub(super) struct Stops<'a, 's> {
     pub foot: u32,
     pub held: &'a [TwigEnd],
     pub shears: Option<&'a mut Shears<'s>>,
+    /// The nodes earlier cuts end twigs at.
+    pub ended: &'a mut Vec<(u32, TwigEnd)>,
 }
 
 impl Stops<'_, '_> {
-    /// The metres of the twig `run` an earlier cut left, or of its chord.
-    pub fn length(&self, run: u64, chord: bool) -> f64 {
+    /// Where an earlier cut ended the twig `run`, or its chord.
+    pub fn end(&self, run: u64, chord: bool) -> Option<TwigEnd> {
+        if !CUTS {
+            return None;
+        }
         let held = |run| {
             let at = self.held.binary_search_by_key(&run, |e| e.run);
-            at.map_or(f64::INFINITY, |at| f64::from(self.held[at].length))
+            at.ok().map(|at| self.held[at])
         };
-        if chord {
-            held(run).min(held(chord_of(run)))
-        } else {
-            held(run)
-        }
+        let ends = [held(run), held(chord_of(run)).filter(|_| chord)];
+        let ends = ends.into_iter().flatten();
+        ends.min_by(|a, b| a.length.total_cmp(&b.length))
+    }
+
+    /// The metres of it that stand.
+    pub fn length(&self, run: u64, chord: bool) -> f64 {
+        let end = self.end(run, chord);
+        end.map_or(f64::INFINITY, |end| f64::from(end.length))
     }
 
     /// Notes where the cut in progress meets the chord from `a` to `b` that
@@ -142,15 +205,16 @@ impl Stops<'_, '_> {
             length = stop;
         }
         let (seg, foot) = (self.seg, self.foot);
-        let Some(shears) = self.shears.as_mut() else {
+        let Some(shears) = self.shears.as_mut().filter(|_| CUTS) else {
             return;
         };
         let met = shears.enters(foot, (a, b), SLIVER_M);
-        if let Some(share) = met {
+        if let Some((share, saw)) = met {
             shears.chords.push(TwigEnd {
                 seg,
                 length: (share * length) as f32,
                 run: chord_of(run),
+                saw,
             });
         }
     }
@@ -166,9 +230,9 @@ impl Stops<'_, '_> {
         step: f64,
         last: bool,
     ) -> Option<f64> {
-        let shears = self.shears.as_mut()?;
+        let shears = self.shears.as_mut().filter(|_| CUTS)?;
         let spare = if last { SLIVER_M } else { 0.0 };
-        let share = shears.enters(self.foot, (a, b), spare)?;
+        let (share, saw) = shears.enters(self.foot, (a, b), spare)?;
         let length = walked + share * step;
         shears.found.push(TwigEnd {
             seg: self.seg,
@@ -178,6 +242,7 @@ impl Stops<'_, '_> {
                 length as f32
             },
             run,
+            saw,
         });
         Some(share)
     }
@@ -266,6 +331,65 @@ fn within_reach(
     arena.segs.iter().enumerate().map(near).collect()
 }
 
+impl Leaves<'_> {
+    /// The joints of `limbs` that bear twigs, on those a cut has `met` and on
+    /// the forks they stand on: which of a fork's shoots its run goes on into
+    /// is told by what they bear.
+    pub fn joints(
+        &self,
+        arena: &Arena,
+        limbs: &LimbWood,
+        placed: &Placed,
+        met: &dyn Fn(usize) -> bool,
+        age: u32,
+    ) -> Result<Vec<u32>> {
+        let segs = &arena.segs;
+        let mut forks = vec![false; segs.len()];
+        for (i, s) in segs.iter().enumerate().filter(|(i, _)| met(*i)) {
+            forks[i] = true;
+            if s.parent != u32::MAX {
+                forks[s.parent as usize] = true;
+            }
+        }
+        let beside = |s: &Segment| s.parent != u32::MAX && forks[s.parent as usize];
+        let near: Vec<bool> = (forks.iter().zip(segs))
+            .map(|(&fork, s)| fork || beside(s))
+            .collect();
+        let mut tree = limbs.tree.clone();
+        let bare = tree.nodes.len();
+        let shears = Shears {
+            region: None,
+            placed,
+            limbs: &near,
+            found: &mut Vec::new(),
+            chords: &mut Vec::new(),
+            planes: &mut Vec::new(),
+            made: (age, &CutTool::default(), Grain::default()),
+        };
+        let crown = append_carried_twigs(
+            arena,
+            self.pose,
+            &limbs.spans,
+            &limbs.tip,
+            self.light,
+            &limbs.first,
+            &limbs.faces,
+            age,
+            placed.setting().canopy.cauline_stem_share,
+            self.traits,
+            0.0,
+            1.0,
+            0.0,
+            Some(shears),
+            &mut tree,
+        )?;
+        let seats = tree.nodes[bare..].iter().filter_map(|twig| twig.parent);
+        let spans = crown.iter().flat_map(|c| &c.bearers).flat_map(|b| &b.spans);
+        let joints = seats.chain(spans.map(|s| s.node));
+        Ok(joints.filter(|&n| (n as usize) < bare).collect())
+    }
+}
+
 /// One pass of a cut against the twigs of `limbs`, which stand clear of the
 /// region. Each twig it meets ends there, its limb gives up the foliage that
 /// stood beyond, and the limb is wounded by the share it lost. `None` where
@@ -274,18 +398,18 @@ fn within_reach(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn trim(
     arena: &mut Arena,
-    pose: &SaggedPose,
-    limbs: LimbWood,
+    leaves: &Leaves,
+    mut limbs: LimbWood,
     placed: &Placed,
-    light: &LightField,
     age: u32,
     stem_share: f64,
     region: &Solid,
     reserve: &mut f64,
-    traits: &Traits,
+    made: (u32, &CutTool, Grain),
 ) -> Result<Option<CutOutcome>> {
+    let (pose, light, traits) = (leaves.pose, leaves.light, leaves.traits);
     let near = within_reach(arena, &limbs, placed, region, traits);
-    let mut tree = limbs.tree;
+    let mut tree = std::mem::take(&mut limbs.tree);
     let bare = tree.nodes.len();
     let mut lay = |shears: Shears| -> Result<Vec<(u64, f64)>> {
         tree.nodes.truncate(bare);
@@ -314,21 +438,27 @@ pub(super) fn trim(
             .map(|b| (b.seg_key, foliage(&tree, b, traits)))
             .collect())
     };
-    let (mut found, mut chords) = (Vec::new(), Vec::new());
+    let (mut found, mut chords, mut planes) = (Vec::new(), Vec::new(), Vec::new());
     let left = lay(Shears {
         region: Some(region),
         placed,
         limbs: &near,
         found: &mut found,
         chords: &mut chords,
+        planes: &mut planes,
+        made,
     })?;
-    if found.is_empty() {
-        arena.end_twigs(chords);
-        return Ok(None);
-    }
     let mut met = vec![false; arena.segs.len()];
-    for end in &found {
+    for end in if found.is_empty() { &chords } else { &found } {
         met[end.seg as usize] = true;
+    }
+    if found.is_empty() {
+        if !chords.is_empty() {
+            limbs.tree = tree;
+            arena.unfolded = Some(leaves.noted(arena, &limbs, &|i| met[i])?);
+            arena.end_twigs(chords, &planes);
+        }
+        return Ok(None);
     }
     let whole = lay(Shears {
         region: None,
@@ -336,7 +466,11 @@ pub(super) fn trim(
         limbs: &met,
         found: &mut Vec::new(),
         chords: &mut Vec::new(),
+        planes: &mut Vec::new(),
+        made,
     })?;
+    limbs.tree = tree;
+    arena.unfolded = Some(leaves.noted(arena, &limbs, &|i| met[i])?);
 
     let sapwood_before = sapwood(arena);
     let leaf = borne_leaf(arena);
@@ -370,7 +504,7 @@ pub(super) fn trim(
         wounds.push((i, 1.0 - has / had));
         out.removed_carbon += before - carbon(arena, i, traits);
     }
-    arena.end_twigs(found);
+    arena.end_twigs(found, &planes);
     remember(arena, &leaf);
     wound(&mut arena.segs, wounds);
     out.removed_reserve = drain(arena, sapwood_before, reserve);

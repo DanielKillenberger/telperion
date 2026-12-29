@@ -51,10 +51,10 @@ async function grown(build) {
     const held = await fetch(file);
     if (held.ok) { out.push({ family, output: unpack(await held.arrayBuffer()) }); continue; }
     engine ??= await TreeEngine.create();
-    const { steps, diagnostics } = engine.build(family, { foliage: true, steps: true });
+    const { steps, maps, diagnostics } = engine.build(family, { foliage: true, steps: true });
     engine.release();
     grownMs += diagnostics.timings.coreMs;
-    const output = { steps: { levels: steps.levels, mask: steps.mask } };
+    const output = { steps: { levels: steps.levels, mask: steps.mask, leaf: steps.leaf }, maps: { margin: maps.margin } };
     await fetch(file, { method: "PUT", body: pack(output) });
     out.push({ family, output });
   }

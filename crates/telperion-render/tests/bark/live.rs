@@ -657,3 +657,65 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         "EuropeanBeech must receive nonzero close-range procedural micro-grain: max_dz={max_dz}, max_dn={max_dn}"
     );
 }
+
+/// An engine that takes its wood from the library gets a mesh that already
+/// stands out: how much of the relief it carries, and where two charts of
+/// layered bark meet, are the shader's own (`cpu/bark.rs`).
+#[test]
+fn an_engines_mesh_takes_the_relief_the_shader_leaves_to_it() {
+    use telperion_materials::cpu::bark::{
+        bark_layer_share_cpu, bark_mesh_share_cpu, bark_met_cpu, bark_relief_metres_cpu,
+        plate_proud_cpu,
+    };
+    let mut pine = Preset::ScotsPine.parameters().material;
+    (pine.plate_dome, pine.plate_edge_lift) = (0.5, 0.5);
+    let (shedding, curl) = (pine.bark_shedding, pine.peel_curl);
+    let asked = |i: usize| {
+        let of = |n: usize, k: usize| ((n * k) % 61) as f32 / 60.0;
+        let (furrow, blend) = (0.5 * of(i, 7), of(i, 11));
+        let (a, b) = (of(i, 13) - 0.5, of(i, 17) - 0.5);
+        let (along, radius) = (3.0 * of(i, 19), 0.02 + 0.2 * of(i, 23));
+        [furrow, blend, a, b, along, radius]
+    };
+    let body = format!(
+        r#"
+    let n = vec3f(id.x * vec3u(7, 11, 13) % vec3u(61)) / 60.0;
+    let k = vec3f(id.x * vec3u(17, 19, 23) % vec3u(61)) / 60.0;
+    let furrow = 0.5 * n.x;
+    bark_shuts = bark_layer_share(furrow, {shedding:?}, {curl:?});
+    let share = bark_mesh_share(0.02 + 0.2 * k.z, u.bark_detail.x, furrow);
+    let middle = 128.0 / 255.0;
+    let met = bark_met(n.z - 0.5 + middle, k.x - 0.5 + middle, n.y, 3.0 * k.y).x - middle;
+    u.bark_structure.z = 1.0;
+    let deep = relief_metres(0.02 + 0.2 * k.z, furrow, share);
+    // The maps this probe is always given must be read.
+    result[id.x] = vec4f(bark_shuts, share, met, deep + min(sample(0.0, 0.0, 0.1) + 1.0, 0.0));
+"#
+    );
+    let Some(rows) = heights(pine, 256, &body) else {
+        return;
+    };
+    let mut layered = 0;
+    for (i, row) in rows.iter().enumerate() {
+        let [furrow, blend, a, b, along, radius] = asked(i);
+        let shuts = bark_layer_share_cpu(furrow, shedding as f32, curl as f32);
+        let share = bark_mesh_share_cpu(radius, pine.ridge_scale as f32, furrow, shuts);
+        let met = bark_met_cpu([a, b], blend, along, shuts);
+        let raised = plate_proud_cpu(pine.plate_cell_scale as f32, 0.5, 0.5);
+        let strength = 1.0 + raised * (1.0 - share);
+        let deep = bark_relief_metres_cpu(radius, pine.ridge_scale as f32, furrow, strength);
+        layered += usize::from(shuts > 0.0 && shuts < 1.0);
+        for (name, cpu, gpu) in [
+            ("layers", shuts, row[0]),
+            ("share", share, row[1]),
+            ("met", met, row[2]),
+            ("centimetres deep", 100.0 * deep, 100.0 * row[3]),
+        ] {
+            assert!(
+                (cpu - gpu).abs() < 2e-3,
+                "{i} {name}: {cpu} here, {gpu} drawn"
+            );
+        }
+    }
+    assert!(layered > 10, "the fade itself was asked: {layered}");
+}

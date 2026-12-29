@@ -74,10 +74,11 @@ The interface has a version, today 2. Compare `telperion_abi_version()` with `TE
 
 ## Rust
 
-The crate `telperion-core`. It is not on crates.io, and its names carry no promise, also not at 1.0. Two features matter:
+The crate `telperion-core`. It is not on crates.io, and its names carry no promise, also not at 1.0. Three features matter:
 
 - `json`: `params::parse`, which reads a family from its JSON object. An engine that builds a `Family` in Rust does not need it.
 - `geometry` (default): the wood, the leaves and the field. Without it the crate returns the grown tree and its structure, for an engine that draws its own geometry.
+- `cuts` (default): `GrowthSession::cut`, for a tree that is cut and grows on. A drawn tree is parted without it.
 
 1. **The family.** `Preset::SilverBirch.parameters()`, or `params::parse(&serde_json::Value)`. A preset's id in place of the parameters is refused by name. Set `family.skeleton.seed` and `family.age`, in whole years.
 2. **Build once.** `mesh::build(&family)` returns a `TreeMesh`: the wood as indexed meshes (`SurfaceMesh`) and as curves, the leaves and flowers as an element with its instances, and the bounds of all of it. `mesh::drawn` leaves out the indexed wood, for a renderer that surfaces the curves itself. `pipeline::build(&family, Request)` returns the grown skeleton and, beside it, only what the request names, the structure and the occupancy grid among them.

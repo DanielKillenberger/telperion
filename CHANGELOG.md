@@ -19,6 +19,15 @@ You change no code, and **trees look different, many conifers much fuller**. The
 - **Norway spruce and Scots pine have finer needles**, 1.5 mm wide as on a real tree. A saved family keeps its own; set `/element/width` to 0.0015 if a saved spruce looks thin.
 - **Far steps cost about the same.** A tree drawn whole, leaf by leaf, has more shoots: a Norway spruce of 40 years half as many again.
 
+### A far tree is as bright as the near one
+
+You change no code, and no tree grows differently. This is for `buildThreeSteps` and `ThreeForest`.
+
+- **A conifer far away no longer goes dark against the sun.** Its steps let through less than half of the sun that the tree does. They now let through as much, and take the shine, the tint and the round needles of the leaf up close. What is still off is [listed](packages/three/README.md#limits-of-distant-trees): with the sun behind you an old spruce is still too bright from 800 m on.
+- **Drawing them takes the same triangles and a little more time.** In a view of 3,788 spruces drawn as steps the colour pass takes 0.08 to 0.17 ms longer on an RTX 3080, and the steps of a spruce are some 9 % larger in memory.
+- **Making the steps of a tree takes about twice as long as in 0.6.2**, with all that changed for them in this release: on a Mac 0.5 s for an oak of 40 years where it took 0.24, and 0.95 s for a spruce of 30 years, which has two and a half times the leaves, where it took 0.38.
+- **`output.steps.leaf`**, of the new type `FarLeaf`, holds what a leaf shows from afar. Steps you stored with 0.6.2 lack it and are drawn as before.
+
 ### Bark breaks into plates and flakes, never into level bands
 
 - **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay, but for the Scots pine's, which the next entry draws anew.
@@ -27,9 +36,15 @@ You change no code, and **trees look different, many conifers much fuller**. The
 
 ### Scots pine bark is a stack of layers
 
-- **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest and Three.js draw it from the same rows.
+- **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest, Three.js and Unreal draw it from the same rows.
 - **Any bark that both sheds and furrows takes the look**, by degree: `barkShedding` above 0, `furrowStrength` above about 0.14 (or `matureFurrowStrength`, where the bark ages) and `peelCurl` under 0.08. No other shipped tree does. A trunk that fills the screen costs more to draw than the old pine's.
 - **A pine you saved keeps its own bark**, which sheds nothing. Start from the preset again to get the new one.
+
+### Unreal draws every bark as the Studio does
+
+- **The bark of every species changes in Unreal.** Its bark material is now the Studio's own shader, so plates, flakes, fissures and strips are the same ones. A birch gets its dark oval marks and pale patches there for the first time. Fissures are still darker than in the Studio, most of all on an oak.
+- **A bark material of your own stays as it is.** Code that sets parameters on the plugin's material needs [the new names](docs/migration-0.7.0.md#unreal). `telperion_mesh_bark_rows` gives their values in C.
+- **Bark near the camera costs more.** A frame of a bare tree at 2560 × 1440 on an RTX 3080, seen from 0.9 m: a birch takes 15.0 ms where it took 11.7, an oak 12.7 where it took 10.6, a pine 10.6 where it took 9.6. From 8 m it is 2 to 9 % more.
 
 ### A trunk's bark no longer folds at a bend
 
@@ -63,15 +78,19 @@ This changes how pruning and felling behave in Unreal. A tree you never cut is d
 - **A piece has its real weight and centre of mass.** Every trunk weighed 350 kg and every branch 35.
 - **A felled trunk lies straight.** The ground pressed any limb of a fallen tree up to 82 degrees round, a thick trunk as well. It now bends only what hangs on the piece's own stem, and a thick bough less than a thin one. The stem itself no longer leans on the foot it lost: the hit bent a sixty-year oak's by 14 degrees, now by one.
 - **The colliders of stump and piece stop at the cut**, so the piece starts free of its stump. They end round, so a ray at the very rim, within one radius of the cut, can miss.
-- **`GetCuts` and `ApplyCuts`** save a tree's cuts, as a list of `FTelperionCutRecord`, and grow them again.
+- **`GetCuts` and `ApplyCuts`** save a tree's cuts, as a list of `FTelperionCutRecord`, and [bring the cut tree back](#a-cut-tree-stays-as-you-cut-it).
 - **Copy the plugin's `Content` folder too.** It holds a new material, `M_TelperionDefaultCutWood`; `CutWoodMaterial` on the component puts your own in its place. The C++ functions `InitializeDetachedPiece` and `GetActiveWoodLocalBounds` are gone.
 - **In C**, `telperion_session_cut` cuts with a tool, which `telperion_cut_tool` fills in by name, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_stems` parts what fell into its stems, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_go_on_from` lets both halves sway on from how the wind held the tree, and `telperion_wind_lies` says when the loose twigs have come to rest. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
 
-### A cut limb keeps its width
+### A cut tree stays as you cut it
 
-You change no code, and a tree never cut stays as it is.
+This is for a tree that is cut and grows on, or is saved and opened again: in C, Unreal and Rust. A tree never cut stays as it is.
 
-- **A tree grown on after a cut keeps the ends the saw showed.** A tree cut in a growth session, from the browser, C or Unreal, ended thinner once it was built again, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps the width and the place it was drawn with: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood. A limb the cut frees of its load still springs up a little, and more so in soft wood.
+- **It keeps the ends the saw showed.** Built again, a cut limb ended thinner, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps its width and place: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood.
+- **A saved cut tree opens as it was shown**, with `ApplyCuts` in Unreal and `telperion_session_cut` in C: but for a few, the same leaves stand in the same places, and sawn twigs show their wood. The cuts you stored stay as they are.
+- **The limbs lift in the year after the cut.** A limb that had lost weight jumped up at once. It now rises as the tree grows its next year.
+- **What still differs when it is opened again.** The face of a leaning limb can lean another way, and is then longer or shorter. A tree out of full leaf, as a cherry on its birthday, can lack up to 1 leaf in 25. A drooping limb that the saw only grazed stands again, and a palm cut below its crown loses its lowest fronds.
+- **In Rust**, a crate that uses `telperion-core` without its default features asks for `cuts` to call `GrowthSession::cut`.
 
 ### Thin shoots no longer stand as dark dots
 
@@ -124,7 +143,7 @@ A trunk is bare where neighbours once took the light from the side and its low l
 ### Thin shoots hang, and far trees keep their shape
 
 - **New: `/traits/form/twigSlenderness`** says how long a shoot is for its thickness. Raise it and shoots grow thin and hang, as a birch's do; a saved family keeps the old value, 146.
-- **Seen from far away a tree keeps its height and outline better,** a small weeping one most of all, and its leaves are right from above too. Making the far steps of a tree takes up to 60 % longer, 0.35 s for an oak of 40 years where it took 0.27 s.
+- **Seen from far away a tree keeps its height and outline better,** a small weeping one most of all, and its leaves are right from above too. Making the far steps of a tree [takes longer](#a-far-tree-is-as-bright-as-the-near-one).
 - **Line of sight behind small trees with hanging shoots is off by a little less** at the same cost.
 
 ### Fronds can bend, wind and unroll
@@ -204,7 +223,7 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 
 - **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
 - **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
-- **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB. The 11 models of a spruce forest, of 3 to 60 years, hold 728 MB with `finest: 0.07` where they held 515, 41 % more, and 364 MB with 0.2 where they held 300, 21 % more. A forest of 4,450 spruces from those 11 models takes, seen from above, as long a frame as before, within about a millisecond. From the ground among the trees it takes 10 to 30 % longer with `WebGLRenderer`, 41 ms at `"high"` where it took 31, and with `WebGPURenderer` 50 where it took 37. Loading it takes 17 s, before 13.
+- **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. With every leaf drawn, the preset's own seed takes 51, 136 and 275 MB at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 94 and 193 MB. The 11 models of a spruce forest, of 3 to 60 years, hold 798 MB with `finest: 0.07` where they held 521, half as much again, and 361 MB with 0.2 where they held 268, a third more. A forest of 4,450 spruces from those 11 models takes, seen from above, as long a frame as before, within about a millisecond. From the ground among the trees it takes 10 to 30 % longer with `WebGLRenderer`, 41 ms at `"high"` where it took 31, and with `WebGPURenderer` 50 where it took 37. Loading it takes 17 s, before 13. These times are from before every leaf was drawn.
 
 ### Fixed
 

@@ -67,8 +67,9 @@ export const SUITES = {
   'rust-core': { profile: 'ci', inputs: [CORE, ...CORE_TESTS] },
   'rust-render': { profile: 'ci', inputs: [CORE, MATERIALS, RENDER, SCENES] },
   // The small crates beside the binding: materials, glTF exporter, Studio wrapper, and native FFI test with it.
-  // ffi/tests/header.rs compiles the C program of docs/native-entry.md.
-  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, ...SAVED, 'docs/native-entry.md', ...COOKED, ...THREE, FLOWER_AREA] },
+  // ffi/tests/header.rs compiles the C program of docs/native-entry.md, and
+  // ffi/src/tests.rs reads the order of the bark's rows in packages/three/bark.ts.
+  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, ...SAVED, 'docs/native-entry.md', ...COOKED, ...THREE, 'packages/three/bark.ts', FLOWER_AREA] },
   // The harness draws through the render crate, and its tests read the wasm
   // crate's manifest to hold that nothing under it depends on it. shipped.rs
   // holds what the website's maker starts from to the engine.

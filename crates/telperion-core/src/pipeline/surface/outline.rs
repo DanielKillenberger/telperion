@@ -1,7 +1,6 @@
 //! How a tree is drawn at a few places along its limbs, read from the samples
 //! its runs are swept over.
 use super::{rings, samples, shoulders, Sample, SurfaceExtra, SurfaceParams};
-use crate::math::Vec3;
 use crate::pipeline::grow::Solid;
 use crate::tree::{CutPlace, SawPlane, Seen, Tree};
 use crate::Result;
@@ -30,7 +29,7 @@ pub(crate) fn outline(
             .parent
             .map_or(0.0, |p| distance[p as usize]);
         let at = from + (distance[node] - from) * place.share;
-        let into = entry(&line, region, place.off, at);
+        let into = entry(&line, region, at);
         let plane = into.map(|(_, plane)| plane);
         let at = into
             .map(|(at, _)| at)
@@ -48,15 +47,15 @@ pub(crate) fn outline(
     Ok(places.iter().map(read).collect())
 }
 
-/// Where the line drawn through `line` enters `region`, held `off` its place,
-/// nearest to `at`, and by which face: the rule the standing tree is parted by. A limb is not
-/// drawn just where its wood is, so its wood enters at another length.
-fn entry(line: &[Sample], region: &Solid, off: Vec3, at: f64) -> Option<(f64, SawPlane)> {
+/// Where the line drawn through `line` enters `region`, nearest to `at`, and by
+/// which face: the rule the standing tree is parted by. A limb is not drawn
+/// just where its wood is, so its wood enters at another length.
+fn entry(line: &[Sample], region: &Solid, at: f64) -> Option<(f64, SawPlane)> {
     let into = line.windows(2).filter_map(|pair| {
         let [a, b] = [&pair[0], &pair[1]];
-        let (share, plane) = region.entered(a.p - off, b.p - off)?;
+        let (share, plane) = region.entered(a.p, b.p)?;
         // A line that is inside already enters nowhere.
-        (share > 0.0).then(|| (a.d + (b.d - a.d) * share, plane))
+        (share > 0.0).then_some((a.d + (b.d - a.d) * share, plane))
     });
     into.min_by(|a, b| (a.0 - at).abs().total_cmp(&(b.0 - at).abs()))
 }
@@ -75,6 +74,7 @@ fn crossing(line: &[Sample], place: &CutPlace, at: f64) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::math::Vec3;
 
     fn line(points: &[[f64; 2]]) -> Vec<Sample> {
         let ring = |(d, &[x, y]): (usize, &[f64; 2])| Sample {
@@ -96,7 +96,7 @@ mod tests {
     fn a_line_past_a_corner_enters_by_the_face_it_meets_last() {
         let corner = beyond(&[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
         let line = line(&[[-0.1, -0.09], [0.1, 0.11]]);
-        let (at, plane) = entry(&line, &corner, Vec3::ZERO, 0.4).unwrap();
+        let (at, plane) = entry(&line, &corner, 0.4).unwrap();
         assert_eq!(plane.normal, Vec3::new(1.0, 0.0, 0.0));
         assert!((at - 0.5).abs() < 1e-9, "{at}");
     }
@@ -105,13 +105,12 @@ mod tests {
     fn a_line_past_the_region_ends_on_the_face_its_wood_does() {
         let corner = beyond(&[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
         let line = line(&[[-0.3, -0.1], [-0.1, 0.1]]);
-        assert!(entry(&line, &corner, Vec3::ZERO, 0.4).is_none());
+        assert!(entry(&line, &corner, 0.4).is_none());
         let place = CutPlace {
             node: 1,
             share: 0.4,
             wood: Vec3::ZERO,
             normal: Vec3::new(0.0, 1.0, 0.0),
-            off: Vec3::ZERO,
         };
         assert!((crossing(&line, &place, 0.4).unwrap() - 0.5).abs() < 1e-9);
     }
@@ -120,11 +119,8 @@ mod tests {
     fn a_line_that_touches_the_saw_and_falls_back_ends_where_it_touched() {
         let over = beyond(&[[0.0, 1.0, 0.0]]);
         let line = line(&[[0.0, -0.1], [0.0, 0.0], [0.1, -0.1], [0.3, 0.1]]);
-        let met = |off, at| entry(&line, &over, off, at).unwrap().0;
-        assert_eq!(met(Vec3::ZERO, 0.9), 1.0);
-        assert_eq!(met(Vec3::ZERO, 2.4), 2.5);
-        // Held off its place, the same region is met lower down.
-        let off = Vec3::new(0.0, -0.05, 0.0);
-        assert_eq!(met(off, 0.4), 0.5);
+        let met = |at| entry(&line, &over, at).unwrap().0;
+        assert_eq!(met(0.9), 1.0);
+        assert_eq!(met(2.4), 2.5);
     }
 }

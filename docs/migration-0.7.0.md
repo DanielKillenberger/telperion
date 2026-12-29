@@ -47,11 +47,12 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them. One c
 
 - **The same seed grows a different tree**, more so than after 0.6.1 and 0.6.2: limbs hang by their weight and go once they no longer earn their keep. Trees stay where you planted them. If a path or a hut fits closely round one trunk, look at it again.
 - **Eleven species from `presetById` were set anew by photographs**, all but the date palm. At 80 years the birch is about 7 m lower, the ordinary tree 5 m lower and the Scots pine 3 m higher; beech and oak are about as tall as before. Bare trunks are mostly shorter. A tree you saved keeps its own values.
-- **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold about 40 % more with `finest: 0.07` and 20 to 30 % more with 0.2. A spruce you saved keeps its own values, and its needles change, as the next point says.
+- **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold half as much again with `finest: 0.07` and a third more with 0.2. A spruce you saved keeps its own values, and its needles change, as the next point says.
 - **A leaf counts for what its outline covers**, so a tree you saved carries another number of leaves: from this alone a Japanese maple 80 % more, most others up to 12 % more or fewer. Needles are drawn as wide as their `width` says, where the mesh used to cut them 15 to 20 % narrower. Every leaf a tree grows is now drawn, so many conifers look much fuller, and a weeping willow too. The shipped Norway spruce and Scots pine have needles 1.5 mm wide: set a saved one's `/element/width` to 0.0015, or its fewer, wider needles look thin.
 - **Each trunk has its own bark marks**, and young stems are smooth.
 - **Furrowed bark breaks into plates of many heights.** Its cross cracks no longer run round the trunk at one level.
 - **A Scots pine from `presetById` has new bark**: thin grey-brown flakes, cut by fissures. A pine you saved keeps the bark it had.
+- **A conifer far away is as bright as the near one**, where it went dark against the sun. Making the steps of a tree takes about twice as long as in 0.6.2, so look at your loading time if you use `steps`.
 - **Line of sight is more accurate through small trees and shrubs.** If you compare the share in view with a number you tuned, tune it again.
 
 ## If you draw the arrays yourself
@@ -59,6 +60,7 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them. One c
 - `output.steps.mask` is `null` more often, for a birch for one. Those steps have no `uv` and need no texture. The type said so before.
 - Your own bark material: without `const [turn, rise] = output.diagnostics.barkPlace` all trees of a species keep the same marks. The metres along the wood are `aBark.x * aBark.w * 1024 + rise`, the turn round it is `aBark.y + turn`.
 - `output.maps.bark` holds 16 numbers, where it held 12. `bakeMaps` and `engine.bake` still take 12 you kept.
+- The leaves in the steps of `buildThreeSteps` can now have an `aAlong` of four bytes, also where nothing flowers. If your own shader takes it for a petal's, read its first number: it is 0 on a leaf. Steps you stored with 0.6.2 lack `leaf` and still draw.
 - Coming from 0.6.0 or 0.6.1, do not pick a step of `buildThreeSteps` by its place in the list. 0.6.2 put 3 or 4 coarser ones in front. Pick by `error`, as [the loop](../packages/three/README.md#your-own-instancing) does.
 - `surface: "limbs"`, beside `steps`, builds only the wood a forest draws close by and saves up to half the memory while `ThreeForest` is made. `surface: true` works as before. A tree drawn alone needs `true`, and without `steps` it is refused.
 
@@ -69,7 +71,10 @@ No function, class, type or import of the npm package was removed or renamed. Th
 **A cut goes where the tree is drawn.** This changes something only for trees whose picture is moved after they grow: the date palm and other plants with one crown of fronds, Telperion, Laurelin, and a family with `supernatural.enabled` and a scale or `writheAmplitude`. In 0.6.2 a 30-year-old date palm cut at 1.5 m kept 0.13 m.
 
 - If you corrected for that yourself, by the tree's scale or by moving the plane, take the correction out. Hand over the place you see, in the tree's own space.
-- Cuts you stored for such a tree now land elsewhere. Every other tree is cut at the same place as before, though the tree that stands there has changed.
+- Cuts you stored need no change. For one of the trees above they now land elsewhere; every other tree is cut at the same place as before, though the tree that stands there has changed.
+- A cut tree that you save and open again has, but for a few, the leaves and the cut faces it was shown with. [What still differs](../CHANGELOG.md#a-cut-tree-stays-as-you-cut-it).
+- The limbs of a cut tree lift in the year after the cut, no longer at once. If you waited for that jump, grow the tree one year.
+- In Rust without default features, add the feature `cuts` to call `GrowthSession::cut` or `cut_with`.
 - A stump keeps the foot and roots of the tree that stood there. It used to get those of a tree as short as itself.
 - In Rust, `GrowthSession::pick_wood` answers in the same space. `WoodHit` has lost `structural`: its other fields now say it.
 
@@ -119,3 +124,5 @@ Build the library and the plugin together, then compile your project. A Blueprin
 - Twigs under 1 kg that a cut lets go of come in one actor of their own, without a body, by the event `OnTwigsFell`. The heaviest stem of a cut always comes by `OnPieceFell`, a single pruned twig too. If you clear away what fell, clear that too.
 - `InitializeDetachedPiece` and `GetActiveWoodLocalBounds` are gone.
 - A material of your own that reads `UV0` of the wood: its metres no longer begin at 0 at the foot.
+- The bark of every species looks different, as the Studio draws it, and costs more near the camera: 1 to 3 ms for a bare tree at 0.9 m, at 2560 × 1440 on an RTX 3080. A material of your own as `BarkMaterial` stays as it is, and the plugin sets nothing on it, as before.
+- `M_TelperionDefaultBark` has other parameters. If your code sets `BarkReliefParams`, `BarkMicroParams`, `BarkFinishParams`, `BarkSkinParams`, `BarkLichenColor` or `BarkMossStrength` on it, take the new names from [the plugin's page](unreal-plugin.md).

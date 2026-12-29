@@ -292,12 +292,16 @@ pub struct Arena {
     /// empty on a tree never cut.
     pub trims: Vec<super::trim::Trim>,
     pub twig_ends: Vec<super::trim::TwigEnd>,
+    /// What ended them.
+    pub saws: Vec<super::trim::Stroke>,
     /// What each segment gained in each year.
     pub rings: super::rings::Rings,
     /// The faces cuts left; empty on a tree never cut.
     pub sawn: Vec<super::rings::Sawn>,
     /// The tree that stood before them.
     pub stood: crate::tree::Before,
+    /// What this year's leaves were laid by, where a cut came after them.
+    pub unfolded: Option<std::sync::Arc<super::unfolded::Unfolded>>,
 }
 
 impl Arena {

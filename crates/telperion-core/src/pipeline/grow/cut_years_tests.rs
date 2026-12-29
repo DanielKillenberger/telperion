@@ -99,15 +99,27 @@ fn untrimmed(before: &Arena, after: &Arena) -> Arena {
     whole
 }
 
-/// A limb a cut left without a leaf draws no twig, and a twig it left without
-/// one ends inside the wood of its limb.
+/// A limb a cut left without a leaf keeps the stubs of the twigs it met for the
+/// rest of the year, and draws no other twig, and a twig it left without one
+/// ends inside the wood of its limb.
 fn assert_no_bare_stub(arena: &Arena, tree: &Tree) {
     let drawn = twigs(tree);
     let stripped = arena.trims.iter().filter(|t| t.share <= 0.);
     for limb in stripped.map(|t| &arena.segs[t.seg as usize]) {
         let first = |tw| key_mix(key_mix(limb.key, TWIG, tw, 0), 1, 0x7477, 0);
-        let bears = (0..64).any(|tw| drawn.contains_key(&NodeIdentity::lineage(first(tw))));
-        assert!(!bears, "a limb without a leaf bears a twig");
+        let bears = (0..64).filter_map(|tw| drawn.get(&NodeIdentity::lineage(first(tw))));
+        let grew_on = |&&at: &&usize| {
+            let run = tree.nodes[at].branch;
+            let run = tree.nodes[at..].iter().take_while(|n| n.branch == run);
+            !run.last().unwrap().cut
+        };
+        let of_year = arena.unfolded.is_some();
+        assert_eq!(
+            bears.clone().filter(grew_on).count(),
+            0,
+            "a leafless limb's twig"
+        );
+        assert!(of_year || bears.count() == 0, "a leafless limb's stub");
     }
     let bearers = tree.carried.iter().flat_map(|c| &c.bearers);
     let leafy: HashSet<u32> = bearers.flat_map(|b| &b.spans).map(|s| s.node).collect();
@@ -145,6 +157,9 @@ fn misplaced(tree: Specimen) -> f64 {
     let mut worst = 0f64;
     let (left, whole) = (cut.drawn(after), cut.drawn(&untrimmed(&before, after)));
     assert_no_bare_stub(after, &left);
+    let mut next = cut.session.arena().clone();
+    next.unfolded = None;
+    assert_no_bare_stub(&next, &cut.drawn(&next));
     let stood = twigs(&whole);
     let bearing: HashSet<u32> = left.nodes.iter().filter_map(|n| n.parent).collect();
     let (mut same, mut faces, mut wider) = (0, 0, 0f64);

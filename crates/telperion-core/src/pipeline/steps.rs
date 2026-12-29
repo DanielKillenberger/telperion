@@ -23,6 +23,7 @@ mod far;
 mod fit;
 mod levels;
 mod parts;
+mod raster;
 mod shoots;
 mod solid;
 mod solve;
@@ -219,6 +220,10 @@ struct Tree<'a> {
     /// The share of the tree its leaves make up, each as large as its mesh:
     /// how much wider than a group of leaves one of twigs is.
     leafy: f64,
+    /// Of the leaves seen, the share the sun reaches from across it, and the
+    /// empty views it was found in.
+    lone: f64,
+    sunny: Cover,
     /// The samples all of it covers from overhead, of `Cover::above`; of a
     /// bare tree, which is not held to them, none.
     above: f64,
@@ -246,6 +251,12 @@ impl<'a> Tree<'a> {
         crowns.iter().flatten().for_each(|c| c.cover(&mut covers));
         let [cover, above] = covers;
         let whole = cover.area();
+        // A share needs fewer samples than an area.
+        let sunny = empty.halved();
+        let mut lone = sunny.clone();
+        wood::cover_whole(curve, &mut lone);
+        let mut lone = [lone.deep()];
+        crowns.iter().flatten().for_each(|c| c.cover(&mut lone));
         let leafy = |bare: f64, whole: f64| 1.0 - bare / whole.max(bare).max(1.0);
         let leafy = match crowns.iter().flatten().any(|c| c.cut.is_some()) {
             true => {
@@ -271,6 +282,8 @@ impl<'a> Tree<'a> {
             whole,
             leafy,
             seen: cover.bare(),
+            lone: lone[0].lone(),
+            sunny,
             above: above.area(),
         })
     }
@@ -349,12 +362,31 @@ impl<'a> Tree<'a> {
         });
     }
 
+    /// How the share of the sun its own leaves would take from a piece becomes
+    /// what that piece is to take: as much, all together, as the leaves of the
+    /// tree take from one another and the pieces do not.
+    fn lit(&self, groups: &Groups, widths: [f64; 2]) -> impl Fn(f64) -> f64 {
+        let (mut taken, mut all) = (0.0, 0.0);
+        let mut cover = self.sunny.clone();
+        groups.wood.cover_tubes(&mut cover);
+        let mut cover = cover.deep();
+        groups.cover(widths, &mut cover);
+        for (area, lit) in groups.leafy().flat_map(|(c, p)| c.lit(p, widths[1])) {
+            taken += area * (1.0 - lit);
+            all += area;
+        }
+        let short = 1.0 - self.lone / cover.lone().max(1e-9);
+        let by = (short * all / f64::max(taken, 1e-9)).max(0.0);
+        move |lit| (1.0 - by * (1.0 - lit)).max(0.0)
+    }
+
     fn drawn(&self, size: f64, groups: &Groups, [twigs, wide]: [f64; 2]) -> Step {
+        let lit = self.lit(groups, [twigs, wide]);
         let mut foliage = StepFoliage::default();
         for crown in &groups.crowns {
             foliage.flowers = foliage.placements.len();
             if let Some((c, pieces)) = crown {
-                c.write(pieces, wide, &mut foliage);
+                c.write(pieces, wide, &lit, &mut foliage);
             }
         }
         Step {

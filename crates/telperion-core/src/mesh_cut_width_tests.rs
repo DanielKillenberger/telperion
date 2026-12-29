@@ -31,14 +31,18 @@ fn drawn(session: &GrowthSession, age: f64) -> Curve {
 }
 
 /// The radius each sawn limb ends with, by the wood the saw went through. A
-/// twig's face names the limb that bears it: the widest is the limb's.
-fn widths(curve: &Curve) -> BTreeMap<u32, f64> {
+/// twig's face names the limb that bears it: the widest is the limb's, if that
+/// is sawn.
+fn widths(session: &GrowthSession, age: f64) -> BTreeMap<u32, f64> {
+    let curve = drawn(session, age);
     let mut out = BTreeMap::<u32, f64>::new();
     for saw in curve.saws.iter().filter(|saw| saw.years > 0) {
         let face = curve.faces.iter().find(|face| face.at == saw.run);
         let widest = out.entry(face.unwrap().wood).or_default();
         *widest = widest.max(saw.radius);
     }
+    let sawn = made(session);
+    out.retain(|wood, _| sawn.contains_key(wood));
     out
 }
 
@@ -48,15 +52,14 @@ fn a_cut_where_one_was_changes_nothing() {
         let mut session = standing(id, age).session;
         let tool = CutTool::CHAINSAW;
         session.cut_with(&above(4.0), &tool).unwrap();
-        let once = drawn(&session, age);
+        let (faces, once) = (drawn(&session, age).faces, widths(&session, age));
         let again = session.cut_with(&above(4.0), &tool).unwrap();
-        let twice = drawn(&session, age);
         assert_eq!(again.removed_segments, 0, "{id}");
-        assert!(widths(&once).len() > 1, "{id}");
-        assert_eq!(widths(&once), widths(&twice), "{id}");
+        assert!(once.len() > 1, "{id}");
+        assert_eq!(once, widths(&session, age), "{id}");
         let mut replayed = standing(id, age).session;
         replayed.cut_with(&above(4.0), &tool).unwrap();
-        assert_eq!(drawn(&replayed, age).faces, once.faces, "{id}");
+        assert_eq!(drawn(&replayed, age).faces, faces, "{id}");
     }
 }
 
@@ -66,7 +69,11 @@ fn a_cut_where_one_was_changes_nothing() {
 /// the two rings, each by its share.
 fn made(session: &GrowthSession) -> BTreeMap<u32, f64> {
     let arena = session.inner.arena();
-    let radius = |i: u32| (arena.segs[i as usize].section / std::f64::consts::PI).sqrt();
+    let radius = |i: u32| {
+        (arena.segs[i as usize].section / std::f64::consts::PI)
+            .sqrt()
+            .max(0.0015)
+    };
     let of = |face: &Sawn| {
         let (own, piece) = (radius(face.seg), &arena.segs[face.seg as usize]);
         let beside = |s: &Segment| s.alive() && s.parent == piece.parent;
@@ -98,11 +105,11 @@ fn a_cut_limb_grows_on_from_the_width_it_had() {
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
         session.cut_with(&above(4.0), &CutTool::CHAINSAW).unwrap();
-        let mut before = (widths(&drawn(&session, age)), made(&session));
+        let mut before = (widths(&session, age), made(&session));
         for year in 1..=3 {
             let age = age + f64::from(year);
             session.grow_to(age).unwrap();
-            let after = (widths(&drawn(&session, age)), made(&session));
+            let after = (widths(&session, age), made(&session));
             for (wood, was) in &before.0 {
                 // A stub without a leaf dies in a few years, face and all.
                 let Some(is) = after.0.get(wood) else {
@@ -167,16 +174,14 @@ fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Saw)> {
             .map(|(_, is)| *is);
         let own = own.min_by(|a, b| apart(a).total_cmp(&apart(b)));
         let own = own.filter(|is| apart(is) < 2.0 * was.radius);
-        // Over a fork a limb that springs into the saw again may lose the stub
-        // it had, and a thin one leaves its limb in the cut itself: the wood
-        // below then shows its face.
+        // A thin limb leaves its bearer in the cut itself: the wood below then
+        // shows its face.
         let below = || {
             let others = after.iter().filter(|(on, _)| *on != wood);
             let there = others.map(|(_, is)| *is);
             let there = there.filter(|is| apart(is) < was.radius + is.radius);
             there.max_by(|a, b| a.radius.total_cmp(&b.radius))
         };
-        // A twig springs further than its own width.
         let is = own.or_else(below);
         assert!(is.is_some() || was.radius < TWIG, "{was:?} is gone");
         let is = is?;
@@ -190,8 +195,9 @@ fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Saw)> {
     before.filter(shows).filter_map(pair).collect()
 }
 
-/// A limb freed of its load springs up, and may meet the saw again: wood as
-/// stiff and as light as may be keeps that small.
+/// The trees these bars were measured on, of wood as stiff and as light as may
+/// be. On an old oak's own wood a limb that runs almost level is drawn a little
+/// off where it grew, and a level saw then meets it 0.4 m further along.
 fn stiff(id: &str, age: Option<f64>, seed: u32) -> Family {
     let mut family = if id == "english-oak" {
         let values = include_str!("../tests/bark_folds/english-oak.json");

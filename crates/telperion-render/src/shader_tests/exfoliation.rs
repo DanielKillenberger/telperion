@@ -245,6 +245,48 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     }
 }
 
+/// A stem starts to shed as it thickens past 6 mm. It does so by degree: no
+/// quarter of a millimetre, less than a year's growth, changes its look at once.
+#[test]
+fn a_growing_stem_starts_to_shed_without_a_jump() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let r = 0.005 + 0.00025 * f32(id.x / 64u);
+    let place = f32(id.x % 64u);
+    let turn = 2.3999632 * place;
+    let old = vec3f(0.24, 0.19, 0.135);
+    let peel = peel_response(r * vec2f(cos(turn), sin(turn)), 0.017 * place, r, 0.0,
+        vec2f(0.0001), old, vec4f(0.74, 0.69, 0.5, CURL), vec4f(0.49, 0.475, 0.385, 0.75),
+        vec4f(0.33, 0.295, 0.215, 0.6), vec4f(0.05, 1.0, 1.0, 0.02));
+    result[id.x] = vec4f(mix(old, peel.pigment, peel.amount), peel.amount);
+}
+"#;
+    // Flakes first, then paper.
+    for curl in ["0.0", "0.5"] {
+        let probe = probe.replace("CURL", curl);
+        let source = [telperion_materials::wgsl::MATERIAL_MATH, &probe].join("\n");
+        let raw = super::compute_probe(&gpu, source, 80, 5120);
+        let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+        let looks: Vec<[f32; 4]> = rows
+            .chunks(64)
+            .map(|at| std::array::from_fn(|c| at.iter().map(|v| v[c]).sum::<f32>() / 64.0))
+            .collect();
+        assert_eq!(looks[0][3], 0.0, "a thin shoot sheds nothing");
+        assert!(looks[79][3] > 0.7, "a stem of 25 mm sheds");
+        for (step, pair) in looks.windows(2).enumerate() {
+            let moved = (0..3)
+                .map(|c| (pair[1][c] - pair[0][c]).abs())
+                .fold(0.0, f32::max);
+            assert!(moved < 0.02, "curl {curl}, step {step}: {moved}");
+        }
+    }
+}
+
 #[test]
 fn exfoliation_taper_keeps_axial_ribbons_and_filters_narrow_sheets() {
     let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
