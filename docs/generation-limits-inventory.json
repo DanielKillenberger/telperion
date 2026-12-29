@@ -8538,6 +8538,24 @@
     "reason": "Each cord of the forked shoot."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/seat.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The share by which a notch has let a blade's foot go from the twig is whole once the notch is open."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/seat.rs",
+    "site": "for ring in 0 . . 2 {",
+    "classification": "algorithm",
+    "reason": "The two ends of one leaf's stalk. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/seat.rs",
+    "site": "for v in & mut at [ peg + 4 * ring . . ] [ . . 4 ] {",
+    "classification": "algorithm",
+    "reason": "A stalk's end is four corners. It limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/spray_lod.rs",
     "site": ". max ( 1 . )",
     "classification": "numeric",
