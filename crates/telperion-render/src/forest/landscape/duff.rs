@@ -46,6 +46,7 @@ impl ForestRenderer {
         let mut pieces = bed(centre, &leaves)?;
         details::clumps(centre, trees, &leaves, &mut pieces);
         drift(centre, &leaves, &mut pieces, &mut data);
+        super::floor::dress_bank(&mut data, centre, 1., trees);
         self.set_floor_layers(Some(&data), Some(&pieces))?;
         self.scene.bank_side = (centre[0] - creek_x(centre[1])).signum() as f32;
         Ok(())
@@ -157,9 +158,14 @@ fn dried(p: ElementParams) -> Result<Vec<Blade>> {
         let centre = points.iter().fold(Vec3::ZERO, |s, v| s + *v) / points.len() as f64;
         points.iter_mut().for_each(|v| *v -= centre);
         let axis = support(&points);
-        for v in &mut points {
-            if axis.y < 1. {
-                *v = v.rotate(axis.cross(Vec3::Y).normalized(), axis.y.acos());
+        if axis.y < 1. {
+            let turn = axis.cross(Vec3::Y).normalized();
+            let angle = axis.y.acos();
+            for face in points.chunks_exact_mut(2) {
+                // Settle the underside, then keep the full edge height
+                // above it, even where the folded blade tipped steeply.
+                face[1] = face[1].rotate(turn, angle);
+                face[0] = face[1] + Vec3::Y * 0.0009;
             }
         }
         let mut normals = vec![Vec3::ZERO; points.len()];

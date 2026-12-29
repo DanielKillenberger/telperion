@@ -322,7 +322,12 @@ impl UndergrowthGpu {
                     }),
             )
         };
-        let meshes = [mesh::tuft(), mesh::frond(), mesh::reed(), mesh::stone()];
+        let (tuft, frond) = if litter.is_some() {
+            (mesh::woodland_tuft(), mesh::woodland_herb())
+        } else {
+            (mesh::tuft(), mesh::frond())
+        };
+        let meshes = [tuft, frond, mesh::reed(), mesh::stone()];
         let mut layers = Vec::with_capacity(5);
         let mut add = |shape: &mesh::GrowthMesh,
                        kind: KindUniform,

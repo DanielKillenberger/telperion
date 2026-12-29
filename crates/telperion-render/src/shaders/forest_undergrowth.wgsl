@@ -323,7 +323,22 @@ fn stone_fragment(in: GrowthVarying) -> @location(0) vec4<f32> {
         let chestnut = mix(vec3f(0.039, 0.027, 0.019), vec3f(0.14, 0.057, 0.028), in.rise);
         let blade = mix(chestnut, vec3f(0.29, 0.20, 0.105), smoothstep(0.56, 1.0, in.rise));
         let fleck = value_noise(in.world.xz * 110.0);
-        let litter = blade * (1.0 - 0.58 * wet) * in.hint * (0.79 + 0.42 * fleck);
+        var litter = blade * (1.0 - 0.58 * wet) * in.hint * (0.79 + 0.42 * fleck);
+        // The clumps in the litter bed carry one material per triangle.
+        // Relief runs along each shoot or scale, including its shaded base.
+        if (in.hint < 0.0) {
+            let relief = fract(-in.hint);
+            let age = 0.65 + 0.65 * in.rise;
+            switch u32(-in.hint) {
+                case 1u: {
+                    let tip = mix(vec3f(0.05, 0.113, 0.022), vec3f(0.173, 0.202, 0.05), in.rise);
+                    litter = mix(vec3f(0.018, 0.028, 0.011), tip, relief) * (0.6 + fleck);
+                }
+                case 2u: { litter = mix(vec3f(0.046, 0.041, 0.016), vec3f(0.07, 0.22, 0.036), relief) * age; }
+                case 3u: { litter = mix(vec3f(0.032, 0.018, 0.014), vec3f(0.22, 0.15, 0.087), relief) * age; }
+                default: { litter = mix(vec3f(0.023, 0.013, 0.009), vec3f(0.172, 0.089, 0.041), relief) * age; }
+            }
+        }
         // Both sides take diffuse bounce from the bank under the leaf.
         let bounce = u.sun.rgb * vec3f(1.0, 0.82, 0.6) * 0.012;
         let sky = (ambient(n) * (0.75 + 0.20 * n.y) + bounce) * ss.x;
