@@ -133,7 +133,8 @@ crate::catalogue::rows! {
         pub neighbour_height: f64 = "neighbourHeight" "share" Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 534, check: value(Site::Traits, 52, "neighbourHeight"), growth: Growth::Same,
             applies: "`neighbourCloseness` zero",
-            blend: Blend::Linear, dial: TRAIT,
+            blend: Blend::Linear,
+            dial: Dial::Excluded("The place a tree grew up in, set by eye and not a species' trait."),
         },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
         pub primary_radius_m: f64 = "primaryRadiusM" "m" Bounds::closed(0.001, 1.0) => [Grow] {

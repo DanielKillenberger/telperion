@@ -15,7 +15,7 @@
 
 You change no code, and no tree changes until you ask for it.
 
-- **New: `/traits/form/neighbourHeight`** is how tall the wood stands that `neighbourCloseness` puts round a tree, as a share of the tree's own height. It was always half; that is the default. At 0.6 or 0.7 a forest tree gets a longer bare trunk, shorter limbs and a narrower crown. From about 0.85 up it hardly lives.
+- **New: `/traits/form/neighbourHeight`** is how tall the wood stands that `neighbourCloseness` puts round a tree, as a share of the tree's own height. It was always half; that is the default. At 0.6 or 0.7 a forest tree gets a longer bare trunk, shorter limbs and a narrower crown. The beech starves from about 0.85 up.
 - **It does nothing where `neighbourCloseness` is 0**: a tree alone has no neighbours.
 - In the Studio it is "Height of the neighbours", under Trunk.
 
