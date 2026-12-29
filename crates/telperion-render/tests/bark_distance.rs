@@ -1,9 +1,8 @@
 //! Resolved centimetre scales must survive the distance-series footprints.
 use crate::common;
 use crate::resolution;
-use resolution::settled;
 use telperion_core::{math::Vec3, mesh, presets::Preset, surface::Curve};
-use telperion_render::{Camera, Renderer, View, STILL_FORMAT};
+use telperion_render::{render, Camera, Renderer, View, STILL_FORMAT};
 
 /// The oaks whose trunks are read together.
 const OAKS: u32 = 12;
@@ -64,7 +63,7 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
             // room paints there and clear of silhouette and ground, so a
             // thinner trunk than the oak's is measured on its own pixels.
             renderer.set_view(View::Clay);
-            let clay = settled(&mut renderer, &camera, 800, 500);
+            let clay = render(&mut renderer, &camera, 800, 500).unwrap();
             let strip = 400 - 100 / distance..400 + 100 / distance;
             let mask = resolution::wood_mask(&clay)
                 .into_iter()
@@ -76,8 +75,8 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
                 mask.len()
             );
             renderer.set_view(View::Bare);
-            let high = settled(&mut renderer, &camera, 1600, 1000);
-            let low = settled(&mut renderer, &camera, 800, 500);
+            let high = render(&mut renderer, &camera, 1600, 1000).unwrap();
+            let low = render(&mut renderer, &camera, 800, 500).unwrap();
             let own = resolution::masked_errors(&high, &low, &mask);
             let (mean, p95) = resolution::agreement(own.clone());
             eprintln!(

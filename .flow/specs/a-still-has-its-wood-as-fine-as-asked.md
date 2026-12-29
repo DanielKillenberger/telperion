@@ -35,10 +35,9 @@ Who asked: the host, 29 Dec 2026, from the builder's finding while looking into 
 **Measurements.** The tree maker takes a tree's spray and then its bark with one renderer, and fits the bark's colour to that second picture. At its own places on nine shipped trees of at most 20 years, the bark's still was too coarse on four (beech, Japanese maple, Norway spruce, weeping willow): 10 to 37 % of the pixels differed, and the mean colour by at most 0.05 of 255. So the fitted colours stand. What a maker saw of the bark's edges and relief was coarser than the tree is. In the picture of all starts the sprays were too coarse on eight of the nine, by up to 33 % of the pixels and 0.92 of 255.
 
 **Known weak spots.**
-- The browser's own still (`web/look.rs`) has the same gap: it draws again only where wood was left out.
-- Every still now reads the shadow's wood back too, one small wait on the device.
-- `settled` in `tests/common/resolution.rs` and in `tests/grain.rs` draw each still twice for this fault, and need not any more.
+- Every still now reads the shadow's wood back too: 0.24 ms more on a MacBook, 3.39 against 3.15 ms (medians of 20 stills each at 512 pixels, the same in three runs).
+- The browser's own still (`web/look.rs`) is left as it is. It submits its tree for every picture, which starts the wood with all the room there is, so no picture before it can make it coarser. Read in a headless browser on the hawthorn's start: every picture at 512 pixels, first or later, after one of 64 or not, had its wood and the shadow's at the scale asked.
 
-## Open Questions
+**The tests' own second drawing is gone.** `settled` in `tests/common/resolution.rs` and in `tests/grain.rs` drew each still twice for this fault. The tests of the four files that used them pass with one still.
 
-- Whether the browser's still is mended the same way.
+**The card that draws one view otherwise.** The cavity test failed by chance on the MacBook only; on an RTX 3080 it passed 20 of 20 times (host), so it stays as it is.
