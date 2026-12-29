@@ -479,7 +479,7 @@ export function ExportDialog({
               <a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md">
                 Unreal Engine 5.9 plugin
               </a>{" "}
-              for Linux (beta): build it from the repository.
+              for Linux (beta): a zip to download, and how to install it.
             </p>
           </section>
         </div>
