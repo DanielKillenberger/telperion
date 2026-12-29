@@ -555,6 +555,18 @@ impl LimbWood {
         let gap = on.position.distance(below.position).max(SLIVER_M);
         Some((above, (1.0 - (ring(above) - at) / gap).clamp(0.0, 1.0)))
     }
+
+    /// How far along segment `i`'s drawn chord the share `share` of the way to
+    /// its `node` is: `along`, the other way round.
+    pub fn chord_share(&self, i: usize, node: u32, share: f64) -> Option<f64> {
+        let span = self.spans[i].as_ref()?;
+        let [foot, end] = [span.p0, span.p1].map(to_yup);
+        let nodes = &self.tree.nodes;
+        let on = &nodes[node as usize];
+        let gap = on.position.distance(nodes[on.parent? as usize].position);
+        let at = on.position.distance(foot) - (1.0 - share) * gap;
+        Some((at / end.distance(foot).max(SLIVER_M)).clamp(0.0, 1.0))
+    }
 }
 
 /// The radius a full-grown segment is drawn with where it has come down to it.

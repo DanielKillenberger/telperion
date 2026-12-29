@@ -14,13 +14,23 @@ const MOVED: [&str; 3] = [
     "/element/length",
 ];
 
+/// The trees of the catalogue with the shortest and the longest shoots, of
+/// those without rosettes.
+fn short_and_long() -> [Family; 2] {
+    let all = params::CATALOGUE.iter().map(|p| params::by_identity(p.1));
+    let mut all: Vec<_> = all.map(Result::unwrap).collect();
+    all.retain(|f| f.traits.form.rosette_leaf_cap == 0.0);
+    all.sort_by(|a, b| high(a).total_cmp(&high(b)));
+    [all.remove(0), all.pop().unwrap()]
+}
+
 #[test]
 fn the_solver_reaches_a_height_and_a_leaf_by_the_rows_given() {
-    let all = ["japanese-maple", "silver-birch"].map(|id| params::by_identity(id).unwrap());
+    let all = short_and_long();
     let mut family = all[0].clone();
     family.age = 12.0;
     let mut rows = rows_of(&all);
-    // A maple has no rosettes: the row is given and must stay.
+    // The tree has no rosettes: the row is given and must stay.
     let absent = "/traits/form/rosetteLeafCap";
     rows.retain(|r| MOVED.contains(&r.entry.path()) || r.entry.path() == absent);
     assert_eq!(rows.len(), MOVED.len() + 1);
@@ -102,12 +112,9 @@ impl Grower for Flattering {
 
 #[test]
 fn a_tree_that_is_right_only_at_the_seeds_it_was_tried_at_is_not_kept() {
-    let mut family = params::by_identity("silver-birch").unwrap();
+    let [other, mut family] = short_and_long();
     family.age = 6.0;
-    let mut rows = rows_of(&[
-        family.clone(),
-        params::by_identity("japanese-maple").unwrap(),
-    ]);
+    let mut rows = rows_of(&[family.clone(), other]);
     let moved = [MOVED[0], "/traits/form/lateralAngleTarget"];
     rows.retain(|r| moved.contains(&r.entry.path()));
     let asked = 1.5 * high(&family);

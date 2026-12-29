@@ -2,12 +2,22 @@
 
 ## Unreleased
 
+### A limb the saw only grazes falls when a cut tree is opened again
+
+This is for a tree that is cut and saved: in C, Unreal and Rust. You change no code, and the cuts you stored stay as they are.
+
+- **A drooping limb whose crest just touches the saw falls there, as it did on screen.** Opened again, the tree had the limb back, on one spruce with 850 of its 14,000 needles.
+
 ### Shadows seen from close by have no squares
 
 You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.
 
 - **The shadow of a thin twig on a trunk no longer breaks into dark squares**, and no small bright rectangles stand in the soft shadow of leaves. A twig thinner than a texel of the shadow map still throws a dotted shadow.
 - **A close view takes a little longer.** On an RTX 3080 at 1600 x 1600 an ordinary tree in leaf takes 0.25 ms more with the trunk 1.5 m away and 0.35 ms more from half the distance that shows it whole. The whole tree takes as long as before.
+
+### The engine's Wasm file is 5 % smaller
+
+You change no code, and every tree is the same to the byte. `telperion.wasm` has 94 KB less, 13 KB less as a gzip download, and grows trees as fast as before.
 
 ## 0.7.0
 

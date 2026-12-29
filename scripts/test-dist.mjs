@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { homedir } from 'node:os';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 /* The package as Node loads it: dist/telperion.js and dist/field.js import
@@ -18,6 +20,8 @@ import { promisify } from 'node:util';
  * refused by name: a tree the machine cannot hold, which takes half a minute. One
  * mints a gift's card from the package (test-gift-card.mjs). One moves: an oak
  * built with `motion` sways under wind and stands at rest without it. And
+ * one is grown twice: by the module as it ships and by the one Cargo wrote,
+ * before binaryen rewrote it, each output the same to the byte. And
  * one is drawn: `telperion/three`, imported by the package's own name as a
  * consumer does, makes that oak a Three.js group that moves. */
 const dist = new URL('../dist/', import.meta.url);
@@ -112,6 +116,36 @@ async function moves() {
   return { limbs, swayed };
 }
 
+/** Every number in `value`, a buffer as its bytes. The times a build took are
+ * left out, and `motion`, which answers through its methods. */
+function* numbers(value, path = '') {
+  if (ArrayBuffer.isView(value)) yield [path, Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('latin1')];
+  else if (value === null || typeof value !== 'object') yield [path, value];
+  else for (const key of Object.keys(value)) if (key !== 'motion' && !/Ms$/.test(key)) yield* numbers(value[key], `${path}/${key}`);
+}
+
+/** The shipped module against Cargo's own: a birch and a flowering cherry in
+ * every output, their maps and a gust, and the memory both end with. */
+async function same() {
+  const { TreeEngine, PRESETS } = await import(new URL('telperion.js', dist));
+  const cargo = pathToFileURL(resolve(process.env.CARGO_TARGET_DIR ?? 'target', 'wasm32-unknown-unknown/release/telperion_wasm.wasm'));
+  const grown = async file => {
+    const engine = await TreeEngine.create(new WebAssembly.Module(readFileSync(file))), all = [];
+    for (const id of ['silver-birch', 'yoshino-cherry']) {
+      const family = PRESETS.find(p => p.id === id);
+      const tree = engine.build(family, { surface: true, foliage: true, structure: true, steps: true, motion: true });
+      all.push(tree, tree.motion.limbs, tree.motion.poses().slice());
+      tree.motion.setWind(0.7);
+      all.push(...[1, 2, 3].map(k => tree.motion.advance(k / 60).slice()), engine.bake(tree.maps.bark, 64), engine.build(family, { field: { n: 36 } }));
+    }
+    return [...numbers([...all, engine.memoryBytes])];
+  };
+  const [shipped, built] = [await grown(new URL('telperion.wasm', dist)), await grown(cargo)];
+  const off = built.findIndex(([path, value], k) => shipped[k]?.[0] !== path || !Object.is(shipped[k][1], value));
+  if (off >= 0 || shipped.length !== built.length) throw Error(`the shipped module differs from Cargo's at ${built[off]?.[0] ?? 'the end'}`);
+  return { outputs: built.length };
+}
+
 /** `telperion/three` through the export map: the entry reads Three.js from
  * the consumer's install and the main entry by the package's name, so the
  * engine imported beside it is the one module its `deformPoint` comes from.
@@ -148,6 +182,13 @@ if (args[0] === '--refused') {
     console.log(JSON.stringify(await moves()));
   } catch (e) {
     console.error(`telperion.js: oregon-white-oak in motion: ${e instanceof Error ? e.message : e}`);
+    process.exitCode = 1;
+  }
+} else if (args[0] === '--same') {
+  try {
+    console.log(JSON.stringify(await same()));
+  } catch (e) {
+    console.error(`telperion.js: the module binaryen rewrote: ${e instanceof Error ? e.message : e}`);
     process.exitCode = 1;
   }
 } else if (args[0] === '--three') {
@@ -198,6 +239,8 @@ if (args[0] === '--refused') {
   const core = new WebAssembly.Module(readFileSync(new URL('telperion.wasm', dist)));
   const custom = ['name', 'producers', 'target_features'].filter(n => WebAssembly.Module.customSections(core, n).length);
   if (custom.length) throw Error(`telperion.wasm ships custom sections: ${custom.join(', ')}`);
+  // Nor does it name the folders of whoever built it (samePaths in build-wasm.mjs).
+  if (readFileSync(new URL('telperion.wasm', dist)).includes(homedir())) throw Error(`telperion.wasm names ${homedir()}`);
   const { PRESETS, decodeNormals } = await import(new URL('telperion.js', dist));
   if (typeof decodeNormals !== 'function') throw Error('telperion.js does not export decodeNormals');
   // Each case in a process of its own, four at a time, the longest first.
@@ -208,6 +251,7 @@ if (args[0] === '--refused') {
     ...PRESETS.flatMap(({ id }) => SEEDS.map(seed => ({ name: `${id} seed ${seed}`, args: [self, '--case', id, String(seed)],
       say: row => `${row.nodes} nodes, ${row.chunks} wood chunks, ${mib(row.memory)} MiB, ${row.seconds.toFixed(1)} s` }))),
     { name: 'oregon-white-oak in motion', args: [self, '--moves'], say: row => `${row.limbs} limbs, the trunk's tip swayed ${row.swayed.toFixed(3)} m in wind and stood at rest in calm air` },
+    { name: 'the module binaryen rewrote', args: [self, '--same'], say: row => `the same as Cargo's in ${row.outputs} values and buffers` },
     { name: 'telperion/three', args: [self, '--three'], say: row => `${row.meshes} meshes by the package's own name, the trunk's tip swayed ${row.swayed.toFixed(3)} m in wind` },
   ];
   const total = cases.length;
