@@ -76,7 +76,8 @@ def grown(species, rows, seed, age, how="true"):
         return None
     if how == "true":
         return measured(tree, celled(tree.wood()))
-    p = tree.points(seed, *((0.005, 0.3) if how == "hard" else ()))
+    # A species whose scans show its shoots, and whose own are drawn too thin, says 0.
+    p = tree.points(seed, *((species.get("thinnest", 0.005), 0.3) if how == "hard" else ()))
     p -= [0, 0, p[:, 2].min()]
     return measured(Traced(p), p)
 
