@@ -29,19 +29,30 @@ Wander raised to 1.12 with the palm's own tropism pushed no base past 0.29 girth
 
 **Shipped trees and 0.6.2.** No shipped tree shows it at 24 seeds each, and 0.6.2 cannot: `swing` came with #473 on 28 Dec 2026, after that release. 0.7 can, for a visitor who moves both rows far.
 
+## The cure
+
+A base stands on the smoothed centreline, the mean of the trunk over two girths either way of its depth. The push makes up for what that mean smooths away, so only the stretch the mean is taken over, and the base's own height, can stand out from it. `swing` asks only that stretch now, by the smoothing's own constant (`MEAN`). It is no clamp on the push and no new row.
+
+A first cure walked from the bearing node as far as the trunk stays level with the base. It left 6 bases up to 7.08 m off at wander 1.2, seed 44118: in a hairpin narrower than the smoothing the base's axis stands across the trunk, and an arm of the hairpin stays level with it for metres. With the stretch bounded the walk changed nothing, so it is not built.
+
+Seeds of 24 with a base off its trunk, and the farthest, date palm at tropism 0, seeds 1 to 24:
+
+| Wander | Before | Walk alone | The cure |
+| --- | --- | --- | --- |
+| 0.85 | 2, 9.76 m | 0 | 0 |
+| 1.2 | 10, 11.85 m | 0 | 0 |
+| 1.6 | 16, 10.53 m | 1, 1.04 m | 1, 0.27 m |
+| 2.0 | 19, 9.31 m | 4, 4.38 m | 1, 0.35 m |
+| 3.0 | 19, 6.96 m | 9, 3.42 m | 0 |
+
+Two trees are left as they are (host, 29 Dec 2026): seed 20 at wander 1.6 and seed 10 at wander 2.0. One base in each ends 0.27 and 0.35 m past the test's line. The largest push anywhere in the table is 2.3 girths, where it was 40.8.
+
 ## Acceptance Criteria
 
-- **R1** `a_base_stands_on_the_stretch_of_trunk_it_is_borne_on` (`crates/telperion-core/src/suite/leaf_bases.rs`) is green. It is red today: "158 of 256 bases end off their trunk, by up to 5.16 m".
-- **R2** At tropism 0 and wander 1.2, none of 24 seeds pushes a base by a girth or more. Today 10 do.
-- **R3** The date palm and the windmill palm as shipped keep every base where it is, at 24 seeds each, compared before and after. A base that moves is named with its distance.
-- **R4** The tests of #473 stay green as they are: no base sinks into the trunk that turns under it.
-- **R5** The palm of the smallest recipe is drawn before and after from two sides, and somebody who did not build the cure looks at both.
-
-## Proposed cure, not approved
-
-`swing` asks only the stretch of stem near the base: it walks from the bearing node up and down the stem, and stops where the stem first leaves the base's own height. A stretch that returns to that height later is another part of the trunk. This adds no row and no limit, and it asks fewer segments than today.
-
-Two things are unknown. Whether a trunk bent so sharply that it is level with a base for a long way still pushes too far under this rule; R2 decides that. And whether a base standing in the bend may then pass through the other limb of the trunk. That would be wood touching wood, which the trunk itself does there already.
+- **R1** `a_base_stands_on_the_stretch_of_trunk_it_is_borne_on` (`crates/telperion-core/src/suite/leaf_bases.rs`) is green: at wander 0.85 and 1.2, 24 seeds each, no base ends off its own trunk. It was red before the cure: "158 of 256 bases end off their trunk, by up to 5.16 m". The host set the two values and the seeds on 29 Dec 2026; this replaces a draft that asked for no push over one girth.
+- **R2** The date palm and the windmill palm as shipped are byte-identical, nodes and sections, at 24 seeds each.
+- **R3** The tests of #473 stay green as they are: no base sinks into the trunk that turns under it.
+- **R4** The palm of the smallest recipe is drawn before and after from two sides, and somebody who did not build the cure looks at both.
 
 ## Boundaries
 
@@ -50,5 +61,5 @@ Two things are unknown. Whether a trunk bent so sharply that it is level with a 
 
 ## Decision Context
 
-- The host asked for the cause, the spec and a red test, and holds the cure until it has answered (29 Dec 2026).
+- The host asked for the cause, the spec and a red test, then approved the cure and its bound, with the smoothing's own constant and no second number (29 Dec 2026).
 - Found while the pictures for the random trees of the Studio were drawn again for 0.7 (#513).
