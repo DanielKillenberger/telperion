@@ -15,6 +15,8 @@ mod crown;
 mod element;
 #[cfg(feature = "geometry")]
 pub(crate) mod fascicle;
+#[cfg(feature = "geometry")]
+pub(crate) mod frond_axils;
 pub(crate) mod joined;
 mod lamina;
 mod leaflet;

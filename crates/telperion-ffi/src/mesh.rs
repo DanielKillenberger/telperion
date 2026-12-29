@@ -1439,8 +1439,9 @@ pub unsafe extern "C" fn telperion_mesh_organ_element_lods(
     })
 }
 
-/// Borrow per-organ canonical opening draws in `[0, 1)` (`-1.0` for rachis stalks)
-/// in lockstep with the organ subset of `telperion_mesh_foliage` when built with
+/// Borrow per-organ canonical opening draws in `[0, 1)` (`-1.0` for rachis stalks;
+/// up to 2 for a cluster in a frond's axil that flowers all year) in lockstep
+/// with the organ subset of `telperion_mesh_foliage` when built with
 /// `telperion_session_build_seasonal_mesh`. Returns `out_count = 0` for single-phase builds.
 ///
 /// # Safety

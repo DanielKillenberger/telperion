@@ -1,7 +1,7 @@
 //! The executor interface and request subsets against the one build, over a
 //! small table of families: a young engine beech with leaves free of the
-//! wood and seated on it, and an optional growth override (a scaffold row
-//! the engine never reads) stated and left unset.
+//! wood and seated on it, a palm in flower, and an optional growth override
+//! (a scaffold row the engine never reads) stated and left unset.
 use super::*;
 use crate::{
     pipeline::{build, FieldRequest, Outputs, Request},
@@ -15,7 +15,10 @@ fn cases() -> Vec<(&'static str, Family)> {
     free.canopy.surface_contact = 0.0;
     let mut seated = base;
     seated.canopy.surface_contact = 1.0;
-    vec![("free", free), ("seated", seated)]
+    // Its clusters are seated in the fronds' axils as the tree is clothed.
+    let mut palm = crate::presets::by_identity("date-palm").unwrap();
+    (palm.age, palm.bloom.flowering, palm.bloom.axillary_share) = (15., 1., 1.);
+    vec![("free", free), ("seated", seated), ("palm", palm)]
 }
 
 /// A field at 24 cells a side, at the family's limb order.
@@ -38,6 +41,9 @@ fn the_executor_expands_what_the_pipeline_builds() {
         let mesh = x.mesh().unwrap();
         assert_eq!(mesh.wood, Some(wood), "{name}: mesh wood");
         assert_eq!(mesh.foliage.instances, leaves, "{name}: mesh leaves");
+        let flowers = built.outputs.organ.map(|o| o.instances);
+        assert_eq!(mesh.organ.map(|o| o.instances), flowers, "{name}: flowers");
+        assert_eq!(name == "palm", flowers.is_some(), "{name}: flowers");
         assert_eq!(
             x.element(),
             &built.outputs.element.unwrap(),
@@ -218,4 +224,17 @@ fn evergreen_wood_ignores_display_prefix_and_field_only_skips_coverage() {
     .unwrap();
     assert!(field.outputs.field.is_some() && field.outputs.element.is_none());
     assert!(field.skeleton.tree.leafy_ends.is_empty());
+}
+
+/// A tree handed in from outside may name a node it has not.
+#[test]
+fn a_handed_tree_rejects_an_invalid_wood_bloom_node() {
+    let mut f = Preset::YoshinoCherry.parameters();
+    f.age = 12.0;
+    let mut tree = grow(&f).unwrap().expansion().unwrap().tree().clone();
+    let nodes = tree.nodes.len() as u32;
+    let bud = tree.wood_blooms.first_mut().expect("a bud on old wood");
+    bud.bloom.node = nodes;
+    let refused = expand(tree, &f).err();
+    assert!(matches!(refused, Some(crate::Error::InvalidInput(_))));
 }
