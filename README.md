@@ -15,7 +15,7 @@ A tree is a family, a seed and an age. The family is a set of named numbers that
 | instance the trees myself in three.js | `telperion` with `steps`, then `buildThreeSteps` from `telperion/three` | [own instancing](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#instance-the-trees-yourself) |
 | ask how much of a target the trees hide | `telperion/sight` | [line of sight](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) |
 | ask what is wood, leaf or air in a place | `telperion/field`, and `telperion/field/voxelize` for cubes | [wood, leaf or air](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#wood-leaf-or-air) |
-| use Unreal Engine 5.9 on Linux (beta) | the plugin's `TelperionTreeActor`, built from this repository | [Unreal plugin](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md) |
+| use Unreal Engine 5.9 on Linux (beta) | the plugin's `TelperionTreeActor`, from the Linux zip | [Unreal plugin](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md) |
 | use another engine, from C | `telperion.h`, built from this repository | [C and Rust](https://github.com/DanielKillenberger/telperion/blob/master/docs/native-entry.md) |
 
 In what a build returns, `surface` is the wood and `organ` the flowers and fruit. Everything else in this repository may change on any day: the Rust crates, the WebGPU renderer in `packages/render` and the site.
@@ -25,7 +25,7 @@ In what a build returns, `surface` is the wood and `organ` the flowers and fruit
 | | Install | What it draws |
 |---|---|---|
 | **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. `telperion/forest` draws thousands of trees, and `telperion/sight` tells a game what they hide. |
-| **Unreal Engine 5.9**, beta, Linux only | Not on npm. [Build it from this repository](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md). | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
+| **Unreal Engine 5.9**, beta, Linux only | Not on npm. [Download the Linux zip](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md#install-the-zip-linux-from-070-on), from 0.7.0 on. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
 Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.x? Open the trees you saved with `engine.open`; the rest of most games stays as it is: [move to 0.7.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.7.0.md). Each seed grows a different tree of the same character.
 
