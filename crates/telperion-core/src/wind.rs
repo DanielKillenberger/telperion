@@ -216,9 +216,34 @@ fn seated(grid: &SpatialGrid, inst: &Instances) -> Vec<u32> {
     limbs
 }
 
-/// The run of `curve` each floret of `inst` hangs on.
+/// Where each floret of `inst` is held: at the seat of its cluster, or where
+/// its own stalk, `pedicel` metres at the longest, leaves the wood.
 #[cfg(feature = "geometry")]
-pub(crate) fn seats(curve: &crate::surface::Curve, inst: &Instances) -> Vec<u32> {
+pub(crate) fn held(inst: &Instances, pedicel: f64) -> Vec<crate::math::Vec3> {
+    let mut seat = None;
+    let mut all: Vec<_> = (0..inst.len())
+        .rev()
+        .map(|i| {
+            let at = inst.position(i);
+            if withered(inst.leaves[i]) {
+                seat = Some(at);
+            }
+            // A stalk is straight, along the floret's own axis.
+            seat.unwrap_or_else(|| {
+                let grown = inst.development.get(i).map_or(255, |stage| stage[3]);
+                let m = inst.matrix(i);
+                let axis = crate::math::Vec3::new(m[4].into(), m[5].into(), m[6].into());
+                at - axis.normalized() * (pedicel * f64::from(grown) / 255.)
+            })
+        })
+        .collect();
+    all.reverse();
+    all
+}
+
+/// The run of `curve` each floret grows on, `held` where `held` says.
+#[cfg(feature = "geometry")]
+pub(crate) fn seats(curve: &crate::surface::Curve, held: &[crate::math::Vec3]) -> Vec<u32> {
     let sample = |(run, limb): (usize, &crate::surface::CurveRun)| {
         let points = &curve.points[limb.first as usize..][..limb.count as usize];
         points.iter().map(move |p| SamplePoint {
@@ -228,7 +253,13 @@ pub(crate) fn seats(curve: &crate::surface::Curve, inst: &Instances) -> Vec<u32>
     };
     let samples: Vec<_> = curve.runs.iter().enumerate().flat_map(sample).collect();
     curve.bounds().map_or(Vec::new(), |bounds| {
-        seated(&SpatialGrid::build(&samples, bounds), inst)
+        let grid = SpatialGrid::build(&samples, bounds);
+        let one = held.chunk_by(|a, b| a == b);
+        one.flat_map(|c| {
+            let limb = grid.nearest([c[0].x as f32, c[0].y as f32, c[0].z as f32]);
+            std::iter::repeat_n(limb, c.len())
+        })
+        .collect()
     })
 }
 

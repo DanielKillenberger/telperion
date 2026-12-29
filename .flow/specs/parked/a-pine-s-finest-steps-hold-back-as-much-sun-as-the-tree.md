@@ -18,7 +18,7 @@ Pine of 40 years, share of the tree's own brightness with the sun ahead, 29 Dec 
 | Release check, WebGL, one tree | 1.028 | 1.057 | 1.055 | 1.098 | 1.087 |
 | Direct sun alone, on the processor | 0.999 | 1.038 | 1.052 | 1.064 | 1.059 |
 
-- Three trees read 1.107, 1.114 and 1.104 at 0.10 m under WebGPU. The bound is 1.10, so the release check is red there. GitHub's tests and `gate.py` do not grow this tree.
+- Three trees read 1.107, 1.114 and 1.104 at 0.10 m under WebGPU. The bound is 1.10, so the release check was red there until this one step was allowed 1.12 (Decision Context). GitHub's tests and `gate.py` do not grow this tree.
 - Before `a-step-s-needles-are-as-bright-as-the-tree-s-from-both` the same step read 0.98, and rose from 0.28 m on by about as much. The dark steps hid it.
 - The third row is `in_the_sun` of `steps/tests/sun.rs` asked of this tree with `finest` at 0.07. It knows no gloss, no tint and no renderer, so most of the rise is direct sun that passes between a step's own pieces.
 - It appears where a group is about as small as the shadow map's bias of 5 cm. Without a bias the same reading falls with finer steps, from 1.24 at 0.28 m to 0.79 at 0.07 m.
@@ -37,7 +37,8 @@ Pine of 40 years, share of the tree's own brightness with the sun ahead, 29 Dec 
 
 ## Decision Context
 
-- 29 Dec 2026, host: no limit hides it, and the red step is named in the pull request that found it.
+- 29 Dec 2026, host: no limit hides it, and the red step is named in the pull request that found it. Replaced the same day by the next line.
+- 29 Dec 2026, owner: "Yes, allow 12 % for this one step". The release check lets the pine of 40 years be up to 1.12 of the tree against the sun in its 0.10 m step, under WebGPU alone. R2 stays at 10 %: the cure is still wanted, and it takes that entry out again.
 
 ## Open Questions
 

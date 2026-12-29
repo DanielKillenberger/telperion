@@ -1,7 +1,7 @@
 //! How a tree is drawn at a few places along its limbs, read from the samples
 //! its runs are swept over.
-use super::{rings, samples, shoulders, Sample, SurfaceExtra, SurfaceParams};
-use crate::pipeline::grow::Solid;
+use super::{curve::HAIR, rings, samples, shoulders, Sample, SurfaceExtra, SurfaceParams};
+use crate::pipeline::{grow::Solid, SLIVER_M};
 use crate::tree::{CutPlace, SawPlane, Seen, Tree};
 use crate::Result;
 
@@ -45,6 +45,57 @@ pub(crate) fn outline(
         }
     };
     Ok(places.iter().map(read).collect())
+}
+
+/// Where each limb that goes through one of `near` first enters `region`, by the
+/// rule the standing tree is parted by (`Curve::parting`): the node it is on the
+/// way to there, and the share of the way from the node before. A side limb is
+/// drawn from a foot within its bearer, which may lie before that node.
+pub(crate) fn entered(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    extra: SurfaceExtra,
+    (region, near): (&Solid, &[u32]),
+) -> Result<Vec<(u32, f64)>> {
+    let paths = shoulders::paths_with(tree, true)?;
+    let distance = rings::distances(tree)?;
+    let run_of = |&n: &u32| paths.node_to_path[n as usize];
+    let mut runs: Vec<_> = near.iter().map(run_of).collect();
+    runs.sort_unstable();
+    runs.dedup();
+    let mut line = Vec::new();
+    let mut first = |run: usize| {
+        let run = &paths.runs[run];
+        samples::sample_path(
+            tree, height, params, extra, &paths, run, &distance, &mut line,
+        );
+        let at = first_entry(&line, region)?;
+        let nodes = &paths.nodes[run.start..run.end];
+        let k = (1..nodes.len()).find(|&k| distance[nodes[k]] >= at)?;
+        let [below, on] = [nodes[k - 1], nodes[k]];
+        let (mut from, mut longer) = (distance[below], 1.0);
+        if k == 1 && !run.trunk {
+            let end = tree.nodes[on].position;
+            let way = end.distance(tree.nodes[below].position).max(SLIVER_M);
+            (from, longer) = (line[0].d, end.distance(line[0].p) / way);
+        }
+        let left = (distance[on] - at) / (distance[on] - from).max(SLIVER_M);
+        Some((on as u32, 1.0 - left * longer))
+    };
+    Ok(runs.into_iter().filter_map(&mut first).collect())
+}
+
+/// How far along `line` first goes into `region`, but for a cut that already
+/// ended it.
+fn first_entry(line: &[Sample], region: &Solid) -> Option<f64> {
+    let (foot, end) = (line.first()?.d + HAIR, line.last()?.d);
+    let into = line.windows(2).find_map(|pair| {
+        let [a, b] = [&pair[0], &pair[1]];
+        let (share, _) = region.entered(a.p, b.p)?;
+        (b.d > foot).then(|| (a.d + (b.d - a.d) * share).max(foot))
+    });
+    into.filter(|at| end - at >= SLIVER_M)
 }
 
 /// Where the line drawn through `line` enters `region`, nearest to `at`, and by

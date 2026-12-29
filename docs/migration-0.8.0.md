@@ -1,6 +1,6 @@
 # From 0.7.0 to the next release
 
-Not released yet. Only the Unreal plugin changes. Everything new is in the [changelog](../CHANGELOG.md).
+Not released yet. Only the Unreal plugin asks for changes. Everything new is in the [changelog](../CHANGELOG.md).
 
 ## Unreal
 

@@ -335,7 +335,7 @@ impl GrowthSession {
         let input = pipeline::GrowInput::of(&self.family)?;
         let setting = pipeline::grow::Setting::of(&input);
         let family = &self.family;
-        let outline = |tree: &_, places: &_| pipeline::outline(family, tree, region, places);
+        let outline = pipeline::DrawnLimbs { family, region };
         self.inner
             .cut_with(region, setting, (tool, grain), &outline)
     }
@@ -459,6 +459,7 @@ impl GrowthSession {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
+            age: Some(at),
             detail,
             clustered,
             ..pipeline::Request::drawn()
@@ -480,6 +481,7 @@ impl GrowthSession {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
+            age: Some(at),
             motion: true,
             detail,
             wood_radial_cap,
@@ -551,15 +553,21 @@ impl GrowthSession {
                 })
                 .collect();
         }
-        let has_bloom = (!tree.blooms.is_empty() || !tree.wood_blooms.is_empty())
-            && family_at.bloom.lasts > 0.0;
+        // The rows the flowers are placed by, the overrides laid over them.
+        let applied = family_at.applied();
+        let bloom = applied.bloom;
+        let has_bloom = (!tree.blooms.is_empty()
+            || !tree.wood_blooms.is_empty()
+            || pipeline::fronds_flower(&applied))
+            && bloom.lasts > 0.0;
         let bloom_season = if has_bloom {
-            (family_at.bloom.opens + 0.5 * family_at.bloom.lasts).rem_euclid(1.0)
+            (bloom.opens + 0.5 * bloom.lasts).rem_euclid(1.0)
         } else {
-            family_at.bloom.phase(at)
+            bloom.phase(at)
         };
         let request = pipeline::Request {
             season: Some(bloom_season),
+            age: Some(at),
             motion: true,
             detail,
             wood_radial_cap,
