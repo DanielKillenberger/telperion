@@ -124,8 +124,9 @@ seen by somebody before it is published.
   fitted, and no bark row can be moved.
 - **Physiology** (`/traits/wood`) is never moved, since the maker holds no
   source for it. It comes whole from the start the agent names as the nearest
-  timber (`wood`), and `start` without one is refused; how long a leaf lives
-  (`leafYears`) comes with the leaves. No row is set that
+  timber (`wood`), and `start` without one is refused; a leaf's own rows among
+  them, how long it lives, its mass dry and wet and what it breathes, come with
+  the leaves. No row is set that
   the catalogue does not list as live, and the few the server names itself it
   finds by the field they move, so a parameter added or renamed is met without a
   change here. A whole group moved, as `/traits/form`, is not.

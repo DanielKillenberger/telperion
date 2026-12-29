@@ -51,9 +51,11 @@ const SHOWN: [&str; 2] = ["displayphase", "seasonadvance"];
 /// compound one, and the small leaves at the foot of a plain one.
 const COMPOUND: [&str; 4] = ["leaflet", "rachis", "pinna", "axillaryflush"];
 
-/// How long a leaf lives stands among the wood's rows and is the leaf's: one that
-/// lives two years turns no colour in autumn.
-const LIFE: &str = "/traits/wood/leafyears";
+/// A leaf's own economy, among the wood's rows: how long it lives, what it weighs
+/// dry and wet, and what it breathes. They belong together, for a leaf of one
+/// summer at an evergreen's price pays for itself nowhere, and one that lives two
+/// years turns no colour in autumn.
+const ECONOMY: [&str; 4] = ["leafyears", "lmac", "leafwetkgm2", "leafdarkresprate"];
 
 /// The part `entry` shapes; none where it is habit, flower or both.
 pub fn of(entry: &Entry) -> Option<Part> {
@@ -71,7 +73,8 @@ pub fn of(entry: &Entry) -> Option<Part> {
     if path.starts_with("/bloom/") || (path.starts_with("/material/") && flower) {
         return Some(Part::Flowers);
     }
-    if path.starts_with("/element/") || path == LIFE {
+    let priced = || path.starts_with("/traits/wood/") && ECONOMY.contains(&name);
+    if path.starts_with("/element/") || priced() {
         return Some(Part::Leaves);
     }
     if path.starts_with("/canopy/") {
@@ -128,17 +131,18 @@ mod tests {
     use telperion_core::{catalogue::entry, params};
 
     #[test]
-    fn a_leaf_brings_how_long_it_lives_and_turns_red_on_an_evergreens_wood() {
-        let [mut spruce, maple] =
-            ["norway-spruce", "japanese-maple"].map(|id| params::by_identity(id).unwrap());
-        spruce.traits.wood.leaf_years = spruce.traits.wood.leaf_years.max(2.);
-        let both = taken(&spruce, &maple, Part::Leaves).unwrap();
-        let mut wood = spruce.traits.wood;
-        wood.leaf_years = maple.traits.wood.leaf_years;
+    fn a_leaf_brings_its_own_economy_to_another_trees_timber() {
+        let [palm, maple] =
+            ["date-palm", "japanese-maple"].map(|id| params::by_identity(id).unwrap());
+        let [timber, leaf] = [palm.traits.wood, maple.traits.wood];
+        let mut wood = timber;
+        (wood.leaf_years, wood.lma_c) = (leaf.leaf_years, leaf.lma_c);
+        wood.leaf_wet_kg_m2 = leaf.leaf_wet_kg_m2;
+        wood.leaf_dark_resp_rate = leaf.leaf_dark_resp_rate;
+        assert!(timber.leaf_years >= 2. && leaf.leaf_years == 1.);
+        assert!(timber.lma_c != leaf.lma_c);
+        let both = taken(&palm, &maple, Part::Leaves).unwrap();
         assert_eq!(format!("{:?}", both.traits.wood), format!("{wood:?}"));
-        assert_eq!(both.traits.wood.leaf_years, 1.);
-        // Nothing but the leaves' own start may move it.
-        assert!(LIFE.starts_with(rows::GUARDED));
     }
 
     #[test]
