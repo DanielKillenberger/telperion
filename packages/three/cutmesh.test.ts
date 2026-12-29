@@ -66,6 +66,31 @@ it("hands a large crown to the card over many frames, however its leaves fall", 
   }
 }, 30_000);
 
+it("gives a frame no step that would take it past its share, were it as long as the last", async () => {
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  const worked = async (steps: number[], since = 0) => {
+    const each = [0];
+    now = frames = 0;
+    await spread(function* () {
+      for (const step of steps) {
+        now += step;
+        each[frames] = (each[frames] ?? 0) + step;
+        yield 0;
+      }
+    }(), since);
+    return each;
+  };
+  try {
+    expect(await worked([2, 2, 2, 2, 2])).toEqual([6, 4]);
+    // One that is long by itself has the frame alone, and what was done before counts.
+    expect(await worked([7, 1, 1])).toEqual([7, 2]);
+    expect(await worked([1, 1, 1], -5)).toEqual([1, 2]);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
 it("closes the gaps of a crown by a few uploads, none past its new end", () => {
   const all = crown(20_000), { mesh } = all, slots = Uint32Array.from({ length: 6000 }, (_, k) => k < 3000 ? 5 * k : 14_000 + k);
   let calls = 0;

@@ -67,27 +67,28 @@ export function bytes({ attributes, index }: BufferGeometry): number {
 const room = <T extends TypedArray>(of: T, length: number) => new (of.constructor as new (length: number) => T)(length);
 
 /** Milliseconds of work, and bytes to upload, one frame is given. */
-const WORK = 4;
+const WORK = 6.5;
 export const BYTES = 3e6;
 /** Placements a step goes over without a look at the clock. */
-const STEP = 1 << 14;
-const frame = () => new Promise<void>(done => {
+const STEP = 1 << 13;
+export const frame = () => new Promise<void>(done => {
   if (typeof requestAnimationFrame === "undefined" || document.hidden) setTimeout(done);
   else requestAnimationFrame(() => done());
 });
 /** Runs `work`, each step of which says how many bytes it has made ready, a
- * frame's worth at a time, until the frame that uploads the last is over. What
- * the first of them has done already began at `since`. */
+ * frame's worth at a time: a step is counted on to take as long as the one
+ * before. What the first of them has done already began at `since`. */
 export async function spread(work: Iterable<number>, since = performance.now()): Promise<void> {
-  let ready = 0;
+  let ready = 0, last = since;
   for (const more of work) {
+    const now = performance.now(), next = now + now - last;
     ready += more;
-    if (performance.now() - since < WORK && ready < BYTES) continue;
+    last = now;
+    if (next - since < WORK && ready < BYTES) continue;
     await frame();
-    since = performance.now();
+    since = last = performance.now();
     ready = 0;
   }
-  if (ready) await frame();
 }
 
 /** Some vertices of a geometry, or points between two each of them, and the
@@ -156,7 +157,7 @@ export function* filled(parts: readonly Part[], stems = false): Generator<number
       }
       const of = points!, shares = new Float32Array(of.buffer, of.byteOffset, of.length / 2);
       for (let p = 0; p < of.length; p += 4, row++) {
-        if (p % 16384 === 0) yield 0;
+        if (p % 8192 === 0) yield 0;
         // A limb's name has no middle, and the turn round the bark ends where it starts.
         const share = rides ? 0 : shares[p / 2 + 1];
         for (let c = 0, at = row * itemSize, i = of[p] * itemSize, j = of[p + 1] * itemSize; c < itemSize; c++) {
@@ -214,9 +215,9 @@ export function* copied(mesh: InstancedMesh, slots: Uint32Array, stem?: (slot: n
   const own = new Map<Rows["from"], Rows["from"]>(), { attributes, index } = mesh.geometry, geometry = new BufferGeometry();
   for (const { array, width, from } of rows(mesh)) {
     const into = room(array, slots.length * width), whole = words(into, width), all = words(array, width);
-    for (let k = 0, from = 0, next = STEP / 2; k < slots.length; from = k) {
+    for (let k = 0, from = 0, next = STEP; k < slots.length; from = k) {
       if (k > next) {
-        next = k + STEP / 2;
+        next = k + STEP;
         yield 0;
       }
       while (++k < slots.length && slots[k] === slots[k - 1] + 1);
@@ -283,7 +284,7 @@ export function* closed({ mesh, held }: Crown, slots: Uint32Array): Iterable<num
   for (let to = slots.length; to;) {
     let from = to, cost = 0;
     const spans: [number, number][] = [];
-    for (; from && cost < BYTES / 2 && to - from < 8192; from--) {
+    for (; from && cost < BYTES / 2 && to - from < STEP / 2; from--) {
       const slot = slots[from - 1], span = spans.at(-1);
       // Past the end by then.
       if (slot >= mesh.count - (to - from) - 1) continue;

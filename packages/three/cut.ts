@@ -9,7 +9,7 @@
 import { BufferAttribute, InstancedMesh, Mesh, type BufferGeometry, type Group, type InterleavedBufferAttribute, type Object3D } from "three";
 import type { CutAnswer, CutFaces, CutHeld, CutMade, CutOptions, CutPlane, CutRegion, CutRequest, CutTool } from "telperion";
 import { faceGeometries, faceMaterial, SPECK, type Ends, type Skin } from "./cutface";
-import { byRow, bytes, copied, dealt, filled, free, like, numbered, parted, pieces, rows, some, spread, type Crown, type Part } from "./cutmesh";
+import { byRow, bytes, copied, dealt, filled, frame, free, like, numbered, parted, pieces, rows, some, spread, type Crown, type Part } from "./cutmesh";
 import { DRAWN } from "./light.webgpu";
 import { falling, still, take, type CutPiece, type Fall } from "./cutpiece";
 import { Stems } from "./cutstems";
@@ -184,9 +184,12 @@ export class Cutter {
       this.of.tree.add(...pieces);
       const old = this.faces, refine = this.bare(made, fall);
       try {
-        await this.part(made, fall, since);
-        this.drop(old, made, fall);
-        await this.spread(this.shed(made, fall));
+        await this.spread(function* (this: Cutter) {
+          yield* this.part(made, fall);
+          this.drop(old, made, fall);
+          yield 0;
+          yield* this.shed(made, fall);
+        }.call(this), since);
       } catch (error) {
         for (const piece of pieces) piece.dispose();
         throw error;
@@ -238,7 +241,7 @@ export class Cutter {
     this.gain(mesh);
     this.faces = [...this.faces, { mesh, rows: faces.rows, runs }];
     for (const [to, mesh] of others) take(fall, to, mesh);
-    return finer => this.spread(function* (this: Cutter) {
+    return finer => frame().then(() => this.spread(function* (this: Cutter) {
       if (this.of.parts.includes(mesh)) {
         const [[, geometry]] = faceGeometries(finer, ends, 1);
         mesh.geometry.dispose();
@@ -258,7 +261,7 @@ export class Cutter {
         yield vertices ? bytes(face) : face.index!.array.byteLength;
         vertices = false;
       }
-    }.call(this));
+    }.call(this)));
   }
 
   /** Gives the pieces the faces in `old` whose limbs' ends fall with them. */
@@ -289,48 +292,46 @@ export class Cutter {
   }
 
   /** Parts the wood. */
-  private async part({ chunks, added, lots }: CutMade, fall: Fall, since: number): Promise<void> {
-    const { wood } = this, had = wood.slice(), old: Mesh[] = [], falls: [number, Mesh][] = [], gain = this.gain.bind(this);
+  private *part({ chunks, added, lots }: CutMade, fall: Fall): Iterable<number> {
+    const { wood } = this, had = wood.slice(), old: Mesh[] = [], falls: [number, Mesh][] = [];
     const stay: Part[] = [], goes: Part[] = [];
     const from = wood.find(Boolean)!, made = (geometry: BufferGeometry, of: Mesh) => like(new Mesh(geometry, of.material), of);
-    await this.spread(function* () {
-      for (const [k, chunk] of chunks.entries()) {
-        const mesh = wood[k]!;
-        if (!chunk) continue;
-        old.push(mesh);
-        wood[k] = undefined;
-        if (typeof chunk === "number") {
-          falls.push([chunk - 1, mesh]);
-          continue;
-        }
-        const { geometry } = mesh, { stays, falls: heaviest } = chunk;
-        if (stays.index.length) gain(wood[k] = made(some(geometry, stays.index), mesh));
-        stay.push({ geometry, count: stays.points.length / 4, points: stays.points });
-        yield stays.index.byteLength;
-        if (!heaviest) continue;
-        if (heaviest.index.length) take(fall, 0, made(some(geometry, heaviest.index), mesh));
-        goes.push({ geometry, count: heaviest.points.length / 4, points: heaviest.points });
-        yield heaviest.index.byteLength;
+    for (const [k, chunk] of chunks.entries()) {
+      const mesh = wood[k]!;
+      if (!chunk) continue;
+      old.push(mesh);
+      wood[k] = undefined;
+      if (typeof chunk === "number") {
+        falls.push([chunk - 1, mesh]);
+        continue;
       }
-      // The held tree has the divided triangles that stay in chunks behind its others.
-      for (const some of dealt(stay, added)) {
-        const mesh = made(yield* filled(some), from);
-        gain(mesh);
-        wood.push(mesh);
-        yield bytes(mesh.geometry);
-      }
-      for (const some of dealt(goes, pieces(goes.reduce((n, { count }) => n + count, 0)))) {
-        const mesh = made(yield* filled(some), from);
-        take(fall, 0, mesh);
-        yield bytes(mesh.geometry);
-      }
-      for (const { piece, lot: { index, parts } } of lots) {
-        const geometry = yield* filled(parts.map(part => ({ ...part, geometry: had[part.chunk]!.geometry })), !!fall.pieces[piece].twigs);
-        geometry.setIndex(new BufferAttribute(index, 1));
-        take(fall, piece, made(geometry, from));
-        yield bytes(geometry);
-      }
-    }(), since);
+      const { geometry } = mesh, { stays, falls: heaviest } = chunk;
+      if (stays.index.length) this.gain(wood[k] = made(some(geometry, stays.index), mesh));
+      stay.push({ geometry, count: stays.points.length / 4, points: stays.points });
+      yield stays.index.byteLength;
+      if (!heaviest) continue;
+      if (heaviest.index.length) take(fall, 0, made(some(geometry, heaviest.index), mesh));
+      goes.push({ geometry, count: heaviest.points.length / 4, points: heaviest.points });
+      yield heaviest.index.byteLength;
+    }
+    // The held tree has the divided triangles that stay in chunks behind its others.
+    for (const some of dealt(stay, added)) {
+      const mesh = made(yield* filled(some), from);
+      this.gain(mesh);
+      wood.push(mesh);
+      yield bytes(mesh.geometry);
+    }
+    for (const some of dealt(goes, pieces(goes.reduce((n, { count }) => n + count, 0)))) {
+      const mesh = made(yield* filled(some), from);
+      take(fall, 0, mesh);
+      yield bytes(mesh.geometry);
+    }
+    for (const { piece, lot: { index, parts } } of lots) {
+      const geometry = yield* filled(parts.map(part => ({ ...part, geometry: had[part.chunk]!.geometry })), !!fall.pieces[piece].twigs);
+      geometry.setIndex(new BufferAttribute(index, 1));
+      take(fall, piece, made(geometry, from));
+      yield bytes(geometry);
+    }
     for (const mesh of old) this.lose(mesh);
     for (const [stem, mesh] of falls) take(fall, stem, mesh);
     for (const mesh of old) if (!mesh.parent) free(mesh);
