@@ -62,7 +62,9 @@ def grown(species, rows, seed, age, how="true"):
     # A species whose scans show its shoots, and whose own are drawn too thin, says 0.
     p = tree.points(seed, *((species.get("thinnest", 0.005), 0.3) if how == "hard" else ()))
     p -= [0, 0, p[:, 2].min()]
-    return measured(Traced(p), p)
+    told = measured(Traced(p), p)
+    told["figures"][FULL] = [filled(tree.wood()) * SEEN]
+    return told
 
 
 def held_small():
@@ -295,7 +297,7 @@ if __name__ == "__main__":
     if what == "scans":
         scans(species)
     elif what == "prove":
-        prove(species, [started, *(json.load(open(f)) for f in rest)])
+        prove(species, [json.load(open(f)) for f in rest] or [started])
     elif what == "climb":
         since = json.load(open(rest[2])) if len(rest) > 2 else None
         climb(species, float(rest[0]), int(rest[1]), since)

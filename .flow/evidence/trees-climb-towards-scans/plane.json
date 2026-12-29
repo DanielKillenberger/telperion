@@ -207,6 +207,14 @@
   "wanderHi": [
    0,
    2.1
+  ],
+  "twigForkProb": [
+   0,
+   1
+  ],
+  "twigReachM": [
+   0.4,
+   3
   ]
  },
  "incomparable": [

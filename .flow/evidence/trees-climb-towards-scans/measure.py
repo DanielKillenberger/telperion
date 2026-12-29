@@ -22,7 +22,8 @@ FAMILIES = {
     "size": ("height", "breast"),
 }
 FULL = FAMILIES["fullness"][1]
-# Our own wood reads 1.08 to 1.13 times fuller as a scan with its losses, on six sets of trees.
+# A scan loses wood under some thickness nobody has measured. Read as points, our own
+# wood is 1.3 times fuller with every twig seen and .9 to 1.1 with none under 5 mm: the middle.
 SEEN = 1.1
 # These count whatever the proof says: size matches the trees, and a scan that
 # misses no twig would read ours fuller still.
