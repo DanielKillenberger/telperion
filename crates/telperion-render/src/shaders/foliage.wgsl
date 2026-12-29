@@ -666,8 +666,9 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     let diffuse = leaf_fill(sky_mean, own, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
-        environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
+    let access = select(leaf_access(shade.sky, bounce_tint, u.crown_shade.x), vec3f(1.0), flower);
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded * access,through,
+        environment * access,underside * access,mirrors,front,margin,rough,refl_filter) + diffuse * access;
     // A flower's stalk and its cup: their colour under the light the face
     // reads, with nothing passed through or mirrored. The organ's block
     // carries both in the wood's rows (`frame.rs`).

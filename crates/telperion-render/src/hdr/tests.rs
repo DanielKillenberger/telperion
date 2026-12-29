@@ -342,7 +342,7 @@ fn half_white(grade: Grade, leaving: Leaving) -> Option<Vec<u8>> {
     let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor::default());
     let mut background = wgpu::Color::BLACK;
     if matches!(leaving, Leaving::FineWood) {
-        background.a = -0.75;
+        background.a = -0.875; // The stroke covers one eighth of the pixel.
     }
     let black = wgpu::LoadOp::Clear(background);
     let picture = hdr.scene().colour;

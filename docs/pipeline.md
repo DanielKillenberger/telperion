@@ -221,6 +221,17 @@ The CPU mesh is written in chunks of at most 65,536 vertices (`SurfaceChunk`, fn
 4. `emit` writes every ring's vertices and indices, four lanes a ring, by an indirect dispatch.
 5. `draws` writes the two indirect draws, tubes and ribbons.
 
+The width that gets a shoot onto the sample pattern and the width that
+colours the picture can differ. In a four-sample lit view, `ribbon.wgsl`
+records the excess over physical width. For a gathered twig, all the wood
+in its box counts toward that physical width. The strip stores its excess
+in the bits of the normal that a tube uses for the root valley. The wood
+shader measures how far the real strip crosses the pixel and sends that
+area minus one in the colour's alpha. `hdr_post.wgsl` shares the area
+between the samples hit and estimates the light behind them from a free
+sample in the pixel or a neighbour. If none is visible, the wood stays
+opaque. Depth and shadow sampling keep the rasterised width.
+
 Furrowed bark has one relief (`bark-relief-that-is-clean-close-and-lasts-with-distance`). A point of the bark stands `bark_relief_metres * height` off the smooth wood along its normal, `height` read from the bark atlas. `bark_mesh_share` says how much of that the mesh carries: all of it on furrowed wood too stout to bear leaves, none on twigs, papery bark and ridges under 5 mm, which keep the traced ray. The ray cuts only what the mesh leaves, so no furrow is cut twice. Vertices stand four pixels apart and never closer than 5 mm (`bark_mesh_spacing`); the height is read at the atlas level as wide as that spacing, and past half a ridge the mesh hands the relief to the shaded normal by degree. No distance in metres takes part. The sides and pieces double as the eye nears, so vertices nest. Rings and stretches of a cluster that stand outside the view are cut eight times coarser. A view past its budget keeps the relief at scale 2, spaces it twice as wide at 4 and leaves it to the ray at 8. In the forest a segment of 512 vertices or more is emitted in slices of four rings by a second indirect dispatch, because one workgroup walking a whole trunk segment held the frame at 1 m. The shaded normal is the smooth wood's plus the atlas's slope. The sun's map holds the smooth wood, and the bark shades itself by its march towards the sun. A curve whose bark carries relief (`Curve::sine_furrow`) drops the coarse mesh's sine lobes, in the drawn mesh and in the fillets cut against it, since a skirt fitted to lobes nobody draws stands proud of the trunk. A skirt reads its bearer's bark through `Curve::bark_chart`, where the bearer draws it, the flare's fan towards its roots included, and stands no lower than the bearer until it has left it (`bark_skirt_lift`). The screen's occlusion and the bark's own see the same furrow, so the deeper holds, not their product (`bark_probe`); a furrow's shaded wall takes light from the sunlit wall across it (`bark_bounce`).
 
 A view's budget is its pixels times a bound a pixel on rings, vertices, tube indices and ribbon indices (host decision 19, `curve/target.rs`). A view past its budget is drawn at a coarser scale and reports it. Points, records, vertices and indices are each bound in two slices of at most WebGPU's default 128 MB, so the same passes bind in a browser (host decision 21).
@@ -254,6 +265,11 @@ Six rules give a piece the light of its leaves, all found by measuring. It is tu
 What a leaf covers, here and in the forest's groups and the coarser meshes of a leaf, is what lies inside its drawn outline (`foliage/margin.rs`), not the mesh that carries it: many small lobed leaves close more of each other's gaps than a few large ones, and steps solved on the plain mesh left a maple up to a quarter thinner. A step for three.js is the one exception (`cuts_steps`): where its coarse leaf mesh spills no more than 5 % past the outline, as a birch's does, the step is drawn with that mesh whole and has no mask, because three.js reads the outline once a pixel and would take the rim of a small leaf away twice. It is still solved by the outline, and what spills makes it 1 to 1.5 % too full just under the limit. The forest's groups are always cut. Only how wide the twigs are gathered still goes by the plain meshes.
 
 `steps/tests/sun.rs` holds what the sun reaches of a step beside what it reaches of the tree, looking at both in depth from the eye and from the sun. `steps/tests.rs` holds height, outline, cover and the share of wood from eight sides that were not solved on, for five species and four young trees; bare ones it holds in height and cover, and prints their outline, since a twig is thinner than its samples. `tests/browser/three-steps.mjs` holds height, outline, cover and brightness in pictures: of two small trees in the steps seen from near, and before a release of a bare tree and the grown ones in every step, the steps wider than an eighth of the tree from overhead as well.
+
+In Studio and the forest, the fraction of sky a leaf sees governs its
+indirect light at every level. `leaf_access` in `canopy.wgsl` gives the
+open directions sky light and the others light filtered through nearby
+leaves. The direct beam has its own shadow and transmission.
 
 ## Why not a resolver
 

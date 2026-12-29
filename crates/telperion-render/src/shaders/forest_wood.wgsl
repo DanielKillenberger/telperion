@@ -77,7 +77,7 @@ struct Varying {
     // The rest position in the tree's frame and its carving's slot, if any.
     @location(8) rest: vec4f,
     @location(9) @interpolate(flat) carve: u32,
-    // The root valley's depth, how far the bark's relief has moved the mesh
+    // The valley depth or signed ribbon excess, how far the bark's relief has moved the mesh
     // in metres, how much of it the mesh leaves to the ray, and papery
     // bark's gate on it.
     @location(10) relief: vec4f,
@@ -202,7 +202,7 @@ fn vertex(
     out.fade = tree.pos_yaw.w;
     out.rest = vec4f(position, offset);
     out.carve = slot;
-    out.relief = vec4f(unpack_low(normal.z), lift, held, tree.bark_relief_b.z);
+    out.relief = vec4f(section_relief(normal.z, lift, held), tree.bark_relief_b.z);
     // INSPECT out.inspection = inspect_wood(u32(tree.crown_min_valid.w) >> 2u, vertex_id, coord.x, select(distance(local_pos, position), 0.0, felled));
     return out;
 }
@@ -399,7 +399,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let patch_cover = cover * mat.lichen.w;
     let weather = bark_weathering(
         above, radius, n, mottle, recess, cavity,
-        fork_socket, mat.bark.w, patch_cover, in.relief.x, arc, in.surface.x, footprint, mat.crown_shade.z,
+        fork_socket, mat.bark.w, patch_cover, max(0.0, in.relief.x), arc, in.surface.x, footprint, mat.crown_shade.z,
     );
     let damp = weather.damp;
     let bare_colour = clamp(mix(wood, mat.lichen.rgb, patch_cover) * weather.stain,
@@ -458,6 +458,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let ny = dpdy(n);
     let to_eye = normalize(u.eye.xyz - in.world);
     let course = round_course(dpdx(in.world), dpdy(in.world), in.surface.yz, dpdx(in.surface.yz), dpdy(in.surface.yz));
+    let opacity = wood_alpha(in.relief.x, in.relief.z);
     let whole = round_mean(course, to_eye, u.sun_direction.xyz);
     let resolved = round_resolved(radius * in.clip.w * u.eye.w);
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
@@ -492,7 +493,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         mean = wood_thin(whole, skin, crown_occ, mat.leaf_front.rgb, shadow, ss.x, ibl_diffuse(whole.xyz))
             + skin * bank_fill(in.world, whole.xyz, ss.x);
         if (resolved <= 0.0) {
-            return vec4f(tone(forest_haze(in.world, mean)), 1.0);
+            return vec4f(tone(forest_haze(in.world, mean)), opacity);
         }
     }
 

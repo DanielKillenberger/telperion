@@ -6,6 +6,15 @@
 // (`material_math.wgsl`), and the light a leaf and the wood take from the crown
 // around them beside it (`crown_light.wgsl`).
 
+// Open directions admit the whole sky. The rest see light scattered by
+// the neighbouring tissue, even deep inside a crown. Use the same response
+// to crown shade as leaf_shade, including its open setting at zero.
+fn leaf_access(sky: f32, bounce: vec3f, strength: f32) -> vec3f {
+    let covered = (1.0 - sky) * saturate(2.4 * strength);
+    let scattered = 0.07 * LEAF_TISSUE + 0.4 * bounce;
+    return mix(vec3f(1.0), scattered, covered);
+}
+
 // Resolve the two axes of signed leaf coordinates on the actual triangle,
 // including reflected UVs. A degenerate mapping contributes no tilt.
 fn leaf_normal(n: vec3f, world: vec3f, coord: vec2f, encoded: vec2f, face_sign: f32, blur: f32) -> vec3f {

@@ -61,6 +61,25 @@ fn unpack_low(word: f32) -> f32 {
     return f32(bitcast<u32>(word) & 127u) * (1.0 / 127.0);
 }
 
+// A root valley and a widened ribbon never occupy the same section.
+// On a strip, the lane holding the root valley carries the signed
+// extra width. The bark relief lane interpolates the across coordinate.
+fn section_relief(z: f32, lift: f32, held: f32) -> vec3f {
+    let lane = extractBits(bitcast<u32>(z), 7u, 2u);
+    let share = unpack_low(z);
+    let strip = lane != 0u && share > 0.0;
+    return vec3f(select(share, -share, strip), lift, select(held, f32(lane) - 2.0, strip));
+}
+
+// Intersect the physical strip with this pixel along the shorter axis.
+// Negative alpha carries the complement of the area to the composite.
+fn wood_alpha(share: f32, across: f32) -> f32 {
+    let step = max(abs(dpdx(across)), abs(dpdy(across)));
+    let edges = (vec2f(-1.0, 1.0) * saturate(1.0 + share) - across) / max(step, 1e-6);
+    let extent = saturate(edges + 0.5);
+    return select(1.0, (extent.y - extent.x) - 1.0, share < 0.0);
+}
+
 // Premultiplication keeps ordinary vertices out of the parent chart
 // on mixed triangles. Both azimuths cross the rasterizer as circles.
 fn parent_varying(charts: BarkCharts) -> vec4f {

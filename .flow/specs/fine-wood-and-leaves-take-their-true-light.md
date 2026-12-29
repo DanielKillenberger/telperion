@@ -16,8 +16,14 @@ differences the grown leaves already carry, for every tree.
   only its physical share. Check a slow move in still air and wind against
   a much finer reference. Mean brightness of the hanging spray must be
   within a few percent, with no increase in flicker or visible crawling.
-  Keep shadow coverage unchanged. No sorting or extra overdraw.
+  Keep shadow sampling unchanged. No sorting or extra overdraw.
   Compare the finished hanging spray directly with physical width alone.
+  Test the tapered Studio shoot and eight streamed shoots against two
+  independent patterns at 64 samples. Keep the old threshold wherever
+  both the physical control and the product support it. Else check every
+  row against the control's light, with no blank rows. Check each row's
+  greatest jump in a slow pan and in wind. Show failures for the old
+  dark lines, the first dotted trial and missing tips.
 - R2. At every distance use each leaf's sky opening and the light passed
   through neighbouring foliage for indirect illumination. Preserve the
   direct light. Read form in the nearer beech and the crowns on the right,
@@ -31,7 +37,7 @@ differences the grown leaves already carry, for every tree.
 
 ## Boundaries
 
-No change to leaf grouping, growth, species, wind, camera, shadows,
+No change to leaf grouping, growth, species, wind, camera, shadow sampling,
 other renderers or scene parameters.
 
 ## Decision Context
@@ -41,6 +47,13 @@ The host requested this draft stacked on #515 at 7e056653e on 29 Dec
 width changed 20% of a hanging spray by over ten levels. Brightening
 young wood changed 3.6%. Sky weighting separated shaded foliage from 74
 and 58 to 66 and 41. Keep the difference while easing the darkest shade.
+
+The owner on 29 Dec 2026 said “physical twig width is SO much better”.
+The host accepted the continuous handoff between the gathered twig and
+its own shoot. Both the shadow and the colour draw lose the duplicate
+strip at the edge of a wide view. Only the colour draw weights the light
+by physical width. The quiet timing and peak memory comparison follow
+review, in the slot reserved by the host.
 
 | Check | Evidence |
 | --- | --- |
