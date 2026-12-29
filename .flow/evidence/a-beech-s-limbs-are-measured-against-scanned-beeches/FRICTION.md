@@ -21,3 +21,8 @@
 - 29 Dec 2026, a wrong count: `tips.py` counted every place where a tip had once stood as a living tip, so a merged file and a report said one in ten to twenty grows instead of about half. Checking the count against the tree's living tips, one line, would have caught it.
 - 29 Dec 2026, the climb: the first score hardly saw the crown's outline and not at all that growth had stopped at 26 m. A picture after ten minutes showed both. Looking at trees before a long search, not after it, would have saved about 30 minutes of climbing.
 - 29 Dec 2026, drawing: a picture takes one or two seconds at the card, and waiting for the card took up to 15 minutes.
+- 29 Dec 2026, open beeches: the table of the Munich set has four wrong trunk widths among twelve beeches, and three clouds are shorter than it says. Found by comparing cloud and table, a few minutes.
+- 29 Dec 2026, a false hope: three seeds showed that more creep parts low shoots from high ones. Nine seeds took it back. Asking for nine at once would have cost the same minute.
+- 29 Dec 2026, the joint climb: at load 35 to 50 a round took four to five minutes, because old open trees take 11 s each to grow and read. Timing one tree of each kind before starting would have saved 15 minutes.
+- 29 Dec 2026, a frozen row: ten rows were held to make the search smaller, one of them (`boughUpturn`) at a value chance had drawn. All limbs swept up until it was freed, half an hour of climbing lost. Held rows should stand at the preset's value.
+- 29 Dec 2026, the last reading: the open trees were first read against the fitted scans, because an empty list fell back to them in silence. An assert on the number of scans now stands there.
