@@ -483,7 +483,7 @@ fn every_stalk_triangle_is_wound_to_face_out() {
     assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
 }
 
-fn assert_closed_skin(e: &Element, first: u32) {
+pub(super) fn assert_closed_skin(e: &Element, first: u32) {
     let mut volume = 0.;
     let mut edges = std::collections::BTreeMap::new();
     for tri in e.indices.as_chunks::<3>().0 {

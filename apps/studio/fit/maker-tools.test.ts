@@ -12,7 +12,7 @@ import { fakeStudio, type Options } from "./testing";
 const tree = OPENING_PARAMS.family;
 const LOOK: Answer = { text: "Look.\n", tree, from: tree, season: "leaf", picture: { mimeType: "image/webp", data: "AAAA" },
   measures: { height_m: { is: 14, range: [13, 18], met: true }, sky: { is: 0.2, range: [0.07, 0.11], met: false } } };
-const START = { species: "Paper birch", scientific_name: "Betula papyrifera", from: { "silver-birch": 1 }, seen: {}, fruit: { none: "season" },
+const START = { species: "Paper birch", scientific_name: "Betula papyrifera", from: { "silver-birch": 1 }, seen: {}, fruit: { none: "season" }, wood: "silver-birch",
   sizes: { height_m: { low: 13, high: 18, source: "a garden's page" } } };
 
 /** A maker whose worker answers by hand. */

@@ -213,9 +213,10 @@ impl<H: Hands> Maker<'_, H> {
             false => format!("SEVERE: {}.", severe.join("; ")),
         };
         let answer = format!(
-            "Written: {written}\nBelief: {belief}.\n{faults}\nAt {} seeds:\n{}{seconds} s since begin, {} looks.\n",
+            "Written: {written}\nBelief: {belief}.\n{faults}\nAt {} seeds:\n{}{}{seconds} s since begin, {} looks.\n",
             grew.len(),
             aims::table(&m.aims, &mean),
+            aims::boughs(&mean),
             m.steps.len()
         );
         // Asked the same again, this is the answer.

@@ -1,3 +1,5 @@
+#[path = "species_metrics_body.rs"]
+mod body;
 #[path = "../../examples/species_metrics/mod.rs"]
 mod species_metrics;
 use serde_json::json;

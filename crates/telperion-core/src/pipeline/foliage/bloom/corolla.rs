@@ -314,6 +314,9 @@ pub(super) fn fused(p: &BloomParams, blade: &ElementParams) -> Result<Element> {
         wall.extend([a, b, b + k, a, b + k, a + k]);
     }
     wall.extend_from_slice(&e.indices[6 * ROWS * n..]);
+    let double = double::append(p, blade, &mut e);
+    e.indices.extend(&double[0]);
+    wall.extend(&double[1]);
     // The wall's sectors, and the fan that closes the throat at its foot.
     let sectors: Vec<Grid> = (0..n / SIDES)
         .map(|j| {
@@ -336,15 +339,18 @@ pub(super) fn fused(p: &BloomParams, blade: &ElementParams) -> Result<Element> {
             for grid in &lips {
                 deviation = deviation.max(thinned(&e, grid, along, across, &mut petals));
             }
+            petals.extend(&double[halved]);
             let whole = std::mem::take(&mut e.indices);
             let grown = cover::over(&mut e, &mut petals, &whole, Vec3::ZERO);
-            e.indices = whole;
-            Cut {
+            let mut cut = Cut {
                 petals,
                 deviation: deviation.max(wall_off(p)).max(grown),
                 stalk,
                 halved,
-            }
+            };
+            cut.deviation = double::off(&e, &double, &cut, &whole);
+            e.indices = whole;
+            cut
         })
         .into();
     let cut = |petals, deviation, stalk, halved| Cut {

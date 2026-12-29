@@ -1,7 +1,7 @@
 //! What a sheet of trees chooses by, read from a tree as it is drawn. A few
 //! thousand leaves stand for all, so it costs little beside the growing. Each
 //! number bears the name `measure` gives it.
-use super::{crown, distribution, leaves, missing, scalar, stems_at_breast};
+use super::{body, crown, distribution, leaves, missing, scalar, stems_at_breast};
 use serde_json::{json, Value};
 use telperion_core::{foliage::Instances, math::Vec3, mesh::TreeMesh, tree::Tree};
 
@@ -57,16 +57,25 @@ pub fn read(tree: &Tree, mesh: &TreeMesh) -> Result<Value, String> {
             None => missing("no structural edge crosses breast height"),
         },
         "crown_width_m": missing("no retained foliage"),
+        "crown_span_m": missing("no retained foliage"),
         "crown_base_m": missing("no retained foliage"),
         "crown_fills": scalar(0., "sampled"),
     });
     if let Some(b) = crown {
-        let width = (b.max.x - b.min.x).max(b.max.z - b.min.z);
-        m["crown_width_m"] = scalar(width, "measured");
+        let span = (b.max.x - b.min.x).max(b.max.z - b.min.z);
+        m["crown_span_m"] = scalar(span, "measured");
+        // Leaves flat on the ground stand no height to read a body in.
+        if height > 0. {
+            let bands = body::widths(kept, element, ground, height);
+            let width = bands.into_iter().fold(0., f64::max);
+            if width > 0. {
+                m["crown_width_m"] = scalar(width, "measured");
+            }
+        }
         m["crown_base_m"] = scalar(b.min.y - ground, "measured");
         let middle = (b.min + b.max) * 0.5;
         let foot = Vec3::new(middle.x, ground, middle.z);
-        m["crown_fills"] = scalar(fills(kept, foot, height.max(width), area), "sampled");
+        m["crown_fills"] = scalar(fills(kept, foot, height.max(span), area), "sampled");
     }
     if height > 0. && tree.nodes.len() > 3 && !kept.is_empty() {
         m["structure"] = crown::read(tree, kept, height, area);

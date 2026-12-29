@@ -666,6 +666,42 @@
     "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A single flower of eleven petals or more leaves a far level none to add."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". min ( ( FAR - p . petals ) . max ( 0 . ) )",
+    "classification": "algorithm",
+    "reason": "How many petals a far level stands for the inner ones with; the flower keeps them all near by."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A petal's share between its own size and a stamen's; it shapes the petal."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The last petal is the count's fraction of its size, as every count of a flower is."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": "const DRAWN : [ ( usize , bool ) ;",
+    "classification": "algorithm",
+    "reason": "The petal's level each detail level draws the inner petals at; the flower keeps them all."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/double.rs",
+    "site": "if count < = 0 . {",
+    "classification": "numeric",
+    "reason": "No stamen has turned into a petal, so the flower keeps its corners to the bit."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": ". max ( BRIEFEST )",
     "classification": "numeric",
@@ -682,6 +718,12 @@
     "site": ". min ( 1 . )",
     "classification": "numeric",
     "reason": "A date told for the last fruit's fall lies no later than the next year's flower; it limits a time, not how much grows."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "How far the whorls' mark on a fruit has gone is a share; it shapes the skin and limits no count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
@@ -703,7 +745,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
-    "site": "for j in ( 0 . . RINGS ) . step_by ( step as usize ) {",
+    "site": "for j in ( 0 . . RINGS ) . step_by ( up as usize ) {",
     "classification": "algorithm",
     "reason": "Index the latitude rings used by this detail level."
   },
@@ -715,7 +757,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
-    "site": "for k in ( 0 . . SIDES ) . step_by ( step as usize ) {",
+    "site": "for k in ( 0 . . SIDES ) . step_by ( round as usize ) {",
     "classification": "algorithm",
     "reason": "Index the longitude samples used by this detail level."
   },
@@ -7810,6 +7852,42 @@
     "site": "if sin < = 1e - 9 {",
     "classification": "numeric",
     "reason": "At a `spread` of zero the fork angle is zero and no joint can be found."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A meridian's share of the wing, from the margin to the wall beside it; it shapes the skin."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The wing ends where its reach round the fruit does; it shapes the skin."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Two parts that lean far apart need no bend aside to clear each other; it shapes the skin."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A wall is as thin as a wing once it has grown its own half width out; it shapes the skin."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": "if p . wing < = 0 . | | t < = 0 . {",
+    "classification": "numeric",
+    "reason": "A fruit without a wing keeps its corners to the bit, and one with a wing its foot on the stalk."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/wing.rs",
+    "site": "if second < = 0 . {",
+    "classification": "numeric",
+    "reason": "An ovary of one part has no second; the row adds one by degree."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
