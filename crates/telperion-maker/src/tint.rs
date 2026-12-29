@@ -16,9 +16,9 @@ pub type Colour = [f64; 3];
 /// How much of a photograph's hue, and of its brightness, counts.
 const HUE: f64 = 0.7;
 const LIGHT: f64 = 0.5;
-/// Colours neither photograph shows: green shoots, what grows on bark, and
-/// light through a leaf.
-const UNSEEN: [&str; 3] = ["shoot", "lichen", "transmission"];
+/// Colours neither photograph shows: green shoots, what grows on bark, light
+/// through a leaf, and what a leaf turns as it dies.
+const UNSEEN: [&str; 4] = ["shoot", "lichen", "transmission", "leafDead"];
 
 /// An sRGB byte as the light it stands for.
 pub fn linear(v: u8) -> f64 {
@@ -104,6 +104,41 @@ fn turning(family: &Family, wanted: Colour) -> Option<Colour> {
     let leaf = [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue];
     let green = |colour| counts(Part::Leaves, bytes(colour));
     (green(wanted) && !green(leaf)).then_some(leaf)
+}
+
+/// Both sides of the leaves of `family`.
+fn sides(family: &mut Family) -> [[&mut f64; 3]; 2] {
+    let m = &mut family.material;
+    [
+        [
+            &mut m.leaf_front_red,
+            &mut m.leaf_front_green,
+            &mut m.leaf_front_blue,
+        ],
+        [
+            &mut m.leaf_back_red,
+            &mut m.leaf_back_green,
+            &mut m.leaf_back_blue,
+        ],
+    ]
+}
+
+/// `made` with the hue of `wanted` on each side of its leaves that was green in
+/// `family` and no longer is. A picture shows only what is green, so such a
+/// side would be out of its sight and drawn on without end.
+fn kept_green(family: &Family, mut made: Family, wanted: Colour) -> Family {
+    let green = |colour| counts(Part::Leaves, bytes(colour));
+    let mut before = family.clone();
+    for (was, is) in sides(&mut before).into_iter().zip(sides(&mut made)) {
+        let now = is.each_ref().map(|v| **v);
+        if green(wanted) && green(was.map(|v| *v)) && !green(now) {
+            let bright = light(now) / light(wanted);
+            is.into_iter()
+                .zip(wanted)
+                .for_each(|(v, w)| *v = (w * bright).min(1.0));
+        }
+    }
+    made
 }
 
 fn light([r, g, b]: Colour) -> f64 {
@@ -205,7 +240,11 @@ pub fn matched(
     if changes.is_empty() {
         return Ok(None);
     }
-    Ok(Some(rows::lay(family, &changes)?))
+    let made = rows::lay(family, &changes)?;
+    Ok(Some(match wanted.leaves {
+        Some(leaves) => kept_green(family, made, leaves),
+        None => made,
+    }))
 }
 
 #[cfg(test)]
@@ -256,6 +295,32 @@ mod tests {
         assert!(matched(&maple, &kept, &red, &red).unwrap().is_none());
         let beech = params::by_identity("european-beech").unwrap();
         assert!(matched(&beech, &wanted, &red, &red).unwrap().is_none());
+    }
+
+    /// A redwood's dark needles are pale below: the picture shows the dark side
+    /// as green, and what no longer is green it does not show at all.
+    #[test]
+    fn no_side_of_a_green_leaf_is_drawn_past_green() {
+        let mut dark = params::by_identity("european-beech").unwrap();
+        let m = &mut dark.material;
+        [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue] = [0.009, 0.046, 0.012];
+        [m.leaf_back_red, m.leaf_back_green, m.leaf_back_blue] = [0.039, 0.081, 0.041];
+        let wanted = Wanted {
+            bark: None,
+            leaves: colour("#445d34"),
+        };
+        let bark = plain([100, 95, 90]);
+        let mut made = dark.clone();
+        for _ in 0..4 {
+            let spray = plain([20, 50, 25]);
+            made = matched(&made, &wanted, &bark, &spray).unwrap().unwrap();
+        }
+        let is = &made.material;
+        assert!(is.leaf_front_green > dark.material.leaf_front_green);
+        assert!(is.leaf_back_green > is.leaf_back_red.max(is.leaf_back_blue));
+        assert!(is.leaf_front_green > is.leaf_front_red.max(is.leaf_front_blue));
+        // What a leaf turns as it dies is in no photograph of a green one.
+        assert_eq!(is.leaf_dead_red, dark.material.leaf_dead_red);
     }
 
     #[test]
