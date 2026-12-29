@@ -1,7 +1,8 @@
 //! One corridor per contributing scaffold. Negative concentration distinguishes
 //! these dimensionless profile terms from the local relief measured in metres.
 use super::{
-    frames, paths::Paths, sample_path, seed, CambialSite, SurfaceExtra, SurfaceParams, TrunkCollar,
+    frames, paths::Paths, sample_path, seed, shoulders::dies_off, CambialSite, SurfaceExtra,
+    SurfaceParams, TrunkCollar,
 };
 use crate::{
     math::{smoothstep, sort_by, Transcendental, Vec3},
@@ -81,6 +82,7 @@ pub(super) fn prepare(
         let node = paths.nodes[child.start];
         let b = tree.nodes[paths.nodes[child.start + 1]].start_radius;
         if b > 0.025
+            && !dies_off(tree, paths, child)
             && distance[node] - base > 0.05
             && !tree.grounded_cane(paths.nodes[child.start + 1])
         {

@@ -43,6 +43,17 @@ pub struct Stroke {
     pub grain: Grain,
 }
 
+impl Stroke {
+    pub fn made(plane: (V3, f64), (year, tool, grain): (u32, &CutTool, Grain)) -> Self {
+        Self {
+            plane,
+            year,
+            tool: *tool,
+            grain,
+        }
+    }
+}
+
 /// The share of its shoots a cut left a limb, of those it would bear whole.
 #[derive(Debug, Clone, Copy)]
 pub struct Trim {
@@ -90,15 +101,19 @@ impl Arena {
         ended.iter().map(face).collect()
     }
 
+    /// The place of `stroke` in `saws`.
+    pub(super) fn saw(&mut self, stroke: Stroke) -> u32 {
+        let known = self.saws.iter().position(|s| *s == stroke);
+        if known.is_none() {
+            self.saws.push(stroke);
+        }
+        known.unwrap_or(self.saws.len() - 1) as u32
+    }
+
     /// Adds `ends`, each made by one of `saws`, the shorter where a twig has two.
     fn end_twigs(&mut self, mut ends: Vec<TwigEnd>, saws: &[Stroke]) {
         for end in &mut ends {
-            let saw = saws[end.saw as usize];
-            let known = self.saws.iter().position(|s| *s == saw);
-            end.saw = known.unwrap_or(self.saws.len()) as u32;
-            if known.is_none() {
-                self.saws.push(saw);
-            }
+            end.saw = self.saw(saws[end.saw as usize]);
         }
         self.twig_ends.extend(ends);
         sort_by(&mut self.twig_ends, |a, b| {
