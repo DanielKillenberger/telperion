@@ -7,7 +7,7 @@ title: "Soft shadow edges hold no bright specks"
 
 ## Goal
 
-Where the leaves of a crown throw a soft shadow on the ground, the half shadow is even. Today small bright rectangles stand in it, each lit as if nothing were over it.
+Where the leaves of a crown throw a soft shadow on the ground, the half shadow is even. Today small bright rectangles stand in it, each lit as if nothing were over it. Seen from close by, the shadow of a thin twig on the trunk breaks into dark squares for the same reason.
 
 ## What is known, and how
 
@@ -16,24 +16,36 @@ Where the leaves of a crown throw a soft shadow on the ground, the half shadow i
 - The test of R2 on master: of 65,536 places 48,921 are in half shadow, and 23,114 are lit more than the leaves over them let through, by up to 82 of 255.
 - From reading: the forest's near shadow has the same early return three times, for leaves and wood (`forest_near_pcss`), terrain (`terrain_near_pcss`) and undergrowth (`growth_near_pcss`). There the pattern turns from pixel to pixel, so a miss would show as grain.
 
+- Seen again on 29 Dec 2026: a thin, jagged dark line on the trunk of the ordinary tree (seed 42, 1.5 m away), and square-edged breaks in the shadows on the Japanese maple's trunk. The line is the shadow of a twig: it moves with the sun, and the mesh, the ambient occlusion and the contact shadow have no part in it.
+- Two faults add up there. The search misses the twig, or finds another caster and so a wrong distance; that makes the squares. And the twig is thinner than a texel, so the map holds only pieces of it; that makes the gaps between the dashes, and a map of 8,192 closes them.
+- In the forest's near shadow the same squares stand on a maple's trunk seen from 1.5 m, since its pattern no longer turns from pixel to pixel.
+
 ## Acceptance Criteria
 
 - **R1:** (Done, see above.) The cause is proven by a run: with the early return off, the specks are gone from the same picture, and nothing else in it changes that a person would notice.
 - **R2:** A test draws leaves apart into the shadow map, all at one height, so that every place under them has one right half shadow, and asks that no place is brighter than that. It fails on master and passes after the repair.
-- **R3:** The lookup stands once in the code. The single tree, the plain ground, the forest's leaves and wood, the terrain and the undergrowth all use it, and the test of R2 covers both maps it is used on.
-- **R4:** A place with nothing near it before the sun takes no more samples than today, unless measurement shows that this cannot be had; then the host decides. The wood's ground view and its view from above are measured in pairs against master, and any added time is reported.
-- **R5:** Before and after are shown at the same size for the wood's ground and for one tree on the plain ground.
+- **R3:** (Set aside by the host on 29 Dec 2026: the forest's lookup is changed on a branch of its own.) The lookup stands once in the code. The single tree, the plain ground, the forest's leaves and wood, the terrain and the undergrowth all use it, and the test of R2 covers both maps it is used on.
+- **R4:** (Replaced by R7.) A place with nothing near it before the sun takes no more samples than today, unless measurement shows that this cannot be had; then the host decides. The wood's ground view and its view from above are measured in pairs against master, and any added time is reported.
+- **R5:** (Replaced by R8.) Before and after are shown at the same size for the wood's ground and for one tree on the plain ground.
+- **R6:** A second test draws twigs hardly wider than a texel, 0.2 m over the bark, and asks that their shadow is as the filter alone draws it. It fails on master and passes after the repair.
+- **R7:** The ordinary tree in leaf, whole, at 1600 x 1600 takes at most 0.1 ms longer, by three readings. What it costs close by is measured and stated.
+- **R8:** Before and after are looked at for the ordinary tree, the Japanese maple, a birch in leaf and a Norway spruce, whole and close by.
 
 ## Boundaries
 
 - How wide a half shadow gets, and how large the maps are, stay as they are.
 - No new setting.
+- The forest's own lookups (`forest_sunlight.wgsl`) are not touched.
 
 ## Decision Context
 
 - 27 Dec 2026, host: its own spec and branch, since the fault is on master. Cheapest repair first: where all samples miss right beside half shadow, more samples only there, or the ordinary filtered lookup instead of "fully lit"; not more samples everywhere. One shared function, not four repairs.
 - 27 Dec 2026, host: this stops at the spec, the proof and the failing test (`a_place_in_half_shadow_is_never_lit_in_full` in `shadow/kernel_test.rs`), because the ground view's speed comes first for 1.0. The repair is not begun.
 - For the repair: the lookup at its widest wherever the search misses is one line and passes the idea of R2, but every sunlit place then takes the lookup's twelve samples more, against R4. Its cost is not measured.
+- 29 Dec 2026, by measurement: the lookup at its widest where the search misses passes R2 but leaves the line on the trunk as broken as before, since a twig close by throws a narrow shadow. Hence R6. The search itself has to find the twig.
+- 29 Dec 2026: the search asks at the twelve places the filter reads at its widest and right over the place, four texels each. Then a place is called fully lit only where the filter would find it so. Eight places of four fail R2 (4,142 places too bright).
+- 29 Dec 2026: that search everywhere cost the whole tree 0.37 ms, and only where the old one finds nothing 0.20 ms with squares left on the maple. So it runs where a texel of the map covers more than two pixels, which is where its edges can be seen; further off the old search stays. The whole ordinary tree takes 2.26 ms where it took 2.25; its trunk from 1.5 m 1.64 where it took 1.44; a view half as near again as the whole tree 3.16 where it took 2.96 (RTX 3080, 1600 x 1600, vegetation pass, mean of three). The whole birch and the whole spruce are the same picture to the byte.
+- 29 Dec 2026, host: up to 0.1 ms for the whole tree is accepted. No larger map, so the twig's shadow stays dotted where the map has lost it.
 
 ## Open Questions
 

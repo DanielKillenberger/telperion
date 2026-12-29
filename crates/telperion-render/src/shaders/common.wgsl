@@ -268,10 +268,64 @@ fn vogel_rot(v: vec2<f32>, cs: vec2<f32>) -> vec2<f32> {
     return vec2<f32>(v.x * cs.x - v.y * cs.y, v.x * cs.y + v.y * cs.x);
 }
 
-/// Contact-hardening PCSS evaluation on `shadow_map` (`texture_depth_2d`):
-/// 8-tap blocker search via `textureLoad` (early-outs when fully sunlit)
-/// followed by 12-tap rotated Vogel-disk hardware comparison PCF whose radius
-/// scales continuously with physical blocker distance along the sun ray.
+/// How many pixels a texel of the sun's map covers before its edges are seen.
+const SEEN_TEXEL = 2.0;
+
+/// What stands before the sun in the very texels the filter reads at `reach`,
+/// its widest, and right over the place, where it reads at its narrowest: the sum of their depths and how many they are. So a place is in
+/// full sun only where the filter would find it so, and a twig one texel wide
+/// slips between no taps. One texel of each four speaks for the others.
+fn close_blockers(uv: vec2<f32>, near: f32, reach: vec2<f32>) -> vec2<f32> {
+    let dims = vec2<i32>(textureDimensions(shadow_map, 0));
+    let dims_f = vec2<f32>(dims);
+    var found = vec2<f32>(0.0);
+    for (var i = 0u; i <= 12u; i++) {
+        var tap = uv;
+        if (i < 12u) {
+            tap += vogel_rot(VOGEL_12[i], reach);
+        }
+        if (any(tap < vec2<f32>(0.0)) || any(tap > vec2<f32>(1.0))) {
+            continue;
+        }
+        // The corner the four texels share, so that the comparison and the
+        // load read the same four.
+        let corner = floor(tap * dims_f + 0.5);
+        let shut = vec4<f32>(1.0)
+            - textureGatherCompare(shadow_map, shadow_sampler, corner / dims_f, near);
+        let count = dot(shut, vec4<f32>(1.0));
+        if (count > 0.0) {
+            let above = shut.w + shut.z > 0.0;
+            let left = select(shut.x, shut.w, above) > 0.0;
+            let px = vec2<i32>(corner) - vec2<i32>(i32(left), i32(above));
+            let d = textureLoad(shadow_map, clamp(px, vec2<i32>(0), dims - vec2<i32>(1)), 0);
+            found += count * vec2<f32>(d, 1.0);
+        }
+    }
+    return found;
+}
+
+/// The same from eight single texels, where a miss is smaller than is seen.
+fn far_blockers(uv: vec2<f32>, near: f32, reach: vec2<f32>) -> vec2<f32> {
+    let dims = vec2<i32>(textureDimensions(shadow_map, 0));
+    var found = vec2<f32>(0.0);
+    for (var i = 0u; i < 8u; i++) {
+        let tap = uv + vogel_rot(VOGEL_8[i], reach);
+        if (all(tap >= vec2<f32>(0.0)) && all(tap <= vec2<f32>(1.0))) {
+            let px = clamp(vec2<i32>(tap * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1));
+            let d = textureLoad(shadow_map, px, 0);
+            if (d < near) {
+                found += vec2<f32>(d, 1.0);
+            }
+        }
+    }
+    return found;
+}
+
+/// Contact-hardening PCSS evaluation on `shadow_map` (`texture_depth_2d`): a
+/// blocker search (early-outs when fully sunlit), the closer one where the
+/// texels are `seen`, followed by 12-tap rotated Vogel-disk hardware comparison
+/// PCF whose radius scales continuously with physical blocker distance along
+/// the sun ray.
 fn pcss_main_shadow(
     uv: vec2<f32>,
     z: f32,
@@ -280,39 +334,27 @@ fn pcss_main_shadow(
     filter_texels: f32,
     sun_tan: f32,
     angle: f32,
+    seen: bool,
 ) -> f32 {
-    let dims = vec2<i32>(textureDimensions(shadow_map, 0));
-    let dims_f = vec2<f32>(dims);
     let rot0 = vec2<f32>(cos(angle), sin(angle));
+    let filter_rot = vogel_rot(rot0, VOGEL_STEP_ROT);
     let filter_scale = max(filter_texels * 0.5, 0.25);
-    let search_uv = clamp(5.5 * filter_scale, 2.0, 9.0) * texel_inv;
-    let search_rot = rot0 * search_uv;
-    var blocker_sum = 0.0;
-    var blocker_count = 0.0;
-    for (var i = 0u; i < 8u; i++) {
-        let tap_uv = uv + vogel_rot(VOGEL_8[i], search_rot);
-        if (all(tap_uv >= vec2<f32>(0.0)) && all(tap_uv <= vec2<f32>(1.0))) {
-            let px = clamp(vec2<i32>(tap_uv * dims_f), vec2<i32>(0), dims - vec2<i32>(1));
-            let d = textureLoad(shadow_map, px, 0);
-            if (d < z - 0.00015) {
-                blocker_sum += d;
-                blocker_count += 1.0;
-            }
-        }
+    let widest_uv = clamp(6.5 * filter_scale, 2.0, 11.0) * texel_inv;
+    let du_per_m = 0.5 * length(vec3<f32>(light_mat[0].x, light_mat[1].x, light_mat[2].x));
+    var found: vec2<f32>;
+    if (seen) {
+        found = close_blockers(uv, z - 0.00015, filter_rot * widest_uv);
+    } else {
+        let search_uv = clamp(5.5 * filter_scale, 2.0, 9.0) * texel_inv;
+        found = far_blockers(uv, z - 0.00015, rot0 * search_uv);
     }
-    if (blocker_count < 0.5) {
+    if (found.y < 0.5) {
         return 1.0;
     }
-    let avg_blocker = blocker_sum / blocker_count;
     let dz_per_m = length(vec3<f32>(light_mat[0].z, light_mat[1].z, light_mat[2].z));
-    let du_per_m = 0.5 * length(vec3<f32>(light_mat[0].x, light_mat[1].x, light_mat[2].x));
-    let blocker_m = max(z - avg_blocker, 0.0) / max(dz_per_m, 1e-6);
-    let penumbra_uv = clamp(
-        blocker_m * sun_tan * du_per_m,
-        0.55 * texel_inv,
-        clamp(6.5 * filter_scale, 2.0, 11.0) * texel_inv,
-    );
-    let pcf_rot = vogel_rot(rot0, VOGEL_STEP_ROT) * penumbra_uv;
+    let blocker_m = max(z - found.x / found.y, 0.0) / max(dz_per_m, 1e-6);
+    let penumbra_uv = clamp(blocker_m * sun_tan * du_per_m, 0.55 * texel_inv, widest_uv);
+    let pcf_rot = filter_rot * penumbra_uv;
     var sum = 0.0;
     for (var i = 0u; i < 12u; i++) {
         let tap = uv + vogel_rot(VOGEL_12[i], pcf_rot);
@@ -323,6 +365,18 @@ fn pcss_main_shadow(
         }
     }
     return sum / 12.0;
+}
+
+/// Whether a texel of the sun's map covers more than `SEEN_TEXEL` pixels here.
+/// Each side of the comparison is what divides the other, so neither can be
+/// divided by nothing.
+fn texels_are_seen(world: vec3<f32>) -> bool {
+    let sun = u.light_view_projection;
+    let view = u.view_projection;
+    let map_scale = length(vec3<f32>(sun[0].x, sun[1].x, sun[2].x));
+    let view_scale = length(vec3<f32>(view[0].y, view[1].y, view[2].y));
+    let pixel = distance(world, u.eye.xyz) * u.shadow_offset.z;
+    return u.shadow_filter.y * view_scale > SEEN_TEXEL * map_scale * pixel;
 }
 
 /// The normal-offset receiver against the shadow map: uses contact-hardening
@@ -353,6 +407,7 @@ fn sunlight_at(world: vec3<f32>, normal: vec3<f32>, screen_xy: vec2<f32>) -> f32
             f32(radius),
             u.shadow_filter.z,
             0.37,
+            texels_are_seen(world),
         );
     }
     var sum = 0.0;
