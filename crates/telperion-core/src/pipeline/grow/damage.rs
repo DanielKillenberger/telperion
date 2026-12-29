@@ -428,14 +428,6 @@ pub(super) fn sever<'a>(
     if !near.contains(&true) {
         return Ok(None);
     }
-    // The drawn line keeps a hair of each limb, and the first has none to stand on.
-    let foot = |s: &SegSpan| {
-        let into = placed.enters(0, s, region);
-        into.is_some_and(|t| t * s.end * arena.segs[0].length < SLIVER_M)
-    };
-    if drawn.first().and_then(Option::as_ref).is_some_and(foot) {
-        return Err(crate::Error::InvalidInput("the cut leaves no tree"));
-    }
     let first = ended.whole.is_none();
     if first {
         let met = |i: usize| near[i];
@@ -447,12 +439,27 @@ pub(super) fn sever<'a>(
     let into = first.then(ask).transpose()?.flatten();
     ended.told = into.is_some();
     // A limb ends where it goes in, though a joint is less than a sliver on: what
-    // stands on that joint is gone.
-    let short = |i: usize, s: &SegSpan| 1.0 - 1.01 * SLIVER_M / (s.end * arena.segs[i].length);
+    // stands on that joint is gone. A stub too short to end so ends as it goes in.
+    let short = |i: usize, s: &SegSpan| {
+        let left = 1.0 - 1.01 * SLIVER_M / (s.end * arena.segs[i].length);
+        if left > 0.5 {
+            left
+        } else {
+            1.0
+        }
+    };
     let keep = match into {
         Some(into) => kept(arena, drawn, |i, s| into[i].map(|t| t.min(short(i, s)))),
         None => kept(arena, drawn, |i, span| placed.enters(i, span, region)),
     };
+    // The drawn line keeps a hair of each limb, and the first has none to stand on.
+    let foot = |s: &SegSpan| {
+        let into = placed.enters(0, s, region);
+        into.is_some_and(|t| t * s.end * arena.segs[0].length < SLIVER_M)
+    };
+    if keep.first() == Some(&0.0) || drawn.first().and_then(Option::as_ref).is_some_and(foot) {
+        return Err(crate::Error::InvalidInput("the cut leaves no tree"));
+    }
     if (0..n).all(|i| keep[i] == 1.0 || !arena.segs[i].alive()) {
         return Ok(None);
     }

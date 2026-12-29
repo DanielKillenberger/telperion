@@ -393,3 +393,21 @@ fn a_cut_that_leaves_no_tree_is_refused() {
         assert_eq!(leaves(&session), whole);
     }
 }
+
+/// A stump of a millimetre or two is cut again, or refused, or left as it is.
+#[test]
+fn a_sliver_of_a_stump_is_cut_again() {
+    for scale in [1.0, 10.0] {
+        for [first, second] in [[1.6e-3, 1.2e-3], [2.2e-3, 1.1e-3], [1.05e-3, 1e-3]] {
+            let mut family = birch(8.0);
+            (family.supernatural.enabled, family.supernatural.scale) = (true, scale);
+            let mut session = StandingTree::grow(family).unwrap().session;
+            for height in [first, second] {
+                let cut = session.cut_with(&above(height), &CutTool::CHAINSAW);
+                println!("scale {scale}, {height} m: {cut:?}");
+                let refused = Err(Error::InvalidInput("the cut leaves no tree"));
+                assert!(cut.is_ok() || cut == refused);
+            }
+        }
+    }
+}
