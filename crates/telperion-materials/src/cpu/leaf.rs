@@ -60,8 +60,8 @@ struct BaseLeafSample {
 
 /// The bake's inputs that shape the leaf's outline (`LeafBakeInputs::values`).
 #[inline]
-fn outline(v: &[f32; 20]) -> &Outline {
-    v.last_chunk().expect("nine of twenty")
+fn outline(v: &[f32; 24]) -> &Outline {
+    v[11..].first_chunk().expect("eleven of thirteen")
 }
 
 /// How far inside the drawn outline, companded around a half.
@@ -77,19 +77,19 @@ fn covered(field: f32) -> f32 {
 
 /// The share of the mesh in one texel that the leaf covers: past the mesh,
 /// the nearest point it draws.
-fn share(meshed: [f32; 2], [s, side]: [f32; 2], v: &[f32; 20]) -> f32 {
+fn share(meshed: [f32; 2], [s, side]: [f32; 2], v: &[f32; 24]) -> f32 {
     if meshed[1] > 0.0 {
         return meshed[0] / meshed[1];
     }
     let reach = margin::mesh_reach(s, outline(v));
     let side = side.clamp(-reach, reach);
     covered(margin_field(
-        margin::margin(s, side, ray_frame(s, side), outline(v))[1],
+        margin::margin(s, side, &ray_frame(s, side, outline(v)), outline(v))[1],
     ))
 }
 
 #[inline]
-fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
+fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 24]) -> BaseLeafSample {
     let s = ux;
     let side = 2.0 * uy - 1.0;
     let r = side.abs();
@@ -99,11 +99,13 @@ fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
     let axial = mix(slender, 1.0, roundness);
     let camber = v[10] / (v[9] + v[10]).max(0.001);
     let warp = tissue(ux * 5.0 + 12.0, uy * 3.0 + 12.0)[0];
-    let ray = ray_frame(s, side);
+    let ray = ray_frame(s, side, outline(v));
     let fan = v[17] * (1.0 - 2.0 * roundness).max(0.0);
-    let along = mix(s, ray[0], fan);
-    let crosswise = mix(side + 0.009 * (6.28 * s).sin(), ray[1] * 4.0, fan);
-    let rib = ridge(crosswise / (0.036 - 0.022 * clamp01(along)));
+    let along = mix(s, ray.along, fan);
+    let crosswise = mix(side + 0.009 * (6.28 * s).sin(), ray.across * 4.0, fan);
+    // The last pair of veins grows by degree.
+    let grown = mix(1.0, ray.grown, fan);
+    let rib = ridge(crosswise / (0.036 - 0.022 * clamp01(along))).map(|v| v * grown);
     let phase = along * v[0] - crosswise.abs() * (0.85 + 0.36 * crosswise.abs())
         + 0.19 * warp
         + 0.14 * side;
@@ -153,8 +155,8 @@ fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
     let bevel_x = 1.18 * (branch_strength * lateral[1] + pillow);
     let bevel_y =
         1.18 * (veins * rib[1] + branch_strength * network[1] * 0.45 + axial * strand[1] * 0.34);
-    let axis_x = mix(1.0, ray[2], fan);
-    let axis_y = mix(0.0, ray[3], fan);
+    let axis_x = mix(1.0, ray.axis[0], fan);
+    let axis_y = mix(0.0, ray.axis[1], fan);
     let slope_x = axis_x * bevel_x - axis_y * bevel_y;
     let slope_y = axis_y * bevel_x + axis_x * bevel_y;
     let cup_x = 0.18 * (s - 0.5);
@@ -166,7 +168,7 @@ fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
     let ny = by + cells_raw[2] * 0.19;
     let inv_n = 1.0 / (nx * nx + ny * ny + 1.0).sqrt();
 
-    let [edge_d, distance] = margin::margin(s, side, ray, outline(v));
+    let [edge_d, distance] = margin::margin(s, side, &ray, outline(v));
     let margin = margin_field(distance);
     let meshed = match r <= margin::mesh_reach(s, outline(v)) {
         true => [covered(margin), 1.0],

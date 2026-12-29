@@ -34,7 +34,7 @@ fn drawn(e: &Element) -> (f64, f64) {
         let places = (0..PLACES).flat_map(|i| (0..PLACES - i).map(move |j| (at(i), at(j))));
         let inside = places.clone().filter(|(u, v)| {
             let [s, side] = margin::between(&on, [1. - u - v, *u, *v]).map(|v| v as f32);
-            whole || margin::margin(s, side, margin::ray_frame(s, side), &leaf)[1] >= 0.
+            whole || margin::margin(s, side, &margin::ray_frame(s, side, &leaf), &leaf)[1] >= 0.
         });
         let share = inside.count() as f64 / places.count() as f64;
         blade += 0.5 * (q - p).cross(r - p).length() * share;

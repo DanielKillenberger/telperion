@@ -25,6 +25,15 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 - **Limbs beside the trunk no longer fall as one stiff body with it.** A level cut through a birch gives one piece for the trunk and one for each limb nothing joins to it, heaviest first, each with its weight and its middle.
 - **Twigs too light for a body fall and lie down by themselves.** They come in one last piece; call its `fall(seconds)` in every frame. Below which weight a stem counts as light is an option, 1 kg unless you say otherwise.
 
+### A lobed leaf has its own veins, gaps and tips
+
+You change no code. The plane is the only shipped tree that looks different: its leaf is fitted anew.
+
+- **A palmate leaf has as many main veins as its species**: `mainVeins`, 1 to 11, under `/element`. It was always seven.
+- **`lobeDepth` cuts between those veins too**: at 0 the blade is whole, as a redbud's, at 1 it is separate rays, as a Japanese maple's.
+- **Lobes end pointed or round**: `lobeBluntness`, 0 to 1. If you write parameters by hand and use `lobeCount` with round lobes, set it to 1; at its default of 0 they are pointed, as a red oak's.
+- **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A leaf with rays that is also pressed to its twig (`palmate` and `scaleAppress` both above 0), as no shipped tree has, now loses the gaps between its rays as it becomes a scale. A link you shared opens the same way.
+
 ### Cedars, cypresses, sugi and giant sequoias bear forked shoots
 
 Every shipped tree looks as before; only trees of your own with `scaleAppress` above 0 change.

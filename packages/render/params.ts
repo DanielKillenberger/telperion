@@ -36,6 +36,9 @@ export interface GrowerParams {
   /** How high and how hard a tree published while there were rows for it kept its
    *  trunk bare, which an older link that changed one of the two left unsaid. Never sent. */
   cleared?: readonly [string, string];
+  /** The rays, side lobes and lobe depth of a tree published before its main veins
+   *  had a row, which an older link left unsaid the same way. Never sent. */
+  lobes?: readonly string[];
 }
 
 export const DEFAULT_PARAMS: GrowerParams = {
