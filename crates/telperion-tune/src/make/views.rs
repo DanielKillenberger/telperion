@@ -22,7 +22,7 @@ use crate::measure::Flat;
 use crate::pictures::seeded;
 use crate::reply::{refuse, Refusal, Stop};
 use crate::sheet::{self, Image, Sheet, Tile};
-use crate::stage::{self, TILE};
+use crate::stage::{self, Stage, TILE};
 
 /// The photograph in the JPEG or PNG file at `path`.
 pub fn photograph(path: &Path) -> Result<Image, String> {
@@ -141,32 +141,53 @@ const SMALL: (u32, u32) = (102, 128);
 /// Every start at its own age, each framed by itself and numbered from 1,
 /// with its bark and a spray beside it.
 fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
-    let families: Vec<Family> = starts.iter().map(|s| seeded(&s.family, 1)).collect();
     let mut tiles: Vec<Image> = Vec::new();
-    // One turn for them all, or each tree waits behind every other program.
-    let mut card = card.turn()?;
-    for (n, (family, start)) in families.iter().zip(starts).enumerate() {
-        let read = start.sweep.get().map(|s| s.base.clone());
-        let read = read.or_else(|| block_on(room.one(HEAVY, family, true)));
-        let metrics = read.unwrap_or_default();
-        let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
-        tiles.extend(card.draw(|stage| {
-            let bounds = stage.show(&meshes[0], family, View::Whole)?;
-            let still = sheet::image(stage.still(&stage::shot(bounds, &level(bounds)))?);
-            let mut three = vec![still.numbered(n + 1)];
-            let leaves = sheet::image(stage.close(bounds, &shot(stands::spray(&metrics, 5.0)))?);
-            three.push(sheet::image(
-                stage.wood(bounds, &shot(stands::bark(&metrics)))?,
-            ));
-            three.push(leaves);
-            Ok(three)
-        })?);
+    // A row at a time: grown while others draw, then drawn in one turn, or
+    // each tree waits behind every other program.
+    for (row, starts) in starts.chunks(ACROSS).enumerate() {
+        let stood = starts.iter().map(|start| Grown::of(start, room));
+        let stood = stood.collect::<Result<Vec<_>, Stop>>()?;
+        let mut card = card.turn()?;
+        for (n, one) in stood.iter().enumerate() {
+            tiles.extend(card.draw(|stage| one.drawn(stage, row * ACROSS + n + 1))?);
+        }
     }
     let small = |image: Image| (String::new(), image.resized(SMALL.0, SMALL.1));
     let tiles: Vec<Tile> = tiles.into_iter().map(small).collect();
     let rows = tiles.chunks(3 * ACROSS);
     let sheet = rows.fold(Sheet::default(), |sheet, row| sheet.row(row.to_vec()));
     Ok(sheet.compose().0)
+}
+
+/// A start that stands, ready to be drawn.
+struct Grown {
+    family: Family,
+    metrics: Flat,
+    mesh: TreeMesh,
+}
+
+impl Grown {
+    fn of(start: &Start, room: &Room) -> Result<Self, Stop> {
+        let family = seeded(&start.family, 1);
+        let read = start.sweep.get().map(|s| s.base.clone());
+        let read = read.or_else(|| block_on(room.one(HEAVY, &family, true)));
+        let metrics = read.unwrap_or_default();
+        let mesh = trees(std::slice::from_ref(&family), nodes(&metrics), room)?.remove(0);
+        Ok(Self {
+            family,
+            metrics,
+            mesh,
+        })
+    }
+
+    /// The tree with its number, its bark and a spray.
+    fn drawn(&self, stage: &mut Stage, number: usize) -> Result<[Image; 3], Refusal> {
+        let bounds = stage.show(&self.mesh, &self.family, View::Whole)?;
+        let still = sheet::image(stage.still(&stage::shot(bounds, &level(bounds)))?);
+        let leaves = sheet::image(stage.close(bounds, &shot(stands::spray(&self.metrics, 5.0)))?);
+        let bark = sheet::image(stage.wood(bounds, &shot(stands::bark(&self.metrics)))?);
+        Ok([still.numbered(number), bark, leaves])
+    }
 }
 
 /// The picture of every start, drawn once and kept at `at`.
