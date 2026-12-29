@@ -213,7 +213,7 @@ impl Forks {
         let long = |k: usize| length * fork(k).share;
         let room = |k: usize| smoothstep(7., 13., long(k) / lap);
         // A bud that stays closed takes its branch away.
-        let out = |k: usize| room(k) * fork(k).open(law.canopy.side_bud_break);
+        let out = |k: usize| room(k) * fork(k).open(law.buds);
         let all = length
             + (0..BRANCHES - 1)
                 .map(|k| long(k) * out(k).powi(2))
@@ -262,11 +262,15 @@ impl Forks {
         self.branches.iter().map(Branch::places).sum()
     }
 
-    /// Every leaf, branch by branch from its foot up.
-    pub fn leaves<'a>(&'a self, law: &'a FanLaw) -> impl Iterator<Item = Leaf> + 'a {
+    /// Every leaf, branch by branch from its foot up, with its branch and its
+    /// number there.
+    pub fn leaves<'a>(
+        &'a self,
+        law: &'a FanLaw,
+    ) -> impl Iterator<Item = (usize, usize, Leaf)> + 'a {
         let of = move |branch: usize| {
             let places = 0..self.branches[branch].places();
-            places.map(move |number| self.leaf(branch, number, law))
+            places.map(move |number| (branch, number, self.leaf(branch, number, law)))
         };
         (0..BRANCHES).flat_map(of)
     }

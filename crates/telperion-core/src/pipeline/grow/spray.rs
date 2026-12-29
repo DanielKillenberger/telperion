@@ -244,8 +244,11 @@ fn needle_axis(x: f64, z: f64, p: &CanopyParams) -> Vec3 {
 }
 
 /// How the leaves of a forked shoot stand, by the rows of their species.
+#[derive(Clone, Copy)]
 pub(super) struct FanLaw<'a> {
     canopy: &'a CanopyParams,
+    /// The share of its side buds that open.
+    buds: f64,
     /// How closely they are pressed to it, how flat it lies, and how far they
     /// stand in pairs.
     appress: f64,
@@ -505,6 +508,7 @@ fn build_conifer_frond(
     let axis_length = stand.iter().fold(0_f64, |l, leaf| l.max(leaf.origin.y));
     let fan = FanLaw {
         canopy,
+        buds: canopy.side_bud_break,
         appress: sa,
         flatten: spray_flatten,
         opposite: opp,
@@ -512,13 +516,17 @@ fn build_conifer_frond(
     // Leaves that dwindle as others pair still count, so the branches keep
     // their pace.
     let kept = (spiral * share).max(count);
-    let forks = (sa > 0.).then(|| Forks::new(len, base_len, kept, open, &fan));
-    let forks = forks.flatten();
+    let forking = |fan: &FanLaw| Forks::new(len, base_len, kept, open, fan);
+    let forks = (sa > 0.).then(|| forking(&fan)).flatten();
     let forked = open * forks.as_ref().map_or(0., |f| smoothstep(0., 0.2, f.share));
     // The leaves of the bare shoot pass, by area, into those of the forked one:
     // each shrinks or grows where it stands. Only the lowest pair stays as it
     // is, for a species is measured by the first leaf.
     let mut own = stand.len();
+    // The number of each new leaf on the shoot, and how many there are, as if
+    // every bud were open: the levels between draw some leaves for all, and so
+    // the same ones as the buds open.
+    let (mut numbers, mut whole) = (Vec::new(), 0);
     if let Some(forks) = &forks {
         for leaf in stand.iter_mut().skip(2) {
             *leaf = leaf.sized(1. - forked);
@@ -526,14 +534,28 @@ fn build_conifer_frond(
         stand.retain(|leaf| leaf.size > least);
         own = stand.len();
         reserve(&mut stand, forks.count(), "leaf spray")?;
-        let new = forks.leaves(&fan).map(|leaf| leaf.sized(forked));
-        stand.extend(new.filter(|leaf| leaf.size > least));
+        reserve(&mut numbers, forks.count(), "leaf spray")?;
+        let every = FanLaw { buds: 1., ..fan };
+        let mut first = [0; fork::BRANCHES];
+        for (branch, _, leaf) in forking(&every).iter().flat_map(|f| f.leaves(&every)) {
+            let there = usize::from(leaf.sized(forked).size > least);
+            whole += there;
+            first[branch + 1..].iter_mut().for_each(|n| *n += there);
+        }
+        for (branch, number, leaf) in forks.leaves(&fan) {
+            let leaf = leaf.sized(forked);
+            if leaf.size > least {
+                stand.push(leaf);
+                numbers.push(first[branch] + number);
+            }
+        }
     }
     let n_needles = stand.len();
     // A cluster stands for three needles. The leaves of the forks, however
     // many, have about as many clusters as a needled shoot.
-    let clusters = [(own, 3), (n_needles - own, ((n_needles - own) / 48).max(3))];
-    let n_clusters: usize = clusters.iter().map(|(n, by)| n.div_ceil(*by)).sum();
+    let clusters = [(own, 3), (whole, (whole / 48).max(3))];
+    let of_forks = numbers.iter().filter(|n| *n % clusters[1].1 == 0).count();
+    let n_clusters = own.div_ceil(3) + of_forks;
     let stout = 0.92 + 0.14 * sa;
     let [of_needles, of_leaves] = clusters.map(|(n, by)| n as f64 / n.div_ceil(by).max(1) as f64);
     let widened = [
@@ -596,7 +618,11 @@ fn build_conifer_frond(
         for &idx in use_coarse {
             coarse.push(v_off + idx);
         }
-        let (k, set) = if i < own { (i, 0) } else { (i - own, 1) };
+        let (k, set) = if i < own {
+            (i, 0)
+        } else {
+            (numbers[i - own], 1)
+        };
         if k % clusters[set].1 == 0 {
             mid_needles.push(ShootNeedle {
                 origin: orig,
@@ -826,6 +852,8 @@ fn copies(base: Element, k: usize, at: &mut dyn FnMut(usize) -> (Vec3, f64)) -> 
     })
 }
 
+#[cfg(test)]
+mod bud_tests;
 #[cfg(test)]
 mod decussate_tests;
 #[cfg(test)]

@@ -14,6 +14,7 @@ fn canopy() -> CanopyParams {
 fn law(canopy: &CanopyParams, appress: f64, flatten: f64, opposite: f64) -> FanLaw<'_> {
     FanLaw {
         canopy,
+        buds: canopy.side_bud_break,
         appress,
         flatten,
         opposite,
@@ -23,7 +24,11 @@ fn law(canopy: &CanopyParams, appress: f64, flatten: f64, opposite: f64) -> FanL
 /// Every leaf of a shoot that had `n` before it forked.
 fn grown(leaf: f64, n: f64, law: &FanLaw) -> Option<(Forks, Vec<Leaf>)> {
     let forks = Forks::new(SHOOT, leaf, n, 1., law)?;
-    let leaves = forks.leaves(law).filter(|l| l.size > 1e-6).collect();
+    let leaves = forks
+        .leaves(law)
+        .map(|l| l.2)
+        .filter(|l| l.size > 1e-6)
+        .collect();
     Some((forks, leaves))
 }
 

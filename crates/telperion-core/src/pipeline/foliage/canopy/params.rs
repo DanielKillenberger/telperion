@@ -917,12 +917,13 @@ crate::catalogue::rows! {
         /// shoot is a few long cords with air between them. A bud that opens
         /// grows its branch out by degree. Every bud opens at one, and at zero
         /// the shoot is a single cord.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_share"))]
         pub side_bud_break: f64 = "sideBudBreak" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 527,
             check: input(Site::Canopy, 22, "side bud break"),
             applies: "`cauline` zero, or every shoot ends in fronds, or broad leaves, or no leaf \
-                pressed to its shoot (`scaleAppress` zero)",
+                pressed to its shoot (`scaleAppress` zero), or a card",
             note: "Leaves too long for a branch of the shoot keep its buds closed at any value.",
             dial: bounded("canopy_side_bud_break", "how readily the side buds of a shoot of \
                 scales or awls open, from a single cord at zero to every branch at one",
