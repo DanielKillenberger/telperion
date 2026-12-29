@@ -587,8 +587,9 @@ fn swing(tree: &Tree, stem: &[usize], depth: &[f64], mean: [f64; 2], base: &Leaf
             continue;
         }
         for edge in [-tall, tall] {
-            let t = (edge - a) / (b - a);
-            let t = if t.is_finite() { t } else { 0. }.clamp(begin, end);
+            // Along a level segment the two edges are its two ends.
+            let t = ((edge - a) / (b - a)).clamp(begin, end);
+            let t = if t.is_nan() { begin } else { t };
             let out = from + (to - from) * t;
             // As far as it stands the way the base's nearest edge faces.
             let away = out.normalized().dot(base.radial).clamp(-1., 1.);
@@ -730,4 +731,41 @@ pub(crate) fn along(
     // the common fork. Stem clothing retains its original parent.
     let owner = if tree.nodes[upper].stem { at } else { upper };
     (owner, above + (below - above) * t, axis, girth)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tree::Node;
+
+    #[test]
+    fn a_stem_level_with_a_base_is_asked_at_both_its_ends() {
+        let ends = [0.5, 3.].map(|x| {
+            let mut node = Node::root();
+            node.position = Vec3::new(x, 0., 0.);
+            node
+        });
+        let tree = Tree {
+            nodes: ends.to_vec(),
+            ..Default::default()
+        };
+        let base = LeafBase {
+            at: 0,
+            from: Vec3::ZERO,
+            radial: Vec3::new(1., 0., 0.),
+            heading: Vec3::new(1., 0., 0.),
+            age: 0.,
+            establishment: 1.,
+            girth: 0.2,
+            axis: Vec3::new(0., 1., 0.),
+            swing: 0.,
+            bark: 0.2,
+            cell: [[0.1; 2]; 2],
+            under: None,
+        };
+        let asked = |last: f64| swing(&tree, &[0, 1], &[0., 2.5], [0., last], &base);
+        assert!((asked(2.5) - 3.).abs() < 1e-9);
+        // The stretch and the base's height of 0.1 end within the segment.
+        assert!((asked(1.) - 1.6).abs() < 1e-9);
+    }
 }
