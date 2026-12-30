@@ -2,7 +2,7 @@
 //! session but what `GrowthSession::begin` gives any tree of its family.
 
 use super::arena::{Arena, ArenaStocks};
-use super::autumn::{Autumn, Bore, LaidBy};
+use super::autumn::{Autumn, Bore, Flowered};
 use super::competition::{CrownSummary, ExternalCanopy};
 use super::dead::DeadPiece;
 use super::engine::GrowthSession;
@@ -72,7 +72,7 @@ macro_rules! plain {
         }
     )*};
 }
-plain!(u8 u16 u32 i32 u64 f32 f64);
+plain!(u8 u16 i16 u32 i32 u64 f32 f64);
 plain! {
     ArenaStocks { b_wood, b_fine, b_croot, b_leaf, b_froot, total }
     CrownSummary { center, radius, half_height, leaf_area, extinction_k }
@@ -98,8 +98,8 @@ plain! {
     Coat { stem, run, girth, axis }
     Limb { key, pa, order, birth_year, length, radius, middle, shoots, leaf, ends, bare }
     SegSpan { p0, pm, p1, end }
-    Bore { key, lit, radius, buds, ended }
-    LaidBy { limb, level, gradient, leaf }
+    Flowered { key, lit, radius, buds, ended }
+    Bore { seg, radius, gradient, level, pipe, shoots }
 }
 
 impl Plain for bool {
@@ -159,6 +159,7 @@ fn no_room(needed: usize) -> Error {
 }
 
 /// Writes nothing before there is room for all of it.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn put_one<T: Plain>(out: &mut Vec<u8>, one: &T) -> Result<()> {
     let needed = one.bytes();
     out.try_reserve(needed).map_err(|_| no_room(needed))?;
@@ -310,15 +311,26 @@ fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
     }))
 }
 
-/// Only a tree whose fruit outlasts the winter writes more than that it is not.
+/// Only a tree that remembers last summer writes more than that it does not.
 fn put_autumn(out: &mut Vec<u8>, autumn: Option<&Autumn>) -> Result<()> {
     put_one(out, &autumn.is_some())?;
-    let Some(Autumn { reach, bore, laid }) = autumn else {
+    let Some(Autumn {
+        reach,
+        flowered,
+        bore,
+        lengths,
+        paired,
+        cut,
+    }) = autumn
+    else {
         return Ok(());
     };
     put_one(out, reach)?;
+    put_one(out, paired)?;
+    put_one(out, &(cut.is_some(), *cut == Some(true)))?;
+    put_all(out, flowered)?;
     put_all(out, bore)?;
-    put_all(out, laid)
+    put_all(out, lengths)
 }
 
 fn get_autumn(from: &mut &[u8]) -> Result<Option<Autumn>> {
@@ -327,8 +339,14 @@ fn get_autumn(from: &mut &[u8]) -> Result<Option<Autumn>> {
     }
     Ok(Some(Autumn {
         reach: Plain::get(from),
+        paired: Plain::get(from),
+        cut: match Plain::get(from) {
+            (true, kept) => Some(kept),
+            (false, _) => None,
+        },
+        flowered: get_all(from)?,
         bore: get_all(from)?,
-        laid: get_all(from)?,
+        lengths: get_all(from)?,
     }))
 }
 
@@ -447,9 +465,9 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
 }
 
 /// Makes `seedling`, a session of the same family just begun, the tree that
-/// was written, and returns its small part.
-pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Small> {
-    let (s, from) = (seedling, &mut from);
+/// was written, and returns its small part. What follows it stays in `from`.
+pub(crate) fn read(seedling: &mut GrowthSession, from: &mut &[u8]) -> Result<Small> {
+    let s = seedling;
     s.age = Plain::get(from);
     s.alive = Plain::get(from);
     s.stocks = Plain::get(from);

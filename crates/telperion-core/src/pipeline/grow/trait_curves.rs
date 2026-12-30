@@ -4,7 +4,8 @@
 use super::arena::Segment;
 use super::traits::{ModelConstants, Traits};
 
-#[inline]
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(super) fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
     let t = ((x - edge0) / (edge1 - edge0).max(1e-9)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)

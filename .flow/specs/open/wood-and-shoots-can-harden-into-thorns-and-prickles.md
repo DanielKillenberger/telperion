@@ -50,6 +50,11 @@ Prickles from bark: silk floss tree, kapok, cockspur coral tree, dog rose, black
 - 29 Dec 2026, host: new package fields that say null or 0 where a tree has no prickles stay, as every row before came in. "Nothing at nought" means the tree, its wood and its draws.
 - 29 Dec 2026, measured with the card's own allocation report on a bare beech: 31,964 prickles (60 years, 800 a square metre) take 856 KB, 15.5 % of what its wood stores (points, clusters and sections, 5.5 MB). 24,335 (20 years, 3,200) take 641 KB, 31.8 % of 2.0 MB. 6,095 (20 years, 800) take 161 KB, 8.0 %. That is about 27 bytes each, not the 20 computed before. Against all the wood holds on the card, its drawn triangles included, they are 1.7 %, 2.6 % and 0.7 %.
 - 29 Dec 2026, left as it is: after a slanted cut is laid anew, the bark above the middle of its face bears none, since it belonged to shoots the saw took; a prickle just under a face may reach over its edge; the fantasy tree Telperion lays its trunk anew when it is cut, and its prickles with it.
+- 30 Dec 2026, host: the third pull request is two. The first puts prickles on young shoots (coral tree, dog rose, blackberry), the second spines at the joints of twigs (fever tree, barberry, bougainvillea), after the pull request that shares out a twig's joints.
+- 30 Dec 2026, measured: a rose's canes of 3 to 10 mm are leafy shoots, which the grower lays after its limbs, so the law of the second pull request reached none of them: 19 m of cane bore no prickle. So a leafy shoot bears them too, each by the shoot's own key.
+- 30 Dec 2026, one row more, `prickleEarly` (wire 536): how much of a prickle is the young shoot's own skin, which comes with the shoot and is full grown in its first season, and how much is cork added every year. At 1 a cane keeps what it came with and later rings bring none; at 0 only limbs bear prickles, as before.
+- 30 Dec 2026, host: the wood limits a prickle's foot and leaves its length free. Its foot narrows across the limb where the wood is thinner than it, as a rose's does, and its length nears three limb radii at the most. Past that its foot, which is straight, comes out of thin wood on the far side or at a bend. The silk floss trunk's prickles change by this a little: their foot reaches less deep.
+- 30 Dec 2026: no row for colour. The grey-tan cork agrees with photographs of *Rosa canina*.
 
 ## Sources
 
@@ -64,3 +69,9 @@ Read as search extracts, not on the pages, on 29 Dec 2026.
 - Silk floss: prickles "abundant in the first years of the tree's life and become more dispersed as it gets older" (Google Arts & Culture); fewer with age (World Agroforestry, *Ceiba speciosa*); the bark is green when young and turns grey (NParks, UF/IFAS ST162).
 - Cork spines of a related trunk: 2.2 cm long on average, placed at random and not in rows (Lefebvre and others, Annals of Botany 2022, 10.1093/aob/mcac025).
 - Prickle density, 230 to 300 a square metre: counted from photographs with a guessed scale. The most heavily armed trunks look like 500 to 800, counting the small ones. No source gives how long a prickle lasts; 25 years is fitted by eye to the ages above.
+
+Read on the pages themselves on 30 Dec 2026.
+
+- Dog rose: "broad-based, hooked thorns, 3-8mm long" (climbers.lsa.umich.edu/rosa-canina); "strong, curved prickles, on a base 15 mm long" (saps.org.uk/trees/rosacan.htm).
+- Blackberry: canes 4 to 10 mm thick with 3 to 10 prickles on every 5 cm, 5 to 11 mm long and on a base 5 to 13 mm wide, straight or curved (Beek 2021, zenodo.org/records/8066992). On a cane 7 mm thick that is 2,700 to 9,100 a square metre.
+- Coral tree: no size was found. Its prickles in the stills are guessed from photographs.

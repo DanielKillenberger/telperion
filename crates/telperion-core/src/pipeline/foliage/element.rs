@@ -446,6 +446,7 @@ impl Element {
 
     /// The corners the finest level draws, by which a leaf is placed: a
     /// simpler one's own say only how it looks from afar.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub(crate) fn finest(&self) -> &[Vec3] {
         let last = self.indices.iter().max().map(|&i| i as usize + 1);
         let last = last.unwrap_or(self.positions.len());

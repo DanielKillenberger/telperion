@@ -125,6 +125,31 @@ Four blockers and four weaker points, all of them real. The four blockers were e
 - The two tests that promised less than before promise it again: a winter crown stands on a limb that grows on in summer, and the first basal sprout does not move the trunk or a fork of the winter's tree, at 1 and 20 times the size.
 - The Unreal check asks for the autumn after the summer its session has grown. It was not run here.
 
+### Joined with the twigs that differ in strength
+
+`twigs-differ-in-strength-and-show-their-joints` draws how long a shoot comes out from the light half its length ahead, its rise and how far it stands out of the crown. All three change when the buds open, and a twig with last year's cone on it would have changed its length by up to a third in one day.
+
+- **Last autumn's wood keeps the length each shoot off a limb came out with**, in metres, one 32-bit number a shoot. Its width follows from it. So what a shoot drew in summer holds until its fruit falls.
+- **Keeping last summer's light instead** takes 219 KB on the 100-year spruce and leaves lengths up to 5 % off, for the limb has also moved. The lengths take 37 KB and are at most 0.11 % off.
+- **R7 now**: the session holds 0.64 MB more (2.9 %), and the two years of which it remembers one take 165 to 167 ms against 147 to 149 without; a whole build takes over 3 seconds.
+- **From 31 December to bud burst**, on the twigs that bear fruit or may (spruce of 12 and 24 years, birch 12, cherry 24, beech 12): a shoot off a limb changes its length by at most 0.11 %, a fork off it by at most 6.5 %, and no width by more than 1.9 %.
+- Still open: a fork leads by how upright it stands, and leans a little when its limb does; that is the 6.5 %. A limb that bore no fruit has its shoots drawn anew at bud burst, up to 40 % longer or shorter on the beech. So have the limbs a cut meets in spring while last year's fruit still hangs.
+
+- **Found while joining: a young tree lost height on the day its buds opened**, 194 of 576 by more than 0.3 %, the worst by 40 %. Its topmost twigs were laid anew then.
+
+### A tree keeps its height when its buds open
+
+- **Every limb keeps what its twigs were laid by last summer** until its new shoots have their length, or its fruit has fallen where that is later: how long each shoot came out, how many there are, whether the limb ended, its wood, its light and that light's direction. `Bore` holds it in 20 bytes a limb, found by the limb's place in the arena, which a year and a cut only close up (`Autumn::follow`).
+- **The bar (host, 30 Dec 2026): 2 of 100 trees may stand lower by more than 0.3 %, none by 2 %**, for a limb may bend a little under what grows on it. It is 7 of 576, the worst by 1.2 % (`a_young_tree_keeps_its_height_when_its_buds_open`).
+- **A cut in spring** meets the twigs as they hang then (`Setting::keeps`). It had met them as they would hang in summer, and a cherry, whose birthday is in spring, lost a fifth of the leaves near the saw. What the saw took stays away: a cut settles which twigs the tree has until the next buds open (`Autumn::cut`).
+- **A mesh for the whole year** (`telperion_session_build_seasonal_mesh`) has its twigs as they stand on the day it is asked for, so a cherry asked for on its birthday has last summer's.
+- **It ends for all twigs of a tree in one moment**, about nine weeks after the buds open: every new shoot has its length on the same day. Spreading it would need a rule of its own, so it was left.
+- **Cost, 100-year spruce:** 1.6 MB more than the fruit's memory alone (7.4 %; host's limit 8 %), and about 65 ms on a build of 2.7 s.
+- **A forest that steps its trees year by year** would have worked out each summer for nothing, 4.8 s in place of 2.7. `GrowthSession::step_to` keeps a summer only where the day asked for is in spring, and refuses to draw a spring day it kept nothing for.
+- **Two older tests ask differently** (host, 30 Dec 2026), for each expected what this rule changes. A spruce's drawn runs in late spring are held against summer's once its new shoots have their length; until then its old wood bears 897 twigs, all of them of the 915 it had in winter. And the leaves of the whole year's mesh are counted from a mesh of midsummer; the cherry's of its birthday has 1,310 against 1,308.
+- **How many shoots a limb counts.** A limb is one year's wood and carries at most some 2,500 shoots at the ends of the rows, so the packed count of 32,767 limits no tree. This is worked out from the code, not counted on grown trees; a wider row range has to check it again (host, 30 Dec 2026).
+- What this only puts off, and the two other rules that were tried, are in `a-twig-keeps-the-way-it-once-grew`.
+
 ## Open Questions
 
 None.

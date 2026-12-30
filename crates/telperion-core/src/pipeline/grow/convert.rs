@@ -4,7 +4,7 @@
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena, Segment, FLAG_SEVERED, FLAG_STOOL};
-use super::budburst::{closed, dated, elongation, outlasts, springs};
+use super::budburst::{closed, dated, elongation, keeps, outlasts, springs};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
@@ -63,6 +63,7 @@ pub(super) fn effective_scale(input: &GrowInput<'_>) -> f64 {
 }
 
 /// An explicit legacy schedule owns initiation, even when all its values are zero.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(crate) fn flowering_share(supernatural: &Supernatural, natural: f64) -> f64 {
     if supernatural.enabled {
         if let Some(best) = supernatural
@@ -258,6 +259,8 @@ pub struct SeasonPose {
     pub passed: f64,
     /// Whether what hangs is last year's fruit, the year's buds being open.
     pub outlasting: bool,
+    /// Whether the limbs carry their twigs as last summer laid them.
+    pub keeps: bool,
 }
 
 impl SeasonPose {
@@ -271,10 +274,18 @@ impl SeasonPose {
             colouring: 0.0,
             passed: 1.0,
             outlasting: false,
+            keeps: false,
         }
     }
 
-    pub fn annual(at: f64, p: &crate::foliage::BloomParams, leaf_years: f64) -> Self {
+    /// A tree of `p` at the age `at`, whose leaves live `leaf_years` and which
+    /// `flowers` or does not.
+    pub fn annual(
+        at: f64,
+        p: &crate::foliage::BloomParams,
+        leaf_years: f64,
+        flowers: bool,
+    ) -> Self {
         let tau = p.phase(at);
         let ramp = |start: f64, end: f64| {
             let t = ((tau - start) / (end - start)).clamp(0., 1.);
@@ -307,7 +318,8 @@ impl SeasonPose {
             },
             colouring,
             passed: dated(at, p) - f64::from(springs(at, p)) + 1.,
-            outlasting: outlasts(p, tau),
+            outlasting: outlasts(p, tau, flowers),
+            keeps: keeps(p, tau, flowers),
         }
     }
 
@@ -332,6 +344,7 @@ impl SeasonPose {
             colouring: 0.0,
             passed: f,
             outlasting: false,
+            keeps: false,
         }
     }
 }
@@ -1422,6 +1435,7 @@ fn convert_parts(
         season,
         owners.as_deref_mut(),
     )?;
+    let last = arena.last_summer(season.keeps);
     let autumn = arena.autumn.as_deref().filter(|_| season.outlasting);
     if traits.cauline_frac > 0.0 {
         let mut carried = append_carried_twigs(
@@ -1439,7 +1453,7 @@ fn convert_parts(
             scale,
             min_wood_radius,
             None,
-            autumn,
+            (last, autumn),
             &mut tree,
         )?;
         if let Some(c) = carried.as_mut() {
@@ -1545,6 +1559,7 @@ fn convert_parts(
         scale,
         writhe: bias,
         seed,
+        keeps: season.keeps,
     };
     let collar = super::storage::collar_tissue(arena, traits);
     let nodes = (&seg_first_node[..], &seg_tip_node[..]);
@@ -1816,7 +1831,7 @@ pub(super) fn stood(
             scale,
             0.0,
             None,
-            None,
+            (arena.last_summer(setting.keeps), None),
             &mut tree,
         )?;
     }
@@ -1862,7 +1877,7 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
     let mc = ModelConstants::default();
     let mut session = GrowthSession::begin(traits, mc, u64::from(input.seed));
     let season = input.season;
-    session.grow_on(input.springs, input.remember.filter(|_| season.outlasting))?;
+    session.grow_on(input.springs, input.remember.filter(|_| season.keeps))?;
     let sagged = session.try_sag_at(season.load)?;
     tree_from_parts(
         session.arena(),

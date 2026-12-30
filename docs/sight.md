@@ -91,7 +91,7 @@ Measured in Node on a desktop that was also running other builds, 64 cells, a 0.
 | One question among 4,000 spruces, a line of 30 to 200 m | 1.5 to 2.4 us with 8 m from tree to tree, 2.1 to 2.8 us with 5 m |
 | 32 lines of 100 or 200 m in one tick, the same trees | 0.2 ms; 0.3 to 0.4 ms at the 99th percentile |
 | What one viewer sees within 60 m, 709 cells of 4 m | 1.0 ms, about 1.5 us a cell |
-| Making a sight object | 60 to 180 ms, once a model, about 300 KB; 0.35 s and 550 KB for a date palm |
+| Making a sight object | 0.1 to 0.25 s, once a model, about 300 KB; 0.2 s and 550 KB for a date palm |
 | A placed tree in a `SightForest` | about 450 bytes |
 | Making a `SightForest` | 3 to 4 ms for 4,000 trees, 7 ms for 10,000 |
 
@@ -113,7 +113,7 @@ stand.each(guard, player, 0.4, tree => {
 
 For a 0.4 m target the answer and the truth agree on "at least half in view" for 95 to 99 % of lines, and the share in view is off by 0.01 to 0.05 on average. That holds for grown trees at their own size; [small ones](#small-trees-and-shrubs) are harder.
 
-The leaves are a grid of as many cells as a cube of 64 a side holds, laid over the crown's own box. A narrow target is looked at along one line through it. One wider than about three cells where its cone leaves the crown is looked at along eight rays spread over it, in cells twice as large. Within a cell the leaves are taken as spread evenly, so a single narrow gap can be missed or invented.
+The leaves are a grid of as many cells as a cube of 64 a side holds, laid over the crown's own box. A narrow target is looked at along one line through it. One wider than about three cells where its cone leaves the crown is looked at along eight rays spread over it, in cells twice as large. A cell is filled as eight smaller ones, so leaves that crowd in a part of it let light by the rest; within those they are taken as spread evenly, so a single narrow gap can be missed or invented.
 
 ### Small trees and shrubs
 

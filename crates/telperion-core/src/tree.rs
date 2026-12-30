@@ -486,6 +486,7 @@ impl Tree {
     }
 
     /// Ground attachment of a spreading basal shoot, in tree coordinates.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn cane_foot(&self, node: usize) -> Option<Vec3> {
         if self.basal_feet.is_empty() {
             return None;

@@ -573,7 +573,7 @@ fn glimpse_agrees(family: &telperion_core::Family) {
     }
     // A share of an angle near level means nothing, so this one is held in
     // degrees; past 40 that is stricter than the 5 % it was (host, 27 Dec 2026).
-    // Of 24 trees the furthest off is 1.4, a birch; a cherry is read whole.
+    // Of 24 birches and 24 cherries the glimpse is off by 1.6 at worst.
     let hang = |m: &serde_json::Value| m["leaf_hang_deg"]["value"].as_f64().unwrap();
     let (a, b) = (hang(&whole), hang(&seen));
     assert!((a - b).abs() < 2., "leaf_hang_deg: {a} and {b}");

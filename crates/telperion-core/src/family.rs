@@ -47,6 +47,8 @@ crate::catalogue::rows! {
 }
 
 impl Default for Family {
+    /// Four kilobytes of code, so compiled once and not into each caller.
+    #[inline(never)]
     fn default() -> Self {
         Self {
             age: 100.0,
@@ -106,7 +108,8 @@ mod tests;
 
 impl Family {
     pub(crate) fn season(&self, at: f64) -> crate::pipeline::grow::SeasonPose {
-        crate::pipeline::grow::SeasonPose::annual(at, &self.bloom, self.traits.wood.leaf_years)
+        use crate::pipeline::grow::{flowers, SeasonPose};
+        SeasonPose::annual(at, &self.bloom, self.traits.wood.leaf_years, flowers(self))
     }
     /// Seasonal material inputs: autumn clock, emerging tissue, red pigment propensity, persistent share.
     pub fn leaf_phase(&self, at: f64) -> [f32; 4] {

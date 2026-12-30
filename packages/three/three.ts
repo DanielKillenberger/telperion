@@ -255,9 +255,9 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (output.prickles) {
-    const { positions, up, leaves, reference, skyVisibility, limbIds } = output.prickles, count = leaves.length / LEAF_WORDS;
+    const { positions, up, widths, leaves, reference, skyVisibility, limbIds } = output.prickles, count = leaves.length / LEAF_WORDS;
     const cork = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, {});
-    const prickles = placements("prickles", positions, drawn(output.prickles, error), leaves, reference, cork, new Float32Array(3 * count).fill(1));
+    const prickles = placements("prickles", positions, drawn(output.prickles, error), leaves, reference, cork, new Float32Array(3 * count).fill(1), widths);
     prickles.geometry.setAttribute("color", new BufferAttribute(corkColours(up, rgb(m, "bark")), 3));
     shaded(prickles, KIND.wood, leaves, skyVisibility);
     if (moving) ride(prickles, limbIds, count, InstancedBufferAttribute);
@@ -448,7 +448,7 @@ function wood(chunk: SurfaceChunk, k: number, material: Material, m: Rows): Mesh
 /** One element mesh drawn at every packed placement, each in its own of `colours`. */
 function placements(
   name: string, positions: Float32Array, indices: Uint32Array, leaves: Uint32Array,
-  reference: LeafReference | null, material: Material, colours: Float32Array,
+  reference: LeafReference | null, material: Material, colours: Float32Array, widths?: Float32Array,
 ): InstancedMesh {
   const vertices = positions.length / 3, count = leaves.length / LEAF_WORDS;
   if (!Number.isInteger(vertices)) throw Error(`The ${name} mesh is malformed: ${positions.length} position floats`);
@@ -463,6 +463,7 @@ function placements(
   mesh.name = name;
   const matrices = mesh.instanceMatrix.array as Float32Array;
   for (let i = 0; i < count; i++) matrices.set(leafTransform(leafWords(leaves, i), reference!), i * 16);
+  widths?.forEach((wide, i) => { for (let k = 0; k < 3; k++) matrices[16 * i + k] *= wide; });
   mesh.instanceColor = new InstancedBufferAttribute(colours, 3);
   mesh.computeBoundingBox();
   mesh.computeBoundingSphere();

@@ -187,8 +187,9 @@ export interface TreeOutput {
    * the surface was asked for and the bark bears some. `up` says how far up a
    * prickle each vertex stands, from 0 at the bark, whose colour it has there,
    * to 1 at its point, which is cork. `limbIds` holds the limb of the wood each
-   * stands on, where the tree was built with `motion`. */
-  prickles?: { positions: Float32Array; up: Float32Array; indices: Uint32Array; levels: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array };
+   * stands on, where the tree was built with `motion`, and `widths` how wide each
+   * is along its own X, across the limb, as a share of its form. */
+  prickles?: { positions: Float32Array; up: Float32Array; widths?: Float32Array; indices: Uint32Array; levels: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
    * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2).
    * The roots lie outside the nodes, run after run: five f64 values a station
@@ -365,7 +366,7 @@ export class TreeEngine {
     if (result.organ && e.buffer_len(46)) Object.assign(result.organ, { hinges: f32(45), scales: u8(46) });
     if (outputs.surface && diagnostics.prickleReference) {
       const ladder = levels(49, prickleLevels);
-      result.prickles = { positions: f32(47), up: f32(48), indices: ladder.at(-1)!.indices, levels: ladder, leaves: u32(50), reference: diagnostics.prickleReference, skyVisibility: u8(51) };
+      result.prickles = { positions: f32(47), up: f32(48), widths: f32(53), indices: ladder.at(-1)!.indices, levels: ladder, leaves: u32(50), reference: diagnostics.prickleReference, skyVisibility: u8(51) };
     }
     if (outputs.motion) {
       if (result.foliage) result.foliage.limbIds = u32(31);

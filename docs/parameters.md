@@ -5057,7 +5057,7 @@ How many prickles young bark bears, each a cone of cork that stands on the bark 
 
 ### `/traits/form/prickleLength`
 
-How far a prickle that grows fast stands out of the bark at the age of `prickleLife`. Each adds cork every year at a pace of its own, so the young stand small among the old, and those on wood hardly thicker than their own foot stay smaller. Read where `prickleDensity` is above zero.
+How far a prickle that grows fast stands out of the bark at the age of `prickleLife`. Each adds cork every year at a pace of its own, so the young stand small among the old. On wood thinner than its foot it is as narrow as the wood; one more than three limb radii long stays shorter. Read where `prickleDensity` is above zero.
 
 - real, m, [0.0001, ∞], default 0.04
 - read by expand; removed growth path: as the direct build
@@ -5080,6 +5080,15 @@ How long a prickle lasts in the mean before the bark sheds it, wearing down over
 - real, yr, [0, ∞], default 25
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 54, as invalid value `prickleLife`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/prickleEarly`
+
+How much of a prickle is a young shoot's own skin, which comes with the shoot and is full grown in its first season, as on a rose's cane; the rest is cork that each year adds, as on a kapok's trunk. At 1 the leafy shoots bear as many as `prickleDensity` says and later rings bring none, so those of a cane stay as they came; at 0 only limbs bear them. Read where `prickleDensity` is above zero.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 57, as invalid value `prickleEarly`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/deadWoodYearsPerCm`

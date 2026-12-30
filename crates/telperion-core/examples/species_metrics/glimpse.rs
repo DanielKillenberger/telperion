@@ -5,20 +5,20 @@ use super::{body, crown, distribution, leaves, missing, scalar, stems_at_breast}
 use serde_json::{json, Value};
 use telperion_core::{foliage::Instances, math::Vec3, mesh::TreeMesh, tree::Tree};
 
-/// So many leaves tell the size of all, and how they hang to a degree or so.
-const LEAVES: usize = 10_000;
+/// So many leaves tell the size of all.
+const LEAVES: usize = 4_000;
 
 /// The share of a square picture `side` metres high that leaves cover, the mean
 /// of two views at a right angle. Leaves lie at random within a cell, so they
 /// hide one another there.
 fn fills(kept: &Instances, foot: Vec3, side: f64, area: f64) -> f64 {
     const CELLS: usize = 24;
-    let picked = leaves::some(kept.len(), LEAVES);
-    let one = area / picked.len() as f64;
+    let every = kept.len().div_ceil(LEAVES).max(1);
+    let one = area / kept.len().div_ceil(every) as f64;
     let cell = side / CELLS as f64;
     let mut held = [[0.; CELLS * CELLS]; 2];
     let place = |v: f64| ((v / cell).max(0.) as usize).min(CELLS - 1);
-    for i in picked {
+    for i in (0..kept.len()).step_by(every) {
         let p = kept.position(i) - foot;
         for (view, across) in held.iter_mut().zip([p.x, p.z]) {
             view[place(p.y) * CELLS + place(across + side / 2.)] += one;
@@ -39,8 +39,9 @@ pub fn read(tree: &Tree, mesh: &TreeMesh) -> Result<Value, String> {
     let wood = mesh.curve.clusters.iter().map(|c| c.bounds.max.y);
     let top = wood.chain(crown.map(|b| b.max.y)).fold(ground, f64::max);
     let height = top - ground;
-    let sizes = leaves::sizes(element, kept, LEAVES)?;
-    let area = sizes.area * leaves::each_stands_for(kept.len(), LEAVES);
+    let every = kept.len().div_ceil(LEAVES).max(1);
+    let sizes = leaves::sizes(element, kept, every)?;
+    let area = sizes.area * kept.len() as f64 / kept.len().div_ceil(every).max(1) as f64;
     let mut m = json!({
         "height_m": scalar(height, "measured"),
         "leaf_area_m2": scalar(area, "sampled"),
