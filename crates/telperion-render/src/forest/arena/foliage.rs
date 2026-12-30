@@ -53,6 +53,7 @@ pub(crate) struct ElementBucket {
     pub(crate) vertex_count: u32,
     pub(crate) disjoint_mask: u32,
     pub(crate) sphere: [f32; 4],
+    pub(crate) face: f32,
     pub(crate) section: Option<[f32; 4]>,
     pub(crate) caster_shape: [f32; 4],
     pub(crate) band_shares: BandShares,
@@ -78,9 +79,46 @@ struct BucketGpu {
     morph_targets: Owned,
 }
 
+/// Keep the sphere's margin. Scale its diameter by the square root of
+/// face area relative to a 2:1 blade of the same length. A wider face
+/// keeps full detail. The culling bound itself never shrinks.
+fn group_diameter(element: &Element, drawn: &[u32], radius: f32) -> f32 {
+    let aspect = match crate::select::frame::face_spans(element, drawn) {
+        Some([_, width, length]) if length > 0. => (2. * width as f32 / length as f32).min(1.),
+        _ => 1.,
+    };
+    2. * radius * aspect.sqrt()
+}
+
+#[test]
+fn narrow_groups_split_by_area_with_the_same_margin() {
+    use telperion_core::math::Vec3;
+    let element = Element {
+        positions: vec![
+            Vec3::ZERO,
+            Vec3::new(0., 8., 0.),
+            Vec3::new(1., 0., 0.),
+            Vec3::new(4., 0., 0.),
+            Vec3::new(8., 0., 0.),
+        ],
+        ..Default::default()
+    };
+    let radius = crate::select::frame::cull_sphere(&element)[3];
+    // The fourth and fifth vertices belong to other levels.
+    assert_eq!(group_diameter(&element, &[0, 1, 2], radius), radius);
+    assert_eq!(group_diameter(&element, &[0, 1, 3], radius), 2. * radius);
+    assert_eq!(group_diameter(&element, &[0, 1, 4], radius), 2. * radius);
+}
+
 impl ElementBucket {
     fn from_element(element: &Element, blossom: bool) -> Result<Self> {
         let (raw_levels, raw_index_data) = drawn_levels(element)?;
+        let sphere = crate::select::frame::cull_sphere(element);
+        let range = raw_levels[0].indices.clone();
+        let drawn = raw_index_data
+            .get(range.start as usize..range.end as usize)
+            .unwrap_or_default();
+        let face = group_diameter(element, drawn, sphere[3]);
         let vertex_count = element.positions.len() as u32;
         let (levels, disjoint_mask, staging) = if !raw_index_data.is_empty()
             && !element.positions.is_empty()
@@ -123,7 +161,6 @@ impl ElementBucket {
         let coarsest_range = levels
             .first()
             .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
-        let sphere = crate::select::frame::cull_sphere(element);
         Ok(Self {
             section: if blossom {
                 None
@@ -136,6 +173,7 @@ impl ElementBucket {
             vertex_count,
             disjoint_mask,
             sphere,
+            face,
             caster_shape: foliage::caster_shape(element),
             band_shares: BandShares::of(element),
             blossom,

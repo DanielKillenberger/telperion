@@ -211,6 +211,11 @@ fn coarsest_minor_extent(element: &Element) -> Option<f64> {
     let slice = element
         .level_indices
         .get(lvl.indices.start as usize..lvl.indices.end as usize)?;
+    Some(face_spans(element, slice)?[1])
+}
+
+/// Sorted sides of the box around the actual drawn indices.
+pub(crate) fn face_spans(element: &Element, slice: &[u32]) -> Option<[f64; 3]> {
     let (lo, hi) = slice
         .iter()
         .fold(None, |bounds: Option<(Vec3, Vec3)>, &idx| {
@@ -225,7 +230,7 @@ fn coarsest_minor_extent(element: &Element) -> Option<f64> {
         })?;
     let mut exts = [hi.x - lo.x, hi.y - lo.y, hi.z - lo.z];
     exts.sort_by(f64::total_cmp);
-    Some(exts[1])
+    Some(exts)
 }
 
 /// The six planes of this view-projection's frustum, each pointing inward and

@@ -19,6 +19,7 @@ struct FoliageSelectConfig {
     morph_split: vec4<f32>, // x = geomorph_lo, y = geomorph_hi, z = split_lo, w = split_hi
     counts_c: vec4<u32>,    // x = vertex_count, y = disjoint_mask, z = total_levels, w = how many leaves can have a record
     section: vec4f,
+    face: vec4f,
 };
 
 struct ForestTreeGpu {
@@ -163,9 +164,12 @@ fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu,
     let unit = scale * leaf_scale(cluster_words(c));
     let local = leaf_rotation(c.w0) * (cfg.sphere.xyz * stretch * unit);
     let centre = seat + forest_rotate_y(local, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y);
-    let radius = cfg.sphere.w * unit * max(1.0, max(stretch.x, stretch.z));
+    let reach = unit * max(1.0, max(stretch.x, stretch.z));
+    let radius = cfg.sphere.w * reach;
     let z = max(cfg.eye.w, dot(centre - cfg.eye.xyz, cfg.forward.xyz) - radius);
-    let diameter = 2.0 * radius * cfg.forward.w / z;
+    // The area-equivalent blade takes the same conservative stretch as
+    // the sphere. An elongated group must not hide its broad blades.
+    let diameter = cfg.face.x * reach * cfg.forward.w / z;
     let band = cfg.morph_split.zw;
     let projected = band.x + (band.y - band.x) * ((diameter - 12.0) / 6.0);
     return mix(width, projected, away);

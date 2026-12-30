@@ -298,6 +298,7 @@ fn frame_config(
         ],
         counts_c: [0; 4],
         section: [0.; 4],
+        face: [0.; 4],
     }
 }
 

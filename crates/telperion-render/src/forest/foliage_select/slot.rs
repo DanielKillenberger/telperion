@@ -37,6 +37,7 @@ pub(super) struct FoliageSelectConfig {
     pub morph_split: [f32; 4], // geomorph_lo, geomorph_hi, split_lo, split_hi
     pub counts_c: [u32; 4], // vertex_count, disjoint_mask, total_levels, records
     pub section: [f32; 4],
+    pub face: [f32; 4],
 }
 
 /// Job `level_flags` bit: the finest level its pass draws of the tree.
@@ -238,6 +239,7 @@ impl FoliageSelectSlot {
         let total_levels = bucket.levels.len().min(MAX_LEVELS);
         let n_levels = (max_draw_level as usize + 1).clamp(1, total_levels);
         cfg.sphere = bucket.sphere;
+        cfg.face[0] = bucket.face;
         cfg.deviations = [[0.0; 4]; 4];
         cfg.level_index_counts = [[0; 4]; 4];
         cfg.level_first_indices = [[0; 4]; 4];

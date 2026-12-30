@@ -19,7 +19,9 @@ sky without spending four samples on every pixel.
 - **R3** Use the cross-section of the grown shoot for its coarsest
   silhouette. Keep flat shoots fixed. Check a flatter specimen, a
   different sun direction and a camera turning past backlit needles.
-- **R4** Split large projected groups at 12 pixels, preserving the existing
+- **R4** Split large projected groups at 12 pixels, scaling the padded
+  diameter by the square root of relative face area only for
+  blades narrower than 2:1. Preserve the existing
   near and skyline detail continuously. Check the moving
   birch, far bank and newly uncovered background against four samples.
   At most 549 bank reversals above four codes on the same walk.

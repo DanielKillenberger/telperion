@@ -347,3 +347,20 @@ At load 20.0–21.4, median 17.630 ms, p95 19.665, 7/391 above 20 ms.
 The main selection allocation fell from 125.96 to 104.97 MB.
 Driver peak fell 1617 → 1594 MB, renderer 1331 → 1307 MB.
 The 0.24 ms rise in median needs a matched check under quiet load.
+
+### Area decision after inspection
+
+The host inspected the three native crops and clarified that the
+test is visible flicker. With the reversal strength unchanged to
+about 0.001 codes and no discernible coarsening, retain the relative
+area rule measured above. Use the two longest box sides of the
+coarsest drawn indices. A rotated blade can have a wider box than
+its face, in which case the rule keeps more detail. Neither culling
+nor the CPU bound is reduced.
+
+With the five-word layout, all four checked poses were pixel-identical
+to the accepted area trial. Both guards, the new aspect test and six
+drawing checks passed. Load 17.2–19.8, median 17.327 ms, p95 19.626,
+7/391 frames above 20 ms. Driver/renderer peaks 1601/1307 MB. The
+earlier window gave 93 reversals and the whole bank 1409. Mean
+vegetation fell 9.396 → 8.941 ms, selection 1.826 → 1.780 ms.
