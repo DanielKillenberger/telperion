@@ -54,7 +54,16 @@ A limb cut back at the middle of its axis, the stoutest on the stem between 0.2 
 
 **What still misses.** Seeds 49, 86, 101, 104 and 167 reach 1.25 to 1.37 times the cut. Their heir is also as old in its growth (`pa`) as the side branch was. Giving it the stem's age as well cures all five, but such trees grow to 15.6 m in the middle, and the host refused it: they are not to be cured by a part of that.
 
+Where the saw goes decides as much as the seed. On seed 86 a cut at 6.21 m leaves a tree of 8.8 m after 15 years, and one at 6.225 m a tree of 14.1 m, with the rule or without: the saw passes right at a whorl, and another branch takes the lead.
+
+![Seeds 79 and 124, and 49 and 86 which still miss, before and with the rule](../../evidence/a-topped-spruce-raises-a-new-leader-on-every-seed/topped-spruces.jpg)
+
 **Is that many or few?** No published share was found in half an hour of searching. Nykänen and others (1997, Silva Fennica 31(2), 193-213) say only that trees whose top broke "often recover satisfactorily", that their stems tend to be crooked and forked with several leaders, and that a tree broken below its living crown dies.
+
+## Two tests the rule touched
+
+- **The leaf of a cut cherry** (`a_cut_tree_is_drawn_with_the_leaf_it_grew`) compared the leaf drawn on one tree with the leaf a second tree grew. The two were cut a little differently and grew apart in ten years. On master that hid a miss of 7.2 times the bar on seed 10, which the test does not ask; with the rule seed 7 stood at 3.26 where 3.2 is allowed. Both sides are now asked of one tree. Then the rule changes nothing: 37 of 43 cherries keep the bar with it and without it, the worst is 1.8, and the eight the test asks all keep it. Seeds and bars are as they were.
+- **Shoots through a stump** (`a_stump_grows_on_from_below_its_face`): oak 9 holds now and left the list. Oaks 1 and 10 have leaves in the stem's top now; on oak 1 a twig of 3 mm that began beside the stem runs through it and out of the face. That is `a-shoot-does-not-grow-through-its-tree-s-older-wood`. It is no more common with the rule: over 200 seeds each, birch 39 before and 44 with it, oak 42 and 40.
 
 ## What was seen beside it
 
