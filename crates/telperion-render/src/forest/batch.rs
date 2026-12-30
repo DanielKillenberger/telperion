@@ -249,7 +249,7 @@ impl ForestBatch {
 
         Self {
             #[cfg(test)]
-            test_one_round: false,
+            test_one_round: surface.samples == 1,
             grid,
             pack_foliage,
             pack_foliage_layout,
@@ -536,7 +536,7 @@ struct Wood {
 
 struct Plain {
     /// Where the leaves are, before any of them is shaded.
-    leaf_depth: crate::later::Later<wgpu::RenderPipeline>,
+    leaf_depth: Option<crate::later::Later<wgpu::RenderPipeline>>,
     wood_plain: Wood,
     wood_peeling: crate::later::OnDemand<Wood>,
     /// Shaded at once, where the depth is already theirs, and in a fade.
@@ -633,18 +633,22 @@ impl Plain {
             shadow_layout,
             foliage_draw_layout,
         ];
-        let leaf_depth = depth_only_prepass_pipeline(
-            gpu,
-            &leaf_groups.map(Some),
-            foliage_mod,
-            surface.samples,
-            &crate::foliage::vertex_layout(),
-            Stage {
-                vertex: "vertex",
-                fragment: "fragment_depth",
-            },
-            "forest foliage depth",
-        );
+        // At one sample a second placement costs more than hidden shading.
+        // Tests compare both orders on the same target.
+        let leaf_depth = (surface.samples > 1 || cfg!(test)).then(|| {
+            depth_only_prepass_pipeline(
+                gpu,
+                &leaf_groups.map(Some),
+                foliage_mod,
+                surface.samples,
+                &crate::foliage::vertex_layout(),
+                Stage {
+                    vertex: "vertex",
+                    fragment: "fragment_depth",
+                },
+                "forest foliage depth",
+            )
+        });
         let blades = Blades::new(
             gpu,
             leaf_groups,

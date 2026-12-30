@@ -15,14 +15,18 @@ use crate::{
 const HEAVY: usize = 300;
 
 impl ForestBatch {
+    pub(crate) fn prepass_leaves(&self) -> bool {
+        #[cfg(test)]
+        if self.test_one_round {
+            return false;
+        }
+        self.plain.leaf_depth.is_some()
+    }
+
     /// Whether a level's leaves are placed and shaded at once. So are flowers:
     /// few are drawn, and most of what is drawn of one is seen.
     fn in_one_round(&self, bucket: &ElementBucket, level: usize) -> bool {
-        #[cfg(test)]
-        if self.test_one_round {
-            return true;
-        }
-        bucket.blossom || bucket.levels[level].indices.len() / 3 >= HEAVY
+        !self.prepass_leaves() || bucket.blossom || bucket.levels[level].indices.len() / 3 >= HEAVY
     }
 
     fn wood(&self, shedding: bool) -> &super::Wood {
@@ -115,7 +119,10 @@ impl ForestBatch {
         slot: &FoliageSelectSlot,
     ) -> FrameStats {
         self.draw_levels(pass, groups, bucket, slot, |level| {
-            (!self.in_one_round(bucket, level)).then_some(&self.plain.leaf_depth)
+            self.plain
+                .leaf_depth
+                .as_ref()
+                .filter(|_| !self.in_one_round(bucket, level))
         })
     }
 

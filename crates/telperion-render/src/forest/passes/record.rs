@@ -397,6 +397,9 @@ impl ForestRenderer {
         target: Target<'_>,
         stats: &mut ForestStats,
     ) {
+        if !self.batch.prepass_leaves() {
+            return;
+        }
         let Some(tables) = self.batch_state.table_group() else {
             return;
         };

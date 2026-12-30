@@ -515,6 +515,7 @@ fn shading_after_the_depth_changes_no_pixel() {
     for samples in [4, 1] {
         let picture = |one_round: bool| {
             let mut forest = ForestRenderer::with_samples(test_gpu()?, STILL_FORMAT, samples);
+            assert_eq!(forest.batch.prepass_leaves(), samples > 1);
             forest.batch.test_one_round = one_round;
             for _ in 0..2 {
                 let place = TreePlacement::new(Vec3::ZERO, 0.0);
