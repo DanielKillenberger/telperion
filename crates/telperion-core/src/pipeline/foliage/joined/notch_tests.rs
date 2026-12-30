@@ -1,6 +1,8 @@
 //! Joined leaflets whose blades grow back past their stalks.
 use super::*;
-use crate::pipeline::foliage::{build_element, compound, levels::distance_to_triangle};
+use crate::pipeline::foliage::{
+    build_element, compound, levels::distance_to_triangle, steps::complete,
+};
 
 const LENGTH: f64 = 0.07;
 
@@ -194,4 +196,27 @@ fn the_notch_cuts_the_lobes_and_not_the_sheet() {
             );
         }
     }
+}
+
+/// A leaflet beside a spine has no neighbour to join, so without a notch its
+/// levels are those of the free leaf: none takes corners that stay in place.
+#[test]
+fn a_joined_leaflet_beside_a_spine_shares_its_corners() {
+    let p = CanopyParams {
+        leaflet_count: 2.,
+        leaflet_fan_spread: 0.,
+        acanthophylls: 1.,
+        acanthophyll_length: 0.03,
+        ..hand(0.5, 0.1)
+    };
+    let own = heart(0., 0.);
+    let e = compound(build_element(own).unwrap(), &own, &p, 2).unwrap();
+    let [sheet, free] = [true, false].map(|sheet| complete(e.clone(), 1, sheet));
+    assert!(
+        sheet.positions.len() > e.positions.len(),
+        "no level is widened"
+    );
+    assert_eq!(sheet.positions, free.positions);
+    assert_eq!(sheet.coords, free.coords);
+    assert_eq!(sheet.level_indices, free.level_indices);
 }
