@@ -240,8 +240,9 @@ impl Curve {
                 .partition_point(|p| p.along < end.along - SLIVER_M)
                 .max(1);
             out.points.extend(&points[..whole]);
-            if let Some(next) = points.get(whole) {
-                let last = &points[whole - 1];
+            let next = points.partition_point(|p| p.along < end.along);
+            if let Some(next) = points.get(next.max(1)) {
+                let last = &points[points.partition_point(|p| p.along < next.along) - 1];
                 let share = (end.along - last.along) / (next.along - last.along);
                 out.points.push(between(last, next, share));
             }

@@ -621,3 +621,45 @@ fn rings_stay(seed: u32) -> bool {
     assert_eq!(more.severed, 0);
     there && own && same
 }
+
+/// A saw less than a sliver over a joint leaves nothing of the piece above it.
+/// The face shows the rings of the piece below, at once and after, and the limb
+/// ends where the saw met it.
+#[test]
+fn a_cut_a_hair_past_a_joint_shows_the_wood_below_it() {
+    let family = birch(20.0);
+    let mut session = GrowthSession::begin(family.clone()).unwrap();
+    session.grow_to(20.0).unwrap();
+    let pieces = super::DrawnWood::of(&session).unwrap().pick;
+    let stem = pieces.pieces().iter().filter(|p| p.to == 1.0);
+    let joints: Vec<_> = stem.take(8).map(|p| (p.a, p.b)).collect();
+    assert_eq!(joints.len(), 8);
+    for (a, b) in joints {
+        let way = Vec3::new(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalized();
+        let at = Vec3::new(b[0], b[1], b[2]) + way * 5e-5;
+        let mut tree = StandingTree::grow(family.clone()).unwrap();
+        let tool = CutTool::CHAINSAW;
+        let region = Solid::from_world(
+            [0.0; 3],
+            0.0,
+            &[([at.x, at.y, at.z], [-way.x, -way.y, -way.z])],
+        );
+        let severed = tree.cut(&region, &tool).unwrap().unwrap();
+        let shown = &severed.limbs;
+        for (run, end) in shown.runs.iter().zip(&severed.parting.ends) {
+            let last = shown.run_points(run).last().unwrap();
+            assert!(last.centre.distance(end.centre) < 1e-9, "at {at:?}");
+            assert!((last.radius - end.radius).abs() < 1e-9, "at {at:?}");
+        }
+        tree.session.cut_with(&region, &tool).unwrap();
+        let again = tree.session.drawn(20.0).unwrap().curve;
+        let face = |curve: &Curve| {
+            let near = |s: &&Saw| s.centre.distance(at) < 0.1 && curve.face_of(s).is_some();
+            let saw = curve.saws.iter().filter(near);
+            let saw = saw.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+            let face = curve.face_of(saw).unwrap();
+            (face.rings.clone(), face.wood, face.seed)
+        };
+        assert_eq!(face(shown), face(&again), "at {at:?}");
+    }
+}

@@ -185,10 +185,11 @@ impl DrawnWood {
             };
             let pieces = self.pick.pieces.iter().zip(&self.along);
             let there = pieces.filter_map(|(piece, &[from, to, within])| {
-                // Where two pieces join it is the lower one.
-                let before = (from + pipeline::ROUNDED_M - at).max(0.0);
+                // Less than a sliver past a joint nothing of the upper piece
+                // stands, and the face is the lower one's.
+                let before = (from + pipeline::SLIVER_M - at).max(0.0);
                 let holds = before < within.max(f64::MIN_POSITIVE);
-                (holds && at <= to + pipeline::ROUNDED_M).then(|| {
+                (holds && at <= to + pipeline::SLIVER_M).then(|| {
                     let (off, on) = off(piece, to);
                     ((!on, before > 0.0), off, piece.segment)
                 })

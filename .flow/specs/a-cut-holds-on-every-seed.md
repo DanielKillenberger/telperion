@@ -25,6 +25,7 @@ Six core tests about cuts and limb ends each grew one or a few trees. Asked agai
 | **B2.** A needle floats at a cut end | It stood between the saw and the shortest stub that is drawn, up to 1 mm | What stands past the place the saw met goes |
 | **C.** A thorny limb ends blunt | A side bud at the very tip takes the limb on. While it has hardly grown it was no part of the limb, and too short for a point of its own | It carries the limb on from its first day, and its own end is the point |
 | **E.** Leaves on the wood left of a cut limb are laid anew, 2 to 6 fewer or more | The light of each length was read at a place counted from the limb's first joint. A saw through the first stretch moves that joint, by 13 cm in the case traced | The place is counted from the limb's foot, which no cut moves |
+| **F.** The face of a fallen stem is open by a square millimetre | A tool's marks can cross the bark twice. The small ring left by a dip was closed as if it went the same way round as the limb, so its patch faced backwards | The longest way round tells for all the rings of an end. The fault is older. It showed when a face took the marks of its own wood (A1) |
 
 Not cured here, each with its own spec: a shoot that grows through older wood (`a-shoot-does-not-grow-through-its-tree-s-older-wood`), flowers on bark the saw only grazes (`a-flower-on-bark-the-saw-grazes-goes-with-it`), a topped spruce that raises no leader (`a-topped-spruce-raises-a-new-leader-on-every-seed`).
 
@@ -35,6 +36,10 @@ Not cured here, each with its own spec: a shoot that grows through older wood (`
 - Host, 30 Dec 2026: seeds that miss for a fault with its own spec are listed by name in the test with that spec's id. A listed seed that holds fails the test, so a list can only shrink.
 - Builder: a leaf's place is stored in 65,535 steps across the crown, about 0.1 mm, and the crown's box changes with the cut. So a leaf within 0.1 mm of the saw can be judged either way. The leaf tests leave out those within 0.1 mm of the saw and ask for no difference at all in the rest. Before, one of them let ten go. The trees the tests named before are still asked as they were, beside the 24 seeds.
 - Builder: what the width test asks was made exact where 24 seeds showed it asked something wrong. An end cut within the wood that bears it is told by its foot. One whose whole ring lies in that wood shows nothing. A stub shorter than 1 mm is drawn 1 mm long, so its width is taken where the saw came in. An end 1 mm on, over a joint, is the same limb under the next number. A saw that takes under 0.2 mm of a tip may leave the tip whole. A palm's leaf base is no limb. The bars, 2 % of a stem's width and 5 % of a thinner limb's, are as before.
+- Builder, from the first review: the ten trees the width test named before are asked by their wood number and their distance, with none of the exceptions above but the leaf bases. The date palm needs that one: a sawn leaf base now carries the number of the wood it stands on, and the old question took it for the trunk.
+- Builder, from the first review: a stem that has lost its sawn face passes the stump test only if no living wood carries its number.
+- Builder: the needle survey over 24 spruces asks for more than 1,000 needles and leaves out those within 0.1 mm of the saw. The spruce named before keeps its 5,000 and an exact match. Some of the 24 bear as few as 2,457, and on seed 13 one needle stands that near the saw.
+- Builder: GitHub ends a test at two minutes, so the longest surveys are split by species, height or seeds. Together they ask what they asked in one.
 
 ## Acceptance Criteria
 

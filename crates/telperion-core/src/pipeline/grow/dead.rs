@@ -226,7 +226,7 @@ impl Arena {
     ) -> u32 {
         // The share of each that is left, none where it went with another.
         let mut left: Vec<f64> = Vec::with_capacity(self.dead.len());
-        let (mut cut, mut ends) = (0, Vec::new());
+        let (mut cut, mut ends, mut moved) = (0, Vec::new(), Vec::new());
         let goes_on = goes_on(&self.dead);
         for (k, p) in self.dead.iter_mut().enumerate() {
             if p.on_dead {
@@ -254,9 +254,14 @@ impl Arena {
             if stub {
                 ends.push((k, stroke));
             } else if goes_on[k] {
-                // Cut at its joint: the face is the end of the piece before it.
-                ends.push((p.on as usize, stroke));
+                // Cut at its joint: the face is the end of the piece before it,
+                // and as wide as this one was drawn there.
+                moved.push((p.on as usize, stroke, p.tip));
             }
+        }
+        for (k, mut stroke, radius) in moved {
+            stroke.drawn.girth *= f64::from(radius / self.dead[k].tip);
+            ends.push((k, stroke));
         }
         for (k, stroke) in ends {
             self.dead[k].saw = self.saw(stroke);

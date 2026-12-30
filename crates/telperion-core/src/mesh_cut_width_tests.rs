@@ -166,8 +166,9 @@ fn from_foot(curve: &Curve, end: &LimbEnd) -> Option<(f64, f64)> {
 }
 
 /// A tree's cut ends, each as the standing tree was drawn there and as the
-/// tree without the rest is drawn, or None where it is gone.
-fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Option<Saw>)> {
+/// tree without the rest is drawn, or None where it is gone. `named`: a tree the
+/// tests have always asked, held to the letter.
+fn both_ways(family: &Family, height: f64, named: bool) -> Vec<(Saw, Option<Saw>)> {
     let mut tree = StandingTree::grow(family.clone()).unwrap();
     let tool = CutTool::CHAINSAW;
     let cut = tree.cut(&above(height), &tool).unwrap().unwrap();
@@ -188,15 +189,20 @@ fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Option<Saw>)> {
         // A millimetre on may be past a joint, where the wood has the next number.
         let own = after
             .iter()
-            .filter(|(on, is)| *on == wood || apart(is) < 1e-3);
+            .filter(|(on, is)| *on == wood || (!named && apart(is) < 1e-3));
         let own = own.map(|(_, is)| *is).filter(same);
-        let unlike = |is: &Saw| apart(is) + (is.radius - was.radius).abs();
+        let wider = |is: &Saw| (is.radius - was.radius).abs();
+        let unlike = |is: &Saw| apart(is) + if named { 0.0 } else { wider(is) };
         let own = own.min_by(|a, b| unlike(a).total_cmp(&unlike(b)));
         // A limb that lies almost level meets the saw farther along for a
         // millimetre it hangs higher.
+        let on = 1e-3 / was.axis.normalized().y.abs();
         let aside = |is: &Saw| (is.centre - was.centre).cross(was.axis.normalized());
         let on_it = |is: &Saw| aside(is).length() < 0.05 * was.radius;
-        let own = own.filter(|is| apart(is) < 2.0 * was.radius || on_it(is));
+        let own = own.filter(|is| {
+            apart(is) < 2.0 * was.radius
+                || (!named && apart(is) < 2.0 * was.radius + on && on_it(is))
+        });
         // A thin limb leaves its bearer in the cut itself: the wood below then
         // shows its face.
         let below = || {
@@ -207,7 +213,8 @@ fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Option<Saw>)> {
         };
         // The saw may take no more than a sliver of a tip, or leave it.
         let line = curve.run_points(&curve.runs[end.run as usize]);
-        let tip = line[line.len() - 1].along - end.along < 2.0 * pipeline::SLIVER_M;
+        let past = line[line.len() - 1].along - end.along;
+        let tip = !named && was.radius < STEM && past < 2.0 * pipeline::SLIVER_M;
         match (own, own.or_else(below)) {
             (None, None) if was.radius < TWIG || tip => None,
             // What another limb's face took in has no width left to compare.
@@ -264,8 +271,8 @@ fn stiff(id: &str, age: Option<f64>, seed: u32) -> Family {
 /// How near the worst end of a cut tree comes to its bar, which is 1: every
 /// stem within 2 % of its width and every thinner limb within 5 %, and the
 /// stoutest where they stood.
-fn off(family: &Family, height: f64) -> f64 {
-    let pairs = both_ways(family, height);
+fn off(family: &Family, height: f64, named: bool) -> f64 {
+    let pairs = both_ways(family, height, named);
     let widest = pairs.iter().map(|(was, _)| was.radius).fold(0.0, f64::max);
     let each = pairs.iter().map(|(was, is)| {
         let Some(is) = is else {
@@ -295,11 +302,33 @@ fn off(family: &Family, height: f64) -> f64 {
 }
 
 /// Cuts the tree of each of 24 seeds at each height.
-fn on_every_seed(id: &str, age: Option<f64>, heights: [f64; 2]) {
+fn on_every_seed<const N: usize>(id: &str, age: Option<f64>, heights: [f64; N]) {
     for height in heights {
-        let of = |seed| off(&stiff(id, age, seed), height);
+        let of = |seed| off(&stiff(id, age, seed), height, false);
         let name = format!("{id} cut at {height} m");
         over_seeds(&name, 24, UNDER_ONE, of).holds(24, UNDER_ONE);
+    }
+}
+
+/// The trees these bars were first asked of.
+#[test]
+fn each_tree_named_ends_as_wide_as_it_was_drawn() {
+    for (id, age, seed, heights) in [
+        ("silver-birch", Some(20.0), 1, [2.0, 4.0]),
+        ("scots-pine", Some(30.0), 1, [0.3, 4.0]),
+        ("oregon-white-oak", Some(30.0), 1, [2.0, 6.0]),
+        ("oregon-white-oak", Some(60.0), 3, [4.0, 8.0]),
+        ("laurelin", None, 3, [4.0, 12.0]),
+        ("telperion", None, 7, [2.0, 12.1]),
+        ("oregon-white-oak", None, 3, [2.0, 3.0]),
+        ("scots-pine", None, 3, [2.0, 4.0]),
+        ("yoshino-cherry", None, 1, [1.0, 2.5]),
+        ("date-palm", None, 1, [2.0, 4.0]),
+    ] {
+        for height in heights {
+            let worst = off(&stiff(id, age, seed), height, true);
+            assert!(worst < 1.0, "{id} of seed {seed} at {height} m: {worst}");
+        }
     }
 }
 
@@ -312,8 +341,12 @@ fn a_cut_limb_ends_as_wide_as_it_was_drawn() {
 
 #[test]
 fn a_cut_pine_s_limbs_end_as_wide_as_they_were_drawn() {
-    on_every_seed("scots-pine", Some(30.0), [0.3, 4.0]);
     on_every_seed("scots-pine", None, [2.0, 4.0]);
+}
+
+#[test]
+fn a_pine_of_30_years_ends_as_wide_as_it_was_drawn() {
+    on_every_seed("scots-pine", Some(30.0), [0.3, 4.0]);
 }
 
 #[test]
@@ -329,12 +362,22 @@ fn an_old_oak_s_limbs_end_as_wide_as_they_were_drawn() {
 
 #[test]
 fn a_golden_tree_s_limbs_end_as_wide_as_they_were_drawn() {
-    on_every_seed("laurelin", None, [4.0, 12.0]);
+    on_every_seed("laurelin", None, [4.0]);
+}
+
+#[test]
+fn a_golden_tree_cut_high_ends_as_wide_as_it_was_drawn() {
+    on_every_seed("laurelin", None, [12.0]);
 }
 
 #[test]
 fn a_silver_tree_s_limbs_end_as_wide_as_they_were_drawn() {
-    on_every_seed("telperion", None, [2.0, 12.1]);
+    on_every_seed("telperion", None, [2.0]);
+}
+
+#[test]
+fn a_silver_tree_cut_high_ends_as_wide_as_it_was_drawn() {
+    on_every_seed("telperion", None, [12.1]);
 }
 
 #[test]
@@ -343,18 +386,21 @@ fn a_cut_limb_that_stores_water_ends_as_wide_as_it_was_drawn() {
         let store = |seed| {
             let mut family = stiff("yoshino-cherry", None, seed);
             family.traits.wood.storage_parenchyma = 1.2;
-            off(&family, height)
+            off(&family, height, seed == 1)
         };
         let name = format!("a store cut at {height} m");
         over_seeds(&name, 24, UNDER_ONE, store).holds(24, UNDER_ONE);
     }
 }
 
-/// Its trunk parts into several stems near the ground. A third of its 24 seeds:
-/// all of them take minutes.
-fn forked_oaks(third: u32) {
-    let oak = |seed| off(&stiff("english-oak", None, seed + 8 * third), 3.0);
-    over_seeds("a forked oak", 8, UNDER_ONE, oak).holds(8, UNDER_ONE);
+/// Its trunk parts into several stems near the ground. A quarter of its 24
+/// seeds: all of them take minutes.
+fn forked_oaks(quarter: u32) {
+    let oak = |seed| {
+        let seed = seed + 6 * quarter;
+        off(&stiff("english-oak", None, seed), 3.0, seed == 4)
+    };
+    over_seeds("a forked oak", 6, UNDER_ONE, oak).holds(6, UNDER_ONE);
 }
 
 #[test]
@@ -363,13 +409,18 @@ fn every_stem_of_a_forked_oak_ends_as_wide_as_it_was_drawn() {
 }
 
 #[test]
-fn every_stem_of_eight_more_forked_oaks_ends_as_wide_as_it_was_drawn() {
+fn every_stem_of_six_more_forked_oaks_ends_as_wide_as_it_was_drawn() {
     forked_oaks(1);
 }
 
 #[test]
-fn every_stem_of_the_last_eight_forked_oaks_ends_as_wide_as_it_was_drawn() {
+fn every_stem_of_a_third_six_forked_oaks_ends_as_wide_as_it_was_drawn() {
     forked_oaks(2);
+}
+
+#[test]
+fn every_stem_of_the_last_six_forked_oaks_ends_as_wide_as_it_was_drawn() {
+    forked_oaks(3);
 }
 
 /// Over a fork a limb is drawn beside its wood, so a corner that lies between
@@ -527,9 +578,9 @@ fn a_spreading_stool_s_canes_end_as_wide_as_they_were_drawn() {
     let family = spreading_stool();
     let mut canes = 0;
     for height in [0.1, 0.2] {
-        assert!(off(&family, height) < 1.0);
+        assert!(off(&family, height, true) < 1.0);
         // Every cane stands where it did, the thin ones too.
-        for (was, is) in both_ways(&family, height) {
+        for (was, is) in both_ways(&family, height, true) {
             let is = is.unwrap();
             let across = (is.centre - was.centre).cross(was.axis.normalized());
             let aside = across.length() / was.radius;

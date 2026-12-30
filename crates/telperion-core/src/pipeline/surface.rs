@@ -81,8 +81,6 @@ pub use curve::{
 };
 #[cfg(feature = "geometry")]
 pub(crate) use fluting::SurfaceExtra;
-#[cfg(feature = "geometry")]
-pub(crate) use outline::ROUNDED_M;
 #[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
 pub(crate) use outline::{entered, outline};
 #[cfg(feature = "geometry")]
