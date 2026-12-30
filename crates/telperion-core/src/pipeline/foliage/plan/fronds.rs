@@ -19,30 +19,34 @@ use crate::{
     Error, Result,
 };
 
-/// What packing a leaf into twelve bytes may move a corner by: two millimetres
-/// for its position, and of the corner's distance from the attachment half a
-/// percent for the rotation's ten-bit codes and 1/128 for the size its key
-/// gives it (`packed::keyed`).
-const MARGIN: (f64, f64) = (0.002, 0.005 + 1.0 / 128.0);
+/// What packing a leaf into twelve bytes may move a corner by: a millimetre
+/// for its position and scale, and half a percent of the corner's distance
+/// from the attachment for the rotation's ten-bit codes.
+const MARGIN: (f64, f64) = (0.001, 0.005);
+/// How far its key may move it, in steps of the box it is stored in, and how
+/// much larger or smaller make it (`packed::keyed`).
+const KEYED: (f64, f64) = (2.0, 1.0 / 128.0);
 
 /// Appends a box for every leaflet of every rosette and returns how many,
 /// before any cull: each apex its own whole fronds and each frond its own
 /// leaflets (fn-277), as placement draws them. `system` names each node's
 /// limb system, a leaflet taking its apex's. Over the instance budget is an
-/// error, as placement's count is.
+/// error, as placement's count is. `step` is the position code's of the box
+/// the leaves are stored in.
 pub(super) fn describe(
     tree: &Tree,
     p: CanopyParams,
     element: &Element,
     seed: u32,
     system: &[u32],
+    step: Vec3,
     out: &mut Vec<Descriptor>,
 ) -> Result<u32> {
     if tree.nodes.len() < 2 || p.size == 0.0 || !rosette::bearing(&p) {
         return Ok(0);
     }
     let budget = || Error::ResourceLimit("foliage instance budget");
-    let shape = Shape::of(element);
+    let shape = Shape::of(element, step);
     let mut total = 0usize;
     for placed in rosette::placed(tree, &p, super::super::blade(element)) {
         let rosette::Placed {
@@ -84,14 +88,15 @@ pub(super) fn describe(
 }
 
 /// The leaf element's box in its own frame: its centre and half extents,
-/// and the wedge it rests on the ground by.
+/// the wedge it rests on the ground by, and the step its place is stored in.
 struct Shape {
     centre: Vec3,
     half: Vec3,
     wedge: Wedge,
+    step: Vec3,
 }
 impl Shape {
-    fn of(element: &Element) -> Self {
+    fn of(element: &Element, step: Vec3) -> Self {
         let first = element.positions.first().copied().unwrap_or(Vec3::ZERO);
         let (lo, hi) = element
             .positions
@@ -106,13 +111,12 @@ impl Shape {
             centre: (lo + hi) * 0.5,
             half: (hi - lo) * 0.5,
             wedge: Wedge::of(element),
+            step,
         }
     }
     /// The oriented box one drawn leaflet stands in, with the packing margin:
     /// its run along the leaf's axis, its side along its flank and its
-    /// radius across its face, in the frame it rests in. The plan has no
-    /// stored box, so the rest clears by the rotation and the scale alone;
-    /// the packing margin holds the half code that leaves out.
+    /// radius across its face, in the frame it rests in.
     fn boxed(
         &self,
         leaf: &Leaflet,
@@ -123,24 +127,26 @@ impl Shape {
     ) -> Descriptor {
         let (frame, scale) = leaflet::drawn(leaf.axis, [leaf.sky, leaf.run, normal], c, rng);
         let k = scale * leaf.share.unwrap_or(1.0);
-        let [flank, axis, face] = rested(frame, k, leaf.at, &self.wedge);
+        let [flank, axis, face] = rested(frame, k, leaf.at, (&self.wedge, self.step.y));
         let (centre, half) = (self.centre * k, self.half * k);
-        let reach = (centre.length() + half.length()) * MARGIN.1 + MARGIN.0;
+        let grown = |centre: f64, half: f64| half + (centre.abs() + half) * KEYED.1;
+        let reach =
+            (centre.length() + half.length()) * MARGIN.1 + MARGIN.0 + KEYED.0 * self.step.length();
         let at = leaf.at + flank * centre.x + axis * centre.y + face * centre.z;
-        let run = axis * (half.y + reach);
+        let run = axis * (grown(centre.y, half.y) + reach);
         Descriptor {
             endpoints: [at - run, at + run],
-            radii: [half.z + reach; 2],
+            radii: [grown(centre.z, half.z) + reach; 2],
             count: 1,
             system,
-            side: flank * (half.x + reach),
+            side: flank * (grown(centre.x, half.x) + reach),
         }
     }
 }
 
 /// The unit frame a leaflet drawn on `frame` at scale `k` from `at` rests
 /// in (`rest::leaf`).
-fn rested(frame: [Vec3; 3], k: f64, at: Vec3, wedge: &Wedge) -> [Vec3; 3] {
+fn rested(frame: [Vec3; 3], k: f64, at: Vec3, (wedge, step): (&Wedge, f64)) -> [Vec3; 3] {
     let mut m = [0f32; 16];
     for (c, v) in frame.iter().enumerate() {
         m[c * 4] = (v.x * k) as f32;
@@ -148,7 +154,7 @@ fn rested(frame: [Vec3; 3], k: f64, at: Vec3, wedge: &Wedge) -> [Vec3; 3] {
         m[c * 4 + 2] = (v.z * k) as f32;
     }
     (m[12], m[13], m[14], m[15]) = (at.x as f32, at.y as f32, at.z as f32, 1.0);
-    let r = rest::leaf(m, wedge, 0.0);
+    let r = rest::leaf(m, wedge, step);
     if r == m {
         return frame;
     }

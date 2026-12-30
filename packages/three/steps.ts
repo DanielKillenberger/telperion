@@ -62,8 +62,9 @@ export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crown
   return { steps, foliage, wood, dispose: () => owned.forEach(o => o.dispose()) };
 }
 
-/** `shadeOf` where each vertex holds the key of the leaf, or the number of
- * the flower, it stands for: the piece is varied as that one is, in the mean light of its group. */
+/** `shadeOf` where each vertex holds the key of the leaf, or the number of the
+ * flower, it stands for: the piece is varied as that one is, in the mean light
+ * of its group. */
 function shades({ keys, flowers, skyVisibility }: TreeStep["foliage"]): Uint8Array {
   const out = new Uint8Array(4 * keys.length);
   keys.forEach((of, v) => {

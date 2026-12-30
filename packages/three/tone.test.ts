@@ -34,7 +34,7 @@ it("keeps a leaf's tone where the leaf has another place in the list", () => {
 });
 
 it("gives a leaf one tone on the whole tree and in every step", () => {
-  const family = { ...structuredClone(presetById("silver-birch")!), age: 3 };
+  const family = { ...structuredClone(presetById("silver-birch")!), age: 1 };
   const output = engine.build(family, { surface: true, foliage: true, steps: true });
   const tones = (shade: ArrayLike<number>, i: number) => `${shade[4 * i + 2]} ${shade[4 * i + 3]}`;
   const whole = (buildThreeTree(output, family).children.find(m => m.name === "foliage") as InstancedMesh).geometry.getAttribute("aShade");

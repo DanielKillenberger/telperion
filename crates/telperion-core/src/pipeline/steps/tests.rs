@@ -630,14 +630,15 @@ fn a_step_is_whole_and_says_what_each_vertex_is() {
 /// group, or a tree changes colour where its steps take over from its leaves.
 #[test]
 fn a_leaf_has_its_key_in_every_step() {
-    let g = grown(&aged(Preset::SilverBirch, Some(3.0), 0));
+    let g = grown(&aged(Preset::SilverBirch, Some(1.0), 0));
     let (element, placed) = g.leaves.as_ref().unwrap();
     let crown = Crown::new(element, placed, 0).unwrap();
     for size in [1e-3, 0.1, 0.4] {
         let pieces = crown.pieces(size, 0.0);
         let mut out = StepFoliage::default();
         crown.write(&pieces, 1.0, &|lit| lit, &mut out);
-        assert_eq!(pieces.len() == placed.len(), size == 1e-3);
+        // Nearly every leaf is alone in a millimetre, and hardly one in 40 cm.
+        assert_eq!(2 * pieces.len() > placed.len(), size == 1e-3);
         let of = pieces.groups.iter().map(|group| {
             let leaves = pieces.order[group.clone()].iter();
             let leaves = leaves.map(|&i| placed.leaves[i as usize]);

@@ -171,14 +171,14 @@ fn the_pose_rows_leave_every_petiole_on_its_twig() {
     let seats = |upward: f64, outward: f64| {
         let mut f = f.clone();
         (f.canopy.upward, f.canopy.outward) = (upward, outward);
-        let (tree, _, placed, owners) = leaves(&f, &tree);
+        let (tree, _, placed, owners) = crate::foliage::recorded(|| leaves(&f, &tree));
         let step = placed.reference.step().length();
         let mut off = 0_f64;
-        for (&leaf, &node) in placed.leaves.iter().zip(&owners) {
+        for (i, &node) in owners.iter().enumerate() {
             let tip = &tree.nodes[node as usize];
             let foot = tree.nodes[tip.parent.unwrap() as usize].position;
             let along = tip.position - foot;
-            let at = placed.reference.position(leaf) - foot;
+            let at = placed.laid(i) - foot;
             let share = (at.dot(along) / along.length_squared()).clamp(0., 1.);
             off = off.max((at - along * share).length());
         }

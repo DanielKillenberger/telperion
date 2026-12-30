@@ -38,17 +38,22 @@ fn holds(name: &str, pictures: Vec<HashMap<u64, u32>>, least: usize) {
 
 #[test]
 fn a_leaf_keeps_its_key_through_a_year() {
-    let mut birch = Preset::SilverBirch.parameters();
-    birch.age = 12.;
-    let mut session = GrowthSession::begin(birch).unwrap();
-    let pictures = year(12.).map(|at| {
-        session.unfold_to(at).unwrap();
-        let full = session.mesh_with_growth(at, Detail::FULL, None).unwrap();
-        let leaves = full.0.foliage.instances.leaves;
-        let keys = full.3.leaf_keys.into_iter();
-        keys.zip(leaves.into_iter().map(key)).collect()
-    });
-    holds("birch", pictures.collect(), 1000);
+    for (name, preset) in [
+        ("birch", Preset::SilverBirch),
+        ("oak", Preset::OregonWhiteOak),
+    ] {
+        let mut family = preset.parameters();
+        family.age = 12.;
+        let mut session = GrowthSession::begin(family).unwrap();
+        let pictures = year(12.).map(|at| {
+            session.unfold_to(at).unwrap();
+            let full = session.mesh_with_growth(at, Detail::FULL, None).unwrap();
+            let leaves = full.0.foliage.instances.leaves;
+            let keys = full.3.leaf_keys.into_iter();
+            keys.zip(leaves.into_iter().map(key)).collect()
+        });
+        holds(name, pictures.collect(), 1000);
+    }
 }
 
 /// The leaflets of a tree's fronds, each by its frond's serial and its own.

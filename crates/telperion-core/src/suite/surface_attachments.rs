@@ -65,7 +65,8 @@ fn needle_origins_touch_rendered_facets_across_bends_and_sockets() {
             ..SurfaceParams::default()
         };
         let mesh = build(&tree, env.height, &params).unwrap().flattened();
-        let placed = place_on_surface(&tree, env, 1, canopy, twig, &params, box_of).unwrap();
+        let place_on = || place_on_surface(&tree, env, 1, canopy, twig, &params, box_of);
+        let placed = crate::foliage::recorded(place_on).unwrap();
         let circular = place(&tree, env, 1, canopy, twig, box_of).unwrap();
         assert_eq!(placed.len(), circular.len());
         assert_ne!(
@@ -73,7 +74,7 @@ fn needle_origins_touch_rendered_facets_across_bends_and_sockets() {
             "polygonal/socket contacts must replace circular origins"
         );
         for i in 0..placed.len() {
-            let p = placed.position(i);
+            let p = placed.laid(i);
             let point = |i: u32| {
                 let k = i as usize * 3;
                 Vec3::new(

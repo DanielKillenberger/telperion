@@ -18,6 +18,13 @@ fn spruce() -> crate::presets::Family {
     family
 }
 
+/// How far up the twigs shoot `i` stands and how long it is, before both are
+/// rounded and take the shoot's key.
+fn seat(sites: &Instances, i: usize) -> (f64, f64) {
+    let m = &sites.unquantised[i];
+    (m[13].into(), m[5].into())
+}
+
 fn specimen(
     round: f64,
     lengths: &[f64],
@@ -79,33 +86,35 @@ fn specimen(
         }],
     };
     let mut owners = vec![];
-    let sites = place_carried_sprays(
-        &tree,
-        &crown,
-        &spray,
-        SprayAxis {
-            shoot: Shoot::mesh(axis),
-            ..Default::default()
-        },
-        (
-            &CanopyParams {
-                spray_flatten: flat,
-                opposite_leaves: 0.,
-                scatter: 0.,
-                size_variation: 0.15,
-                max_instances: 512,
+    let place = || {
+        place_carried_sprays(
+            &tree,
+            &crown,
+            &spray,
+            SprayAxis {
+                shoot: Shoot::mesh(axis),
                 ..Default::default()
             },
-            1.,
-        ),
-        Reference::spanning(-Vec3::Y, Vec3::Y),
-        prefix,
-        Some(&mut owners),
-        None,
-        None,
-        None,
-    )
-    .unwrap();
+            (
+                &CanopyParams {
+                    spray_flatten: flat,
+                    opposite_leaves: 0.,
+                    scatter: 0.,
+                    size_variation: 0.15,
+                    max_instances: 512,
+                    ..Default::default()
+                },
+                1.,
+            ),
+            Reference::spanning(-Vec3::Y, Vec3::Y),
+            prefix,
+            Some(&mut owners),
+            None,
+            None,
+            None,
+        )
+    };
+    let sites = crate::foliage::recorded(place).unwrap();
     (owners, sites)
 }
 
@@ -113,11 +122,7 @@ fn specimen(
 fn round_sprays_stand_on_every_twig_then_by_length_and_reach_the_last_peg() {
     // One shoot each, and the four left over by length: 4.2 and 1.8.
     let lengths = [4.8, 1.2];
-    // Inspect the seats before UNORM16 position and half-scale encoding.
-    use crate::foliage::RECORD_UNQUANTISED;
-    RECORD_UNQUANTISED.with(|r| r.set(true));
     let (owners, sites) = place(1., &lengths, 6, 1.);
-    RECORD_UNQUANTISED.with(|r| r.set(false));
     assert_eq!(owners, [1, 1, 1, 1, 2, 2]);
     let seats = [
         (0., 4.8, 0.),
@@ -128,8 +133,8 @@ fn round_sprays_stand_on_every_twig_then_by_length_and_reach_the_last_peg() {
         (4.8, 1.2, 1.),
     ];
     for (i, (from, wood, along)) in seats.into_iter().enumerate() {
-        let start = f64::from(sites.unquantised[i][13]) / AXIS;
-        let length = f64::from(sites.unquantised[i][5]);
+        let (start, length) = seat(&sites, i);
+        let start = start / AXIS;
         assert!(length > 0.7 && length <= 1.2 + 1e-6);
         assert!((start - from - along * (wood - length)).abs() < 1e-5);
     }
@@ -169,7 +174,7 @@ fn a_poor_twig_bears_shorter_shoots_before_it_stands_bare() {
             shoots,
             "{leaf} shoots' leaf on a twig for four"
         );
-        let scale = |i| f64::from(sites.matrix(i)[5]);
+        let scale = |i| seat(&sites, i).1;
         let drawn: f64 = (0..shoots).map(|i| scale(i).powi(2)).sum();
         assert!((drawn / leaf as f64 - 1.).abs() < 1e-3, "drawn {drawn}");
     }
@@ -182,7 +187,7 @@ fn shingled_sprays_keep_scale_and_distinct_seats() {
         assert_eq!(sites.len(), 8);
         let mut leaf = 0.;
         for i in 0..8 {
-            let (start, scale) = (sites.position(i).y, sites.matrix(i)[5] as f64);
+            let (start, scale) = seat(&sites, i);
             let step = (len - scale) * AXIS / 7.;
             assert!(step + 0.00004 >= 0.15 * scale * AXIS);
             assert!((start - step * i as f64).abs() < 0.00004);
@@ -208,8 +213,8 @@ fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
         let (_, sites) = specimen(1., &[48.], 3, 1., 0., Some(years), false);
         // Three shoots' leaf on a long twig is six shorter ones.
         assert_eq!(sites.len(), 6);
-        let base = sites.position(5).y;
-        assert!((base + spacing * sites.matrix(5)[5] as f64 - 48. * AXIS).abs() < 0.00015);
+        let (base, scale) = seat(&sites, 5);
+        assert!((base + spacing * scale - 48. * AXIS).abs() < 0.00015);
         if let Some(prior) = previous {
             for i in 0..6 {
                 assert!((prior.position(i) - sites.position(i)).length() < 0.006);
@@ -279,7 +284,7 @@ fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
         ] {
             let (_, sites) = specimen(round, lengths, leaf, 1., flat, None, false);
             let told = format!("{leaf} shoots' leaf on {lengths:?}, round {round}, flat {flat}");
-            let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
+            let scales = (0..sites.len()).map(|i| seat(&sites, i).1);
             let drawn: f64 = scales.clone().map(|s| s * s).sum();
             assert!((drawn / leaf as f64 - 1.).abs() < 0.005, "{told}: {drawn}");
             let mean = drawn / sites.len() as f64;

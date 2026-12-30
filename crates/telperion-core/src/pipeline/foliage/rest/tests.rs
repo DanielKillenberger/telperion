@@ -75,11 +75,13 @@ fn a_hanging_leaf_rests_by_no_more_than_lying_flat() {
         for c in 0..3 {
             assert!((column(&r, c).length() - column(&m, c).length()).abs() < 1e-6);
         }
-        // The lowest corner lies on the ground, cleared by the encoder's
-        // margin.
+        // The lowest corner lies on the ground as far as its room goes.
         let reach = w.corners.iter().map(|c| c.length()).fold(0.0, f64::max);
         let low = lowest(&r, &w);
-        assert!((low - leaf_margin(step, reach)).abs() < BELOW, "{low}");
+        assert!(
+            (low - (0.05 - room(0.05, step, reach))).abs() < BELOW,
+            "{low}"
+        );
         // No larger a turn than laying the leaf face up.
         let turn = |a: Vec3, b: Vec3| a.normalized().dot(b.normalized()).clamp(-1.0, 1.0).acos();
         let angle = (0..3)
@@ -97,10 +99,10 @@ fn a_leaf_on_the_finest_wood_lets_its_stalk_down_no_further_than_its_depth() {
     let step = 1e-4;
     let r = leaf(m, &w, step);
     assert!(lowest(&r, &w) >= h - w.depth - 1e-6);
-    // Only the stalk dips: the tip's corners clear the ground by the margin.
+    // Only the stalk dips: the tip's corners keep to their room.
     let reach = w.corners.iter().map(|c| c.length()).fold(0.0, f64::max);
     for c in &w.corners[2..4] {
-        assert!(transform_point(&r, *c).y >= leaf_margin(step, reach) - 1e-6);
+        assert!(transform_point(&r, *c).y >= h - room(h, step, reach) - 1e-6);
     }
     // Lying flat qualifies, so the leaf is not stood up.
     assert!(column(&r, 1).normalized().y < 0.5);

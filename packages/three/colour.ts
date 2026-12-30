@@ -3,8 +3,9 @@
  * `vary` and `hueShift` are `crates/telperion-render/src/shaders/common.wgsl`'s
  * `vary` and `hue_shift`, and `instanceColours` is the hue and brightness line
  * of `foliage.wgsl`'s fragment: each placement draws two numbers from its own
- * seed, a leaf's key or a flower's index, turns the base colour about the grey axis by a hue offset between the
- * family's low and high, and scales it by one plus a brightness offset. */
+ * seed, a leaf's key or a flower's index, turns the base colour about the
+ * grey axis by a hue offset between the family's low and high, and scales it
+ * by one plus a brightness offset. */
 
 export type Rgb = readonly [number, number, number];
 /** The family's variation rows: hue offsets in turns, brightness offsets about one. */

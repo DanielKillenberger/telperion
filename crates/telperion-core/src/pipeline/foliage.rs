@@ -209,6 +209,14 @@ pub struct Instances {
 thread_local!(pub(crate) static RECORD_UNQUANTISED: std::cell::Cell<bool> = const {
     std::cell::Cell::new(false)
 });
+/// What `place` places, with every transform as it was before its rounding.
+#[cfg(test)]
+pub(crate) fn recorded<T>(place: impl FnOnce() -> T) -> T {
+    RECORD_UNQUANTISED.with(|r| r.set(true));
+    let placed = place();
+    RECORD_UNQUANTISED.with(|r| r.set(false));
+    placed
+}
 impl Default for Instances {
     fn default() -> Self {
         Self::new(Reference::default())
@@ -276,6 +284,11 @@ impl Instances {
         self.sky_visibility
             .get(index)
             .map_or(1.0, |&v| f32::from(v) * (1.0 / 255.0))
+    }
+    /// Where leaf `i` was laid, before it was stored (`recorded`).
+    #[cfg(test)]
+    pub(crate) fn laid(&self, i: usize) -> Vec3 {
+        transform_point(&self.unquantised[i], Vec3::ZERO)
     }
     /// Gives every leaf stored from `from` on its `key`, by its number among
     /// those the seat keyed `seat` bears.

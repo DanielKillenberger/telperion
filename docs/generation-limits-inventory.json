@@ -1933,9 +1933,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rest.rs",
-    "site": "if f64 : : from ( m [ 13 ] ) > = reach + margin ( step , reach ) {",
+    "site": "if room ( f64 : : from ( m [ 13 ] ) , step , reach ) > = reach {",
     "classification": "algorithm",
-    "reason": "fn-301 R2: a leaf higher than its reach and margin is screened clear before its corners are read; it decides nothing the gate would not. The index is the transform's height, not a limit."
+    "reason": "fn-301 R2: a leaf with more room below it than its reach is screened clear before its corners are read; it decides nothing the gate would not. The index is the transform's height, not a limit."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rest.rs",

@@ -29,10 +29,13 @@ pub(crate) fn margin(step: f64, reach: f64) -> f64 {
     0.5 * step + (HALF + ANGLE) * reach
 }
 
-/// `margin` of a leaf, which its key moves and resizes further
-/// (`packed::keyed`): two steps, and 1/128 of its size.
-pub(crate) fn leaf_margin(step: f64, reach: f64) -> f64 {
-    margin(step, reach) + 2.0 * step + reach / 128.0
+/// How far below its attachment, `h` metres up, a leaf may be laid so that
+/// it clears the ground as it is stored: `margin`, and what its key moves and
+/// resizes it by (`packed::keyed`), two steps and 1/128 of its size. A larger
+/// leaf reaches down farther by as much, and a smaller one up less.
+pub(crate) fn room(h: f64, step: f64, reach: f64) -> f64 {
+    let clear = h - margin(step, reach) - 2.0 * step;
+    clear / (1.0 + clear.signum() / 128.0)
 }
 
 /// An element's bounds as the pose reads them, in its own frame (side +X,
@@ -107,7 +110,7 @@ pub(crate) fn leaf(m: [f32; 16], wedge: &Wedge, step: f64) -> [f32; 16] {
     // before the corners are read, it decides nothing the gate would not.
     let size = f64::from(m[4]).abs() + f64::from(m[5]).abs() + f64::from(m[6]).abs();
     let reach = wedge.reach * size * (1.0 + HALF);
-    if f64::from(m[13]) >= reach + leaf_margin(step, reach) {
+    if room(f64::from(m[13]), step, reach) >= reach {
         return m;
     }
     let column = |c: usize| {
@@ -124,7 +127,7 @@ pub(crate) fn leaf(m: [f32; 16], wedge: &Wedge, step: f64) -> [f32; 16] {
     let scale = (columns[0].length() + columns[1].length() + columns[2].length()) / 3.0;
     let reach = v.iter().map(|v| v.length()).fold(0.0, f64::max);
     let h = f64::from(m[13]).max(0.0);
-    let clear = h - leaf_margin(step, reach);
+    let clear = room(h, step, reach);
     let stalk = clear.max(wedge.seat * scale);
     // Corner `k`'s end is bit 1: its base is the stalk's.
     let t: [f64; 8] = std::array::from_fn(|k| if k & 2 == 0 { stalk } else { clear });
