@@ -1310,7 +1310,7 @@ pub(super) fn limb_wood(
                 first = parent;
             }
             let v = s
-                .extension_with_reiter(arena.seg_reiter(i), traits, &mc)
+                .extension_with_reiter(arena.seg_reiter(i), 0., traits, &mc)
                 .clamp(0., 1.)
                 * (s.length / traits.shoot_max_m).clamp(0., 1.);
             let draw = super::rng::unit_f64(super::rng::key_mix(

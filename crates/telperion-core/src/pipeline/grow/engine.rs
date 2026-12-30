@@ -914,6 +914,7 @@ impl GrowthSession {
                     &p2b.snapshot,
                     &self.arena.segs,
                     &self.arena.reiter,
+                    &summer.holds,
                     &p2b.rep_leaf,
                     &p2b.rep_fvol,
                     base_full,

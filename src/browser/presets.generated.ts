@@ -1886,7 +1886,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "basalStoolSpread": 0,
           "basitony": 0,
           "boughUpturn": 0.3,
-          "branchReadiness": 5,
+          "branchReadiness": 3.25,
           "budDecayRate": 0.035,
           "budStockPerM": 5,
           "caulineFrac": 1,
@@ -2870,7 +2870,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "traits": {
         "form": {
           "acrotonyStart": 0.48,
-          "apicalControl": 0.05,
+          "apicalControl": 0.2,
           "apicalRelax": 1,
           "apicalRelaxHeightM": 10.5,
           "basalBudRelease": 0,
@@ -3870,7 +3870,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "basalStoolSpread": 0,
           "basitony": 0,
           "boughUpturn": 0,
-          "branchReadiness": 4,
+          "branchReadiness": 3.4,
           "budDecayRate": 0.032,
           "budStockPerM": 3,
           "caulineFrac": 1,

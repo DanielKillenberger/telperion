@@ -449,7 +449,9 @@ fn narrowing(id: &str, seeds: std::ops::RangeInclusive<u32>) {
             };
             // A twig laid along its bearer is no limb of its own.
             let after = drawn(&tree.session, family.age);
-            if let (Some(was), Some(is)) = (near(&cut.limbs), near(&after)) {
+            // Nor is a saw wider than the shoot its own: it is its bearer's.
+            let own = near(&cut.limbs).filter(|was| *was < 1.05 * line[0].radius);
+            if let (Some(was), Some(is)) = (own, near(&after)) {
                 assert!((is / was - 1.0).abs() < 0.05, "{id}: {was} m, {is} m");
                 asked += 1;
             }

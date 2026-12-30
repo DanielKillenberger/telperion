@@ -60,6 +60,7 @@ impl GrowthTraits {
             height_scale: f.height_scale,
             shoot_max_m: f.shoot_max_m,
             apical_control: f.apical_control,
+            shade_lift: 0.,
             branch_readiness: f.branch_readiness,
             pa_step_branch: f.pa_step_branch,
             pa_aging_rate: f.pa_aging_rate,
@@ -269,6 +270,8 @@ pub struct Traits {
     pub height_scale: f64,
     pub shoot_max_m: f64,
     pub apical_control: f64,
+    /// What shade added to `apical_control` this year; nothing in the open.
+    pub shade_lift: f64,
     pub branch_readiness: f64,
     pub pa_step_branch: f64,
     pub pa_aging_rate: f64,
@@ -438,6 +441,20 @@ impl Traits {
         let lam = self.lam_clamped(mc);
         let alpha = lam / (1.0 - lam);
         (1.0 - pa).max(0.0).powf_fixed(alpha)
+    }
+    /// The vigour of an axis aged `pa`, of which `own` is not a trunk's doing:
+    /// shade weakens it for the rest of its age only.
+    #[inline]
+    pub fn vigor_held(&self, pa: f64, own: f64, mc: &ModelConstants) -> f64 {
+        if own <= 0.0 || self.shade_lift <= 0.0 {
+            return self.vigor(pa, mc);
+        }
+        let odds = |lam: f64| lam / (1.0 - lam);
+        let unshaded =
+            (self.apical_control - self.shade_lift).clamp(mc.lam_clamp_lo, mc.lam_clamp_hi);
+        let (all, bare) = (odds(self.lam_clamped(mc)), odds(unshaded));
+        let by_trunk = (1.0 - (pa - own).max(0.0)).max(0.0);
+        (1.0 - pa).max(0.0).powf_fixed(bare) * by_trunk.powf_fixed(all - bare)
     }
     #[inline]
     pub fn pa_step_yr(&self, pa: f64, mc: &ModelConstants) -> f64 {
