@@ -39,7 +39,7 @@ pub(super) fn keep(
     for (i, s) in segs.iter().enumerate() {
         let standing = s.alive() && s.flags & FLAG_SEVERED == 0 && tip[i] != u32::MAX;
         // Its last fruit may have flowered the year before the last whole one.
-        if !standing || year.age - f64::from(last[i]) > stay + 1. {
+        if !standing || f64::from(year.springs) - f64::from(last[i]) > stay + 1. {
             continue;
         }
         let key = child(s.key, LIMB_END);

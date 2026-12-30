@@ -281,6 +281,30 @@ fn bare(points: &[Vec3], radius: f64) -> Tree {
     }
 }
 
+/// A thick stem that turns by 115 degrees within three rings, as where a side
+/// branch took over from a leader that hardly grew. While its rings were weighed
+/// by how near they had come, the bend drew them together to nothing and kept a
+/// corner that no ring could tell.
+#[test]
+fn a_tight_bend_keeps_its_rings_apart() {
+    const GAP: f64 = 0.015;
+    const WIDE: f64 = 0.1;
+    let mut points = vec![Vec3::ZERO];
+    for k in 0..130 {
+        let turned = 2.0 * ((f64::from(k) - 60.0) / 3.0).clamp(0.0, 1.0);
+        let on = Vec3::new(turned.sin(), turned.cos(), 0.0);
+        points.push(*points.last().unwrap() + on * GAP);
+    }
+    let stem = &rings(&bare(&points, WIDE))[0].1;
+    let pieces: Vec<Vec3> = stem.windows(2).map(|w| w[1].p - w[0].p).collect();
+    for (k, pair) in pieces.windows(2).enumerate() {
+        let [h, on] = [pair[0].length(), pair[1].length()];
+        assert!(h.min(on) > 0.25 * GAP, "ring {k}: {h} m on");
+        let turn = (pair[0].dot(pair[1]) / (h * on)).clamp(-1.0, 1.0).acos();
+        assert!(turn * WIDE < 0.5 * (h + on), "ring {k} folds: {turn}");
+    }
+}
+
 /// The spread of a bend ends where the step left is too small for a float.
 #[test]
 fn a_bend_too_small_for_a_float_ends_the_spread() {
@@ -333,7 +357,9 @@ fn a_twig_follows_a_bearer_of_three_rings() {
     let twig = curve.runs.iter().find(|run| !run.trunk).unwrap();
     let joint = curve.run_points(&curve.runs[twig.parent as usize])[1].centre;
     assert!(joint.x < 0.1, "{joint:?}");
-    assert_eq!(curve.run_points(twig)[0].centre, joint);
+    // To the rounding of the two ways there.
+    let foot = curve.run_points(twig)[0].centre;
+    assert!(foot.distance(joint) < 1e-12, "{foot:?} on {joint:?}");
 }
 
 /// A frond that carries a stem on keeps its line, for its leaflets stand on it.
