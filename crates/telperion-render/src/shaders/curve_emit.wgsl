@@ -337,7 +337,8 @@ fn zipper(lane:u32,at: u32, a: u32, na: u32, b: u32, nb: u32) -> u32 {
 fn cap(lane:u32,at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
     if (lane==0u){put(centre, p.centre, tangent(p) * away, p.along, 0.0, p.radius);}
     for (var k = lane; k < n; k+=LANES) {
-        triangle(at + 3u * k, centre, start + k, start + (k + 1u) % n);
+        let next = start + (k + 1u) % n;
+        triangle(at + 3u * k, centre, select(start + k, next, away < 0.0), select(next, start + k, away < 0.0));
     }
 }
 
@@ -469,8 +470,8 @@ fn emit_ring(r: u32,lane:u32) {
         if ((flags & QUAD) != 0u) {
             let a = previous.z;
             let c = v;
-            let order = array<u32, 12>(a, a + 1u, c, c, a + 1u, c + 1u,
-                a + 1u, a + 2u, c + 1u, c + 1u, a + 2u, c + 2u);
+            let order = array<u32, 12>(a, c, a + 1u, c, c + 1u, a + 1u,
+                a + 1u, c + 1u, a + 2u, c + 1u, c + 2u, a + 2u);
             for (var k = lane; k < 12u; k+=LANES) { put_index(q + k, order[k]); }
         }
         v += 3u;

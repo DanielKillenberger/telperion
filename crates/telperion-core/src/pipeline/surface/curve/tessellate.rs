@@ -321,8 +321,13 @@ impl Curve {
             let before = i > 0 && stretch(i - 1);
             let after = i + 1 < rings.len() && stretch(i);
             let ribbon = (i > 0 && !before) || (i + 1 < rings.len() && !after);
+            // Where the limb goes on in another cluster, that one may end a
+            // tube here: the ribbon closes it.
+            let comes_on = i == 0 && !plan.closed[0];
+            let goes_on = i + 1 == rings.len() && !plan.closed[1];
+            let polygon = before || after || (ring.tube && (comes_on || goes_on));
             let mut tube_start = 0;
-            if before || after {
+            if polygon {
                 tube_start = vertices(out);
                 self.polygon(
                     ring,
@@ -343,13 +348,17 @@ impl Curve {
                 self.across(&ring.point, viewer, out);
                 if i > 0 && !before {
                     let (a, b) = (previous.1, ribbon_start);
-                    out.ribbons.extend([a, a + 1, b, b, a + 1, b + 1]);
+                    out.ribbons.extend([a, b, a + 1, b, b + 1, a + 1]);
                     out.ribbons
-                        .extend([a + 1, a + 2, b + 1, b + 1, a + 2, b + 2]);
+                        .extend([a + 1, b + 1, a + 2, b + 1, b + 2, a + 2]);
                 }
             }
-            if before || after {
-                for (open, away) in [(!before, -1.0), (!after, 1.0)] {
+            if polygon {
+                let ends = [
+                    !before && !comes_on && (after || goes_on),
+                    !after && !goes_on && (before || comes_on),
+                ];
+                for (open, away) in ends.into_iter().zip([-1.0, 1.0]) {
                     if open && ring.point.radius >= plan.open_under {
                         let mut end = ring.point;
                         if away > 0. {
@@ -827,8 +836,9 @@ fn cap(out: &mut Tessellation, p: &CurvePoint, start: u32, sides: u32, away: f64
         p.sky_visibility,
     );
     for k in 0..sides {
-        out.indices
-            .extend([centre, start + k, start + (k + 1) % sides]);
+        let (at, next) = (start + k, start + (k + 1) % sides);
+        let [first, last] = if away < 0.0 { [next, at] } else { [at, next] };
+        out.indices.extend([centre, first, last]);
     }
 }
 
