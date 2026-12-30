@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { InstancedMesh } from "three";
-import { LEAF_WORDS, presetById, TreeEngine, type TreeOutput } from "telperion";
-import { buildThreeTree } from "./three";
+import { LEAF_WORDS, leafKey, leafWords, presetById, TreeEngine, type TreeOutput } from "telperion";
+import { buildThreeSteps, buildThreeTree } from "./three";
 
 let engine: TreeEngine;
 beforeAll(async () => { engine = await TreeEngine.create(); });
@@ -31,4 +31,21 @@ it("keeps a leaf's tone where the leaf has another place in the list", () => {
   expect(changed).toBe(0);
   // And the leaves are not all of one tone.
   expect(new Set(as.shade.filter((_, k) => k % 4 === 2)).size).toBeGreaterThan(200);
+});
+
+it("gives a leaf one tone on the whole tree and in every step", () => {
+  const family = { ...structuredClone(presetById("silver-birch")!), age: 3 };
+  const output = engine.build(family, { surface: true, foliage: true, steps: true });
+  const tones = (shade: ArrayLike<number>, i: number) => `${shade[4 * i + 2]} ${shade[4 * i + 3]}`;
+  const whole = (buildThreeTree(output, family).children.find(m => m.name === "foliage") as InstancedMesh).geometry.getAttribute("aShade");
+  const byKey = new Map(Array.from({ length: whole.count }, (_, i) => [leafKey(leafWords(output.foliage!.leaves, i)), tones(whole.array, i)]));
+  // Few enough that a number other than a leaf's key would miss them.
+  expect(byKey.size).toBeLessThan(512);
+  const made = buildThreeSteps(output, family);
+  made.steps.forEach(({ foliage }, k) => {
+    const { keys } = output.steps!.levels[k].foliage, shade = foliage.getAttribute("aShade").array;
+    expect(keys.length).toBeGreaterThan(0);
+    expect([...keys].filter((key, v) => byKey.get(key) !== tones(shade, v)).length).toBe(0);
+  });
+  made.dispose();
 });

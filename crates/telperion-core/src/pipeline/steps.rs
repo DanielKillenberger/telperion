@@ -76,8 +76,10 @@ pub struct StepFoliage {
     /// Two floats a vertex, its place on the leaf or the flower
     /// (`Element::coords`).
     pub coords: Vec<f32>,
-    /// The leaf, or the flower, each vertex stands for.
-    pub placements: Vec<u32>,
+    /// What each vertex is varied by: the key of the leaf it stands for
+    /// (`foliage::key`), or its flower's place in the list. Leaves share keys,
+    /// so none finds a leaf again.
+    pub keys: Vec<u32>,
     pub sky_visibility: Vec<u8>,
     /// The first vertex that is a flower's.
     pub flowers: usize,
@@ -386,7 +388,7 @@ impl<'a> Tree<'a> {
         let lit = self.lit(groups, [twigs, wide]);
         let mut foliage = StepFoliage::default();
         for crown in &groups.crowns {
-            foliage.flowers = foliage.placements.len();
+            foliage.flowers = foliage.keys.len();
             if let Some((c, pieces)) = crown {
                 c.write(pieces, wide, &lit, &mut foliage);
             }

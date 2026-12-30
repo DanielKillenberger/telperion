@@ -21,6 +21,10 @@
 - **The crown stands still on its trunk from year to year.** It used to turn a little each spring.
 - **A palm you have stands turned about its trunk** from how it stood before. Its fronds are the same.
 
+### A leaf keeps its colour for life
+
+- **If you read the steps of a tree yourself**, `foliage.placements` of a step is now `foliage.keys`. [What to change](docs/migration-next.md).
+
 ### A leaf seen from close by has no see-through patches
 
 **Narrow leaves no longer let the sky through in pale squares, and the middle of a fan palm's leaf is solid.** You saw it on the Chinese windmill palm, the frangipani, the teak and the rubber tree when you stood close. You change no code. From 20 metres on a crown covers what it did, to within 0.6 %. In a forest the nearest leaves can still be pale at their tips.
