@@ -188,3 +188,22 @@ more active than the larger reflection (1595). The wider bank window
 includes water too. The turn's full-frame reversal RMS was 9.45 codes
 against 9.41 before the smaller reflection. The moving water remains
 a trade-off. The fully turned view retained its trunk edges.
+
+### How many identical curve points could be shared?
+
+Trace the bytes of every queue write and buffer copy to a forest
+curve point page, removing destroyed buffers. Count distinct 32-byte
+rows across the live pages, including twig pairs and directories.
+Repeat after the turn. Include only the written prefix of each page.
+Compare the bytes themselves. Measurements are in decimal MB.
+
+| Pose | Allocated | Written extent | Unique | Repeats at most |
+| --- | ---: | ---: | ---: | ---: |
+| Opening after warmup | 88.312 | 88.312 | 86.121 | 2.191 |
+| After turn | 96.149 | 94.635 | 92.076 | 2.559 |
+
+The standing points and the detail points have different sampling,
+links and limb assignments. Sharing even all repeated rows would
+save less than 3 MB before addressing them, below the 10 MB cutoff.
+Keep both layouts. The main selected-leaf allocation alone measures
+125.96 MB at the opening. Check it alongside projected group demand.
