@@ -16,7 +16,7 @@ use hang::Hang;
 use rayon::prelude::*;
 use std::sync::Arc;
 use telperion_core::{
-    colliders::{orders, Fit},
+    colliders::{fit_apart, orders, Fit},
     environment::Cut as Region,
     math::Vec3,
     mesh::{GrowthSession, LimbCut},
@@ -229,7 +229,8 @@ fn point(p: [f32; 3]) -> Vec3 {
     Vec3::new(p[0].into(), p[1].into(), p[2].into())
 }
 
-/// The capsules of a whole tree down to its twigs, which its pieces share out.
+/// The capsules of a whole tree down to its twigs. All that a cut leaves of it
+/// shares these out, as only these keep clear of each other.
 pub(crate) fn fine_capsules(
     curve: &Curve,
     run_to_limb: &[u32],
@@ -239,7 +240,7 @@ pub(crate) fn fine_capsules(
         max_order: u32::MAX,
         ..Fit::default()
     };
-    fitted(curve, fit, |run| run_to_limb[run as usize])
+    fitted(fit_apart(curve, fit), |run| run_to_limb[run as usize])
 }
 
 /// The capsules on either side, those the cut goes through on both.
@@ -510,9 +511,13 @@ pub(crate) fn cut_in_two(
     }
 
     let fine = before.and_then(|cut| cut.fine.as_deref());
-    let fine = match fine {
-        Some(fine) => capsules(curve, fine, &cut),
-        None => capsules(curve, &fine_capsules(curve, run_to_limb)?, &cut),
+    let [fine, thick] = match fine {
+        Some(fine) => [fine, &mesh.capsules].map(|all| capsules(curve, all, &cut)),
+        None => {
+            let fine = fine_capsules(curve, run_to_limb)?;
+            let thick = stems::along(curve, &fine, &mesh.capsules);
+            [fine, thick].map(|all| capsules(curve, &all, &cut))
+        }
     };
     let [fine, fallen] = fine;
     let order = orders(curve).map_err(map_core_error)?;
@@ -534,7 +539,7 @@ pub(crate) fn cut_in_two(
     let [leaves, organs] = Hang::of(curve, run_to_limb, falls).shared(mesh, 2);
 
     let halves = sides.into_iter().zip(levels).zip(leaves).zip(organs);
-    let halves = halves.zip(capsules(curve, &mesh.capsules, &cut)).zip(faces);
+    let halves = halves.zip(thick).zip(faces);
     let parting = &cut.parting;
     let halves = halves.enumerate().map(|(side, all)| {
         let (((((wood, levels), leaves), organs), capsules), faces) = all;

@@ -23,9 +23,9 @@ The core tells what falls by the way along each limb. The colliders were told ap
 
 ## Known limit
 
-Two boughs of this oak pass each other 3 mm apart about 9 m up. Limb 46 has 33 mm of wood radius there and limb 1243 has 10 mm. Their colliders have 49 and 23 mm, because a straight capsule must cover the bend of its limb, and reach 65 mm into each other before any cut. A game does not meet that in the standing tree, whose colliders leave out limbs as thin as 1243; its pieces have them. A saw at 8.3, 8.5, 8.7 or 8.9 m makes two bodies of the two boughs, and a game's solver pushes these apart by up to 65 mm.
+One pair of limbs of this oak still pushes apart, about 9 m up: limb 46 with 33 mm of wood radius there and limb 1243 with 10 mm. A saw at 8.3, 8.5, 8.7 or 8.9 m makes two bodies of them, and their colliders reach up to 65 mm into each other. The standing tree does not show it, as its colliders leave out limbs as thin as 1243.
 
-Thinner colliders are no cure: to keep these two apart they would lie up to 29 mm inside the wood. Shorter ones are, in `shorter-colliders-where-two-boughs-pass-close-by` (parked).
+This spec first said that the two pass 3 mm apart. That was wrong: the thin one has grown through the thick one, and their wood overlaps by 35 mm. The cure is in the growth, in `a-shoot-does-not-grow-through-its-tree-s-older-wood`. For limbs that do pass each other, `shorter-colliders-where-two-boughs-pass-close-by` cures it.
 
 ## Decision Context
 

@@ -530,7 +530,8 @@ impl TelperionMesh {
             leaf_bake_inputs.param_hash(),
         );
 
-        let capsules = fitted(&built.curve, colliders::Fit::default(), limb_of)?;
+        let capsules = colliders::fit(&built.curve, colliders::Fit::default());
+        let capsules = fitted(capsules, limb_of)?;
 
         let has_mature_bark = mat.mature_radius > 0.0 || mat.upper_bark_height > 0.0;
         let has_relief = mat.ridge_scale > 1e-4;
@@ -701,23 +702,24 @@ impl TelperionMesh {
     }
 }
 
-/// The capsules of `curve` by `fit`, each with the limb its run sways on.
+/// `capsules`, each with the limb its run sways on.
 pub(crate) fn fitted(
-    curve: &Curve,
-    fit: colliders::Fit,
+    capsules: telperion_core::Result<Vec<colliders::Capsule>>,
     limb_of: impl Fn(u32) -> u32,
 ) -> FfiResult<Vec<TelperionCapsule>> {
     let xyz = |p: Vec3| [p.x as f32, p.y as f32, p.z as f32];
-    let capsules = colliders::fit(curve, fit).map_err(map_core_error)?;
-    let capsules = capsules.into_iter().map(|c| TelperionCapsule {
-        a: xyz(c.a),
-        b: xyz(c.b),
-        radius: c.radius as f32,
-        run_id: c.run,
-        limb_id: limb_of(c.run),
-        parent_capsule: c.parent,
-        order: c.order,
-    });
+    let capsules = capsules
+        .map_err(map_core_error)?
+        .into_iter()
+        .map(|c| TelperionCapsule {
+            a: xyz(c.a),
+            b: xyz(c.b),
+            radius: c.radius as f32,
+            run_id: c.run,
+            limb_id: limb_of(c.run),
+            parent_capsule: c.parent,
+            order: c.order,
+        });
     Ok(capsules.collect())
 }
 

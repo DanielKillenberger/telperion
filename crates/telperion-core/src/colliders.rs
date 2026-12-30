@@ -9,6 +9,8 @@ use crate::{
     Error, Result,
 };
 
+mod near;
+
 /// Which runs carry capsules and how closely they fit.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fit {
@@ -152,37 +154,62 @@ pub fn fit(curve: &Curve, fit: Fit) -> Result<Vec<Capsule>> {
 /// Like `fit`, returning the fitted capsules alongside the measured maximum
 /// radial excess across all emitted segments.
 pub fn fit_diagnosed(curve: &Curve, fit: Fit) -> Result<FitResult> {
+    fitted(curve, fit, |_, covers| covers)
+}
+
+/// Like `fit`, and where two limbs pass close by each other their capsules are
+/// short enough to keep clear of each other as the wood does. A cut can make
+/// two bodies of the limbs, and two that start in each other are thrown apart.
+pub fn fit_apart(curve: &Curve, fit: Fit) -> Result<Vec<Capsule>> {
+    Ok(fitted(curve, fit, near::part)?.capsules)
+}
+
+fn fitted(
+    curve: &Curve,
+    fit: Fit,
+    part: impl Fn(&[Limb], Vec<Cover>) -> Vec<Cover>,
+) -> Result<FitResult> {
     fit.validate()?;
     let order = orders(curve)?;
     let kept = kept(curve, fit, &order);
-    let mut out = Vec::new();
+    let limb = |(i, run): (usize, &CurveRun)| Limb {
+        rings: match kept[i] {
+            true => reaching(curve.run_points(run), fit.min_radius, i == 0),
+            false => &[],
+        },
+        bearer: run.parent,
+    };
+    let limbs: Vec<_> = curve.runs.iter().enumerate().map(limb).collect();
+    let along = |i: usize| {
+        let spans = segments(limbs[i].rings, fit.segment_error);
+        let limbs = &limbs;
+        spans.into_iter().map(move |span| Cover::of(limbs, i, span))
+    };
+    let covers = part(&limbs, (0..limbs.len()).flat_map(along).collect());
+    let mut out: Vec<Capsule> = Vec::with_capacity(covers.len());
     let mut max_fit_error: Option<f64> = None;
     let mut spans = vec![0..0; curve.runs.len()];
-    for (i, run) in curve.runs.iter().enumerate() {
-        if !kept[i] {
-            continue;
-        }
-        let rings = reaching(curve.run_points(run), fit.min_radius, i == 0);
-        if rings.is_empty() {
-            continue;
-        }
-        let start = out.len();
-        for (a, b, radius, excess) in segments(rings, fit.segment_error) {
-            max_fit_error = Some(max_fit_error.map_or(excess, |m| m.max(excess)));
-            let parent = match out.len() > start {
-                true => (out.len() - 1) as u32,
-                false => u32::MAX,
-            };
-            out.push(Capsule {
-                a,
-                b,
-                radius,
-                run: i as u32,
-                parent,
-                order: order[i],
-            });
-        }
-        spans[i] = start..out.len();
+    for cover in covers {
+        let excess = cover.excess(&limbs);
+        max_fit_error = Some(max_fit_error.map_or(excess, |m| m.max(excess)));
+        let [i, at] = [cover.limb, out.len()];
+        let parent = match spans[i].is_empty() {
+            true => {
+                spans[i] = at..at;
+                u32::MAX
+            }
+            false => at as u32 - 1,
+        };
+        spans[i].end = at + 1;
+        let [a, b] = cover.ends;
+        out.push(Capsule {
+            a,
+            b,
+            radius: cover.radius,
+            run: i as u32,
+            parent,
+            order: order[i],
+        });
     }
     for (i, run) in curve.runs.iter().enumerate() {
         let Some(first) = spans[i].clone().next() else {
@@ -219,44 +246,62 @@ fn reaching(points: &[CurvePoint], min_radius: f64, widest: bool) -> &[CurvePoin
     &rest[..rest.iter().take_while(|p| p.radius >= min_radius).count()]
 }
 
-/// The greedy chain of capsules along `points`: each extended ring by ring
-/// while it stays within `error` of the thinnest ring it covers, paired with
-/// its measured radial excess (`radius - thinnest`).
-fn segments(points: &[CurvePoint], error: f64) -> Vec<(Vec3, Vec3, f64, f64)> {
+/// The rings of a run that its capsules cover, none of one the fit leaves out,
+/// and the run it grows on.
+struct Limb<'a> {
+    rings: &'a [CurvePoint],
+    bearer: u32,
+}
+
+/// The wood one capsule covers: a limb from one of its rings to another.
+struct Cover {
+    limb: usize,
+    span: [usize; 2],
+    ends: [Vec3; 2],
+    radius: f64,
+}
+
+impl Cover {
+    fn of(limbs: &[Limb], limb: usize, span: [usize; 2]) -> Self {
+        let rings = &limbs[limb].rings[span[0]..=span[1]];
+        Self {
+            limb,
+            span,
+            ends: [rings[0].centre, rings[rings.len() - 1].centre],
+            radius: covering(rings),
+        }
+    }
+
+    /// How far it stands outside the thinnest ring it covers.
+    fn excess(&self, limbs: &[Limb]) -> f64 {
+        let rings = &limbs[self.limb].rings[self.span[0]..=self.span[1]];
+        self.radius - thinnest(rings)
+    }
+}
+
+/// The greedy chain of capsules along `points`, by the first and the last ring
+/// of each: extended ring by ring while it stays within `error` of the thinnest
+/// ring it covers. One ring alone is a sphere.
+fn segments(points: &[CurvePoint], error: f64) -> Vec<[usize; 2]> {
     if points.len() == 1 {
-        let p = points[0];
-        return vec![(p.centre, p.centre, p.radius, 0.0)];
+        return vec![[0, 0]];
     }
     let mut out = Vec::new();
-    let mut i = 0;
-    while i + 1 < points.len() {
-        let initial = &points[i..=i + 1];
-        let initial_radius = covering(initial);
-        let initial_thinnest = initial.iter().map(|p| p.radius).fold(f64::MAX, f64::min);
-        let initial_excess = if initial_radius > initial_thinnest {
-            initial_radius - initial_thinnest
-        } else {
-            0.0
+    let mut from = 0;
+    while from + 1 < points.len() {
+        let fits = |&to: &usize| {
+            let covered = &points[from..=to];
+            covering(covered) - thinnest(covered) <= error
         };
-        let mut end = (i + 1, initial_radius, initial_excess);
-        for k in i + 2..points.len() {
-            let covered = &points[i..=k];
-            let radius = covering(covered);
-            let thinnest = covered.iter().map(|p| p.radius).fold(f64::MAX, f64::min);
-            let excess = if radius > thinnest {
-                radius - thinnest
-            } else {
-                0.0
-            };
-            if radius - thinnest > error {
-                break;
-            }
-            end = (k, radius, excess);
-        }
-        out.push((points[i].centre, points[end.0].centre, end.1, end.2));
-        i = end.0;
+        let to = (from + 2..points.len()).take_while(fits).last();
+        out.push([from, to.unwrap_or(from + 1)]);
+        from = out[out.len() - 1][1];
     }
     out
+}
+
+fn thinnest(covered: &[CurvePoint]) -> f64 {
+    covered.iter().map(|p| p.radius).fold(f64::MAX, f64::min)
 }
 
 /// The least radius about the segment between the first and last ring's

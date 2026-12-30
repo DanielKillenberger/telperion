@@ -416,11 +416,13 @@ fn a_bough_that_bends_back_is_parted_once() {
 
 /// A limb of one ring has a ball for its collider, which has no way to be pulled
 /// in along. It fits its half too, or is left out, and what grew on it then grows
-/// on what it grew on.
+/// on what it grew on. The tree was cut before, further up: a first cut fits its
+/// halves colliders of their own.
 #[test]
 fn a_ball_at_the_cut_fits_its_half() {
     let grown = Grown::new("silver-birch", &[], 20);
-    let mut whole = grown.seasonal();
+    let higher = saw([0., 3.5, 0.], [0., -1., 0.]);
+    let [mut whole, _] = cut(&grown.seasonal(), &grown, &higher).unwrap();
     let plane = saw([0., 1.3, 0.], [0., -1., 0.]);
     let trunk = whole.capsules[0];
     let foot = cut(&whole, &grown, &plane).unwrap()[1].capsules[0].a;

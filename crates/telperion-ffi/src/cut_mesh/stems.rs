@@ -200,6 +200,28 @@ impl Fell {
     }
 }
 
+/// Of the capsules `fine` those that lie along the wood `coarse` ones cover.
+pub(super) fn along(
+    curve: &Curve,
+    fine: &[TelperionCapsule],
+    coarse: &[TelperionCapsule],
+) -> Vec<TelperionCapsule> {
+    let seat = |run: u32, p: [f32; 3]| curve.seat(run, super::point(p));
+    // Where the last of them starts on each run, and where it ends.
+    let mut last = vec![[f64::NEG_INFINITY; 2]; curve.runs.len()];
+    for c in coarse {
+        last[c.run_id as usize] = [c.a, c.b].map(|end| seat(c.run_id, end));
+    }
+    let mut out = [Vec::new()];
+    shared(fine, &mut out, |c| {
+        let (from, [start, end]) = (seat(c.run_id, c.a), last[c.run_id as usize]);
+        // A place read back off a curve is out by less than a millimetre.
+        (0, from < start + 1e-3 || from < end - 1e-3)
+    });
+    let [out] = out;
+    out
+}
+
 /// Adds each capsule to the group `takes` tells, if it takes it at all. One
 /// whose parent is another group's has none, and one whose parent is left out
 /// has that one's.

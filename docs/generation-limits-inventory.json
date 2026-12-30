@@ -43,9 +43,27 @@
   },
   {
     "path": "crates/telperion-core/src/colliders.rs",
-    "site": "while i + 1 < points . len ( ) {",
+    "site": "while from + 1 < points . len ( ) {",
     "classification": "algorithm",
     "reason": "Walks a run's kept rings once, each capsule ending on a later ring; it ends at the run's last ring, not at a count."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/near.rs",
+    "site": "for x in from [ 0 ] . . = to [ 0 ] {",
+    "classification": "algorithm",
+    "reason": "Walks the grid cells a capsule's box lies in, to find the capsules near it; it leaves none out."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/near.rs",
+    "site": "for y in from [ 1 ] . . = to [ 1 ] {",
+    "classification": "algorithm",
+    "reason": "Walks the grid cells a capsule's box lies in, to find the capsules near it; it leaves none out."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/near.rs",
+    "site": "if det > 0 . 0 & & ( 0 . 0 . . = 1 . 0 ) . contains ( & s ) & & ( 0 . 0 . . = 1 . 0 ) . contains ( & t ) {",
+    "classification": "algorithm",
+    "reason": "Asks whether two lines come nearest within both segments; otherwise an end of one is nearest. It limits no population."
   },
   {
     "path": "crates/telperion-core/src/envelope.rs",
