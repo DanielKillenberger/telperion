@@ -13,6 +13,13 @@
 - **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
 - **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
 
+### Trees show their detail sooner as you come near in the landscape page
+
+You change no code, and every tree looks the same.
+
+- **A tree's full detail is ready sooner.** The page keeps some fifty numbers for each tree from when it was planted, 0.4 MB for 1,024 trees, and no longer works them out again.
+- **For a page of your own on `WebTreeWorker`:** `takeWidths()` after `packTree` or `growPacked` gives these numbers, and `refineHero(id, widths)` takes them. Without them it works as before.
+
 ### Palms and tree ferns grow their fronds through the year
 
 **A palm or a tree fern no longer changes its whole crown in one day.** You change no code.

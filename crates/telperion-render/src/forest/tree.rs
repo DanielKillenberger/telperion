@@ -7,8 +7,10 @@ pub(crate) use blossom::blossoms;
 mod mid;
 mod packed;
 mod shade;
+mod widths;
 pub(crate) use blossom::{PackedBlossom, Part, MOST_BLOSSOMS};
 pub(crate) use packed::{Crowns, Dressing, PackedTree};
+pub(crate) use widths::GroupWidths;
 
 use telperion_core::{
     material::MaterialParams, mesh::TreeMesh, supernatural::Reflection, surface::Bounds, Family,
