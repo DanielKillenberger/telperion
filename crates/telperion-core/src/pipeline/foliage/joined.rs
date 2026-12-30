@@ -34,6 +34,10 @@ const MARGIN: f64 = 0.1;
 /// How far across its blade a seam lies. The surface reads one as a free
 /// edge, which a seam is not.
 const SEAM: f64 = 0.75;
+/// The places asked from a rib outwards for where its blade ends, and those
+/// from the foot of a closed part to its fork.
+const OUTWARD: usize = 32;
+const ALONG: usize = 128;
 /// The least of a segment's own half width that stands between a rib and
 /// its seam. Ribs that lie together (`leafletFanArc` zero) leave it no room
 /// across, so the sheet stands in shut pleats that deep.
@@ -237,28 +241,33 @@ pub(super) fn past(base: &Element, p: &CanopyParams) -> f64 {
     (sheeted(p) - f64::from(base.basal())).max(0.)
 }
 
-/// How far across a blade cut to `leaf` a seam lies at `t`, as far within the
-/// outline that is left. A whole blade is one wide.
+/// How far across a blade cut to `leaf` a seam may lie at `t`: as far within
+/// the outline that is left as within a whole blade, which is one wide, and
+/// with nothing cut away between it and the rib.
 fn seam_at(t: f64, leaf: &Outline) -> f64 {
     let [.., cut] = cuts(leaf).map(f64::from);
     if cut == 0. {
         return SEAM;
     }
-    let drawn = f64::from(blade_envelope(t as f32, leaf));
+    let wide = 1. + (f64::from(blade_envelope(t as f32, leaf)) - 1.) * cut;
     let within = |across: f64| {
         let (s, side) = (t as f32, across as f32);
         margin(s, side, &ray_frame(s, side, leaf), leaf)[1] >= 0.
     };
-    // Lobes and teeth cut deeper than the blade narrows.
-    let (mut held, mut past) = (0., drawn);
-    for _ in 0..12 {
+    let leaves = |across: &f64| !(within(*across) && within(-across));
+    // Past a lobe's or a tooth's notch the blade may begin again.
+    let step = wide / OUTWARD as f64;
+    let ways = (1..=OUTWARD).map(|k| step * k as f64);
+    let mut past = ways.clone().find(leaves).unwrap_or(wide);
+    let mut held = past - step;
+    for _ in 0..8 {
         let middle = 0.5 * (held + past);
-        match within(middle) && within(-middle) {
-            true => held = middle,
-            false => past = middle,
+        match leaves(&middle) {
+            true => past = middle,
+            false => held = middle,
         }
     }
-    SEAM + ((SEAM * drawn).min(0.9 * held) - SEAM) * cut
+    (SEAM * wide).min(0.9 * held)
 }
 
 /// The segments in order across the leaf, left to right, then its spines.
@@ -349,7 +358,39 @@ impl Fan {
             leaf[cut] *= fan.free() as f32;
         }
         fan.seams = fan.rows.iter().map(|row| seam_at(row.t, &leaf)).collect();
+        if cuts(&leaf)[3] > 0. {
+            fan.hold(&leaf);
+        }
         fan
+    }
+
+    /// Draws the closed seams in towards the ribs until they lie within the
+    /// outline between the rows too, where every level draws them straight.
+    fn hold(&mut self, leaf: &Outline) {
+        let (from, to) = (self.rows[self.foot].t, self.rows[self.fork].t);
+        let place = |k: usize| from + (to - from) * k as f64 / ALONG as f64;
+        let most: Vec<_> = (0..=ALONG).map(|k| seam_at(place(k), leaf)).collect();
+        let (all, middle, few) = levels::rows(self);
+        for edge in [&all, &middle, &few]
+            .iter()
+            .flat_map(|rows| rows.windows(2))
+        {
+            let (a, b) = (edge[0], edge[1]);
+            if self.closed(a) < 1. || b > self.fork {
+                continue;
+            }
+            let (low, high) = (self.rows[a].t, self.rows[b].t);
+            let within = most.iter().enumerate().map(|(k, most)| (place(k), most));
+            let share = within
+                .filter(|(t, _)| (low..high).contains(t) && *t > low)
+                .map(|(t, most)| {
+                    let up = (t - low) / (high - low);
+                    most / (self.seams[a] + (self.seams[b] - self.seams[a]) * up).max(1e-12)
+                })
+                .fold(1., f64::min);
+            self.seams[a] *= share;
+            self.seams[b] *= share;
+        }
     }
 
     /// How much of the way from its own margin to the seam at the fork row `r`

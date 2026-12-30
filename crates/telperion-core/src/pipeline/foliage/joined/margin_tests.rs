@@ -16,12 +16,17 @@ fn blade(set: impl Fn(&mut ElementParams)) -> ElementParams {
     leaf
 }
 
-/// Up to a tenth joined, leaflets keep teeth, lobes and tips by degree. None
-/// of these cuts the closed part away between two ribs.
+/// Up to a tenth joined, leaflets keep teeth, lobes, rays and tips by degree.
+/// None of these cuts anything of the closed part away between two ribs, at
+/// any level and however few sections the blade has.
 #[test]
 fn a_cut_margin_leaves_the_joined_part_whole() {
     let kinds = [
         ("tip", blade(|l| l.acumination = 0.2)),
+        (
+            "pointed base",
+            blade(|l| (l.acumination, l.base_fullness) = (0.2, 2.)),
+        ),
         (
             "teeth",
             blade(|l| (l.serration_depth, l.serration_count) = (0.6, 14.)),
@@ -31,9 +36,20 @@ fn a_cut_margin_leaves_the_joined_part_whole() {
             blade(|l| (l.palmate, l.main_veins, l.lobe_depth) = (1., 5., 0.5)),
         ),
         ("lobes", blade(|l| (l.lobe_depth, l.lobe_count) = (0.6, 4))),
+        (
+            "deep lobes",
+            blade(|l| {
+                (l.widest_at, l.base_fullness) = (0.05, 0.2);
+                (l.lobe_depth, l.lobe_count, l.lobe_bluntness) = (1., 25, 0.);
+            }),
+        ),
     ];
-    for (name, leaf) in kinds {
-        for join in [0.01, 0.03, 0.05, 0.07, 0.09] {
+    for ((name, leaf), sections) in kinds.into_iter().flat_map(|k| [(k, 5), (k, 40)]) {
+        let leaf = ElementParams {
+            axial_segments: sections,
+            ..leaf
+        };
+        for join in [0.01, 0.02, 0.03, 0.05, 0.07, 0.09] {
             let p = CanopyParams {
                 leaflet_count: 5.,
                 leaflet_fan_arc: 200.,
@@ -43,37 +59,47 @@ fn a_cut_margin_leaves_the_joined_part_whole() {
                 ..CanopyParams::default()
             };
             let e = compound(build_element(leaf).unwrap(), &leaf, &p, 5).unwrap();
-            let leaf = outline(e.section_roundness, e.anatomy.as_ref().unwrap().outline);
-            let holds = |[t, across]: [f64; 2]| {
-                let (s, side) = (t as f32, across as f32);
-                margin(s, side, &ray_frame(s, side, &leaf), &leaf)[1] >= 0.
-            };
-            assert!(cuts(&leaf)[3] > 0., "{name}: the margin is not cut");
-            let sheet = e.anatomy.as_ref().unwrap().vertices.end as u32;
-            let (mut all, mut hole) = (0., 0.);
-            for t in e.indices.as_chunks::<3>().0 {
-                if t.iter().any(|&i| i >= sheet) {
-                    continue;
-                }
-                let on = |k: usize| {
-                    t.map(|i| f64::from(e.coords[2 * i as usize + k]))
-                        .iter()
-                        .sum::<f64>()
-                        / 3.
-                };
-                let area = e.surface_of(t);
-                if on(0) < join {
-                    all += area;
-                    hole += if holds([on(0), on(1)]) { 0. } else { area };
-                }
+            for (k, level) in e.levels.iter().enumerate() {
+                let drawn =
+                    &e.level_indices[level.indices.start as usize..level.indices.end as usize];
+                let hole = cut_away(&e, drawn, join);
+                assert!(
+                    hole < 1e-3,
+                    "{name}, {sections} sections, joined {join}, level {k}: {hole:.4} cut away"
+                );
             }
-            assert!(
-                all > 0. && hole < 0.01 * all,
-                "{name}, joined {join}: {:.3} cut away",
-                hole / all
-            );
         }
     }
+}
+
+/// The share of what `drawn` shows of `e` up to the `join` that its margin
+/// cuts away, asked all over each triangle and along its edges.
+fn cut_away(e: &Element, drawn: &[u32], join: f64) -> f64 {
+    const PLACES: u32 = 16;
+    let anatomy = e.anatomy.as_ref().unwrap();
+    let leaf = outline(e.section_roundness, anatomy.outline);
+    assert!(cuts(&leaf)[3] > 0., "the margin is not cut");
+    let places = (0..=PLACES).flat_map(|i| (0..=PLACES - i).map(move |j| (i, j)));
+    let (mut all, mut hole) = (0., 0.);
+    for t in drawn.as_chunks::<3>().0 {
+        let on = t.map(|i| [0, 1].map(|k| e.coords[2 * i as usize + k]));
+        let closed = |i: usize| f64::from(on[i][0]) < join + 1e-6;
+        // The stalk is no part of the sheet.
+        if t.iter().any(|&i| i as usize >= anatomy.vertices.end) || !(0..3).all(closed) {
+            continue;
+        }
+        let area = e.surface_of(t);
+        for (i, j) in places.clone() {
+            let near = [i, j, PLACES - i - j].map(|n| n as f32 / PLACES as f32);
+            let [s, side] = [0, 1].map(|k| (0..3).map(|i| near[i] * on[i][k]).sum::<f32>());
+            all += area;
+            if margin(s, side, &ray_frame(s, side, &leaf), &leaf)[1] < -1e-5 {
+                hole += area;
+            }
+        }
+    }
+    assert!(all > 0.);
+    hole / all
 }
 
 /// Past the fork a leaflet comes free of the seam. However narrow it runs out,

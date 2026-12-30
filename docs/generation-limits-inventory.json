@@ -8331,6 +8331,12 @@
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
     "site": ". max ( 1e - 12 )",
     "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: guards a division where a seam already lies on its ribs; not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: guards a division where a margin already stands on its seam; not a count."
   },
   {
@@ -8341,9 +8347,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
-    "site": "for _ in 0 . . 12 {",
+    "site": "for _ in 0 . . 8 {",
     "classification": "numeric",
-    "reason": "joined-leaflets-keep-their-cut-margins-whole: halves the blade's width twelve times to find its drawn margin; a tolerance of a four-thousandth, not a count of anything grown."
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: halves a thirty-second of the blade's width eight times to find its drawn margin; a tolerance, not a count of anything grown."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",

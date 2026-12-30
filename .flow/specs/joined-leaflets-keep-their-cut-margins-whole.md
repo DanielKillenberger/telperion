@@ -12,7 +12,7 @@ Who asked: the host, 30 Dec 2026, after the heart-shaped base of joined leaflets
 
 ## Acceptance Criteria
 
-- **R1:** Leaflets joined by 0.01 to 0.09 with a drip tip, teeth, lobes or rays (`palmate`) lose less than 1 % of the joined part to their margin. The test is `a_cut_margin_leaves_the_joined_part_whole` in `crates/telperion-core/src/pipeline/foliage/joined/margin_tests.rs`.
+- **R1:** Leaflets joined by 0.01 to 0.09 with a drip tip, teeth, lobes or rays (`palmate`) lose nothing of the joined part to their margin (under 0.1 %, asked all over each triangle and along its edges), at every level, with 5 and with 40 sections. So do a pointed base and deep pointed lobes. The test is `a_cut_margin_leaves_the_joined_part_whole` in `crates/telperion-core/src/pipeline/foliage/joined/margin_tests.rs`.
 - **R2:** Past the join neither margin of a leaflet crosses its own rib, with drip tips of 0, 0.1 and 0.3, leaflets 5, 15 and 50 degrees apart, joined by 0.1 to 0.7. The test is `a_narrow_tip_is_never_drawn_past_its_rib` there.
 - **R3:** The Chinese windmill palm, the only shipped tree with joined leaves, keeps every corner. Leaves are shown before and after.
 
@@ -35,21 +35,26 @@ Who asked: the host, 30 Dec 2026, after the heart-shaped base of joined leaflets
 
   With a drip tip of 0.3 and a join of 0.4 to 0.5, a margin stood up to 1.4 % of a leaflet's length past its rib in a fan of 200 degrees and 8 % in one of 60. Without a tip it was 0.2 % in a narrow fan.
 - **The holes come from where the seam is said to lie.** The renderer cuts a leaflet's margin by a place across its blade. The seam was always put three quarters of the way out to the widest point, also where the blade is narrower than that, so the margin was cut inside the seam. The seam now lies within the outline that is left, wherever the margin is cut (host's rule).
-- **Following only the blade's width was not enough:** lobes, which cut deeper than the blade narrows, still took 21 % of the joined part. So the seam is looked for in the margin itself.
+- **Following only the blade's width was not enough:** lobes, which cut deeper than the blade narrows, still took 21 % of the joined part. So the seam is looked for in the margin itself, from the rib outwards to the first place where the leaf ends: past a deep notch the next lobe begins, and that is no place for a seam (review of #588).
+- **A seam runs straight from row to row,** and a pointed base curves away beneath it. So both ends of every edge that a level draws in the closed part are drawn in towards the ribs until the edge lies inside the outline (review of #588). It needs no further rows or triangles.
 - **The pinch comes from carrying the join too far.** Past the join a leaflet eases from the seam back to its own margin, and the way it still had to go was that of the join, where the blade is wide. On a narrow tip that is more than its half width. It is now never more than that half width (host's rule).
 
 ## Result
 
 Built 30 Dec 2026, on 57e3aea4b.
 
+- After the review: the pointed base lost up to 24 % of the closed part and the deep lobes 12 % in the first build, and both lose nothing now. None of the 500 random leaves changed by it.
 - **R1, R2:** both tests fail on master (the tip joined by 0.01 loses 97 %) and pass now.
-- **R3:** the windmill palm keeps every corner. `holes.jpg` and `tips.jpg` in `.flow/evidence/joined-leaflets-keep-their-cut-margins-whole/` show master above and this below. Holes: a drip tip joined by 0.03 and 0.07, teeth and lobes by 0.05. Tips: in a fan of 60 degrees no tip joined by 0.5 and a tip joined by 0.4; in 200 degrees a tip joined by 0.5; with a heart-shaped base in 100 degrees joined by 0.45.
+- **R3:** the windmill palm keeps every corner. `holes.jpg` and `tips.jpg` in `.flow/evidence/joined-leaflets-keep-their-cut-margins-whole/` show master above and this below. Holes: a drip tip joined by 0.03 and 0.07, teeth and lobes by 0.05. `pointed-and-lobed.jpg` shows both cases of the review, the first build left and this right. Tips: in a fan of 60 degrees no tip joined by 0.5 and a tip joined by 0.4; in 200 degrees a tip joined by 0.5; with a heart-shaped base in 100 degrees joined by 0.45.
 - **What else moves.** Of 500 random joined leaves without teeth, lobes or tip, 101 change. All 64 joined by 0.42 or more do, and 37 of the 436 below that, there by at most 4.3 mm on a leaflet of 100 mm. Above it a corner moves by up to 26 mm and a leaf's area by up to 21 %: these leaves had narrow ends drawn too wide or too narrow.
 
 ## Weak spots
 
-- One leaf of the 500 (heart-shaped base, joined by 0.545) gets 14 corners more. Its far levels are chosen from its shape, which is the likely reason; it was not traced.
-- `joined.rs` has 553 lines. It is to be split by a change that only moves code (host).
+- One leaf of the 500 (heart-shaped base, joined by 0.545) gets 14 corners more: the tips of seven flat far sectors. On master its pinched leaflets covered less than the joined part alone, so those sectors were drawn without tips.
+- On a thin pointed base a speck of 0.8 mm at the end of the stalk stays open on a leaflet of 100 mm. The baked outline has no texel that fine, and a single leaflet ends there too.
+- On a heart-shaped base the edge from the notch to where the seam is wholly closed is not held in: the lobes stand apart there.
+- What the search costs was not timed. It runs once for a species' leaf, and only where the margin is cut.
+- `joined.rs` has 594 lines. It is to be split by a change that only moves code (host).
 
 ## Open Questions
 
