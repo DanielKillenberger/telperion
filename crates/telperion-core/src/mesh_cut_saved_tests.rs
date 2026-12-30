@@ -30,22 +30,23 @@ fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
 }
 
 /// How many leaves differ between a tree as the saw at `height` left it and as
-/// it is built again, and how many more than there were stand there now. A leaf
-/// laid within a tenth of a millimetre of the saw may stand on either side of
-/// it.
-fn differ([was, is]: [&[Vec3]; 2], height: f64) -> f64 {
-    let clear = |of: &[Vec3]| -> Vec<Vec3> {
-        let off = of.iter().filter(|p| (p.y - height).abs() > 1e-4);
-        off.copied().collect()
-    };
-    let (far, now) = (clear(was), clear(is));
+/// it is built again, and how many more than there were stand there now, by
+/// where each is stored and was laid. One laid within a tenth of a millimetre
+/// of the saw may stand on either side of it.
+fn differ(trees: [&[[Vec3; 2]]; 2], height: f64) -> f64 {
+    let all = trees.map(|of| of.iter().map(|[stored, _]| *stored).collect::<Vec<_>>());
+    let clear = trees.map(|of| {
+        let off = of.iter().filter(|[_, laid]| (laid.y - height).abs() > 1e-4);
+        off.map(|[stored, _]| *stored).collect::<Vec<_>>()
+    });
+    let ([was, is], [far, now]) = (&all, &clear);
     let more = now.len().saturating_sub(was.len());
-    (more + alone(&far, is, 1e-3) + alone(&now, was, 1e-3)) as f64
+    (more + alone(far, is, 1e-3) + alone(now, was, 1e-3)) as f64
 }
 
-/// Where each leaf of `session` was laid at `age`, in the mesh's order. Its
-/// stored place lies some tenths of a millimetre off, by its key.
-fn laid(session: &GrowthSession, age: f64, _: &Instances) -> Vec<Vec3> {
+/// Where each of the `leaves` of `session` at `age` is stored and was laid,
+/// some tenths of a millimetre apart by its key.
+fn laid(session: &GrowthSession, age: f64, leaves: &Instances) -> Vec<[Vec3; 2]> {
     let season = session.standing_at(age).unwrap();
     let tree = session.tree_at_season(season, pipeline::Detail::FULL, None);
     let (family, mut tree) = tree.unwrap();
@@ -56,12 +57,13 @@ fn laid(session: &GrowthSession, age: f64, _: &Instances) -> Vec<Vec3> {
         ..pipeline::Request::mesh()
     };
     let outputs = pipeline::from_tree(&family, &mut tree, request, 0.0).unwrap();
-    let laid = outputs.leaves.unwrap().laid.unwrap().into_iter();
-    let place = |p: [f32; 3]| {
+    let laid = outputs.leaves.unwrap().laid.unwrap();
+    assert_eq!(laid.len(), leaves.len());
+    let place = |(k, p): (usize, [f32; 3])| {
         let [x, y, z] = p.map(f64::from);
-        Vec3::new(x, y, z)
+        [leaves.position(k), Vec3::new(x, y, z)]
     };
-    laid.map(place).collect()
+    laid.into_iter().enumerate().map(place).collect()
 }
 
 /// What stands of the leaves of `tree`, of `age`, once `cuts` have gone through
@@ -73,13 +75,13 @@ fn cut(tree: StandingTree, age: f64, cuts: &[f64]) -> [(Vec<Vec3>, Curve); 2] {
     })
 }
 
-/// The same, with each leaf where `places` says.
-fn cut_at(
+/// The same, with each leaf as `places` tells it.
+fn cut_at<P: Copy>(
     mut tree: StandingTree,
     age: f64,
     cuts: &[f64],
-    places: impl Fn(&GrowthSession, f64, &Instances) -> Vec<Vec3>,
-) -> [(Vec<Vec3>, Curve); 2] {
+    places: impl Fn(&GrowthSession, f64, &Instances) -> Vec<P>,
+) -> [(Vec<P>, Curve); 2] {
     let tool = CutTool::CHAINSAW;
     let mut limbs = None;
     let was = places(&tree.session, age, &tree.mesh.foliage.instances);
