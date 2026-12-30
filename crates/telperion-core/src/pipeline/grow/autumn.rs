@@ -7,7 +7,7 @@ use super::engine::GrowthSession;
 use super::light::LightField;
 use super::rng::V3;
 use super::traits::Traits;
-use super::twigs::{bearing, crown_reach, Limb};
+use super::twigs::{bearing, crown_reach, Bearer, Limb};
 use crate::{tree::Tree, Error, Result};
 use std::sync::Arc;
 
@@ -71,39 +71,38 @@ impl Autumn {
                 *end = false;
             }
         }
-        let mut autumn = Self {
-            reach,
-            ..Self::default()
-        };
-        for (i, s) in arena.segs.iter().enumerate() {
-            if s.alive() && (ends[i] || along) {
-                autumn.bore.try_reserve(1).map_err(refused)?;
-                autumn.bore.push(Bore {
-                    key: s.key,
-                    lit: lit.share(i) as f32,
-                    radius: (s.section / std::f64::consts::PI).sqrt() as f32,
-                    buds: s.dormant_buds as f32,
-                    ended: ends[i],
-                });
-            }
+        let flowers = |i: usize| ends[i] || along;
+        let segs = || arena.segs.iter().enumerate();
+        let mut bore = Vec::new();
+        let limbs = segs().filter(|(i, s)| s.alive() && flowers(*i)).count();
+        bore.try_reserve_exact(limbs).map_err(refused)?;
+        for (i, s) in segs().filter(|(i, s)| s.alive() && flowers(*i)) {
+            bore.push(Bore {
+                key: s.key,
+                lit: lit.share(i) as f32,
+                radius: (s.section / std::f64::consts::PI).sqrt() as f32,
+                buds: s.dormant_buds as f32,
+                ended: ends[i],
+            });
         }
         let cut = arena.uncut();
-        let reach = cut.map_or(reach, |cut| cut.reach);
-        let mut autumn = Self { reach, ..autumn };
         let bearers = bearing(arena, light, traits)?;
-        for b in bearers.limbs.iter().filter(|b| !b.limb.bare) {
+        let bears = |b: &&Bearer| {
             // What a saw left of a limb is laid out anew in spring.
             let met = cut.is_some_and(|cut| cut.limb(b.limb.key).is_some());
-            if !met && (b.limb.ends || along) {
-                autumn.laid.try_reserve(1).map_err(refused)?;
-                autumn.laid.push(LaidBy {
-                    limb: b.limb,
-                    level: b.level,
-                    gradient: light.gradient(b.limb.middle),
-                    leaf: b.limb.leaf * bearers.spread_whole,
-                });
-            }
-        }
+            !b.limb.bare && !met && (b.limb.ends || along)
+        };
+        let mut laid = Vec::new();
+        let twigs = bearers.limbs.iter().filter(bears).count();
+        laid.try_reserve_exact(twigs).map_err(refused)?;
+        laid.extend(bearers.limbs.iter().filter(bears).map(|b| LaidBy {
+            limb: b.limb,
+            level: b.level,
+            gradient: light.gradient(b.limb.middle),
+            leaf: b.limb.leaf * bearers.spread_whole,
+        }));
+        let reach = cut.map_or(reach, |cut| cut.reach);
+        let mut autumn = Self { reach, bore, laid };
         autumn.bore.sort_unstable_by_key(|b| b.key);
         autumn.laid.sort_unstable_by_key(|l| l.limb.key);
         Ok(autumn)
@@ -128,7 +127,9 @@ impl Autumn {
     }
 
     pub(super) fn held(&self) -> usize {
-        size_of_val(self) + size_of_val(&*self.bore) + size_of_val(&*self.laid)
+        size_of_val(self)
+            + self.bore.capacity() * size_of::<Bore>()
+            + self.laid.capacity() * size_of::<LaidBy>()
     }
 }
 
