@@ -310,3 +310,23 @@ The broadleaf window (0,496) 1280 × 376 went 11 → 9. Whole bank
 do not establish a visible regression, but neither conifer count
 improved. Drop the trial under the host's no-increase rule. Keep
 the original protected split.
+
+### Wood colour and depth
+
+At radii up to 25 mm the existing mesh relief weight is exactly zero.
+Test the larger of both radii at a joint. In the depth draw an ordinary
+small radius with no carving needs no bark chart. The codes of both
+dead shoots and collars lie above ordinary radii, so both still decode.
+No fragment shading, normals or geometry are simplified. The carved
+trunk, depth equality, taper and relief tests passed.
+
+Load 19.9–21.3. Median 17.357 ms, p95 19.676, 10/391 above 20 ms,
+driver/renderer peaks 1617/1323 MB. Depth 0.830 → 0.824 ms, combined
+vegetation 9.294 → 9.366. No clear saving. Opening, bend and turn
+were identical. At the end the mean maximum channel difference
+was 0.004 codes, worst 59. Both reversal counts were unchanged.
+Drop the shortcut. Keep the shared displacement calculation.
+
+A separate count on the same run summed the finest requested rows
+per tree from every main selector job upload. The first request was
+89.97 MB. The largest was 98.16 MB, against 125.96 MB allocated.
