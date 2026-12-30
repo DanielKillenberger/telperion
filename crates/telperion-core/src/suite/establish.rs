@@ -273,6 +273,7 @@ fn a_seedlings_fronds_are_entire_and_become_pinnate() {
     let (mature, years) = (palm.canopy.leaflet_count, palm.canopy.frond_establishment);
     let year = |age: f64| Year {
         age,
+        springs: age.ceil() as u32,
         budburst: 0.0,
         elongation: 226.0,
         expansion: 139.0,

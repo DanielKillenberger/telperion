@@ -1,8 +1,10 @@
 //! Joined leaflets whose blades grow back past their stalks.
+use super::fan::MARGIN;
 use super::*;
 use crate::pipeline::foliage::{
     build_element, compound, levels::distance_to_triangle, steps::complete,
 };
+use std::ops::Range;
 
 const LENGTH: f64 = 0.07;
 
