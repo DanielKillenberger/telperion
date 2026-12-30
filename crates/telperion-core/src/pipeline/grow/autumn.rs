@@ -7,9 +7,8 @@ use super::bloom_light::Lit;
 use super::convert::summer_limbs;
 use super::engine::GrowthSession;
 use super::light::LightField;
-use super::rng::V3;
 use super::sag::SaggedPose;
-use super::stance::Shot;
+use super::stance::{Shared, Shot, Side};
 use super::traits::Traits;
 use super::twigs::{bearing, crown_reach, shots, Bearer, LaidBy, Limb};
 use crate::{foliage::CanopyParams, tree::Tree, Error, Result};
@@ -32,49 +31,30 @@ pub struct Flowered {
 pub struct Bore {
     /// The limb's place in the arena.
     pub seg: u32,
-    pub radius: f64,
-    /// Its place between a leader and a hanging limb, which ages.
-    pub pa: f64,
-    /// The light's gradient, its level and the wood its leaf gave each shoot.
-    pub gradient: V3,
-    pub level: f64,
-    pub pipe: f64,
+    /// How many shoots, twice, and one more where it bore no other limb.
     pub shoots: u32,
-    /// Whether it bore no other limb.
-    pub ends: bool,
-    /// Its side, by which its shoots stood round it.
-    pub side: V3,
+    pub shared: Shared,
+    pub side: Side,
 }
 
 impl Bore {
-    fn of(seg: usize, by: &LaidBy, side: V3) -> Self {
-        Self {
-            seg: seg as u32,
-            radius: by.limb.radius,
-            pa: by.limb.pa,
-            gradient: by.gradient,
-            level: by.level,
-            pipe: by.pipe,
-            shoots: by.shoots as u32,
-            ends: by.limb.ends,
-            side,
+    /// What `limb` laid its twigs by then.
+    fn by(&self, limb: &Limb) -> LaidBy {
+        let radius = self.shared.radius.into();
+        let ends = self.shoots % 2 == 1;
+        LaidBy {
+            limb: Limb {
+                radius,
+                ends,
+                ..*limb
+            },
+            shared: self.shared,
+            shoots: self.count(),
         }
     }
 
-    /// What `limb` laid its twigs by then.
-    fn by(&self, limb: &Limb) -> LaidBy {
-        LaidBy {
-            limb: Limb {
-                radius: self.radius,
-                pa: self.pa,
-                ends: self.ends,
-                ..*limb
-            },
-            level: self.level,
-            gradient: self.gradient,
-            shoots: self.shoots as usize,
-            pipe: self.pipe,
-        }
+    fn count(&self) -> usize {
+        self.shoots as usize / 2
     }
 }
 
@@ -123,12 +103,12 @@ pub(super) struct Walk<'a> {
 impl<'a> Walk<'a> {
     /// What the twigs of `limb`, the `seg`th, were laid by, how they came out
     /// and the limb's side. It is asked in the arena's order.
-    pub(super) fn at(&mut self, seg: usize, limb: &Limb) -> Option<(LaidBy, (&'a [Shot], V3))> {
+    pub(super) fn at(&mut self, seg: usize, limb: &Limb) -> Option<(LaidBy, (&'a [Shot], Side))> {
         while let Some((first, rest)) = self.bore.split_first() {
             if first.seg as usize > seg {
                 break;
             }
-            let shoots = slots(first.shoots as usize, self.paired);
+            let shoots = slots(first.count(), self.paired);
             let (own, others) = self.shots.split_at(shoots);
             (self.bore, self.shots) = (rest, others);
             if first.seg as usize == seg {
@@ -160,7 +140,13 @@ impl Autumn {
             let leaf = b.limb.leaf * bearers.spread_whole;
             let gradient = light.gradient(b.limb.middle);
             let by = LaidBy::new(traits, b.limb, (b.level, gradient), leaf);
-            bore.push(Bore::of(b.seg, &by, pose.sides[b.seg]));
+            let turned = arena.segs[b.seg].flank_turned();
+            bore.push(Bore {
+                seg: b.seg as u32,
+                shoots: 2 * by.shoots as u32 + u32::from(b.limb.ends),
+                shared: by.shared,
+                side: Side::new(pose.sides[b.seg], turned),
+            });
             (b.seg, by)
         });
         let reach = cut.map_or_else(|| crown_reach(&arena.segs, pose), |cut| cut.reach);
@@ -200,7 +186,7 @@ impl Autumn {
         let (mut from, mut held) = (0, 0);
         let (shots, paired) = (&mut self.shots, self.paired);
         self.bore.retain_mut(|limb| {
-            let own = slots(limb.shoots as usize, paired);
+            let own = slots(limb.count(), paired);
             limb.seg = now[limb.seg as usize];
             let stays = limb.seg != u32::MAX;
             if stays {

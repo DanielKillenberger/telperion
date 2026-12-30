@@ -14,7 +14,7 @@ use super::rng::{
     V3,
 };
 use super::sag::SaggedPose;
-use super::stance::{Shot, Turn};
+use super::stance::{Shared, Shot, Side, Turn, WIDEST};
 use super::strength::{self, Strength};
 use super::thorn::{dry_back, end_limbs, leafy as leafy_share, point, Dried, Thorn, POINT};
 use super::trait_curves::smoothstep;
@@ -36,9 +36,6 @@ use crate::{Error, Result};
 const TAG_TWIG: u64 = 0x5457_4947;
 const TAG_TWIG_TWIN: u64 = 0x5457_494E;
 const TAG_SUB: u64 = 0x5355_4254;
-
-/// The widest wood a shoot's leaf is read to give it, in metres (`Crown::lay`).
-const WIDEST: f64 = 0.0038;
 
 #[inline]
 fn unit_share(x: f64) -> f64 {
@@ -170,13 +167,9 @@ fn vigour(traits: &Traits, limb: &Limb, level: f64) -> (f64, f64, f64) {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct LaidBy {
     pub limb: Limb,
-    /// The light's level and its gradient there.
-    pub level: f64,
-    pub gradient: V3,
+    pub shared: Shared,
     /// How many shoots leave it.
     pub shoots: usize,
-    /// The radius of wood the leaf of each needs.
-    pub pipe: f64,
 }
 
 impl LaidBy {
@@ -201,12 +194,12 @@ impl LaidBy {
                 * traits.leaf_per_sapwood_lo.max(0.05)
                 * 1e4))
             .sqrt();
+        let shared = Shared::new(limb.radius, level, gradient, pipe);
+        let radius = shared.radius.into();
         Self {
-            limb,
-            level,
-            gradient,
+            limb: Limb { radius, ..limb },
+            shared,
             shoots,
-            pipe,
         }
     }
 }
@@ -1347,14 +1340,14 @@ enum Shots<'a> {
     /// By the strength each draws now.
     Drawn,
     /// As they did last summer, one after the other and an odd one's twin
-    /// behind them, off a limb whose side was then this.
-    Kept(&'a [Shot], V3),
+    /// behind them, off a limb whose side stood so.
+    Kept(&'a [Shot], Side),
     /// They are only to be written down, and not laid.
     Noted(&'a mut Vec<Shot>),
 }
 
-impl<'a> From<Option<(&'a [Shot], V3)>> for Shots<'a> {
-    fn from(kept: Option<(&'a [Shot], V3)>) -> Self {
+impl<'a> From<Option<(&'a [Shot], Side)>> for Shots<'a> {
+    fn from(kept: Option<(&'a [Shot], Side)>) -> Self {
         kept.map_or(Self::Drawn, |(shots, side)| Self::Kept(shots, side))
     }
 }
@@ -1401,6 +1394,18 @@ fn seat(tree: &Tree, on: &Stand, was: Option<&Uncut>, share: f64) -> Option<(u32
 }
 
 impl Crown<'_> {
+    /// How far a shoot comes out at `p` in the light `level`, as a share of the
+    /// most.
+    fn out(&self, p: V3, level: f64) -> f64 {
+        let scale = self.traits.twig_radial_scale.clamp(0.0, 1.0);
+        // Light accumulated over retained foliage sustains the extension of
+        // exposed shoots even near the stem.
+        let persistence = leaf_persistence(self.traits);
+        let light_vigor = 0.8 * persistence * persistence * level;
+        let near = (p[0].hypot_fixed(p[1]) / (0.5 * self.reach).max(0.25)).clamp(0.08, 1.0);
+        1.0 + scale * (near - 1.0) * (1. - light_vigor)
+    }
+
     /// Lays the twigs of the limb `by` on the wood `on`; they flower where it
     /// `flowers`, and come out by `shots`. Where a cut of this year took some of
     /// that wood, `was` is what it was: they stand where they stood on it.
@@ -1427,12 +1432,10 @@ impl Crown<'_> {
         } = *self;
         let LaidBy {
             limb,
-            level,
-            gradient,
+            shared,
             shoots: n_twigs,
-            pipe,
         } = by;
-        let (level, n_twigs) = (*level, *n_twigs);
+        let (level, pipe, n_twigs) = (shared.level(), shared.pipe(), *n_twigs);
         let par_node = on.last;
         let sd = on.side;
         let leafy = 1.0 - leaf_persistence(traits);
@@ -1482,7 +1485,7 @@ impl Crown<'_> {
         };
         let bearing = Bearing {
             traits,
-            light: *gradient,
+            light: shared.gradient(),
             level,
             side: sd,
             evergreen,
@@ -1543,18 +1546,22 @@ impl Crown<'_> {
             stops.foot = par_node;
             let pos = tree.nodes[par_node as usize].position;
             let p = [pos.x, -pos.z, pos.y];
-            // A twig of last summer is laid as it stood then.
+            // A twig of last summer is laid as it stood then, any other as it
+            // stands now.
             let kept = match &shots {
                 Shots::Kept(all, side) => all.get(tw).filter(|was| was.long != 0.).zip(Some(*side)),
                 _ => None,
             };
-            stops.turn = kept.map(|(was, side)| Turn::new(was, side, p, (h, sd)));
-            let (p, h, sd) = match (stops.turn, kept) {
-                (Some(turn), Some((_, side))) => (turn.foot[0], turn.frame[0][0], side),
-                _ => (p, h, sd),
-            };
-            let bn = unit_or(cross(h, sd), any_perp(h));
-            let sd_orth = unit_or(cross(bn, h), sd);
+            let (shot, side) = kept.map_or_else(
+                || {
+                    let out = self.out(p, level);
+                    (Shot::new(p[2], out, h), Side::new(sd, on.flank.1))
+                },
+                |(was, side)| (*was, side),
+            );
+            let turn = Turn::new(&shot, &side, p, (h, sd));
+            stops.turn = Some(turn);
+            let (p, [h, _, sd_orth]) = (turn.foot[0], turn.frame[0]);
             let phi_sp = phi0 + (tw as f64) * traits.phyllotaxis_rad;
             // A little spread in azimuth, so a flat bough is no comb.
             let jitter = (unit_f64(key_mix(k, 17, 19, 23)) - 0.5)
@@ -1572,33 +1579,20 @@ impl Crown<'_> {
             };
             // A plumb limb has no level flank, and one near plumb a faint one.
             let flat = smoothstep(0.0, 0.35, h[0].hypot_fixed(h[1]));
-            let (born, turned) = on.flank;
+            let (born, turned) = (on.flank.0, f64::from(side.turned));
             let here = short_way(flank_at(h, sd_orth) - born - turned);
             let phi = place.turn(flat, turned + here, born);
             let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
             let d = super::shoot::lateral_frame(h, sd_orth, phi, tilt, traits.shoot_orthotropy).0;
 
-            let r_h = p[0].hypot_fixed(p[1]);
-            // Light accumulated over retained foliage sustains the
-            // extension of exposed shoots even near the stem.
-            let persistence = leaf_persistence(traits);
-            let light_vigor = 0.8 * persistence * persistence * level;
-            let rad_scale = if let Some((was, _)) = kept {
-                was.out
-            } else if traits.twig_radial_scale > 0.0 {
-                let rf = (r_h / (0.5 * r_h_max).max(0.25)).clamp(0.08, 1.0);
-                1.0 + traits.twig_radial_scale.clamp(0.0, 1.0) * (rf - 1.0) * (1. - light_vigor)
-            } else {
-                1.0
-            };
-            let reach = traits.terminal_reach(limb.pa) * rad_scale * (0.55 + 0.45 * wood_factor);
+            let reach = traits.terminal_reach(limb.pa) * shot.out() * (0.55 + 0.45 * wood_factor);
             // Strong towards its bearer's end and the light, by its own draw.
             // It leads as far as it rises, or its outer half stands out beyond
             // the limbs of the crown.
             let mut grown = |slot: usize, key: u64, way: V3| {
                 if let Shots::Kept(all, _) = &shots {
                     if let Some(was) = all.get(slot).filter(|was| was.long != 0.0) {
-                        return strength::of_length(was.long / reach);
+                        return strength::of_length(f64::from(was.long) / reach);
                     }
                 }
                 let there = light.sample(add(p, scale(way, 0.5 * reach)));
@@ -1607,15 +1601,11 @@ impl Crown<'_> {
                 let beyond = (end[0].hypot_fixed(end[1]) - r_h_max) / (0.5 * reach);
                 let leads = rise(traits, limb.pa, r0, way, reach).max(beyond);
                 let strength = strength::of_primary(u, u_al, (there, level), leads);
+                let long = (reach * strength.long) as f32;
                 if let Shots::Noted(all) = &mut shots {
-                    all[noted_from + slot] = Shot {
-                        long: reach * strength.long,
-                        height: p[2],
-                        out: rad_scale,
-                        way: h,
-                    };
+                    all[noted_from + slot] = Shot { long, ..shot };
                 }
-                strength
+                strength::of_length(f64::from(long) / reach)
             };
             let Strength { long, broad } = grown(tw, k, d);
             // None is shorter than a fork may be: it could not hold its leaf.
@@ -1798,7 +1788,7 @@ impl Crown<'_> {
     /// they are on the tree they are drawn on.
     fn whole(
         &self,
-        (by, shots): (&LaidBy, Option<(&[Shot], V3)>),
+        (by, shots): (&LaidBy, Option<(&[Shot], Side)>),
         on: &Stand,
         was: &Uncut,
         mut tree: Tree,

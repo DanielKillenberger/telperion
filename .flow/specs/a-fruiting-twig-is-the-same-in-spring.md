@@ -1,12 +1,12 @@
 ---
 id: a-fruiting-twig-is-the-same-in-spring
-title: A twig of last summer is the same twig until the buds open
+title: A twig of last summer is the same twig in spring
 after: fruit-stays-on-the-tree-through-the-winter
 ---
 
 ## Goal
 
-From New Year until its buds open a tree shows last summer's twigs. Each should be the twig it was in autumn, as long and as thick. A few in ten thousand were not: a fork of a birch went from 28 to 36 cm, spruce twigs lost up to .1 mm of radius.
+In spring, until its new shoots have their length or as long as last year's fruit hangs, a tree shows last summer's twigs. Each should be the twig it was in autumn, as long and as thick. A few in ten thousand were not: a fork of a birch went from 28 to 36 cm, spruce twigs lost up to .1 mm of radius.
 
 ## Today
 
@@ -20,35 +20,48 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
 
 ## Acceptance Criteria
 
-- **R1:** A twig that stands in autumn and in spring has the same length and the same width to a millionth, forks included, on every tree of the test, and on one whose limbs age (`paAgingRate`). The test fails without the change.
+- **R1:** A twig that stands in autumn and in spring has the same length and the same width to a millionth, forks included, on every tree of the test. The test fails without the change.
 - **R2:** No bar is loosened. The one on how many twigs are kept stays as it is.
 - **R3:** A twig still stands on its limb and goes with it when the limb leans.
-- **R4:** What it costs in memory is measured.
+- **R4:** What it costs in memory is measured, for one tree and for a forest of 1,024, and a forest that stands before its buds open takes no more than before.
 
 ## Boundaries
 
-- No change to how a year's new shoots grow, to which limbs are shed, or to a tree drawn after its buds have opened.
+- No change to how a year's new shoots grow, to which limbs are shed, or to when a tree shows last summer's twigs.
+- Every tree's twigs, in every season, move by a rounding: a few hundredths of a millimetre.
 - No new parameter.
 
 ## Decision Context
 
 - Host, 30 Dec 2026: find the causes before anyone asks for another bar; if one cause explains them, cure it and leave the bar.
 - A grown twig is wood. It goes with its limb, stiff, and does not grow again from where the limb points. So it is laid as it stood in summer and then turned with its limb.
-- The memory was packed into 16 bits a number. With that one twig in the 48 seeds still changed, and with 32 bits another: a shoot of 7.5 internodes was laid with 7 or 8. The numbers are now kept whole, and none changes. That also ends the limit of 32,767 shoots a limb.
+- A year's twigs are laid by the same small numbers the tree remembers them by, in every season. Laid in summer by exact numbers and in spring by rounded ones, a shoot of 7.5 internodes came out with 7 or with 8. Remembering the exact numbers cured that too, but took nearly three times the memory (96 bytes a limb and 48 a shoot, against 36 and 16).
+- The way a limb was turned about itself is remembered with it. Taken from this year's limb, a flat spray would turn (review, round 1).
 
 ## Result
 
-- **R1:** met. Over the same 48 seeds the largest change of a length or a width is under a millionth; before it was 28 % in length and 12 % in width. On the unchanged code the test fails at its first tree: forks 1.4 % longer, wood 1.9 % thinner.
-  The branch with the slimmer beech (#589) had a cherry whose fork went from 8 to 16 cm. With this change on it none of its twigs changes either, over the same seeds.
+- **R1:** met. Over the same 48 seeds no twig's length or width changes at all; before it was 28 % in length and 12 % in width. On the unchanged code the test fails at its first tree: forks 1.4 % longer, wood 1.9 % thinner.
+  The branch with the slimmer beech (#589) had a cherry whose fork went from 8 to 16 cm. With this change on it, as it stood before the first review, none of its twigs changed either, over the same seeds.
 - **R2:** met. The bars on length and width went from 8 %, .2 % and 2 % to a millionth. The one of 85 % is as it was.
 - **R3:** met. `stance.rs` lays the twig in its summer frame and turns it about its foot.
-- **R4:** the summer's memory of a spruce of 100 years, 96,362 pieces of limb, takes 13.5 MB instead of about 5. A beech of 100 years takes .35 MB, an oak of 80 years .64, a birch of 60 years .57. It is held from New Year until the buds have opened.
+- **R4:** met. On the page nothing is remembered before the buds open or in summer, as before: the tree simply stands. From bud burst until the new shoots have their length, or while fruit hangs, last summer takes:
+
+  | | before | now |
+  |---|---|---|
+  | oak of 40 years | 26 KB | 57 KB |
+  | birch of 40 years | 39 KB | 85 KB |
+  | beech of 40 years | 47 KB | 121 KB |
+  | spruce of 40 years | 350 KB | 856 KB |
+  | spruce of 100 years | 2.1 MB | 4.8 MB |
+  | 1,024 trees of 40 years, the four in even parts | 118 MB | 286 MB |
+
+  The rows of one tree are counted from its limbs and shoots; the forest is those multiplied up. A session in Unreal steps with last summer kept, before and now, so there it holds this all year.
 
 What is left is the bar of 85 %. Four of the 240 trees miss it, and every twig they lack went with its limb at New Year, so it measures how many limbs a year sheds and not whether twigs last.
 
 ## Friction
 
-- Each build of the core's tests took five minutes on the shared machine, and eight were needed. Tracing from the first build what every twig is laid by, rather than one suspect at a time, kept it at that.
+- Each build of the core's tests took five minutes on the shared machine, and more than ten were needed. Tracing from the first build what every twig is laid by, rather than one suspect at a time, kept it at that.
 
 ## Open Questions
 

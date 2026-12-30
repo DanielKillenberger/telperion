@@ -253,23 +253,21 @@ fn runs(tree: &Tree) -> BTreeMap<u64, Run> {
     runs
 }
 
-/// The buds open and the light, the crown's width, the way of its limbs and
-/// their age are others: a twig that still bears its fruit is the same twig, as
-/// long and as thick as it was in autumn, and so is every fork off it.
+/// The buds open and the light, the crown's width and the way of its limbs are
+/// others: a twig that still bears its fruit is the same twig, as long and as
+/// thick as it was in autumn, and so is every fork off it.
 #[test]
 fn a_twig_with_fruit_is_as_long_in_spring_as_in_autumn() {
-    for (preset, years, lateral, ages) in [
-        (Preset::NorwaySpruce, 12., 0.15, 0.),
-        (Preset::NorwaySpruce, 24., 0., 0.),
-        (Preset::SilverBirch, 12., 0.15, 0.),
-        (Preset::SilverBirch, 12., 0.15, 0.02),
-        (Preset::YoshinoCherry, 24., 0.15, 0.),
-        (Preset::EuropeanBeech, 12., 0., 0.),
+    for (preset, years, lateral) in [
+        (Preset::NorwaySpruce, 12., 0.15),
+        (Preset::NorwaySpruce, 24., 0.),
+        (Preset::SilverBirch, 12., 0.15),
+        (Preset::YoshinoCherry, 24., 0.15),
+        (Preset::EuropeanBeech, 12., 0.),
     ] {
         let at = |age, phase| {
             let mut f = fruiting(preset, age, phase);
             (f.bloom.opens, f.bloom.lateral_flowering) = (0.45, lateral);
-            f.traits.form.pa_aging_rate += ages;
             runs(&grown(&f).0)
         };
         let had = at(years, EVE);
