@@ -77,6 +77,8 @@ mod cut_twig_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod cut_years_tests;
 #[cfg(all(test, feature = "geometry"))]
+mod stub_leaf_tests;
+#[cfg(all(test, feature = "geometry"))]
 mod environment_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod spray_lod_tests;
