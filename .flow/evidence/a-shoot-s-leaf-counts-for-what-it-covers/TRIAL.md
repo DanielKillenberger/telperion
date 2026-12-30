@@ -107,3 +107,40 @@ It is a row, `neighbourCloseness`: how close other trees stand while it grows. T
 - What the measuring itself would cost in the wasm. Natively 60 outlines took 20 to 530 ms a shoot; the acacia's, with 355,000 triangles, 2.7 s.
 - How red cedar's frond area was measured: only the abstract of Edelstein and Ford could be read.
 - The table of Osone and others prints a mean for sugi's leaf over ground that lies outside its own range, so only the range is used here.
+
+## The mixes the host chose
+
+Added the same day: hinoki mix C, red cedar mix A and sugi mix C, 40 years, three seeds. Each cell reads now / dimmer / covers.
+
+| | cover of its shoot | height, m | trunk, cm | shoots, thousands | leaf covered over ground | growing, s |
+|---|---|---|---|---|---|---|
+| hinoki C | .39 | 14.2 / 11.9 / 15.7 | 39 / 38 / 36 | 130 / 130 / 283 | 4.7 / 5.1 / 9.2 | .5 / .5 / 1.0 |
+| red cedar A | .39 | 17.6 / 14.6 / 21.6 | 51 / 48 / 53 | 47 / 45 / 130 | 3.8 / 4.1 / 9.1 | .3 / .3 / .6 |
+| sugi C | .52 | 16.2 / 15.1 / 18.5 | 45 / 47 / 46 | 45 / 50 / 86 | 5.4 / 6.2 / 9.4 | .4 / .4 / .6 |
+
+The hinoki in the large table has other limb rows. With mix C it stands closer to published values as it is, and a little over the highest of them (8.8) when leaf counts for what it covers.
+
+## The giant sequoia's limbs
+
+At 40 years the start was a diamond as wide as tall, its long limbs fanning up from the foot. Young ones are sharply pointed narrow cones for a hundred years or more, their limbs rising slightly and covering the trunk nearly to the ground (Hartesveldt and others, The Giant Sequoia of the Sierra Nevada, chapter 2; Stagner, The Giants of Sequoia and Kings Canyon; National Park Service, read as search excerpts). Four open photographs of planted trees show crowns .4 to .65 as wide as tall, widest just above the ground. Their ages are not stated.
+
+Each row was tried alone on grown trees, then together:
+
+| row | start | proposal | what it does |
+|---|---|---|---|
+| `apicalControl` | .5 | .67 | the leader holds its limbs back: from a diamond to a cone |
+| `shootOrthotropy` | .13 | .05 | limbs stay low at the foot |
+| `insertionRad` | 1.14 | 1.4 | limbs leave flatter |
+| `lateralAngleTarget` | .67 | 0 | limbs no longer seek to rise |
+| `tropism` | .85 | .4 | limbs bend up less |
+| `lateralPlanarity` | .91 | .5 | side twigs stand all round the limb, so no shelves |
+
+| 40 years, three seeds | height, m | width over height | crown starts at |
+|---|---|---|---|
+| start | 12.2 | .79 | 14 % of the height |
+| proposal | 23.0 | .50 | 3 % |
+| proposal, leaf counted for what it covers | 24.3 | .49 | 3 % |
+
+At 20 years it is a cone of 9.5 m, at 100 a narrow column of 55 m. That is tall: the tallest in Britain reached 55 m at about 170 years. `heightScale` is not refitted yet. The proposal is in no start.
+
+**The shelves of the sugi** answer to the same row. Its twigs also sit all round, and at `lateralPlanarity` .4 for .74 the shelves turn into clumps; with the new leaf count the crown closes. Tried on one seed. Hinoki and red cedar have flat sprays, so it is not for them.
