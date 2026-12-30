@@ -68,9 +68,8 @@ fn fan_palm() -> Family {
     f
 }
 
-/// The share of fruits that move over a millimetre in a quarter of an hour, and the farthest any does, over 300
-/// dates from its first flower on.
-fn hops(f: &Family, clusters: usize) -> (f64, f64) {
+/// What `clusters` of its clusters bear, as long after its first flower as asked.
+fn borne(f: &Family, clusters: usize) -> impl Fn(f64) -> (Vec<Matrix>, Vec<[u8; 6]>) {
     let p = f.bloom;
     let ask = Request {
         season: Some(p.opens),
@@ -80,13 +79,23 @@ fn hops(f: &Family, clusters: usize) -> (f64, f64) {
     tree.wood_blooms.truncate(clusters);
     assert_eq!(tree.wood_blooms.len(), clusters);
     tree.blooms.clear();
-    let at = |t: f64| matrices_opts(&tree, &p, Some((p.opens + t) % 1.), None, &[], true).unwrap();
+    move |t| {
+        let now = Some((p.opens + t) % 1.);
+        let (at, state, _) = matrices_opts(&tree, &p, now, None, &[], true).unwrap();
+        (at, state)
+    }
+}
+
+/// The share of fruits that move over a millimetre in a quarter of an hour, and the farthest any does, over 300
+/// dates from its first flower on.
+fn hops(f: &Family, clusters: usize) -> (f64, f64) {
+    let at = borne(f, clusters);
     let place = |m: &Matrix| Vec3::new(m.0[12].into(), m.0[13].into(), m.0[14].into());
     let size = |m: &Matrix| Vec3::new(m.0[4].into(), m.0[5].into(), m.0[6].into()).length();
     let (mut seen, mut over, mut far) = (0, 0, 0.0_f64);
     for date in 0..300 {
         let t = f64::from(date) / 300.;
-        let ((now, state, _), (next, _, _)) = (at(t), at(t + 0.01 / 365.));
+        let ((now, state), (next, _)) = (at(t), at(t + 0.01 / 365.));
         assert_eq!(now.len(), next.len());
         for ((a, s), b) in now.iter().zip(&state).zip(&next) {
             if a.1 || size(a) * f64::from(s[1]) < 0.4 * 255. {
@@ -114,10 +123,67 @@ fn a_fruit_never_hops() {
     let mut hop = Vec::new();
     for (name, f, clusters) in &all {
         let (share, far) = hops(f, *clusters);
-        println!("{name}: {:.3} % over 1 mm in 15 minutes, farthest {:.1} mm", 100. * share, 1e3 * far);
+        println!(
+            "{name}: {:.3} % over 1 mm in 15 minutes, farthest {:.1} mm",
+            100. * share,
+            1e3 * far
+        );
         if far > 1e-3 {
             hop.push(*name);
         }
     }
     assert!(hop.is_empty(), "fruit hops on {hop:?}");
+}
+
+/// How deep the fruits of one cluster reach into each other, as a share of
+/// their two radii: the deepest of 300 dates, and the share of pairs over 5 %.
+fn overlaps(f: &Family, clusters: usize) -> (f64, f64) {
+    let (p, at) = (f.bloom, borne(f, clusters));
+    let largest = p.petal_length * p.ovary_expansion;
+    let (mut deepest, mut over, mut pairs) = (f64::NEG_INFINITY, 0, 0);
+    for date in 0..300 {
+        let (now, state) = at(f64::from(date) / 300.);
+        let drawn: Vec<_> = now.iter().zip(&state).collect();
+        for cluster in drawn.split(|(m, _)| m.1) {
+            let fruits: Vec<_> = (cluster.iter())
+                .map(|(m, s)| {
+                    let [along, base] = [4, 12]
+                        .map(|k| Vec3::new(m.0[k].into(), m.0[k + 1].into(), m.0[k + 2].into()));
+                    let share = largest * f64::from(s[1]) / 255.;
+                    (
+                        base + along * (share * p.half_length()),
+                        along.length() * share,
+                    )
+                })
+                .filter(|(_, radius)| *radius > 0.1 * largest)
+                .collect();
+            for (i, a) in fruits.iter().enumerate() {
+                for b in &fruits[i + 1..] {
+                    let deep = 1. - a.0.distance(b.0) / (a.1 + b.1);
+                    deepest = deepest.max(deep);
+                    over += u32::from(deep > 0.05);
+                    pairs += 1;
+                }
+            }
+        }
+    }
+    assert!(pairs > 1000, "{pairs} pairs");
+    (deepest, f64::from(over) / f64::from(pairs))
+}
+
+/// Heavy fruits lie beside each other on every day of their growth, not only
+/// when they are full grown.
+#[test]
+fn a_fruit_swells_beside_the_others() {
+    for (name, f, clusters) in [("hawthorn", hawthorn(), 20), ("coconut", coconut(), 12)] {
+        let (deepest, over) = overlaps(&f, clusters);
+        println!(
+            "{name}: deepest {deepest:.3}, {:.2} % over 5 %",
+            100. * over
+        );
+        assert!(
+            deepest < 0.14 && over < 0.009,
+            "{name}: {deepest} deep, {over} over 5 %"
+        );
+    }
 }

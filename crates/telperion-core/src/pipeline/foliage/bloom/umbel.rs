@@ -17,6 +17,11 @@ const ROOM: f64 = 1.04;
 /// on closing ever smaller ones.
 const CLOSE: f64 = 1e-2;
 
+/// The sizes a growing fruit is asked at whether it is clear of the others.
+/// Its middle moves out along the stalk as it swells, so two that are clear
+/// full grown may meet on the way. From ten sizes on, none of a coconut's do.
+pub(super) const SIZES: usize = 12;
+
 /// One flower of the cluster: where its stalk leaves the axis, the way it
 /// points, and how far along it the petals' rim stands and how wide.
 #[derive(Clone, Copy)]
@@ -71,22 +76,11 @@ pub(super) fn settle(flowers: &mut [Flower], shoot: &[Vec3]) {
                 }
                 let (a, b) = (&flowers[i], &flowers[j]);
                 let apart = middles[i] - middles[j];
-                let room = ROOM * (a.radius + b.radius);
-                // Clear by their radii alone, as most are.
-                if apart.length_squared() > room * room * (1. + 1e-9) {
+                let Some((way, [back, on])) = overlap(a, b, apart) else {
                     continue;
-                }
-                // Rims that lean together meet nearer than their radii.
-                let half = (0.5 * (1. + a.toward.dot(b.toward))).max(0.).sqrt();
-                let short = room * half - apart.length();
-                if short <= CLOSE * room {
-                    continue;
-                }
-                let way = or(apart, a.toward.perpendicular());
-                // The smaller gives way, so one just begun moves no other.
-                let yields = b.radius / (a.radius + b.radius);
-                flowers[i].push(way, yields * short);
-                flowers[j].push(-way, (1. - yields) * short);
+                };
+                flowers[i].push(way, back);
+                flowers[j].push(-way, on);
                 (middles[i], middles[j]) = (flowers[i].middle(), flowers[j].middle());
                 (stirred[i], stirred[j], moved) = (now, now, true);
             }
@@ -109,6 +103,105 @@ pub(super) fn settle(flowers: &mut [Flower], shoot: &[Vec3]) {
             break;
         }
     }
+}
+
+/// A fruit at one size: where its stalk leaves the axis, how far along the
+/// stalk its middle stands, and its radius.
+pub(super) struct Fruit {
+    pub at: Vec3,
+    pub rim: f64,
+    pub radius: f64,
+}
+
+impl Fruit {
+    fn on(&self, toward: Vec3) -> Flower {
+        let Self { at, rim, radius } = *self;
+        Flower {
+            at,
+            toward,
+            rim,
+            radius,
+        }
+    }
+}
+
+/// Turns each fruit's stalk out of the way it hangs until no two meet at any
+/// of the sizes they grow through.
+pub(super) fn swell(ways: &mut [Vec3], fruits: &[[Fruit; SIZES]]) {
+    // Where each middle stands at every size: all that most questions read.
+    let stand = |fruit: &[Fruit; SIZES], way| fruit.each_ref().map(|f| f.on(way).middle());
+    let mut middles: Vec<_> = (fruits.iter().zip(&*ways))
+        .map(|(fruit, way)| stand(fruit, *way))
+        .collect();
+    let (mut near, mut listed) = (vec![], vec![]);
+    for _ in 0..ROUNDS {
+        // Only stalks within a radius of each other's fruit are asked, until
+        // one has gone as far as that.
+        let far = |(i, was): (usize, &Vec3)| {
+            let full = &fruits[i][SIZES - 1];
+            (ways[i] - *was).length() * full.rim > full.radius
+        };
+        if listed.is_empty() || listed.iter().enumerate().any(far) {
+            near = neighbours(fruits, &middles);
+            listed = ways.to_vec();
+        }
+        let mut moved = false;
+        for &(i, j) in &near {
+            for k in 0..SIZES {
+                let [mut a, mut b] = [i, j].map(|f| fruits[f][k].on(ways[f]));
+                let apart = middles[i][k] - middles[j][k];
+                if let Some((way, [back, on])) = overlap(&a, &b, apart) {
+                    a.push(way, back);
+                    b.push(-way, on);
+                    (ways[i], ways[j], moved) = (a.toward, b.toward, true);
+                    (middles[i], middles[j]) =
+                        (stand(&fruits[i], ways[i]), stand(&fruits[j], ways[j]));
+                }
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+}
+
+/// The pairs that at some size stand no more than their full radii farther
+/// apart than they need.
+fn neighbours(fruits: &[[Fruit; SIZES]], middles: &[[Vec3; SIZES]]) -> Vec<(usize, usize)> {
+    let mut near = vec![];
+    for i in 0..fruits.len() {
+        for j in i + 1..fruits.len() {
+            let spare = fruits[i][SIZES - 1].radius + fruits[j][SIZES - 1].radius;
+            let meets = |k: usize| {
+                let room = ROOM * (fruits[i][k].radius + fruits[j][k].radius) + spare;
+                (middles[i][k] - middles[j][k]).length_squared() < room * room
+            };
+            if (0..SIZES).any(meets) {
+                near.push((i, j));
+            }
+        }
+    }
+    near
+}
+
+/// Which way the first of two flowers whose middles stand `apart` gives the
+/// other room, and how far each goes, where they need more than is let be.
+fn overlap(a: &Flower, b: &Flower, apart: Vec3) -> Option<(Vec3, [f64; 2])> {
+    let room = ROOM * (a.radius + b.radius);
+    // Clear by their radii alone, as most are.
+    if apart.length_squared() > room * room * (1. + 1e-9) {
+        return None;
+    }
+    // Rims that lean together meet nearer than their radii.
+    let half = (0.5 * (1. + a.toward.dot(b.toward))).max(0.).sqrt();
+    let short = room * half - apart.length();
+    if short <= CLOSE * room {
+        return None;
+    }
+    // The smaller gives way, so one just begun moves no other.
+    let yields = b.radius / (a.radius + b.radius);
+    let way = or(apart, a.toward.perpendicular());
+    Some((way, [yields * short, (1. - yields) * short]))
 }
 
 impl Flower {
