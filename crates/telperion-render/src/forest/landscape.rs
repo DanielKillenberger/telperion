@@ -25,6 +25,9 @@ pub use gift::{gift_clearings, GiftClearing, GIFT_CLEARINGS};
 pub use ground::{creek_x, landscape_terrain, terrain_height, trail_x, WATER_LEVEL};
 pub use stand::{landscape_competition_neighbors, landscape_specs, ROOT_SINK};
 
+#[cfg(test)]
+pub(in crate::forest) use stones::placed;
+
 /// The ground's edge in metres; it is centred on the origin.
 pub const EXTENT_M: f64 = 560.0;
 /// Vertices along each side of the ground's mesh, about 1.46 m apart.

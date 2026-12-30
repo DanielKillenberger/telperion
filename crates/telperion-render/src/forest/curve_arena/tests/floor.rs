@@ -1,6 +1,9 @@
 //! The floor's plants as the card draws them, against their own curves.
 use super::*;
-use crate::forest::undergrowth::{blades, fern, UndergrowthInstance};
+use crate::forest::{
+    landscape::placed,
+    undergrowth::{blades, fern, UndergrowthInstance},
+};
 
 const VIEW: (u32, u32) = (2560, 1440);
 const FLOATS: usize = FOREST_WOOD_VERTEX_FLOATS as usize;
@@ -47,7 +50,16 @@ impl Bench {
     }
 
     /// The plant stands `up` metres over the water.
-    fn at((shape, leaflets): (Vec<blades::Blade>, [f32; 2]), up: f32) -> Option<Self> {
+    fn at(shape: (Vec<blades::Blade>, [f32; 2]), up: f32) -> Option<Self> {
+        Self::leant(shape, up, [0.; 2])
+    }
+
+    /// And is turned and leant.
+    fn leant(
+        (shape, leaflets): (Vec<blades::Blade>, [f32; 2]),
+        up: f32,
+        [turn, lean]: [f32; 2],
+    ) -> Option<Self> {
         let gpu = pollster::block_on(Gpu::request(None)).ok()?;
         let kind = blades::Kind {
             blades: shape,
@@ -57,7 +69,7 @@ impl Bench {
         };
         let plant = UndergrowthInstance {
             pos_scale: [0., up, 0., 1.],
-            rot_tint: [0., 0., 0.5, 0.5],
+            rot_tint: [turn, lean, 0.5, 0.5],
         };
         let (rows, first) = kind.rows(&[plant]);
         let mut arena = ForestCurveArena::new(&gpu);
@@ -370,6 +382,26 @@ fn a_blade_never_takes_more_triangles_than_its_count_holds() {
     };
     assert_eq!(bench.draw(&camera, 0., false), 65_534);
     assert_eq!(bench.drawn(&camera, 0.).len(), 1);
+}
+
+/// The card leans and turns a plant as its placing does.
+#[test]
+fn a_leant_plant_stands_as_it_was_placed() {
+    let turned = [0.7f32, 0.4];
+    let Some(mut bench) = Bench::leant((blades::reed(), [0.; 2]), 0., turned) else {
+        return;
+    };
+    let drawn = bench.drawn(&eye(3.), 0.);
+    for (blade, drawn) in bench.kind.blades.iter().zip(&drawn) {
+        let line = |t: f32| [0, 1].map(|side| drawn.edge(t, side, 0.));
+        for t in [0., 1.] {
+            let own = blade.at(t).at.map(f64::from);
+            let own = placed(own, [0.; 3], 1., turned.map(f64::from));
+            let [a, b] = line(t);
+            let off = (0..3).map(|c| (f64::from(0.5 * (a[c] + b[c])) - own[c]).powi(2));
+            assert!(off.sum::<f64>().sqrt() < 1e-4, "at {t}");
+        }
+    }
 }
 
 /// By a creek too, for its image there stands behind the eye as well.

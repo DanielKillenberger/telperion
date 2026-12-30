@@ -88,6 +88,26 @@ fn lowest(x: f64, z: f64, rim: f64) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+/// How deep a plant stands that leans so, that no foot of it is lifted out.
+fn rooted(x: f64, z: f64, scale: f64, lean: f64) -> f64 {
+    lowest(x, z, FOOT * scale) - FOOT * scale * lean.sin().abs()
+}
+
+/// How a plant whose leaves lie along the ground turns and leans with it. It
+/// leans one way, which is up or down the slope, but for as much to a side, by
+/// chance, as leaves the slope across it under `LEVEL`: on level ground any.
+fn along_slope(x: f64, z: f64, reach: f64, [turn, side]: [f64; 2]) -> [f64; 2] {
+    const LEVEL: f64 = 0.15;
+    let along =
+        |dx, dz| (mesh_height(x + dx, z + dz) - mesh_height(x - dx, z - dz)) / (2.0 * reach);
+    let (sx, sz) = (along(reach, 0.0), along(0.0, reach));
+    let slope = sx.hypot(sz);
+    let free = (LEVEL / slope.max(LEVEL)).asin();
+    let off = free * (2.0 * side - 1.0) + if turn < 0.5 { 0.0 } else { 0.5 * TAU };
+    // Turned by nothing a plant leans to `x`, and by a quarter to `-z`.
+    [sz.atan2(-sx) + off, (slope * off.cos()).atan()]
+}
+
 fn beyond_reach(x: f64, z: f64) -> bool {
     x.hypot(z) > REACH_M
 }
@@ -118,12 +138,13 @@ fn tufts(floor: &Floor<'_>, stones: &Stones) -> Vec<UndergrowthInstance> {
             * (1.0 - 0.5 * shade);
         let scale = 0.85 + 0.85 * unit(n, 14);
         let turn = TAU * unit(n, 15);
-        if stones.under(feet.at([x, z], scale, turn)) {
+        let lean = 0.26 * (unit(n, 16) - 0.5);
+        if stones.under(feet.at([x, 0.0, z], scale, [turn, lean])) {
             return None;
         }
         Some(instance(
-            [x, lowest(x, z, FOOT * scale), z, scale],
-            [turn, 0.26 * (unit(n, 16) - 0.5), shade, tint],
+            [x, rooted(x, z, scale, lean), z, scale],
+            [turn, lean, shade, tint],
         ))
     })
 }
@@ -151,13 +172,13 @@ fn fronds(floor: &Floor<'_>, stones: &Stones) -> Vec<UndergrowthInstance> {
             return None;
         }
         let scale = 0.75 + 0.9 * unit(n, 22);
-        let turn = TAU * unit(n, 23);
-        if stones.under(feet.at([x, z], scale, turn)) {
+        let [turn, lean] = along_slope(x, z, scale, [unit(n, 23), unit(n, 24)]);
+        if stones.under(feet.at([x, 0.0, z], scale, [turn, lean])) {
             return None;
         }
         Some(instance(
-            [x, lowest(x, z, FOOT * scale), z, scale],
-            [turn, 0.12 * (unit(n, 24) - 0.5), shade, unit(n, 25)],
+            [x, mesh_height(x, z), z, scale],
+            [turn, lean, shade, unit(n, 25)],
         ))
     })
 }
@@ -199,19 +220,15 @@ fn reeds(floor: &Floor<'_>, stones: &Stones) -> Vec<UndergrowthInstance> {
         }
         let scale = 0.65 + 0.9 * unit(n, 33);
         let turn = TAU * unit(n, 34);
-        if stones.under(feet.at([x, z], scale, turn)) {
+        let drift = fbm(z / 12.0, side * 4.0 + 11.0, 2, 913) - 0.5;
+        let lean = 0.2 * (unit(n, 35) - 0.5) + 0.12 * drift;
+        if stones.under(feet.at([x, 0.0, z], scale, [turn, lean])) {
             return None;
         }
-        let y = lowest(x, z, FOOT * scale).max(WATER_LEVEL);
-        let drift = fbm(z / 12.0, side * 4.0 + 11.0, 2, 913) - 0.5;
+        let y = rooted(x, z, scale, lean).max(WATER_LEVEL);
         Some(instance(
             [x, y, z, scale],
-            [
-                turn,
-                0.2 * (unit(n, 35) - 0.5) + 0.12 * drift,
-                floor.shade(x, z),
-                unit(n, 36),
-            ],
+            [turn, lean, floor.shade(x, z), unit(n, 36)],
         ))
     })
 }
@@ -399,19 +416,18 @@ mod tests {
             (&floor.reeds, blades::reed()),
         ] {
             let feet = Feet::of(&blades);
-            let deep: Vec<f32> = (blades.iter())
-                .filter(|blade| !matches!(blade.part, blades::Part::Leaflet { .. }))
-                .flat_map(|blade| [blade.at(0.0).at[1]; 2])
-                .collect();
             for item in layer {
                 let [x, y, z, scale] = item.pos_scale.map(f64::from);
-                let turn = f64::from(item.rot_tint[0]);
-                for (at, deep) in feet.at([x, z], scale, turn).zip(&deep) {
-                    let foot = y + f64::from(*deep) * scale;
-                    let ground = mesh_height(at[0], at[1]);
-                    assert!(foot < ground, "a foot hangs over the ground: {item:?}");
+                let [turn, lean, ..] = item.rot_tint.map(f64::from);
+                let feet = || feet.at([x, y, z], scale, [turn, lean]);
+                for [x, y, z] in feet() {
+                    let over = y - mesh_height(x, z);
+                    assert!(
+                        over < 0.0,
+                        "a foot hangs {over} m over the ground: {item:?}"
+                    );
                 }
-                let through = stones.under(feet.at([x, z], scale, turn));
+                let through = stones.under(feet());
                 assert!(!through, "{item:?} grows through a stone");
             }
         }

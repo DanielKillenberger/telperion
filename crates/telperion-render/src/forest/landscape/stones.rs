@@ -13,31 +13,50 @@ use crate::forest::{
 
 /// The two edges of each blade of a plant where it leaves the ground, from the
 /// plant's own foot.
-pub(super) struct Feet(Vec<[f64; 2]>);
+pub(super) struct Feet(Vec<[f64; 3]>);
 
 impl Feet {
     pub(super) fn of(blades: &[Blade]) -> Self {
         let edges = |blade: &Blade| {
             let foot = blade.at(0.0);
             [-1.0, 1.0].map(|out| {
-                [0, 2].map(|k| f64::from(foot.at[k]) + out * f64::from(foot.half * foot.side[k]))
+                std::array::from_fn(|k| {
+                    f64::from(foot.at[k]) + out * f64::from(foot.half * foot.side[k])
+                })
             })
         };
         let rooted = |blade: &&Blade| !matches!(blade.part, Part::Leaflet { .. });
         Self(blades.iter().filter(rooted).flat_map(edges).collect())
     }
 
-    /// Where they stand for a plant so large and so turned.
+    /// Where they are for a plant that stands at a point, so large, turned and
+    /// leant: `plant_place` of the shader.
     pub(super) fn at(
         &self,
-        [x, z]: [f64; 2],
+        foot: [f64; 3],
         scale: f64,
-        turn: f64,
-    ) -> impl Iterator<Item = [f64; 2]> + '_ {
-        let (s, c) = turn.sin_cos();
-        let [s, c] = [s, c].map(|v| v * scale);
-        (self.0.iter()).map(move |&[fx, fz]| [x + fx * c + fz * s, z - fx * s + fz * c])
+        [turn, lean]: [f64; 2],
+    ) -> impl Iterator<Item = [f64; 3]> + '_ {
+        (self.0.iter()).map(move |&own| placed(own, foot, scale, [turn, lean]))
     }
+}
+
+/// Where a point of a plant's own shape is.
+pub(in crate::forest) fn placed(
+    own: [f64; 3],
+    foot: [f64; 3],
+    scale: f64,
+    [turn, lean]: [f64; 2],
+) -> [f64; 3] {
+    let [x, y, z] = own.map(|v| v * scale);
+    let (s, c) = lean.sin_cos();
+    let (x, y) = (x * c + y * s, y * c - x * s);
+    let (s, c) = turn.sin_cos();
+    [
+        foot[0] + x * c + z * s,
+        foot[1] + y,
+        foot[2] - x * s + z * c,
+    ]
 }
 
 /// The stones by `z`, and the mesh they share.
@@ -57,8 +76,8 @@ impl Stones {
     }
 
     /// Whether one of them lies over the ground at any of these places.
-    pub(super) fn under(&self, mut places: impl Iterator<Item = [f64; 2]>) -> bool {
-        places.any(|at| self.over(at))
+    pub(super) fn under(&self, mut places: impl Iterator<Item = [f64; 3]>) -> bool {
+        places.any(|[x, _, z]| self.over([x, z]))
     }
 
     fn over(&self, at: [f64; 2]) -> bool {
@@ -97,6 +116,10 @@ fn covers(mesh: &GrowthMesh, stone: &UndergrowthInstance, [x, z]: [f64; 2]) -> b
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::forest::{
+        landscape::{landscape_specs, landscape_undergrowth},
+        undergrowth::fern,
+    };
 
     /// A stone as wide as it is tall, half in the ground, covers its middle and
     /// nothing past its rim; one sunk deeper than it is tall covers nothing.
@@ -114,5 +137,38 @@ mod tests {
         assert!(lain(0.0).over([x + 0.4, z - 0.4]));
         assert!(!lain(0.0).over([x + 1.25, z]));
         assert!(!lain(-3.0).over([x, z]));
+    }
+
+    /// A frond may end in a hillside, but no piece of one lies loose before it.
+    #[test]
+    fn hardly_a_frond_comes_out_of_the_ground_again() {
+        let ferns = landscape_undergrowth(&landscape_specs(64)).fronds;
+        let mut blades = fern::fern().0;
+        blades.retain(|blade| matches!(blade.part, Part::Midrib { .. }));
+        let loose = |item: &UndergrowthInstance, blade: &Blade| {
+            let [x, y, z, scale] = item.pos_scale.map(f64::from);
+            let [turn, lean, ..] = item.rot_tint.map(f64::from);
+            let over: Vec<f64> = (2..=24)
+                .map(|i| {
+                    let own = blade.at(i as f32 / 24.0).at.map(f64::from);
+                    let [x, y, z] = placed(own, [x, y, z], scale, [turn, lean]);
+                    y - mesh_height(x, z)
+                })
+                .collect();
+            // Out only past its first third, or out, under and out again.
+            let out = |over: &[f64]| over.iter().position(|&over| over > 0.01);
+            out(&over).is_some_and(|first| {
+                let dips = over[first..].iter().position(|&over| over < -0.005);
+                first > 7 || dips.is_some_and(|dip| out(&over[first + dip..]).is_some())
+            })
+        };
+        let pairs = || {
+            ferns
+                .iter()
+                .flat_map(|item| blades.iter().map(move |b| (item, b)))
+        };
+        let count = pairs().filter(|(item, blade)| loose(item, blade)).count();
+        let all = ferns.len() * blades.len();
+        assert!(count * 200 < all, "{count} of {all} fronds");
     }
 }

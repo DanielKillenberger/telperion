@@ -40,8 +40,8 @@ struct BladeKind {
 struct Plant {
     foot: vec3f,
     scale: f32,
-    turn: vec2f, // sine and cosine
-    lean: f32,
+    turn: vec2f, // sine and cosine, as of its lean
+    lean: vec2f,
     shade: f32,
     tint: f32,
     grown: f32,
@@ -84,7 +84,7 @@ fn load_plant(job: CurveJob, i: u32, fade: vec2f) -> Plant {
     plant.foot = vec3f(row_f(row, 0u), row_f(row, 1u), row_f(row, 2u));
     plant.scale = row_f(row, 3u);
     plant.turn = vec2f(sin(row_f(row, 4u)), cos(row_f(row, 4u)));
-    plant.lean = row_f(row, 5u);
+    plant.lean = vec2f(sin(row_f(row, 5u)), cos(row_f(row, 5u)));
     plant.shade = row_f(row, 6u);
     plant.tint = row_f(row, 7u);
     plant.grown = 1.0 - smoothstep(fade.x, fade.y, distance(plant.foot, cfg.eye.xyz));
@@ -135,13 +135,15 @@ fn blade_at(blade: Blade, t: f32) -> Knot {
         before.side * w.x + a.side * w.y + b.side * w.z + after.side * w.w);
 }
 
-// A point of the plant's own shape where it stands, from its foot: grown,
-// leant and turned.
+// A way of the plant's own shape as the plant stands, leant and turned.
+fn plant_way(plant: Plant, v: vec3f) -> vec3f {
+    let leant = vec3f(v.x * plant.lean.y + v.y * plant.lean.x, v.y * plant.lean.y - v.x * plant.lean.x, v.z);
+    return rotate_y(leant, plant.turn.x, plant.turn.y);
+}
+
+// And a point of it from its foot, grown.
 fn plant_place(plant: Plant, p: vec3f) -> vec3f {
-    var at = p * plant.scale;
-    at.y *= plant.grown;
-    at.x += plant.lean * max(at.y, 0.0);
-    return rotate_y(at, plant.turn.x, plant.turn.y);
+    return plant_way(plant, p * plant.scale * vec3f(1.0, plant.grown, 1.0));
 }
 
 // How far a frond's leaflets have come. Far off a frond is one blade as wide as
@@ -257,9 +259,7 @@ fn count_blade(job: CurveJob, i: u32) -> u32 {
 }
 
 fn write_blade(at: u32, plant: Plant, p: vec3f, normal: vec3f, rise: f32, hint: f32) {
-    // The inverse transpose of the lean.
-    let upright = vec3f(normal.x, normal.y - normal.x * plant.lean, normal.z);
-    let n = normalize(rotate_y(upright, plant.turn.x, plant.turn.y));
+    let n = normalize(plant_way(plant, normal));
     // On the octahedron, the lower half folded out.
     var flat = n.xz / (abs(n.x) + abs(n.y) + abs(n.z));
     if (n.y < 0.0) { flat = (1.0 - abs(flat.yx)) * select(vec2f(-1.0), vec2f(1.0), flat >= vec2f(0.0)); }
