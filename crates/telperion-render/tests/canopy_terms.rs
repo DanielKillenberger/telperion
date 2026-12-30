@@ -505,7 +505,7 @@ fn crown_fill_keeps_lit_edges_and_separates_shaded_boughs() {
     let Some(gpu) = common::gpu() else { return };
     let rows = evaluate(
         &gpu,
-        7,
+        10,
         r#"
         let dark = crown_fill(1., 1., 0., 1.);
         let mid = crown_fill(.6, 1., 0., 1.);
@@ -520,6 +520,18 @@ fn crown_fill_keeps_lit_edges_and_separates_shaded_boughs() {
         result[4] = vec4f(tree_vitality(.1, neutral, dark.shade), 0.);
         result[5] = vec4f(tree_vitality(.1, neutral, lit.shade), 0.);
         result[6] = vec4f(tree_vitality(.1, vec4f(-.02,.02,.8,1.2), dark.shade), 0.);
+        result[7] = vec4f(tree_vitality(.1, vec4f(-.02,.02,0.,0.), dark.shade), 0.);
+        let partial = crown_fill(1., 1., .29, 1.);
+        let z = vec3f(0.);
+        let n = vec3f(0.,1.,0.);
+        let mirrors = LeafMirrors(vec4f(0.), 0., 0., 0., 0.);
+        let sun = vec3f(.29);
+        let pigment = vec3f(.3,.5,.1);
+        let sheltered = pigment * partial.pigment;
+        result[8] = vec4f(leaf_reflected(n,n,n,sun,sun,pigment,sheltered,z,z,z,z,
+            mirrors,true,0.,1.,0.), 0.);
+        result[9] = vec4f(leaf_reflected(n,n,n,z,z,pigment,sheltered,sun,z,z,z,
+            mirrors,true,0.,1.,0.), 0.);
         "#,
     );
     let [deep, middle, lit, outer] = rows[0];
@@ -535,4 +547,9 @@ fn crown_fill_keeps_lit_edges_and_separates_shaded_boughs() {
     assert!(brightness > 1. && close(neutral, brightness) && close(cool, brightness));
     assert!(rows[6][0] > brightness && rows[6][0] < rows[5][0]);
     assert!(rows[6][2] < brightness && rows[6][2] > rows[5][2]);
+    assert!(rows[7][0] > 1. && close(rows[7][1], 1.) && rows[7][2] < 1.);
+    for (i, pigment) in [0.3, 0.5, 0.1].into_iter().enumerate() {
+        assert!(close(rows[8][i], 0.29 * pigment));
+        assert!(rows[9][i] < rows[8][i]);
+    }
 }

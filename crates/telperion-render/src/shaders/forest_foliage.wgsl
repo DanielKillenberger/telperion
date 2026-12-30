@@ -92,7 +92,7 @@ fn vertex(
 
     // 2. The leaf's own shape.
     let mat = forest_material(leaf.material);
-    let tint = unpack2x16snorm(leaf.tint_warmth).x;
+    let tint = unpack2x16snorm(leaf.tint_phase).x;
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(mesh_uv, sheet, mat.bark_height.z);
     let split = record_split(leaf.bits, index);
@@ -259,7 +259,6 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let seed_flush = leaf_flush_seed(seed_col, blade.seed_edge);
     let strength = select(0.0, mat.crown_shade.x, unit.volumetric);
     let fill = crown_fill(unit.crown_depth, strength, visible, mat.bark_height.w * (1.0 - unit.withered));
-    let vitality = tree_vitality(unit.warmth, mat.leaf_variation, fill.shade);
     let age = leaf_age(seed_col.x, mat.leaf_variation.zw);
     var pigment = leaf_pigment(front, face, shape.z, age, modulation - 1.0);
     pigment = leaf_flush(pigment, in.coord, seed_flush, 1.0 - unit.crown_depth, mat.bark_height.w * (1.0 - unit.withered));
@@ -296,7 +295,10 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
         mat.bark_height.w,
         unit.withered,
     );
-    let colour = leaf_colour(varied * vitality * fill.pigment, modulation, margin * mat.margin.rgb);
+    let sun_tint = tree_vitality(unit.tree_phase, mat.leaf_variation, 0.0);
+    let shade_tint = tree_vitality(unit.tree_phase, mat.leaf_variation, fill.shade);
+    let colour = leaf_colour(varied * sun_tint, modulation, margin * mat.margin.rgb);
+    let shade_colour = leaf_colour(varied * shade_tint * fill.pigment, modulation, margin * mat.margin.rgb);
 
     let lit = canopy_normal(n, unit.outward, canopy_normal_weight(mat.canopy.x, subpixel));
     let shade = leaf_shade(1.0 - unit.crown_depth, unit.overhead, vec2f(mat.bark_extra.y, mat.leaf_front.w), strength);
@@ -329,8 +331,8 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     let diffuse = leaf_fill(sky_mean, fill.open, sun_ground * fill.open,
-        u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
+        u.ground_colour.rgb, bounce_tint, exposed, shade_colour, coat.x);
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     return vec4<f32>(tone(forest_haze(world, max(radiance, vec3<f32>(0.0)))), alpha);
 }

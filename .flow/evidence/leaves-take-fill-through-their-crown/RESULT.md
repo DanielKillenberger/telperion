@@ -35,3 +35,15 @@ brightness and hue ranges. Run it with `lobe_shade` and `petal_white`.
 The comparative pictures on the experimental branch include scene-only
 material adjustments and finer leaves on two beeches. Verify renderer
 performance separately in a quiet run.
+
+## Partial shade and independent tint
+
+At 29% visibility a deep leaf with full chroma had multiplied even direct
+sun by (0.82, 0.91, 0.925). Send the original sun colour to the direct
+and rim terms and the sheltered colour to the ambient and fill terms.
+At zero brightness span the former stored warmth erased tree identity.
+Keep the signed tree phase in the same packed half word and apply the
+brightness and hue spans separately. Quantizing before scaling can move
+the original sun multiplier by about 0.00003 in one channel. The test
+separates direct and ambient reflection at 29% visibility and checks a
+nonzero hue span at constant brightness. Both CPU guards passed again.

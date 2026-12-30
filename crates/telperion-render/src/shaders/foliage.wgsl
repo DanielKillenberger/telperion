@@ -662,7 +662,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let strength = select(0.0, u.crown_shade.x, u.crown_shade.w > 0.5 && u.crown_centre.w > 0.5);
     let fill = crown_fill(unit.crown_depth, select(strength, 0.0, flower || unit.stalk > 0.5),
         visible, chroma_active * (1.0 - unit.withered));
-    let colour = leaf_colour(varied * fill.pigment, modulation, margin * u.margin.rgb);
+    let colour = leaf_colour(varied, modulation, margin * u.margin.rgb);
+    let shade_colour = leaf_colour(varied * fill.pigment, modulation, margin * u.margin.rgb);
     var lit = n;
     if (u.canopy.x > 0.0 && u.crown_centre.w > 0.5) {
         lit = canopy_normal(
@@ -710,8 +711,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     let diffuse = leaf_fill(sky_mean, own * fill.open, sun_ground * fill.open,
-        u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
+        u.ground_colour.rgb, bounce_tint, exposed, shade_colour, coat.x);
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     // A flower's stalk and its cup: their colour under the light the face
     // reads, with nothing passed through or mirrored. The organ's block
