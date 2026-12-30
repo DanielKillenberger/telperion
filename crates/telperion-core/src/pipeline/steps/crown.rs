@@ -14,7 +14,7 @@ use super::{
     StepFoliage,
 };
 use crate::{
-    foliage::{enlarged, transform_point, Element, Instances, Level},
+    foliage::{enlarged, key, transform_point, Element, Instances, Level},
     math::Vec3,
     pipeline::foliage::margin::{Cut, Cutout},
 };
@@ -58,6 +58,8 @@ pub fn cuts_steps(element: &Element) -> bool {
 pub(super) struct Crown<'a> {
     pub(super) element: &'a Element,
     instances: &'a Instances,
+    /// Whether it is leaves, which are varied by their keys, or flowers.
+    leaves: bool,
     /// A share of a crown stands for all of it, each leaf this much larger.
     grown: f32,
     /// Where its outline cuts the element's mesh.
@@ -91,6 +93,14 @@ impl Pieces {
     }
 }
 
+/// The first leaf of a group as large as its largest but for a key, and how
+/// large that is.
+#[derive(Clone, Copy)]
+pub(super) struct Largest {
+    pub(super) leaf: u32,
+    most: f64,
+}
+
 impl<'a> Crown<'a> {
     /// `bare` marks, in a placement's third word, those that do not draw it.
     pub(super) fn new(element: &'a Element, instances: &'a Instances, bare: u32) -> Option<Self> {
@@ -113,6 +123,7 @@ impl<'a> Crown<'a> {
         let mut crown = Self {
             element,
             instances,
+            leaves: bare == 0,
             grown: enlarged(instances.source_prefix, instances.overlap),
             cut: (bare == 0).then(|| Cut::of(element)).flatten(),
             drawn,
@@ -332,19 +343,28 @@ impl<'a> Crown<'a> {
     }
 
     /// The largest of a group, which the piece takes its colour from.
-    fn largest(&self, group: &[u32]) -> u32 {
-        let most = |a: &u32, b: &u32| {
-            if self.amount(*b) > self.amount(*a) {
-                *b
-            } else {
-                *a
-            }
+    pub(super) fn largest(&self, group: &[u32]) -> u32 {
+        let all = group.iter().map(|&i| self.alone(i));
+        all.reduce(|a, b| self.larger(a, b)).map_or(0, |l| l.leaf)
+    }
+
+    pub(super) fn alone(&self, leaf: u32) -> Largest {
+        let most = self.amount(leaf);
+        Largest { leaf, most }
+    }
+
+    /// The larger of two, the first of two alike. A leaf is stored up to 1/128
+    /// larger or smaller for its key, which shall not choose: of a crown of
+    /// equal leaves the same few keys would lend every piece its colour and face.
+    pub(super) fn larger(&self, a: Largest, b: Largest) -> Largest {
+        const KEYED: f64 = (129.0 / 127.0) * (129.0 / 127.0);
+        let more = if self.leaves { KEYED } else { 1.0 };
+        let most = a.most.max(b.most);
+        let leaf = match more * self.amount(a.leaf) < most {
+            true => b.leaf,
+            false => a.leaf,
         };
-        group
-            .iter()
-            .copied()
-            .reduce(|a, b| most(&a, &b))
-            .unwrap_or(0)
+        Largest { leaf, most }
     }
 
     /// Calls `each` with every piece's number, its group, whose `largest` is
@@ -381,7 +401,7 @@ impl<'a> Crown<'a> {
         wide: f64,
         each: &mut dyn FnMut(&[u32], (&[u32], &[u32]), &[Vec3], &Fit),
     ) {
-        let largest = pieces.lies.iter().map(|l| l.sum.largest);
+        let largest = pieces.lies.iter().map(|l| l.sum.largest.leaf);
         self.each(pieces, largest, |k, group, (mesh, parts), share, own| {
             let fit = self.fit(&pieces.lies[k], own, share, wide);
             each(group, mesh.first(parts), &own.points, &fit);
@@ -454,7 +474,7 @@ impl<'a> Crown<'a> {
         let count = group.len().max(1);
         CrownPiece {
             leaves: leaves.clone(),
-            largest: lie.sum.largest,
+            largest: lie.sum.largest.leaf,
             at: fit.point(Vec3::ZERO),
             turn: own.map(|v| fit.face(v)),
             by: own.map(by),
@@ -500,8 +520,12 @@ impl<'a> Crown<'a> {
         let sky = &self.instances.sky_visibility;
         let mut blades = 0u32;
         self.fitted(pieces, wide, &mut |group, (sources, indices), own, fit| {
-            let first = out.placements.len() as u32;
+            let first = out.keys.len() as u32;
             let largest = self.largest(group);
+            let varied = match self.leaves {
+                true => key(self.instances.leaves[largest as usize]),
+                false => largest,
+            };
             let seen: u32 = group
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
@@ -529,7 +553,7 @@ impl<'a> Crown<'a> {
                 let coords = self.element.coords.get(at..at + 2);
                 out.coords.extend(coords.unwrap_or(&[0.0; 2]));
             }
-            out.placements.extend(sources.iter().map(|_| largest));
+            out.keys.extend(sources.iter().map(|_| varied));
             let seen = (f64::from(seen) / group.len() as f64).round() as u8;
             out.sky_visibility.extend(sources.iter().map(|_| seen));
             out.indices.extend(indices.iter().map(|i| first + i));

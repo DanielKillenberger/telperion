@@ -16,7 +16,7 @@
 import { BufferAttribute, InstancedBufferAttribute, ShaderChunk, Vector3, Vector4, type MeshStandardMaterial } from "three";
 import type { Family } from "telperion";
 import type { Stalk } from "./stalk";
-import { vary } from "./colour";
+import { counted, vary } from "./colour";
 import { LIGHT_GLSL } from "./light.generated";
 import { lightNodes } from "./light.webgpu";
 import { BARK_VERTEX, BARK_VERTEX_DECLARED, barkDeclared, barkFragment, barkRows, barkUniforms, drawable, type Bark } from "./bark";
@@ -27,8 +27,9 @@ import { BLADE_STEP, type Blade, LEAF_DECLARED, LEAF_FRAGMENT, leafUniforms } fr
 export const KIND = { wood: 0, rachis: 96, flower: 128, leaf: 255 } as const;
 
 /** The `aShade` of `count` vertices, or placements, of one kind, from the
- * share of the sky each sees (`skyVisibility`; none sees all of it). */
-export function shadeOf(count: number, kind: number, sky: Uint8Array | undefined, Attribute: typeof BufferAttribute | typeof InstancedBufferAttribute): BufferAttribute {
+ * share of the sky each sees (`skyVisibility`; none sees all of it) and what
+ * each is varied by. */
+export function shadeOf(count: number, kind: number, sky: Uint8Array | undefined, Attribute: typeof BufferAttribute | typeof InstancedBufferAttribute, seed = counted): BufferAttribute {
   if (sky?.length && sky.length !== count) throw Error(`${count} vertices or placements and ${sky.length} sky visibilities are not of one build`);
   const shade = new Uint8Array(4 * count);
   // Written number by number: a tree has millions of vertices, and an array for each costs a second.
@@ -36,7 +37,7 @@ export function shadeOf(count: number, kind: number, sky: Uint8Array | undefined
     if (sky?.length) shade[at] = 255 - sky[i];
     shade[at + 1] = kind;
     if (!kind) continue;
-    const [hue, brightness] = vary(i);
+    const [hue, brightness] = vary(seed(i));
     shade[at + 2] = 255 * hue + 0.5;
     shade[at + 3] = 255 * brightness + 0.5;
   }

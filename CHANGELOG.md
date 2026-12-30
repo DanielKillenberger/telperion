@@ -11,6 +11,26 @@ You change no code. Trees near their full height look different, and three small
 - **Of the 23 trees that come with Telperion, 20 stay within 3 % in height, spread and leaves** at the age they are shown at. The red frangipani, the American witch hazel and the common hawthorn change by more. The frangipani is lower by a tenth and bears half as many leaves again.
 - **A saved tree grown past its middle age may come out lower.** To get the height back, raise `heightScale`.
 
+### Sawn wood in the forest shows its inside
+
+**A stump or a limb you sawed now ends in a flat face of light wood in the forest view.** Until now its bark was drawn together to a point. You change no code.
+
+- **The face lies as the saw went**, however the limb leans, on every limb from a centimetre across. It has even rings; the marks of the saw and the true width of each year show in Tree Studio alone.
+- **Wood and rim have the species' own colours**, the ones Tree Studio shows, on a tree the forest fells as well.
+- **A limb the wind broke keeps the end it had.**
+- **The simpler models for far views end on the saw's plane too**, here and in the ones other engines get. They ended square to the limb.
+
+### Cuts hold on many more trees
+
+**A cut tree that is grown again now keeps its ends, its twigs and its rings on the trees we asked, 24 seeds of each kind.** The tests had asked one or a few trees and missed faults that ordinary trees show. You change no code.
+
+- **A sawn dead limb keeps its rings, its width and its place** when the tree is grown again.
+- **A limb cut right at a fork ends in a closed face** as wide as it was drawn.
+- **No shoot or twig is lost** because the saw met only the hidden foot of its limb.
+- **A sawn face shows the rings of its own limb,** not those of one beside it.
+- **A thorny limb ends in a point.** This alone changes a tree that was never cut.
+- **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` gives the counts and names seeds that show it.
+
 ### Trees fill in as you walk to them in the landscape page
 
 **A tree some 40 metres ahead no longer gains its twigs and small leaves all at once.** They come in over the last third of the way there. You change no code, and no tree changes.
@@ -53,6 +73,17 @@ You change no code, and every tree looks the same.
 - **The crown stands still on its trunk from year to year.** It used to turn a little each spring.
 - **A palm you have stands turned about its trunk** from how it stood before. Its fronds are the same.
 
+### A leaf keeps its colour for life
+
+**Leaves no longer change colour as a tree grows or goes through its year.** Until now practically every leaf of a birch or an oak took another shade whenever the tree gained or lost some.
+
+- **It holds in the Studio, in a forest and in three.js.** Which leaves are left out from afar stays the same as well. Unreal is unchanged.
+- **Each leaf has another shade, bend and mirroring than before**, once. The range of colours is the same.
+- **A leaf stands up to a millimetre or so from where it stood and is up to 0.8 % larger or smaller**, for its number is kept in the bits it already had. A tree takes no more memory, but for a moment while one is made ready to be cut.
+- **A palm you cut within its crown loses all its fronds**, the ones that hang below the cut too.
+- **New: `leafKey(leafWords(leaves, i))`** is that number, one of 1,024. Many leaves share one, so never look a leaf up by it.
+- **If you read the steps of a tree yourself**, `foliage.placements` of a step is now `foliage.keys`. [What to change](docs/migration-next.md).
+
 ### A leaf seen from close by has no see-through patches
 
 **Narrow leaves no longer let the sky through in pale squares, and the middle of a fan palm's leaf is solid.** You saw it on the Chinese windmill palm, the frangipani, the teak and the rubber tree when you stood close. You change no code. From 20 metres on a crown covers what it did, to within 0.6 %. In a forest the nearest leaves can still be pale at their tips.
@@ -87,10 +118,10 @@ You change no code, and no tree changes.
 
 ### Fruit, twigs and needles stay on the tree through the winter
 
-You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before, but for the Yoshino cherry: its birthday is in spring.
+You change no code, unless you draw autumn through the C interface. Every named tree at a whole age looks the same as before, but for the Yoshino cherry: its birthday is in spring. Twigs moved by a few hundredths of a millimetre, and on some trees a few leaves came or went.
 
 - **What stands on 31 December stands on 1 January.** Until now a spruce lost nine of ten cones that night, and a tenth of its twigs with their needles. Ripe fruit now hangs on the twig it grew on until it falls.
-- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.
+- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, every one as long and as thick as it was, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.
 - **Bare boughs no longer rise when the leaves fall.** They stand as the leaves bent them until the next ones come.
 - **Play Year in the Studio grows the tree again from its seed**, in under a second for every named tree. The one you see stays until then.
 - **In C, `telperion_session_build_mesh` refuses an autumn or winter day** once the session has grown the spring after it. `telperion_session_build_seasonal_mesh` still draws it. [What to change](docs/migration-next.md).

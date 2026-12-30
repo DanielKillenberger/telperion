@@ -214,6 +214,12 @@ impl Solid {
         })
     }
 
+    /// How far a segment that starts inside goes before it is out.
+    pub(super) fn first_way(&self, a: V3, b: V3) -> f64 {
+        let u: V3 = std::array::from_fn(|k| b[k] - a[k]);
+        self.span(a, u, 1.).map_or(0.0, |(_, out)| out * norm(u))
+    }
+
     /// `first_inside`, for a segment that goes in: one that only touches the
     /// solid at its start, or with less than `spare` metres at its end, stays
     /// out.

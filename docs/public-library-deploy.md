@@ -14,7 +14,7 @@ npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 ```
 
 Open the localhost address printed by Wrangler. Open an unnamed tree and choose Tree actions, then Claim this tree. Or filter Explore to Known species, change a tree in Shape and choose Add to library under Tree actions. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
-Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to walk the way through on a computer and a phone: changing a tree, the form, every refusal, the new tree in the library, its link opened elsewhere, and the empty and unreachable library. It needs WebGPU in headless Chromium and creates two local entries. `tests/browser/explore.mjs` does the same for claiming a find, and creates two more. `tests/browser/explore-further.mjs` goes on from a tree in every way the explorer has and creates nothing. `SHOTS=<dir>` keeps a picture of each step, and `MCP_URL=http://localhost:8787/mcp` with the relay running adds the AI client's way. That way ends in a human check, so build the site for it with Turnstile's test key: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run site:build`.
+Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to walk the way through on a computer and a phone: changing a tree, the form, every refusal, the new tree in the library, its link opened elsewhere and its name reported there, and the empty and unreachable library. It needs WebGPU in headless Chromium and creates two local entries. `tests/browser/explore.mjs` does the same for claiming a find, and creates two more. `tests/browser/explore-further.mjs` goes on from a tree in every way the explorer has and creates nothing. `SHOTS=<dir>` keeps a picture of each step, and `MCP_URL=http://localhost:8787/mcp` with the relay running adds the AI client's way. That way ends in a human check, so build the site for it with Turnstile's test key: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run site:build`.
 
 Our own trees and published trees follow different rules:
 
@@ -133,7 +133,13 @@ GET /api/trees accepts q, tier, tag, limit (1–48) and the previous page's curs
 
 A 201 includes the share URL. A 429 supplies Retry-After in seconds (5/hour, 20/day per salted IP hash). A 503 means storage is full or publishing is unavailable. A reservation consumes a rate slot even if R2 fails. After an interrupted write, inspect long-lived reserved rows and remove the corresponding R2 key before deleting the row. Never refund a reservation while the write might still run.
 
-Moderate with DELETE /api/admin/trees/:id using an Access session plus Authorization: Bearer followed by the admin token. Retry a failed delete to finish cleanup. Existing immutable thumbnail caches can last one year. Official rows are protected.
+Moderate with DELETE /api/admin/trees/:id using an Access session plus Authorization: Bearer followed by the admin token. Retry a failed delete to finish cleanup. Existing immutable thumbnail caches can last one year. Official rows are protected. Deleting a tree deletes its reports.
+
+Visitors report an offensive name with "Report this name" under Tree actions of a community tree. POST /api/trees/:id/report takes JSON with an optional `reason` (up to 300 characters) and X-Turnstile-Token. It passes the same human check and the same 5 an hour and 20 a day as a publication, counted apart, and one visitor's second report of a tree within a day counts once. A report stores the tree, the reason and the time, and hides nothing.
+
+Read them with GET /api/admin/reports and the same credentials, the latest first: each reported tree's `id`, `common_name`, `scientific_name`, `author`, `count`, newest `reason` and `latest` time in milliseconds. Then delete the tree or leave it. A tree you leave stays in the list until its rows are deleted from `reports` in D1.
+
+The table comes with `migrations/0004_reports.sql`, applied with the remote command under Provision once. Until then both routes answer 503 "Reports are not available yet" and everything else works.
 
 After a generator change run the checker on a full JSON export (array of D1 rows) or the browse/detail URL. It prints JSON lines, exits nonzero for stale entries and never changes production. Investigate refusals before marking affected rows stale in D1. In a D1 export, leave out the official rows: their stored values are not what the library shows.
 

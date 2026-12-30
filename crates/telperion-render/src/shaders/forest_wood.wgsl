@@ -49,6 +49,7 @@ struct ForestMaterialGpu {
     shedding: array<vec4f, 4>,
     inner_bark: vec4<f32>,
     bark_tissue: vec4f, // long fibres, reserved
+    cut: array<vec4f, 3>, // sapwood, heartwood, bast and the bark's share
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
@@ -117,6 +118,12 @@ fn mesh_lift(world: vec3f, position: vec3f, hold: f32, charts: BarkCharts, tree:
     return lift * (1.0 - hold);
 }
 
+// How far a carving moves it. Bark flush with a sawn end's face stays so.
+fn carved_lift(slot: u32, position: vec3f, radius: f32, word: f32) -> f32 {
+    if (sawn_flush(word)) { return 0.0; }
+    return carved_offset(slot, position, radius);
+}
+
 // How far this bark is a stack of layers (`layers.wgsl`).
 fn forest_layered(furrow: f32, mat: ForestMaterialGpu) -> f32 {
     var share = 0.0;
@@ -173,16 +180,16 @@ fn vertex(
     var world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
     world_nrm = normalize(world_nrm);
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
-    let lift = mesh_lift(world_pos, position, unpack_low(normal.y), charts, tree);
+    let lift = mesh_lift(world_pos, position, held_low(normal.y), charts, tree);
     let ridge = materials[min(mat_id, arrayLength(&materials) - 1u)].bark_profile.x;
-    let held = 1.0 - (1.0 - unpack_low(normal.y)) * bark_mesh_follow(bark_mesh_spacing(bark_pixel(world_pos)), ridge);
+    let held = 1.0 - (1.0 - held_low(normal.y)) * bark_mesh_follow(bark_mesh_spacing(bark_pixel(world_pos)), ridge);
     world_pos += world_nrm * lift;
 
     var out: Varying;
     let slot = carving_slot(tree_id);
     var offset = 0.0;
     if (slot != CARVING_NONE && !is_clay()) {
-        offset = carved_offset(slot, position, radius);
+        offset = carved_lift(slot, position, radius, normal.y);
         world_pos += world_nrm * offset;
     }
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
@@ -243,10 +250,10 @@ fn depth_vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     var world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
     let world_nrm = normalize(forest_rotate_y(local_nrm, sin_y, cos_y));
-    world_pos += world_nrm * mesh_lift(world_pos, position, unpack_low(normal.y), charts, tree);
+    world_pos += world_nrm * mesh_lift(world_pos, position, held_low(normal.y), charts, tree);
     let slot = carving_slot(tree_id);
     if (slot != CARVING_NONE && !is_clay()) {
-        world_pos += world_nrm * carved_offset(slot, position, radius);
+        world_pos += world_nrm * carved_lift(slot, position, radius, normal.y);
     }
     return DepthVarying(u.view_projection * vec4<f32>(world_pos, 1.0), tree.pos_yaw.w);
 }
@@ -277,11 +284,19 @@ fn shade_cut_face(in: Varying, n: vec3<f32>, across: f32, ring: f32, map_shadow:
     let share = clamp(length(in.surface.yz), 0.0, 1.0);
     let years = 0.5 + 0.5 * sin(6.28318 * share * across / 0.006);
     let resolved = 1.0 - smoothstep(0.0015, 0.006, ring);
-    let sapwood = vec3<f32>(0.80, 0.62, 0.38);
-    let heart = vec3<f32>(0.60, 0.36, 0.19);
-    var wood = mix(heart, sapwood, smoothstep(0.35, 0.8, share));
+    var wood = mix(mat.cut[1].rgb, mat.cut[0].rgb, smoothstep(0.35, 0.8, share));
     wood *= 1.0 - 0.16 * resolved * years;
-    wood = mix(wood, mat.bark.rgb, smoothstep(0.9, 0.97, share));
+    // The bark cut through, in `timber.wgsl`'s colours: bast inside, and the
+    // outer bark dark cork, since what weathers and grows on it is seen from
+    // outside alone (`wood.wgsl`). There the bark's ridges carry the dark out to
+    // the edge; this face has none, and darkens over all the bark's width.
+    let thick = mat.cut[2].w;
+    let rim = 1.0 - thick;
+    let pixel = ring / across;
+    let soft = pixel / max(thick, 1e-4);
+    let depth = (share - rim) / max(thick, 1e-4);
+    let crust = 0.86 * mat.cut[2].rgb * (1.0 - smoothstep(0.12 - soft, 1.0 + soft, depth));
+    wood = mix(wood, crust, smoothstep(rim - 0.5 * pixel, rim + 0.5 * pixel, share));
     let sun_cos = max(dot(n, u.sun_direction.xyz), 0.0);
     let direct = sun_cos * shadow;
     let ambient = wood_ambient_ibl(n, 0.0, mat.leaf_front.rgb, sun_cos * map_shadow, ibl_diffuse(n)) * ao;

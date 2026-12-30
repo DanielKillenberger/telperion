@@ -41,14 +41,12 @@ fn twig_stations_and_owned_deterministic_frames() {
         ..TwigPlacement::default()
     };
     let box_of = twig_box(0.04);
-    let a = place(&t, Envelope::default(), 7, bare(), Some(p), box_of).unwrap();
+    let place = || place(&t, Envelope::default(), 7, bare(), Some(p), box_of);
+    let [a, again] = [(); 2].map(|_| crate::foliage::recorded(place).unwrap());
     assert_eq!(a.len(), 4);
-    assert_eq!(
-        a,
-        place(&t, Envelope::default(), 7, bare(), Some(p), box_of).unwrap()
-    );
+    assert_eq!(a, again);
     assert_eq!(t, before);
-    for (i, m) in a.matrices().enumerate() {
+    for (i, &m) in a.unquantised.iter().enumerate() {
         let pos = transform_point(&m, Vec3::ZERO);
         assert!((pos.y - 10. - (i / 2) as f64 * 0.02).abs() < 1e-6);
         assert!((pos.x.hypot(pos.z) - 0.0025).abs() < 1e-6);
@@ -226,7 +224,11 @@ fn fallback_folds_zero_edges_and_clumps_at_terminal_tip() {
     // by the wood's own radius, a metre at the root. The box's y grid lands
     // on 4 exactly, so a leaf at the tip stays at the tip.
     let box_of = Reference::spanning(Vec3::new(3., -1., -2.), Vec3::new(7., 4., 2.));
-    let a = place(&t, Envelope::default(), 7, p, None, box_of).unwrap();
+    let laid = |t: &Tree| {
+        let place = || place(t, Envelope::default(), 7, p, None, box_of);
+        crate::foliage::recorded(place).unwrap()
+    };
+    let a = laid(&t);
     assert_eq!(a.len(), 9);
     let mut doubled = t.clone();
     let mut duplicate = t.nodes[0].clone();
@@ -235,10 +237,8 @@ fn fallback_folds_zero_edges_and_clumps_at_terminal_tip() {
     doubled.nodes.insert(1, duplicate);
     doubled.nodes[2].parent = Some(1);
     doubled.nodes[2].branch = 2;
-    assert_eq!(
-        place(&doubled, Envelope::default(), 7, p, None, box_of).unwrap(),
-        a
-    );
+    // A leaf's key goes by its branch's number here, which one more node moves.
+    assert_eq!(laid(&doubled).unquantised, a.unquantised);
     let clumped = place(
         &t,
         Envelope::default(),

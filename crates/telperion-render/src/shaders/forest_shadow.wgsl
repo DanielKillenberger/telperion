@@ -39,7 +39,7 @@ fn twig_slot(k: u32) -> mat3x4<f32> {
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 // ForestMaterialGpu also supplies thickness (row 9.x) and form (row 21.z)
 // in addition to the atlas layer used for cutouts.
-struct CasterMaterial { rows: array<vec4f,23>, layers: vec4u, shedding: array<vec4f,4>, inner_bark: vec4f, bark_tissue: vec4f }
+struct CasterMaterial { rows: array<vec4f,23>, layers: vec4u, shedding: array<vec4f,4>, inner_bark: vec4f, bark_tissue: vec4f, cut: array<vec4f,3> }
 @group(1) @binding(1) var<storage,read> caster_materials: array<CasterMaterial>;
 @group(1) @binding(2) var<storage, read> limbs: array<LimbPose>;
 
@@ -77,15 +77,18 @@ fn wood(
     let radius = charts.child.z;
     var rest = position;
     let slot = carving_slot(tree_id);
-    if (slot != CARVING_NONE) { rest += normal * carved_offset(slot, position, radius); }
+    // Bark flush with a sawn end's face stays so.
+    let flush = sawn_flush(normal.y);
+    if (slot != CARVING_NONE && !flush) { rest += normal * carved_offset(slot, position, radius); }
     if (light.caster.x > 0.0) {
         let detail = tree.wind_meta.w * tree.shadow_meta.x;
-        // A felling cut's face (negative radius) casts nothing of its own.
-        if (detail <= 0.0 || radius < 0.0) {
+        let resolved = smoothstep(0.0, light.caster.x, 2.0 * abs(radius));
+        // A felling cut's face (negative radius) casts nothing of its own. A
+        // sawn end's does, and the bark it is flush with is as wide.
+        if (detail <= 0.0 || (radius < 0.0 && !flush)) {
             return vec4<f32>(0.0, 0.0, -1.0, 1.0);
         }
-        let resolved = smoothstep(0.0, light.caster.x, 2.0 * radius);
-        rest -= normal * radius * (1.0 - resolved * detail);
+        if (!flush) { rest -= normal * radius * (1.0 - resolved * detail); }
     }
     var local_pos = rest;
     if (fell_turns(position.y, local_limb, tree.fell)) {
