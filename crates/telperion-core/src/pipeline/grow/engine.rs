@@ -548,6 +548,12 @@ impl GrowthSession {
         self.step_year()
     }
 
+    /// The traits, for one year unlike the others.
+    #[cfg(test)]
+    pub(super) fn traits_mut(&mut self) -> &mut Traits {
+        &mut self.traits
+    }
+
     /// Traits of this session.
     pub fn traits(&self) -> &Traits {
         &self.traits

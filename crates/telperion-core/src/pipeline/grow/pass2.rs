@@ -485,16 +485,21 @@ pub fn run_pass2b_turnover(
         if arena.segs[i].terminal_alive() {
             let reit = arena.seg_reiter(i);
             let tip = arena.segs[i].tip_v3();
-            let l_tip = light.sample(tip);
             let g_tip = summer.tip_g(i, arena, traits, mc);
-            let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
-            let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap);
+            let earned = traits.gross_per_m2(light.sample(tip), tip[2], arena.segs[i].path_len, mc);
+            let path_sap = summer.path_sap_tip[i];
+            let cost = traits.break_even_c(path_sap, r_ls, n_sap) - summer.shared_renewal[i];
+            // In a year of loss a tip rests while it pays for its leaves and has
+            // some. A loss that lasts takes them all, as fewer are renewed than
+            // fall, and with them the tip.
+            let keeps = traits.renewed_share(earned, cost, path_sap, r_ls, n_sap);
+            let spent = keeps <= 0. || (earned <= cost && arena.seg_shoots(i) == 0);
             let l_cap =
                 traits.extension_m(arena.segs[i].extension_with_reiter(reit, traits, mc), g_tip);
             // An apex that bears a rosette can replace its leaves without
             // extending the trunk. The bearer sink still pays for renewal.
             let renews = is_stem_apex && traits.rosette_leaf_cap > 0.;
-            if p_tip <= c_be_tip - summer.shared_renewal[i] || (!renews && l_cap < mc.min_flush_m) {
+            if spent || (!renews && l_cap < mc.min_flush_m) {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
             }
         }

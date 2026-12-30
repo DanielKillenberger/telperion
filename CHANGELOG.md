@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Old trees keep a pointed top
+
+You change no code. Trees near their full height look different, and three small named trees change with them.
+
+- **A tree slows down as it nears its full height.** Its last metres used to come at full speed and then stop in one summer, and old conifers ended flat as a table. They now end in a point, and stand lower at the same age: a spruce of 160 years 44 m instead of 47.
+- **One bad summer costs a tree about a year's growth.** It could end the growth of a tree for good.
+- **Of the 23 trees that come with Telperion, 20 stay within 3 % in height, spread and leaves** at the age they are shown at. The red frangipani, the American witch hazel and the common hawthorn change by more.
+- **A saved tree grown past its middle age may come out lower.** To get the height back, raise `heightScale`.
+
 ### Trees fill in as you walk to them in the landscape page
 
 **A tree some 40 metres ahead no longer gains its twigs and small leaves all at once.** They come in over the last third of the way there. You change no code, and no tree changes.

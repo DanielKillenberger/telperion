@@ -1,0 +1,71 @@
+# A tree slows down before it stops growing: what was measured
+
+30 Dec 2026, on `7000c2a55`, rustc 1.98.1, profile `ci`. "Before" is that commit, "now" the same with this change. The branch has since been put on `dd7f66232`, which leaves the wood of every tree as it was and draws more leaves on some conifers. Every tree is grown from its seed. Heights are in metres.
+
+## Height growth ends by degrees
+
+Seed 1. The first seven and the birch, oak and beech are fitted rows, some of them drafts that are not shipped yet.
+
+| | 40 y before | now | 80 y before | now | 120 y before | now | 160 y before | now |
+|---|---|---|---|---|---|---|---|---|
+| Giant sequoia | 23.3 | 22.3 | 46.6 | 36.3 | 55.6 | 41.1 | 55.6 | 42.1 |
+| Western red cedar | 21.1 | 19.7 | 41.9 | 32.2 | 42.1 | 37.2 | 42.1 | 39.9 |
+| Sugi | 16.1 | 16.1 | 36.4 | 29.2 | 40.5 | 34.7 | 40.5 | 37.6 |
+| Coast redwood | 21.6 | 21.6 | 46.4 | 40.8 | 59.5 | 51.7 | 60.0 | 59.1 |
+| Norway spruce | 15.5 | 15.5 | 28.8 | 28.8 | 40.3 | 39.4 | 46.5 | 43.7 |
+| Scots pine | 8.7 | 8.7 | 15.8 | 15.8 | 26.6 | 23.5 | 38.1 | 28.5 |
+| Common hawthorn | 7.5 | 7.5 | 10.6 | 10.6 | 13.5 | 12.4 | 15.0 | 13.0 |
+| Silver birch | 12.0 | 12.0 | 21.4 | 21.4 | 34.4 | 27.7 | | |
+| Oregon white oak | 9.8 | 9.8 | 15.1 | 15.1 | 19.4 | 19.3 | | |
+| European beech | 10.9 | 10.9 | 15.0 | 15.0 | 15.0 | 15.0 | 15.1 | 15.0 |
+| Date palm | 17.0 | 17.0 | 27.3 | 27.3 | 32.8 | 32.8 | 35.0 | 35.0 |
+
+- Steepest fall from one five years' growth to the next, as a share of the best five years, on four seeds: birch 0.51 to 1.00 before, 0.21 to 0.33 now; sequoia 0.27 to 0.41, now 0.13 to 0.19; cedar 0.36 to 0.52, now 0.12 to 0.17.
+- To 30 years ten of the eleven keep their height to a thousandth. The hawthorn, whose shoots are short of surplus from 16 years on, is 11 % taller at 10 years, 3 % lower at 20 and the same at 30.
+- Most a limb stands above the leader, four seeds each: Scots pine 0.6 before and now; cedar 2.0 before, 0.2 now; sequoia 1.0 before, 0.1 now; birch 0.1 both.
+
+## One bad summer
+
+The whole tree earns six tenths in one year. Metres behind the same tree without it.
+
+| | after 5 y before | now | after 40 y before | now | living ends that year, before | now |
+|---|---|---|---|---|---|---|
+| Sequoia at 60 | 3.35 | 0.30 | 18.42 | 0.10 | 2963 to 918 | 2793 to 2533 |
+| Oak at 60 | 0.89 | 0.18 | 4.86 | 0.53 | 230 to 2 | 245 to 216 |
+| Birch at 60 | 0.3 | 0.0 | 6.8 | 0.0 | 39 % left | 76 % left |
+| Spruce at 60 | 0.13 | 0.39 | 0 | 0.21 | 2985 to 1440 | 3299 to 2556 |
+
+The spruce pays 0.39 m, 1.2 years of its growth, where before it paid 0.13: before, the ends that died left their carbon to the leader. Of 24 oaks at 40 years, 23 are less than a year behind after five; the worst is 1.7 years (before: 3 of 24, the worst 6.7).
+
+## Shade
+
+A tree of the same kind is put 3 m away at 40 years; beech, oak and spruce, three seeds each. As many old limb pieces on that side are gone as before: the counts left agree within 5 % from 60 years on, and the most they differ is by 12 of 125 at 45 years (a beech). In the open, wood pieces and leaf area are within 1 % of before to 80 years on these three.
+
+In `a_shaded_limb_goes_as_soon_with_its_tips_resting` the limbs that die are the same, year by year, whether their tips rest or not.
+
+## Every shipped tree at its shipped age
+
+20 of 23 stay within 3 % in height, spread and leaves drawn. Three do not, and their rows need reading again:
+
+| | Height | Spread | Leaves drawn |
+|---|---|---|---|
+| Red frangipani, 25 y | 3.30 to 2.98 (-10 %) | 2.63 to 2.37 (-10 %) | 3,960 to 1,992 (-50 %) |
+| American witch hazel, 18 y | 3.88 to 3.44 (-11 %) | 1.53 to 1.39 (-9 %) | 584 to 320 (-45 %) |
+| Common hawthorn, 25 y | 5.98 to 5.62 (-6 %) | 7.44 to 7.39 (-1 %) | 214,625 to 196,340 (-9 %) |
+
+The frangipani's leaf area falls by a sixth only; an end keeps its rosette by how long its shoot is, so shorter shoots leave fewer rosettes. The witch hazel is shown in autumn, with few leaves left. The next largest are the London plane (+2.4 % height) and the teak (-2.1 % spread).
+
+The rows of the tall conifers were fitted to the old wall and need reading again as well: sequoia, cedar, sugi, redwood, and the pine past 100 years.
+
+![Before and now, side by side](before-and-now.jpg)
+
+From the top, always before and then now: Scots pine at 160 years, birch, sequoia and cedar at 120, seeds 2, 3 and 4, the whole tree and its top; below them the frangipani, the witch hazel and the hawthorn. The frangipani looks worse, thinner in its crown. The witch hazel looks the same, and the hawthorn has another shape.
+
+## Two forms that were tried and dropped
+
+- **A factor instead of a ceiling.** The Scots pine's limbs then stood up to 3.4 m above its leader. A pine lacks carbon all its life, and the sharing of carbon already goes by surplus, so a leader once overtopped was held back twice.
+- **Every losing tip rests until it is bare.** Tips in deep shade then lived on, and four existing tests turned it down.
+
+## Not measured
+
+The `space_hash` lines `docs/evidence-retention.md` asks for: that example is no longer in the repository. Speed was not measured.

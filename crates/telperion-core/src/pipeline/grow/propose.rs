@@ -563,7 +563,7 @@ pub fn build_proposal_with_reiter(
                 side,
                 pull,
             } => {
-                let l_new = (s_scale * cand.ref_share * cand.l_cap).min(cand.l_cap);
+                let l_new = (s_scale * cand.ref_share).min(cand.ceiling()) * cand.l_cap;
                 if l_new < mc.min_flush_m {
                     continue;
                 }

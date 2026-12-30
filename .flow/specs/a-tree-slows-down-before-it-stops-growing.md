@@ -1,0 +1,46 @@
+---
+id: a-tree-slows-down-before-it-stops-growing
+title: A tree slows down before it stops growing
+---
+
+## Goal
+
+A tall tree keeps a pointed top as it nears its full height, and one bad summer does not end its growth.
+
+Today a leader grows at full length until the year it no longer earns its cost. Then it dies, in one summer. The limbs below catch up, and old conifers end as a table or a box. A single poor year does the same to a tree that is far from its full height: a sequoia that earns six tenths at 60 years never grows again.
+
+Host, 30 Dec 2026, after a trial on eleven trees: "Yes, build it. … No new row; the same law `opened_share` uses, shared code and not a copy." And: "Yes, resting instead of dying in a first loss-making summer goes in the same spec. It must have an end."
+
+## Acceptance Criteria
+
+- **R1** The most a tip grows in a year is a share of its full length, by what it earns over its cost: none where it only breaks even, all from twice the cost up. It is `Traits::opened_share`, the law a bearer's leafy shoots already follow, called and not copied. No new row (host).
+- **R2** Height growth ends by degrees. On birches of 8 seeds to 110 years, the steepest fall from one five years' growth to the next is at most 0.4 of the best five years' (before: 0.5 to 1.0) (host: "slowing before stopping").
+- **R3** Young trees grow as before. In its first 20 years the highest tip of a birch, a spruce and a pine earns at least twice its cost, on 8 seeds each, so the law does not touch it. Measured before and after on eleven trees: the same height to a thousandth up to 30 years, but for the hawthorn, which moves by a few per cent either way (host: "young trees unchanged within a stated measure").
+- **R4** A tip in a year of loss rests: it stops growing and lives on. It ends in the first summer that does not pay for its leaves, or that finds it at a loss and bare. Both are the law by which a bearer renews its leaves (`Traits::renewed_share`): below the leaves' own cost it renews none, and between that and the full cost it renews fewer than fall, so a loss that lasts takes the leaves and then the tip. No count of years is set (host: an end "by a cause the grower already has").
+- **R5** One bad summer, six tenths of the earnings, costs about that year's growth. Over 24 oaks at 40 years at least 20 are less than a year behind five years on, and none is more than 3.4 years behind (host).
+- **R6** A shaded limb goes as soon as before, and no dead wood gathers. The limbs that die, and the years they die in, are the same whether their tips rest or not (host).
+- **R7** No existing bar moves (host).
+- **R8** Every shipped tree is measured at its shipped age before and after. Those that move by more than 5 % are listed for a new reading; no row changes here (host).
+
+## Boundaries
+
+- The beech that ends at 56 years and the old pine without a flat top are not cured here. Their findings are in the evidence of this spec.
+- No row of any species changes. The heights of the tall conifers were fitted to the old wall and need a new reading.
+- The first shoot of a dormant bud on old wood is not held by its surplus. It is short, and from its second year on the bud is a tip like any other.
+- Ageing (`paAgingRate`, `crownArrest`) still ends a tip whose shoot falls below the shortest the engine grows, 1 cm.
+
+## Decision Context
+
+**Why full growth ends at twice the cost.** A tip's cost is what a square metre of its leaves takes to grow and to keep for a year, with the wood that carries it. At twice that cost the surplus of each square metre pays for one whole new square metre beside it. Below, it pays for a part of one, and the tip grows that part. So the number is not a choice of ours: it is the point where a leaf pays for a second leaf. The leafy shoots of a limb have opened by this law since the lean-year work.
+
+**A ceiling, not a factor.** The trial multiplied the full length by the share. On three more seeds the Scots pine then grew limbs up to 3.4 m above its leader (at most 0.3 m before), so the cause was looked for first. A pine is short of carbon all its life: its tips get a quarter to a half of their full length. How the carbon is shared among tips already goes by their surplus, so the factor counted it twice, and a leader once overtopped was held back more each year. Now a tip grows what its carbon pays for or what its surplus allows, whichever is less. A tree short of carbon grows as before; the ceiling binds where carbon is plentiful, which is the old conifers. The pine's limbs stay within 0.6 m of its leader on four seeds, as before.
+
+**How resting ends.** What a tip's leaves cost has two parts: their own, and that of the wood that carries them. A tip that pays for both grows. One that pays for its leaves but not all of the wood rests. One that does not even pay for its leaves is given up at once, as before; a tip in deep shade still dies in its first summer (`shade_retires_lower_apices_even_with_existing_leaves`). A first form let every losing tip rest until it was bare, and that test turned it down. The grower gives up a side limb after two years of debt (`limb_account`), and nothing changes there. The main stem is outside that account, so the bare tip is its end.
+
+**Who leads after a cut.** A tip can now live without growing. When a trunk is cut, the lead goes to a living tip of the nearest whorl below. On one spruce of 39 the only living tip there was a small twig that had rested for two years, 0.3 m above a strong whorl, and the tree stalled. Before, that twig would have been dead. So the lead now goes to the nearest whorl with a tip that grew in the last year, and to a resting tip only where no other is left.
+
+**Rejected:** a loss that ends a tip at once (one bad summer then stops the tree), and a slope fitted to each species (a new row for something the carbon account already says).
+
+## Open Questions
+
+None.

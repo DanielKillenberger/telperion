@@ -127,6 +127,8 @@ mod bloom_light_tests;
 #[cfg(test)]
 mod crown_tests;
 #[cfg(test)]
+mod leader_tests;
+#[cfg(test)]
 mod leaf_shares_tests;
 #[cfg(test)]
 mod lean_year_tests;

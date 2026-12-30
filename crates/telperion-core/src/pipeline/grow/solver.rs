@@ -139,7 +139,7 @@ pub fn solve_and_select_proposal(
         'search: {
             let s_sat = cands
                 .iter()
-                .map(|c| 1.0 / c.ref_share.max(mc.eps_div))
+                .map(|c| c.ceiling() / c.ref_share.max(mc.eps_div))
                 .fold(1.0f64, f64::max);
 
             // Probe 2: s = s_sat (if s_sat > 1.0)
