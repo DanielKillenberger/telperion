@@ -79,14 +79,48 @@ fn cover(
     light.map(|l| l / grey).collect()
 }
 
-/// The pixels inside the leaf, two or more from its outline: the leaf hides
-/// something of each around them.
+/// The pixels beside the leaf: those the frame's border reaches through pixels
+/// of which the leaf hides nothing.
+fn beside(cover: &[f64]) -> Vec<bool> {
+    let mut beside = vec![false; SIZE * SIZE];
+    let ends = [0, SIZE - 1];
+    let mut next: Vec<_> = (0..SIZE)
+        .flat_map(|k| ends.into_iter().flat_map(move |e| [(k, e), (e, k)]))
+        .collect();
+    while let Some((x, y)) = next.pop() {
+        let k = y * SIZE + x;
+        if beside[k] || cover[k] > 0.0 {
+            continue;
+        }
+        beside[k] = true;
+        let (left, up) = (x.saturating_sub(1), y.saturating_sub(1));
+        let (right, down) = ((x + 1).min(SIZE - 1), (y + 1).min(SIZE - 1));
+        next.extend([(left, y), (right, y), (x, up), (x, down)]);
+    }
+    beside
+}
+
+/// The pixels inside the leaf, two or more from its outline, whether or not the
+/// leaf hides them.
 fn inside(cover: &[f64]) -> Vec<usize> {
+    let beside = beside(cover);
     let near = |c: usize| c - 2..=c + 2;
     let all = (2..SIZE - 2).flat_map(|y| (2..SIZE - 2).map(move |x| (x, y)));
-    all.filter(|&(x, y)| near(y).all(|y| near(x).all(|x| cover[y * SIZE + x] > 0.0)))
+    all.filter(|&(x, y)| near(y).all(|y| near(x).all(|x| !beside[y * SIZE + x])))
         .map(|(x, y)| y * SIZE + x)
         .collect()
+}
+
+/// A patch that lets everything through lies inside the leaf too.
+#[test]
+fn a_hole_in_a_leaf_is_counted() {
+    let within = |k: usize, span: std::ops::Range<usize>| {
+        span.contains(&(k % SIZE)) && span.contains(&(k / SIZE))
+    };
+    let leaf = (0..SIZE * SIZE).map(|k| within(k, 100..300) && !within(k, 192..208));
+    let cover: Vec<f64> = leaf.map(|hides| f64::from(u8::from(hides))).collect();
+    let inside = inside(&cover);
+    assert_eq!((inside.len(), open(&cover, &inside)), (196 * 196, 16 * 16));
 }
 
 /// How many of the pixels `inside` show what is behind the leaf.
