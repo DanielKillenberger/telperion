@@ -264,8 +264,9 @@ fn brushing_a_twig_tip_turns_the_twig_from_its_foot_and_it_springs_back_to_rest(
 }
 
 /// What a blow of `speed` across the bough that bears the furthest twig does to
-/// that twig's tip: how far the bough carries it at the most, and frame by frame how far the twig then is
-/// from where its limb alone would carry it; and whether all comes to rest.
+/// that twig's tip: how far the bough carries it at the most; frame by frame how
+/// far the twig is from where its limb alone would carry it; and whether all
+/// comes to rest.
 fn struck(built: &mesh::TreeMesh, speed: f32) -> (f32, Vec<V3>, bool) {
     let mut s = solver(built);
     let all = points(built, &s);
@@ -274,9 +275,11 @@ fn struck(built: &mesh::TreeMesh, speed: f32) -> (f32, Vec<V3>, bool) {
     while s.limbs[bough].order > 1 {
         bough = s.limbs[bough].parent as usize;
     }
-    // Strike across the grown bough, perpendicular to its axis.
+    // Across the bough, the way the twig stands out: a bough swung about a
+    // line the twig lies on would turn the twig on the spot.
     let dir = s.limbs[bough].dir;
-    let transverse = dir.cross(V3(0., 1., 0.));
+    let out = twig::lever(&s.poses()[tip.limb as usize], tip.rest).1;
+    let transverse = out.sub(dir.scale(out.dot(dir)));
     let V3(x, y, z) = transverse.scale(1. / transverse.len());
     s.apply_strike(bough as u32, 0.8, [x, y, z], speed, 0.0)
         .expect("a blow with no cut");
@@ -293,7 +296,7 @@ fn struck(built: &mesh::TreeMesh, speed: f32) -> (f32, Vec<V3>, bool) {
 /// metres, and a twig cannot lag behind a bough that stands still. So each is
 /// struck harder or softer by how far a blow of 6 carries it from the 60 cm that
 /// the middle one of these 24 oaks goes. A bough stiffens as it bends, so they
-/// then go 20 cm to 1.2 m, not 5 cm to 1.8 m.
+/// then go 26 cm to 1.3 m, not 5 cm to 1.5 m, and the least lag is 2.2 cm.
 #[test]
 fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
     const FAR: f32 = 0.6;
