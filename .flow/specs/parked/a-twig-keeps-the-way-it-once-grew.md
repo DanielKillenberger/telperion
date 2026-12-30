@@ -42,6 +42,16 @@ When the buds open in spring, the twigs of last year's wood are laid out anew: a
 
 - **What rule 1 puts off.** About nine weeks after bud burst the twigs are laid anew, on every limb in one moment, for all new shoots have their length on the same day. 36 of the 576 trees are then lower than in winter, the worst by 15 %. Rule 3 is the real cure, and changes every mature tree.
 
+### Letting the limbs go one by one
+
+Host, 30 Dec 2026: the 15 % at the end of the nine weeks is the next thing to go. Reckoned from the measurements above; nothing of it is built.
+
+- **What it takes:** each limb asks for its own day, drawn from its key, where the whole tree asks for one now. A few lines and nothing new to store.
+- **What it costs:** a tree keeps last summer's wood for as long as its last limb waits. On the 100-year spruce that is the same 1.6 MB, held longer. Where the wait reaches past the birthday, the default trees change, and a forest that steps its trees must work out every summer: 4.8 s in place of 2.7 for that spruce. The nine weeks end at 0.43 of the year and most birthdays are at 0.5, so there are under four weeks to spread it over for nothing.
+- **What it does not cure (reasoned, not measured):** the height hangs on one limb, the topmost. On its day the tree gets lower all the same, by up to the same 15 %. The 36 trees would only do so on different days. It helps R2, where many twigs go in one moment, and not the height.
+- **What would cure the height:** a limb lets go when its own new shoots stand out as far as the twigs it kept, and keeps them for the year where they never do. Its price lies between rule 1 and rule 2: at most 5 to 10 % more twig wood at 40 years, and every summer to be worked out. Rule 2 still left 2 of 576 trees lower at the birthday, the worst by 5 %, and 19 at bud burst, the worst by 12 %; why is not known.
+- **To measure first:** how many limbs never let go under that rule, at 4, 12 and 40 years, and the height of the 576 trees through two years in a row.
+
 ## Open Questions
 
 - Whether a twig keeps the light of its first year, or follows it slowly.

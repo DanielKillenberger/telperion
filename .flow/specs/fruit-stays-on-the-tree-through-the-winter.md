@@ -146,6 +146,7 @@ Four blockers and four weaker points, all of them real. The four blockers were e
 - **It ends for all twigs of a tree in one moment**, about nine weeks after the buds open: every new shoot has its length on the same day. Spreading it would need a rule of its own, so it was left.
 - **Cost, 100-year spruce:** 1.6 MB more than the fruit's memory alone (7.4 %; host's limit 8 %), and about 65 ms on a build of 2.7 s.
 - **A forest that steps its trees year by year** would have worked out each summer for nothing, 4.8 s in place of 2.7. `GrowthSession::step_to` keeps a summer only where the day asked for is in spring, and refuses to draw a spring day it kept nothing for.
+- **Two older tests ask differently** (host, 30 Dec 2026), for each expected what this rule changes. A spruce's drawn runs in late spring are held against summer's once its new shoots have their length; until then its old wood bears 897 twigs, all of them of the 915 it had in winter. And the leaves of the whole year's mesh are counted from a mesh of midsummer; the cherry's of its birthday has 1,310 against 1,308.
 - What this only puts off, and the two other rules that were tried, are in `a-twig-keeps-the-way-it-once-grew`.
 
 ## Open Questions
