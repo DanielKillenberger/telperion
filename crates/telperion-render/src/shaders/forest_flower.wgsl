@@ -24,6 +24,8 @@ fn shade_forest_flower(in: Varying, blade: Blade, front_raw: bool) -> vec4f {
     let place = fruit_place(in);
     let dpdx_p = dpdx(place);
     let dpdy_p = dpdy(place);
+    // Chrome takes no derivative behind a branch.
+    let wide = max(length(dpdx(in.mesh_pos)), length(dpdy(in.mesh_pos)));
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, 1.0); }
     let unit = unit_of(in.unit);
     let mat = forest_material(blade.mat_id);
@@ -99,7 +101,6 @@ fn shade_forest_flower(in: Varying, blade: Blade, front_raw: bool) -> vec4f {
     }
 
     if (scale) {
-        let wide = max(length(dpdx(in.mesh_pos)), length(dpdy(in.mesh_pos)));
         let grain = fruit_noise(in.mesh_pos * 900.0, wide * 900.0);
         let tone_of = scale_shade(coord, pixel.x, max(state - 3.0, 0.0), front_raw);
         let bounced = sky_mean * 0.56 + sun_ground * (0.055 * shade.ambient);
