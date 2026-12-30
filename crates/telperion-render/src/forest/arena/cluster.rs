@@ -314,7 +314,12 @@ mod tests {
         let mut family = Preset::NorwaySpruce.parameters();
         family.age = 18.0;
         let mesh::TreeMesh { foliage, .. } = mesh::drawn(&family).unwrap();
-        let packed = PackedFoliage::of(&foliage, &Groups::of(&foliage, false).unwrap(), whole, &[]);
+        let packed = PackedFoliage::of(
+            &foliage,
+            &Groups::of(&foliage, false, &[]).unwrap(),
+            whole,
+            &[],
+        );
         (foliage, packed)
     }
 

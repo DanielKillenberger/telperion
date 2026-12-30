@@ -3,7 +3,7 @@
 //! one of the next size, and one stretched leaf stands for each.
 use super::{
     boxes::{extent, Boxes},
-    cover::{Cover, PASSING, QUICK},
+    cover::{Cover, BANDS, PASSING, QUICK},
     crown::Crown,
     fit::{Fit, Own},
     solid::Solid,
@@ -14,7 +14,7 @@ use crate::{
     math::{sort_by, Vec3},
     pipeline::foliage::margin::Cutout,
 };
-use std::ops::Range;
+use std::{cell::LazyCell, ops::Range};
 
 /// One leaf in the place of a group, stretched along its own three axes.
 #[derive(Debug, Clone, PartialEq)]
@@ -52,7 +52,13 @@ pub struct CrownLevels {
     /// Every leaf, group after group at each level.
     pub order: Vec<u32>,
     pub levels: Vec<CrownLevel>,
+    /// The widths found for each size.
+    pub widths: Vec<CrownWidths>,
 }
+
+/// How wide the pieces of one size are drawn at each height of the crown, as
+/// natural logarithms.
+pub type CrownWidths = [f64; BANDS];
 
 impl CrownLevels {
     /// Every leaf by itself.
@@ -60,6 +66,7 @@ impl CrownLevels {
         Self {
             order: (0..leaves as u32).collect(),
             levels: Vec::new(),
+            widths: Vec::new(),
         }
     }
 }
@@ -112,12 +119,15 @@ pub struct CrownRequest {
 /// The crown in groups, then in groups twice as wide each time. The pieces are
 /// drawn with the triangles `drawn` of `element`, and at each size as wide as
 /// makes them cover what the leaves do. Wood is no part of it: a leaf stands
-/// for leaves alone.
+/// for leaves alone. The search for those widths is most of the work, and is
+/// left out for the sizes whose `known` ones an earlier call found for the same
+/// crown and request.
 pub fn crown_levels(
     element: &Element,
     drawn: &[u32],
     instances: &Instances,
     request: CrownRequest,
+    known: &[CrownWidths],
 ) -> CrownLevels {
     let crown = Crown::new(element, instances, 0).filter(|_| !drawn.is_empty());
     let Some(crown) = crown else {
@@ -136,9 +146,11 @@ pub fn crown_levels(
         false => QUICK,
     };
     let empty = Cover::new(middle, reach, 0.25, look).leaning();
-    let mut cover = empty.clone();
-    crown.cover(std::slice::from_mut(&mut cover));
-    let whole = cover.bands();
+    let whole = LazyCell::new(|| {
+        let mut cover = empty.clone();
+        crown.cover(std::slice::from_mut(&mut cover));
+        cover.bands()
+    });
     let boxes = crown.boxes(at, 0.0);
     let (size, mut groups) = finest(&boxes, sides.length(), request.most.max(1));
     let (mut sizes, mut wider) = (Vec::<Vec<_>>::new(), size);
@@ -155,14 +167,18 @@ pub fn crown_levels(
     let order = boxes.into_order();
     crown.reached(&order, &mut sizes, &stamp);
     let (mut size, mut wide) = (size, Tapered::even(1.0));
-    let mut levels = Vec::new();
+    let (mut levels, mut widths) = (Vec::new(), Vec::new());
     for groups in sizes {
         let fits: Vec<_> = groups.iter().map(|g| crown.stood(&g.1, &stamp)).collect();
         let drawn = |fit: &Fit, wide: &Tapered| fit.widened(wide.at(empty.band(fit.middle)));
-        wide = tapered(whole, &empty, wide, &|wide, cover| {
-            let pieces = fits.iter().map(|fit| drawn(fit, wide));
-            pieces.for_each(|fit| fit.cover(&stamp.solid, stamp.held, cover));
-        });
+        wide = match known.get(levels.len()) {
+            Some(found) => Tapered(*found),
+            None => tapered(*whole, &empty, wide, &|wide, cover| {
+                let pieces = fits.iter().map(|fit| drawn(fit, wide));
+                pieces.for_each(|fit| fit.cover(&stamp.solid, stamp.held, cover));
+            }),
+        };
+        widths.push(wide.0);
         let piece = |(group, fit): (&(Range<usize>, _), &Fit)| {
             crown.stamped(&order[group.0.clone()], group, &drawn(fit, &wide))
         };
@@ -172,7 +188,11 @@ pub fn crown_levels(
         });
         size *= 2.0;
     }
-    CrownLevels { order, levels }
+    CrownLevels {
+        order,
+        levels,
+        widths,
+    }
 }
 
 /// The crown in `most` groups or a few less, and their size.
@@ -226,7 +246,7 @@ mod tests {
         let (element, leaves) = (&tree.foliage.element, &tree.foliage.instances);
         let drawn = coarsest(element);
         let most = leaves.len() / 4;
-        let crown = crown_levels(element, drawn, leaves, asked(most, 4));
+        let crown = crown_levels(element, drawn, leaves, asked(most, 4), &[]);
         assert_eq!(crown.levels.len(), 4);
         let finest = crown.levels[0].pieces.len();
         assert!((most / 2..=most).contains(&finest), "{finest} of {most}");
@@ -261,7 +281,7 @@ mod tests {
         let tree = mesh::drawn(&family).unwrap();
         let (element, leaves) = (&tree.foliage.element, &tree.foliage.instances);
         let drawn = coarsest(element);
-        let got = crown_levels(element, drawn, leaves, asked(leaves.len() * 3 / 10, 4));
+        let got = crown_levels(element, drawn, leaves, asked(leaves.len() * 3 / 10, 4), &[]);
         let crown = Crown::new(element, leaves, 0).unwrap();
         let (low, high) = extent(crown.middles());
         let views = [0.15, 0.3, 0.45, 0.6, 0.75].map(|up| {
@@ -308,13 +328,31 @@ mod tests {
     }
 
     #[test]
+    fn known_widths_give_the_same_groups_and_are_the_ones_used() {
+        let tree = spruce().foliage;
+        let (element, leaves) = (&tree.element, &tree.instances);
+        let ask = |known: &[CrownWidths]| {
+            let most = leaves.len() / 4;
+            crown_levels(element, coarsest(element), leaves, asked(most, 4), known)
+        };
+        let found = ask(&[]);
+        assert_eq!(found.widths.len(), 4);
+        // All of them, or those of the finest sizes with the rest searched for.
+        for some in [4, 2] {
+            assert_eq!(ask(&found.widths[..some]), found);
+        }
+        let other = found.widths.iter().map(|w| w.map(|w| w + 0.1));
+        assert_ne!(ask(&other.collect::<Vec<_>>()).levels, found.levels);
+    }
+
+    #[test]
     fn a_leaf_alone_is_itself() {
         let tree = spruce().foliage;
         let mut one = tree.instances.clone();
         one.leaves.truncate(1);
         one.sky_visibility.truncate(1);
         let element = &tree.element;
-        let crown = crown_levels(element, coarsest(element), &one, asked(9, 4));
+        let crown = crown_levels(element, coarsest(element), &one, asked(9, 4), &[]);
         let [level] = &crown.levels[..] else {
             panic!("{} levels", crown.levels.len())
         };
@@ -344,7 +382,7 @@ mod tests {
             none.leaves = vec![[turn, at, last & 0xFFFF]; count];
             none.sky_visibility.truncate(count);
             none.validate().unwrap();
-            let crown = crown_levels(element, coarsest(element), &none, asked(9, 4));
+            let crown = crown_levels(element, coarsest(element), &none, asked(9, 4), &[]);
             for piece in crown.levels.iter().flat_map(|l| &l.pieces) {
                 let [x, y, z] = [piece.at.x, piece.at.y, piece.at.z];
                 let all = [x, y, z].into_iter().chain(piece.by);

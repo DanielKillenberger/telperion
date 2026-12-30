@@ -20,6 +20,7 @@ use telperion_core::{
 use super::{
     blossom::{blossoms, Blossom, PackedBlossom},
     shade::shade,
+    GroupWidths,
 };
 use crate::{
     device::{RenderError, Result},
@@ -70,16 +71,27 @@ pub(crate) struct Crowns {
 }
 
 impl Crowns {
-    pub(crate) fn of(mesh: &TreeMesh, passing: bool) -> Result<Self> {
+    /// Those of `mesh`, of which `known` widths, found for the same tree, are
+    /// not searched for again.
+    pub(crate) fn of(mesh: &TreeMesh, passing: bool, known: &GroupWidths) -> Result<Self> {
         joined(&mesh.curve)?;
         let blossoms = blossoms(mesh);
         let borne = blossoms.iter().map(|b| &b.foliage);
         let leaves = borne.chain([&mesh.foliage]).map(leaf_area).sum();
         Ok(Self {
-            leaves: Groups::of(&mesh.foliage, passing)?,
-            twigs: far_twigs(&mesh.curve, leaves, passing),
+            leaves: Groups::of(&mesh.foliage, passing, &known.crown)?,
+            twigs: far_twigs(&mesh.curve, leaves, passing, &known.twigs),
             blossoms,
             passing,
+        })
+    }
+
+    /// What spares the search for its widths when the tree is packed again;
+    /// a `passing` year's are of a rougher look.
+    pub(crate) fn widths(&self) -> Option<GroupWidths> {
+        (!self.passing).then(|| GroupWidths {
+            crown: self.leaves.widths().to_vec(),
+            twigs: self.twigs.iter().map(|level| level.widths).collect(),
         })
     }
 }
@@ -101,7 +113,12 @@ fn joined(curve: &Curve) -> Result<()> {
 
 impl PackedTree {
     pub(crate) fn of(mesh: &TreeMesh, blade: Anatomy, full_wood: bool) -> Result<Self> {
-        Self::grouped(mesh, blade, full_wood, &Crowns::of(mesh, false)?)
+        Self::grouped(
+            mesh,
+            blade,
+            full_wood,
+            &Crowns::of(mesh, false, &GroupWidths::default())?,
+        )
     }
 
     /// The same, where the groups of its `crowns` are known.
