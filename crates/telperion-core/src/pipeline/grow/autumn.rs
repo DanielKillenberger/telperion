@@ -6,10 +6,11 @@ use super::arena::Arena;
 use super::bloom_light::Lit;
 use super::convert::summer_limbs;
 use super::engine::GrowthSession;
-use super::light::{LightField, CELL};
+use super::light::LightField;
 use super::sag::SaggedPose;
+use super::stance::{Shared, Shot, Side};
 use super::traits::Traits;
-use super::twigs::{bearing, crown_reach, lengths, Bearer, LaidBy, Limb};
+use super::twigs::{bearing, crown_reach, shots, Bearer, LaidBy, Limb};
 use crate::{foliage::CanopyParams, tree::Tree, Error, Result};
 use std::sync::Arc;
 
@@ -25,56 +26,35 @@ pub struct Flowered {
     pub ended: bool,
 }
 
-/// What of a limb's twigs a year changes, as they were laid: packed, for a tree
-/// of a hundred years has a hundred thousand limbs.
+/// What of a limb's twigs a year changes, as they were laid.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bore {
     /// The limb's place in the arena.
     pub seg: u32,
-    pub radius: f32,
-    /// The light's gradient, its level and the wood its leaf gave each shoot,
-    /// as shares of the most each can be.
-    pub gradient: [i16; 3],
-    pub level: u16,
-    pub pipe: u16,
     /// How many shoots, twice, and one more where it bore no other limb.
-    pub shoots: u16,
+    pub shoots: u32,
+    pub shared: Shared,
+    pub side: Side,
 }
 
-/// The widest wood a shoot's leaf is read to give it, in metres (`Crown::lay`).
-pub(super) const WIDEST: f64 = 0.0038;
-
 impl Bore {
-    fn of(seg: usize, by: &LaidBy) -> Self {
-        let share = |x: f64| (x.clamp(0., 1.) * f64::from(u16::MAX)).round() as u16;
-        let slope = |x: f64| (x * 2. * CELL * f64::from(i16::MAX)).round() as i16;
-        let shoots = by.shoots.min(usize::from(u16::MAX / 2)) as u16;
-        Self {
-            seg: seg as u32,
-            radius: by.limb.radius as f32,
-            gradient: by.gradient.map(slope),
-            level: share(by.level),
-            pipe: share(by.pipe / WIDEST),
-            shoots: 2 * shoots + u16::from(by.limb.ends),
+    /// What `limb` laid its twigs by then.
+    fn by(&self, limb: &Limb) -> LaidBy {
+        let radius = self.shared.radius.into();
+        let ends = self.shoots % 2 == 1;
+        LaidBy {
+            limb: Limb {
+                radius,
+                ends,
+                ..*limb
+            },
+            shared: self.shared,
+            shoots: self.count(),
         }
     }
 
-    /// What `limb` laid its twigs by then.
-    fn by(&self, limb: &Limb) -> LaidBy {
-        let share = |x: u16| f64::from(x) / f64::from(u16::MAX);
-        LaidBy {
-            limb: Limb {
-                radius: self.radius.into(),
-                ends: self.shoots % 2 == 1,
-                ..*limb
-            },
-            level: share(self.level),
-            gradient: self
-                .gradient
-                .map(|x| f64::from(x) / (2. * CELL * f64::from(i16::MAX))),
-            shoots: usize::from(self.shoots / 2),
-            pipe: share(self.pipe) * WIDEST,
-        }
+    fn count(&self) -> usize {
+        self.shoots as usize / 2
     }
 }
 
@@ -96,9 +76,9 @@ pub struct Autumn {
     pub flowered: Vec<Flowered>,
     /// In the arena's order.
     pub bore: Vec<Bore>,
-    /// How long the shoots of each came out, one limb's after another's, in
-    /// metres, by the light and the way they grew then (`slots`).
-    pub lengths: Vec<f32>,
+    /// How the shoots of each came out, one limb's after another's, by the
+    /// light and the way they grew then (`slots`).
+    pub shots: Vec<Shot>,
     /// Whether an odd shoot has a twin.
     pub paired: bool,
     /// Whether a cut of this year met the twigs as this wood lays them. They
@@ -107,7 +87,7 @@ pub struct Autumn {
     pub cut: Option<bool>,
 }
 
-/// How many lengths a limb of so many `shoots` has: an odd one's twin comes
+/// How many shots a limb of so many `shoots` has: an odd one's twin comes
 /// behind them all.
 pub(super) fn slots(shoots: usize, paired: bool) -> usize {
     shoots + usize::from(paired && shoots % 2 == 1)
@@ -116,23 +96,23 @@ pub(super) fn slots(shoots: usize, paired: bool) -> usize {
 /// The limbs of last summer, one after the other.
 pub(super) struct Walk<'a> {
     bore: &'a [Bore],
-    lengths: &'a [f32],
+    shots: &'a [Shot],
     paired: bool,
 }
 
 impl<'a> Walk<'a> {
-    /// What the twigs of `limb`, the `seg`th, were laid by, and how long they
-    /// were. It is asked in the arena's order.
-    pub(super) fn at(&mut self, seg: usize, limb: &Limb) -> Option<(LaidBy, &'a [f32])> {
+    /// What the twigs of `limb`, the `seg`th, were laid by, how they came out
+    /// and the limb's side. It is asked in the arena's order.
+    pub(super) fn at(&mut self, seg: usize, limb: &Limb) -> Option<(LaidBy, (&'a [Shot], Side))> {
         while let Some((first, rest)) = self.bore.split_first() {
             if first.seg as usize > seg {
                 break;
             }
-            let shoots = slots(usize::from(first.shoots / 2), self.paired);
-            let (own, others) = self.lengths.split_at(shoots);
-            (self.bore, self.lengths) = (rest, others);
+            let shoots = slots(first.count(), self.paired);
+            let (own, others) = self.shots.split_at(shoots);
+            (self.bore, self.shots) = (rest, others);
             if first.seg as usize == seg {
-                return Some((first.by(limb), own));
+                return Some((first.by(limb), (own, first.side)));
             }
         }
         None
@@ -160,19 +140,20 @@ impl Autumn {
             let leaf = b.limb.leaf * bearers.spread_whole;
             let gradient = light.gradient(b.limb.middle);
             let by = LaidBy::new(traits, b.limb, (b.level, gradient), leaf);
-            bore.push(Bore::of(b.seg, &by));
+            let turned = arena.segs[b.seg].flank_turned();
+            bore.push(Bore {
+                seg: b.seg as u32,
+                shoots: 2 * by.shoots as u32 + u32::from(b.limb.ends),
+                shared: by.shared,
+                side: Side::new(pose.sides[b.seg], turned),
+            });
             (b.seg, by)
         });
         let reach = cut.map_or_else(|| crown_reach(&arena.segs, pose), |cut| cut.reach);
         let wood = summer_limbs(arena, pose, age, traits, &ask.canopy)?;
         let crown = (age, ask.canopy.cauline_stem_share, reach);
-        let lengths = lengths(arena, pose, light, wood, crown, traits, limbs)?;
+        let shots = shots(arena, pose, light, wood, crown, traits, limbs)?;
         let paired = traits.opposite_branching > 0.;
-        // A limb counts at most 32,767 shoots; past it the lengths would shift.
-        let own = |limb: &Bore| slots(usize::from(limb.shoots / 2), paired);
-        if bore.iter().map(own).sum::<usize>() != lengths.len() {
-            return Err(Error::InvalidInput("more shoots on a limb than it counts"));
-        }
         Ok(Self {
             reach,
             flowered: match ask.fruit {
@@ -180,7 +161,7 @@ impl Autumn {
                 false => Vec::new(),
             },
             bore,
-            lengths,
+            shots,
             paired,
             cut: None,
         })
@@ -189,7 +170,7 @@ impl Autumn {
     pub(super) fn walk(&self) -> Walk<'_> {
         Walk {
             bore: &self.bore,
-            lengths: &self.lengths,
+            shots: &self.shots,
             paired: self.paired,
         }
     }
@@ -203,19 +184,19 @@ impl Autumn {
     /// `u32::MAX` is one that is gone.
     pub(super) fn follow(&mut self, now: &[u32]) {
         let (mut from, mut held) = (0, 0);
-        let (lengths, paired) = (&mut self.lengths, self.paired);
+        let (shots, paired) = (&mut self.shots, self.paired);
         self.bore.retain_mut(|limb| {
-            let own = slots(usize::from(limb.shoots / 2), paired);
+            let own = slots(limb.count(), paired);
             limb.seg = now[limb.seg as usize];
             let stays = limb.seg != u32::MAX;
             if stays {
-                lengths.copy_within(from..from + own, held);
+                shots.copy_within(from..from + own, held);
                 held += own;
             }
             from += own;
             stays
         });
-        lengths.truncate(held);
+        shots.truncate(held);
     }
 
     /// How readily each node's shoot let last year's flowers form (`response`).
@@ -230,7 +211,7 @@ impl Autumn {
         size_of_val(self)
             + self.flowered.capacity() * size_of::<Flowered>()
             + self.bore.capacity() * size_of::<Bore>()
-            + self.lengths.capacity() * size_of::<f32>()
+            + self.shots.capacity() * size_of::<Shot>()
     }
 }
 

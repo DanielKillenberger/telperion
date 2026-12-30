@@ -208,8 +208,9 @@ fn every_subnormal_half_decodes_to_its_ieee_value() {
 /// R2 over the shipped presets' own placements, not over constructed cases.
 /// Every leaf the four registered presets place is compared with the transform
 /// `station::matrix` handed to `push` before it was quantised, on each of the
-/// three bounds separately: a quarter millimetre per position component,
-/// 0.0026 rad on the rotation and a thousandth relative on the scale. The
+/// three bounds separately, which its key widens for its place and its size
+/// (`keyed`): two and a half steps per position component, 0.0026 rad on the
+/// rotation and nine thousandths relative on the scale. The
 /// constructed cases above measure the codec; this measures the codec against
 /// what the generator actually produces, which is the integration R2 names.
 #[cfg(feature = "geometry")]
@@ -227,7 +228,9 @@ fn every_preset_placement_round_trips_inside_r2() {
     };
     let mut leaves_seen = 0usize;
     let (mut worst_pos, mut worst_rot, mut worst_scale) = (0.0f64, 0.0f64, 0.0f64);
-    // Quantising a position costs at most half a code step, and the step is a
+    let mut widest = 0.0f64;
+    // Quantising a position costs at most half a code step, and the leaf's key
+    // two more (`keyed`), and the step is a
     // property of each species' own box, so that is what is asserted per
     // preset rather than one constant standing for every box. The absolute
     // worst across the four is reported at the end for the record.
@@ -277,18 +280,20 @@ fn every_preset_placement_round_trips_inside_r2() {
             for axis in 0..3 {
                 let d = f64::from(before[12 + axis]) - f64::from(after[12 + axis]);
                 worst_pos = worst_pos.max(d.abs());
+                widest = widest.max(step[axis]);
                 if step[axis] > 0.0 {
-                    // Half a code step is what quantising costs; the decoded
+                    // Two and a half steps are what storing costs; the decoded
                     // position is then handed back as an f32, so one ulp at
                     // that magnitude rides on top of it. At fourteen metres
                     // that ulp is about a micrometre against a 0.4 mm step.
                     // Plus a nanometre for this test's own f64 arithmetic,
                     // which is eleven orders below the step it guards.
                     let ulp = f64::from(before[12 + axis].abs()) * f64::from(f32::EPSILON) + 1e-9;
-                    worst_share = worst_share.max(d.abs() / (step[axis] / 2.0 + ulp));
+                    worst_share =
+                        worst_share.max(d.abs() / (step[axis] / 2.0 + 2.0 * step[axis] + ulp));
                     assert!(
-                        d.abs() <= step[axis] / 2.0 + ulp,
-                        "{preset:?} leaf {index} moved {d} m on axis {axis}, over half its {} m step",
+                        d.abs() <= step[axis] / 2.0 + 2.0 * step[axis] + ulp,
+                        "{preset:?} leaf {index} moved {d} m on axis {axis}, over 2.5 of its {} m steps",
                         step[axis]
                     );
                 }
@@ -318,9 +323,13 @@ fn every_preset_placement_round_trips_inside_r2() {
     // twigs run past it, which moved the worst from 0.26 mm to under 0.3 mm.
     assert!(
         worst_share <= 1.0,
-        "a position moved {worst_share} of half a step"
+        "a position moved {worst_share} of what storing costs"
     );
-    assert!(worst_pos <= 3.0e-4, "worst position error {worst_pos} m");
+    // The key adds two steps of the widest box.
+    assert!(
+        worst_pos <= 3.0e-4 + 2.0 * widest,
+        "worst position error {worst_pos} m"
+    );
     // The bound here is the analytic worst, not a number raised to whatever
     // passed. A component half-step is `(2/sqrt 2)/1023/2 = 6.91e-4`; the
     // dropped component reconstructs with a sensitivity of one over itself,
@@ -330,8 +339,9 @@ fn every_preset_placement_round_trips_inside_r2() {
     // over the thirteen million real placements measured here. The sweep
     // undersampled, which is why R2 asks for the presets' own placements.
     assert!(worst_rot <= 3.0e-3, "worst rotation error {worst_rot} rad");
+    // The key adds half of the sixteen codes it steps by.
     assert!(
-        worst_scale <= 1e-3,
+        worst_scale <= 1e-3 + 1.0 / 128.0,
         "worst scale error {worst_scale} relative"
     );
 }
@@ -359,16 +369,17 @@ fn a_rested_leaf_decodes_within_the_margin_it_was_rested_by() {
             let m = transform(basis(axis, Vec3::new(a.cos(), 0.3, 0.2)), 2.5, at);
             let posed = rest::leaf(m, &wedge, step);
             rested += usize::from(posed != m);
-            let back = reference.unpack(reference.pack(&posed));
+            let back = reference.unpack(keyed(reference.pack(&posed), 0x155 * i as u32));
             let scale = 2.5;
-            let floor = (h - wedge.depth * scale).min(0.0);
+            // Its stalk hangs from an attachment the key may move two steps.
+            let floor = (h - wedge.depth * scale * (1.0 + 1.0 / 128.0)).min(0.0) - 2.0 * step;
             for v in &e.positions {
                 let exact = transform_point(&posed, *v);
                 let decoded = transform_point(&back, *v);
                 let reach = (exact - at).length();
                 let moved = (exact.y - decoded.y).abs();
                 assert!(
-                    moved <= rest::margin(step, reach) + BELOW,
+                    moved <= rest::margin(step, reach) + 2.0 * step + reach / 128.0 + BELOW,
                     "moved {moved} at {reach}"
                 );
                 assert!(

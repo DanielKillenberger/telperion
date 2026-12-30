@@ -133,7 +133,7 @@ fn draw(seed: u32, index: usize) -> f64 {
 pub(super) fn thin(
     tree: &Tree,
     owners: &[u32],
-    motion_owners: Option<&mut Vec<u32>>,
+    (motion_owners, laid): (Option<&mut Vec<u32>>, Option<&mut Vec<[f32; 3]>>),
     seed: u32,
     params: CanopyParams,
     out: &mut Instances,
@@ -172,6 +172,10 @@ pub(super) fn thin(
             ko += 1;
             keep[ko - 1]
         });
+    }
+    if let Some(laid) = laid {
+        let mut kept = keep.iter();
+        laid.retain(|_| kept.next().is_some_and(|&kept| kept));
     }
     out.thinned += before - out.leaves.len();
     // The pre-quantisation transforms are indexed alongside the leaves, so a

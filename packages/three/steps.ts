@@ -46,8 +46,8 @@ export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crown
   // Its thinnest twigs are flat strips.
   const wood = material({ side: DoubleSide, roughness: m.barkRoughness });
   const steps = levels.map(({ error, foliage: f, wood: w }) => {
-    const count = f.placements.length, isLeaf = (v: number) => v < f.flowers;
-    const leaves = plain(f, unorm(count, 3, v => placementColour(f.placements[v], isLeaf(v) ? leaf : petal, variation)));
+    const count = f.keys.length, isLeaf = (v: number) => v < f.flowers;
+    const leaves = plain(f, unorm(count, 3, v => placementColour(f.keys[v], isLeaf(v) ? leaf : petal, variation)));
     leaves.setAttribute("aWithin", leaves.getAttribute("normal"));
     leaves.setAttribute("aShade", new BufferAttribute(shades(f), 4, true));
     const along = places(f, seen?.sides);
@@ -62,11 +62,12 @@ export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crown
   return { steps, foliage, wood, dispose: () => owned.forEach(o => o.dispose()) };
 }
 
-/** `shadeOf` where each vertex names the leaf or the flower it stands for:
- * the piece is varied as that one is, in the mean light of its group. */
-function shades({ placements, flowers, skyVisibility }: TreeStep["foliage"]): Uint8Array {
-  const out = new Uint8Array(4 * placements.length);
-  placements.forEach((of, v) => {
+/** `shadeOf` where each vertex holds the key of the leaf, or the number of the
+ * flower, it stands for: the piece is varied as that one is, in the mean light
+ * of its group. */
+function shades({ keys, flowers, skyVisibility }: TreeStep["foliage"]): Uint8Array {
+  const out = new Uint8Array(4 * keys.length);
+  keys.forEach((of, v) => {
     const [hue, brightness] = vary(of);
     out[4 * v] = 255 - skyVisibility[v];
     out[4 * v + 1] = v < flowers ? KIND.leaf : KIND.flower;
@@ -81,10 +82,10 @@ function shades({ placements, flowers, skyVisibility }: TreeStep["foliage"]): Ui
  * it (`FarLeaf.sides`), spread evenly over the leaves. None where it says
  * nothing, or tells fewer than one leaf in a hundred from the rest.
  * A flower's place goes past 1 where a fruit begins; without one a byte does. */
-function places({ placements, flowers, coords }: TreeStep["foliage"], [upper, under] = [0, 0]): BufferAttribute | undefined {
-  if (flowers === placements.length && upper + under < 0.01) return;
-  const bytes = flowers === placements.length, size = bytes ? 4 : 3, out = new (bytes ? Uint8Array : Float32Array)(size * placements.length);
-  placements.forEach((of, v) => {
+function places({ keys, flowers, coords }: TreeStep["foliage"], [upper, under] = [0, 0]): BufferAttribute | undefined {
+  if (flowers === keys.length && upper + under < 0.01) return;
+  const bytes = flowers === keys.length, size = bytes ? 4 : 3, out = new (bytes ? Uint8Array : Float32Array)(size * keys.length);
+  keys.forEach((of, v) => {
     if (v >= flowers) { out[size * v] = coords[2 * v]; return; }
     const drawn = (of * GOLDEN) % 1;
     out[size * v + 2] = (bytes ? 255 : 1) * (drawn < upper ? 0.25 : drawn < upper + under ? 0.5 : 0);

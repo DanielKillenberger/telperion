@@ -49,6 +49,7 @@ struct ForestMaterialGpu {
     shedding: array<vec4f, 4>,
     inner_bark: vec4<f32>,
     bark_tissue: vec4f,
+    cut: array<vec4f, 3>,
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;

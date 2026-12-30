@@ -218,6 +218,10 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             leaders[at] = on;
         }
     }
+    // A limb ends at its cut face, whatever still stands on that joint.
+    for face in &tree.faces {
+        leaders[stands[face.at as usize]] = usize::MAX;
+    }
     let mut seeds = reserved(n)?;
     if leaders[0] != usize::MAX {
         seeds.push((0, leaders[0], usize::MAX));
