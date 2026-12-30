@@ -10,7 +10,7 @@ use super::light::{LightField, CELL};
 use super::sag::SaggedPose;
 use super::traits::Traits;
 use super::twigs::{bearing, crown_reach, lengths, Bearer, LaidBy, Limb};
-use crate::{foliage::CanopyParams, math::ranked_whole, tree::Tree, Error, Result};
+use crate::{foliage::CanopyParams, tree::Tree, Error, Result};
 use std::sync::Arc;
 
 /// A limb last year's flowers could stand on.
@@ -254,11 +254,13 @@ fn flowered(arena: &Arena, light: &LightField, along: bool) -> Result<Vec<Flower
             *end = false;
         }
     }
-    let segs = arena.segs.iter().enumerate();
-    let flower = segs.filter(|(i, s)| s.alive() && (ends[*i] || along));
-    let order = ranked_whole(flower.map(|(i, s)| (s.key, i)).collect());
+    let segs = || arena.segs.iter().enumerate();
+    let flower = || segs().filter(|(i, s)| s.alive() && (ends[*i] || along));
+    let mut order = room(flower().count())?;
+    order.extend(flower().map(|(i, s)| (s.key, i)));
+    order.sort_unstable();
     let mut all = room(order.len())?;
-    all.extend(order.into_iter().map(|i| {
+    all.extend(order.into_iter().map(|(_, i): (u64, usize)| {
         let s = &arena.segs[i];
         Flowered {
             key: s.key,

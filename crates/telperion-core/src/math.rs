@@ -170,20 +170,20 @@ pub(crate) fn mapped<K: Ord, V>(pairs: impl IntoIterator<Item = (K, V)>) -> BTre
 }
 
 /// The names of `keyed`, smallest key first and then smallest name, by the
-/// standard library's sort: for lists that may be long.
+/// standard library's sort: for lists that may be long. One as long as a tree's
+/// wood is reserved by its caller, which can refuse, and sorted as here.
 pub(crate) fn ranked(keyed: impl IntoIterator<Item = (f64, usize)>) -> Vec<usize> {
-    // Whole numbers in the order of `total_cmp`.
-    let whole = |key: f64| match key.is_sign_negative() {
-        true => !key.to_bits(),
-        false => key.to_bits() | 1 << 63,
-    };
-    ranked_whole(keyed.into_iter().map(|(k, i)| (whole(k), i)).collect())
-}
-
-/// `ranked`, by whole numbers.
-pub(crate) fn ranked_whole(mut keyed: Vec<(u64, usize)>) -> Vec<usize> {
+    let mut keyed: Vec<_> = keyed.into_iter().map(|(k, i)| (whole(k), i)).collect();
     keyed.sort_unstable();
     keyed.into_iter().map(|k| k.1).collect()
+}
+
+/// `key` as a whole number, in the order of `total_cmp`.
+pub(crate) fn whole(key: f64) -> u64 {
+    match key.is_sign_negative() {
+        true => !key.to_bits(),
+        false => key.to_bits() | 1 << 63,
+    }
 }
 
 pub fn smoothstep(low: f64, high: f64, x: f64) -> f64 {

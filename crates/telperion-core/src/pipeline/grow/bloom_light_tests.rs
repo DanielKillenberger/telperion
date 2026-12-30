@@ -50,7 +50,7 @@ fn dark_ends(seed: u32, sunny: &mut [usize; 2]) -> f64 {
         .filter(|&i| g.arena.segs[i].alive())
         .map(|i| (light(i), g.arena.seg_leaf_area(i)))
         .collect();
-    let mark = well_lit(&leaves);
+    let mark = well_lit(&leaves).unwrap();
     let of = |node: u32| {
         let mut n = node as usize;
         while n >= tree.crossover {
@@ -102,5 +102,5 @@ fn old_wood_flowers_without_light_of_its_own() {
 #[test]
 fn one_leader_above_the_crown_does_not_set_the_mark() {
     let leaves = [(0.98, 0.1), (0.4, 1.0), (0.38, 1.0), (0.1, 5.0)];
-    assert_eq!(well_lit(&leaves), 0.4);
+    assert_eq!(well_lit(&leaves).unwrap(), 0.4);
 }

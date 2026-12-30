@@ -5,7 +5,7 @@
 use super::arena::Arena;
 use super::light::LightField;
 use super::trait_curves::smoothstep;
-use crate::{math::ranked, tree::Tree, Error, Result};
+use crate::{math::whole, tree::Tree, Error, Result};
 
 /// The shares of the light on the plant's well-lit shoots at which a shoot
 /// forms no flower bud, and from which it forms as many as any. Apple needs
@@ -46,7 +46,7 @@ impl Lit {
             limbs[i] = light.sample(s.midpoint_v3());
             leaves.push((limbs[i], arena.seg_leaf_area(i)));
         }
-        let mark = well_lit(&leaves);
+        let mark = well_lit(&leaves)?;
         Ok(Self { limbs, mark })
     }
 
@@ -78,17 +78,21 @@ pub(super) fn on_nodes(
 
 /// The least light on the best-lit `WELL_LIT` of the leaves, of each limb's
 /// light and leaf area.
-pub(super) fn well_lit(leaves: &[(f64, f64)]) -> f64 {
+pub(super) fn well_lit(leaves: &[(f64, f64)]) -> Result<f64> {
     // The best lit first; of those lit alike, the one with the most leaf.
-    let leafy = ranked(leaves.iter().zip(0..).map(|(l, i)| (-l.1, i)));
-    let lit = ranked(leafy.iter().zip(0..).map(|(&i, n)| (-leaves[i].0, n)));
-    let sorted = || lit.iter().map(|&n| leaves[leafy[n]]);
+    let (mut leafy, mut lit) = (store(leaves.len())?, store(leaves.len())?);
+    leafy.extend(leaves.iter().zip(0..).map(|(l, i)| (whole(-l.1), i)));
+    leafy.sort_unstable();
+    let light = |&(_, i): &(u64, usize)| whole(-leaves[i].0);
+    lit.extend(leafy.iter().map(light).zip(0..));
+    lit.sort_unstable();
+    let sorted = || lit.iter().map(|&(_, n): &(u64, usize)| leaves[leafy[n].1]);
     let mut left = WELL_LIT * sorted().map(|l| l.1).sum::<f64>();
     let marks = sorted().find(|l| {
         left -= l.1;
         left <= 0.0
     });
-    marks.map_or(0.0, |l| l.0)
+    Ok(marks.map_or(0.0, |l| l.0))
 }
 
 fn store<T>(len: usize) -> Result<Vec<T>> {
