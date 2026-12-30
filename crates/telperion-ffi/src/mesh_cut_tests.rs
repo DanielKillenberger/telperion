@@ -94,6 +94,30 @@ fn area(triangles: &[Corners]) -> (f64, [f64; 3]) {
     out
 }
 
+/// The same of what the rims the triangles leave open would take to close, of
+/// those above `height` and of those below: an edge no neighbour goes back
+/// along is a rim's.
+fn openings(triangles: &[Corners], height: f64) -> [[f64; 3]; 2] {
+    let bits = |p: [f64; 3]| p.map(f64::to_bits);
+    let mut edges = std::collections::HashMap::new();
+    for [a, b, c] in triangles {
+        for (from, to) in [(a, b), (b, c), (c, a)] {
+            let (from, to) = (*from, *to);
+            let way = if bits(from) < bits(to) { 1.0 } else { -1.0 };
+            let ends = if way > 0.0 { (from, to) } else { (to, from) };
+            let edge = (bits(ends.0), bits(ends.1));
+            edges.entry(edge).or_insert((ends, 0.0)).1 += way;
+        }
+    }
+    let mut out = [[0.0; 3]; 2];
+    for ((from, to), way) in edges.into_values() {
+        let n = cross(from, to);
+        let side = &mut out[usize::from(from[1] + to[1] < 2.0 * height)];
+        *side = std::array::from_fn(|c| side[c] + way * n[c]);
+    }
+    out
+}
+
 fn wood_triangles(mesh: &TelperionMesh, level: u32) -> Vec<Corners> {
     let view = wood(mesh, level);
     unsafe { triangles(view.positions, view.indices, view.index_count) }
@@ -109,7 +133,8 @@ fn mass(mesh: &TelperionMesh) -> TelperionMeshMass {
 
 /// All of a mesh's wood is in one half or the other at every level, and each
 /// half is closed by its faces: the areas of a closed surface cancel out. The
-/// coarser levels leave the ends of thin twigs open, so there it says less.
+/// coarser levels leave the ends of thin twigs open, and there each half is as
+/// open as the whole is on its side of the saw.
 #[test]
 fn both_halves_make_up_the_mesh_and_are_closed() {
     let grown = Grown::new("silver-birch", &[], 20);
@@ -117,24 +142,22 @@ fn both_halves_make_up_the_mesh_and_are_closed() {
     let region = saw([0., 1.2, 0.], [0., -1., 0.]);
     let halves = cut(&whole, &grown, &region).unwrap();
     for level in 0..=whole.wood_levels.len() as u32 {
-        let (before, open) = area(&wood_triangles(&whole, level));
+        let all = wood_triangles(&whole, level);
+        let (before, _) = area(&all);
+        let [above, below] = openings(&all, 1.2);
         let mut after = 0.0;
-        for half in &halves {
+        for (half, had) in halves.iter().zip([below, above]) {
             let wood = area(&wood_triangles(half, level));
             let view = faces(half, level);
             let face = unsafe { triangles(view.positions, view.indices, view.index_count) };
             let face = area(&face);
             assert!(face.0 > 0.01, "level {level} has no face");
             let left: f64 = (0..3)
-                .map(|c| (wood.1[c] + face.1[c]).powi(2))
+                .map(|c| (wood.1[c] + face.1[c] - had[c]).powi(2))
                 .sum::<f64>()
                 .sqrt();
-            let had = open.iter().map(|v| v * v).sum::<f64>().sqrt();
-            println!(
-                "level {level}: open {left:.6} of face {:.6}, was {had:.6}",
-                face.0
-            );
-            assert!(left < had + 1e-3 * face.0, "level {level} is open");
+            println!("level {level}: open {left:.6} of face {:.6}", face.0);
+            assert!(left < 1e-3 * face.0, "level {level} is open");
             after += wood.0;
         }
         assert!((after - before).abs() < 1e-5 * before);
@@ -231,7 +254,8 @@ fn colliders_and_wind_go_with_their_half() {
             assert_eq!(read, TelperionStatus::Ok);
             let foot = if ptr::eq(half, &piece) { 1.2 } else { 0.0 };
             assert!((info.pivot[1] - foot).abs() < 0.1, "{:?}", info.pivot);
-            // Where the other half's wood was nothing is left to hit.
+            // Where the other half's wood was nothing is left to hit. The half's
+            // wood says what is its own: a limb under 3 cm has no capsule.
             for other in standing.capsules.iter().chain(&piece.capsules) {
                 let (mut limb, mut along) = (0, 0.0);
                 let all = ptr::null();
@@ -244,7 +268,7 @@ fn colliders_and_wind_go_with_their_half() {
                     &mut along,
                 );
                 assert_eq!(hit, TelperionStatus::Ok);
-                assert!(half.capsules.iter().any(|c| c.limb_id == limb), "{limb}");
+                assert!(half.wood.limb_ids.contains(&limb), "{limb}");
             }
             telperion_wind_free(solver);
         }

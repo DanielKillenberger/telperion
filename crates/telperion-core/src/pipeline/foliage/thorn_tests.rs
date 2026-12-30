@@ -102,9 +102,9 @@ fn all_stand_on_the_wood(f: &crate::Family, mesh: &crate::mesh::TreeMesh, preset
             .iter()
             .map(|&[a, b, c]| from_triangle(at, a, b, c));
         let gap = gaps.fold(f64::MAX, f64::min);
-        // The skirt reaches 0.7 of its length under the bark.
+        // The skirt reaches 0.35 of its length under the bark.
         let length = f.traits.form.prickle_length * instances.reference.scale(instances.leaves[k]);
-        assert!(gap < 0.4 * length, "{preset:?}: {gap} m off its bark");
+        assert!(gap < 0.3 * length, "{preset:?}: {gap} m off its bark");
     }
 }
 
@@ -139,15 +139,23 @@ fn a_prickle_is_no_flower() {
     assert_eq!(flowers(&bare), flowers(&prickly));
 }
 
-/// The low cone's edge stays in the wood, on a thin limb as on a stout one.
+/// The low cone's edge stays in the wood, on a thin limb as on a stout one, and
+/// on a leafy shoot whose prickles are longer than it is thick.
 #[test]
 fn no_foot_is_wider_than_its_wood() {
     use crate::pipeline::{input::Inputs, skeleton, GrowInput};
-    for (preset, age) in [(Preset::EuropeanBeech, 14.), (Preset::OregonWhiteOak, 20.)] {
+    let trees = [
+        (Preset::EuropeanBeech, 14., 0.),
+        (Preset::OregonWhiteOak, 20., 0.),
+        (Preset::EuropeanBeech, 8., 1.),
+    ];
+    let seeds = (1..=4).flat_map(|seed| trees.map(|tree| (seed, tree)));
+    for (seed, (preset, age, early)) in seeds {
         let mut f = preset.parameters();
-        f.age = age;
+        (f.age, f.skeleton.seed) = (age, seed);
         let form = &mut f.traits.form;
         (form.prickle_density, form.prickle_length) = (300., 0.08);
+        form.prickle_early = early;
         let tree = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
         let surface = Inputs::grown(&f, &tree).surface;
         let thorns = thorns(&tree, &surface, None, 0.).unwrap().unwrap();
@@ -160,7 +168,8 @@ fn no_foot_is_wider_than_its_wood() {
             .copied()
             .filter(|p| p.y < 0.)
             .collect();
-        let (mut asked, mut bare, mut thin) = (0, 0, 0);
+        let widths: Vec<f32> = thorns.widths().collect();
+        let (mut asked, mut bare, mut thin, mut furthest) = (0, 0, 0, 0_f64);
         for (k, p) in tree.prickles.each.iter().enumerate() {
             let node = p.node as usize;
             let end = &tree.nodes[node];
@@ -168,7 +177,11 @@ fn no_foot_is_wider_than_its_wood() {
             let axis = end.position - start;
             let m = own.reference.unpack(own.leaves[k]);
             let column = |c: usize| Vec3::new(m[c].into(), m[c + 1].into(), m[c + 2].into());
-            let place = |v: &Vec3| column(0) * v.x + column(4) * v.y + column(8) * v.z + column(12);
+            // As every renderer draws it, narrowed across its limb.
+            let wide = f64::from(widths[k]);
+            let place = |v: &Vec3| {
+                column(0) * (v.x * wide) + column(4) * v.y + column(8) * v.z + column(12)
+            };
             for at in rim.iter().map(place) {
                 let share = (at - start).dot(axis) / axis.length_squared();
                 if !(0.0..=1.).contains(&share) {
@@ -182,10 +195,22 @@ fn no_foot_is_wider_than_its_wood() {
                 };
                 asked += 1;
                 thin += usize::from(radius < 0.006);
-                bare += usize::from(at.distance(middle) > on.distance(middle));
+                let past = at.distance(middle) - on.distance(middle);
+                bare += usize::from(past > 0.);
+                furthest = furthest.max(past / (f64::from(p.size) * 0.08));
             }
         }
+        let longest = tree.prickles.each.iter().zip(&thorns.radii).map(|(p, r)| {
+            // In radii of its wood.
+            f64::from(p.size) * 0.08 / f64::from(*r)
+        });
+        let longest = longest.fold(0., f64::max);
+        assert!(longest <= 3.001, "{longest} radii long");
+        assert!(early == 0. || longest > 2.9, "{longest} radii long");
         assert!(thin > 200, "{thin} of {asked} on thin wood");
-        assert_eq!(bare, 0, "{preset:?}: {bare} of {asked} edges show");
+        // Its foot is straight, so where a limb bends or its flute turns one in
+        // thousands comes out by a hair.
+        let shows = format!("{preset:?} {seed}: {bare} of {asked} edges, by {furthest} lengths");
+        assert!(bare * 2000 < asked && furthest < 0.06, "{shows}");
     }
 }

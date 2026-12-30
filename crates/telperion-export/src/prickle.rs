@@ -48,7 +48,11 @@ pub(crate) fn prickles(
     let accessor = doc.floats(&colours(&e.coords, material), VEC3, Some(ARRAY_BUFFER))?;
     doc.meshes[meshes[0]]["primitives"][0]["attributes"]["COLOR_0"] = json!(accessor);
     let of = |i: usize| Some((0, owners.get(i).copied()));
-    let at = |i| instance(stood, i, 1.);
+    let widths: Vec<f32> = thorns.widths().collect();
+    let at = |i: usize| {
+        let (at, turned, [x, y, z]) = instance(stood, i, 1.);
+        (at, turned, [x * widths[i], y, z])
+    };
     place(doc, root, stood.len(), &meshes, of, at, joints)
 }
 

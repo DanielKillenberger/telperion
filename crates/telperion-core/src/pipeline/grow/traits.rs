@@ -112,6 +112,7 @@ impl GrowthTraits {
             prickle_length: f.prickle_length,
             prickle_hook: f.prickle_hook,
             prickle_life: f.prickle_life,
+            prickle_early: f.prickle_early,
             dead_wood_years_per_cm: f.dead_wood_years_per_cm,
             limb_moe_share: w.limb_moe_share,
             creep_ratio: w.creep_ratio,
@@ -183,6 +184,7 @@ pub struct ModelConstants {
 }
 
 impl Default for ModelConstants {
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     fn default() -> Self {
         Self {
             alpha_p: 2.0,
@@ -321,6 +323,7 @@ pub struct Traits {
     pub prickle_length: f64,
     pub prickle_hook: f64,
     pub prickle_life: f64,
+    pub prickle_early: f64,
     pub dead_wood_years_per_cm: f64,
     pub limb_moe_share: f64,
     pub creep_ratio: f64,

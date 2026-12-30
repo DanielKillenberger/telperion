@@ -63,6 +63,7 @@ fn plate_eff(tree: &Tree, r0: f64) -> f64 {
 
 /// How many times its solved girth a stem is drawn at, `y` over the soil:
 /// `radius` at the foot, easing off over `falloff` metres.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(crate) fn flared(radius: f64, falloff: f64, y: f64) -> f64 {
     1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
 }

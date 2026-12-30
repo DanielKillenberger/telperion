@@ -20,7 +20,7 @@ pub fn vertical_trunk(radius: f64) -> TreeMesh {
                 radius,
                 along: y,
                 normal: Vec3::new(1.0, 0.0, 0.0),
-                binormal: Vec3::new(0.0, 0.0, 1.0),
+                binormal: Vec3::new(0.0, 0.0, -1.0),
                 sky_visibility: 1.0,
             }
         })

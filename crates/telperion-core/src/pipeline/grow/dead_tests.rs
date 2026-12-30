@@ -299,7 +299,10 @@ fn a_tree_handed_over_keeps_its_dead_wood() {
         ModelConstants::default(),
         family.skeleton.seed.into(),
     );
-    read(&mut taken, &bytes).unwrap().give(&mut taken).unwrap();
+    read(&mut taken, &mut bytes.as_slice())
+        .unwrap()
+        .give(&mut taken)
+        .unwrap();
     for years in [0, 3] {
         for tree in [&mut stays, &mut taken] {
             tree.grow_to(age as u32 + years);

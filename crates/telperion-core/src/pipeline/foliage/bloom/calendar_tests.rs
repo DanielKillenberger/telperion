@@ -154,7 +154,7 @@ fn time_only_goes_on() {
                     let what = format!("{display_phase} {season_advance} {budburst} {opens}");
                     let state = |at: f64| {
                         let (now, springs) = (p.phase(at), grow::springs(at, &p));
-                        let pose = SeasonPose::annual(at, &p, 1.);
+                        let pose = SeasonPose::annual(at, &p, 1., true);
                         let since = (now - p.opens).rem_euclid(1.);
                         let flower = grow::flowered(springs, &p, now) as f64 + since;
                         (springs, pose, f64::from(springs) + pose.passed, flower)

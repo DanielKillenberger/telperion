@@ -341,10 +341,12 @@ impl<'a> Tree<'a> {
         };
         let (wood, tubes) = self.wood(size * (1.0 + leafy), gather);
         let crowns = self.crowns.each_ref();
+        // A tree of so few pieces has none to spare for less than a pixel.
+        let least = if parted { 0.0 } else { (size / 6.0).powi(2) };
         Groups {
             wood,
             tubes,
-            crowns: crowns.map(|c| c.as_ref().map(|c| (c, c.pieces(size * by[0])))),
+            crowns: crowns.map(|c| c.as_ref().map(|c| (c, c.pieces(size * by[0], least)))),
         }
     }
 

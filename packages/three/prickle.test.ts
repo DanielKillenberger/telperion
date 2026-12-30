@@ -31,6 +31,19 @@ it("draws them beside the flowers, which stay as they were", () => {
   tree.dispose();
 });
 
+it("narrows each across its limb and nowhere else, the more the thinner that is", () => {
+  const tree = buildThreeTree(output, family), at = named(tree, "prickles")[0].instanceMatrix.array, { widths } = output.prickles!;
+  const long = (from: number) => Math.hypot(at[from], at[from + 1], at[from + 2]);
+  widths!.forEach((wide, i) => {
+    expect(long(16 * i) / long(16 * i + 4)).toBeCloseTo(wide, 5);
+    expect(long(16 * i + 8) / long(16 * i + 4)).toBeCloseTo(1, 5);
+  });
+  expect(Math.min(...widths!)).toBeGreaterThan(0.2);
+  expect(Math.max(...widths!)).toBeGreaterThan(0.8);
+  expect(Math.max(...widths!)).toBeLessThan(1);
+  tree.dispose();
+});
+
 it("runs from the bark's colour at the foot to cork at the point", () => {
   const tree = buildThreeTree(output, family), { up } = output.prickles!, { barkRed, barkGreen, barkBlue } = family.material;
   const colours = named(tree, "prickles")[0].geometry.getAttribute("color").array;

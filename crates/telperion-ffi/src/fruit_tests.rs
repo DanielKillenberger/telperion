@@ -186,3 +186,143 @@ fn a_null_or_a_wrong_count_is_refused() {
     let whole = aged[1] - aged[1].floor();
     assert!((0. ..1.).contains(&aged[0]) && (whole - aged[0]).abs() < 1e-5);
 }
+
+/// How large a fruit of the table `table` is at the age `age`, read as the
+/// plugin's shader reads it.
+fn fruit_at(view: &TelperionFruitView, table: i32, age: f32) -> f32 {
+    let row = (view.samples * 8) as usize;
+    let long = row * view.stretches as usize;
+    let all = unsafe { std::slice::from_raw_parts(view.stages, long * view.table_count as usize) };
+    let mut rows = all[long * table as usize..][..long].chunks(row);
+    let own = rows.rfind(|r| r[5] <= age).filter(|_| age >= 0.);
+    own.map_or(0., |r| {
+        let x = (age - r[5]) / r[6] * (view.samples - 1) as f32;
+        let k = x as usize;
+        if k + 1 >= view.samples as usize {
+            return 0.;
+        }
+        let [from, to] = [r[8 * k + 1], r[8 * k + 9]];
+        from + (to - from) * x.fract()
+    })
+}
+
+type At = [f64; 3];
+
+/// How large the flower of an organ's transform is.
+fn flower(m: &[f32; 16]) -> f32 {
+    (m[4] * m[4] + m[5] * m[5] + m[6] * m[6]).sqrt()
+}
+
+/// Where each fruit of a kept mesh has its base on the day `now`, and how
+/// large it is, by what the C functions hand out.
+fn hung(mesh: &TelperionMesh, now: f64, pedicel: f64) -> Vec<(At, f32)> {
+    let fruit = Held::of(mesh);
+    let mut foliage = std::mem::MaybeUninit::uninit();
+    let flowers = unsafe {
+        let read = telperion_mesh_foliage(mesh, foliage.as_mut_ptr());
+        assert_eq!(read, TelperionStatus::Ok);
+        let all: TelperionFoliageView = foliage.assume_init();
+        let first = all.instances.add(all.leaf_count as usize);
+        std::slice::from_raw_parts(first, all.organ_count as usize)
+    };
+    let mut aged = [0f32; 2];
+    let read = unsafe { telperion_fruit_age(fruit.0, now, aged.as_mut_ptr()) };
+    assert_eq!(read, TelperionStatus::Ok);
+    let view = fruit.view();
+    let one = |((o, p), f): (
+        (&TelperionOrganYear, &TelperionOrganPlace),
+        &TelperionFoliageInstance,
+    )| {
+        let offset = o.opening * view.spread;
+        let mut table = o.table;
+        let mut age = aged[0] - offset;
+        if table > 0 {
+            age = o.age + aged[1] - offset;
+            if age < 0. && o.before_table >= 0 {
+                (table, age) = (o.before_table, age + o.before_years);
+            }
+        } else {
+            age = age.rem_euclid(1.);
+        }
+        let long = pedicel * f64::from(p.share);
+        let base = std::array::from_fn(|k| f64::from(p.foot[k]) + long * f64::from(p.axis[k]));
+        (
+            base,
+            fruit_at(&view, table, age) * o.sets * flower(&f.transform),
+        )
+    };
+    let places = fruit.places(now);
+    let all = fruit.organs().iter().zip(&places).zip(flowers);
+    all.filter(|((o, _), _)| o.opening >= 0.).map(one).collect()
+}
+
+/// How far the farthest fruit of `from` over a tenth of its flower's size hangs
+/// from the nearest of `to`, and how much larger or smaller that is.
+fn apart(from: &[(At, f32)], to: &[(At, f32)]) -> (f64, f32) {
+    let gap = |a: &At, b: &At| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>();
+    let near = |a: &(At, f32)| {
+        let all = to
+            .iter()
+            .map(|b| (gap(&a.0, &b.0).sqrt(), (a.1 - b.1).abs()));
+        all.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap()
+    };
+    let large = from.iter().filter(|f| f.1 > 0.1).map(near);
+    large.fold((0., 0.), |a, b| (a.0.max(b.0), a.1.max(b.1)))
+}
+
+/// Fruit that stays through the winter: as long as the buds are closed the
+/// mesh kept since the summer, and one built on that day, hang it where the
+/// core's own drawing does. A mesh built once they are open has this year's
+/// twigs alone, a limit `docs/unreal-plugin.md` states.
+#[test]
+fn winter_fruit_hangs_where_the_core_draws_it() {
+    let ends = [
+        ("/bloom/flowering", 1.),
+        ("/bloom/fruitSet", 1.),
+        ("/bloom/ovaryExpansion", 0.8),
+        ("/bloom/fruitRipening", 0.55),
+        ("/bloom/fruitHang", 0.45),
+        ("/bloom/rachis", 0.),
+        ("/bloom/opens", 0.42),
+        ("/bloom/lasts", 0.05),
+        ("/bloom/lateralFlowering", 0.),
+    ];
+    let along = [&ends[..8], &[("/bloom/lateralFlowering", 0.02)]].concat();
+    let cones = [&ends[..], &[("/bloom/persistence", 2.6)]].concat();
+    for (name, species, rows) in [
+        ("on shoots' ends", "yoshino-cherry", &ends[..]),
+        ("along the wood", "yoshino-cherry", &along),
+        ("on a spruce", "norway-spruce", &ends),
+        ("cones of years", "norway-spruce", &cones),
+    ] {
+        let mut grown = Grown::seed(species, rows, 10, 7);
+        grown.grow(8);
+        let session = unsafe { &(*grown.0).inner };
+        let bloom = session.family().applied().bloom;
+        let summer = 8. + (0.6 - bloom.phase(0.)).rem_euclid(1.);
+        let kept = grown.seasonal_at(summer);
+        for now in [0.8, 0.95, 0.05, 0.15] {
+            let at = summer + (now - 0.6_f64).rem_euclid(1.);
+            let own = session.drawn(at).unwrap().organ.unwrap().instances;
+            let one = |(m, state): ([f32; 16], &[u8; 4])| {
+                let base = [m[12], m[13], m[14]].map(f64::from);
+                (base, flower(&m) * f32::from(state[1]) / 255.)
+            };
+            let own: Vec<_> = own.matrices().zip(&own.development).map(one).collect();
+            let built = grown.seasonal_at(at);
+            for (how, mesh) in [("kept", &kept), ("built", &built)] {
+                let hung = hung(mesh, now, bloom.pedicel);
+                let (there, back) = (apart(&own, &hung), apart(&hung, &own));
+                let (far, off) = (there.0.max(back.0), there.1.max(back.1));
+                let count = |all: &[(At, f32)]| all.iter().filter(|f| f.1 > 0.1).count();
+                let [drawn, hung] = [&own, &hung].map(|all| count(all));
+                println!(
+                    "{name} {how} at {now}: {drawn} drawn, {hung} hung, {:.3} mm and {off:.4} apart",
+                    1e3 * far
+                );
+                assert!(drawn > 50 && drawn == hung, "{name} {how} at {now}");
+                assert!(far < 1e-3 && off < 0.01, "{name} {how} at {now}: {far} m");
+            }
+        }
+    }
+}

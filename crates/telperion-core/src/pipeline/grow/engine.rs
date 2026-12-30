@@ -474,6 +474,10 @@ impl GrowthSession {
                     total.removed_reserve = removed;
                     self.c_res = c_res_before - removed;
                 }
+                if let (Some(last), true) = (&mut self.arena.autumn, self.arena.unfolded.is_some())
+                {
+                    Arc::make_mut(last).cut.get_or_insert(setting.keeps);
+                }
                 return Ok(total);
             };
             self.arena.stood = before.clone();

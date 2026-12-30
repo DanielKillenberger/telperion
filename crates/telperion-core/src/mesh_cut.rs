@@ -287,6 +287,9 @@ fn fallen(limbs: &mut [Option<u32>], falls: impl Fn(usize, u32) -> bool) -> Vec<
 }
 
 #[cfg(test)]
+#[path = "mesh_forward_tests.rs"]
+mod forward_tests;
+#[cfg(test)]
 #[path = "mesh_cut_saved_tests.rs"]
 mod saved_tests;
 #[cfg(test)]

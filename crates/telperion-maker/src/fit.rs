@@ -4,8 +4,9 @@ use std::collections::BTreeSet;
 use telperion_core::Family;
 
 use super::aims::{self, read, Aim};
+use super::free::twigs;
 use super::starts::Start;
-use super::sweep::{self, Sweep};
+use super::sweep::{self, Row, Sweep};
 use super::{alike, solve, Hands, Maker, Making, FIRST, PROOF, SEEDS};
 use crate::measure::Flat;
 use crate::reply::{refuse, Stop};
@@ -113,6 +114,12 @@ impl<H: Hands> Maker<'_, H> {
         })
     }
 
+    /// The rows a measure may move: with the twigs `kept`, none of theirs.
+    pub fn free(&self, kept: bool) -> Vec<Row> {
+        let free = |r: &&Row| !(kept && twigs(r.entry.path()));
+        self.shelf.rows.iter().filter(free).cloned().collect()
+    }
+
     /// Solves the measures from `family`, and what it keeps of its start: a
     /// tree fresh from there keeps what it measures at this age, unsolved, or
     /// at one it is well in leaf at.
@@ -162,12 +169,13 @@ impl<H: Hands> Maker<'_, H> {
             .collect();
         let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);
         aims.extend(kept.iter().filter(untold).cloned());
-        let (rows, heavy) = (&self.shelf.rows, making.set.heavy);
+        let rows = self.free(making.set.twigs_kept);
+        let heavy = making.set.heavy;
         // A heavy tree's rounds take several times as long.
         let time = time * if heavy { 3.0 } else { 1.0 };
         let (at, seeds) = (self.hands.now(), &SEEDS[..2]);
         let solved = solve::solve(
-            &family, &aims, rows, &known, &others, held, seeds, &PROOF, heavy, self.hands, time,
+            &family, &aims, &rows, &known, &others, held, seeds, &PROOF, heavy, self.hands, time,
         );
         let solved = solved.await;
         making.book("solve", self.hands.now() - at);

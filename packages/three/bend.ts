@@ -82,14 +82,14 @@ void telperionLimb(vec3 point, out vec3 moved, out vec4 turned) {
 
 /* Three.js applies `instanceMatrix` after these chunks, so a placement's
  * move and turn are written in the element's own space: with `m` the
- * matrix's rotation and uniform scale, `m^-1` is its transpose over the
- * scale squared. */
+ * matrix's rotation and its scale along each axis, `m^-1` is its transpose
+ * over the scales squared, and a normal is divided by those first. */
 const LIMB = /* glsl */ `
 	vec3 telperionMoved = position;
 	vec4 telperionTurned = vec4( 0.0, 0.0, 0.0, 1.0 );
 	#ifdef USE_INSTANCING
 		mat3 telperionPlaced = mat3( instanceMatrix );
-		mat3 telperionUnplaced = transpose( telperionPlaced ) / max( dot( telperionPlaced[ 0 ], telperionPlaced[ 0 ] ), 1e-20 );
+		vec3 telperionScales = max( vec3( dot( telperionPlaced[ 0 ], telperionPlaced[ 0 ] ), dot( telperionPlaced[ 1 ], telperionPlaced[ 1 ] ), dot( telperionPlaced[ 2 ], telperionPlaced[ 2 ] ) ), 1e-20 );
 		vec3 telperionAt = instanceMatrix[ 3 ].xyz;
 		vec3 telperionSeat = dot( aSeat, aSeat ) > 0.0 ? aSeat : telperionAt;
 		if ( telperionMoving ) telperionLimb( telperionSeat, telperionMoved, telperionTurned );
@@ -100,7 +100,7 @@ const LIMB = /* glsl */ `
 const NORMAL = /* glsl */ `
 	if ( telperionMoving ) {
 		#ifdef USE_INSTANCING
-			objectNormal = telperionUnplaced * telperionRotate( telperionTurned, telperionPlaced * objectNormal );
+			objectNormal = telperionRotate( telperionTurned, telperionPlaced * ( objectNormal / telperionScales ) ) * telperionPlaced;
 		#else
 			objectNormal = telperionRotate( telperionTurned, objectNormal );
 		#endif
@@ -109,7 +109,7 @@ const NORMAL = /* glsl */ `
 const POSITION = /* glsl */ `
 	if ( telperionMoving ) {
 		#ifdef USE_INSTANCING
-			transformed = telperionUnplaced * ( telperionMoved - telperionAt + telperionRotate( telperionTurned, telperionPlaced * transformed + telperionAt - telperionSeat ) );
+			transformed = ( telperionMoved - telperionAt + telperionRotate( telperionTurned, telperionPlaced * transformed + telperionAt - telperionSeat ) ) * telperionPlaced / telperionScales;
 		#else
 			transformed = telperionMoved;
 		#endif

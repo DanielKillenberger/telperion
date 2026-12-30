@@ -80,3 +80,30 @@ fn a_prickle_runs_from_the_barks_colour_to_cork() {
     let has = |wanted: [f32; 3]| colours.chunks_exact(3).any(|c| c == wanted);
     assert!(has(bark) && has(Thorns::CORK));
 }
+
+/// Each is narrowed across its limb, as the drawn one is, and nowhere else.
+#[test]
+fn a_prickle_is_as_narrow_as_its_wood_asks() {
+    let mut family = prickly(200.0);
+    family.traits.form.prickle_early = 1.0;
+    let (g, _) = exported(&family, false);
+    let mut shares = Vec::new();
+    for node in g.array("nodes") {
+        let scale = node.pointer("/extensions/EXT_mesh_gpu_instancing/attributes/SCALE");
+        let Some(scale) = scale.filter(|_| node["name"] == "prickle.prickle") else {
+            continue;
+        };
+        for s in g.floats(scale.as_u64().unwrap() as usize).chunks_exact(3) {
+            assert!((s[1] - s[2]).abs() < 1e-6 * s[1]);
+            shares.push(s[0] / s[1]);
+        }
+    }
+    let mesh = telperion_core::mesh::drawn(&family).unwrap();
+    let mut widths: Vec<f32> = mesh.thorns.unwrap().widths().collect();
+    assert!(widths.len() > 20 && shares.len() == widths.len());
+    widths.sort_by(f32::total_cmp);
+    shares.sort_by(f32::total_cmp);
+    let near = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-3;
+    assert!(widths.iter().zip(&shares).all(near));
+    assert!(widths[0] < 0.4, "{}", widths[0]);
+}

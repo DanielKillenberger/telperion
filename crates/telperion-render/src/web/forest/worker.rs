@@ -90,7 +90,7 @@ impl WebTreeWorker {
         let session = self.held(spec_id)?.wake().map_err(|e| js_val(e.into()))?;
         let age = f64::from(target_age.min(session.horizon()));
         session.set_external_canopies(external_canopies(neighbor_json)?);
-        session.grow_to(age).map_err(|e| js_val(e.into()))?;
+        session.step_to(age).map_err(|e| js_val(e.into()))?;
         Ok(session)
     }
 

@@ -22,6 +22,13 @@ const ASKED: usize = 4;
 /// Sides the tree is seen from. The opposite four have the same outline.
 const VIEWS: usize = 4;
 
+/// How far a leaning view leans, in radians: an edge then crosses two samples
+/// in each band, and a crown still stands within the view.
+const LEAN: f64 = 0.1;
+
+/// The heights at which a crown's cover is told apart.
+pub(super) const BANDS: usize = 10;
+
 /// How finely a tree is looked at.
 #[derive(Clone, Copy)]
 pub(super) struct Look {
@@ -85,7 +92,8 @@ pub(super) struct Cover {
 impl Cover {
     /// Empty views that hold every point within `reach` of the vertical axis
     /// through `centre` and as far above and below it, the first of them
-    /// `turn` of the way to the second.
+    /// `turn` of the way to the second. Leaves of no size at one place have no
+    /// reach; their view is a micrometre wide.
     pub(super) fn new(centre: Vec3, reach: f64, turn: f64, look: Look) -> Self {
         let asked = if look.bare { look.side } else { 0 };
         let views = (0..look.views)
@@ -105,9 +113,22 @@ impl Cover {
         Self {
             views,
             centre,
-            scale: look.side as f64 / (2.0 * reach),
+            scale: look.side as f64 / (2.0 * reach.max(1e-6)),
             look,
         }
+    }
+
+    /// Each view leaning a little to one side. The edge of a slim upright crown
+    /// is a line along the rows' own way: it would fall the same in every row,
+    /// so that a crown two samples wide counted as two or as three.
+    pub(super) fn leaning(mut self) -> Self {
+        let (sin, cos) = LEAN.sin_cos_fixed();
+        for v in &mut self.views {
+            let (across, up) = (v.across, v.up);
+            v.across = across * cos + up * sin;
+            v.up = up * cos - across * sin;
+        }
+        self
     }
 
     /// The same views, empty, from other sides.
@@ -175,6 +196,25 @@ impl Cover {
     /// The samples covered over all the sides.
     pub(super) fn area(&self) -> f64 {
         self.views.iter().map(|v| count(&v.rows)).sum()
+    }
+
+    /// The samples covered in each of the bands across the views, the lowest
+    /// first.
+    pub(super) fn bands(&self) -> [f64; BANDS] {
+        let rows = self.look.side.div_ceil(BANDS);
+        let mut bands = [0.0; BANDS];
+        for view in &self.views {
+            for (band, rows) in bands.iter_mut().zip(view.rows.chunks(rows)) {
+                *band += count(rows);
+            }
+        }
+        bands
+    }
+
+    /// How high `p` stands in the views, in bands from the middle of the lowest.
+    pub(super) fn band(&self, p: Vec3) -> f64 {
+        let row = (p - self.centre).y * self.scale + self.look.side as f64 / 2.0;
+        row / self.look.side.div_ceil(BANDS) as f64 - 0.5
     }
 
     /// The samples of the rows asked at which wood is seen.

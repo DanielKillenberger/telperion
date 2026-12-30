@@ -61,25 +61,28 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
     survey.holds(0, 3.0);
 }
 
-/// The mean of three trees, the page's own seed first: they may stray as far
-/// as the bar on average, up or down, and none alone more than twice as far.
+/// The mean of several trees, here three with the page's own first: they may
+/// stray as far as the bar on average, up or down, and none alone more than
+/// twice as far.
 #[test]
 fn a_far_cherry_in_fruit_is_the_tree_it_is() {
-    in_the_mean(Part::Fruit, |seed| cherry(seed, 0.7));
+    let seeds = [sargent().skeleton.seed, 1, 2];
+    in_the_mean(Part::Fruit, seeds, |seed| cherry(seed, 0.7));
 }
 
 /// The same of a pine's cones, shut and open: they are drawn from as few
-/// triangles as a flower and its fruit are, on groups of their own.
+/// triangles as a flower and its fruit are, on groups of their own. Three trees
+/// came out anywhere from half their bar to 1.01 of it where twelve were at 0.72.
 #[test]
 fn a_far_pine_in_cone_is_the_tree_it_is() {
     for phase in [0.6, 0.85] {
-        in_the_mean(Part::Scales, |seed| pine(seed, phase));
+        in_the_mean(Part::Scales, 1..=12, |seed| pine(seed, phase));
     }
 }
 
-fn in_the_mean(part: Part, family: impl Fn(u32) -> Family) {
+fn in_the_mean(part: Part, seeds: impl IntoIterator<Item = u32>, family: impl Fn(u32) -> Family) {
     let mut trees = Vec::new();
-    for seed in [sargent().skeleton.seed, 1, 2] {
+    for seed in seeds {
         let Some(seen) = in_season(family(seed), part, &mut [0.0; 2]) else {
             return;
         };
@@ -278,7 +281,7 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
             before = None;
         }
         settle(&mut forest, &subject, 30.0);
-        forest.trees[0].detail_blend = blend;
+        forest.come_in(blend);
         let seen = drawn(&mut forest, &subject, 30.0);
         assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
         let shown = Shown::of(&bare, &seen).beside(&whole);
