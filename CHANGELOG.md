@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Thick twigs keep their sawn ends
+
+**A stout twig you sawed near a fork now stays as thick at its end when the tree is grown again.** It came out up to a tenth thinner, on golden and silver trees above all. You change no code, and old saved trees open as before.
+
+- **It takes a little time.** Cutting an oak of 60 years high up takes about 15 ms longer, a beech of 40 about 30.
+
 ### Trees in flower and in fruit draw faster in Unreal
 
 **The flowers of a cherry in bloom or in fruit cost far less to draw from a distance.** This is for the Unreal plugin. You change no code and see no difference.

@@ -107,8 +107,8 @@ pub(super) fn end_as_drawn(
     path: &[usize],
     samples: &mut [Sample],
 ) {
+    twig_as_drawn(tree, params, path, samples);
     let Some((middle, radius)) = drawn_end(tree, path) else {
-        twig_as_drawn(tree, params, path, samples);
         return;
     };
     let (first, last) = (samples[0].d, samples[samples.len() - 1]);
