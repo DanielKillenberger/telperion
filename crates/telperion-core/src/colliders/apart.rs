@@ -1,0 +1,172 @@
+//! The capsules of the bodies a cut makes, kept clear of each other. A capsule
+//! is straight and wide enough for the bend of its limb, so those of two boughs
+//! that pass close by each other can meet where the wood does not. Within one
+//! body that does nothing, but a solver throws two bodies apart.
+use super::{covering, off_segment, Capsule, Fit};
+use crate::{
+    math::Vec3,
+    surface::{Curve, CurvePoint},
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// How far two capsules may reach into each other, in metres.
+const CLOSE: f64 = 0.005;
+
+/// A ring no farther from a capsule's end than this, in metres, is that end.
+const AT_END: f64 = 1e-3;
+
+/// What stands for those of `capsules`, by their place, that reach into one of
+/// another `body` and in shorter pieces do not. Both of such two are halved as
+/// often as it takes. The shortest piece lies from one ring of its limb to the
+/// next: the wood is straight in between, so none follows it closer. Two that
+/// still meet then have wood that meets, at a fork or where one has grown
+/// through the other, and they stay as they are.
+pub fn apart(curve: &Curve, capsules: &[Capsule], body: &[u32]) -> BTreeMap<usize, Vec<Capsule>> {
+    let mut near = near(capsules, body);
+    let mut parts: BTreeMap<usize, Vec<Capsule>> = BTreeMap::new();
+    // A piece can stand out on a side where the whole did not, so whatever is
+    // near a new one is asked again. Each round halves one at least, or is the
+    // last.
+    while !near.is_empty() {
+        let mut fresh = BTreeSet::new();
+        for &pair in &near {
+            let whole = pair.map(|i| std::slice::from_ref(&capsules[i]));
+            let [xs, ys] = [0, 1].map(|k| parts.get(&pair[k]).map_or(whole[k], Vec::as_slice));
+            let mut stops = Vec::new();
+            for (x, y) in xs.iter().flat_map(|x| ys.iter().map(move |y| (x, y))) {
+                let before = stops.len();
+                if !clears(curve, x, y, &mut stops) {
+                    stops.truncate(before);
+                }
+            }
+            for (run, ring) in stops {
+                let i = pair[usize::from(capsules[pair[0]].run != run)];
+                let own = parts.entry(i).or_insert_with(|| vec![capsules[i]]);
+                if let Some(k) = own.iter().position(|c| rings(curve, c).contains(&ring)) {
+                    let halves = halves(curve, &own[k], ring);
+                    own.splice(k..=k, halves);
+                    fresh.insert(i);
+                }
+            }
+        }
+        near.retain(|pair| pair.iter().any(|i| fresh.contains(i)));
+    }
+    parts
+}
+
+/// Whether two capsules are clear of each other once each is halved as often as
+/// that takes. Adds the run and the ring of every halving to `stops`.
+fn clears(curve: &Curve, x: &Capsule, y: &Capsule, stops: &mut Vec<(u32, usize)>) -> bool {
+    if x.radius + y.radius - between([x.a, x.b], [y.a, y.b]) <= CLOSE {
+        return true;
+    }
+    let mut pieces = |c: &Capsule| {
+        let rings = rings(curve, c);
+        if rings.is_empty() {
+            return vec![*c];
+        }
+        let middle = (rings.start + rings.end) / 2;
+        stops.push((c.run, middle));
+        halves(curve, c, middle).to_vec()
+    };
+    let (xs, ys) = (pieces(x), pieces(y));
+    let shortest = xs.len() + ys.len() == 2;
+    let mut each = xs.iter().flat_map(|x| ys.iter().map(move |y| (x, y)));
+    !shortest && each.all(|(x, y)| clears(curve, x, y, stops))
+}
+
+/// The rings of its run that a capsule covers between its ends.
+fn rings(curve: &Curve, c: &Capsule) -> std::ops::Range<usize> {
+    let points = curve.run_points(&curve.runs[c.run as usize]);
+    let [from, to] = [c.a, c.b].map(|end| curve.seat(c.run, end));
+    let first = points.partition_point(|p| p.along <= from + AT_END);
+    let last = points.partition_point(|p| p.along < to - AT_END);
+    first..last.max(first)
+}
+
+/// `c` in two that meet at `ring`, each as wide as the wood it covers asks.
+fn halves(curve: &Curve, c: &Capsule, ring: usize) -> [Capsule; 2] {
+    let points = curve.run_points(&curve.runs[c.run as usize]);
+    let inside = rings(curve, c);
+    // Where a cut ended it, it ends beside the middle of the wood.
+    let end = |at: Vec3| {
+        let wood = curve.foot(c.run, at).unwrap_or(points[ring]);
+        [CurvePoint { centre: at, ..wood }, wood]
+    };
+    let ([a, from], [b, to]) = (end(c.a), end(c.b));
+    let first = [&[a, from], &points[inside.start..=ring]].concat();
+    let last = [&points[ring..inside.end], &[to, b]].concat();
+    let made = |a, b, covered: &[CurvePoint]| Capsule {
+        a,
+        b,
+        radius: covering(covered),
+        ..*c
+    };
+    let middle = points[ring].centre;
+    [made(c.a, middle, &first), made(middle, c.b, &last)]
+}
+
+/// The distance between two segments.
+fn between([a, b]: [Vec3; 2], [c, d]: [Vec3; 2]) -> f64 {
+    let (u, v, w) = (b - a, d - c, a - c);
+    let (uu, uv, vv) = (u.dot(u), u.dot(v), v.dot(v));
+    let det = uu * vv - uv * uv;
+    let s = (uv * v.dot(w) - vv * u.dot(w)) / det;
+    let t = (uu * v.dot(w) - uv * u.dot(w)) / det;
+    if det > 0.0 && (0.0..=1.0).contains(&s) && (0.0..=1.0).contains(&t) {
+        return (w + u * s - v * t).length();
+    }
+    let ends = [(a, c, d), (b, c, d), (c, a, b), (d, a, b)];
+    let ends = ends.map(|(p, a, b)| off_segment(p, a, b));
+    ends.into_iter().fold(f64::INFINITY, f64::min)
+}
+
+/// Each two capsules of two bodies that can meet, whole or in pieces, but for
+/// those of one limb: they face each other at the cut.
+fn near(capsules: &[Capsule], body: &[u32]) -> Vec<[usize; 2]> {
+    const AXES: [usize; 3] = [0, 1, 2];
+    // The rings lie within the fit's error of a capsule's middle, and so do its
+    // pieces' of theirs.
+    let room = 2.0 * Fit::default().segment_error;
+    let about = |c: &Capsule| {
+        let [a, b] = [c.a, c.b].map(|p| [p.x, p.y, p.z]);
+        let low = AXES.map(|k| a[k].min(b[k]) - c.radius - room);
+        [low, AXES.map(|k| a[k].max(b[k]) + c.radius + room)]
+    };
+    let boxes: Vec<_> = capsules.iter().map(about).collect();
+    // A grid of cells twice as wide as a capsule is long, so few lie in many.
+    let long = |c: &Capsule| c.a.distance(c.b) + 2.0 * (c.radius + room);
+    let edge = 2.0 * capsules.iter().map(long).sum::<f64>() / capsules.len() as f64;
+    let cell = |p: [f64; 3]| p.map(|v| (v / edge).floor() as i32);
+    let mut within = Vec::with_capacity(4 * capsules.len());
+    for (i, &[from, to]) in boxes.iter().enumerate() {
+        let (from, to) = (cell(from), cell(to));
+        for x in from[0]..=to[0] {
+            for y in from[1]..=to[1] {
+                within.extend((from[2]..=to[2]).map(|z| ([x, y, z], i)));
+            }
+        }
+    }
+    within.sort_unstable();
+    let mut out = Vec::new();
+    for here in within.chunk_by(|a, b| a.0 == b.0) {
+        for (k, &(at, i)) in here.iter().enumerate() {
+            for &(_, j) in &here[k + 1..] {
+                if body[i] == body[j] || capsules[i].run == capsules[j].run {
+                    continue;
+                }
+                let ([a, b], [c, d]) = (&boxes[i], &boxes[j]);
+                let overlap = AXES.iter().all(|&k| a[k] <= d[k] && c[k] <= b[k]);
+                // Of the cells they share the first tells of them.
+                if overlap && cell(AXES.map(|k| a[k].max(c[k]))) == at {
+                    out.push([i, j]);
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "apart_tests.rs"]
+mod tests;

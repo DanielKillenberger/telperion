@@ -190,10 +190,10 @@ fn stems_start_beside_each_other_and_the_stump() {
     }
 }
 
-/// At any height a cut adds nothing to what the capsules of two limbs of the
-/// whole tree reach into each other, fitted down to its twigs as its pieces
-/// have them. One pair of limbs of this oak does so by 65 mm, as their wood has
-/// grown 35 mm into each other. There is no other such pair.
+/// Limbs that are clear of each other in the wood are so as two bodies, at any
+/// height and on a stump that is sawn again. One pair of this oak's has grown
+/// through each other, 35 mm deep: a cut adds nothing to what their capsules
+/// reach into each other on the whole tree.
 #[test]
 fn no_cut_pushes_two_limbs_into_each_other() {
     let grown = Grown::new("oregon-white-oak", &[], 60);
@@ -213,9 +213,11 @@ fn no_cut_pushes_two_limbs_into_each_other() {
         pairs.fold(0.0, f64::min)
     };
     let mut known = std::collections::BTreeMap::new();
-    for step in 0..23 {
+    let [stump, _] = cut(&whole, &grown, &saw([0., 11.0, 0.], DOWN)).unwrap();
+    let cuts = (0..26).map(|step| (&whole, step));
+    for (tree, step) in cuts.chain((20..26).map(|step| (&stump, step))) {
         let height = 4.5 + 0.2 * step as f32;
-        beside(&whole, &grown, height, |runs, apart| {
+        beside(tree, &grown, height, |runs, apart| {
             if apart < -0.005 {
                 let stood = *known.entry(runs).or_insert_with(|| standing(runs));
                 assert!(

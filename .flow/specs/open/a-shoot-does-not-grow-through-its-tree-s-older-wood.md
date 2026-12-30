@@ -28,7 +28,7 @@ In the picture of the birch a pencil-thin, leafy shoot stands upright near the m
 
 On a whole tree it reads as a twig that leaves a limb where none was borne. In a full crown it is hard to find; close by and in winter it shows.
 
-**In a game.** A saw that makes two bodies of two limbs grown through each other leaves their colliders deep in each other, and the solver pushes the pieces apart. On the Oregon white oak of 60 years, seed 7, limb 1243 runs through limb 46 about 9 m up: their wood overlaps by 35 mm, their colliders by 65 mm. Counted over 19 trees sawn at 23 heights each (oak of 60 years, beech and birch of 40, with the shorter colliders of `shorter-colliders-where-two-boughs-pass-close-by`): 26 such pairs on seven oaks, 10 on six beeches, none on six birches, in 82 cuts, by up to 72 mm. No collider cures wood that is in wood.
+**In a game.** A saw that makes two bodies of two limbs grown through each other leaves their colliders deep in each other, and the solver pushes the pieces apart. On the Oregon white oak of 60 years, seed 7, limb 1243 runs through limb 46 about 9 m up: their wood overlaps by 35 mm, their colliders by 65 mm. Counted over 19 trees sawn at 23 heights each (oak of 60 years, beech and birch of 40, with the shorter colliders of `shorter-colliders-where-two-boughs-pass-close-by`): 25 such pairs on seven oaks, 11 on six beeches, none on six birches, in 82 cuts, by up to 72 mm. No collider cures wood that is in wood.
 
 ## Cause, as far as it is known
 

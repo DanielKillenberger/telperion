@@ -20,31 +20,43 @@ A collider is a straight capsule with a radius that covers the bend of its limb.
 | Grown through each other | 43 pairs in 99 cuts, worst 76 mm | 36 pairs in 82 cuts, worst 72 mm |
 | One bears the other | 2 pairs in 2 cuts, worst 53 mm | the same |
 
-One pair got worse, from 8 to 11 mm, on oak seed 1: limb 1311 crosses limb 12, 25 mm deep in its wood.
+No pair got worse. Each third stump was sawn again at 0.6 of its height: there too no two limbs meet that are clear in the wood.
 
-Colliders of stump and thick piece together, the mean of all cuts:
+Over all 437 cuts stump and piece have 160,263 colliders, 160,177 before.
 
-| Tree | Before | Now |
+**What a game body can carry.** The Unreal plugin gives a body 64 capsules at most, the thickest first. The metres of wood these cover, where there are more to choose from, the mean of such bodies:
+
+| Body | Before | Now |
 |---|---|---|
-| Oregon white oak, 60 years | 644 | 713 |
-| European beech, 40 years | 234 | 263 |
-| Silver birch, 40 years | 174 | 211 |
+| Oak, stump | 10.30 | 10.30 |
+| Oak, piece | 15.90 | 15.90 |
+| Beech, stump | 12.05 | 12.05 |
+| Beech, piece | 21.19 | 21.17 |
+| Birch, stump | 20.24 | 20.24 |
+| Birch, piece | 27.17 | 27.17 |
 
-Finding the finer set takes 6 to 7 ms on the oak, up to 11 on a busy machine; fitting it took 2 before. An oak of 150 years, with six times the colliders, takes 48 to 74 ms, 17 to 22 before.
+The worst single body, a piece of beech seed 5, loses 3.3 %.
+
+**Time.** On a busy machine it takes 1.4 to 2.3 ms of a cut of 260 to 940 ms on the oak of 60 years, and 11 to 17 ms of 2.3 to 3.7 s on one of 150 years: each the best of 25 runs.
 
 **A correction.** The pair that led here, limbs 46 and 1243 of the oak of seed 7, does not pass 3 mm apart. The thin limb runs right through the thick one: their wood overlaps by 35 mm, and 48 of 1,056 corners of its bark lie inside. The 3 mm were measured from ring to ring, and the rings stand 10 cm apart. No collider cures wood that is in wood. That pair is now evidence in `a-shoot-does-not-grow-through-its-tree-s-older-wood`.
 
 ## How it works
 
-Where the colliders of two limbs meet and shorter ones would not, each is halved, and halved again, until they are clear. Where even the shortest still meet, both stay as they were. The stump and the piece take their colliders from this one set, their thick ones as well: two sets, each parted by itself, still met each other.
+At a cut, each collider of one body is asked against those of the others the same cut made: the stump, and every stem of the piece. Where two meet and shorter ones would not, both are halved, and halved again, until they are clear. A half can stand out where the whole did not, so each new one is asked again.
+
+The shortest piece runs from one ring of its limb to the next. The wood is straight in between, so nothing shorter follows it closer. Two that still meet at that size have wood that meets, and both stay whole.
+
+All other colliders stay as they were fitted.
 
 ## Acceptance Criteria
 
 - **R1** Over the trees above, no cut pushes two limbs apart by more than 5 mm whose wood is clear of each other (host).
-- **R2** No pair that forks or crosses gets worse than before, but for the one named above, and the distance of the wood is written down with it (host).
+- **R2** No pair that forks or crosses gets worse than before (host).
 - **R3** Every collider still covers all the wood it stands for, and a tree nobody cut keeps the colliders it had.
-- **R4** Only limbs that need it get more. Counts for an oak, a beech and a birch, before and after.
-- **R5** Finding them takes the 60-year oak under 10 ms (host).
+- **R4** The metres of wood under Unreal's 64 colliders stay within 1 % of before, on stumps and on pieces, by the table above. The core knows nothing of that number (host).
+- **R5** It takes under 10 ms of a cut on the 60-year oak (host).
+- **R6** It holds for a second cut on a stump too (host).
 
 ## Boundaries
 
@@ -54,4 +66,5 @@ Where the colliders of two limbs meet and shorter ones would not, each is halved
 ## Decision Context
 
 - Host, 30 Dec 2026: left out of `a-sawn-bough-is-parted-where-it-was-cut` as a known limit, and parked here. Built the same day: the numbers above show it helps limbs that are clear of each other.
-- Host, 30 Dec 2026: stump and piece may both take the parted set, while their number of colliders stays one a game can carry.
+- Host, 30 Dec 2026: only colliders of two bodies are halved. The first version halved them on the whole tree before the cut: 12.5 % more colliders, and under Unreal's 64 a beech stump lost 21 % of its covered wood.
+- Unreal's plugin widens every collider to 15 mm. With that, two pairs that are clear in the wood still reach into each other, by 5 to 6 mm on oaks, and one by 7 mm on a beech, 3 mm before. That least radius is the plugin's own and older; the bar here is asked of the colliders the core hands out.
