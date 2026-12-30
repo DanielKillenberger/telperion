@@ -36,3 +36,6 @@ Result, 1,024 trees on a MacBook, one run each, in MiB on the card:
 | the same from second 30 on | 1,042 | 272 | 248 |
 | highest moment | 6,103 | 6,067 | 5,011 |
 | at rest | 4,354 | 4,320 | 4,396 |
+
+- **Frame time**, the same 1,024 trees over four laps of the tour in each order: 87.3 ms a picture page by page, 87.7 ms in the order of a fresh forest. Laps of one order differ by up to 5 ms.
+- **Pause.** The longest gap between pictures at a repacking of the far wood was 50 ms, and at the packing at the end 149 ms. In the 3 seconds before, the longest was 52 and 157 ms.
