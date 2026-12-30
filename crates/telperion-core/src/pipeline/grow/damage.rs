@@ -221,14 +221,15 @@ pub(super) fn margin(chance: f64, (by_wound, call): (f64, f64), draw: f64) -> f6
 /// Whether the axis of the wood segment `i` stood on ends where `i` was cut from
 /// it: `i` was that axis, and nothing that stays is. It may have gone on from the
 /// tip or been handed the lead from the side. A bud woken along a branch, or
-/// along wood a cut ended, is born with the same order, and takes no axis with it
-/// unless it bears the axis's whole share, as one that was handed the lead does.
+/// along wood a cut ended, is born with the same order and mostly with the whole
+/// share, and is not the axis: cut, it takes none with it, and beside it the lead
+/// is still handed on.
 fn ends_axis(segs: &[Segment], keep: &[f64], i: usize) -> bool {
     let p = segs[i].parent as usize;
     let on = &segs[p];
-    let woken = |k: &Segment| k.key == woken_key(on.key, k.birth_year);
-    let goes_on =
-        |k: &Segment| k.order == on.order && (!woken(k) || k.recruitment >= on.recruitment);
+    let born = on.order == 1 || on.flags & FLAG_SEVERED != 0;
+    let woken = |k: &Segment| born && k.key == woken_key(on.key, k.birth_year);
+    let goes_on = |k: &Segment| k.order == on.order && !woken(k);
     let beside = segs.iter().zip(keep).skip(p + 1);
     let mut stays = beside.filter(|(k, &keep)| k.parent as usize == p && k.alive() && keep > 0.0);
     goes_on(&segs[i]) && !stays.any(|(k, _)| goes_on(k))
@@ -744,7 +745,6 @@ mod tests {
         let (on, year) = (segs[1], segs[5].birth_year);
         segs[5].key = woken_key(on.key, year);
         segs[5].base = on.midpoint_v3().map(|x| x as f32);
-        segs[5].recruitment = 0.5 * on.recruitment;
         let mut keep = vec![1.; segs.len()];
         keep[5] = 0.;
         assert!(!ends_axis(&segs, &keep, 5));
@@ -776,18 +776,13 @@ mod tests {
         assert_eq!((segs[6].order, segs[6].recruitment), (0, 1.));
         keep[6] = 0.;
         assert!(ends_axis(&segs, &keep, 6));
-        // So does a shoot that woke on the trunk and was given its lead.
-        let own = segs[6].key;
-        segs[6].key = woken_key(segs[0].key, segs[6].birth_year);
-        assert!(ends_axis(&segs, &keep, 6));
-        segs[6].key = own;
-        // Beside a sprout that repeats the trunk in full, the lead stays there.
+        // So it does beside a sprout of the cut wood, which is not the axis.
         let key = woken_key(segs[0].key, segs[6].birth_year);
         segs.push(Segment { key, ..segs[6] });
         keep.push(1.);
-        assert!(!ends_axis(&segs, &keep, 6));
-        segs[7].recruitment = 0.5;
         assert!(ends_axis(&segs, &keep, 6));
+        (keep[6], keep[7]) = (1., 0.);
+        assert!(!ends_axis(&segs, &keep, 7));
         segs.pop();
         segs[6].flags = 0;
         hand_on(&mut segs, &[(0, None)], &mut heirs);
