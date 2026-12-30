@@ -114,6 +114,8 @@ pub use rosette::{frame, rosettes, spiral, Rosette, MAX_FRONDS, MAX_LEAFLETS};
 pub(crate) use station::axis;
 pub(crate) use steps::complete;
 #[cfg(feature = "geometry")]
+pub(in crate::pipeline) use steps::sky::cover;
+#[cfg(feature = "geometry")]
 pub(crate) use thorn::thorns;
 
 #[derive(Debug, Clone, Copy, PartialEq)]

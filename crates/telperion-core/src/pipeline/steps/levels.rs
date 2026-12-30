@@ -271,19 +271,31 @@ mod tests {
             (empty, all.area())
         });
         assert_eq!(got.levels.len(), 4);
+        // Of the leaf's thousands of points the few a piece is drawn with.
+        let mut used = drawn.to_vec();
+        used.sort_unstable();
+        used.dedup();
+        let place = |v: &u32| used.binary_search(v).unwrap() as u32;
+        let few: Vec<u32> = drawn.iter().map(place).collect();
+        let cutout = crown.cutout().map(|(cut, on)| {
+            let on: Vec<_> = used.iter().map(|&v| on[v as usize]).collect();
+            (cut, on)
+        });
+        let cutout = cutout.as_ref().map(|(cut, on)| (*cut, &on[..]));
         for level in &got.levels {
             let shares = views.each_ref().map(|(empty, all)| {
                 let mut seen = empty.clone();
                 for piece in &level.pieces {
-                    let points: Vec<_> = (element.positions.iter())
-                        .map(|p| {
+                    let points: Vec<_> = (used.iter())
+                        .map(|&v| {
+                            let p = element.positions[v as usize];
                             let own = [p.x, p.y, p.z];
                             (0..3).fold(piece.at, |at, k| {
                                 at + piece.turn[k] * (piece.by[k] * own[k])
                             })
                         })
                         .collect();
-                    seen.triangles(&points, drawn, crown.cutout());
+                    seen.triangles(&points, &few, cutout);
                 }
                 seen.area() / all
             });

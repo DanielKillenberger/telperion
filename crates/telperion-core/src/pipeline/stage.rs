@@ -1,6 +1,6 @@
 //! The stages past the skeleton, each run only where the request asks.
 #[cfg(feature = "geometry")]
-use super::Inputs;
+use super::{counted::Counted, Inputs};
 use super::{grow::foliage_pack::SprayAxis, PlanInput, Request, Structure};
 #[cfg(feature = "geometry")]
 use crate::pipeline::field::{self, Grid};
@@ -91,6 +91,8 @@ pub(super) fn leaf_element(
         } else {
             None
         };
+        let areas = (target_area, grouping_area);
+        let cover = Counted::new(leaf, canopy, input.traits, count, areas).cover()?;
         let spray = |base, area: Option<f64>| -> Result<_> {
             let area = area.unwrap_or_else(|| super::grow::spray::element_optical_area(&base));
             let (drawn, shoot) = build_composite_spray(
@@ -101,13 +103,14 @@ pub(super) fn leaf_element(
                 &canopy,
                 Some(area),
             )?;
-            let axis = SprayAxis::new(
+            let mut axis = SprayAxis::new(
                 shoot,
                 target_area / area,
                 canopy.opposite_leaves,
                 &leaf,
                 &input.traits,
             );
+            axis.cover = cover;
             Ok((drawn, axis))
         };
         let flush = foliage::flush(&canopy);

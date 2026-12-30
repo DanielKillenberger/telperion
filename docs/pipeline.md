@@ -294,7 +294,9 @@ At zero every segment is its own blade. Above it a rosette's leaf is one placeme
 
 ## Every leaf grown is drawn
 
-The grower counts each limb's leaf, and the tree is drawn with that leaf (`grow/foliage_pack/limb.rs`). No leaf moves to another limb, and what is drawn stays within 2 % of what is carried (`tests/leaf_drawn.rs`).
+The grower counts each limb's leaf by what it covers, and the tree is drawn with as many leaves as cover that (`grow/foliage_pack/limb.rs`). No leaf moves to another limb, and what the drawn leaves cover stays within 2 % of what is carried (`tests/leaf_drawn.rs`).
+
+What a shoot covers of its own leaf is measured once for each species (`pipeline/counted.rs`): 1 where its leaves lie apart, less where they lie over one another. A hinoki's shoot covers .32 of its leaf, so three times the leaf it carries is drawn.
 
 - **How many.** A limb has as many shoots as its leaf fills, rounded up. A twig too short for a whole shoot holds a smaller one, and the limb takes more shoots to make up for it. None grows past its species' own size.
 - **Where.** For needles, every length of living twig bears one shoot before any bears two, and the rest stand by length. Where a limb has less leaf than twig, its shoots shrink, down to 0.7 of their length, to cover more of it. Shoots that share a stretch of twig are turned about it by the golden angle; in a flat spray they bank at different angles instead.
