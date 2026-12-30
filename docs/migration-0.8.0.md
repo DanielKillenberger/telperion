@@ -1,6 +1,22 @@
-# From 0.7.0 to the next version
+# From 0.7.0 to 0.8.0
 
-Everything new is in the [changelog](../CHANGELOG.md), under "Unreleased".
+**A draft.** 0.8.0 is not released, and more may join it. Checked on 30 Dec 2026 against the published 0.7.0.
+
+Most games change nothing. Look here if you keep trees as JSON, cut trees in three.js, or read trees or draw flowers in Unreal. Everything new is in the [changelog](../CHANGELOG.md).
+
+## Trees you saved
+
+```ts
+// before, if you did so: const family = JSON.parse(text);
+const family = engine.open(JSON.parse(text));
+const tree = buildThreeTree(engine.build(family, outputs), family); // the opened family in both places
+```
+
+**Without `open`, `build` takes a tree saved with 0.7.0 and says nothing, but draws another leaf where the leaf has lobes.** Lobes can now end pointed or round, and a file that does not say which gets pointed ones. An oak then has pointed lobes and 16 % more leaves. `open` knows that the old lobes were round. If you already open your trees, as 0.7.0 asked for older ones, there is nothing to do.
+
+If you write a lobed leaf by hand, with `lobeCount` above 0 and `palmate` at 0, set `element.lobeBluntness` to 1 to keep it round.
+
+The TypeScript type `Family` asks for 27 new numbers, in `canopy`, `element`, `bloom` and `traits.form`. An object you wrote out in full no longer compiles: start from `presetById(...)` or `engine.open(...)` and change what you like. When the code runs, `build` takes the defaults for those you leave out. `Diagnostics` has a required `prickleReference`, which you notice only where you write such an object yourself, as in a test.
 
 ## If you cut trees in three.js
 
@@ -26,6 +42,8 @@ for (const piece of pieces) scene.attach(piece);
 
 ## If your Unreal game reads its trees
 
+Take the whole plugin folder of the new zip, not single files: its library, shaders and materials belong together.
+
 Trees that a level only shows need no change. They appear while the game runs, no longer all before its first frame.
 
 **Code that uses a tree right after `BeginPlay` now finds none.** Wait for it:
@@ -45,6 +63,10 @@ else { Tree->OnTreeReady.AddDynamic(this, &AMyGame::OnTree); }   // void OnTree(
 - Calling `StepGrowthYearAsync` to get a level going while its trees grow, as the notes to 0.7.0 advised, is no longer needed. It still works.
 - The very first start on a computer can still hang for some seconds (15.6 s on our test computer, in a level without a tree) while the graphics driver compiles the shaders. That happens once per computer and driver, with 0.7.0 too.
 - Four C++ functions of `FTelperionDefaultMaterials` give or take the new `FTelperionAtlasMaps` in place of `FTelperionBakedMaps`: `BakeBarkMapsOnce`, `BakeLeafMapsOnce`, `BarkAtlasesFrom` and `LeafAtlasesFrom`. Pass on what the first two return, as before.
+
+## If your Unreal game is short of frame time
+
+**A broad leaf now keeps its outline from afar, and that costs time.** `FoliageLodPixelError` is 1 where it was 6.4. With one beech or oak 5 m away a frame takes 9 to 13 % longer. Set it back to 6.4 on a component to have the time back, with leaves that look angular from 1.6 m on. A tree you saved with a value of its own keeps it. [The times](unreal-plugin.md#install-the-zip-linux-from-070-on).
 
 ## If your Unreal game draws flowers with a material of its own
 
@@ -77,3 +99,23 @@ A year's shoots now grow when its buds open, not on 1 January or after midsummer
 
 - For the seasons of the year a session has just grown, call `telperion_session_build_seasonal_mesh`. It takes any time of that year, as before. The Unreal plugin already does.
 - An age of `0` still means the tree as it stands now.
+
+## What looks different
+
+The same seed grows a slightly different tree, a saved one too. These are the eleven trees of the package at their own age and seed, in 0.7.0 and now:
+
+| Tree | Leaves | Height in metres | What you see |
+|---|---|---|---|
+| Oregon white oak | 25,396 → 25,580 | 8.9 → 9.1 | twigs of differing strength |
+| European beech | 79,760 → 80,544 | 9.6 → 9.6 | as the oak, and no small blades at the foot of a leaf |
+| Silver birch | 222,520 → 225,240 | 12.4 → 12.4 | as the oak |
+| Japanese maple | 93,744 → 98,373 | 6.7 → 6.8 | as the oak, with more and smaller leaves |
+| Weeping willow | 353,060 → 389,660 | 10.4 → 10.4 | as the maple |
+| Yoshino cherry | 4,882 → 5,026 | 6.6 → 6.7 | as the oak |
+| Norway spruce | 208,982 → 213,141 | 17.9 → 17.9 | as the oak |
+| Scots pine | 59,166 → 64,702 | 14.9 → 15.0 | as the oak, and a little fuller |
+| Date palm | 14,370 → 14,370 | 21.2 → 21.1 | its crown stands turned about its trunk |
+| Telperion | 119,152 → 119,777 | 33.3 → 33.3 | as the oak |
+| Laurelin | 180,354 → 181,256 | 27.3 → 27.5 | as the oak |
+
+A beech you saved keeps its small blades until you set `canopy.axillaryFlush` to 0. Of trees that are not in the package, those whose leaves lie over one another on the shoot look fullest beside 0.7.0: a hinoki or a red cedar bears three times the leaf, a giant sequoia twice.

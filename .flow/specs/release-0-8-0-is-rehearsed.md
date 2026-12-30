@@ -1,0 +1,34 @@
+---
+id: release-0-8-0-is-rehearsed
+title: Release 0.8.0 is rehearsed and its text is ready
+after: [release-0-7-0-is-rehearsed]
+---
+
+## Goal
+
+The pull request that raises the version to 0.8.0 takes minutes. The package has been installed and used as a stranger would, a project written for 0.7.0 has been moved by the guide alone, and the changelog says first what a user must change. Nothing is published, tagged or uploaded, and no version is raised.
+
+## Acceptance Criteria
+
+- **R1:** The packed file is installed in an empty project and used by the README alone: the first tree, the small forest, a cut with its list of pieces, and a saved tree opened. The pictures are looked at.
+- **R2:** A project that runs on 0.7.0 from npm is moved by the guide alone, and runs. The public names of JavaScript, C and Unreal are compared with `v0.7.0`; what a user must change stands in the guide.
+- **R3:** The guide is `docs/migration-0.8.0.md`, and every link to it holds.
+- **R4:** The unreleased part of `CHANGELOG.md` has an opening for the release page, then what a user must change, what looks different, and what is new. No entry is lost, and no entry claims a number the repository has no record of.
+- **R5:** `scripts/ue-release-zip.sh` is read against `docs/unreal-plugin.md`, and run when the host gives it the card and the processor.
+- **R6:** Wrong texts are mended here. A fault in code goes to the host with the smallest case that shows it.
+
+## Boundaries
+
+- No version, tag, publication or dispatched workflow. The pull request for the version waits for the owner.
+- No engine, renderer or plugin change.
+- No speed is compared: the computer is shared.
+- The guide and the changelog describe master. #606, #605, #596, #601 and #602 bring entries of their own; they are sorted in on the merged head.
+
+## Decision Context
+
+- Rehearsed on `dd7f66232`; `96285831d` (#575) changes the website alone.
+- **A tree saved with 0.7.0 needs `open`.** `build` takes the file and says nothing, but a leaf row that is missing gets its default, and `lobeBluntness` is 0, a pointed lobe. The smallest case, in Node: `build(old)` bears 29,640 leaves for the oak as 0.7.0 saved it, `build(open(old))` 25,580, and `build(old)` with `lobeBluntness` 1 as many. Of the eleven trees the oak, the Japanese maple (99,279 for 98,373) and the weeping willow (392,195 for 389,660) differ. The guide says so; whether `build` should speak up is the host's to decide.
+- **Eight numbers and statements of the changelog were put right against their records.** Unreal shows fruit and cones since #587, which two older entries denied. Fruit hopped 16 cm on a forked fan palm, and 1 cm on a coconut. The forest's memory was read in MiB and written as GB. The windmill palm's fans were looked at from 150 m, not from 120 to 210. An umbrella thorn bears 41 % more leaf, not a third. A sugi was fitted at `sideBudBreak` 0.15, not 0.3. Unreal has one background worker fewer than threads without hyperthreading. "Twice as fast at 120 pictures" had no record.
+- **The engine's file is not 5 % smaller for who updates.** 0.7.0 on npm has 1,987,794 bytes, 816,543 as gzip; this build 1,950,734 and 852,800. The work of #541 and #557 paid for what was added since.
+- **The beech's plainer leaf (#533) stood in no entry.** It has one now, and so have the Studio's wind (#546), the tree maker (#526, #531, #535, #561) and #575.
+- The order is what must change, what looks different, what is new, what it costs, and what is not in the npm package, which 0.7.0 had last too.
