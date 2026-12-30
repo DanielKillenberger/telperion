@@ -16,8 +16,8 @@ fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
     strays(a, b, near).len()
 }
 
-/// Those of `a` that have none of `b` within `near` metres.
-fn strays(a: &[Vec3], b: &[Vec3], near: f64) -> Vec<Vec3> {
+/// Which of `a` have none of `b` within `near` metres.
+fn strays(a: &[Vec3], b: &[Vec3], near: f64) -> Vec<usize> {
     let cell = |p: Vec3| [p.x, p.y, p.z].map(|v| (v / near).floor() as i64);
     let mut grid = HashMap::<[i64; 3], Vec<Vec3>>::new();
     for &p in b {
@@ -31,29 +31,33 @@ fn strays(a: &[Vec3], b: &[Vec3], near: f64) -> Vec<Vec3> {
             there.is_some_and(|there| there.iter().any(|q| q.distance(p) < near))
         })
     };
-    a.iter().copied().filter(|&p| !found(p)).collect()
+    (0..a.len()).filter(|&k| !found(a[k])).collect()
 }
 
 /// How many leaves differ between a tree as the saw at `height` left it and as
-/// it is built again, and how many more than there were stand there now. Two laid
-/// within a tenth of a millimetre of the saw may: the grower ends a twig at a
-/// joint that near below it, and lays it straight where it is drawn as a curve.
-fn differ([was, is]: [&[Vec3]; 2], height: f64) -> f64 {
-    let near = |p: &Vec3| (p.y - height).abs() <= 1e-4;
-    let [lost, new] = [strays(was, is, 1e-3), strays(is, was, 1e-3)];
-    let [lost_near, new_near] = [&lost, &new].map(|of| of.iter().filter(|p| near(p)).count());
-    let far = lost.len() + new.len() - lost_near - new_near;
-    let more = is.len().saturating_sub(was.len() + new_near);
-    let by = lost_near + new_near;
-    if by > 0 {
-        println!("{by} leaves by the saw differ");
+/// it is built again, and how many more than there were stand there now, by
+/// where each is stored and was laid. Two laid within a tenth of a millimetre of
+/// the saw may: the grower ends a twig at a joint that near below it, and lays
+/// it straight where it is drawn as a curve.
+fn differ(trees: [&[[Vec3; 2]]; 2], height: f64) -> f64 {
+    let [was, is] = trees.map(|of| of.iter().map(|[stored, _]| *stored).collect::<Vec<_>>());
+    let odd = [strays(&was, &is, 1e-3), strays(&is, &was, 1e-3)];
+    let near = |tree: usize| {
+        let by = |k: &&usize| (trees[tree][**k][1].y - height).abs() <= 1e-4;
+        odd[tree].iter().filter(by).count()
+    };
+    let (lost, new) = (near(0), near(1));
+    let far = odd[0].len() + odd[1].len() - lost - new;
+    let more = is.len().saturating_sub(was.len() + new);
+    if lost + new > 0 {
+        println!("{} leaves by the saw differ", lost + new);
     }
-    (more + far + by.saturating_sub(2)) as f64
+    (more + far + (lost + new).saturating_sub(2)) as f64
 }
 
-/// Where each leaf of `session` was laid at `age`, in the mesh's order. Its
-/// stored place lies some tenths of a millimetre off, by its key.
-fn laid(session: &GrowthSession, age: f64, _: &Instances) -> Vec<Vec3> {
+/// Where each of the `leaves` of `session` at `age` is stored and was laid,
+/// some tenths of a millimetre apart by its key.
+fn laid(session: &GrowthSession, age: f64, leaves: &Instances) -> Vec<[Vec3; 2]> {
     let season = session.standing_at(age).unwrap();
     let tree = session.tree_at_season(season, pipeline::Detail::FULL, None);
     let (family, mut tree) = tree.unwrap();
@@ -64,12 +68,13 @@ fn laid(session: &GrowthSession, age: f64, _: &Instances) -> Vec<Vec3> {
         ..pipeline::Request::mesh()
     };
     let outputs = pipeline::from_tree(&family, &mut tree, request, 0.0).unwrap();
-    let laid = outputs.leaves.unwrap().laid.unwrap().into_iter();
-    let place = |p: [f32; 3]| {
+    let laid = outputs.leaves.unwrap().laid.unwrap();
+    assert_eq!(laid.len(), leaves.len());
+    let place = |(k, p): (usize, [f32; 3])| {
         let [x, y, z] = p.map(f64::from);
-        Vec3::new(x, y, z)
+        [leaves.position(k), Vec3::new(x, y, z)]
     };
-    laid.map(place).collect()
+    laid.into_iter().enumerate().map(place).collect()
 }
 
 /// What stands of the leaves of `tree`, of `age`, once `cuts` have gone through
@@ -81,13 +86,13 @@ fn cut(tree: StandingTree, age: f64, cuts: &[f64]) -> [(Vec<Vec3>, Curve); 2] {
     })
 }
 
-/// The same, with each leaf where `places` says.
-fn cut_at(
+/// The same, with each leaf as `places` tells it.
+fn cut_at<P: Copy>(
     mut tree: StandingTree,
     age: f64,
     cuts: &[f64],
-    places: impl Fn(&GrowthSession, f64, &Instances) -> Vec<Vec3>,
-) -> [(Vec<Vec3>, Curve); 2] {
+    places: impl Fn(&GrowthSession, f64, &Instances) -> Vec<P>,
+) -> [(Vec<P>, Curve); 2] {
     let tool = CutTool::CHAINSAW;
     let mut limbs = None;
     let was = places(&tree.session, age, &tree.mesh.foliage.instances);
