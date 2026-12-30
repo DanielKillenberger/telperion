@@ -69,4 +69,7 @@ All other colliders stay as they were fitted.
 
 - Host, 30 Dec 2026: left out of `a-sawn-bough-is-parted-where-it-was-cut` as a known limit, and parked here. Built the same day: the numbers above show it helps limbs that are clear of each other.
 - Host, 30 Dec 2026: only colliders of two bodies are halved. The first version halved them on the whole tree before the cut: 12.5 % more colliders, and under Unreal's 64 a beech stump lost 21 % of its covered wood.
-- Unreal's plugin widens every collider to 15 mm. With that, five pairs that are clear in the wood still reach into each other by 5 to 10 mm in seven of the 437 cuts; before it were ten pairs in 15 cuts, by up to 24 mm. Two of the five got deeper by it, from 3 to 9 mm on a beech and from 7 to 10 mm on an oak. On a stump sawn again the worst is 12 mm. That least radius is the plugin's own and older; the bar here is asked of the colliders the core hands out.
+
+## Open
+
+- Unreal's plugin widens every collider to 15 mm. With that, five pairs that are clear in the wood still reach into each other by 5 to 10 mm in seven of the 437 cuts; before it were ten pairs in 15 cuts, by up to 24 mm. Two of the five got deeper by it, from 3 to 9 mm on a beech and from 7 to 10 mm on an oak. On a stump sawn again the worst is 12 mm. That least radius is the plugin's own and older; the bar here is asked of the colliders the core hands out. Host, 30 Dec 2026: written down, no change now.
