@@ -39,4 +39,4 @@ Measured in the core on 30 Dec 2026, on the oak of 25 years and seed 1 whose cut
 
 - No triangle is clipped, and no row or species branch is added.
 - A limb that starts over the plane and reaches under it with its own thickness still does. That stays in `a-sawn-limb-s-foot-is-cut-and-closed-as-a-solid`.
-- A foot that would reach past the edge of the bearer's face is not sawn: such a limb falls whole, as before.
+- A foot that would reach past the edge of the bearer's face is not sawn: such a limb falls whole, as before, but for the sharp bend named above.
