@@ -21,7 +21,7 @@ use telperion_core::{
     math::Vec3,
     mesh::{GrowthSession, LimbCut},
     presets::Family,
-    surface::{Bulk, Curve, CutEnd, FaceMesh, Parting, Saw},
+    surface::{Bulk, Curve, CutEnd, CutEnds, FaceMesh, Parting, Saw},
     tree::CutTool,
     wind::{LooseTwig, WindSolver},
 };
@@ -236,12 +236,12 @@ fn capsules(curve: &Curve, all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<Telp
     let mut at = [Vec::new(), Vec::new()];
     for capsule in all {
         let (a, b) = (point(capsule.a), point(capsule.b));
-        let end = cut.ends.binary_search_by_key(&capsule.run_id, |e| e.run);
+        let end = cut.ends.of(capsule.run_id).map(|(_, end)| end);
         let share = match end {
-            Err(_) if cut.parting.kept[capsule.run_id as usize] == f64::NEG_INFINITY => 0.0,
-            Err(_) => 1.0,
-            Ok(k) => {
-                let (saw, way) = (&cut.ends[k].saw, b - a);
+            None if cut.parting.kept[capsule.run_id as usize] == f64::NEG_INFINITY => 0.0,
+            None => 1.0,
+            Some(end) => {
+                let (saw, way) = (&end.saw, b - a);
                 let before = (saw.centre - a).dot(saw.axis);
                 let share = before / way.dot(saw.axis);
                 if share.is_finite() {
@@ -263,11 +263,11 @@ fn capsules(curve: &Curve, all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<Telp
                 *(if side == 0 { &mut half.b } else { &mut half.a }) = middle;
             }
             let half = match end {
-                Ok(k) if there => short_of(&cut.ends[k].saw, 0.0, side == 0, half),
+                Some(end) if there => short_of(&end.saw, 0.0, side == 0, half),
                 // The round of a limb that leaves another just over the cut.
-                Err(_) if there && side == 1 => {
+                None if there && side == 1 => {
                     let bearer = curve.runs[capsule.run_id as usize].parent;
-                    let mut ends = cut.parting.ends.iter().zip(&cut.ends);
+                    let mut ends = cut.parting.ends.iter().zip(&cut.ends.shown);
                     let end = ends.find(|(_, end)| end.run == bearer);
                     end.map_or(Some(half), |(at, end)| {
                         short_of(&end.saw, at.radius, false, half)
@@ -306,12 +306,12 @@ fn beside(end: &CutEnd, errors: &[f64]) -> Vec<FaceMesh> {
 }
 
 /// `finest` and its coarser levels on either side of the cut that leaves each
-/// limb `kept` long and has `ends`. Those are fitted to the bark.
+/// limb `kept` long and has these `ends`. Those are fitted to the bark.
 fn wood(
     finest: &OwnedWoodBuffers,
     coarser: &[WoodLevel],
     kept: &[f64],
-    ends: &mut [CutEnd],
+    ends: &mut CutEnds,
     rise: f32,
 ) -> Wood {
     let coarser = coarser.iter().map(|level| (&level.wood, level.error_m));
@@ -327,16 +327,16 @@ fn wood(
     };
     // The largest face and the finest wood each take as long as all the rest.
     let (mut faces, parts) = rayon::join(
-        || (ends.par_iter().map(|end| beside(end, &errors))).collect::<Vec<_>>(),
+        || (ends.shown.par_iter().map(|end| beside(end, &errors))).collect::<Vec<_>>(),
         || woods.par_iter().map(part).collect::<Vec<_>>(),
     );
-    let bark = ends.par_iter_mut().zip(&parts[0].1);
+    let bark = ends.shown.par_iter_mut().zip(&parts[0].1);
     bark.zip(&mut faces).for_each(|((end, (edge, _)), faces)| {
         if end.shape.fit(&edge.pieces) {
             *faces = beside(end, &errors);
         }
     });
-    let faces = faces.into_iter().zip(&*ends).enumerate();
+    let faces = faces.into_iter().zip(&ends.shown).enumerate();
     let faces = faces.map(|(k, (meshes, end))| {
         let edges = parts.iter().map(|(_, edges)| &edges[k]);
         let joined = meshes.into_iter().zip(edges).map(|(mesh, (edge, bark))| {
@@ -377,17 +377,21 @@ pub(crate) fn show(mesh: &mut TelperionMesh, family: &Family) {
             shape: curve.cut_shape(saw)?,
         })
     });
-    let mut ends: Vec<_> = shaped.collect();
-    if ends.is_empty() {
+    let mut ends = CutEnds {
+        shown: shaped.collect(),
+        hidden: Vec::new(),
+    };
+    if ends.shown.is_empty() {
         return;
     }
     let rise = bark_place(family.skeleton.seed)[1];
     let coarser = mesh.wood_levels.iter_mut().map(|level| &mut level.wood);
     for wood in [&mut mesh.wood].into_iter().chain(coarser) {
-        cut_wood::reach(wood, &curve, &ends, rise);
+        cut_wood::reach(wood, &curve, &ends.shown, rise);
     }
     let mut kept = vec![f64::INFINITY; curve.runs.len()];
-    ends.iter()
+    ends.shown
+        .iter()
         .for_each(|end| kept[end.run as usize] = end.along);
     let Wood {
         sides: [wood, _],
@@ -397,7 +401,7 @@ pub(crate) fn show(mesh: &mut TelperionMesh, family: &Family) {
     let mut solver = WindSolver::default();
     solver.set_tree(&curve, mesh.motion_rig, mesh.bounds, None, None);
     let mut table = cut::look(&family.drawn_material()).to_vec();
-    let faces = ends.iter().zip(meshes).filter_map(|(end, levels)| {
+    let faces = ends.shown.iter().zip(meshes).filter_map(|(end, levels)| {
         let run = &curve.runs[end.run as usize];
         let open = curve.run_points(run).last()?.sky_visibility;
         let face = curve.face_of(&end.saw)?;
@@ -469,7 +473,7 @@ pub(crate) fn cut_in_two(
         let falls = cut.parting.kept[face.run as usize] < kept[face.run as usize];
         faces[usize::from(falls)].push(face.clone());
     }
-    for (k, (end, levels)) in cut.ends.iter().zip(meshes).enumerate() {
+    for (k, (end, levels)) in cut.ends.shown.iter().zip(meshes).enumerate() {
         let limb = &cut.limbs.runs[k];
         let last = &cut.limbs.points[(limb.first + limb.count - 1) as usize];
         let face = Face {
@@ -503,7 +507,7 @@ pub(crate) fn cut_in_two(
     };
     let [fine, fallen] = fine;
     let order = orders(curve).map_err(map_core_error)?;
-    let order = cut.ends.iter().map(|end| order[end.run as usize]);
+    let order = cut.ends.shown.iter().map(|end| order[end.run as usize]);
     let mut fell = Some(Fell {
         parting: cut.parting.clone(),
         stood: kept.to_vec(),
@@ -522,7 +526,7 @@ pub(crate) fn cut_in_two(
     let parting = &cut.parting;
     let halves = halves.enumerate().map(|(side, all)| {
         let (((((wood, levels), leaves), organs), capsules), faces) = all;
-        let roots = cut.ends.iter().filter(|_| side == 1);
+        let roots = cut.ends.shown.iter().filter(|_| side == 1);
         let roots = roots.map(|end| (run_to_limb[end.run as usize], end.saw.centre));
         let shown = (0..=levels.len()).map(|level| Faces::of(&faces, level));
         let shown = shown.collect();

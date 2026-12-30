@@ -29,6 +29,8 @@ pub struct LimbEnd {
 pub struct Parting {
     pub kept: Vec<f64>,
     pub ends: Vec<LimbEnd>,
+    /// Where it ends limbs within the face of what bears them (`Curve::past`).
+    pub feet: Vec<LimbEnd>,
 }
 
 /// A point of a divided triangle: `share` of the way from one vertex of the
@@ -71,6 +73,24 @@ pub struct CutEnd {
     pub along: f64,
     pub saw: Saw,
     pub shape: CutShape,
+}
+
+/// What shapes all that one cut ends, each list in run order.
+#[derive(Debug, Clone, Default)]
+pub struct CutEnds {
+    pub shown: Vec<CutEnd>,
+    /// The limbs ended within the face of what bears them, each shaped as that
+    /// face is, so that its bark stops right there. They show none of their own.
+    pub hidden: Vec<CutEnd>,
+}
+
+impl CutEnds {
+    /// What ends `run`, and its place among the ends that show a face.
+    pub fn of(&self, run: u32) -> Option<(Option<usize>, &CutEnd)> {
+        let find = |ends: &[CutEnd]| ends.binary_search_by_key(&run, |end| end.run).ok();
+        let end = find(&self.shown).map(|k| (Some(k), &self.shown[k]));
+        end.or_else(|| find(&self.hidden).map(|k| (None, &self.hidden[k])))
+    }
 }
 
 impl CutEnd {
@@ -147,6 +167,7 @@ impl Curve {
         let mut out = Parting {
             kept: vec![UNKNOWN; self.runs.len()],
             ends: Vec::new(),
+            feet: Vec::new(),
         };
         let mut line = Vec::new();
         for run in 0..self.runs.len() {
@@ -158,8 +179,9 @@ impl Curve {
             }
             while let Some(run) = line.pop() {
                 let stood = before.get(run).copied().unwrap_or(f64::INFINITY);
-                out.kept[run] = if self.goes(run, region, &out) {
-                    f64::NEG_INFINITY
+                out.kept[run] = if let Some(foot) = self.past(run, region, &out) {
+                    out.feet.extend(foot.filter(|foot| foot.along < stood));
+                    foot.map_or(f64::NEG_INFINITY, |foot| foot.along.min(stood))
                 } else {
                     let end = self.entry(run, region).filter(|end| end.along < stood);
                     out.ends.extend(end);
@@ -167,31 +189,31 @@ impl Curve {
                 };
             }
         }
-        sort_by(&mut out.ends, |a, b| a.run.cmp(&b.run));
+        for ends in [&mut out.ends, &mut out.feet] {
+            sort_by(ends, |a, b| a.run.cmp(&b.run));
+        }
         out
     }
 
-    /// Whether `run` goes whole with what `cut` took of its bearer. One that
-    /// joins it past the cut may start on this side all the same, within a
-    /// bearer that leans: where it comes through the bearer's own face it is
-    /// cut there.
-    fn goes(&self, run: usize, region: &Solid, cut: &Parting) -> bool {
+    /// Of a run that joins its bearer past where `cut` ended that: what stays,
+    /// if any does. Such a one may start on this side of the cut all the same,
+    /// within a bearer that leans. Where it then comes through the bearer's own
+    /// face it is cut, and that face hides both its ends.
+    fn past(&self, run: usize, region: &Solid, cut: &Parting) -> Option<Option<LimbEnd>> {
         let first = self.points[self.runs[run].first as usize].along;
         let bearer = self.runs[run].parent;
-        let Some(&kept) = cut.kept.get(bearer as usize).filter(|&&k| k < first) else {
-            return false;
-        };
-        if kept == f64::NEG_INFINITY {
-            return true;
+        let kept = *cut.kept.get(bearer as usize).filter(|&&k| k < first)?;
+        if kept == f64::NEG_INFINITY || cut.feet.iter().any(|foot| foot.run == bearer) {
+            return Some(None);
         }
-        let Some(face) = cut.ends.iter().rev().find(|end| end.run == bearer) else {
-            // An earlier cut ended the bearer, and left of this what it left.
-            return false;
-        };
-        self.entry(run, region).is_none_or(|end| {
-            let through = end.centre.distance(face.centre) < face.radius;
-            end.met <= first || end.plane != face.plane || !through
-        })
+        // Without a new end an earlier cut ended the bearer, and what that one
+        // left of this stands.
+        let face = cut.ends.iter().rev().find(|end| end.run == bearer)?;
+        let foot = self.entry(run, region).filter(|end| {
+            let hidden = end.centre.distance(face.centre) + end.radius < face.radius;
+            end.met > first && end.plane == face.plane && hidden
+        });
+        Some(foot)
     }
 
     /// Where a run first enters `region`.
@@ -234,6 +256,32 @@ impl Curve {
                 plane,
             })
         })
+    }
+
+    /// Each of `feet` shaped as the end of its bearer among `ends`.
+    pub fn shaped(&self, feet: &[LimbEnd], ends: &[CutEnd]) -> Vec<CutEnd> {
+        let shaped = |foot: &LimbEnd| {
+            let run = &self.runs[foot.run as usize];
+            let by = ends.iter().find(|end| end.run == run.parent)?;
+            let points = self.run_points(run);
+            let on = points.partition_point(|p| p.along <= foot.along);
+            let next = points.get(on)?;
+            let axis = (next.centre - points[on.checked_sub(1)?].centre).normalized();
+            let saw = Saw {
+                run: foot.run,
+                axis,
+                centre: foot.centre,
+                radius: foot.radius,
+                ..by.saw
+            };
+            Some(CutEnd {
+                run: foot.run,
+                along: foot.along,
+                saw,
+                shape: by.shape.clone(),
+            })
+        };
+        feet.iter().filter_map(shaped).collect()
     }
 
     /// The limbs that end at `ends`, each up to there and with its face, and
@@ -299,15 +347,12 @@ fn between(a: &CurvePoint, b: &CurvePoint, share: f64) -> CurvePoint {
 
 impl Parting {
     /// The mesh's triangles by where they go, a chunk at a time, and for each
-    /// of `ends` the edge it leaves on what stays, piece by piece. The mesh
-    /// keeps what stays, with what the cut divided in chunks of its own.
-    pub fn wood(
-        &self,
-        mesh: &mut SurfaceMesh,
-        ends: &[CutEnd],
-    ) -> (Vec<PartedChunk>, Vec<BarkEdge>) {
+    /// of the shown ends of `cut` the edge it leaves on what stays, piece by
+    /// piece. The mesh keeps what stays, with what the cut divided in chunks of
+    /// its own.
+    pub fn wood(&self, mesh: &mut SurfaceMesh, cut: &CutEnds) -> (Vec<PartedChunk>, Vec<BarkEdge>) {
         let mut out = vec![PartedChunk::default(); mesh.chunks.len()];
-        let mut edges = vec![BarkEdge::default(); ends.len()];
+        let mut edges = vec![BarkEdge::default(); cut.shown.len()];
         let mut divided = Divided::default();
         let mut table = std::mem::take(&mut mesh.run_table);
         for piece in &mut table {
@@ -317,16 +362,17 @@ impl Parting {
             let first = piece.span.first_index as usize;
             let indices = &chunk.indices[first..][..piece.span.index_count as usize];
             let from = out.indices[0].len();
-            let end = ends.binary_search_by_key(&piece.run, |end| end.run).ok();
-            if let Some(end) = end {
+            if let Some((end, by)) = cut.of(piece.run) {
                 let halves = out.divided[0].len();
                 let vertex = |v: u16| {
                     let along = f64::from(chunk.coords[2 * usize::from(v)]) / 65535.0;
                     (place(chunk, v), along * mesh.along)
                 };
-                ends[end].part(indices, vertex, out, &mut edges[end]);
+                let mut hidden = BarkEdge::default();
+                let edge = end.map_or(&mut hidden, |end| &mut edges[end]);
+                by.part(indices, vertex, out, edge);
                 if let Some(p) = out.divided[0].get(halves) {
-                    edges[end].seat = (piece.chunk, p.from);
+                    edge.seat = (piece.chunk, p.from);
                 }
                 divided.add(piece, chunk, &out.divided[0][halves..]);
             } else {
@@ -358,18 +404,21 @@ impl Parting {
         if kept.is_infinite() {
             return kept < 0.0;
         }
-        let end = self.ends.binary_search_by_key(&limb, |end| end.run);
-        let kept = end.map_or(kept, |end| self.ends[end].met);
+        let end = [&self.ends, &self.feet].into_iter().find_map(|ends| {
+            let end = ends.binary_search_by_key(&limb, |end| end.run);
+            end.ok().map(|end| &ends[end])
+        });
+        let kept = end.map_or(kept, |end| end.met);
         curve.foot(limb, at).is_some_and(|foot| foot.along > kept)
     }
 
     /// Whether what stands on the bark of run `limb` at `at` falls: with the
     /// bark under it, on whichever side of the cut's own face that is.
-    pub fn bares(&self, curve: &Curve, ends: &[CutEnd], limb: u32, at: Vec3) -> bool {
-        match ends.binary_search_by_key(&limb, |end| end.run) {
-            Ok(end) => (curve.foot(limb, at))
-                .is_some_and(|foot| ends[end].beyond(at, foot.along, ends[end].near()) > 0.0),
-            Err(_) => self.kept[limb as usize] == f64::NEG_INFINITY,
+    pub fn bares(&self, curve: &Curve, cut: &CutEnds, limb: u32, at: Vec3) -> bool {
+        match cut.of(limb) {
+            Some((_, end)) => (curve.foot(limb, at))
+                .is_some_and(|foot| end.beyond(at, foot.along, end.near()) > 0.0),
+            None => self.kept[limb as usize] == f64::NEG_INFINITY,
         }
     }
 }

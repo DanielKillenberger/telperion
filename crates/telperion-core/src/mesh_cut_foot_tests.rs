@@ -66,6 +66,14 @@ fn no_shoot_s_foot_stands_out_of_the_fallen_piece() {
     }
     // The saw's own marks are 7 mm deep.
     assert!(lowest < 0.01, "wood stands {lowest} m out of the face");
+    // The trunk's face hides the foot, which shows none beside it.
+    for foot in &cut.parting.feet {
+        assert!(cut.ends.iter().all(|end| end.run != foot.run));
+        let from = cut.stems.of[foot.run as usize];
+        assert_eq!(from, cut.stems.of[trunk], "it falls with the trunk");
+        assert!(foot.centre.distance(face.centre) + foot.radius < face.radius);
+    }
+    assert!(!cut.parting.feet.is_empty());
 }
 
 #[test]
@@ -75,6 +83,13 @@ fn a_foot_left_in_the_stump_stays_there() {
     let once = curve.parting(&above(OVER), &[]);
     let feet = under(curve, &once, OVER);
     assert!(!feet.is_empty());
+    // What such a shoot bears past the cut falls with it.
+    for (run, limb) in curve.runs.iter().enumerate() {
+        let first = curve.points[limb.first as usize].along;
+        if feet.contains(&(limb.parent as usize)) && first > once.kept[limb.parent as usize] {
+            assert_eq!(once.kept[run], f64::NEG_INFINITY, "{run}");
+        }
+    }
     let higher = curve.parting(&above(3.0), &once.kept);
     assert_eq!(higher.kept, once.kept);
     // Cut under where it starts, it falls with the trunk.

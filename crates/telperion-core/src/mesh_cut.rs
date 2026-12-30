@@ -4,7 +4,7 @@
 //! so a cut takes milliseconds and what it leaves stands where it stood.
 use super::{pick::DrawnWood, GrowthSession, TreeMesh};
 use crate::math::Vec3;
-use crate::surface::{BarkEdge, Curve, CutEnd, LimbEnd, PartedChunk, Parting, Saw, Stems};
+use crate::surface::{BarkEdge, Curve, CutEnd, CutEnds, LimbEnd, PartedChunk, Parting, Saw, Stems};
 use crate::tree::{CutFace, CutTool, Grain};
 use crate::wind::LooseTwig;
 use crate::{pipeline, Error, Result, Solid};
@@ -112,7 +112,7 @@ impl StandingTree {
         let missing = Error::InvalidInput("a tree to cut needs its wood");
         let wood = self.mesh.wood.as_mut().ok_or(missing)?;
         let (wood, edges) = parting.wood(wood, &ends);
-        for (end, edge) in ends.iter_mut().zip(&edges) {
+        for (end, edge) in ends.shown.iter_mut().zip(&edges) {
             end.shape.fit(&edge.pieces);
         }
         let placed = &self.mesh.foliage.instances;
@@ -148,7 +148,7 @@ impl StandingTree {
             prickles,
             bared,
             limbs,
-            ends,
+            ends: ends.shown,
             edges,
             parting,
             before,
@@ -166,9 +166,9 @@ impl StandingTree {
 /// What a cut does to the limbs of a tree already meshed.
 pub struct LimbCut {
     pub parting: Parting,
-    /// The limbs it ended, up to their ends, and what shapes those.
+    /// The limbs it ended, up to their ends, and what shapes all it ended.
     pub limbs: Curve,
-    pub ends: Vec<CutEnd>,
+    pub ends: CutEnds,
 }
 
 impl GrowthSession {
@@ -216,11 +216,12 @@ impl GrowthSession {
             })
         };
         let ends: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
-        let ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        let shown = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        let hidden = curve.shaped(&parting.feet, &shown);
         Ok(Some(LimbCut {
             parting,
             limbs,
-            ends,
+            ends: CutEnds { shown, hidden },
         }))
     }
 
