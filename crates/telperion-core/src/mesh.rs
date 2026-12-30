@@ -598,7 +598,7 @@ impl GrowthSession {
     /// keeps the full summer leaf cohort (`SeasonPose::summer()`) alongside peak-bloom
     /// flowers (midpoint of `[opens, opens + lasts]` when the species blooms) so a GPU
     /// shader can sweep spring bloom, summer flush, and autumn senescence without
-    /// rebuilding the mesh on CPU.
+    /// rebuilding the mesh on CPU. Its twigs stand as they do at `at`.
     pub fn mesh_with_detail_full_phenology(
         &self,
         at: f64,
@@ -636,10 +636,11 @@ impl GrowthSession {
     ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
         detail.validate()?;
         validate_wood_radial_cap(wood_radial_cap)?;
-        let passed = self.season_at(at)?.passed;
+        let pipeline::grow::SeasonPose { passed, keeps, .. } = self.season_at(at)?;
         let mut owners = Vec::new();
         let summer = pipeline::grow::SeasonPose {
             passed,
+            keeps,
             ..pipeline::grow::SeasonPose::summer()
         };
         let (family_at, mut tree) =

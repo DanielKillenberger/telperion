@@ -4074,8 +4074,20 @@
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/autumn.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A light level, and a shoot's wood as a share of the widest it is read to have, are written as 16 bits of the most they can be."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/autumn.rs",
+    "site": ". min ( usize : : from ( u16 : : MAX / 2 ) )",
+    "classification": "numeric",
+    "reason": "Last summer's count of a limb's shoots is written in 15 bits. A limb bears some tens at most; one of more would show 32,767 of them until spring is over."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( r_least , limb . radius . min ( 0 . 0038 ) . max ( r_least ) )",
+    "site": ". clamp ( r_least , limb . radius . min ( WIDEST ) . max ( r_least ) )",
     "classification": "numeric",
     "reason": "A shoot's base radius stays between a living tip's and its bearer's, so no shoot thickens outward (smooth-organic-twigs R2)."
   },
@@ -4165,7 +4177,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". min ( 0 . 0038 )",
+    "site": ". min ( WIDEST )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
