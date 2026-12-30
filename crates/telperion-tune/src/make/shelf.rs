@@ -1,7 +1,7 @@
 //! The starts as files: the accepted trees kept as saved documents beside the
 //! target sheets, and what was read of each start once.
 use std::path::{Path, PathBuf};
-use std::sync::PoisonError;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use pollster::block_on;
 use serde_json::{json, Value};
@@ -20,29 +20,76 @@ const SWEEP: &str = ".sweep.json";
 pub const FOLDER: &str = "_starts";
 const ENDING: &str = ".family.json";
 
-fn saved(folder: &Path) -> Vec<Start> {
+/// The accepted trees in `folder`: each one's name and the bytes of its file.
+fn files(folder: &Path) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        let Some(id) = name.strip_suffix(ENDING) else {
-            continue;
-        };
-        let bytes = std::fs::read(entry.path()).unwrap_or_default();
-        match params::saved::read(&bytes) {
-            Ok(family) => out.push(Start::new(id, family)),
-            Err(why) => eprintln!("tune: {name} is no start: {why}"),
+        if let Some(id) = name.strip_suffix(ENDING) {
+            out.push((
+                id.to_string(),
+                std::fs::read(entry.path()).unwrap_or_default(),
+            ));
         }
     }
+    out.sort();
     out
+}
+
+fn saved(files: &[(String, Vec<u8>)]) -> Vec<Start> {
+    let read = |(id, bytes): &(String, Vec<u8>)| match params::saved::read(bytes) {
+        Ok(family) => Some(Start::new(id, family)),
+        Err(why) => {
+            eprintln!("tune: {id}{ENDING} is no start: {why}");
+            None
+        }
+    };
+    files.iter().filter_map(read).collect()
+}
+
+fn shelf(files: &[(String, Vec<u8>)]) -> Shelf {
+    let starts = starts::all(saved(files));
+    let families: Vec<_> = starts.iter().map(|s| s.family.clone()).collect();
+    let rows = sweep::rows_of(&families);
+    Shelf { starts, rows }
 }
 
 /// Every start of `species`, an accepted tree in place of a preset of its
 /// name, and the rows on the scale they give.
 pub fn of(species: &Path) -> Shelf {
-    let starts = starts::all(saved(&species.join(FOLDER)));
-    let families: Vec<_> = starts.iter().map(|s| s.family.clone()).collect();
-    let rows = sweep::rows_of(&families);
-    Shelf { starts, rows }
+    shelf(&files(&species.join(FOLDER)))
+}
+
+/// The starts of a server that outlives a change to them.
+pub struct Live {
+    folder: PathBuf,
+    /// The files last read, and the starts they gave.
+    read: Mutex<(Vec<(String, Vec<u8>)>, Arc<Shelf>)>,
+}
+
+impl Live {
+    pub fn new(species: &Path) -> Self {
+        let folder = species.join(FOLDER);
+        let files = files(&folder);
+        let shelf = Arc::new(shelf(&files));
+        Self {
+            folder,
+            read: Mutex::new((files, shelf)),
+        }
+    }
+
+    /// The starts as their files stand now. They are read again only where a
+    /// file has changed; a tree already begun keeps those it began with.
+    pub fn now(&self) -> Arc<Shelf> {
+        let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
+        let files = files(&self.folder);
+        if files != read.0 {
+            eprintln!("tune: the starts have changed and are read again");
+            let shelf = Arc::new(shelf(&files));
+            *read = (files, shelf);
+        }
+        read.1.clone()
+    }
 }
 
 /// Where the picture of every start is kept, by what they are.
@@ -158,7 +205,40 @@ fn shipped(to: &Path) -> Result<Vec<PathBuf>, Stop> {
 
 #[cfg(test)]
 mod tests {
-    use super::shipped;
+    use std::sync::Arc;
+
+    use telperion_core::params;
+    use telperion_maker::encoded;
+
+    use super::{shipped, Live, ENDING, FOLDER};
+
+    #[test]
+    fn a_changed_start_is_read_again_and_a_begun_tree_keeps_its_own() {
+        let species = std::env::temp_dir().join(format!("telperion-live-{}", std::process::id()));
+        let folder = species.join(FOLDER);
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut tree = params::by_identity(params::CATALOGUE[0].1).unwrap();
+        let mut write = |age: f64| {
+            tree.age = age;
+            let at = folder.join(format!("a-tree{ENDING}"));
+            std::fs::write(at, encoded(tree.clone()).to_string()).unwrap();
+        };
+        write(20.0);
+        let live = Live::new(&species);
+        let age = |shelf: &telperion_maker::Shelf| {
+            let found = shelf.starts.iter().find(|s| s.id == "a-tree");
+            found.map(|s| s.family.age)
+        };
+        let begun = live.now();
+        let same = Arc::ptr_eq(&begun, &live.now());
+        write(30.0);
+        let changed = live.now();
+        std::fs::remove_dir_all(&species).unwrap();
+        let gone = live.now();
+        assert!(same, "starts nobody touched are not read again");
+        let ages = [&begun, &changed, &gone].map(|shelf| age(shelf));
+        assert_eq!(ages, [Some(20.0), Some(30.0), None]);
+    }
 
     #[test]
     fn only_an_earlier_shipment_is_cleared_away() {

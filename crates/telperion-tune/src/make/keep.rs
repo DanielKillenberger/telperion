@@ -2,10 +2,11 @@
 //! whose connection drops loses no look, and the next one goes on from there.
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use telperion_maker::{record, Making};
+use telperion_maker::{record, Making, Shelf};
 
 use super::hands::now;
 use super::{views, Held};
@@ -139,8 +140,9 @@ pub fn write(held: &Held) -> Result<(), Stop> {
     moved.map_err(|e| refuse("io", format!("{}: {e}", at.display())))
 }
 
-/// The making of `slug` kept in `place`, as it stood after its last look.
-pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Held, Stop> {
+/// The making of `slug` kept in `place`, as it stood after its last look, to go
+/// on with the starts of `shelf`.
+pub fn read(slug: &str, folder: &Path, place: Place, shelf: Arc<Shelf>) -> Result<Held, Stop> {
     let at = place.at.join(STATE);
     let told = read_json(&at)?;
     record::slug(slug)?;
@@ -148,7 +150,11 @@ pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Held, Stop> {
     let photographs = views::photographs(folder, &target);
     let making = Making::unwire(&told, slug, target, photographs, now());
     let making = making.ok_or_else(|| refuse("bad-state", at.display().to_string()))?;
-    Ok(Held { making, place })
+    Ok(Held {
+        making,
+        place,
+        shelf,
+    })
 }
 
 #[cfg(test)]
@@ -202,11 +208,7 @@ mod tests {
             species: species.clone(),
             room: Room::new(2),
             card: Card::new(),
-            // It moves nothing, so no start is read for it.
-            shelf: telperion_maker::Shelf {
-                starts: shelf::of(&species).starts,
-                rows: Vec::new(),
-            },
+            starts: shelf::Live::new(&species),
         };
         let agent = || Client {
             shop: &shop,
@@ -218,7 +220,12 @@ mod tests {
         let state = |making: &Making| making.wire(0.0)["steps"].clone();
         let was = state(&making);
         let place = fresh(&folder).unwrap();
-        let held = Held { making, place };
+        let shelf = shop.starts.now();
+        let held = Held {
+            making,
+            place,
+            shelf: shelf.clone(),
+        };
         write(&held).unwrap();
         let at = held.place.at.clone();
         let args = json!({"species": "elm", "gaps": [], "left": []});
@@ -280,7 +287,7 @@ mod tests {
         assert_eq!(files(), before);
         // What a client that has left still begins is held by nobody.
         let place = take(&at, false).unwrap().unwrap();
-        second.hold(read("elm", &folder, place).unwrap());
+        second.hold(read("elm", &folder, place, shelf).unwrap());
         assert!(take(&at, false).unwrap().is_some());
         std::fs::remove_dir_all(&species).unwrap();
     }

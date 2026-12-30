@@ -170,6 +170,11 @@ The first `serve` starts a host for this build and this folder, and every later
 one joins it, so the starts are read once and memory is paid once. It leaves ten
 minutes after its last agent.
 
+A start whose file in `_starts/` changes, comes or goes is read again when the next
+tree is begun; the host need not be stopped for it. A tree under way keeps the
+starts it began with, unless its agent is lost: whoever takes it up goes on with
+those of today.
+
 - **Memory.** The script holds it to `TREE_MAKER_MEMORY` (6 GB), and it runs on
   `TREE_MAKER_THREADS` (8). Agents that grow at the same moment share threads
   and memory evenly, so a shrub does not wait for a forest tree.

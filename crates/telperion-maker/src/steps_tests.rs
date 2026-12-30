@@ -179,7 +179,7 @@ fn a_kept_bark_is_neither_coloured_nor_sized_nor_moved() {
 
 #[test]
 fn kept_twigs_are_moved_by_no_measure_and_by_no_hand() {
-    let known = ["norway-spruce", "silver-birch"].map(|id| params::by_identity(id).unwrap());
+    let known = [0, 1].map(|n| params::by_identity(params::CATALOGUE[n].1).unwrap());
     let rows = sweep::rows_of(&known);
     let starts = Vec::new();
     let maker = Maker {
