@@ -25,6 +25,7 @@ Walking through the forest of 1,024 trees, a visitor sees trees some 40 m away c
 - Host, 30 Dec 2026, from the measurement of late near leaves on a MacBook: the fade follows the slots, measured from a smoothed distance and not from the rank; seconds instead of pictures.
 - The line is kept as one over its distance, so it comes from infinity without a step. It closes on its place with a time constant of 0.6 s, the length of the fade.
 - A tree with a slot was ranked 20 % nearer than it is, to keep the last slot from changing hands each picture. That would hold a new tree back until it asks for half its detail, so it is 5 % where detail fades.
+- A fade goes by the clock alone. A ceiling on what a long picture counts for made fades longer than 0.6 s wherever pictures are uneven; without one, detail comes in at one step when a single picture takes that long.
 - A tree a falling one bears on keeps its full detail wherever it stands, as before.
 
 ## Result

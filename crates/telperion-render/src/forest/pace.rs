@@ -6,9 +6,8 @@
 
 /// Seconds a near tree's detail takes to come in or go.
 const FADE_S: f64 = 0.6;
-/// Shortest a picture counts for, so a coarse clock never stops a fade, and
-/// longest one does after a quick one, so a pause never makes detail step.
-const COUNTS_S: (f64, f64) = (0.001, 0.1);
+/// Shortest a picture counts for, so a coarse clock never stops a fade.
+const LEAST_S: f64 = 0.001;
 /// Bytes of near trees' detail written to the card in a second.
 const BYTES_PER_S: f64 = 120.0 * 1024.0 * 1024.0;
 /// Most of them in one picture.
@@ -27,20 +26,15 @@ impl Pace {
     pub(crate) fn step(&mut self, now: f64) -> (f32, usize) {
         let first = 1.0 / 60.0;
         let took = self.drawn_at.map_or(first, |at| (now - at).max(0.0));
-        let last = self.took.unwrap_or(took);
         // The shorter of two: one slow picture brings no larger load, which
-        // would make the next one slow as well.
-        let calm = took.min(last);
+        // would make the next one slow as well. A fade goes by the clock.
+        let calm = took.min(self.took.unwrap_or(took));
         (self.drawn_at, self.took) = (Some(now), Some(took));
-        let bytes = (calm.max(COUNTS_S.0) * BYTES_PER_S).min(BYTES_PER_FRAME);
-        // Among slow pictures each counts for all of its time.
-        let most = if last > COUNTS_S.1 {
-            FADE_S
-        } else {
-            COUNTS_S.1
-        };
-        let counts = took.clamp(COUNTS_S.0, most);
-        ((counts / FADE_S) as f32, bytes as usize)
+        let bytes = (calm.max(LEAST_S) * BYTES_PER_S).min(BYTES_PER_FRAME);
+        (
+            (took.clamp(LEAST_S, FADE_S) / FADE_S) as f32,
+            bytes as usize,
+        )
     }
 }
 
@@ -67,15 +61,18 @@ mod tests {
     }
 
     #[test]
-    fn a_fade_takes_as_long_where_every_picture_is_slow() {
-        let (pictures, bytes) = at(5.0);
-        assert!((pictures / 5.0 - FADE_S).abs() < 1e-3, "{pictures}");
-        assert!(bytes <= BYTES_PER_FRAME * 5.0);
-        let mut pace = Pace::default();
-        pace.step(0.0);
-        pace.step(0.15);
-        let uneven = [0.3, 0.6, 0.75].map(|now| pace.step(now).0);
-        assert!((uneven.iter().sum::<f32>() - 1.0).abs() < 1e-3);
+    fn a_fade_goes_by_the_clock_however_uneven_the_pictures_are() {
+        for took in [[0.2, 0.2, 0.2], [0.15, 0.3, 0.15], [0.05, 0.15, 0.4]] {
+            let mut pace = Pace::default();
+            pace.step(0.0);
+            pace.step(0.05);
+            let mut now = 0.05;
+            let share = took.map(|took| {
+                now += took;
+                pace.step(now).0
+            });
+            assert!((share.iter().sum::<f32>() - 1.0).abs() < 1e-3, "{share:?}");
+        }
     }
 
     #[test]
@@ -85,7 +82,7 @@ mod tests {
         let usual = usual.unwrap().1;
         let (rate, after_slow) = pace.step(4.0 / 60.0 + 3.0);
         assert!(after_slow <= usual + 1, "{after_slow} after {usual}");
-        assert!(f64::from(rate) <= COUNTS_S.1 / FADE_S + 1e-6);
+        assert_eq!(rate, 1.0, "more than a fade's time went by");
         // Pictures that all are slow are still loaded no more than the most.
         assert!(pace.step(8.0).1 <= BYTES_PER_FRAME as usize);
     }
