@@ -63,7 +63,7 @@ Where the saw goes decides as much as the seed. On seed 86 a cut at 6.21 m leave
 ## Two tests the rule touched
 
 - **The leaf of a cut cherry** (`a_cut_tree_is_drawn_with_the_leaf_it_grew`) compared the leaf drawn on one tree with the leaf a second tree grew. The two were cut a little differently and grew apart in ten years. On master that gave a miss of 7.2 times the bar on seed 10, which the test does not ask; with the rule seed 7 stood at 3.26 where 3.2 is allowed. Both sides are now asked of one tree. Then the rule changes nothing: 37 of 43 cherries keep the bar with it and without it, the worst is 1.8, and the eight the test asks all keep it. Seeds and bars are as they were. Both faults the test was written for still turn it red, put back one at a time: a cut that takes the drawn leaf and leaves the kept one (#326; the oak draws 0.893 of its leaf where 0.93 is asked), and a stub credited with whole shoots of leaf (#519; none of the eight cherries keeps the bar).
-- **Shoots through a stump** (`a_stump_grows_on_from_below_its_face`): oak 9 holds now and left the list. The test is red until that fault is cured, in a pull request stacked on this one; the host refused to add names (30 Dec 2026). Oaks 1 and 10 have leaves in the stem's top now; on oak 1 a twig of 3 mm that began beside the stem runs through it and out of the face. That is the fault of `a-shoot-does-not-grow-through-its-tree-s-older-wood`. It is no more common with the rule: over 200 seeds each, birch 39 before and 44 with it, oak 42 and 40.
+- **Shoots through a stump** (`a_stump_grows_on_from_below_its_face`): oak 9 holds now and left the list. The test is red until that fault is cured, in a pull request stacked on this one; the host refused to add names (30 Dec 2026). Oaks 1 and 10 have leaves in the stem's top now; on oak 1 a twig of 3 mm that began beside the stem runs through it and out of the face. That is the fault of `a-shoot-does-not-grow-through-its-tree-s-older-wood`. Over 200 seeds each it was seen on 39 birches before and 44 with the rule, and on 42 oaks and 40: together 81 and 84 of 400, which chance alone may leave.
 
 ## What was seen beside it
 
@@ -73,7 +73,7 @@ Where the saw goes decides as much as the seed. On seed 86 a cut at 6.21 m leave
 
 - Host, 30 Dec 2026: a spec of its own. The bar of 1.4 stays for now, and the test stays as it is on master.
 - Host, 30 Dec 2026: rule A, for 0.9, and not the younger age beside it. The bar of 1.4 does not move. Whether five of 200 may miss is put to the owner, with pictures.
-- **A change that reshuffles the trees may turn that test red** without having made anything worse: about one seed in 14 misses. Whoever meets that compares the 180 seeds before and after, not the one.
+- **A change that reshuffles the trees may turn that test red** without having made anything worse: one seed in 14 missed before rule A, and one in 40 does now. Whoever meets that compares the 180 seeds before and after, not the one.
 
 ## Acceptance Criteria
 

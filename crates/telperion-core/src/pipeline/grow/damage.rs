@@ -218,6 +218,17 @@ pub(super) fn margin(chance: f64, (by_wound, call): (f64, f64), draw: f64) -> f6
     plain + by_wound / chance * (call * (1.0 - draw / chance) - plain)
 }
 
+/// Whether the axis of the wood segment `i` stood on ends where `i` was cut from
+/// it: `i` went on from its tip, and nothing that stays does. A bud woken along
+/// the wood has the same order, and takes no axis with it.
+fn ends_axis(segs: &[Segment], keep: &[f64], i: usize) -> bool {
+    let p = segs[i].parent as usize;
+    let goes_on = |k: &Segment| k.order == segs[p].order && k.base == segs[p].tip;
+    let beside = segs.iter().zip(keep).skip(p + 1);
+    let mut stays = beside.filter(|(k, &keep)| k.parent as usize == p && k.alive() && keep > 0.0);
+    goes_on(&segs[i]) && !stays.any(|(k, _)| goes_on(k))
+}
+
 /// The axes this pass goes through for the first time. `ended` holds the
 /// keys of the ends the earlier passes of the cut left. An end met again,
 /// or carried off with the wood below it on its axis, is the same axis.
@@ -513,7 +524,8 @@ pub(super) fn sever<'a>(
             }
             let on = &arena.segs[p];
             let led = leads(&arena.segs, i, &ended.heirs);
-            if s.order == on.order && !handed.contains(&(p, None)) {
+            let axis_ends = ends_axis(&arena.segs, &keep, i);
+            if axis_ends && !handed.contains(&(p, None)) {
                 handed.push((p, None));
             }
             if led || lead[i].0 < s.order {
@@ -716,6 +728,24 @@ mod tests {
         hand_on(&mut segs, &[(1, Some(lead))], &mut BTreeSet::new());
         let shares: Vec<f32> = segs.iter().map(|s| s.recruitment).collect();
         assert_eq!(shares, [1., 0.3, 1., 0.3, 0.3, 1., 1.]);
+    }
+
+    /// A bud woken along a branch bears a shoot of the branch's own order. Cut, it
+    /// ends no axis: the branch goes on. A branch cut at its joint does end, but
+    /// not while its other fork goes on.
+    #[test]
+    fn a_woken_shoot_takes_no_axis_with_it() {
+        let mut segs = branched();
+        (segs[3].base, segs[5].base) = (segs[1].tip, [0.5, 0., 0.5]);
+        let mut keep = vec![1.; segs.len()];
+        keep[5] = 0.;
+        assert!(!ends_axis(&segs, &keep, 5));
+        keep[3] = 0.;
+        assert!(ends_axis(&segs, &keep, 3));
+        let fork = Segment { key: 8, ..segs[3] };
+        segs.push(fork);
+        keep.push(1.);
+        assert!(!ends_axis(&segs, &keep, 3));
     }
 
     /// A shoot is cut beside the tip that the same pass has just given the lead.
