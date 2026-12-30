@@ -3,7 +3,10 @@
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
-use super::{mesh, UndergrowthData, UndergrowthInstance};
+use super::{
+    beds::{self, Bed, Sight},
+    mesh, UndergrowthData,
+};
 use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
@@ -257,7 +260,8 @@ impl UndergrowthPipelines {
     }
 }
 
-/// One layer on the device: its shared mesh, its kind and its instances.
+/// One layer on the device: its shared mesh, its kind and its instances, bed
+/// by bed, drawn up to `far` metres away.
 struct Layer {
     vertices: Owned,
     indices: Owned,
@@ -265,6 +269,8 @@ struct Layer {
     kind: Owned,
     group: wgpu::BindGroup,
     instances: Option<(Owned, u32)>,
+    beds: Vec<Bed>,
+    far: f32,
 }
 
 /// Every layer uploaded, ready to draw.
@@ -314,9 +320,9 @@ impl UndergrowthGpu {
         let meshes = [mesh::tuft(), mesh::frond(), mesh::reed(), mesh::stone()];
         let mut layers = Vec::with_capacity(4);
         for (i, (shape, kind)) in meshes.iter().zip(kinds()).enumerate() {
-            let placed: &[UndergrowthInstance] = data.layers()[i];
+            let (placed, beds) = beds::lay(data.layers()[i], shape.reach());
             let instances = (counts[i] > 0).then(|| {
-                let bytes = bytemuck::cast_slice(placed);
+                let bytes = bytemuck::cast_slice(&placed);
                 (init(NAMES[i], bytes, wgpu::BufferUsages::VERTEX), counts[i])
             });
             let uniform = init(
@@ -347,6 +353,8 @@ impl UndergrowthGpu {
                 kind: uniform,
                 group,
                 instances,
+                beds,
+                far: kind.fade[1],
             });
         }
         Ok(Self { layers })
@@ -364,21 +372,28 @@ impl UndergrowthGpu {
             .sum()
     }
 
-    fn draw_layer(layer: &Layer, pass: &mut wgpu::RenderPass<'_>, stats: &mut ForestStats) {
-        let Some((instances, count)) = layer.instances.as_ref() else {
+    fn draw_layer(
+        layer: &Layer,
+        sight: &Sight,
+        pass: &mut wgpu::RenderPass<'_>,
+        stats: &mut ForestStats,
+    ) {
+        let Some((instances, _)) = layer.instances.as_ref() else {
             return;
         };
         pass.set_bind_group(1, &layer.group, &[]);
         pass.set_vertex_buffer(0, layer.vertices.slice(..));
         pass.set_vertex_buffer(1, instances.slice(..));
         pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..layer.index_count, 0, 0..*count);
-        stats.draw_calls += 1;
-        let triangles = (layer.index_count / 3).saturating_mul(*count);
-        stats.triangles = stats.triangles.saturating_add(triangles);
+        for run in sight.runs(&layer.beds, layer.far) {
+            stats.draw_calls += 1;
+            let triangles = (layer.index_count / 3).saturating_mul(run.len() as u32);
+            stats.triangles = stats.triangles.saturating_add(triangles);
+            pass.draw_indexed(0..layer.index_count, 0, run);
+        }
     }
 
-    /// Draws every layer lit into the frame, plants then stones, under the
+    /// Draws every layer in `sight` lit into the frame, plants then stones, under the
     /// scene's group and the forest's two shadow cascades.
     pub(crate) fn draw(
         &self,
@@ -386,6 +401,7 @@ impl UndergrowthGpu {
         pass: &mut wgpu::RenderPass<'_>,
         scene: &wgpu::BindGroup,
         shadow: &wgpu::BindGroup,
+        sight: &Sight,
         stats: &mut ForestStats,
     ) {
         pass.set_bind_group(0, scene, &[]);
@@ -397,7 +413,7 @@ impl UndergrowthGpu {
                 &pipelines.plant
             };
             pass.set_pipeline(pipeline);
-            Self::draw_layer(layer, pass, stats);
+            Self::draw_layer(layer, sight, pass, stats);
         }
     }
 
@@ -408,14 +424,15 @@ impl UndergrowthGpu {
         pass: &mut wgpu::RenderPass<'_>,
         scene: &wgpu::BindGroup,
         shadow: &wgpu::BindGroup,
+        sight: &Sight,
         stats: &mut ForestStats,
     ) {
         pass.set_bind_group(0, scene, &[]);
         pass.set_bind_group(2, shadow, &[]);
         pass.set_pipeline(&pipelines.plant_mirror);
-        Self::draw_layer(&self.layers[REEDS], pass, stats);
+        Self::draw_layer(&self.layers[REEDS], sight, pass, stats);
         pass.set_pipeline(&pipelines.stone_mirror);
-        Self::draw_layer(&self.layers[STONES], pass, stats);
+        Self::draw_layer(&self.layers[STONES], sight, pass, stats);
     }
 
     /// Whether the floor carries any shadow-casting stones.

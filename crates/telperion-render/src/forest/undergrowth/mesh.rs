@@ -32,6 +32,12 @@ impl GrowthMesh {
         self.indices.len() / 3
     }
 
+    /// How far it reaches from its foot, in metres.
+    pub(super) fn reach(&self) -> f32 {
+        let away = |v: &UndergrowthVertex| v.pos.iter().map(|c| c * c).sum::<f32>();
+        self.vertices.iter().map(away).fold(0.0, f32::max).sqrt()
+    }
+
     fn push(&mut self, pos: [f32; 3], rise: f32, normal: [f32; 3], hint: f32) -> u32 {
         let index = self.vertices.len() as u32;
         self.vertices.push(UndergrowthVertex {

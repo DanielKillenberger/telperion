@@ -6,6 +6,7 @@ use crate::{
         csm::{contained_in_near_cascade, NearCascadeUniform},
         passes::FrameContext,
         renderer::{ForestRenderer, ForestStats},
+        undergrowth::Sight,
     },
     pass::{pass_depth_only, Target},
     view::View,
@@ -349,6 +350,7 @@ impl ForestRenderer {
                 &mut pass,
                 self.scene.bind_group(),
                 self.csm.group(),
+                &Sight::new(ctx.camera, ctx.viewport),
                 stats,
             );
         }

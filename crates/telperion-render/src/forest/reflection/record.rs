@@ -4,6 +4,7 @@ use crate::{
     forest::{
         passes::FrameContext,
         renderer::{ForestRenderer, ForestStats},
+        undergrowth::Sight,
         ForestTier,
     },
     pass::{pass, Target},
@@ -257,6 +258,7 @@ impl ForestRenderer {
                 &mut pass,
                 scene_group,
                 shadow_group,
+                &Sight::new(&camera, target.size),
                 stats,
             );
         }

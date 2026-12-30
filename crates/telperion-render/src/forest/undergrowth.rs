@@ -1,13 +1,15 @@
 //! The forest floor's undergrowth (fn-393): meadow tufts, fern rosettes,
 //! reed beds and stones, each layer one shared procedural mesh drawn
-//! instanced at every place the caller scattered. The plants sway in the
+//! instanced at every place the caller scattered that a view holds. The plants sway in the
 //! frame's wind and fade out with distance; everything is lit by the same
 //! sun, two shadow cascades, sky and haze as the trees, the stones cast
 //! into the near cascade, and the reeds and stones stand in the creek's
 //! mirror. With no undergrowth set the forest draws exactly as before.
+mod beds;
 mod gpu;
 mod mesh;
 
+pub(crate) use beds::Sight;
 pub(crate) use gpu::{UndergrowthGpu, UndergrowthPipelines};
 
 use bytemuck::{Pod, Zeroable};
