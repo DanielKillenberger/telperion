@@ -22,3 +22,19 @@ This isolates the renderer. It does not exercise the live page.
   driver peaks nor frame times were measured on this split.
 
 The host runs the full drawing gate and live landscape check before merge.
+
+## Review and repeatable checks
+
+S1 reproduced with two separately grown eight-year birches. One had a
+single blade and one had five leaflets along a 10 cm rachis. Both announced
+the same raw blade. The reservation grew from 22,369,616 to 33,554,424
+bytes during admission. The new test requires two live leaf layers and
+no change to the reservation. The reservation distinguishes effective
+shape inputs before the meshes exist. Distinct plans that eventually
+produce identical leaves can hold a spare layer. The atlas still shares
+the baked layer by actual anatomy.
+
+The separate canvas, overlay and caller resolve test and paired program
+check passed. The two landscape loader tests use explicit Wasm setup so
+each also runs in isolation. Both passed with the local bindings. The
+whole competition file had been stopped without a result.

@@ -555,6 +555,25 @@ mod tests {
     }
 
     #[test]
+    fn announced_compound_leaf_reserves_its_own_surface() {
+        let Some(mut forest) = forest() else { return };
+        let mut simple = telperion_core::presets::Preset::SilverBirch.parameters();
+        simple.age = 8.;
+        let mut compound = simple.clone();
+        compound.canopy.leaflet_count = 5.;
+        compound.canopy.rachis_length = 0.1;
+        let stand = [simple, compound];
+        forest.reserve_materials(&stand);
+        let before = forest.gpu_bytes().material_atlas;
+        for (i, family) in stand.iter().enumerate() {
+            let built = mesh::drawn(family).unwrap();
+            forest.add_tree_streaming(&built, family, place(i)).unwrap();
+        }
+        assert_eq!(forest.material_atlas_layers(), [1, 2]);
+        assert_eq!(forest.gpu_bytes().material_atlas, before);
+    }
+
+    #[test]
     fn reserving_streamed_surfaces_keeps_pixels_and_only_allocates_distinct_layers() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();
@@ -575,7 +594,7 @@ mod tests {
         for _ in 0..2 {
             forest.clear();
             reserved.clear();
-            reserved.reserve_materials(&families).unwrap();
+            reserved.reserve_materials(&families);
             let bytes = reserved.gpu_bytes().material_atlas;
             assert_eq!(bytes, 5 * 11_184_808);
             assert_eq!(reserved.material_atlas_layers(), [0, 0]);

@@ -29,7 +29,9 @@ or wood output sizes. No new response to an undersized wood output.
 
 The host requested this independent split on 30 December 2026. The last
 wood job can ask for the largest workspace, so bind it at dispatch after
-all jobs have been prepared. Reserve by bake inputs, since several trees
-can share a surface even when their ages and seeds differ.
+all jobs have been prepared. Reserve by bark inputs and potential leaf
+surfaces. The raw blade alone misses compound leaves. The same plan can
+share space across seeds and ages, and different plans can reserve more
+than the final layer count. Assignment uses the grown leaf in every case.
 
 [Checks](../evidence/forest-shares-its-startup-workspace/RESULT.md)

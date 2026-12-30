@@ -354,11 +354,10 @@ impl ForestRenderer {
 
     /// Reserve the material arrays for a known planting before its first upload.
     /// The real assignments still follow the arrival order of its trees.
-    pub fn reserve_materials(&mut self, families: &[Family]) -> Result<()> {
-        if self.atlas.reserve(&self.gpu, families)? {
+    pub fn reserve_materials(&mut self, families: &[Family]) {
+        if self.atlas.reserve(&self.gpu, families) {
             self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         }
-        Ok(())
     }
 
     /// Unique live [bark, leaf] slices. GPU bytes also include spare capacity.

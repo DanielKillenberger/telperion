@@ -303,9 +303,10 @@ impl MaterialAtlas {
         bark || leaf
     }
 
-    /// Count the same bake keys as assignment, without claiming slots. An
-    /// unannounced family still grows the arrays on admission.
-    pub fn reserve(&mut self, gpu: &Gpu, families: &[telperion_core::Family]) -> Result<bool> {
+    /// Count potential surfaces without claiming slots. The shoot can turn
+    /// a single blade into a compound leaf or a spray, so compare its plan
+    /// inputs here. Assignment still uses the actual grown anatomy.
+    pub fn reserve(&mut self, gpu: &Gpu, families: &[telperion_core::Family]) -> bool {
         let mut bark = Vec::new();
         let mut leaf = Vec::new();
         for family in families {
@@ -314,8 +315,13 @@ impl MaterialAtlas {
             if !bark.contains(&b) {
                 bark.push(b);
             }
-            let blade = telperion_core::pipeline::executor::element(family.applied().element)?;
-            let l = leaf::inputs(&material, anatomy(&blade)?);
+            let plan = family.applied();
+            let l = (
+                leaf::inputs(&material, Anatomy::default()),
+                plan.element,
+                plan.canopy,
+                plan.traits.to_traits(),
+            );
             if !leaf.contains(&l) {
                 leaf.push(l);
             }
@@ -325,7 +331,7 @@ impl MaterialAtlas {
         if leaf {
             self.cutout = Self::cutout_group(gpu, &self.leaf);
         }
-        Ok(bark || leaf)
+        bark || leaf
     }
 
     /// The standalone renderer has one live subject, always at (0,0).
