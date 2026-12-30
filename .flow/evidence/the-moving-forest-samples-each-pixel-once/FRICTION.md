@@ -19,3 +19,31 @@ have caught the box and sphere mismatch before a card turn.
 card, then browser pipeline validation reported the downstream
 failure without the shader line. Request compilation messages from
 the modified probe module as soon as it is created.
+
+30 Dec 2026. The matched overflow replay waited over two minutes
+behind a full drawing gate and two other card users. The count itself
+was already saved. A replay fixture with both the requested and drawn
+index ends would let the CPU prepare all cuts during the gate.
+
+30 Dec 2026. Pausing on one loss changed subsequent renewal
+positions. Three of sixteen cases reached different groups at
+the turn. Also, growing the probe buffers but leaving the browser
+draw bindings unchanged lost entire trees in the enlarged control.
+Cost about four minutes. Check binding sizes, save the pre-history
+colour and compare every group's demand with the original replay.
+
+30 Dec 2026. A command guard rejected generating a temporary build
+script with inline code. Spent under a minute switching to the normal
+worktree patch and unchanged build procedure.
+
+30 Dec 2026. Reading the first comparison back before submitting
+the third let the browser retire the canvas texture. Discarded
+that run, about one minute. Queue all three copies in one turn,
+then wait for the maps together.
+
+30 Dec 2026. Re-encoding only the depth through history passes
+failed the no-cut control. Even without clipping there were
+differences across the foliage. Discarded that two-minute trial
+and used independent replays with checks on standing and near
+counts instead. A renderer-owned replay of a frozen frame would
+avoid relying on browser command interception.

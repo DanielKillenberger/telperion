@@ -693,3 +693,92 @@ an address cannot by itself guarantee joins. Check the original
 end positions, cuts, wind, coverage handoff, shadow and first-draw
 capacity. Additional vertex work, draw order on depth ties and the
 precision of the gathered crest all need measurement.
+
+### Which short draws reached the screen
+
+30 December 2026. Baseline 285d95ce5. The 391 draws include 16
+short frames, all in the eight standing outputs. The near output
+and its tight shadow were complete. There were 720,440 omitted
+triangles across the frames, counting repeated losses again.
+
+Replayed the same path with headless Vulkan WebGPU at 2560 × 1440.
+Made the vertex and index buffers and their actual bindings larger
+in the probe. Checked all eight standing groups' requested counts
+on all 391 draws against the original. Kept every pose, wind time
+and sample phase. On the short frames only, repeated the original
+index limits for both depth and colour. The full control draws the
+same pose with room already available. Holding the camera still
+for 18 extra draws at each shortage would itself change the selected
+wood on three turns, so the comparison freezes the input to that
+draw and preserves motion up to it. An extra control substitutes
+the last complete mesh of just the short groups, seen through the
+new camera. The buffers copied for that comparison are test-only.
+
+Pixels count a change greater than the given number of display
+codes in any channel, across the whole image. Raw precedes history.
+Held compares the old mesh against the full control. The maximum
+is for the short draw after history. An asterisk marks a near mesh
+that arrived at a different time during the turn, so those numbers
+include that effect. Frame 0, without any cut, matches exactly.
+
+| Frame | Missing triangles by group | Total | Raw >8 | Display >8 | >32 | Max | Held >8 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | G1 45,744 · G2 34,580 · G3 31,956 · G4 56,876 · G5 7,870 | 177,026 | 159 | 9 | 0 | 12 | 26 |
+| 73 | G7 2,988 | 2,988 | 9 | 1 | 0 | 9 | 569 |
+| 100 | G7 726 | 726 | 2 | 0 | 0 | 2 | 595 |
+| 101 | G7 726 | 726 | 1 | 0 | 0 | 3 | 762 |
+| 113 | G7 29,746 | 29,746 | 96 | 1 | 0 | 10 | 930 |
+| 126 | G7 13,438 | 13,438 | 15 | 0 | 0 | 6 | 778 |
+| 127 | G7 13,438 | 13,438 | 16 | 3 | 0 | 15 | 1106 |
+| 191 | G6 1,060 | 1,060 | 1 | 0 | 0 | 4 | 19 |
+| 305 | G0 1,170 | 1,170 | 280 | 50* | 1 | 33 | 933 |
+| 309 | G0 3,776 | 3,776 | 130 | 51* | 0 | 28 | 398 |
+| 310 | G5 864 · G6 5,690 | 6,554 | 63 | 56* | 2 | 40 | 137 |
+| 311 | G5 864 · G6 5,690 | 6,554 | 44 | 21* | 0 | 21 | 122 |
+| 313 | G1 15,484 · G4 134,088 | 149,572 | 1027 | 1327* | 265 | 132 | 312 |
+| 315 | G3 3,824 · G4 79,425 · G5 43,032 | 126,281 | 653 | 543 | 20 | 41 | 367 |
+| 316 | G4 79,425 · G5 43,032 | 122,457 | 715 | 624 | 16 | 47 | 287 |
+| 317 | G4 48,964 · G5 15,964 | 64,928 | 390 | 318 | 4 | 40 | 904 |
+
+Frame 313 drops a thin sunlit trunk at the left. The raw draw's
+near counts match there, though frame 311 in its recent history
+does not. Holding each entire last group brings that trunk back
+and reduces the pixels over 32 from 265 to 10. But across the 16
+frames it raises the number of pixels over 8 in 13 cases. On 127
+the difference rises from 3 pixels to 1,106. The camera has moved
+since these ribbons were faced and their levels chosen. Holding a
+whole group everywhere is a visible trade-off, and a large turn
+can also show past its previous view. This was a measurement only.
+
+### Sizing the first picture and the near output
+
+The peak is real. Seven standing groups started without their normal
+0.07 view margin. A step renewed all seven. Giving every group that
+margin before walking moved the demand peak to frame 0. At frames 0,
+1, 2, 10 and 60 the new demand was 339.81, 339.71, 339.63, 339.16
+and 333.83 MB. The first short frame was now 72. Thirteen frames
+still ran short, all in standing groups. Sizing the opening does
+not ensure a complete turn.
+
+The near output serves the eye and, for the detail pages, the tight
+shadow. It reserved space for half the active segments plus 500,000
+vertices, and at least three million indices in case of a carved
+trunk. The first replay had no carving. The measured high waters
+were 459,761 vertices and 1,264,485 indices on different frames.
+For this test only, with no active carving in the woodland, start
+at half the segments or 500,000 vertices, and twice the segments
+or 1,500,000 indices, whichever is greater in each case. Leave
+the usual 1/32 spare and feedback growth. The near pair fell from
+50.95 to 28.88 MB. No near draw was short. All wood allocations
+peaked at 393.50 instead of 414.89 MB. The driver peak was
+1,619 MB before the walk and 1,577 MB on it. Median 17.08 ms,
+0.51% over 20 ms. Load 19–20, provisional.
+
+A rehearsal of the entire route followed by the same 391 draws on
+the same renderer had zero short draws in the second walk. It also
+brought more detail into the near output. That pair grew to 36.72 MB
+for up to 33.43 MB of requests. Combined peak request 347.78 MB,
+peak allocation 401.35 MB. Driver peak 1,686 MB before the second
+walk, 1,611 MB during it. Median 19.28 ms, 30.69% above 20 ms at
+load 19–20. This is evidence for checking every recorded draw against
+its demand. A rehearsal alone cannot guarantee subsequent frames.
