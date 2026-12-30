@@ -18,6 +18,15 @@
 - **A limb the wind broke keeps the end it had.**
 - **The simpler models for far views end on the saw's plane too**, here and in the ones other engines get. They ended square to the limb.
 
+### A topped tree raises a new leader more often
+
+**A branch that takes over from a cut top now takes the top's share of the growth.** Until now it kept a side branch's, and on some trees it stood still or died. You change no code.
+
+- **Of 200 topped spruces in our test 5 still raise no clear leader** 15 years on, where 15 did. Of 40 as shipped none does, where 2 did.
+- **Birches, oaks and pines regain a leader more often too.** Beeches hardly change.
+- **A tree you topped in an earlier version grows on differently.** Its height stays about the same on most; a spruce whose leader had stalled may end much taller.
+- **A tree never cut is the same.**
+
 ### Cuts hold on many more trees
 
 **A cut tree that is grown again now keeps its ends, its twigs and its rings on the trees we asked, 24 seeds of each kind.** The tests had asked one or a few trees and missed faults that ordinary trees show. You change no code.

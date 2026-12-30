@@ -2467,6 +2467,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
+    "site": ". max ( lead [ i ] . 1 )",
+    "classification": "algorithm",
+    "reason": "Of a cut axis and the wood it goes with, the larger share of growth is handed on; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
+    "site": ". min ( lead [ i ] . 0 )",
+    "classification": "algorithm",
+    "reason": "The lower order of a cut axis and the wood it goes with is the one it led; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
     "site": "for a in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "The three coordinates of a segment's tip."

@@ -424,34 +424,34 @@ fn a_cut_twig_stays_the_same_stub_for_ten_years() {
 }
 
 /// Leaf drawn, in squared scales of one leaf, to a square metre of leaf grown,
-/// on `tree` in the year `region` is cut from it and ten years on.
+/// on `tree` in the year `region` is cut from it and ten years on. Both are asked
+/// of the one tree: a second one, cut along its straight wood, grew apart from it
+/// in ten years, one cherry by some 5 % of its leaf (30 Dec 2026).
 fn cover(tree: Specimen, region: Option<&Solid>) -> [f64; 2] {
     let mut family = tree.0.parameters();
     family.age = tree.1 + 10.;
     family.skeleton.seed = tree.2;
     let mut drawn = crate::mesh::GrowthSession::begin(family).unwrap();
-    let mut inner = grown(tree);
     drawn.grow_to(tree.1).unwrap();
     if let Some(region) = region {
         // The one cuts a limb by its drawn line, the other by its straight wood.
-        let (shown, grown) = (drawn.cut(region).unwrap(), inner.cut(region));
+        let (shown, grown) = (drawn.cut(region).unwrap(), grown(tree).cut(region));
         assert!((shown.removed_carbon / grown.removed_carbon - 1.0).abs() < 0.01);
     }
     [0., 10.].map(|years| {
         let at = tree.1 + years;
         drawn.grow_to(at).unwrap();
-        inner.session.grow_to(at as u32);
         let leaves = drawn.drawn_growth(at).unwrap().foliage.instances;
         let scale = |&l| leaves.reference.scale(l).powi(2);
-        let cohorts = inner.session.arena().cohorts.iter();
-        leaves.leaves.iter().map(scale).sum::<f64>() / cohorts.map(|c| c.leaf_area).sum::<f64>()
+        leaves.leaves.iter().map(scale).sum::<f64>() / drawn.crown_summary().leaf_area
     })
 }
 
 /// The leaf drawn is the leaf kept. In the year of the cut a little goes with
 /// the twigs' ends, where the saw meets the leaves standing over them; ten
 /// years on none that shows. Kept needles are not drawn by their area, cut or
-/// whole, so no spruce stands here. 41 of 48 cherries keep the bar.
+/// whole, so no spruce stands here. 37 of 43 cherries keep the bar; on five more
+/// the drawn cut and the straight one differ by over 1 % of the wood they take.
 #[test]
 fn a_cut_tree_is_drawn_with_the_leaf_it_grew() {
     assert!(lost_leaf(TREES[1]) <= 1.);

@@ -310,9 +310,15 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<(u64, u8)>) {
 ///
 /// On seeds 13 and 30 the tree used to spring up into the cut, which took the
 /// new leader again, and none followed it.
+///
+/// On the ten seeds of `STALLED` the leader once grew on with a side branch's
+/// share of the growth: it stood still, or died, and a woken shoot passed it.
+/// Five more of the seeds 1 to 200 still miss, by an open spec:
+/// `a-topped-spruce-raises-a-new-leader-on-every-seed`.
 #[test]
 fn a_topped_spruce_is_led_by_a_side_branch() {
-    for seed in (1..=36).chain([1001, 42, 123]) {
+    const STALLED: [u64; 10] = [62, 79, 114, 124, 132, 133, 134, 137, 186, 194];
+    for seed in (1..=36).chain([1001, 42, 123]).chain(STALLED) {
         let (spruce, cut, heir) = topped_spruce(seed);
         let (apex, order) = heir.unwrap_or_else(|| panic!("seed {seed}: none leads"));
         let leader = axis_top(&spruce, apex, 25);

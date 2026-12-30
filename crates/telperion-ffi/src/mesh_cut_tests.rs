@@ -639,23 +639,48 @@ fn a_step_in_a_limbs_outline_ends() {
     }
 }
 
+/// A tree of 20 years cut at 2 m by the plane that faces `normal`, and what its
+/// bark leaves open before that: some oaks have no floor under their foot.
+fn cut_young(id: &str, seed: u32, normal: [f32; 3], tool: u32) -> (Grown, [f64; 3]) {
+    let mut grown = Grown::seed(id, &[], 22, seed);
+    grown.grow(20);
+    let (_, foot) = area(&wood_triangles(&grown.seasonal(), 0));
+    let region = saw([0., 2.0, 0.], normal);
+    let mut made = unsafe { std::mem::zeroed() };
+    let named = unsafe { telperion_cut_tool(tool, &mut made) };
+    assert_eq!(named, TelperionStatus::Ok);
+    let cut_it = unsafe { telperion_session_cut(grown.0, &region, &made, ptr::null_mut()) };
+    assert_eq!(cut_it, TelperionStatus::Ok);
+    (grown, foot)
+}
+
+/// The first `count` seeds whose stem still lives two years after that cut:
+/// one that dies back has no face to show. Only its wood is asked for.
+fn stubs_that_live(id: &str, count: usize, normal: [f32; 3], tool: u32) -> Vec<u32> {
+    let lives = |&seed: &u32| {
+        let (mut grown, _) = cut_young(id, seed, normal, tool);
+        let session = |grown: &Grown| unsafe { &(*grown.0).inner };
+        let faces = session(&grown).drawn(20.0).unwrap().curve.faces;
+        let stem = faces.iter().find(|face| face.at == 0).unwrap().wood;
+        grown.grow(2);
+        session(&grown).has_living(stem)
+    };
+    let seeds: Vec<u32> = (1..=24).filter(lives).take(count).collect();
+    println!("{id}: seeds {seeds:?}");
+    assert_eq!(seeds.len(), count, "{id}: too few of 24 stubs live on");
+    seeds
+}
+
 /// A tree that was cut and grew on shows its cut wood in every mesh built of
 /// it, closed to the bark, and is cut again like any other.
 #[test]
 fn a_tree_cut_before_is_built_with_its_faces() {
-    // Oaks whose stub lives on: that of seed 7 dies back below the cut and falls.
-    for (id, seed, normal, tool) in [
+    let saws = [
         (
             "silver-birch",
-            7,
+            1,
             [0., -1., 0.],
             TELPERION_CUT_TOOL_CHAINSAW,
-        ),
-        (
-            "oregon-white-oak",
-            1,
-            [0.5, -0.866, 0.],
-            TELPERION_CUT_TOOL_AXE,
         ),
         (
             "oregon-white-oak",
@@ -663,15 +688,13 @@ fn a_tree_cut_before_is_built_with_its_faces() {
             [0.5, -0.866, 0.],
             TELPERION_CUT_TOOL_AXE,
         ),
-    ] {
-        let mut grown = Grown::seed(id, &[], 22, seed);
-        grown.grow(20);
-        let region = saw([0., 2.0, 0.], normal);
-        let mut made = unsafe { std::mem::zeroed() };
-        let named = unsafe { telperion_cut_tool(tool, &mut made) };
-        assert_eq!(named, TelperionStatus::Ok);
-        let cut_it = unsafe { telperion_session_cut(grown.0, &region, &made, ptr::null_mut()) };
-        assert_eq!(cut_it, TelperionStatus::Ok);
+    ];
+    let trees = saws.into_iter().flat_map(|(id, count, normal, tool)| {
+        let seeds = stubs_that_live(id, count, normal, tool);
+        seeds.into_iter().map(move |seed| (id, seed, normal, tool))
+    });
+    for (id, seed, normal, tool) in trees {
+        let (mut grown, foot) = cut_young(id, seed, normal, tool);
         for later in 0..2 {
             if later > 0 {
                 grown.grow(2);
@@ -682,7 +705,8 @@ fn a_tree_cut_before_is_built_with_its_faces() {
                 let view = faces(&whole, level);
                 let face = unsafe { triangles(view.positions, view.indices, view.index_count) };
                 let face = area(&face);
-                let left: f64 = (0..3).map(|c| (bark.1[c] + face.1[c]).powi(2)).sum();
+                let open = |c: usize| bark.1[c] + face.1[c] - foot[c];
+                let left: f64 = (0..3).map(|c| open(c).powi(2)).sum();
                 assert!(level > 0 || left < 1e-9, "{id} is open: {left}");
                 assert!(face.0 > 0.002, "{id} has no face");
             }
