@@ -12,6 +12,11 @@ fn above(y: f64) -> Solid {
 
 /// How many of `a` have none of `b` within `near` metres.
 fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
+    strays(a, b, near).len()
+}
+
+/// Those of `a` that have none of `b` within `near` metres.
+fn strays(a: &[Vec3], b: &[Vec3], near: f64) -> Vec<Vec3> {
     let cell = |p: Vec3| [p.x, p.y, p.z].map(|v| (v / near).floor() as i64);
     let mut grid = HashMap::<[i64; 3], Vec<Vec3>>::new();
     for &p in b {
@@ -25,21 +30,46 @@ fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
             there.is_some_and(|there| there.iter().any(|q| q.distance(p) < near))
         })
     };
-    a.iter().filter(|&&p| !found(p)).count()
+    a.iter().copied().filter(|&p| !found(p)).collect()
 }
 
-/// How many leaves differ between a tree as the saw at `height` left it and as
-/// it is built again, and how many more than there were stand there now. A place
-/// is stored to a tenth of a millimetre, over a crown the cut made smaller, so a
-/// leaf that near the saw may stand on either side of it.
-fn differ([was, is]: [&[Vec3]; 2], height: f64) -> f64 {
-    let clear = |of: &[Vec3]| -> Vec<Vec3> {
-        let off = of.iter().filter(|p| (p.y - height).abs() > 1e-4);
-        off.copied().collect()
+/// The leaves of `tree` laid within a tenth of a millimetre of a saw at `height`,
+/// where they are stored. The grower ends a twig at a joint that near below the
+/// saw, and lays it straight where it is drawn as a curve, so such a leaf may go
+/// with the one and stay with the other.
+fn by_the_saw(tree: &StandingTree, height: f64) -> Vec<Vec3> {
+    let curve = &tree.mesh.curve;
+    let near = |seat: &Seat| {
+        let line = curve.run_points(&curve.runs[seat.run() as usize]);
+        let along = f64::from(seat.along);
+        let above = line.partition_point(|p| p.along < along);
+        let above = above.clamp(1, line.len() - 1);
+        let [a, b] = [&line[above - 1], &line[above]];
+        let share = (along - a.along) / (b.along - a.along);
+        (a.centre.lerp(b.centre, share).y - height).abs() < 1e-4
     };
-    let (far, now) = (clear(was), clear(is));
-    let more = now.len().saturating_sub(was.len());
-    (more + alone(&far, is, 1e-3) + alone(&now, was, 1e-3)) as f64
+    let seats = tree.leaves.iter().enumerate();
+    let there = seats.filter(|(_, seat)| seat.as_ref().is_some_and(near));
+    let place = |(k, _)| tree.mesh.foliage.instances.position(k);
+    there.map(place).collect()
+}
+
+/// How many leaves differ between a tree as the saw left it and as it is built
+/// again, and how many more than there were stand there now. Of those `by` the
+/// saw two may: more count as well.
+fn differ([was, is]: [&[Vec3]; 2], by: &[Vec3]) -> f64 {
+    let gone = |a: &[Vec3], b: &[Vec3]| -> [usize; 2] {
+        let odd = strays(a, b, 1e-3);
+        let far = alone(&odd, by, 1e-3);
+        [far, odd.len() - far]
+    };
+    let [lost, new] = [gone(was, is), gone(is, was)];
+    let (far, near) = (lost[0] + new[0], lost[1] + new[1]);
+    let more = is.len().saturating_sub(was.len() + new[0] + new[1]);
+    if near > 0 {
+        println!("{near} of {} leaves by the saw differ", by.len());
+    }
+    (more + far + near.saturating_sub(2)) as f64
 }
 
 /// What stands of the leaves of `tree`, of `age`, once `cuts` have gone through
@@ -230,9 +260,10 @@ fn a_new_leader_keeps_its_needles_for_the_year() {
             let mut family = family.clone();
             family.skeleton.seed = seed;
             let tree = StandingTree::grow(family).unwrap();
+            let by = by_the_saw(&tree, height);
             let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
             assert!(parted.len() > 1000);
-            differ([&parted, &again], height)
+            differ([&parted, &again], &by)
         };
         over_seeds(&format!("needles over {height} m"), 24, 0.0, moved).holds(24, 0.0);
     }
@@ -335,9 +366,10 @@ fn a_shoot_the_saw_meets_inside_its_bearer_stays() {
     let mut family = birch(20.0);
     family.skeleton.seed = 22;
     let tree = StandingTree::grow(family).unwrap();
+    let by = by_the_saw(&tree, 3.46);
     let [(parted, _), (again, _)] = cut(tree, 20.0, &[3.46]);
     assert!(parted.len() > 1000);
-    assert_eq!(differ([&parted, &again], 3.46), 0.0);
+    assert_eq!(differ([&parted, &again], &by), 0.0);
 }
 
 /// Leaves that stand on the limb's own wood, as a hawthorn's do. A cut sets the
@@ -357,9 +389,10 @@ fn leaves_on_a_limb_s_own_wood_stay_where_the_saw_left_them() {
             let mut family = family.clone();
             family.skeleton.seed = seed;
             let tree = StandingTree::grow(family).unwrap();
+            let by = by_the_saw(&tree, height);
             let [(parted, _), (again, _)] = cut(tree, 20.0, &[height]);
             assert!(parted.len() > 1000);
-            differ([&parted, &again], height)
+            differ([&parted, &again], &by)
         };
         over_seeds(&format!("leaves under {height} m"), 24, 0.0, gone).holds(24, 0.0);
     }
@@ -651,10 +684,18 @@ fn rings_stay(seed: u32) -> bool {
 
 /// A saw less than a sliver over a joint leaves nothing of the piece above it.
 /// The face shows the rings of the piece below, at once and after, and the limb
-/// ends where the saw met it.
+/// ends where the saw met it. A sliver is one of the wood before its scale: at
+/// half the size the same saw may leave some of the piece above.
 #[test]
-fn a_cut_a_hair_past_a_joint_shows_the_wood_below_it() {
-    let family = birch(20.0);
+fn a_cut_a_hair_past_a_joint_shows_the_wood_that_stays() {
+    for (scale, over) in [(1.0, 5e-5), (0.5, 7.5e-5), (0.5, 2.5e-5), (2.0, 1.5e-4)] {
+        past_the_joints(scale, over);
+    }
+}
+
+fn past_the_joints(scale: f64, over: f64) {
+    let mut family = birch(20.0);
+    (family.supernatural.enabled, family.supernatural.scale) = (true, scale);
     let mut session = GrowthSession::begin(family.clone()).unwrap();
     session.grow_to(20.0).unwrap();
     let pieces = super::DrawnWood::of(&session).unwrap().pick;
@@ -663,7 +704,7 @@ fn a_cut_a_hair_past_a_joint_shows_the_wood_below_it() {
     assert_eq!(joints.len(), 8);
     for (a, b) in joints {
         let way = Vec3::new(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalized();
-        let at = Vec3::new(b[0], b[1], b[2]) + way * 5e-5;
+        let at = Vec3::new(b[0], b[1], b[2]) + way * over;
         let mut tree = StandingTree::grow(family.clone()).unwrap();
         let tool = CutTool::CHAINSAW;
         let region = Solid::from_world(
@@ -675,8 +716,14 @@ fn a_cut_a_hair_past_a_joint_shows_the_wood_below_it() {
         let shown = &severed.limbs;
         for (run, end) in shown.runs.iter().zip(&severed.parting.ends) {
             let last = shown.run_points(run).last().unwrap();
-            assert!(last.centre.distance(end.centre) < 1e-9, "at {at:?}");
-            assert!((last.radius - end.radius).abs() < 1e-9, "at {at:?}");
+            assert!(
+                last.centre.distance(end.centre) < 1e-9,
+                "scale {scale}, at {at:?}"
+            );
+            assert!(
+                (last.radius - end.radius).abs() < 1e-9,
+                "scale {scale}, at {at:?}"
+            );
         }
         tree.session.cut_with(&region, &tool).unwrap();
         let again = tree.session.drawn(20.0).unwrap().curve;
@@ -687,6 +734,6 @@ fn a_cut_a_hair_past_a_joint_shows_the_wood_below_it() {
             let face = curve.face_of(saw).unwrap();
             (face.rings.clone(), face.wood, face.seed)
         };
-        assert_eq!(face(shown), face(&again), "at {at:?}");
+        assert_eq!(face(shown), face(&again), "scale {scale}, at {at:?}");
     }
 }

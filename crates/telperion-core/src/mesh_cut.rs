@@ -114,7 +114,7 @@ impl StandingTree {
         });
         let runs = mesh.thorns.as_ref().map_or(&[][..], |t| &t.runs);
         Ok(Self {
-            drawn: DrawnWood::drawn(&tree, &owners)?,
+            drawn: DrawnWood::drawn(&tree, &owners, &pipeline::GrowInput::of(&family)?)?,
             leaves,
             flowers,
             prickles: runs.iter().copied().map(Some).collect(),
