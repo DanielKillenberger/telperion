@@ -34,6 +34,21 @@ Who asked: the host, 30 Dec 2026, from the builder's finding while looking for t
 - A level states at least how far its own corners stand off the finest, as built (`joined/levels.rs`) and again after its corners were moved (`cover.rs`, `reached`).
 - Each part is needed: with the square edge alone 191 levels still stated too little, and with the honest deviation alone single leaves had far levels more than 2 m wide.
 
+**After the first review and GitHub's run, 30 Dec 2026.**
+- Leaflets that lie over one another were counted once each in a sector's area. The outer edge is now no wider than the sector's leaflets span. Of 600 random leaves the widest far level stated 2.6 times the leaf's reach, and now 0.8; the farthest level hid up to 64 % too much sky, and now at most 2 %. R2 holds with the leaf's own reach as its bound, also for 40, 100 and 256 broad leaflets all round. The palm's levels do not change by it.
+- The measurement after the corners were moved ran on every shoot with a core too, whose rings repeat a coordinate as joined leaflets do. It now asks the family's own join. A test draws such a shoot from where it was.
+- It also stops at a corner as soon as that cannot be the farthest.
+
+| MacBook M3 Max | Before (44c6746b8) | As first reviewed | Now |
+|---|---|---|---|
+| `every_canopy_row_changes...` | 15.9 s | 113.1 s | 16.1 s |
+| `pinna_partition_roots...` | 0.4 s | 24.1 s | 0.4 s |
+| `round4_continuity...` | 3.6 s | 55.8 s | 3.6 s |
+| The palm's leaf, built once a tree | 19.6 ms | 29.5 ms | 23.9 ms |
+| A scale conifer's shoot, its levels, once a tree | 8.0 ms | 8.6 ms | 8.5 ms |
+
+The conifer's last half millisecond repeats, though nothing is measured there any more. Its cause was not looked for.
+
 **R3, the windmill palm** (4.4 m high, 41 leaves), on a screen 1080 pixels high, MacBook M3 Max. Difference is from the picture with every leaf at its finest, a pixel, of 255.
 
 | Distance | Leaf triangles before | after | Frame before | after | Difference before | after |
@@ -46,6 +61,5 @@ Who asked: the host, 30 Dec 2026, from the builder's finding while looking for t
 At 150 m the palm had lost its fans and showed light specks; now it looks like the finest. Of the 23 shipped presets and starts, no other leaf's levels change.
 
 **Known weak spots.**
-- Where many broad leaflets overlap, a flat sector has to stand for more area than the leaf covers, so it is wider than the leaf. In 3 of 400 leaves the farthest level states 1.5 to 1.7 times the leaf's reach. It is drawn only from so far that this is under half a pixel.
 - The corners of a joined leaf still move out from the middle of the whole leaf. Moving each sector's from its own middle might let the 138-triangle level be used nearer; it was not tried.
 - Frame times are of whole frames by the clock, since the card's own timer gives negative times on this Mac.

@@ -169,8 +169,9 @@ const SAME: f64 = 0.02;
 /// as makes that up. The petiole, the tip and the length stay. So does the
 /// distance it is drawn from: it stands for the leaf better than the level it
 /// was, which was drawn from there. A joined leaf's rows run across all its
-/// blades, so its corners may move far, and it is drawn from as far as they do.
-pub(super) fn keep(e: &mut Element) {
+/// blades, so its corners may move far: where the leaflets are one `sheet`, it is
+/// drawn from as far as they do.
+pub(super) fn keep(e: &mut Element, sheet: bool) {
     if e.coords.is_empty() {
         return;
     }
@@ -199,7 +200,7 @@ pub(super) fn keep(e: &mut Element) {
         );
         e.level_indices[range].copy_from_slice(&coarse);
     }
-    if alone {
+    if sheet {
         reached(e);
     }
 }

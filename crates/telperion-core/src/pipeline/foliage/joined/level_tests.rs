@@ -60,7 +60,7 @@ fn anywhere(rng: &mut Rng) -> (ElementParams, CanopyParams) {
 }
 
 /// The levels of `e` that a corner stands farther off the leaf than they say,
-/// and those that say more than twice as far as the leaf itself reaches.
+/// and those that say farther than the leaf itself reaches.
 fn astray(e: &Element, name: &str) -> Vec<String> {
     let corners = e.indices.iter().map(|&i| e.positions[i as usize]);
     let reach = corners.map(Vec3::length).fold(0., f64::max);
@@ -68,7 +68,7 @@ fn astray(e: &Element, name: &str) -> Vec<String> {
     let astray = levels.filter_map(|(k, level)| {
         let (off, states) = (off(e, k), level.deviation);
         let told = format!("{name} level {k}: {off:.4} m, states {states:.4}, the leaf {reach:.4}");
-        (off > states + 1e-9 || states > 2. * reach).then_some(told)
+        (off > states + 1e-9 || states > reach).then_some(told)
     });
     astray.collect()
 }
@@ -84,11 +84,44 @@ fn no_level_reaches_farther_than_it_states() {
             let e = frond(build_element(leaf).unwrap(), &leaf, &canopy).unwrap();
             assert!(whole(&canopy, false).0 > 1);
             let mut all = astray(&e, &n.to_string());
-            all.extend(astray(&complete(e, 1), &format!("{n} as drawn")));
+            all.extend(astray(&complete(e, 1, true), &format!("{n} as drawn")));
             all
         })
         .collect();
     assert!(all.is_empty(), "{} stray: {all:#?}", all.len());
+}
+
+/// Nor where a hundred broad leaflets lie over one another all round.
+#[test]
+fn overlapping_leaflets_make_no_level_wider_than_the_leaf() {
+    let leaf = ElementParams {
+        length: 0.1,
+        width: 0.08,
+        base_fullness: 3.,
+        tip_sharpness: 1.,
+        widest_at: 0.5,
+        cup: 0.,
+        curl: 0.,
+        ..ElementParams::default()
+    };
+    for leaflet_count in [40., 100., 256.] {
+        let canopy = CanopyParams {
+            size: 1.,
+            rosette_fronds: 5.,
+            leaflet_count,
+            leaflet_fan_spread: 1.,
+            leaflet_fan_arc: 360.,
+            leaflet_join: 0.01,
+            rachis_length: 0.001,
+            scatter: 0.,
+            size_variation: 0.,
+            ..CanopyParams::default()
+        };
+        let e = frond(build_element(leaf).unwrap(), &leaf, &canopy).unwrap();
+        let mut all = astray(&e, "built");
+        all.extend(astray(&complete(e, 1, true), "drawn"));
+        assert!(all.is_empty(), "{leaflet_count}: {all:#?}");
+    }
 }
 
 /// The same of the windmill palm the tree maker starts from.
@@ -101,7 +134,7 @@ fn the_windmill_palms_levels_say_how_far_they_reach() {
     let palm = crate::params::saved::read(&std::fs::read(start).unwrap()).unwrap();
     assert!(palm.canopy.leaflet_join > 0.);
     let raw = build_element(palm.element).unwrap();
-    let e = complete(frond(raw, &palm.element, &palm.canopy).unwrap(), 1);
+    let e = complete(frond(raw, &palm.element, &palm.canopy).unwrap(), 1, true);
     let all = astray(&e, "palm");
     assert!(all.is_empty(), "{all:#?}");
 }

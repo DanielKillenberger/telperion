@@ -207,6 +207,11 @@ fn sectors(e: &mut Element, fan: &Fan, grid: &Grid, fine: &[Part], count: usize)
                 true => (0., 2. * left / height),
                 false => (wide, 1.),
             };
+            // Leaflets that lie over one another cover no more than they span.
+            let over = grid[run.clone()].iter().flatten().flatten();
+            let over = over.map(|v| (at(*v) - middle).dot(square));
+            let (from, to) = over.fold((0., 0.), |(a, b): (f64, f64), v| (a.min(v), b.max(v)));
+            let wide = wide.min(to - from);
             let mut triangles = Vec::new();
             let start = e.positions.len() as u32;
             if left > 1e-6 * across.length() * long {

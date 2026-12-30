@@ -282,14 +282,20 @@ pub(super) fn farthest<'a>(
     triangles: impl Iterator<Item = &'a [u32; 3]> + Clone,
 ) -> f64 {
     let at = |i: u32| positions[i as usize];
-    let off = |v: &u32| {
-        let near = triangles.clone().map(|t| {
+    let mut far = 0.;
+    for v in corners {
+        let mut near = f64::INFINITY;
+        for t in triangles.clone() {
             let [a, b, c] = t.map(at);
-            distance_to_triangle(at(*v), a, b, c)
-        });
-        near.fold(f64::INFINITY, f64::min)
-    };
-    corners.map(off).fold(0., f64::max)
+            near = near.min(distance_to_triangle(at(*v), a, b, c));
+            // No nearer triangle makes this corner the farthest.
+            if near <= far {
+                break;
+            }
+        }
+        far = near.max(far);
+    }
+    far
 }
 
 /// Distance from a point to the nearest point of one triangle.
