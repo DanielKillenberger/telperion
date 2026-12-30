@@ -300,6 +300,10 @@ You change no code, and no tree changes. This is for Rust.
 - **New: `GrowthSession::tree(at)`** returns the `Tree` that `drawn(at)` builds its meshes from, its cuts among them, for a program that draws its own bark and leaves. It builds none of the tree's meshes, so it is quick. [From Rust](docs/native-entry.md#rust).
 - **The check that classifies the generator's limits reads paths on Windows**, where it failed for every file.
 
+### Shade at your feet holds still as you walk
+
+**In the forest view the light on reeds and leaves close by no longer flickers as you walk.** You change no code. A tree some 70 m off threw a little more or less shade with each of your steps, and its flecks moved on the plants right in front of you.
+
 ## 0.7.0
 
 29 Dec 2026 · Against 0.6.2. The npm package.
