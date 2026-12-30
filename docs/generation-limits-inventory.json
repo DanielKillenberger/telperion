@@ -4524,6 +4524,12 @@
     "reason": "Keeps a view without a leaf in it from dividing by nothing; it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "algorithm",
+    "reason": "Keeps a view of leaves without a size, all at one place, from dividing by nothing; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
