@@ -27,7 +27,7 @@ Walking through the forest of 1,024 trees, a visitor sees trees some 40 m away c
 - A tree with a slot was ranked 20 % nearer than it is, to keep the last slot from changing hands each picture. That would hold a new tree back until it asks for half its detail, so it is 5 % where detail fades.
 - A tree a falling one bears on keeps its full detail wherever it stands, as before.
 
-## Result so far
+## Result
 
 Measured on a MacBook with 1,024 trees at 960x540, about 16 to 20 pictures a second. The time is how long a tree takes from a tenth to nine tenths of its detail, at the median; two runs before, one after.
 
@@ -38,5 +38,7 @@ Measured on a MacBook with 1,024 trees at 960x540, about 16 to 20 pictures a sec
 | one turn in 6 s | 0.67 s | 0.48 s |
 
 - The turn is no calmer: trees that come into view there fade in their 0.6 s. It has work of its own.
-- `test:landscape` passes. The whole render library fails the same four tests as before on this Mac; two of the drawing tests (`a_forest_draws_the_same_close_bark`, `eight_unique_mixed_trees_render_calm_and_in_wind`) fail there with and without this change.
-- Open: R5. Stills and film exist but were only partly looked at, and the 35 and 45 m ones have a nearer tree in front. They are to be taken again across the river, with far trees behind near ones.
+- The table was read before the review. Since then a tree has all its detail 30 % nearer than the line, and no longer 32 %, so the walk's 4.6 s may be a little shorter now. It was not read again.
+- `test:landscape` passes on 709faca40. The whole render library failed the same four tests before and after on this Mac, read before the review; it was not run again.
+- **R5:** looked at, master 7000c2a55 beside this change, 1,024 trees. Stills at 10, 25, 35 and 45 m of an oak of 54 years across the river, with 44 trees behind it: no crown is thinner or darker, near or far. A film of the walk over the river at 2 m/s, and the same way in still air, 110 pictures at the same places a quarter of a second apart: nothing worse, on the far bank either.
+- What the pictures do not show: that a jump is gone. In still air 19 patches of 40 pixels among the trees changed by more than 3 of 255 grey levels faster before, and 17 faster after, which is no difference. The proof of the slower change is the table and `walking_past_trees_brings_detail_in_with_the_way_and_not_at_a_slot`. Whether it looks calm is for the eye to say, at the page.
