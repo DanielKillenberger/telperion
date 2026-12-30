@@ -27,14 +27,20 @@ impl Pace {
     pub(crate) fn step(&mut self, now: f64) -> (f32, usize) {
         let first = 1.0 / 60.0;
         let took = self.drawn_at.map_or(first, |at| (now - at).max(0.0));
+        let last = self.took.unwrap_or(took);
         // The shorter of two: one slow picture brings no larger load, which
         // would make the next one slow as well.
-        let calm = took.min(self.took.unwrap_or(took));
+        let calm = took.min(last);
         (self.drawn_at, self.took) = (Some(now), Some(took));
         let bytes = (calm.max(COUNTS_S.0) * BYTES_PER_S).min(BYTES_PER_FRAME);
-        // Where every picture is slow, each counts for all of its time.
-        let counts = took.clamp(COUNTS_S.0, calm.max(COUNTS_S.1));
-        ((counts / FADE_S).min(1.0) as f32, bytes as usize)
+        // Among slow pictures each counts for all of its time.
+        let most = if last > COUNTS_S.1 {
+            FADE_S
+        } else {
+            COUNTS_S.1
+        };
+        let counts = took.clamp(COUNTS_S.0, most);
+        ((counts / FADE_S) as f32, bytes as usize)
     }
 }
 
@@ -65,6 +71,11 @@ mod tests {
         let (pictures, bytes) = at(5.0);
         assert!((pictures / 5.0 - FADE_S).abs() < 1e-3, "{pictures}");
         assert!(bytes <= BYTES_PER_FRAME * 5.0);
+        let mut pace = Pace::default();
+        pace.step(0.0);
+        pace.step(0.15);
+        let uneven = [0.3, 0.6, 0.75].map(|now| pace.step(now).0);
+        assert!((uneven.iter().sum::<f32>() - 1.0).abs() < 1e-3);
     }
 
     #[test]
