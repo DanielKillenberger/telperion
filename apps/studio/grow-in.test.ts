@@ -30,9 +30,10 @@ function fakeGrowth(horizon: number, log: string[]): Growth {
   return {
     committed: () => committed,
     horizon: () => horizon,
-    growTo: (age) => { log.push(`grow ${age}`); committed = Math.max(committed, Math.ceil(age)); return committed; },
-    draw: (at) => { log.push(`draw ${at}`); return { foliageInstances: at } as unknown as Submitted; },
-    drawUnfolding: (at) => { log.push(`unfold ${at}`); return { foliageInstances: at } as unknown as Submitted; },
+    // The year is grown when its buds open, in the last quarter of it.
+    growTo: (age) => { log.push(`grow ${age}`); committed = Math.max(committed, Math.floor(age + 0.25)); return committed; },
+    draw: (at) => { expect(Math.floor(at + 0.25)).toBe(committed); log.push(`draw ${at}`); return { foliageInstances: at } as unknown as Submitted; },
+    drawUnfolding: (at) => { committed = Math.max(committed, Math.ceil(at)); log.push(`unfold ${at}`); return { foliageInstances: at } as unknown as Submitted; },
     setObstacles: (obstacles) => { log.push(`obstacles ${obstacles.map((o) => o.id).join(",")}`); },
     cut: (region) => {
       if (region.kind === "plane" && region.point[1] < 0) throw new Error("the cut leaves no tree");
@@ -68,7 +69,7 @@ function setup(horizon = 3) {
   return { log, grower, pace, held, waits };
 }
 
-it("grows in across sub-year unfolding frames per year and plays the year on the same tree", async () => {
+it("grows in across sub-year unfolding frames per year and plays the year from the tree of the summer before", async () => {
   const { log, grower, pace, held, waits } = setup(2);
   await draw(grower, held, "grow", OAK, pace());
   expect(growInAges(2)).toEqual([0.35, 0.7, 1, 1.35, 1.7, 2]);
@@ -87,7 +88,7 @@ it("grows in across sub-year unfolding frames per year and plays the year on the
   const last = await draw(grower, held, "year", structuredClone(OAK), pace());
   expect(log.filter((l) => l.startsWith("draw"))).toHaveLength(DRAWS_A_YEAR);
   expect(waits).toEqual(Array(DRAWS_A_YEAR - 1).fill(FLOOR_MS));
-  expect(log).not.toContain("begin oak");
+  expect(log.slice(0, 2)).toEqual(["dispose", "begin oak"]);
   expect(last).toEqual({ foliageInstances: 2 });
   log.length = 0;
   await draw(grower, held, "build", OAK, pace());

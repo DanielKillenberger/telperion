@@ -157,14 +157,17 @@ fn a_notched_joined_leaf_counts_the_same_whatever_its_mesh() {
 }
 
 /// The margin that cuts the notch cuts no hole in the closed part, and the leaf
-/// is counted as what it leaves, its stalks with it.
+/// is counted as what it leaves, its stalks with it. A drip tip that the join
+/// fades is counted as far as it is drawn, once.
 #[test]
 fn the_notch_cuts_the_lobes_and_not_the_sheet() {
-    for back in [0.05, 0.15, 0.3] {
-        for join in [0.1, 0.3, 0.5, 0.8] {
+    let tips = [0., 0.3].map(|tip| [0.05, 0.15, 0.3].map(|back| (tip, back)));
+    for (acumination, back) in tips.into_iter().flatten() {
+        for join in [0.1, 0.2, 0.3, 0.5, 0.8] {
             let blade = ElementParams {
                 axial_segments: 24,
                 cross_segments: 8,
+                acumination,
                 ..heart(back, 0.)
             };
             let e = leaf(blade, &hand(join, 0.001));
@@ -182,7 +185,13 @@ fn the_notch_cuts_the_lobes_and_not_the_sheet() {
             let blades = blades.as_flattened();
             let drawn = e.surface_of(blades) / (1. + cut.spill(&e, blades));
             let more = e.leaf_area() / drawn - 1.;
-            assert!((0. ..0.02).contains(&more), "{back}, {join}: {more:+}");
+            // The tip is counted straight between whole and gone, and fades so
+            // that it may show a little more leaf on the way.
+            let least = if acumination > 0. { -0.02 } else { 0. };
+            assert!(
+                (least..0.02).contains(&more),
+                "{acumination}, {back}, {join}: {more:+}"
+            );
         }
     }
 }

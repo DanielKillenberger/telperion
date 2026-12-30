@@ -267,7 +267,9 @@ pub unsafe extern "C" fn telperion_session_step_year(
         let committed = if years == 0 {
             current
         } else {
-            s.inner.grow_to(f64::from(target)).map_err(map_core_error)?
+            s.inner
+                .unfold_to(f64::from(target))
+                .map_err(map_core_error)?
         };
         if !out_committed_age.is_null() {
             unsafe {
@@ -390,6 +392,9 @@ pub unsafe extern "C" fn telperion_session_crown_summary(
 
 /// # Safety
 /// `session` must be null or valid; `out_mesh` must be null or writable.
+///
+/// The tree as it stands at `season_age`: a year's shoots grow when its buds
+/// open, and a session past the tree of the summer before refuses its winter.
 #[no_mangle]
 pub unsafe extern "C" fn telperion_session_build_mesh(
     session: *const TelperionSession,
@@ -415,7 +420,7 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             ));
         }
         let at = if season_age <= 0.0 {
-            f64::from(committed)
+            f64::from(s.inner.age())
         } else {
             season_age
         };

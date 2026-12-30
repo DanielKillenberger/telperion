@@ -159,8 +159,8 @@ pub(super) fn sheet(base: &Element, p: &CanopyParams, segments: &[Segment]) -> R
     let grid = fan.vertices(&mut e, &mut anatomy.sections);
     levels::build(&mut e, &fan, &grid);
     let free = fan.free();
-    let [_, _, _, _, lobes, rays, teeth, ..] = &mut anatomy.outline;
-    for cut in [lobes, rays, teeth] {
+    let [_, _, _, _, lobes, rays, teeth, .., tip] = &mut anatomy.outline;
+    for cut in [lobes, rays, teeth, tip] {
         *cut *= free as f32;
     }
     anatomy.vertices = 0..e.positions.len();
@@ -184,20 +184,21 @@ pub(super) fn area(
         cross_segments: 16,
         ..*leaf
     })?;
-    if let Some(a) = &mut one.anatomy {
-        // Lobes, rays and teeth, which `base` counts.
-        a.outline[4..7].fill(0.);
-    }
     let [all, within, _] = base.parts().expect("a joined leaf is no card");
     let face = one.anatomy.as_ref().map_or(0, |a| a.indices.end);
     let blade = one.surface_of(&one.indices[..face]);
     let fan = Fan::new(&one, p, segments);
+    if let Some(a) = &mut one.anatomy {
+        // Lobes, rays, teeth and the tip, which `base` counts.
+        let [_, _, _, _, lobes, rays, teeth, .., tip] = &mut a.outline;
+        [*lobes, *rays, *teeth, *tip] = [0.; 4];
+    }
     let mut e = Element::default();
     let grid = fan.vertices(&mut e, &mut Vec::new());
     let drawn = levels::fine(&e, &fan, &grid);
     let sheet = e.surface_of(&drawn) * all / blade;
-    // The notches cut what is free of the sheet, and teeth and lobes what the
-    // join leaves them of that.
+    // The notches cut what is free of the sheet, and lobes, teeth and
+    // the tip what the join leaves them of that.
     e.section_roundness = one.section_roundness;
     e.anatomy = one.anatomy.clone();
     let margin = fan.free() * (notched(&one, &one.indices[..face]) - within / all);
@@ -304,7 +305,7 @@ impl Fan {
         let order = left.chain((0..n).rev().filter(|k| k % 2 == 1));
         let (spines, blades): (Vec<_>, Vec<_>) = order.partition(|&k| segments[k].spine);
         let end = blades.iter().position(|&k| k == n - 1).unwrap_or(0);
-        Self {
+        let mut fan = Self {
             end,
             joined: blades.len(),
             segments: blades.iter().chain(&spines).map(|&k| segments[k]).collect(),
@@ -316,7 +317,10 @@ impl Fan {
             outline: outline(base.section_roundness, anatomy.outline),
             scatter: p.scatter.to_radians(),
             variation: p.size_variation,
-        }
+        };
+        // The tip fades with the join, as `sheet` draws it.
+        fan.outline[12] *= fan.free() as f32;
+        fan
     }
 
     /// How wide the blade is drawn at `t` where a notch has its margin cut, one

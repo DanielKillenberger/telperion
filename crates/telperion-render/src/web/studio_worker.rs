@@ -84,9 +84,10 @@ impl WebStudioWorker {
         self.glimpsed = None;
     }
 
-    /// Whole years grown in the retained session, or 0 when none is held.
+    /// The whole age the retained session's tree is seen at as it stands, or 0
+    /// when none is held.
     pub fn committed(&self) -> u32 {
-        self.session.as_ref().map_or(0, GrowthSession::committed)
+        self.session.as_ref().map_or(0, GrowthSession::age)
     }
 
     /// Horizon of the retained session, or 0 when none is held.
@@ -166,7 +167,8 @@ impl WebStudioWorker {
             .session
             .as_mut()
             .ok_or_else(|| JsError::new("no growth session is active in the worker"))?;
-        session.grow_to(age).map_err(core_error)
+        session.grow_to(age).map_err(core_error)?;
+        Ok(session.age())
     }
 
     /// Applies a pruning cut region to the retained session at its committed year.
@@ -202,10 +204,11 @@ impl WebStudioWorker {
             .session
             .as_mut()
             .ok_or_else(|| JsError::new("no growth session is active in the worker"))?;
-        session.grow_to(at).map_err(core_error)?;
         let (built, colouring) = if unfolding {
+            session.unfold_to(at).map_err(core_error)?;
             (session.drawn_growth(at).map_err(core_error)?, 0.0)
         } else {
+            session.grow_to(at).map_err(core_error)?;
             let c = session.seasonal_tint(at).map_err(core_error)?;
             (session.drawn(at).map_err(core_error)?, c)
         };

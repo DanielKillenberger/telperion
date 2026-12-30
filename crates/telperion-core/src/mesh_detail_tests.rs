@@ -172,23 +172,30 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
         let mut session = GrowthSession::begin(f.clone()).unwrap();
         for year in [6u16, 10, 14, 19] {
             let summer = f64::from(year);
-            session.grow_to(summer).unwrap();
-            let segs = &session.inner.arena().segs;
             let stations = |key: u64| [key.wrapping_add(1), key.wrapping_add(2)];
-            let live: std::collections::HashSet<_> = segs
-                .iter()
-                .filter(|s| s.alive() && s.terminal_alive())
-                .flat_map(|s| stations(s.key))
-                .collect();
-            let mut pending = std::collections::HashSet::new();
-            for s in segs.iter().filter(|s| s.alive() && s.birth_year == year) {
-                let parent = &segs[s.parent as usize];
-                if s.key == crate::pipeline::grow::convert::continuation_key(parent.key, year) {
-                    // An ordinary segment emits one or two stations.
-                    pending.extend(stations(parent.key));
-                }
-            }
+            let mut wintering = std::collections::HashSet::new();
             for age in [summer - 0.5, summer] {
+                session.grow_to(age).unwrap();
+                let segs = &session.inner.arena().segs;
+                // An ordinary segment emits one or two stations.
+                let live: std::collections::HashSet<_> = segs
+                    .iter()
+                    .filter(|s| s.alive() && s.terminal_alive())
+                    .flat_map(|s| stations(s.key))
+                    .collect();
+                // The tips of the winter that grow on this summer.
+                let extending = segs.iter().filter(|s| {
+                    let bearer = segs.get(s.parent as usize);
+                    s.alive()
+                        && s.birth_year == year
+                        && bearer.is_some_and(|b| {
+                            s.key == crate::pipeline::grow::convert::continuation_key(b.key, year)
+                        })
+                });
+                carried += extending
+                    .flat_map(|s| stations(segs[s.parent as usize].key))
+                    .filter(|key| wintering.contains(key))
+                    .count();
                 let (_, tree) = session
                     .tree_at_season(session.season_at(age).unwrap(), Detail::FULL, None)
                     .unwrap();
@@ -196,11 +203,8 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
                 for &(tip, first, _) in &tree.branch_crowns {
                     assert!(arms.insert(first), "two heads share a bearing arm");
                     let key = tree.nodes[tip as usize].identity.birth_order();
-                    if age < summer && pending.contains(&key) {
-                        carried += 1;
-                    } else {
-                        assert!(live.contains(&key), "crown on an internal or dead tip");
-                    }
+                    assert!(live.contains(&key), "crown on an internal or dead tip");
+                    wintering.insert(key);
                 }
             }
         }

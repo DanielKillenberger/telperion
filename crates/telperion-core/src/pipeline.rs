@@ -73,8 +73,8 @@ pub struct Request {
     /// The time of year flowers are drawn at, as a share of the year; none
     /// uses the family’s display phase plus its season advance.
     pub season: Option<f64>,
-    /// The age drawn, in years, where the tree handed over has grown on to the
-    /// end of that year; none is the tree's own age.
+    /// The age drawn, in years, where the tree handed over is played through
+    /// them; none is the tree's own.
     pub age: Option<f64>,
     /// Milliseconds from any fixed origin; stage timings are its differences.
     pub clock: fn() -> f64,
@@ -369,7 +369,7 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
     let rows = (&inputs.bloom, &inputs.plan.canopy);
     let when = (request.season, request.age);
     foliage::frond_axils::place(tree, rows, inputs.flowering, when)?;
-    foliage::place_stays(tree, &inputs.bloom, when)?;
+    foliage::place_stays(tree, &inputs.bloom, when, request.full_bloom_phenology)?;
     if tree.wood_blooms.is_empty() {
         return Ok(());
     }
@@ -464,11 +464,7 @@ pub(crate) fn from_tree_tracking(
         leaves: request.leaves || request.steps.is_some(),
         ..request
     };
-    crate::memory::stage::at(crate::memory::stage::CLOTHE);
-    let inputs = Inputs::grown(family, tree);
-    clothe(tree, &inputs, request)?;
-    grow::go_with_the_bark(tree);
-    fitted(tree);
+    let inputs = dressed(family, tree, request)?;
     // The skeleton's time keeps the clothing it always held.
     let grown = (request.clock)();
     #[cfg(feature = "geometry")]
@@ -478,6 +474,17 @@ pub(crate) fn from_tree_tracking(
     outputs.stages.skeleton_ms = grown - started;
     outputs.stages.total_ms = (request.clock)() - started;
     Ok(outputs)
+}
+
+/// Makes a grown tree the one its wood and leaves are built from: the first
+/// half of `from_tree`, which goes on to build them.
+pub(crate) fn dressed(family: &Family, tree: &mut Tree, request: Request) -> Result<Inputs> {
+    crate::memory::stage::at(crate::memory::stage::CLOTHE);
+    let inputs = Inputs::grown(family, tree);
+    clothe(tree, &inputs, request)?;
+    grow::go_with_the_bark(tree);
+    fitted(tree);
+    Ok(inputs)
 }
 
 /// Gives back what growth reserved past the tree's own length before the

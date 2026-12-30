@@ -27,7 +27,7 @@ Who asked: the host, 29 Dec 2026, as a known gap of the heart-shaped base.
 
 **Built, 30 Dec 2026.**
 - The sheet measures each blade from its notch, and has a row there and at the fork. The join is still a share of the whole blade from its base, so one that ends before the notch joins nothing: the leaf is then its separate leaflets.
-- The seam closes by degree past the notch, over as much of the blade as lies behind the stalk, a tenth of it at most. Closed at once, the full-width blades of a fan would be drawn in to a point there the moment the join passes the notch. This is the builder's choice, not the host's.
+- The seam closes by degree past the notch, over as much of the blade as lies behind the stalk, a tenth of it at most. Closed at once, the full-width blades of a fan would be drawn in to a point there the moment the join passes the notch. The builder's choice, confirmed by the host.
 - The notch stays cut at every join, where it had faded over the first tenth. Teeth and lobes of the margin fade as before, counted from the notch.
 - The cut that makes the notch would also cut holes in the closed part: a seam was said to lie at 0.75 across the blade, and the outline is narrower than that near the notch and the tip. A seam now lies at 0.75 of the outline's own width there.
 - The leaf's area is what the notch leaves of the sheet itself.
@@ -47,4 +47,9 @@ Who asked: the host, 29 Dec 2026, as a known gap of the heart-shaped base.
 - Joined far past the notch, the free lobes stand round the stalk as a ruffle in front of the sheet. That follows from the decision; no plant was looked at for it.
 - The renderer lets each separate blade droop and stir on its own and holds a joined leaf stiff. Without a notch that changes at the least join, as before. With one it changes where the blades first touch: at twice the notch, or a tenth past it if that is less. No leaf corner of the built leaf moves there, but the drawn one does.
 - Where `scatter` or `sizeVariation` is above 0, joined leaflets hang by draws that separate ones do not have. That step is as old as the join and stays.
-- `joined.rs` is 508 lines long, past the 400 the repository asks for; it was 454.
+- A drip tip fades over the join's first tenth past the notch, as it does without one. Half faded, the leaf is counted up to 1.5 % smaller than it is drawn, for the count goes straight from whole to gone.
+- `joined.rs` is about 510 lines long, past the 400 the repository asks for; it was 454.
+
+**Follow-up:** split `joined.rs`, by a change that only moves code: the fan (`Row`, `Fan`, `Finger`) into a file of its own (host, 30 Dec 2026: not in this change).
+
+**With the drip tip, 30 Dec 2026.** Joined with master's `acumination`: the sheet fades the tip and never the notch, and the area sets the tip aside beside lobes, rays and teeth, since the blade it starts from has counted it. Counted twice, a leaf with both comes out 4 to 36 % too small, which a test now refuses.

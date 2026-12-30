@@ -5,6 +5,7 @@
 //! optical-area foliage packing. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena, Segment};
+use super::autumn::{Autumn, LaidBy};
 use super::convert::BEHIND_FACE;
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan, Length, Whole};
 use super::light::LightField;
@@ -136,7 +137,7 @@ pub(super) struct Bearer {
     pub limb: Limb,
     /// The leaf it has now, or had before a cut of this year.
     pub leaf: f64,
-    level: f64,
+    pub level: f64,
 }
 
 /// The limbs that have leaf, and how those that bear twigs share it.
@@ -1207,7 +1208,6 @@ struct Stand<'a> {
 #[derive(Clone, Copy)]
 struct Crown<'a> {
     traits: &'a Traits,
-    light: &'a LightField,
     age: u32,
     stem_share: f64,
     flowering_share: f64,
@@ -1245,13 +1245,14 @@ fn seat(tree: &Tree, on: &Stand, was: Option<&Uncut>, share: f64) -> Option<(u32
 }
 
 impl Crown<'_> {
-    /// Lays the twigs of `limb`, whose middle has the light `level`, and which
-    /// bears `leaf` whole, on the wood `on`. Where a cut of this year took some
-    /// of that wood, `was` is what it was: they stand where they stood on it.
+    /// Lays the twigs of the limb `by` on the wood `on`; they flower where it
+    /// `flowers`. Where a cut of this year took some of that wood, `was` is
+    /// what it was: they stand where they stood on it.
     #[allow(clippy::too_many_arguments)]
     fn lay(
         &self,
-        (limb, level, leaf): (&Limb, f64, f64),
+        by: &LaidBy,
+        flowers: bool,
         on: &Stand,
         was: Option<&Uncut>,
         tree: &mut Tree,
@@ -1260,13 +1261,19 @@ impl Crown<'_> {
     ) -> Result<Vec<CarriedSpan>> {
         let Self {
             traits,
-            light,
             age,
             stem_share,
             flowering_share,
             floor,
             reach: r_h_max,
         } = *self;
+        let LaidBy {
+            limb,
+            level,
+            gradient,
+            leaf,
+        } = by;
+        let (level, leaf) = (*level, *leaf);
         let par_node = on.last;
         let sd = on.side;
         let leafy = 1.0 - leaf_persistence(traits);
@@ -1344,7 +1351,7 @@ impl Crown<'_> {
         };
         let bearing = Bearing {
             traits,
-            light: light.gradient(limb.middle),
+            light: *gradient,
             level,
             side: sd,
             evergreen,
@@ -1549,7 +1556,7 @@ impl Crown<'_> {
                     bare_from: 3,
                     least: 1 + usize::from(len >= node_spacing(traits)),
                     sooner: 0.0,
-                    bloom: if limb.ends && floor <= r0 {
+                    bloom: if flowers && floor <= r0 {
                         flowering_share * amp * (1.0 - hard)
                     } else {
                         0.0
@@ -1609,7 +1616,7 @@ impl Crown<'_> {
                     weight: direct,
                 });
             }
-            if limb.ends && floor <= r0 && flowering_share > 0. {
+            if flowers && floor <= r0 && flowering_share > 0. {
                 bloom_tip(tree, par_node, flowering_share * direct)?;
             }
         }
@@ -1621,7 +1628,7 @@ impl Crown<'_> {
     /// they are on the tree they are drawn on.
     fn whole(
         &self,
-        by: (&Limb, f64, f64),
+        by: &LaidBy,
         on: &Stand,
         was: &Uncut,
         mut tree: Tree,
@@ -1636,7 +1643,7 @@ impl Crown<'_> {
             shears: None,
             ended: &mut Vec::new(),
         };
-        let spans = self.lay(by, on, None, &mut tree, laid, stops)?;
+        let spans = self.lay(by, false, on, None, &mut tree, laid, stops)?;
         let twig = |tree: &Tree, s: &CarriedSpan| {
             let node = &tree.nodes[s.node as usize];
             (node.kind == NodeKind::Twig).then_some(node.identity)
@@ -1700,7 +1707,8 @@ impl Crown<'_> {
 /// Below the detail floor a primary has one straight bearing edge.
 /// Dropping whole shoots would thin the crown before prefix selection.
 /// `faces` holds the cut faces of the limbs, by run (`LimbWood`).
-/// `shears` holds the cut in progress, where one is.
+/// `shears` holds the cut in progress, where one is. Where last `autumn` is
+/// given, what flowers or fruits is what did then, on the twigs it did so on.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn append_carried_twigs(
     arena: &Arena,
@@ -1717,6 +1725,7 @@ pub(super) fn append_carried_twigs(
     scale_factor: f64,
     min_wood_radius: f64,
     shears: Option<Shears>,
+    autumn: Option<&Autumn>,
     tree: &mut Tree,
 ) -> Result<Option<CarriedCrown>> {
     let Bearers {
@@ -1735,7 +1744,6 @@ pub(super) fn append_carried_twigs(
     let mut shears = shears.filter(|_| CUTS);
     let crown = Crown {
         traits,
-        light,
         age,
         stem_share,
         flowering_share,
@@ -1804,8 +1812,35 @@ pub(super) fn append_carried_twigs(
             shears: shears.as_mut(),
             ended: &mut ended,
         };
-        let by = (limb, bearer.level, limb.leaf * spread_whole);
-        let spans = crown.lay(by, &on, was, tree, &mut laid, stops)?;
+        let then = autumn.filter(|_| was.is_none());
+        let then = then.and_then(|then| Some((then.laid(limb.key)?, then.reach)));
+        let (by, crown) = match then {
+            Some((by, reach)) => {
+                let age = age.saturating_sub(1);
+                (
+                    *by,
+                    Crown {
+                        age,
+                        reach,
+                        ..crown
+                    },
+                )
+            }
+            None => {
+                let by = LaidBy {
+                    limb: *limb,
+                    level: bearer.level,
+                    gradient: light.gradient(limb.middle),
+                    leaf: limb.leaf * spread_whole,
+                };
+                (by, crown)
+            }
+        };
+        let flowers = match autumn {
+            Some(then) => then.bore(limb.key).is_some_and(|then| then.ended),
+            None => limb.ends,
+        };
+        let spans = crown.lay(&by, flowers, &on, was, tree, &mut laid, stops)?;
         let whole = match was {
             Some(was) if drawn => {
                 let (whole, last) = was.tree();
@@ -1818,7 +1853,7 @@ pub(super) fn append_carried_twigs(
                     flank: was.flank,
                     faces: if was.sawn { &[last] } else { &[] },
                 };
-                Some(crown.whole(by, &alone, was, whole, (&spans, on.first, tree), &mut laid)?)
+                Some(crown.whole(&by, &alone, was, whole, (&spans, on.first, tree), &mut laid)?)
             }
             _ => None,
         };

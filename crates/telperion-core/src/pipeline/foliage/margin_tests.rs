@@ -33,14 +33,16 @@ fn area(leaf: &[bool]) -> f64 {
 /// a few teeth.
 fn hand(veins: f32, depth: f32, blunt: f32) -> Outline {
     [
-        0.0, 0.5, 0.7, 0.8, 0.0, depth, 1.0, 0.5, 8.0, veins, blunt, 0.0,
+        0.0, 0.5, 0.7, 0.8, 0.0, depth, 1.0, 0.5, 8.0, veins, blunt, 0.0, 0.0,
     ]
 }
 
 #[test]
 fn no_step_along_a_row_jumps() {
     // A row, its ends, and the leaves it is walked on.
-    let oak = [0.0, 0.5, 0.7, 0.8, 4.0, 0.6, 0.0, 0.0, 0.0, 7.0, 0.0, 0.0];
+    let oak = [
+        0.0, 0.5, 0.7, 0.8, 4.0, 0.6, 0.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0,
+    ];
     let mut both = oak;
     (both[6], both[9]) = (0.5, 5.0);
     let hands = [
@@ -55,6 +57,7 @@ fn no_step_along_a_row_jumps() {
         (5, [0.0, 1.0]),
         (10, [0.0, 1.0]),
         (11, [0.0, 0.3]),
+        (12, [0.0, 0.35]),
     ];
     for (row, [low, high]) in rows {
         for mut leaf in hands.into_iter().chain((row != 9).then_some(oak)) {
@@ -160,9 +163,11 @@ fn hand_without_teeth(veins: f32) -> Outline {
 #[test]
 fn a_maple_and_an_oak_are_as_they_were() {
     let maple = [
-        0.0, 0.41, 0.72, 1.25, 3.0, 1.0, 1.0, 0.42, 22.0, 7.0, 0.0, 0.0,
+        0.0, 0.41, 0.72, 1.25, 3.0, 1.0, 1.0, 0.42, 22.0, 7.0, 0.0, 0.0, 0.0,
     ];
-    let oak = [0.0, 0.55, 0.6, 0.6, 5.0, 0.64, 0.0, 0.0, 0.0, 7.0, 1.0, 0.0];
+    let oak = [
+        0.0, 0.55, 0.6, 0.6, 5.0, 0.64, 0.0, 0.0, 0.0, 7.0, 1.0, 0.0, 0.0,
+    ];
     let places = [
         [0.08, 0.1],
         [0.3, 0.3],
