@@ -1,7 +1,7 @@
 //! What packing a tree found out, small enough to keep: how wide its groups of
 //! leaves and of twigs are to be drawn. With it the tree grown again is packed
 //! for a near view without that search, into the same groups bit for bit.
-use telperion_core::steps::{CrownWidths, TwigWidths};
+use telperion_core::steps::{CrownWidths, TwigWidths, TWIG_LEVELS};
 
 use crate::device::{RenderError, Result};
 
@@ -29,14 +29,20 @@ impl GroupWidths {
         let [of, sizes, widths @ ..] = kept else {
             return Err(broken());
         };
+        if !of.is_finite() {
+            return Err(broken());
+        }
         if *of != f64::from(age) {
             return Ok(Self::default());
         }
         let (crown, _) = widths.as_chunks();
         let sizes = Some(*sizes as usize).filter(|&n| n as f64 == *sizes && n <= crown.len());
         let crown = &crown[..sizes.ok_or_else(broken)?];
-        let (twigs, over) = widths[crown.as_flattened().len()..].as_chunks();
-        if !over.is_empty() || widths.iter().any(|w| !w.is_finite()) {
+        let twigs = &widths[crown.as_flattened().len()..];
+        // The leaves' are logarithms; a twig's are metres and a factor.
+        let sound = widths.iter().all(|w| w.is_finite()) && twigs.iter().all(|&w| w > 0.0);
+        let (twigs, over) = twigs.as_chunks();
+        if !sound || !over.is_empty() || ![0, TWIG_LEVELS].contains(&twigs.len()) {
             return Err(broken());
         }
         Ok(Self {
@@ -62,9 +68,21 @@ mod tests {
             assert_eq!(GroupWidths::of(&kept, 40).unwrap(), widths);
             assert_eq!(GroupWidths::of(&kept, 41).unwrap(), Default::default());
         }
-        let nan = [40.0, 0.0, f64::NAN, 1.0];
-        for broken in [&[][..], &[40.0], &[40.0, 1.0, 0.5], &[40.0, -1.0], &nan] {
+        for broken in [&[][..], &[40.0], &[40.0, 1.0, 0.5], &[40.0, -1.0]] {
             assert!(GroupWidths::of(broken, 40).is_err(), "{broken:?}");
+        }
+        let twigs = |of: f64, wide: f64, sizes| {
+            let kept = [vec![of, 0.0], [0.01, wide].repeat(sizes)].concat();
+            GroupWidths::of(&kept, 40)
+        };
+        assert!(twigs(40.0, 1.5, TWIG_LEVELS).is_ok());
+        for (of, wide, sizes) in [
+            (40.0, 0.0, TWIG_LEVELS),
+            (40.0, f64::NAN, TWIG_LEVELS),
+            (40.0, 1.5, TWIG_LEVELS + 1),
+            (f64::NAN, 1.5, TWIG_LEVELS),
+        ] {
+            assert!(twigs(of, wide, sizes).is_err(), "{of} {wide} {sizes}");
         }
     }
 }

@@ -65,6 +65,27 @@ it("asks for a full mesh with the widths its tree's last pack left, and none aft
   pool.dispose();
 });
 
+it("leaves a late pack's widths to the tree it was asked of, not to the next with its number", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1);
+  const birch = pool.growPacked(7, "birch");
+  await pool.release(7);
+  const oak = pool.stepTree(7, "oak", 1), sent = workers[0].messages;
+  workers[0].finish(0);
+  await birch;
+  while (sent.at(-1)?.type !== "step") {
+    workers[0].finish(sent.length - 1);
+    await new Promise(resolve => setTimeout(resolve));
+  }
+  workers[0].finish(sent.length - 1);
+  await oak;
+  const mesh = pool.refineHero(7), refine = sent.at(-1);
+  workers[0].finish(sent.length - 1);
+  await mesh;
+  expect(refine).toMatchObject({ type: "refine", specId: 7, widths: undefined });
+  pool.dispose();
+});
+
 /** A pool of one worker that holds trees 3 and 5 and has just grown past
  * them, a pack of tree 3 at work and tree 3's end waiting. */
 async function swollen() {
