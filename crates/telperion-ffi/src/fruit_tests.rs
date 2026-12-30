@@ -208,14 +208,31 @@ fn fruit_at(view: &TelperionFruitView, table: i32, age: f32) -> f32 {
 
 type At = [f64; 3];
 
+/// How large the flower of an organ's transform is.
+fn flower(m: &[f32; 16]) -> f32 {
+    (m[4] * m[4] + m[5] * m[5] + m[6] * m[6]).sqrt()
+}
+
 /// Where each fruit of a kept mesh has its base on the day `now`, and how
-/// large it is.
-fn hung(fruit: &Held, now: f64, pedicel: f64) -> Vec<(At, f32)> {
+/// large it is, by what the C functions hand out.
+fn hung(mesh: &TelperionMesh, now: f64, pedicel: f64) -> Vec<(At, f32)> {
+    let fruit = Held::of(mesh);
+    let mut foliage = std::mem::MaybeUninit::uninit();
+    let flowers = unsafe {
+        let read = telperion_mesh_foliage(mesh, foliage.as_mut_ptr());
+        assert_eq!(read, TelperionStatus::Ok);
+        let all: TelperionFoliageView = foliage.assume_init();
+        let first = all.instances.add(all.leaf_count as usize);
+        std::slice::from_raw_parts(first, all.organ_count as usize)
+    };
     let mut aged = [0f32; 2];
     let read = unsafe { telperion_fruit_age(fruit.0, now, aged.as_mut_ptr()) };
     assert_eq!(read, TelperionStatus::Ok);
     let view = fruit.view();
-    let one = |(o, p): (&TelperionOrganYear, &TelperionOrganPlace)| {
+    let one = |((o, p), f): (
+        (&TelperionOrganYear, &TelperionOrganPlace),
+        &TelperionFoliageInstance,
+    )| {
         let offset = o.opening * view.spread;
         let mut table = o.table;
         let mut age = aged[0] - offset;
@@ -229,23 +246,34 @@ fn hung(fruit: &Held, now: f64, pedicel: f64) -> Vec<(At, f32)> {
         }
         let long = pedicel * f64::from(p.share);
         let base = std::array::from_fn(|k| f64::from(p.foot[k]) + long * f64::from(p.axis[k]));
-        (base, fruit_at(&view, table, age) * o.sets)
+        (
+            base,
+            fruit_at(&view, table, age) * o.sets * flower(&f.transform),
+        )
     };
     let places = fruit.places(now);
-    let all = fruit.organs().iter().zip(&places);
-    all.filter(|(o, _)| o.opening >= 0.).map(one).collect()
+    let all = fruit.organs().iter().zip(&places).zip(flowers);
+    all.filter(|((o, _), _)| o.opening >= 0.).map(one).collect()
 }
 
-/// How far the farthest of `from` hangs from the nearest of `to`.
-fn apart(from: &[At], to: &[At]) -> f64 {
+/// How far the farthest fruit of `from` over a tenth of its flower's size hangs
+/// from the nearest of `to`, and how much larger or smaller that is.
+fn apart(from: &[(At, f32)], to: &[(At, f32)]) -> (f64, f32) {
     let gap = |a: &At, b: &At| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>();
-    let near = |a: &At| to.iter().map(|b| gap(a, b)).fold(f64::INFINITY, f64::min);
-    from.iter().map(near).fold(0., f64::max).sqrt()
+    let near = |a: &(At, f32)| {
+        let all = to
+            .iter()
+            .map(|b| (gap(&a.0, &b.0).sqrt(), (a.1 - b.1).abs()));
+        all.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap()
+    };
+    let large = from.iter().filter(|f| f.1 > 0.1).map(near);
+    large.fold((0., 0.), |a, b| (a.0.max(b.0), a.1.max(b.1)))
 }
 
 /// Fruit that stays through the winter: as long as the buds are closed the
 /// mesh kept since the summer, and one built on that day, hang it where the
-/// core's own drawing does. Once they open the kept mesh is this year's tree.
+/// core's own drawing does. A mesh built once they are open has this year's
+/// twigs alone, a limit `docs/unreal-plugin.md` states.
 #[test]
 fn winter_fruit_hangs_where_the_core_draws_it() {
     let ends = [
@@ -272,37 +300,28 @@ fn winter_fruit_hangs_where_the_core_draws_it() {
         let session = unsafe { &(*grown.0).inner };
         let bloom = session.family().applied().bloom;
         let summer = 8. + (0.6 - bloom.phase(0.)).rem_euclid(1.);
-        let kept = Held::of(&grown.seasonal_at(summer));
+        let kept = grown.seasonal_at(summer);
         for now in [0.8, 0.95, 0.05, 0.15] {
             let at = summer + (now - 0.6_f64).rem_euclid(1.);
             let own = session.drawn(at).unwrap().organ.unwrap().instances;
-            let base = |m: [f32; 16]| [m[12], m[13], m[14]].map(f64::from);
-            let own: Vec<_> = (own.matrices().map(base).zip(&own.development))
-                .map(|(at, state)| (at, f32::from(state[1]) / 255.))
-                .collect();
-            let built = Held::of(&grown.seasonal_at(at));
-            for (how, held) in [("kept", &kept), ("built", &built)] {
-                let hung = hung(held, now, bloom.pedicel);
-                // A fruit about to fall is drawn by one and not by the other.
-                let over = |all: &[(At, f32)], least: f32| -> Vec<At> {
-                    let large = all.iter().filter(|f| f.1 > least);
-                    large.map(|f| f.0).collect()
-                };
-                let [a, a_all] = [0.1, 0.].map(|least| over(&own, least));
-                let [b, b_all] = [0.1, 0.].map(|least| over(&hung, least));
-                assert!(a.len() > 50, "{name}: {}", a.len());
-                let far = apart(&a, &b_all).max(apart(&b, &a_all));
+            let one = |(m, state): ([f32; 16], &[u8; 4])| {
+                let base = [m[12], m[13], m[14]].map(f64::from);
+                (base, flower(&m) * f32::from(state[1]) / 255.)
+            };
+            let own: Vec<_> = own.matrices().zip(&own.development).map(one).collect();
+            let built = grown.seasonal_at(at);
+            for (how, mesh) in [("kept", &kept), ("built", &built)] {
+                let hung = hung(mesh, now, bloom.pedicel);
+                let (there, back) = (apart(&own, &hung), apart(&hung, &own));
+                let (far, off) = (there.0.max(back.0), there.1.max(back.1));
+                let count = |all: &[(At, f32)]| all.iter().filter(|f| f.1 > 0.1).count();
+                let [drawn, hung] = [&own, &hung].map(|all| count(all));
                 println!(
-                    "{name} {how} at {now}: {} drawn, {} hung, {:.3} mm apart",
-                    a.len(),
-                    b.len(),
+                    "{name} {how} at {now}: {drawn} drawn, {hung} hung, {:.3} mm and {off:.4} apart",
                     1e3 * far
                 );
-                assert!(far < 1e-3, "{name} {how} at {now}: {far} m");
-                assert!(
-                    a.len().abs_diff(b.len()) * 50 <= a.len(),
-                    "{name} {how} at {now}"
-                );
+                assert!(drawn > 50 && drawn == hung, "{name} {how} at {now}");
+                assert!(far < 1e-3 && off < 0.01, "{name} {how} at {now}: {far} m");
             }
         }
     }
