@@ -8329,6 +8329,24 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( ALONG )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: the least places asked along a closed part; finer lobes or teeth ask more. A sampling step, not a count of anything grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( OUTWARD )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: the least places asked from a rib outwards; finer lobes or teeth ask more. A sampling step, not a count of anything grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( count ( teeth , leaf [ 8 ] ) )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: the finer of lobes and teeth sets the sampling step; it changes neither."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
     "site": ". max ( 1e - 12 )",
     "classification": "numeric",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: guards a division where a seam already lies on its ribs; not a count."

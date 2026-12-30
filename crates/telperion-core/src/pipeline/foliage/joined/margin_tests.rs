@@ -43,6 +43,21 @@ fn a_cut_margin_leaves_the_joined_part_whole() {
                 (l.lobe_depth, l.lobe_count, l.lobe_bluntness) = (1., 25, 0.);
             }),
         ),
+        (
+            "most lobes",
+            blade(|l| {
+                (l.widest_at, l.base_fullness) = (0.08, 0.25);
+                (l.lobe_depth, l.lobe_count, l.lobe_bluntness) = (1., 64, 0.);
+            }),
+        ),
+        (
+            "most round lobes and teeth",
+            blade(|l| {
+                (l.widest_at, l.base_fullness) = (0.08, 0.25);
+                (l.lobe_depth, l.lobe_count, l.lobe_bluntness) = (1., 64, 1.);
+                (l.serration_depth, l.serration_count) = (1., 96.);
+            }),
+        ),
     ];
     for ((name, leaf), sections) in kinds.into_iter().flat_map(|k| [(k, 5), (k, 40)]) {
         let leaf = ElementParams {
