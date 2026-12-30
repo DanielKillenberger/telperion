@@ -70,7 +70,7 @@ impl LiveForest {
         let surface = gpu.create_surface(wgpu::SurfaceTarget::Canvas(canvas))?;
         let config = gpu.surface_config(&surface, width, height)?;
         surface.configure(&gpu.device, &config);
-        let mut forest = ForestRenderer::new(gpu, canvas_format(&config));
+        let mut forest = ForestRenderer::with_samples(gpu, canvas_format(&config), 1);
         forest.set_upload_budget(Some(NEAR_BYTES_PER_FRAME));
         let colour = forest_colour(&mut forest, width, height);
         let camera = Camera {
@@ -181,6 +181,9 @@ fn forest_colour(
     height: u32,
 ) -> Option<wgpu::TextureView> {
     let surface = forest.surface();
+    if surface.samples == 1 {
+        forest.bind_history((width, height));
+    }
     (surface.samples > 1).then(|| {
         let view = attachment_with_usage(
             forest.gpu(),

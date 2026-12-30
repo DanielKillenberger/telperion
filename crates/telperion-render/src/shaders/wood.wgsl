@@ -117,11 +117,15 @@ fn vertex(
 // The depth prepass: the wood's depth alone, so the bark below runs once a
 // pixel rather than once for every surface the pixel's ray crosses.
 @fragment
-fn depth_only() {}
+fn depth_only(in: Varying) {
+    if (uncovered_strip(in.clip.xy, in.relief.x)) { discard; }
+}
 
 @fragment
-fn depth_fade(@builtin(position) clip: vec4<f32>) {
-    if (u.plate_profile.w > 0.0 && bayer4x4(clip.xy) >= u.plate_profile.w) {
+fn depth_fade(in: Varying) {
+    let clip = in.clip;
+    if (uncovered_strip(clip.xy, in.relief.x)) { discard; }
+    if (u.plate_profile.w > 0.0 && fade_threshold(clip.xy) >= u.plate_profile.w) {
         discard;
     }
 }
@@ -147,7 +151,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     // A shoot under a pixel is lit as the whole of its round, not at one point.
     let to_eye = normalize(u.eye.xyz - in.world);
     let course = round_course(dx, dy, in.surface.yz, dpdx(in.surface.yz), dpdy(in.surface.yz));
-    let opacity = wood_alpha(in.relief.x, in.strip.x);
+    let opacity = select(wood_alpha(in.relief.x, in.strip.x), 1.0, u.sky.w < 0.0);
     let whole = round_mean(course, to_eye, u.sun_direction.xyz);
     let resolved = round_resolved(in.strip.y * in.clip.w * u.eye.w); // WHOLE
     // A face has a side of its own however thin its limb. // CUT
@@ -261,7 +265,7 @@ fn fragment(in: Varying) -> @location(0) vec4<f32> {
 @fragment
 fn fragment_fade(in: Varying) -> @location(0) vec4<f32> {
     let out = shade_wood(in);
-    if (u.plate_profile.w > 0.0 && bayer4x4(in.clip.xy) >= u.plate_profile.w) {
+    if (u.plate_profile.w > 0.0 && fade_threshold(in.clip.xy) >= u.plate_profile.w) {
         discard;
     }
     return out;

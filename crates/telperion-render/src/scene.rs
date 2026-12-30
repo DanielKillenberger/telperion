@@ -25,6 +25,8 @@ use crate::{
 mod beside;
 mod frame;
 mod person;
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) use frame::axes;
 pub(crate) use frame::{write_tree_uniforms, FrameInput};
 pub(crate) use telperion_materials::BandShares;
 /// The scene row - the sun, the sky and the ground as numbers - and the room's
@@ -217,6 +219,7 @@ pub struct Scene {
     pub(crate) bank_side: f32,
     pub(crate) diagnostic: crate::DiagnosticMode,
     /// Additional displacement of the projection, in pixels.
+    pub(crate) sample_phase: Option<u8>,
     pub(crate) pixel_offset: [f32; 2],
     /// The sky as light, which every group over a frame block binds
     /// beside it and the frame bakes again when its row changed.
@@ -488,6 +491,7 @@ impl Scene {
             foliage_prefix: 1.0,
             organ_prefix: 1.0,
             diagnostic: Default::default(),
+            sample_phase: None,
             pixel_offset: [0.; 2],
             scatter: 0.0,
             bank_side: 0.0,

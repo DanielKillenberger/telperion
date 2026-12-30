@@ -37,6 +37,7 @@ pub(crate) struct FrameInput<'a> {
     pub scatter: f32,
     pub bank_side: f32,
     pub diagnostic: crate::DiagnosticMode,
+    pub sample_phase: Option<u8>,
     pub pixel_offset: [f32; 2],
     /// Hero Bayer 4x4 screen-door crossfade threshold in (0, 1); 0 when dormant.
     pub hero_fade: f32,
@@ -121,6 +122,7 @@ impl Scene {
         let mut input = self.frame_input(row);
         // Sample the same fraction of a mirror texel. The water reads it
         // upside down, so a displacement up the frame goes down the mirror.
+        input.sample_phase = None;
         input.pixel_offset[1] = -input.pixel_offset[1];
         input.wind_frame = [0.; 4]; // mirror wood comes from the static arena
         write_tree_uniforms(
@@ -166,6 +168,7 @@ impl Scene {
             scatter: self.scatter,
             bank_side: self.bank_side,
             diagnostic: self.diagnostic,
+            sample_phase: self.sample_phase,
             pixel_offset: self.pixel_offset,
             hero_fade: 0.0,
             organ_hidden: 0.0,
@@ -223,7 +226,18 @@ pub(crate) fn write_tree_uniforms(
     view: View,
 ) -> crate::ibl::Key {
     let mut uniforms = build_uniforms(input, camera, viewport, light, view);
-    offset_projection(&mut uniforms, input.pixel_offset);
+    if let Some(phase) = input.sample_phase {
+        // A centred eight-position Halton cycle. Keep the fog stratification
+        // independent of the live offset. Explicit stills set their own.
+        let i = usize::from(phase);
+        let x = [8., 4., 12., 2., 10., 6., 14., 1.][i] / 16. - 57. / 128.;
+        let y = [3., 6., 1., 4., 7., 2., 5., 8.][i] / 9. - 0.5;
+        offset_projection(&mut uniforms, [x, y]);
+        uniforms.shadow_offset[3] = 0.;
+        uniforms.sky[3] = -1. - f32::from(phase);
+    } else {
+        offset_projection(&mut uniforms, input.pixel_offset);
+    }
     // Of the air the bake reads the glow and the valley's sky; the haze's
     // distance and the ground's reach are the frame's alone.
     let [glow, _, _, valley] = uniforms.atmosphere;
@@ -710,7 +724,7 @@ fn organ(
 /// how far a pixel at the edge of the frame leans off that in each direction.
 /// A ray through the frame is the forward axis plus the two, so the sky can be
 /// read per pixel without the projection being inverted.
-fn axes(camera: &crate::Camera, aspect: f64) -> (Vec3, Vec3, Vec3) {
+pub(crate) fn axes(camera: &crate::Camera, aspect: f64) -> (Vec3, Vec3, Vec3) {
     let forward = (camera.target - camera.position).normalized();
     let right = forward.cross(Vec3::Y).normalized();
     let up = right.cross(forward);
@@ -882,6 +896,7 @@ mod tests {
                 scatter: 0.0,
                 bank_side: 0.0,
                 diagnostic: Default::default(),
+                sample_phase: None,
                 pixel_offset: [0.; 2],
                 hero_fade: 0.0,
                 organ_hidden: 0.0,

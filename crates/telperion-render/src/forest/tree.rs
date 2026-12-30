@@ -558,6 +558,7 @@ impl ForestTree {
             scatter: 0.0,
             bank_side: 0.0,
             diagnostic: scene.diagnostic,
+            sample_phase: scene.sample_phase,
             pixel_offset: scene.pixel_offset,
             hero_fade: 0.0,
             organ_hidden: 1.0 - blossom_scales(self.detail_blend)[1],

@@ -212,6 +212,7 @@ fn vertex(
 }
 
 struct DepthVarying {
+    @location(1) share: f32,
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) @interpolate(flat) fade: f32,
 };
@@ -252,14 +253,18 @@ fn depth_vertex(
     if (slot != CARVING_NONE && !is_clay()) {
         world_pos += world_nrm * carved_offset(slot, position, radius);
     }
-    return DepthVarying(u.view_projection * vec4<f32>(world_pos, 1.0), tree.pos_yaw.w);
+    let share = section_relief(normal.z, 0.0, 0.0, section_lane(normal.yz)).x;
+    return DepthVarying(share, u.view_projection * vec4<f32>(world_pos, 1.0), tree.pos_yaw.w);
 }
 
 @fragment
-fn depth_only() {}
+fn depth_sample(in: DepthVarying) {
+    if (uncovered_strip(in.clip.xy, in.share)) { discard; }
+}
 
 @fragment
 fn depth_fade_only(in: DepthVarying) {
+    if (uncovered_strip(in.clip.xy, in.share)) { discard; }
     if (mid_fade_discard(in.clip, in.fade)) {
         discard;
     }
@@ -462,7 +467,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let ny = dpdy(n);
     let to_eye = normalize(u.eye.xyz - in.world);
     let course = round_course(dpdx(in.world), dpdy(in.world), in.surface.yz, dpdx(in.surface.yz), dpdy(in.surface.yz));
-    let opacity = wood_alpha(in.relief.x, in.strip.x);
+    let opacity = select(wood_alpha(in.relief.x, in.strip.x), 1.0, u.sky.w < 0.0);
     let whole = round_mean(course, to_eye, u.sun_direction.xyz);
     let resolved = round_resolved(in.strip.y * in.clip.w * u.eye.w);
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);

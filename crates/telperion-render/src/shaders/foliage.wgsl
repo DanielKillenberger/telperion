@@ -440,7 +440,7 @@ fn depth_coverage(in: Varying) -> LeafPixel {
     let raw_field = textureSample(leaf_atlas_b, leaf_clamp, uv, i32(u.atlas_layers.y)).z;
     let field = leaf_edge_cut(wcoord, raw_field, unit.seed_edge, unit.ragged, u.phenology.x);
     let alpha = leaf_alpha(field, wcoord, u.crown_shade.z > 0.0);
-    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
+    if (single_sample && !covered_leaf(in.clip.xy, alpha, leaf_of(in))) { discard; }
     return leaf_pixel(in, vec4f(0,0,0,alpha));
 }
 
@@ -448,7 +448,7 @@ fn depth_coverage(in: Varying) -> LeafPixel {
 fn depth_fade(in: Varying) -> LeafPixel {
     let clip = in.clip;
     let out = depth_coverage(in);
-    if (u.plate_profile.w > 0.0 && bayer4x4(clip.xy) >= u.plate_profile.w) {
+    if (u.plate_profile.w > 0.0 && fade_threshold(clip.xy) >= u.plate_profile.w) {
         discard;
     }
     return out;
@@ -522,7 +522,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let cut_field = leaf_edge_cut(wcoord, surface.z, unit.seed_edge, unit.ragged, u.phenology.x);
     let alpha = leaf_alpha(cut_field, wcoord, flower);
-    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
+    if (single_sample && !covered_leaf(in.clip.xy, alpha, leaf_of(in))) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     if (u.clay.w < 0.0) { return vec4f(vec3f(0.5), alpha); }
     if (is_clay()) {
@@ -741,7 +741,7 @@ fn fragment_seen(in: Varying, @builtin(front_facing) front: bool) -> @location(0
 @fragment
 fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let out = shade_foliage(in, front);
-    if (u.plate_profile.w > 0.0 && bayer4x4(in.clip.xy) >= u.plate_profile.w) {
+    if (u.plate_profile.w > 0.0 && fade_threshold(in.clip.xy) >= u.plate_profile.w) {
         discard;
     }
     return out;

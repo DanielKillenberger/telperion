@@ -170,6 +170,12 @@ pub struct ForestRenderer {
 
 impl ForestRenderer {
     #[cfg(target_arch = "wasm32")]
+    pub(crate) fn bind_history(&mut self, size: (u32, u32)) {
+        self.hdr.ready(&self.gpu, size, self.grade());
+        self.hdr.bind_history(&self.gpu);
+    }
+
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn bind_canvas_samples(&mut self, view: &wgpu::TextureView) {
         self.hdr.bind_canvas_samples(&self.gpu, view);
     }
@@ -177,6 +183,12 @@ impl ForestRenderer {
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn track_view(&mut self, camera: Camera, ms: f64) {
         let windy = self.scene.row().wind_strength > 0. || self.shadow.grid.pulsing(self.wind_time);
+        self.scene.sample_phase = self.hdr.sample_view(
+            &self.gpu,
+            camera,
+            if windy { self.wind_time } else { 0. },
+            self.scene.pixel_offset != [0.; 2],
+        );
         self.hdr.track_view(
             &self.gpu,
             camera,

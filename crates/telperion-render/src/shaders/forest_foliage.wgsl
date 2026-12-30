@@ -194,10 +194,10 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let surface = edge.surface;
     let alpha = edge.alpha;
     let uv = vec2f(edge.coord.x, 0.5 + 0.5 * edge.coord.y);
-    let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, i32(mat.atlas_layers.y));
+    let shape = textureSampleBias(leaf_atlas_a, leaf_clamp, uv, i32(mat.atlas_layers.y), select(0.0, -0.35, u.sky.w < 0.0));
     let width = max(pixel.x, pixel.y);
     let margin = leaf_margin_seen(leaf_margin(edge.field, mat.margin.w), mat.leaf_colour_detail.y, width);
-    if (single_sample && !leaf_takes(alpha, blade.key)) { discard; }
+    if (single_sample && !covered_leaf(in.clip.xy, alpha, blade.key)) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     // Under 4x MSAA, a leaf that takes none of the pixel's samples: skip
     // screen-space occlusion, 14-tap PCSS shadows, IBL, and PBR shading.
@@ -354,7 +354,7 @@ fn leaf_pixel(blade: Blade, colour: vec4f) -> LeafPixel {
 fn fragment_depth(in: Varying) -> @builtin(sample_mask) u32 {
     let blade = blade_of(in.unit);
     let alpha = outline(in, blade, forest_material(blade.mat_id)).alpha;
-    if (single_sample && !leaf_takes(alpha, blade.key)) { discard; }
+    if (single_sample && !covered_leaf(in.clip.xy, alpha, blade.key)) { discard; }
     return select(leaf_samples(alpha, blade.key), 1u, single_sample);
 }
 

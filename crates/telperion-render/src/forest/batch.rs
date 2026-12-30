@@ -572,7 +572,15 @@ impl Plain {
                 attributes: &WOOD_ATTRS,
             })];
             Wood {
-                depth: ["depth_only", "depth_fade_only"].map(|fragment| {
+                depth: [
+                    if surface.samples == 1 {
+                        "depth_sample"
+                    } else {
+                        "depth_only"
+                    },
+                    "depth_fade_only",
+                ]
+                .map(|fragment| {
                     depth_only_prepass_pipeline(
                         gpu,
                         groups,

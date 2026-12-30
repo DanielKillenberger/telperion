@@ -84,6 +84,9 @@ pub(crate) struct Hdr {
     #[cfg(any(test, target_arch = "wasm32"))]
     edge_filter: crate::later::OnDemand<(wgpu::BindGroupLayout, Later<wgpu::RenderPipeline>)>,
     moving: Option<motion::Moving>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    history_filter: crate::later::OnDemand<(wgpu::BindGroupLayout, Later<wgpu::RenderPipeline>)>,
+    history: Option<history::History>,
     targets: Option<Targets>,
     depth_generation: u64,
     pub(super) resolved_for_glow: std::sync::atomic::AtomicBool,
@@ -204,6 +207,23 @@ impl Hdr {
                         immediate_size: 0,
                     });
             let module = module.clone();
+            let colour = wgpu::ColorTargetState {
+                format: target.format,
+                blend: (fragment == "upsample").then_some(wgpu::BlendState {
+                    color: wgpu::BlendComponent {
+                        src_factor: wgpu::BlendFactor::One,
+                        dst_factor: wgpu::BlendFactor::One,
+                        operation: wgpu::BlendOperation::Add,
+                    },
+                    alpha: wgpu::BlendComponent::REPLACE,
+                }),
+                write_mask: wgpu::ColorWrites::ALL,
+            };
+            let mut targets = vec![Some(colour)];
+            if fragment == "accumulate" {
+                targets.push(targets[0].clone());
+                targets.push(Some(wgpu::TextureFormat::R16Float.into()));
+            }
             Later::render(
                 gpu,
                 label,
@@ -221,18 +241,7 @@ impl Hdr {
                             module: &module,
                             entry_point: Some(fragment),
                             compilation_options: Default::default(),
-                            targets: &[Some(wgpu::ColorTargetState {
-                                format: target.format,
-                                blend: (fragment == "upsample").then_some(wgpu::BlendState {
-                                    color: wgpu::BlendComponent {
-                                        src_factor: wgpu::BlendFactor::One,
-                                        dst_factor: wgpu::BlendFactor::One,
-                                        operation: wgpu::BlendOperation::Add,
-                                    },
-                                    alpha: wgpu::BlendComponent::REPLACE,
-                                }),
-                                write_mask: wgpu::ColorWrites::ALL,
-                            })],
+                            targets: &targets,
                         }),
                         primitive: Default::default(),
                         depth_stencil: write_depth.then_some(wgpu::DepthStencilState {
@@ -311,6 +320,34 @@ impl Hdr {
                 }))
             },
             moving: None,
+            history: None,
+            #[cfg(any(test, target_arch = "wasm32"))]
+            history_filter: {
+                let gpu = gpu.clone();
+                let make = make.clone();
+                crate::later::OnDemand::new(Box::new(move || {
+                    let layout =
+                        gpu.device
+                            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                                label: Some("forest history"),
+                                entries: &[
+                                    entry(0, picture),
+                                    entry(1, picture),
+                                    entry(
+                                        2,
+                                        wgpu::BindingType::Sampler(
+                                            wgpu::SamplerBindingType::Filtering,
+                                        ),
+                                    ),
+                                    entry(5, depth_single),
+                                    entry(8, block),
+                                    entry(9, picture),
+                                ],
+                            });
+                    let pipeline = make(&layout, "accumulate", output, false, "forest history");
+                    (layout, pipeline)
+                }))
+            },
             #[cfg(any(test, target_arch = "wasm32"))]
             filter: {
                 let gpu = gpu.clone();
@@ -501,16 +538,21 @@ impl Hdr {
             Some(_) => wgpu::StoreOp::Discard,
             None => keep,
         };
+        let history = self
+            .history
+            .as_ref()
+            .filter(|h| h.active() && target.depth.is_none() && !overlay);
+        let mut end = end;
         let label = "hdr composite";
         let mut pass = open(
             encoder,
             label,
-            target.colour,
+            history.map_or(target.colour, |h| &h.current),
             target.depth,
             clear,
             picture,
             store,
-            end,
+            if history.is_some() { None } else { end.take() },
         );
         pass.set_pipeline(if target.depth.is_some() {
             &self.composite
@@ -524,6 +566,9 @@ impl Hdr {
         );
         pass.draw(0..3, 0..1);
         drop(pass);
+        if let Some(h) = history {
+            h.finish(encoder, target.colour, end);
+        }
         if let Some(backing) = &self.backing {
             backing.finish(encoder, canvas);
         } else if let Some(moving) = moving {
@@ -555,6 +600,7 @@ impl Hdr {
                 .map(|i| texels(targets::mip_size(targets.size, i)))
                 .sum::<u64>()
             + targets.params.size()
+            + self.history.as_ref().map_or(0, |h| h.bytes)
             + self.moving.as_ref().map_or(0, |m| m.weight.size())
             + self.backing.as_ref().map_or(0, |p| texels(p.size) / 2)
     }
@@ -596,6 +642,7 @@ fn open<'encoder>(
 }
 
 mod display;
+mod history;
 mod motion;
 mod targets;
 #[cfg(test)]

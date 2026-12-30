@@ -66,7 +66,8 @@ fn leaf_samples(alpha: f32, leaf: u32) -> u32 {
 
 /// Whether a leaf that covers `alpha` of a pixel is drawn where it has one
 /// sample alone: every leaf holds its own bar, so far leaves keep their cover.
-fn leaf_takes(alpha: f32, leaf: u32) -> bool {
+fn covered_leaf(p: vec2f, alpha: f32, leaf: u32) -> bool {
+    if (u.sky.w < 0.0) { return coverage_threshold(p, leaf) < alpha; }
     return (leaf_samples(alpha, leaf) & 1u) != 0u;
 }
 

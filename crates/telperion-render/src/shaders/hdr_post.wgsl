@@ -296,3 +296,59 @@ fn display_size(in: PostVarying) -> @location(0) vec4f {
     }
     return vec4f(result, 1.0);
 }
+
+// The previous projection maps a point from the current ray to the
+// centre grid of the last displayed picture. Clip W is forward distance.
+struct Reprojection {
+    eye: vec4f,
+    right: vec4f,
+    up: vec4f,
+    forward: vec4f,
+    previous: mat4x4f,
+};
+@group(0) @binding(8) var<uniform> reprojection: Reprojection;
+@group(0) @binding(9) var last_distance: texture_2d<f32>;
+struct Accumulated {
+    @location(0) display: vec4f,
+    @location(1) colour: vec4f,
+    @location(2) distance: f32,
+};
+
+@fragment
+fn accumulate(in: PostVarying) -> Accumulated {
+    let p = vec2i(in.clip.xy);
+    let size = textureDimensions(source_tex);
+    let end = vec2i(size) - 1;
+    let view = reprojection;
+    let depth = textureLoad(depth_tex, p, 0);
+    let near = view.right.w;
+    let z = near / (1.0 - depth * (1.0 - near / view.up.w));
+    let ndc = (in.uv - 0.5) * vec2f(2.0, -2.0);
+    let ray = view.forward.xyz + ndc.x * view.right.xyz + ndc.y * view.up.xyz;
+    let clip = view.previous * vec4f(view.eye.xyz + z * ray, 1.0);
+    let uv = 0.5 + vec2f(0.5, -0.5) * clip.xy / max(0.01, clip.w);
+    let old = textureSampleLevel(glow_tex, post_sampler, uv, 0.0).rgb;
+    let was = textureLoad(last_distance, clamp(vec2i(uv * vec2f(size)), vec2i(0), end), 0).x;
+
+    // Bound old colour by the new footprint even where a twig moved
+    // independently of the camera or a turn revealed bright sky.
+    let centre = textureLoad(source_tex, p, 0).rgb;
+    var low = centre;
+    var high = centre;
+    var local = vec3f(0.0);
+    let kernel = vec3f(0.25, 0.5, 0.25);
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let c = textureLoad(source_tex, clamp(p + vec2i(x,y), vec2i(0), end), 0).rgb;
+            low = min(low,c);
+            high = max(high,c);
+            local += c * kernel[x+1] * kernel[y+1];
+        }
+    }
+    let same = 1.0 - smoothstep(0.02, 0.13, abs(was-clip.w)/max(1.0, clip.w));
+    let travel = smoothstep(6.0, 22.0, length((uv-in.uv)*vec2f(size)));
+    let weight = mix(mix(0.695, 0.85, same), mix(0.04, 0.46, same), travel);
+    let inside = clip.w > 0.0 && all(uv > vec2f(0.0)) && all(uv < vec2f(1.0));
+    let rgb = mix(mix(local, centre, 0.16), clamp(old,low,high), select(0.0, weight*view.eye.w, inside));
+    return Accumulated(vec4f(rgb,1.0), vec4f(rgb,1.0), min(z,65500.0));
+}

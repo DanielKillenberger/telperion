@@ -620,3 +620,67 @@ fn landscape_resolution_filters_a_graded_edge_in_linear_light() {
         }
     }
 }
+
+#[test]
+fn single_sample_history_is_bounded_and_independent_of_still_offsets() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let out = output(&gpu, crate::STILL_FORMAT, 1);
+    let mut hdr = Hdr::new(&gpu, out);
+    let frame = Frame::from_surface(&gpu, out, "canvas", SIZE);
+    let camera = crate::landscape::landscape_camera_at(0.);
+    hdr.ready(
+        &gpu,
+        SIZE,
+        Grade {
+            exact: true,
+            cinema: false,
+        },
+    );
+    let bytes = hdr.bytes();
+    hdr.bind_history(&gpu);
+    assert_eq!(hdr.bytes() - bytes, 16 * u64::from(SIZE.0 * SIZE.1) + 128);
+    let fill = fill_pipeline(&gpu, FORMAT, 1, !0);
+    let mut draw = |start: u32, shifted: bool| {
+        let phase = hdr.sample_view(&gpu, camera, 0., shifted);
+        assert_eq!(phase.is_none(), shifted);
+        let mut encoder = gpu.encoder(&Default::default());
+        {
+            let mut pass = open(
+                &mut encoder,
+                "step",
+                hdr.scene().colour,
+                None,
+                wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                None,
+                wgpu::StoreOp::Store,
+                None,
+            );
+            pass.set_pipeline(&fill);
+            pass.set_scissor_rect(start, 0, SIZE.0 - start, SIZE.1);
+            pass.set_blend_constant(wgpu::Color::WHITE);
+            pass.draw(0..3, 0..1);
+        }
+        hdr.present(
+            &mut encoder,
+            Output {
+                colour: frame.target().colour,
+                resolve: None,
+                depth: None,
+            },
+            false,
+            None,
+        );
+        gpu.submit([encoder.finish()]);
+        let picture = readback(&gpu, &frame, SIZE.0, SIZE.1, Default::default()).unwrap();
+        [126, 127, 128, 129].map(|x: usize| picture.rgba[x * 4])
+    };
+    let fresh = draw(128, false);
+    assert_eq!((fresh[0], fresh[3]), (0, 255));
+    assert!(fresh[1] > 0 && fresh[2] < 255);
+    assert_eq!(draw(130, false)[..3], [0; 3]);
+    assert!(draw(128, false)[2] < fresh[2]);
+    assert_eq!(draw(128, true), [0, 0, 255, 255]);
+    assert_eq!(draw(128, false), fresh);
+}

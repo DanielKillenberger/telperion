@@ -1,0 +1,51 @@
+---
+id: the-moving-forest-samples-each-pixel-once
+title: The moving forest samples each pixel once
+after: [the-moving-forest-keeps-its-edges]
+---
+
+## Goal
+
+Keep the small leaves across the creek and the fine twigs against the
+sky without spending four samples on every pixel.
+
+## Acceptance Criteria
+
+- **R1** Draw one sample with eight centred offsets and shared chance
+  coverage for thin wood, leaves and transitions. Reproject, constrain
+  by nearby colour and reduce reuse at disocclusions. At rest the
+  picture settles. Keep explicit sample offsets independent.
+- **R2** Omit the extra leaf depth draw. Keep wood and ground depth.
+- **R3** Use the cross-section of the grown shoot for its coarsest
+  silhouette. Keep flat shoots fixed. Check a flatter specimen, a
+  different sun direction and a camera turning past backlit needles.
+- **R4** Split large projected groups at 12 pixels. Check the moving
+  birch, far bank and newly uncovered background against four samples.
+  At most 549 bank reversals above four codes on the same walk.
+- **R5** During a slow walk retain alternate near shadow maps at full
+  detail with their fitted light. Keep the highlights in a smaller
+  reflection. Compare the changes separately and together.
+- **R6** Measure the whole windy walk and turn at 2560 × 1440 on the
+  RTX 3080. Aim for 15.5 ms. Keep median time at most 16.7 ms, at
+  most 5% above 20 ms and the driver peak at most 1500 decimal MB.
+
+## Boundaries
+
+Keep one renderer, native resolution and the lighter phone settings.
+Leave growth, species, blade outlines and packed normals alone.
+Check both the growing landscape and the composed stand.
+
+## Decision Context
+
+The host accepted the moving comparison on 30 December 2026 and
+requested a draft stacked on the moving forest. The trial gave 81
+bank reversals against 7325 in the original walk. See the
+[measurements](../evidence/the-moving-forest-samples-each-pixel-once/RESULT.md).
+
+## Checks
+
+| Change | Proof |
+| --- | --- |
+| Coverage and history | Walk, turn, wind and pause |
+| Shoot geometry and groups | Two sections and two sun angles |
+| Shadows and reflection | Matched timing, memory and motion |

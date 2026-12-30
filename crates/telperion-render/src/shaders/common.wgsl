@@ -16,7 +16,7 @@ struct Uniforms {
     view_projection: mat4x4<f32>,
     /// The clay room's own hemisphere, and its one flat value. `clay.w` is 1
     /// when the frame being drawn is that room rather than the outdoors.
-    sky: vec4<f32>,
+    sky: vec4<f32>, // negative w encodes the temporal sample, -1 through -8
     ground: vec4<f32>,
     clay: vec4<f32>,
     light_view_projection: mat4x4<f32>,
@@ -718,15 +718,32 @@ fn lattice_value(c: vec2<i32>) -> f32 {
     return vary((bitcast<u32>(c.x) * 73856093u) ^ (bitcast<u32>(c.y) * 19349663u)).x;
 }
 
+// Interleaved gradient noise. Every pixel visits all eight strata.
+// An entering tree and the one it replaces must use the same draw.
+fn coverage_threshold(p: vec2f, key: u32) -> f32 {
+    let cell = fract(dot(floor(p), vec2f(0.06711056, 0.00583715)));
+    let start = fract(52.982 * (cell + 0.0136 * f32(key & 255u)));
+    return fract(start + 0.375 * (-1.0 - u.sky.w));
+}
+
+fn fade_threshold(p: vec2f) -> f32 {
+    if (u.sky.w < 0.0) { return coverage_threshold(p, 17u); }
+    return bayer4x4(p);
+}
+
+fn uncovered_strip(p: vec2f, share: f32) -> bool {
+    return u.sky.w < 0.0 && share < 0.0 && coverage_threshold(p, 37u) >= 1.0 + share;
+}
+
 /// True when a Mid/Far batched pixel is discarded by screen-door fade:
 /// `fade > 0` dissolves Mid out as Hero dissolves in (exact complement of
-/// `bayer4x4 >= fade`), and `fade < 0` fades a newly streamed tree in.
+/// `fade_threshold >= fade`), and `fade < 0` fades a newly streamed tree in.
 fn mid_fade_discard(clip: vec4<f32>, fade: f32) -> bool {
     if (fade > 0.0) {
-        return bayer4x4(clip.xy) < fade;
+        return fade_threshold(clip.xy) < fade;
     }
     if (fade < 0.0) {
-        return bayer4x4(clip.xy) >= (1.0 + fade);
+        return fade_threshold(clip.xy) >= (1.0 + fade);
     }
     return false;
 }
