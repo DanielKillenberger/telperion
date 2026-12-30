@@ -146,21 +146,30 @@ fn forest_world_seat(local_p: vec3<f32>, tree: ForestTreeGpu) -> vec3<f32> {
     return forest_rotate_y(p, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y) + tree.pos_yaw.xyz;
 }
 
-/// How wide on screen a group of `size` metres is, in pixels.
-fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu, prefix_mod: f32) -> f32 {
-    let world_p = forest_world_seat(cluster_pos(c, tree), tree);
-    let d = max(dot(world_p - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
-    let width = size * (cfg.forward.w / d) * prefix_mod;
+/// Work in split-band units. The woodland's old cell width can shrink
+/// with distance even as its representative stretches over a whole spray.
+/// Project the shape actually drawn, using the near side of its sphere.
+fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu,
+                      prefix_mod: f32, scale: f32) -> f32 {
+    let seat = forest_world_seat(cluster_pos(c, tree), tree);
+    let depth = max(dot(seat - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
+    let width = size * (cfg.forward.w / depth) * prefix_mod;
     if ((cfg.counts_b.w & FLAG_WOODLAND) == 0u) { return width; }
-    // The smaller mirror sees groups through ripples. On the bank,
-    // retain the fine outer sprays against the sky. In the hazy lower
-    // canopy let more leaves stay together as their distance increases.
-    // Use elevation above the eye so turning in place never changes it.
     if ((cfg.counts_b.w & FLAG_FORCE_COARSEST) != 0u) { return width * 0.45; }
-    let range_m = distance(world_p, cfg.eye.xyz);
-    let elevation = (world_p.y - cfg.eye.y) / max(range_m, 0.1);
-    let sky = smoothstep(0.192, 0.24, elevation);
-    return width * mix(1.0, mix(0.052, 1.0, sky), smoothstep(26.0, 34.0, range_m));
+    let range_m = distance(seat, cfg.eye.xyz);
+    let elevation = (seat.y - cfg.eye.y) / max(range_m, 0.1);
+    let away = smoothstep(26.0, 34.0, range_m) * (1.0 - smoothstep(0.192, 0.24, elevation));
+    if (away == 0.0) { return width; }
+    let stretch = crown_stretch(c.shape);
+    let unit = scale * leaf_scale(cluster_words(c));
+    let local = leaf_rotation(c.w0) * (cfg.sphere.xyz * stretch * unit);
+    let centre = seat + forest_rotate_y(local, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y);
+    let radius = cfg.sphere.w * unit * max(1.0, max(stretch.x, stretch.z));
+    let z = max(cfg.eye.w, dot(centre - cfg.eye.xyz, cfg.forward.xyz) - radius);
+    let diameter = 2.0 * radius * cfg.forward.w / z;
+    let band = cfg.morph_split.zw;
+    let projected = band.x + (band.y - band.x) * ((diameter - 12.0) / 6.0);
+    return mix(width, projected, away);
 }
 
 /// The place in the page of the group `c` lies in, or NO_PARENT, under its
@@ -179,9 +188,9 @@ fn group_parent(c: ClusterNodeGpu, base: u32) -> u32 {
 /// so no descendant can split while any ancestor is still morphing, AND every
 /// level handoff starts continuously at `split_t = 0.0` with zero jump even
 /// when a child lies closer to the camera than its parent.
-fn cluster_eff_err(node_idx: u32, base: u32, size: f32, tree: ForestTreeGpu, prefix_mod: f32, band_w: f32) -> f32 {
+fn cluster_eff_err(node_idx: u32, base: u32, size: f32, tree: ForestTreeGpu, prefix_mod: f32, band_w: f32, scale: f32) -> f32 {
     let n0 = clusters[node_idx];
-    var err = cluster_screen_err(n0, size, tree, prefix_mod);
+    var err = cluster_screen_err(n0, size, tree, prefix_mod, scale);
     var p = group_parent(n0, base) & NO_PARENT;
     var shift = band_w;
     var wide = 2.0 * size;
@@ -190,7 +199,7 @@ fn cluster_eff_err(node_idx: u32, base: u32, size: f32, tree: ForestTreeGpu, pre
             break;
         }
         let anc = clusters[p];
-        err = min(err, cluster_screen_err(anc, wide, tree, prefix_mod) - shift);
+        err = min(err, cluster_screen_err(anc, wide, tree, prefix_mod, scale) - shift);
         p = group_parent(anc, base) & NO_PARENT;
         shift = shift + band_w;
         wide = 2.0 * wide;
@@ -268,14 +277,14 @@ fn classify(
         // level is drawn, and two while one turns into the next.
         var own_err = 0.0;
         if (node_level > 0u && (job.level_flags & JOB_FINEST) == 0u) {
-            own_err = cluster_screen_err(clusters[id], job.size, tree, prefix_mod);
+            own_err = cluster_screen_err(clusters[id], job.size, tree, prefix_mod, comp_scale);
             if (node_level == 1u) {
                 own_err = min(own_err, opens);
             }
         }
         var emit_node = own_err <= split_lo;
         if (p_idx != NO_PARENT) {
-            var eff_p = cluster_eff_err(p_idx, job.parent_base, 2.0 * job.size, tree, prefix_mod, band_w);
+            var eff_p = cluster_eff_err(p_idx, job.parent_base, 2.0 * job.size, tree, prefix_mod, band_w, comp_scale);
             if (node_level == 0u) {
                 eff_p = min(eff_p, opens);
             }

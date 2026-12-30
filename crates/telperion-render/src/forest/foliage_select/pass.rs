@@ -155,7 +155,7 @@ fn push_levels(
     leaves: f32,
     scale: f32,
     [thinned, group, share]: [f32; 3],
-    max_pixels: f32,
+    (max_pixels, allow_projected): (f32, bool),
 ) -> u32 {
     let clusters = &span.clusters;
     let top = (1..=CLUSTER_LEVELS)
@@ -170,7 +170,8 @@ fn push_levels(
         let size = clusters.size * 0.5 * (1 << level) as f32 * group;
         // The shader clamps a group below those it lies in; a level is reached
         // only where the groups above it can split.
-        let split = 2.0 * size * max_pixels * thinned > CLUSTER_SPLIT_LO_PX * 0.9;
+        let split =
+            allow_projected || 2.0 * size * max_pixels * thinned > CLUSTER_SPLIT_LO_PX * 0.9;
         if level < top && !split {
             break;
         }
@@ -791,6 +792,11 @@ impl FoliagePassState {
             let world_foliage = tree.placement.world_bounds(leaf_box);
             let centre = (world_foliage.min + world_foliage.max) * 0.5;
             let he = (world_foliage.max - world_foliage.min) * 0.5;
+            let sphere_reach = (bucket.sphere[0] * bucket.sphere[0]
+                + bucket.sphere[1] * bucket.sphere[1]
+                + bucket.sphere[2] * bucket.sphere[2])
+                .sqrt()
+                + bucket.sphere[3];
             if culling {
                 // Match `forest_foliage_select.wgsl`'s worst-case sway + leaf-scale
                 // cull padding against the exact AABB projection onto each plane so
@@ -804,11 +810,6 @@ impl FoliagePassState {
                 } else {
                     0.30 * max_local_y + 0.50 * max_local_xz + 0.25
                 };
-                let sphere_reach = (bucket.sphere[0] * bucket.sphere[0]
-                    + bucket.sphere[1] * bucket.sphere[1]
-                    + bucket.sphere[2] * bucket.sphere[2])
-                    .sqrt()
-                    + bucket.sphere[3];
                 let leaf_pad = sphere_reach * span.clusters.reach;
                 let pad = max_sway + leaf_pad;
                 let mut outside = false;
@@ -909,8 +910,23 @@ impl FoliagePassState {
             // bit through the job into the packed leaf for vertex decoding.
             let tree_id = page.row | (page_key & DETAIL_PAGE_FLAG);
             let floor = usize::from(force_coarsest) * page.coarsest;
+            // The woodland can open a large representative even when all
+            // its seats lie together. Keep child jobs whenever the nearest
+            // possible face could reach 12 px. Allow for the half float
+            // scale and rounded eighth-stop stretch stored by the page.
+            let reach = span.clusters.reach * scale * 1.05;
+            let nearest = (min_depth - sphere_reach * reach).max(base_cfg.eye[3]);
+            let projected = 2. * bucket.sphere[3] * reach * base_cfg.forward[3] / nearest;
+            let allow_projected = gpu_table.woodland && !force_coarsest && projected >= 12.;
             let drawn = push_levels(
-                entry, tree_id, &span, floor, leaves, scale, seen, max_pixels,
+                entry,
+                tree_id,
+                &span,
+                floor,
+                leaves,
+                scale,
+                seen,
+                (max_pixels, allow_projected),
             );
             max_surviving_out = max_surviving_out.saturating_add(u64::from(drawn));
             entry.2 = entry.2.max(level);

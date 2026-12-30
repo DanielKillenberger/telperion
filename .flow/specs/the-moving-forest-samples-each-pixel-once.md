@@ -19,7 +19,8 @@ sky without spending four samples on every pixel.
 - **R3** Use the cross-section of the grown shoot for its coarsest
   silhouette. Keep flat shoots fixed. Check a flatter specimen, a
   different sun direction and a camera turning past backlit needles.
-- **R4** Split large projected groups at 12 pixels. Check the moving
+- **R4** Split large projected groups at 12 pixels, preserving the existing
+  near and skyline detail continuously. Check the moving
   birch, far bank and newly uncovered background against four samples.
   At most 549 bank reversals above four codes on the same walk.
 - **R5** During a slow walk retain alternate near shadow maps at full

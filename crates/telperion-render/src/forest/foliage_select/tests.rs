@@ -1582,6 +1582,77 @@ fn corners(x: f32) -> [[f32; 16]; 4] {
 }
 
 #[test]
+fn projected_woodland_blade_opens_even_under_a_low_horizon() {
+    use telperion_core::foliage::{Element, Instances, Level, Reference};
+    let Some(gpu) = test_gpu() else { return };
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.age = 8.;
+    let mut built = mesh::drawn(&family).unwrap();
+    built.curve.runs.clear();
+    built.curve.clusters.clear();
+    // Four blades on a 2 cm square. At 54 m a single 56 cm blade
+    // spans 10.84 pixels horizontally. Its double-scale representative
+    // spans over 21 pixels. The smaller group fits in three.
+    let mut count = |r: f64| {
+        forest.clear();
+        forest.scene.bank_side = 1.;
+        forest.set_tier_policy(TierPolicy {
+            forced: Some(ForestTier::Mid),
+            mid_prefix: 1.,
+            ..Default::default()
+        });
+        forest.coarser = 1.;
+        let reference =
+            Reference::spanning(Vec3::new(53.99, -0.01, -0.01), Vec3::new(54.01, 0.01, 0.01));
+        built.foliage = mesh::Foliage {
+            element: Element {
+                positions: vec![
+                    Vec3::new(0., 0., -r),
+                    Vec3::new(0., 0., r),
+                    Vec3::new(0., r, 0.),
+                ],
+                coords: vec![0.; 6],
+                indices: vec![0, 1, 2],
+                level_indices: vec![0, 1, 2],
+                levels: vec![Level {
+                    indices: 0..3,
+                    deviation: 0.,
+                }],
+                ..Default::default()
+            },
+            instances: Instances {
+                development: vec![],
+                reference,
+                leaves: corners(54.).map(|m| reference.pack(&m)).to_vec(),
+                thinned: 0,
+                source_prefix: 1.,
+                overlap: 0.,
+                sky_visibility: vec![],
+            },
+        };
+        forest
+            .add_tree(&built, &family, TreePlacement::new(Vec3::ZERO, 0.))
+            .unwrap();
+        let cam = Camera {
+            position: Vec3::ZERO,
+            target: Vec3::new(54., 0., 0.),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.2,
+            far: 400.,
+        };
+        forest.render(&cam, 1280, 720).unwrap();
+        forest
+            .foliage_selector
+            .steady
+            .read_level_counts(forest.gpu())
+            .into_iter()
+            .sum::<u32>()
+    };
+    assert_eq!([count(0.026), count(0.28)], [1, 4]);
+}
+
+#[test]
 fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
     use std::sync::Arc;
     use telperion_core::foliage::{Element, Instances, Reference};
