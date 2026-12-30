@@ -135,6 +135,8 @@ Four blockers and four weaker points, all of them real. The four blockers were e
 - **From 31 December to bud burst**, on the twigs that bear fruit or may (spruce of 12 and 24 years, birch 12, cherry 24, beech 12): a shoot off a limb changes its length by at most 0.11 %, a fork off it by at most 6.5 %, and no width by more than 1.9 %.
 - Still open: a fork leads by how upright it stands, and leans a little when its limb does; that is the 6.5 %. A limb that bore no fruit has its shoots drawn anew at bud burst, up to 40 % longer or shorter on the beech. So have the limbs a cut meets in spring while last year's fruit still hangs.
 
+- **Found while joining: a young tree can lose height on the day its buds open.** Its topmost twigs are laid anew then. Of 48 seeds each of oak, birch, spruce and beech at 1, 2 and 4 years, 97 of 576 trees stood lower in spring than in winter, the worst by 34 %; joined with the twigs it is 74 of 576 and 18 %. On average they gain. Without the winter's change no tree loses more than 0.3 %. It belongs to `a-twig-keeps-the-way-it-once-grew`.
+
 ## Open Questions
 
 None.
