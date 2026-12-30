@@ -16,6 +16,10 @@ const METRES: f32 = 1.0 / 16384.0;
 const FINE: f32 = 1.0 / 262_144.0;
 const SHARE: f32 = 1.0 / 32767.0;
 
+/// How far it stands in the ground, as the grass does: its fronds leave the
+/// stock some centimetres up.
+const SUNK: f32 = 0.05;
+
 struct Numbers<'a>(std::slice::ChunksExact<'a, u8>);
 
 impl Numbers<'_> {
@@ -68,7 +72,10 @@ pub(in crate::forest) fn fern() -> (Vec<Blade>, [f32; 2]) {
     let (mut apart, mut wide) = (0.0, 0.0);
     for i in 0..fronds {
         let radius = file.next() * FINE;
-        let line: Vec<[f32; 3]> = (0..MIDRIB).map(|_| file.three(METRES)).collect();
+        let line: Vec<[f32; 3]> = (0..MIDRIB)
+            .map(|_| file.three(METRES))
+            .map(|[x, y, z]| [x, y - SUNK, z])
+            .collect();
         let count = file.next() as usize;
         let borne: Vec<Leaflet> = (0..count)
             .map(|_| Leaflet {
@@ -340,7 +347,7 @@ mod tests {
         {
             for i in 0..=64 {
                 let p = blade.at(i as f32 / 64.0).at.map(f64::from);
-                let p = Vec3::new(p[0], p[1], p[2]);
+                let p = Vec3::new(p[0], p[1] + f64::from(SUNK), p[2]);
                 let off = lines.iter().map(|line| nearest(line, p).1);
                 most = most.max(off.fold(f64::MAX, f64::min));
             }

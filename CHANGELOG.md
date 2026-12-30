@@ -15,6 +15,7 @@
 
 - **The fern is Telperion's own male fern.** Far away a frond is one blade; as you come nearer its leaflets come out of it little by little.
 - **No blade or leaflet jumps as you walk.** Each has as many points as you can see, and they slide to their place.
+- **No plant grows through a stone any more,** and every blade leaves the ground.
 - **The page draws a little faster**, for it leaves out the plants you do not see: 86 ms a picture where it took 88, on a MacBook at 2560x1440.
 
 ### Trunks and crowns hold still as you walk through the landscape page

@@ -17,10 +17,11 @@ Grass, reeds and ferns near the eye show straight pieces and flat fronds, becaus
 - **R6** [host] Plants out of view or past their reach cost no triangle.
 - **R7** [host] Triangles and frame time on the creek at 2560x1440, before and after on the same MacBook, no worse than before, and the card's memory with them.
 - **R8** [host] In still air no plant changes by itself while the eye walks, in the creek walk's pictures; in wind plants sway as before.
+- **R9** [host] No plant stands on bare stone, and every foot is at or just below the ground (asked for on 30 Dec 2026, from the pictures).
 
 ## Boundaries
 
-- Where plants stand, their colours, light and sway stay.
+- Where plants stand, their colours, light and sway stay, but for R9.
 - Stones stay a mesh. Plants cast no more shadow than today.
 - The engine's own ground ferns are other specs: `ferns-are-tree-ferns-without-a-trunk`, `far-leaflets-of-a-ground-fern-merge`.
 
@@ -99,13 +100,19 @@ The creek walk on the MacBook at 2560x1440, two walks of 660 pictures each:
 | Before | 87.9 to 88.1 ms | 28.02 M | 3,924 to 3,926 MB |
 | Unseen plants left out | 85.3 to 85.5 ms | 23.87 M | 3,899 to 3,957 MB |
 | Grass and reeds from curves | 85.7 to 85.9 ms | 24.04 M | 3,940 to 3,983 MB |
-| Ferns too | 85.6 to 86.1 ms | 24.14 M | 3,947 to 3,981 MB |
+| Ferns too | 86.1 ms | 24.05 M | 4,002 MB |
 
-The card's own count of the floor's triangles at 12 places of the walk, on another machine at the same size: grass 0.23 to 0.36 M, ferns 0.09 to 0.44 M, reeds up to 0.14 M, together 0.65 M in the mean and 0.90 M at most. The old floor sent 3.55 M in every picture. The most is over the stop of 0.6 M, where some ten ferns stand close with all their leaflets; it stands because the frame is faster than before (host, 30 Dec 2026).
+The card holds some 75 MB more, 2 %: the points of the blades in view, which the old plants had no need of, each being one mesh drawn many times.
+
+The card's own count of the floor's triangles at 12 places of the walk, on another machine at the same size: grass 0.23 to 0.36 M, ferns 0.10 to 0.50 M, reeds up to 0.05 M, together 0.61 M in the mean and 0.85 M at most. The old floor sent 3.55 M in every picture. The most is over the stop of 0.6 M, where some ten ferns stand close with all their leaflets; it stands because the frame is faster than before (host, 30 Dec 2026).
 
 The creek walk was filmed at 30 pictures a second, before and after, for 255 pictures in still air and 5 seconds in wind. No picture differs from the one before it by more than its neighbours do, but for 2 %, along the near plants and along the far bank. The jump test also runs with the strongest gust, where it found a fault: a leaflet that had just come was pulled long by the wind. The wind now bends as much of a leaflet as has come.
 
 The new fern is lower than the old one, which stood on tall stalks, so the far bank shows more light grass between its ferns.
+
+### Feet in the air
+
+Blades by the creek seemed to end in a cut foot before a big stone. Counted over the whole floor: 3,193 tufts, 456 ferns and 1,608 reeds stood where a stone lies, so that their blades came up through it. Stones and plants were scattered without knowing of each other. Two thirds of the new fern's fronds also began above the ground, by up to 10 cm, for they leave the stock some way up; the old fern had stood 5 cm deep. Now no plant is set where a stone reaches, a plant goes as deep as the lowest ground about its foot, as the stones did, and the fern stands 5 cm deep again.
 
 ## Open Questions
 

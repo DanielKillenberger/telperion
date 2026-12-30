@@ -10,7 +10,7 @@ mod beds;
 pub(in crate::forest) mod blades;
 pub(in crate::forest) mod fern;
 mod gpu;
-mod mesh;
+pub(in crate::forest) mod mesh;
 mod pipelines;
 
 pub(crate) use beds::Sight;
@@ -211,6 +211,9 @@ mod tests {
             ..Default::default()
         };
         forest.set_undergrowth(Some(&reeds)).unwrap();
+        let laid = forest.gpu_bytes();
+        assert_eq!(laid.wood_arena, bare.wood_arena);
+        assert!(laid.undergrowth > bare.undergrowth + 40 * 32);
         let camera = Camera {
             position: Vec3::new(0.0, 2.0, 9.0),
             target: Vec3::new(0.0, 0.3, 0.0),
@@ -227,12 +230,7 @@ mod tests {
         };
         assert!(forest.reflection.as_ref().is_some_and(|m| m.active()));
         assert!(mirrored(&forest) > 1000);
-        let full = forest.gpu_bytes();
-        assert!(full.undergrowth > 40 * 32);
-        assert_eq!(
-            full.wood_arena - forest.curve_arena.workspace_bytes(),
-            bare.wood_arena
-        );
+        assert!(forest.gpu_bytes().undergrowth > laid.undergrowth);
     }
 
     /// The creek walk at 2560x1440: each kind's blades take what the view
