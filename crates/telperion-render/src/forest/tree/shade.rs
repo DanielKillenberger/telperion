@@ -99,6 +99,9 @@ mod tests {
             .unwrap()
             .wood_vertices;
         let twigs = wood.iter().filter(|v| v[10] & HINGED != 0).count();
+        // 126 would say that it lies flush with a sawn end (`chart.wgsl`), and a
+        // carving would leave it where it is.
+        assert!(wood.iter().all(|v| v[4] & 127 == 127));
         [wood.len(), twigs]
     }
 

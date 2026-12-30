@@ -414,7 +414,7 @@ pub(crate) fn pack_tree_curve(
             });
         }
         if sawn {
-            by_the_saw(&points, &mut segments[first..]);
+            by_the_saw(src, &kept, &mut segments[first..]);
         }
     }
     directory.append(&mut points, &mut segments);
@@ -513,22 +513,24 @@ fn sawn(curve: &Curve, k: usize, points: &[CurvePoint]) -> Option<Vec<CurvePoint
     Some(out)
 }
 
-/// Marks the span that closes a sawn run's `own` and those the saw's plane may
-/// cut into or whose bark it lies near (`forest_curve.wgsl`).
-fn by_the_saw(points: &[CurvePointGpu], own: &mut [CurveSegmentGpu]) {
-    let Some((last, before)) = own.split_last_mut() else {
-        return;
+/// Marks the span that closes a sawn run's `own` and those whose bark the saw's
+/// plane may cut into or lies near (`forest_curve.wgsl`).
+fn by_the_saw(points: &[CurvePoint], kept: &[usize], own: &mut [CurveSegmentGpu]) {
+    /// Bark nearer to the plane than this is held on the mesh.
+    const NEAR: f64 = 0.1;
+    let [.., end, past] = points else { return };
+    // A ring twice as wide as its limb, for the ribs and forks it may carry.
+    let near = |k: usize| {
+        let p = &points[k];
+        (p.centre - end.centre).dot(past.normal) + 2.0 * p.radius > -NEAR
     };
-    last.flags |= FLAG_SAWN | FLAG_BY_SAW;
-    let along = |p: u32| f32::from_bits(points[p as usize][4]);
-    let stoutest = before
-        .iter()
-        .map(|s| points[s.p0 as usize][3] & 0x7fff_ffff);
-    let stoutest = stoutest.map(f32::from_bits).fold(0.0, f32::max);
-    // A ring twice as wide reaches so far along a limb at `FLATTEST`.
-    let near = along(last.p0) - 0.1 - 10.0 * stoutest;
-    for span in before.iter_mut().filter(|s| along(s.p0 + 1) > near) {
-        span.flags |= FLAG_BY_SAW;
+    for (pair, span) in kept.windows(2).zip(own.iter_mut()) {
+        if near(pair[0]) || near(pair[1]) {
+            span.flags |= FLAG_BY_SAW;
+        }
+    }
+    if let Some(last) = own.last_mut() {
+        last.flags |= FLAG_SAWN;
     }
 }
 
@@ -676,7 +678,7 @@ fn pack_full_curve(
             });
         }
         if sawn {
-            by_the_saw(&points, &mut segments[first..]);
+            by_the_saw(src, &kept, &mut segments[first..]);
         }
     }
     let tail = points.len();

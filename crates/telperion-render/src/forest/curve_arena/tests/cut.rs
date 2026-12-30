@@ -7,6 +7,8 @@ use telperion_core::tree::CutTool;
 /// (`forest_fell.wgsl`).
 const FELL_HINGED: u32 = 0x8000_0000;
 const CUT: f32 = 0.6;
+/// What marks a vertex on a sawn end's face or rim (`chart.wgsl`).
+const SAWN_FLUSH: u32 = 126;
 /// A stump's wood ends this far under the cut (`FELL_STUMP_GAP`).
 const STUMP_GAP: f32 = 1e-4;
 
@@ -421,7 +423,7 @@ fn a_sawn_end_is_a_face_flush_with_its_bark() {
                 let y = f64::from(v[4]);
                 assert!((f64::from(v[3]) - up.x).abs() < 1e-3 && (y - up.y).abs() < 1e-2);
                 face.push(at);
-            } else if v[4].to_bits() & 127 == 127 {
+            } else if v[4].to_bits() & 127 == SAWN_FLUSH {
                 rim.push(at);
             }
         }
@@ -459,4 +461,52 @@ fn a_trunk_of_one_span_has_a_top() {
     let flags = 2;
     let segments = [CurveSegmentGpu { p0: 0, flags }];
     assert_eq!(trunk_top(&points, &segments), Some([0.0, 1.0]));
+}
+
+/// A tree that already has a sawn limb keeps that face and its rim when it is
+/// felled lower down.
+#[test]
+fn a_sawn_end_stays_flush_on_a_tree_that_is_felled() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let (curve, _) = cut_oak(2.2, CutTool::CHAINSAW, |r, _| r.trunk);
+    let floats = felled(&gpu, &curve, CUT);
+    let marks = |v: &[f32]| v[4].to_bits() & 127 == SAWN_FLUSH;
+    let vertices = floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
+    let (face, rim): (Vec<_>, Vec<_>) = vertices.filter(|v| marks(v)).partition(|v| v[8] < 0.0);
+    assert!(face.len() >= 8 && face.len() == rim.len());
+    assert!(face.iter().all(|v| v[1] > 2.0), "the felled cut's own face");
+}
+
+/// A limb that runs far just under the saw and then turns up through it stops
+/// under the plane over all its length.
+#[test]
+fn a_limb_that_crept_under_the_saw_stays_under_it() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let (mut curve, _) = cut_oak(2.2, CutTool::CHAINSAW, |r, _| r.trunk);
+    let bent = [(-0.6, 0.985), (-0.3, 0.99), (0.0, 0.99), (0.02, 1.0)];
+    let bent = trunk(&bent.map(|(x, y)| Vec3::new(x, y, 0.0)));
+    let points = curve.runs[0].first as usize..;
+    curve.points.splice(
+        points,
+        bent.points
+            .iter()
+            .map(|p| CurvePoint { radius: 0.02, ..*p }),
+    );
+    (curve.runs[0].count, curve.runs[0].trunk) = (4, false);
+    curve.runs[0].largest_radius = 0.02;
+    curve.collars.clear();
+    curve.faces[0].plane.offset = 1.0;
+    let floats = felled(&gpu, &curve, 0.0);
+    let heights = floats
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .map(|v| v[1]);
+    let top = heights.fold(0.0, f32::max);
+    assert!(
+        (0.99..1.0001).contains(&top),
+        "{top} under a saw at one metre"
+    );
 }

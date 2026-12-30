@@ -737,6 +737,8 @@ var<private> saw_normal: vec3<f32> = vec3<f32>(0.0);
 var<private> saw_at: vec3<f32>;
 var<private> saw_way: vec3<f32>;
 var<private> saw_end: bool = false;
+// `SAWN_FLUSH` in `chart.wgsl`.
+const SAWN_FLUSH: f32 = 126.0 / 127.0;
 
 // Finds the saw's plane from the limb's last span, a few after this one. Where
 // two limbs share a cut the thinner lies up to 4 mm deeper, so that the stouter
@@ -744,7 +746,9 @@ var<private> saw_end: bool = false;
 fn find_saw(job: CurveJob, segment: u32) {
     var k = segment;
     while (k + 1u < job.seg_count && (job_segment(job, k).flags & FLAG_SAWN) == 0u) { k++; }
-    let at = job_segment(job, k).p0;
+    let last = job_segment(job, k);
+    if ((last.flags & FLAG_SAWN) == 0u) { return; }
+    let at = last.p0;
     let end = load_point(at);
     let past = load_point(at + 1u);
     saw_normal = past.normal;
@@ -790,9 +794,11 @@ fn write_vertex(
     let on = pos - saw_way * past + fell_slide * (fell_plane - pos.y);
     let y = clamp(select(on.y, 0.0, clear && on.y < 0.0), fell_floor, fell_ceiling);
     let face = any(fell_face != vec3<f32>(0.0));
-    let near = select(under, abs(y - cut_height), cut_height > 0.0);
+    let near = min(under, select(1e30, abs(y - cut_height), cut_height > 0.0));
     // Bark meets a cut's face flush: there the mesh leaves its relief to the ray.
-    let held = 1.0 - smoothstep(0.005, 0.08, near);
+    var held = 1.0 - smoothstep(0.005, 0.08, near);
+    held = select(held, 1.0, held > 0.98);
+    if (saw_end) { held = SAWN_FLUSH; }
     let n = select(nrm, fell_face, face);
     out_vertices[b + 0u] = on.x;
     out_vertices[b + 1u] = y;
