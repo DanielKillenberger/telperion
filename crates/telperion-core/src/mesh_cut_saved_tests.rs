@@ -28,6 +28,17 @@ fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
     a.iter().filter(|&&p| !found(p)).count()
 }
 
+/// How many leaves the saw at `height` left on one tree alone. A place is stored
+/// to a tenth of a millimetre, over a crown the cut made smaller, so one that
+/// near the saw may stand on either side of it.
+fn differ([a, b]: [&[Vec3]; 2], height: f64) -> f64 {
+    let clear = |of: &[Vec3]| -> Vec<Vec3> {
+        let off = of.iter().filter(|p| (p.y - height).abs() > 1e-4);
+        off.copied().collect()
+    };
+    (alone(&clear(a), b, 1e-3) + alone(&clear(b), a, 1e-3)) as f64
+}
+
 /// What stands of the leaves of `tree`, of `age`, once `cuts` have gone through
 /// it one after the other, and the limbs the last ends: as it was parted, and
 /// as it is built again.
@@ -205,13 +216,16 @@ fn a_cherry_not_in_full_leaf_keeps_still_when_it_is_cut() {
 #[test]
 fn a_new_leader_keeps_its_needles_for_the_year() {
     let mut family = presets::by_identity("norway-spruce").unwrap();
-    (family.age, family.skeleton.seed) = (25.0, 3);
+    family.age = 25.0;
     for height in [2.34, 3.12, 4.68] {
-        let tree = StandingTree::grow(family.clone()).unwrap();
-        let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
-        let (new, lost) = (alone(&again, &parted, 1e-3), alone(&parted, &again, 1e-3));
-        assert!(parted.len() > 5000);
-        assert_eq!((new, lost), (0, 0), "cut at {height} m");
+        let moved = |seed| {
+            family.skeleton.seed = seed;
+            let tree = StandingTree::grow(family.clone()).unwrap();
+            let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
+            assert!(parted.len() > 1000);
+            differ([&parted, &again], height)
+        };
+        over_seeds(&format!("needles over {height} m"), 24, 0.0, moved).holds(24, 0.0);
     }
 }
 
@@ -305,6 +319,18 @@ fn every_twig_the_saw_met_shows_its_face() {
     }
 }
 
+/// A side shoot is drawn from inside its bearer, and a saw may go through that
+/// hidden part of it alone. It takes nothing then.
+#[test]
+fn a_shoot_the_saw_meets_inside_its_bearer_stays() {
+    let mut family = birch(20.0);
+    family.skeleton.seed = 22;
+    let tree = StandingTree::grow(family).unwrap();
+    let [(parted, _), (again, _)] = cut(tree, 20.0, &[3.46]);
+    assert!(parted.len() > 1000);
+    assert_eq!(differ([&parted, &again], 3.46), 0.0);
+}
+
 /// Leaves that stand on the limb's own wood, as a hawthorn's do. A cut sets the
 /// limb's joints anew there.
 #[test]
@@ -312,12 +338,14 @@ fn leaves_on_a_limb_s_own_wood_stay_where_the_saw_left_them() {
     let mut family = birch(20.0);
     family.canopy.cauline_stem_share = 0.9;
     for height in [3.0, 3.46, 3.6] {
-        let tree = StandingTree::grow(family.clone()).unwrap();
-        let [(parted, _), (again, _)] = cut(tree, 20.0, &[height]);
-        assert!(parted.len() > 1000);
-        let (is, lost) = (again.len(), alone(&parted, &again, 1e-3));
-        println!("{} leaves, {is} again, {lost} lost", parted.len());
-        assert!(is <= parted.len() && lost <= 10);
+        let gone = |seed| {
+            family.skeleton.seed = seed;
+            let tree = StandingTree::grow(family.clone()).unwrap();
+            let [(parted, _), (again, _)] = cut(tree, 20.0, &[height]);
+            assert!(parted.len() > 1000);
+            differ([&parted, &again], height)
+        };
+        over_seeds(&format!("leaves under {height} m"), 24, 0.0, gone).holds(24, 0.0);
     }
 }
 
@@ -515,7 +543,16 @@ fn a_dead_limb_stands_as_far_along_its_bearer_as_it_is_drawn() {
 /// limb's own rings, which is there again when the tree is drawn anew.
 #[test]
 fn a_sawn_dead_limb_shows_its_own_rings_and_shows_them_again() {
-    let mut tree = StandingTree::grow(pine_with_dead_limbs()).unwrap();
+    let faults = |seed| f64::from(u8::from(!rings_stay(seed)));
+    over_seeds("a pine's dead limb", 24, 0.0, faults).holds(24, 0.0);
+}
+
+/// Whether the longest dead limb of the pine of `seed`, sawn half way, has the
+/// same rings at the same place when it is drawn anew.
+fn rings_stay(seed: u32) -> bool {
+    let mut family = pine_with_dead_limbs();
+    family.skeleton.seed = seed;
+    let mut tree = StandingTree::grow(family).unwrap();
     let curve = &tree.mesh.curve;
     let long = |run: &&crate::surface::CurveRun| {
         let points = curve.run_points(run);
@@ -559,14 +596,12 @@ fn a_sawn_dead_limb_shows_its_own_rings_and_shows_them_again() {
         (saw.centre, curve.face_of(saw).unwrap().clone())
     };
     let ((was_at, was), (is_at, is)) = (near(&severed.limbs), near(&again));
-    assert!(was_at.distance(is_at) < 5e-3 && is_at.distance(middle) < 0.05);
-    assert!(is.rings.len() > 3 && is.sawn == is.rings.len());
-    assert_eq!(
-        (was.rings, was.wood, was.seed),
-        (is.rings, is.wood, is.seed)
-    );
+    let there = was_at.distance(is_at) < 5e-3 && is_at.distance(middle) < 0.05;
+    let own = is.rings.len() > 3 && is.sawn == is.rings.len();
+    let same = (was.rings, was.wood, was.seed) == (is.rings, is.wood, is.seed);
 
     // The saw put to the same place takes nothing more.
     let more = tree.session.cut_with(&region, &tool).unwrap();
     assert_eq!(more.severed, 0);
+    there && own && same
 }
