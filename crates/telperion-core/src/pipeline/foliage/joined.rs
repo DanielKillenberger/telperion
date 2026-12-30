@@ -92,6 +92,17 @@ impl Segment {
 /// shares the element, so a count between two whole numbers draws the one
 /// (`whole`).
 pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Result<Element> {
+    let segments = segments(p);
+    let mut e = sheet(&raw, p, &segments)?;
+    let [all, within] = area(&raw, leaf, p, &segments)?;
+    let side = all / e.surface();
+    let within = within / all;
+    e.anatomy.as_mut().expect("a joined leaf is no card").share = LeafShare { side, within };
+    Ok(e)
+}
+
+/// Where every segment of `p`'s frond stands.
+fn segments(p: &CanopyParams) -> Vec<Segment> {
     let (count, grown) = whole(p, false);
     let (lift, _) = frame(Vec3::X);
     let rows: Vec<_> = leaflets(Vec3::ZERO, Vec3::X, (*p, None), count, None).collect();
@@ -102,8 +113,7 @@ pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Res
         let t = station(k, count, p, None).0;
         (Vec3::X * t + lift * (p.rachis_arch * t * t)) * (p.rachis_length / p.size)
     };
-    let segments: Vec<_> = rows
-        .iter()
+    rows.iter()
         .enumerate()
         .map(|(k, l)| {
             let (face, side) = leaf_frame(l.axis, l.surface, l.run, Vec3::X);
@@ -116,13 +126,7 @@ pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Res
                 spine: borne_as_spine(k, p),
             }
         })
-        .collect();
-    let mut e = sheet(&raw, p, &segments)?;
-    let [all, within] = area(&raw, leaf, p, &segments)?;
-    let side = all / e.surface();
-    let within = within / all;
-    e.anatomy.as_mut().expect("a joined leaf is no card").share = LeafShare { side, within };
-    Ok(e)
+        .collect()
 }
 
 /// The whole number of segments a frond of `p`'s count draws, and what each

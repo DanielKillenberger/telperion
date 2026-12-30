@@ -132,13 +132,6 @@ fn a_narrow_tip_is_never_drawn_past_its_rib() {
             spine: false,
         }
     };
-    let still = Finger {
-        from: Vec3::ZERO,
-        about: Vec3::X,
-        angle: 0.,
-        grown: 0.,
-        join: 0.,
-    };
     for (tip, cup) in [0., 0.1, 0.3]
         .map(|tip| [0., 0.5, 1.].map(|cup| (tip, cup)))
         .concat()
@@ -153,19 +146,65 @@ fn a_narrow_tip_is_never_drawn_past_its_rib() {
                     ..CanopyParams::default()
                 };
                 let fan = Fan::new(&base, &p, &segments);
-                for (i, r) in (0..5).flat_map(|i| (fan.fork..fan.rows.len()).map(move |r| (i, r))) {
-                    let last = fan.rows[r].across.len() - 1;
-                    let [left, right] = [0, last].map(|c| {
-                        let off = fan.vertex(i, r, c, &still).0 - fan.rib(i, r);
-                        off.dot(fan.segments[i].side)
-                    });
-                    assert!(
-                        left < 1e-9 && right > -1e-9,
-                        "tip {tip}, cup {cup}, {apart} degrees apart, joined {join}: {left} to {right} at {}",
-                        fan.rows[r].t
-                    );
-                }
+                keeps_its_side(
+                    &fan,
+                    fan.fork,
+                    &format!("tip {tip}, cup {cup}, {apart} degrees apart, joined {join}"),
+                );
             }
         }
+    }
+}
+
+/// The same of a leaf whose seam at the fork lies past a leaflet's rib: the
+/// margin comes back from there at once.
+#[test]
+fn a_seam_past_the_rib_takes_no_margin_with_it() {
+    let leaf = ElementParams {
+        width: 0.0895,
+        widest_at: 0.352,
+        cup: 0.377,
+        curl: 0.0647,
+        connector_length: 0.01,
+        axial_segments: 11,
+        cross_segments: 4,
+        ..blade(|_| {})
+    };
+    let p = CanopyParams {
+        size: 1.,
+        leaflet_count: 6.,
+        leaflet_fan_arc: 356.1,
+        leaflet_fan_spread: 0.1163,
+        leaflet_pitch: 76.7,
+        leaflet_taper: 0.284,
+        leaflet_join: 0.1722,
+        rachis_length: 0.1447,
+        ..CanopyParams::default()
+    };
+    let fan = Fan::new(&build_element(leaf).unwrap(), &p, &segments(&p));
+    keeps_its_side(&fan, fan.fork + 1, "a costa's leaflets");
+}
+
+/// From row `from` on both margins of every leaflet of `fan` stay on their own
+/// sides of its rib.
+fn keeps_its_side(fan: &Fan, from: usize, name: &str) {
+    let still = Finger {
+        from: Vec3::ZERO,
+        about: Vec3::X,
+        angle: 0.,
+        grown: 0.,
+        join: 0.,
+    };
+    for (i, r) in (0..fan.joined).flat_map(|i| (from..fan.rows.len()).map(move |r| (i, r))) {
+        let last = fan.rows[r].across.len() - 1;
+        let [left, right] = [0, last].map(|c| {
+            let off = fan.vertex(i, r, c, &still).0 - fan.rib(i, r);
+            off.dot(fan.segments[i].side)
+        });
+        assert!(
+            left < 1e-9 && right > -1e-9,
+            "{name}: leaflet {i} from {left} to {right} at {}",
+            fan.rows[r].t
+        );
     }
 }

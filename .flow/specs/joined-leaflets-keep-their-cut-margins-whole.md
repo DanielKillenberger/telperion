@@ -13,7 +13,7 @@ Who asked: the host, 30 Dec 2026, after the heart-shaped base of joined leaflets
 ## Acceptance Criteria
 
 - **R1:** Leaflets joined by 0.01 to 0.09 with a drip tip, teeth, lobes or rays (`palmate`) lose nothing of the joined part to their margin (under 0.1 %, asked all over each triangle and along its edges), at every level, with 5 and with 40 sections. So do a pointed base and deep pointed lobes. The test is `a_cut_margin_leaves_the_joined_part_whole` in `crates/telperion-core/src/pipeline/foliage/joined/margin_tests.rs`.
-- **R2:** Past the join neither margin of a leaflet crosses its own rib, with drip tips of 0, 0.1 and 0.3, cups of 0, 0.5 and 1, leaflets 5, 15 and 50 degrees apart, joined by 0.1 to 0.7. The test is `a_narrow_tip_is_never_drawn_past_its_rib` there.
+- **R2:** Past the join neither margin of a leaflet crosses its own rib, with drip tips of 0, 0.1 and 0.3, cups of 0, 0.5 and 1, leaflets 5, 15 and 50 degrees apart, joined by 0.1 to 0.7. The test is `a_narrow_tip_is_never_drawn_past_its_rib` there. Nor does one where the seam at the join itself lies past the rib (`a_seam_past_the_rib_takes_no_margin_with_it`).
 - **R3:** The Chinese windmill palm, the only shipped tree with joined leaves, keeps every corner. Leaves are shown before and after.
 
 ## Boundaries
@@ -38,7 +38,7 @@ Who asked: the host, 30 Dec 2026, after the heart-shaped base of joined leaflets
 - **Following only the blade's width was not enough:** lobes, which cut deeper than the blade narrows, still took 21 % of the joined part. So the seam is looked for in the margin itself, from the rib outwards to the first place where the leaf ends: past a deep notch the next lobe begins, and that is no place for a seam. The finer the lobes or teeth, the more places are asked (both from the review of #588).
 - **A seam runs straight from row to row,** and a pointed base curves away beneath it. So both ends of every edge that a level draws in the closed part are drawn in towards the ribs until the edge lies inside the outline (review of #588). It needs no further rows or triangles.
 - **The pinch comes from carrying the join too far.** Past the join a leaflet eases from the seam back to its own margin, and the way it still had to go was that of the join, where the blade is wide. On a narrow tip that is more than its half width. It is now never more than that half width (host's rule), where the way leads towards the rib. Where the ribs stand farther apart than the blades are wide it leads outwards and can cross none; limited there too, a fan's leaflets ran out narrower than they should, and its step for middle distance jumped as it was handed over (GitHub's Tests on #588, `a_joined_leaf_morphs_onto_each_coarser_level`).
-- **The way in is measured across the blade,** along the leaflet's own side axis. Measured straight from the margin to the rib, it took a cup's lift for room: with a cup of 1 and a tip of 0.3, leaflets 5 degrees apart and joined by 0.5, a margin stood 2.65 mm past its rib (review of #588).
+- **The way in is measured across the blade,** along the leaflet's own side axis. Measured straight from the margin to the rib, it took a cup's lift for room: with a cup of 1 and a tip of 0.3, leaflets 5 degrees apart and joined by 0.5, a margin stood 2.65 mm past its rib (review of #588). The way in had also been counted as no more than the half width at the join. That is gone: where the seam at the join lies past the rib it let the margin stay past it, on four of 500 random leaves.
 
 ## Result
 
@@ -48,7 +48,7 @@ Built 30 Dec 2026, on 57e3aea4b.
 - With the way in measured across the blade, no margin passes its rib beyond the join on 500 random leaves at cups of 0, 0.5 and 1, on either side. Before, up to 7 of 500 did, by at most 1.8 mm.
 - **R1, R2:** both tests fail on master (the tip joined by 0.01 loses 97 %) and pass now.
 - **R3:** the windmill palm keeps every corner. `holes.jpg` and `tips.jpg` in `.flow/evidence/joined-leaflets-keep-their-cut-margins-whole/` show master above and this below. Holes: a drip tip joined by 0.03 and 0.07, teeth and lobes by 0.05. `pointed-and-lobed.jpg` shows both cases of the review, the first build left and this right. Tips: in a fan of 60 degrees no tip joined by 0.5 and a tip joined by 0.4; in 200 degrees a tip joined by 0.5; with a heart-shaped base in 100 degrees joined by 0.45.
-- **What else moves.** Of 500 random joined leaves without teeth, lobes or tip, 110 change: 61 of the 64 joined by 0.42 or more, and 49 of the 436 below that, there by at most 4.5 mm on a leaflet of 100 mm. Above it a corner moves by up to 25 mm and a leaf's area by up to 20 %: these leaves had narrow ends drawn in too far.
+- **What else moves.** Of 500 random joined leaves without teeth, lobes or tip, 89 move: 57 of the 64 joined by 0.42 or more, and 32 of the 436 below that, there by at most 4.5 mm on a leaflet of 100 mm. Above it a corner moves by up to 25 mm and a leaf's area by up to 20 %: these leaves had narrow ends drawn in too far. On 21 more no corner moves, only the leaf's area as it is counted, by at most 1.2 %, or a place across the blade.
 
 ## Weak spots
 
@@ -56,10 +56,9 @@ Built 30 Dec 2026, on 57e3aea4b.
 - On a thin pointed base a speck of 0.8 mm at the end of the stalk stays open on a leaflet of 100 mm. The baked outline has no texel that fine, and a single leaflet ends there too.
 - On a heart-shaped base the edge from the notch to where the seam is wholly closed is not held in: the lobes stand apart there.
 - At 64 lobes and 96 teeth the search takes 28 ms of a leaf joined by 0.01 and 83 ms of one joined by 0.09; the leaf took 26 ms before. At 64 lobes alone it is 20 and 53 ms. It runs once for a species' leaf, and only where the margin is cut.
-- In the joined part itself, up to and at the join, the seam midway between two ribs lies past a leaflet's own side axis on 77 of the 500 random leaves, all joined by less than a third, as on master. The seam is shared, so neither leaflet can hold it back alone.
 - The search asks at steps, so a notch narrower than a step could still be missed. None was on 300 random leaves.
-- `joined.rs` has 606 lines. It is to be split by a change that only moves code (host).
+- `joined.rs` has 610 lines. It is to be split by a change that only moves code (host).
 
 ## Open Questions
 
-- None.
+- The shared seam itself, up to and at the join, lies past a leaflet's own side axis on 77 of 500 random leaves, by up to 9.8 mm, all joined by less than a third. It is unchanged from master, and this change does not cure it (host).
