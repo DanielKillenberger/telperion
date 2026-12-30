@@ -1,6 +1,11 @@
 //! A coarse level's own corners. Chords cut a round outline short, so a
 //! level of few of them would hide less than the flower it stands for.
-use super::{levels::distance_to_triangle, margin::Cut, steps::sky::Sky, Element, Vec3};
+use super::{
+    levels::{distance_to_triangle, farthest},
+    margin::Cut,
+    steps::sky::Sky,
+    Element, Vec3,
+};
 use crate::math::mapped;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -163,7 +168,8 @@ const SAME: f64 = 0.02;
 /// than the finest corners of its own: each row across a blade as much wider
 /// as makes that up. The petiole, the tip and the length stay. So does the
 /// distance it is drawn from: it stands for the leaf better than the level it
-/// was, which was drawn from there.
+/// was, which was drawn from there. A joined leaf's rows run across all its
+/// blades, so its corners may move far, and it is drawn from as far as they do.
 pub(super) fn keep(e: &mut Element) {
     if e.coords.is_empty() {
         return;
@@ -192,6 +198,24 @@ pub(super) fn keep(e: &mut Element) {
             |i| middle[&i],
         );
         e.level_indices[range].copy_from_slice(&coarse);
+    }
+    if alone {
+        reached(e);
+    }
+}
+
+/// Lets each level of `e` say at least how far its own corners stand off the
+/// finest, and more than the next finer one says.
+fn reached(e: &mut Element) {
+    let leaf = e.indices.iter().max().map_or(0, |last| last + 1);
+    let finest = e.indices.as_chunks::<3>().0.iter();
+    let mut finer = 0.;
+    for level in e.levels.iter_mut().rev().filter(|l| l.deviation > 0.) {
+        let drawn = level.indices.start as usize..level.indices.end as usize;
+        let own = e.level_indices[drawn].iter().filter(|i| **i >= leaf);
+        let off = farthest(&e.positions, own, finest.clone());
+        level.deviation = level.deviation.max(off).max(finer * 1.001);
+        finer = level.deviation;
     }
 }
 

@@ -5,7 +5,10 @@
 use super::{Fan, Grid};
 use crate::{
     math::Vec3,
-    pipeline::foliage::{levels::distance_to_triangle, Element, Level},
+    pipeline::foliage::{
+        levels::{distance_to_triangle, farthest},
+        Element, Level,
+    },
 };
 use std::{collections::HashMap, ops::Range};
 
@@ -24,6 +27,7 @@ pub(super) fn build(e: &mut Element, fan: &Fan, grid: &Grid) {
     let (all, middle, few) = rows(fan);
     let columns: Vec<_> = (0..fan.rows[0].across.len()).collect();
     let ends = [0, columns.len() / 2, columns.len() - 1];
+    let leaf = e.positions.len() as u32;
     let fine = segments(e, grid, &all, &columns);
     let near = [&few, &middle].map(|rows| segments(e, grid, rows, &ends));
     let mut drawn = Vec::new();
@@ -40,6 +44,7 @@ pub(super) fn build(e: &mut Element, fan: &Fan, grid: &Grid) {
         }
     }
     drawn.extend(near);
+    let whole = |parts: &[Part]| deviation(e, grid, parts).max(outside(e, parts, &fine, leaf));
     let size = |parts: &[Part]| parts.iter().map(|p| p.triangles.len()).sum::<usize>();
     let mut kept: Vec<Vec<Part>> = Vec::new();
     for level in drawn {
@@ -53,7 +58,7 @@ pub(super) fn build(e: &mut Element, fan: &Fan, grid: &Grid) {
         .iter()
         .rev()
         .map(|parts| {
-            finer = deviation(e, grid, parts).max(finer * 1.001).max(1e-9);
+            finer = whole(parts).max(finer * 1.001).max(1e-9);
             finer
         })
         .collect();
@@ -153,9 +158,9 @@ fn normal(e: &Element, t: &[u32; 3]) -> Vec3 {
 
 /// The leaf as `count` flat sectors. Each runs from the base through its
 /// outer seams at the fork and past it to where its segments' tips stand on
-/// average, as wide there as covers what the segments cover. The level's
-/// vertices are its own, so a renderer hands one level over to the next whole
-/// and no finger folds back to its fork on the way.
+/// average, square to its way there and as wide as covers what the segments
+/// cover. The level's vertices are its own, so a renderer hands one level over
+/// to the next whole and no finger folds back to its fork on the way.
 fn sectors(e: &mut Element, fan: &Fan, grid: &Grid, fine: &[Part], count: usize) -> Vec<Part> {
     let (n, fork, right) = (fan.joined, fan.fork, fan.rows[0].across.len() - 1);
     let tip = fan.rows.len() - 1;
@@ -189,19 +194,24 @@ fn sectors(e: &mut Element, fan: &Fan, grid: &Grid, fine: &[Part], count: usize)
             let middle = (at(l) + at(r)) * 0.5;
             let out = mean(&|i| at(grid[i][tip][0])) - middle;
             let across = at(r) - at(l);
-            let (wide, height) = (across.length(), out.cross(across).dot(face).abs());
-            // The outer edge's width as a share of the fork's; where even a
-            // point covers too much, the sector stops short of the tips.
-            let share = 2. * left / height - 1.;
-            let (share, reach) = match share < 0. {
-                true => (0., 1. + share),
-                false => (share, 1.),
+            let long = out.length().max(1e-12);
+            // The outer edge stands square to the way out, which may lean far
+            // to one side of the fork, and is as wide as covers the rest;
+            // where even a point covers too much, the sector stops short of
+            // the tips.
+            let square = out.cross(face) / long;
+            let square = square * square.dot(across).signum();
+            let height = out.cross(across).dot(face).abs();
+            let wide = (2. * left - height) / long;
+            let (wide, reach) = match wide < 0. {
+                true => (0., 2. * left / height),
+                false => (wide, 1.),
             };
             let mut triangles = Vec::new();
             let start = e.positions.len() as u32;
-            if height > 1e-6 * wide * out.length() {
+            if left > 1e-6 * across.length() * long {
                 for side in [-0.5, 0.5] {
-                    let v = middle + out * reach + across * (side * share);
+                    let v = middle + out * reach + square * (side * wide);
                     let v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);
                     e.positions.push(v);
                     e.coords.extend([1., 0.]);
@@ -243,4 +253,15 @@ fn deviation(e: &Element, grid: &Grid, parts: &[Part]) -> f64 {
             .fold(0., f64::max)
     });
     parts.iter().map(far).chain(spines).fold(0., f64::max)
+}
+
+/// The farthest any corner of `parts` that is none of the leaf's own first
+/// `leaf` vertices stands from the `fine` triangles of its segments.
+fn outside(e: &Element, parts: &[Part], fine: &[Part], leaf: u32) -> f64 {
+    let far = |p: &Part| {
+        let own = p.triangles.iter().flatten().filter(|v| **v >= leaf);
+        let drawn = fine[p.segments.clone()].iter().flat_map(|f| &f.triangles);
+        farthest(&e.positions, own, drawn)
+    };
+    parts.iter().map(far).fold(0., f64::max)
 }

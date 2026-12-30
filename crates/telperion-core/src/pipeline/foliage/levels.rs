@@ -275,6 +275,23 @@ fn simplify(
     triangles
 }
 
+/// How far the farthest of `corners` stands off the nearest of `triangles`.
+pub(super) fn farthest<'a>(
+    positions: &[Vec3],
+    corners: impl Iterator<Item = &'a u32>,
+    triangles: impl Iterator<Item = &'a [u32; 3]> + Clone,
+) -> f64 {
+    let at = |i: u32| positions[i as usize];
+    let off = |v: &u32| {
+        let near = triangles.clone().map(|t| {
+            let [a, b, c] = t.map(at);
+            distance_to_triangle(at(*v), a, b, c)
+        });
+        near.fold(f64::INFINITY, f64::min)
+    };
+    corners.map(off).fold(0., f64::max)
+}
+
 /// Distance from a point to the nearest point of one triangle.
 pub(super) fn distance_to_triangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> f64 {
     let (ab, ac, ap) = (b - a, c - a, p - a);

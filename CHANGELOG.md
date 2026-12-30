@@ -111,6 +111,13 @@ This is for a tree that is cut and saved: in C, Unreal and Rust. You change no c
 
 - **A drooping limb whose crest just touches the saw falls there, as it did on screen.** Opened again, the tree had the limb back, on one spruce with 850 of its 14,000 needles.
 
+### A palm's fans keep their shape from afar
+
+You change no code. Only a leaf whose leaflets are joined looks different, of the shipped trees the Chinese windmill palm's.
+
+- **A joined leaf seen from afar no longer reaches out past itself.** Some leaves you could ask for drew triangles metres long there.
+- **The windmill palm shows its fans from about 120 to 210 metres away**, where it had lost them. It draws about 9,000 triangles more at those distances.
+
 ### Shadows seen from close by have no squares
 
 You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.

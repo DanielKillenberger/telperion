@@ -449,4 +449,6 @@ impl Finger {
 }
 
 #[cfg(all(test, feature = "geometry"))]
+mod level_tests;
+#[cfg(all(test, feature = "geometry"))]
 mod tests;
