@@ -36,7 +36,7 @@ The outline of the step of 0.28 m groups may lie 2.38 pixels off the full tree's
 | Master b0f39a472 | .941 | 1.072 | 1.11 | 21 of 24 |
 | Joints | .934 | 1.071 | 1.29 | 21 of 24 |
 
-The mean moves by half a hundredth. By the owner's word the test asks the mean of the 24 now, within the same tenth; the spec has the numbers of the two faults that turn it red.
+The mean moves by less than a hundredth. By the owner's word the test asks the mean of the 24 now, within the same tenth; the spec has the numbers of the two faults that turn it red.
 
 ## Tests that ask in a new form
 
