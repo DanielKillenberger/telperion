@@ -86,10 +86,27 @@
         "flareFalloff": 0.051
       },
       "material": {
+        "barkRed": 0.26,
+        "barkGreen": 0.155,
+        "barkBlue": 0.084,
         "barkMoss": 0.79,
         "lichenStrength": 0.41,
         "lichenCoverage": 0.22,
         "lichenScale": 0.048
+      }
+    },
+    "83038": {
+      "material": {
+        "barkRed": 0.26,
+        "barkGreen": 0.155,
+        "barkBlue": 0.084
+      }
+    },
+    "83045": {
+      "material": {
+        "barkRed": 0.26,
+        "barkGreen": 0.155,
+        "barkBlue": 0.084
       }
     },
     "83014": {

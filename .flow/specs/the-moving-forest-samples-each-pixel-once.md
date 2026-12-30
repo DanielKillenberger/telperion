@@ -61,6 +61,11 @@ sky without spending four samples on every pixel.
   the mirror and the walk before judging time and memory.
   Account separately for joining the finer twigs and closed wood.
 
+- **R10** At the creek opening keep the upper bark of the nearby
+  pines orange-brown in shade. Compare both banks under the same
+  light. Change only the stand’s material values. Recheck the pale
+  leaves against the oak fork after joining the new trees.
+
 ## Boundaries
 
 Keep one renderer, native resolution and the lighter phone settings.

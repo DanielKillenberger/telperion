@@ -1033,3 +1033,16 @@ packed trees. Keep close promotion free of generation and packing,
 check exact plant meshes on the walk and count additional transfer
 bytes before adopting this change. 3.66 s is the upper bound on
 the removed synchronous work, not a measured speedup.
+
+### Pine material, 30 December 2026
+
+The three nearby Scots pines at the bend now use a local bark
+colour of (0.26, 0.155, 0.084) instead of (0.48, 0.126, 0.065).
+Only the scene values changed. Compared the four settled views
+including both edges of the opening. The branch on the right and
+the trunk behind the left foliage both lost the red cast. The
+first four-view capture had not confirmed asynchronous wood at
+the last two stops. Confirmed both in follow-ups and compared the
+images byte for byte. Both matched. Two pale flat leaves still
+stand out across the oak fork after the tree update, with the same
+faces visible before the join. Left foliage unchanged.
