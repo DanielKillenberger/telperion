@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Box3, DoubleSide, InstancedMesh, Mesh, Scene, ShaderLib, type BufferGeometry, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
-import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
-import { vary, woodColours } from "./colour";
+import { LEAF_WORDS, leafKey, leafWords, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
+import { counted, vary, woodColours } from "./colour";
 import { bladed } from "./leaf";
 import { KIND } from "./light";
 import { buildThreeTree, outline, TelperionThreeTree } from "./three";
@@ -96,7 +96,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect(foliage).toBeDefined();
     expect(foliage!.count).toBe(output.foliage!.leaves.length / LEAF_WORDS);
     expect(foliage!.count).toBeGreaterThan(0);
-    checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility);
+    checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility, i => leafKey(leafWords(output.foliage!.leaves, i)));
     checkOutline(foliage!, output.foliage!, CUT.has(id));
     same(foliage!.geometry.getAttribute("aAlong").array, bladed(output.foliage!.coords, output.foliage!.indices, output.foliage!.blades));
 
@@ -146,10 +146,10 @@ function checkOutline(mesh: InstancedMesh, foliage: NonNullable<TreeOutput["foli
   expect(kept).toBeLessThan(0.95);
 }
 
-function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, sky: Uint8Array): void {
+function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, sky: Uint8Array, seed = counted): void {
   const shade = mesh.geometry.getAttribute("aShade");
   expect(shade).toMatchObject({ count: mesh.count, itemSize: 4, normalized: true, isInstancedBufferAttribute: true });
-  const drawn = (i: number) => vary(i).map(draw => Math.round(255 * draw));
+  const drawn = (i: number) => vary(seed(i)).map(draw => Math.round(255 * draw));
   expect([...shade.array.slice(0, 8)]).toEqual([255 - sky[0], kind, ...drawn(0), 255 - sky[1], kind, ...drawn(1)]);
   const material = mesh.material as MeshStandardMaterial;
   expect(material.side).toBe(2); // THREE.DoubleSide

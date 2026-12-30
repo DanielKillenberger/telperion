@@ -12,6 +12,11 @@
 //! `unpack2x16unorm` and the scale with `unpack2x16float`. A scale is never
 //! negative, so the half float's sign bit, the top bit of word 2, is free: it
 //! is set on a withered leaf, which the crown draws in its dead colour.
+//!
+//! A leaf also carries the number it is told from the others by, at no word
+//! more: the lowest two bits of x, y and z and the lowest four of the scale
+//! are its `key`, and what is stored is the nearest place and size that have
+//! them. Every other reader takes the words as they are.
 use crate::math::Vec3;
 
 /// Words one stored leaf occupies. Three, and the same three on both sides of
@@ -27,6 +32,46 @@ pub const WITHERED: u32 = 1 << 31;
 /// Whether a stored leaf is one of the dead a rosette keeps.
 pub fn withered(leaf: Leaf) -> bool {
     leaf[2] & WITHERED != 0
+}
+
+/// The low bits of each place and of the scale that hold a leaf's key.
+const PLACE_BITS: u32 = 2;
+const SCALE_BITS: u32 = 4;
+
+/// The number a stored leaf keeps for life, one of 1,024: what its colour,
+/// its form and its turn to be drawn far off go by (`leaf_key` in WGSL).
+pub fn key(leaf: Leaf) -> u32 {
+    let low = |word: u32, bits: u32| word & ((1 << bits) - 1);
+    low(leaf[1], PLACE_BITS)
+        | low(leaf[1] >> 16, PLACE_BITS) << 2
+        | low(leaf[2], PLACE_BITS) << 4
+        | low(leaf[2] >> 16, SCALE_BITS) << 6
+}
+
+/// `leaf` with the low bits of `key` as its own, moved and resized no farther
+/// than that takes: two steps of its box each way and 1/128 of its size. A
+/// leaf drawn at no size stays at none.
+pub fn keyed(leaf: Leaf, key: u32) -> Leaf {
+    // The nearest code that ends in the lowest `bits` of `low`.
+    let held = |code: u32, low: u32, bits: u32, most: u32| {
+        let (step, low) = (1 << bits, low & ((1 << bits) - 1));
+        let at = (code + step / 2).saturating_sub(low) / step * step + low;
+        if at > most {
+            at - step
+        } else {
+            at
+        }
+    };
+    let place = |code: u32, low: u32| held(code & 0xffff, low, PLACE_BITS, 0xffff);
+    let scale = match (leaf[2] & !WITHERED) >> 16 {
+        0 => 0,
+        size => held(size, key >> 6, SCALE_BITS, 0x7bff),
+    };
+    [
+        leaf[0],
+        place(leaf[1], key) | place(leaf[1] >> 16, key >> 2) << 16,
+        place(leaf[2], key >> 4) | scale << 16 | leaf[2] & WITHERED,
+    ]
 }
 
 /// The largest a dropped quaternion component leaves the other three, and the
@@ -429,5 +474,7 @@ fn half_value(bits: u16) -> f32 {
     f32::from_bits(sign | ((exponent + 112) as u32) << 23 | (mantissa << 13))
 }
 
+#[cfg(all(test, feature = "geometry"))]
+mod key_tests;
 #[cfg(test)]
 mod tests;

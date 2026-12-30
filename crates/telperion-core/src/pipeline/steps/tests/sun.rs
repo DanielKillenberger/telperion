@@ -181,7 +181,7 @@ fn in_the_sun(family: &Family) -> [(String, Vec<f64>); 2] {
                 Some(&f.coords),
             ));
             let lit = f.normals.as_chunks::<4>().0.iter().map(|n| f64::from(n[3]));
-            let lit = lit.sum::<f64>() / 127.0 / f.placements.len() as f64;
+            let lit = lit.sum::<f64>() / 127.0 / f.keys.len() as f64;
             reached(&|to| shown.iter().for_each(to)) * (1.0 - aside * (1.0 - lit)) / whole
         };
         (

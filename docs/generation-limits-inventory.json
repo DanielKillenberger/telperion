@@ -168,6 +168,36 @@
     "reason": "Named validation of a pick query's ray and tolerance rejects invalid input explicitly; it does not truncate generation."
   },
   {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Share of the way between two points of a drawn limb, to find which wood a cut face shows; it grows nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". clamp ( 1 , line . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "Picks the pair of a drawn limb's points a place lies between; every point stays."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "How far below a piece of wood a place lies, none where it lies on it; it grows nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard between two points of a drawn limb."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_pick.rs",
+    "site": ". max ( f64 : : MIN_POSITIVE )",
+    "classification": "numeric",
+    "reason": "Lets a piece that is no side limb hold a place only where it lies on it."
+  },
+  {
     "path": "crates/telperion-core/src/noise.rs",
     "site": "for ( i , v ) in table [ . . 256 ] . iter_mut ( ) . enumerate ( ) {",
     "classification": "algorithm",
@@ -1921,12 +1951,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rest.rs",
-    "site": "if f64 : : from ( m [ 13 ] ) > = reach + margin ( step , reach ) {",
-    "classification": "algorithm",
-    "reason": "fn-301 R2: a leaf higher than its reach and margin is screened clear before its corners are read; it decides nothing the gate would not. The index is the transform's height, not a limit."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/rest.rs",
     "site": "if near . length_squared ( ) > 0 . 0 {",
     "classification": "algorithm",
     "reason": "fn-301 R2: the best effort where no turn clears: toward the corners' box's nearest point when the attachment is outside it; geometry, not a limit."
@@ -1936,6 +1960,12 @@
     "site": "if rest < 0 . 0 {",
     "classification": "algorithm",
     "reason": "fn-301 R2: two corners' bounds that do not meet on the unit sphere offer no candidate; geometry, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rest.rs",
+    "site": "if room ( f64 : : from ( m [ 13 ] ) , step , reach ) > = reach {",
+    "classification": "algorithm",
+    "reason": "fn-301 R2: a leaf with more room below it than its reach is screened clear before its corners are read; it decides nothing the gate would not. The index is the transform's height, not a limit."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
@@ -9696,18 +9726,6 @@
     "reason": "A face begins as six triangles round its middle, however many they are halved into. A drawing resolution, never a limit on the tree."
   },
   {
-    "path": "crates/telperion-core/src/mesh_cut.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "The share of the way along a limb's piece, held in the unit interval."
-  },
-  {
-    "path": "crates/telperion-core/src/mesh_cut.rs",
-    "site": ". max ( f64 : : MIN_POSITIVE )",
-    "classification": "numeric",
-    "reason": "Positive divisor guard for a piece of a limb with no length."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/face/strip.rs",
     "site": "const SAME : f64 = 1e - 6 ;",
     "classification": "numeric",
@@ -9778,6 +9796,18 @@
     "site": ". max ( f64 : : MIN_POSITIVE )",
     "classification": "numeric",
     "reason": "Positive-denominator guard for a piece of a limb without length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": ". min ( on . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "The last point of the bearer where a limb stands past it; every point stays."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "The first pair of points a limb's end can lie between; every point stays."
   },
   {
     "path": "crates/telperion-wasm/src/cut.rs",
@@ -10200,6 +10230,12 @@
     "reason": "A tree with no dead wood, or whose dead wood stands no time, draws none; it caps no count."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/dead/lay.rs",
+    "site": ". clamp ( 0 . 0 , if short > 0 . 5 { short } else { 1 . 0 } )",
+    "classification": "numeric",
+    "reason": "A dead limb cut at its joint ends a sliver short of it, so that what stood on the joint goes; it limits no growth."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
@@ -10228,6 +10264,18 @@
     "site": ". max ( SLIVER_M )",
     "classification": "numeric",
     "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". min ( bearer . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "The last sample of the bearer where a limb stands past it; every sample stays."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": "if past ( f64 : : INFINITY ) > first . d = > past ( within ( ) ) , _ = > first . d , } ; let into = line . windows ( 2 ) . find_map ( | pair | {",
+    "classification": "algorithm",
+    "reason": "Asks how wide the bearer is only where a limb's foot lies in the cut; it limits no growth."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/stems.rs",
@@ -10546,5 +10594,11 @@
     "site": "while k > 0 & & place ( k , left ( k ) ) > room {",
     "classification": "algorithm",
     "reason": "Steps back to the last joint a year holds."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trim.rs",
+    "site": "if share = = 0 . 0 & & region . first_way ( a , b ) < = hidden * scale {",
+    "classification": "algorithm",
+    "reason": "A cut that meets only the part of a twig hidden in its bearer takes nothing; it limits no growth."
   }
 ]

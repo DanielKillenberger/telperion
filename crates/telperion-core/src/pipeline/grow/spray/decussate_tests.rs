@@ -248,45 +248,53 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
     };
     let rf = Reference::spanning(-Vec3::Y, Vec3::Y);
     let mut owners = Vec::new();
-    let sites = place_carried_sprays(
-        &tree,
-        &crown,
-        &spray,
-        support,
-        (
-            &CanopyParams {
-                spray_flatten: 0.,
-                opposite_leaves: 1.,
-                scatter: 0.,
-                size_variation: 0.15,
-                max_instances: 64,
-                ..Default::default()
-            },
+    let place = || {
+        place_carried_sprays(
+            &tree,
+            &crown,
+            &spray,
+            support,
+            (
+                &CanopyParams {
+                    spray_flatten: 0.,
+                    opposite_leaves: 1.,
+                    scatter: 0.,
+                    size_variation: 0.15,
+                    max_instances: 64,
+                    ..Default::default()
+                },
+                1.,
+            ),
+            rf,
             1.,
-        ),
-        rf,
-        1.,
-        Some(&mut owners),
-        None,
-        None,
-        None,
-    )
-    .unwrap();
+            Some(&mut owners),
+            None,
+            None,
+            None,
+            None,
+        )
+    };
+    let sites = crate::foliage::recorded(place).unwrap();
+    let seat = |i: usize| {
+        let m = &sites.unquantised[i];
+        (f64::from(m[13]), f64::from(m[5]))
+    };
     // Twelve shoots' leaf, two of them on a tip that holds a shorter one.
     assert_eq!(owners, [[1; 11].as_slice(), &[2; 2]].concat());
     for i in 0..11 {
-        let room = len - axis * f64::from(sites.matrix(i)[5]);
-        assert!((sites.position(i).y - room * i as f64 / 10.).abs() < 0.0001);
+        let (at, long) = seat(i);
+        let room = len - axis * long;
+        assert!((at - room * i as f64 / 10.).abs() < 0.0001);
     }
     let mut covered = 0_f64;
     for i in 0..sites.len() {
-        let p = sites.position(i).y;
+        let (p, long) = seat(i);
         assert!(
             p - covered < axis * 0.4,
             "bare gap {} mm",
             1000. * (p - covered)
         );
-        covered = covered.max(p + axis * f64::from(sites.matrix(i)[5]));
+        covered = covered.max(p + axis * long);
     }
     assert!(
         (tip - covered).abs() < 0.0001,
@@ -379,6 +387,7 @@ fn rosemary_highest_shoot_coverage() {
         1.,
         None,
         Some(&mut coverage),
+        None,
         None,
         None,
     )

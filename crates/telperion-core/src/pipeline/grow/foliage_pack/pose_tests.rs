@@ -44,6 +44,7 @@ fn budding(
         None,
         buds,
         None,
+        None,
     )
     .unwrap();
     (tree, plan, placed, owners)
@@ -172,7 +173,7 @@ fn the_pose_rows_leave_every_petiole_on_its_twig() {
     let seats = |upward: f64, outward: f64| {
         let mut f = f.clone();
         (f.canopy.upward, f.canopy.outward) = (upward, outward);
-        let (tree, _, placed, owners) = leaves(&f, &tree);
+        let (tree, _, placed, owners) = crate::foliage::recorded(|| leaves(&f, &tree));
         let step = placed.reference.step().length();
         let mut off = 0_f64;
         let wood = curve(&tree, 1., &f.surface).unwrap();
@@ -183,8 +184,8 @@ fn the_pose_rows_leave_every_petiole_on_its_twig() {
         for w in spans {
             ways.entry(key(w[1].centre)).or_default().push(w);
         }
-        for (&leaf, &node) in placed.leaves.iter().zip(&owners) {
-            let at = placed.reference.position(leaf);
+        for (i, &node) in owners.iter().enumerate() {
+            let at = placed.laid(i);
             let ways = &ways[&key(tree.nodes[node as usize].position)];
             let far = |w: &&[CurvePoint]| {
                 let on = |k: usize| middle(&w[0], &w[1], k as f64 / 64.);

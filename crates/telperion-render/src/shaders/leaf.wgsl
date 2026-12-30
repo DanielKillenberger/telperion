@@ -7,7 +7,8 @@
 // dropped largest component in the top two bits, the other three below it, ten
 // bits each, over plus or minus one over root two. Word 1 is x and y over the
 // reference box. Word 2 is z in its low half and the scale as a half float in
-// its high half, whose sign bit marks a withered leaf.
+// its high half, whose sign bit marks a withered leaf. The lowest bits of the
+// place and the scale are the leaf's key.
 
 const LEAF_WORDS: u32 = 3u;
 /// The top bit of word 2, the scale's sign: set on a withered leaf.
@@ -64,6 +65,12 @@ fn leaf_scale(words: vec3<u32>) -> f32 {
 /// Whether a leaf is one of the dead a rosette keeps: word 2's top bit.
 fn leaf_withered(words: vec3<u32>) -> bool {
     return (words.z & LEAF_WITHERED) != 0u;
+}
+
+/// The number a leaf keeps for life, one of 1,024 (`packed::key`): what its
+/// colour, its form and its turn to be drawn far off go by.
+fn leaf_key(words: vec3<u32>) -> u32 {
+    return (words.y & 3u) | ((words.y >> 14u) & 12u) | ((words.z & 3u) << 4u) | ((words.z >> 10u) & 960u);
 }
 
 /// Where a leaf stands: its three unsigned normals over the reference box.
@@ -178,17 +185,29 @@ fn leaf_emerge_ratio_scale(
     return w * leaf_enlarged(eff_kept, overlap);
 }
 
-/// A number in [0, 1) that is the organ's own: a hash of its stored words,
-/// so the same organs stay drawn from frame to frame and a smaller share is
-/// always a subset of a larger one.
-fn leaf_draw_rank(words: vec3<u32>) -> f32 {
+fn words_hash(words: vec3<u32>) -> u32 {
     var h = words.x * 747796405u + 2891336453u;
     h = (h ^ words.y) * 747796405u + 2891336453u;
     h = (h ^ words.z) * 277803737u;
     h = h ^ (h >> 16u);
     h = h * 2246822519u;
-    h = h ^ (h >> 13u);
-    return f32(h >> 8u) / 16777216.0;
+    return h ^ (h >> 13u);
+}
+
+/// A number in [0, 1) that is the organ's own, so the same organs stay drawn
+/// from frame to frame and a smaller share is always a subset of a larger one.
+/// It has no key: a hash of its words.
+fn organ_draw_rank(words: vec3<u32>) -> f32 {
+    return f32(words_hash(words) >> 8u) / 16777216.0;
+}
+
+/// A leaf's goes by its key, so the same ones stay as the tree grows, and among
+/// those of one key by a hash of their words. The key's turns are 777 apart: of
+/// the odd steps through 1,024, the one whose first leaves stray least from the
+/// crown's mean hue and brightness.
+fn leaf_draw_rank(words: vec3<u32>) -> f32 {
+    let turn = (leaf_key(words) * 777u) & 1023u;
+    return f32((turn << 14u) | (words_hash(words) >> 18u)) / 16777216.0;
 }
 
 /// The whole transform three words stand for, column-major, as the sixteen
@@ -205,10 +224,10 @@ fn leaf_transform(words: vec3<u32>, box_min: vec3<f32>, box_extent: vec3<f32>) -
     );
 }
 
-/// Tree-local shading & wind-phase seed derived from packed leaf/cluster words
-/// (invariant to page offsets across shared `FoliageArena` and `DetailFoliagePage`).
+/// The shading and wind-phase seed of a leaf, or of a group that looks as one:
+/// its key, apart from the same key's on another tree.
 fn forest_leaf_seed(w: vec3<u32>, tree_id: u32) -> u32 {
-    return w.x ^ (w.y * 1664525u) ^ (w.z * 1013904223u) ^ (tree_id * 2654435761u);
+    return leaf_key(w) ^ (tree_id * 2654435761u);
 }
 
 /// Which tree the crown of row `row` is seeded as: its own, or the one that

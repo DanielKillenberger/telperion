@@ -19,7 +19,7 @@ use super::unfolded::Leaves;
 use super::CUTS;
 use crate::math::sort_by;
 use crate::pipeline::SLIVER_M;
-use crate::tree::{CutFace, CutTool, Grain, Tree};
+use crate::tree::{CutFace, CutTool, Drawn, Grain, Tree};
 use crate::Result;
 
 /// A twig a cut ended, and the metres of it that stay from its foot; none
@@ -42,6 +42,8 @@ pub struct Stroke {
     pub year: u32,
     pub tool: CutTool,
     pub grain: Grain,
+    /// How a dead limb was drawn where this ended it.
+    pub drawn: Drawn,
 }
 
 impl Stroke {
@@ -51,6 +53,7 @@ impl Stroke {
             year,
             tool: *tool,
             grain,
+            drawn: Drawn::default(),
         }
     }
 }
@@ -94,6 +97,7 @@ impl Arena {
                 year,
                 tool,
                 grain,
+                ..
             } = self.saws[end.saw as usize];
             let made = (year, &tool, grain);
             let sawn = sawn(self, end.seg as usize, Taper::default(), plane, made);
@@ -151,18 +155,23 @@ pub(super) struct Shears<'a> {
 impl Shears<'_> {
     /// The share of the way from `a` to `b`, on a twig standing on node `foot`,
     /// at which it goes into the region as it is drawn, and by which of `planes`;
-    /// `spare` in the grower's metres.
-    fn enters(&mut self, foot: u32, ends: (V3, V3), spare: f64) -> Option<(f64, u32)> {
+    /// `spare` in the grower's metres. One that starts inside and is out again
+    /// within `hidden` metres stays, as `Solid::past_foot` lets a limb.
+    fn enters(
+        &mut self,
+        foot: u32,
+        ends: (V3, V3),
+        [spare, hidden]: [f64; 2],
+    ) -> Option<(f64, u32)> {
         let region = self.region?;
         let [a, b] = [ends.0, ends.1].map(|p| self.placed.place_twig(foot, p));
-        let share = region.first_entered(a, b, spare * self.placed.scale())?;
-        let (year, tool, grain) = self.made;
-        let stroke = Stroke {
-            plane: region.nearest_face(std::array::from_fn(|k| a[k] + (b[k] - a[k]) * share)),
-            year,
-            tool: *tool,
-            grain,
-        };
+        let scale = self.placed.scale();
+        let share = region.first_entered(a, b, spare * scale)?;
+        if share == 0.0 && region.first_way(a, b) <= hidden * scale {
+            return None;
+        }
+        let at = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * share);
+        let stroke = Stroke::made(region.nearest_face(at), self.made);
         let known = self.planes.iter().position(|s| *s == stroke);
         let saw = known.unwrap_or(self.planes.len()) as u32;
         if known.is_none() {
@@ -185,6 +194,8 @@ pub(super) struct Stops<'a, 's> {
     pub seg: u32,
     /// The limb's node the twig being laid stands on.
     pub foot: u32,
+    /// How far out of its foot such a twig is hidden: the limb's radius there.
+    pub hidden: f64,
     pub held: &'a [TwigEnd],
     pub shears: Option<&'a mut Shears<'s>>,
     /// The nodes earlier cuts end twigs at.
@@ -234,11 +245,11 @@ impl Stops<'_, '_> {
             b = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * stop / length);
             length = stop;
         }
-        let (seg, foot) = (self.seg, self.foot);
+        let (seg, foot, hidden) = (self.seg, self.foot, self.hidden);
         let Some(shears) = self.shears.as_mut().filter(|_| CUTS) else {
             return;
         };
-        let met = shears.enters(foot, (a, b), SLIVER_M);
+        let met = shears.enters(foot, (a, b), [SLIVER_M, hidden]);
         if let Some((share, saw)) = met {
             shears.chords.push(TwigEnd {
                 seg,
@@ -262,8 +273,11 @@ impl Stops<'_, '_> {
     ) -> Option<f64> {
         let shears = self.shears.as_mut().filter(|_| CUTS)?;
         let spare = if last { SLIVER_M } else { 0.0 };
-        let (share, saw) = shears.enters(self.foot, (a, b), spare)?;
-        let length = walked + share * step;
+        let hidden = self.hidden - walked;
+        let (share, saw) = shears.enters(self.foot, (a, b), [spare, hidden])?;
+        // It goes from its foot on where what is hidden of it leads farther in.
+        let within = share == 0.0 && hidden > 0.0;
+        let length = if within { 0.0 } else { walked + share * step };
         shears.found.push(TwigEnd {
             seg: self.seg,
             length: if length < SLIVER_M {

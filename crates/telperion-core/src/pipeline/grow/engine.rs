@@ -415,6 +415,7 @@ impl GrowthSession {
         let known = &self.arena.stood;
         let mut before = (known.year == self.age && self.age > 0).then(|| known.clone());
         let mut first = self.arena.unfolded.clone();
+        let mut dead = None;
         loop {
             let pose = self.try_sag()?;
             if before.is_none() {
@@ -435,6 +436,12 @@ impl GrowthSession {
                 light,
                 traits,
             };
+            if dead.is_none() {
+                // Asked of the tree as it was shown, before any of it goes.
+                let found = (&pose, &limbs, &placed, before);
+                let year = (self.age, &self.traits);
+                dead = Some(dead::meets(&self.arena, found, (region, outline), year)?);
+            }
             let mut pass = sever(
                 &mut self.arena,
                 (&limbs, &placed, before, outline),
@@ -443,13 +450,6 @@ impl GrowthSession {
                 &mut self.c_res,
                 &mut ended,
                 (self.age, tool, grain),
-            )?;
-            let years_per_cm = self.traits.dead_wood_years_per_cm;
-            let dead = dead::meets(
-                &self.arena,
-                (&pose, &limbs, &placed),
-                region,
-                (self.age, years_per_cm),
             )?;
             if pass.is_none() {
                 pass = trim(
@@ -465,7 +465,9 @@ impl GrowthSession {
                 )?;
             }
             let Some(pass) = pass else {
-                total.severed += self.arena.dead_cut(&dead, (self.age, tool, grain));
+                total.severed += self
+                    .arena
+                    .dead_cut(dead.as_ref().expect("asked above"), (self.age, tool, grain));
                 if total.removed_reserve > 0.0 {
                     // Reconcile multi-pass reserve accounting under one subtraction
                     // so `self.c_res == c_res_before - total.removed_reserve` holds
@@ -483,7 +485,8 @@ impl GrowthSession {
             self.arena.stood = before.clone();
             first = self.arena.unfolded.clone();
             compact_dead(&mut self.arena, &mut self.borne);
-            self.arena.keep_dead(&[], self.age, years_per_cm);
+            self.arena
+                .keep_dead(&[], self.age, self.traits.dead_wood_years_per_cm);
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
             total.removed_segments += pass.removed_segments;

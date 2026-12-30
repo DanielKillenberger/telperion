@@ -4,8 +4,8 @@ use crate::{
     math::Vec3,
     memory::reserve,
     pipeline::foliage::{
-        axis, drawn, leaf_senescence, packed::leaf_turn, persistent, Axil, CanopyParams, Instances,
-        Reference,
+        axis, drawn, keyed, leaf_senescence, packed::leaf_turn, persistent, Axil, CanopyParams,
+        Instances, Reference,
     },
     rng::Rng,
     Result,
@@ -155,6 +155,8 @@ pub(super) struct Placed {
     pub instances: Instances,
     pub owners: Option<Vec<u32>>,
     pub keys: Option<Vec<u64>>,
+    /// Where each was laid, before it was stored.
+    pub laid: Option<Vec<[f32; 3]>>,
     /// The flower buds in the leaves' axils, where they are asked for.
     pub axils: Option<Vec<Axil>>,
     /// How many a full crown draws of the leaves asked for so far.
@@ -163,17 +165,18 @@ pub(super) struct Placed {
 }
 
 impl Placed {
-    /// Room for `leaves`, with the stores that `(sky, owners, keys)` ask for.
+    /// Room for `leaves`, with the stores that `(sky, owners, keys, laid)` ask for.
     pub fn new(
         reference: Reference,
         leaves: usize,
-        (sky, owners, keys): (bool, bool, bool),
+        (sky, owners, keys, laid): (bool, bool, bool, bool),
         cohort: Option<Cohort>,
     ) -> Result<Self> {
         let mut placed = Self {
             instances: Instances::new(reference),
             owners: owners.then(Vec::new),
             keys: keys.then(Vec::new),
+            laid: laid.then(Vec::new),
             axils: None,
             full: 0,
             cohort,
@@ -195,6 +198,9 @@ impl Placed {
         if let Some(v) = &mut self.keys {
             reserve(v, leaves, "foliage growth keys")?;
         }
+        if let Some(v) = &mut self.laid {
+            reserve(v, leaves, "foliage places")?;
+        }
         Ok(())
     }
 
@@ -213,6 +219,9 @@ impl Placed {
                 all.append(own);
             }
             if let (Some(all), Some(own)) = (&mut self.keys, &mut next.keys) {
+                all.append(own);
+            }
+            if let (Some(all), Some(own)) = (&mut self.laid, &mut next.laid) {
                 all.append(own);
             }
             if let (Some(all), Some(own)) = (&mut self.axils, &mut next.axils) {
@@ -280,11 +289,17 @@ impl Placed {
             Some(sky) => self.instances.push_with_sky(&m, sky),
             None => self.instances.push(&m),
         }
+        if let Some(leaf) = self.instances.leaves.last_mut() {
+            *leaf = keyed(*leaf, (key ^ (key >> 32)) as u32);
+        }
         if let Some(owners) = &mut self.owners {
             owners.push(owner);
         }
         if let Some(keys) = &mut self.keys {
             keys.push(key);
+        }
+        if let Some(laid) = &mut self.laid {
+            laid.push(crate::pipeline::foliage::laid_at(at));
         }
     }
 }

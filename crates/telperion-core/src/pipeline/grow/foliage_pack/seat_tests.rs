@@ -1,8 +1,9 @@
 //! The packer's leaves beside the joints the near mesh draws.
 use crate::math::Vec3;
 use crate::mesh;
+use crate::pipeline;
 use crate::pipeline::surface::twig_joint::Shoot;
-use crate::presets::Preset;
+use crate::presets::{Family, Preset};
 use crate::surface::{Curve, CurveRun};
 
 /// The wood of `curve` nearest to `at`: how far off it is, its way along the
@@ -21,6 +22,22 @@ fn nearest(curve: &Curve, at: Vec3) -> (f64, f64, &CurveRun) {
     on.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap()
 }
 
+/// The wood of a tree and where each of its leaves was laid. Its stored place
+/// lies some tenths of a millimetre off, by its key.
+fn laid(family: &Family) -> (Curve, Vec<Vec3>) {
+    let request = pipeline::Request {
+        laid: true,
+        ..pipeline::Request::drawn()
+    };
+    let built = pipeline::build(family, request).unwrap().outputs;
+    let laid = built.leaves.unwrap().laid.unwrap().into_iter();
+    let place = |p: [f32; 3]| {
+        let [x, y, z] = p.map(f64::from);
+        Vec3::new(x, y, z)
+    };
+    (built.curve.unwrap(), laid.map(place).collect())
+}
+
 /// Each leaf stands at a joint, or where it grew if the joint next to it has
 /// the leaves it takes; no joint has more. The same tree without joints says
 /// where its leaves grew.
@@ -35,26 +52,17 @@ fn a_leaf_stands_where_its_shoot_has_a_joint_with_room() {
     ] {
         let mut family = preset.parameters();
         family.age = 12.;
-        let tree = mesh::drawn(&family).unwrap();
+        let (curve, places) = laid(&family);
         family.skeleton.twigs.twig.internode_length = 1e-3;
-        let even = mesh::drawn(&family).unwrap();
-        assert!(tree.curve.joints.high > 0. && even.curve.joints.high == 0.);
-        let places = |tree: &mesh::TreeMesh| {
-            let leaves = &tree.foliage.instances;
-            (0..leaves.len())
-                .map(|k| leaves.position(k))
-                .collect::<Vec<_>>()
-        };
-        let (curve, places, grew) = (&tree.curve, places(&tree), places(&even));
+        let (even, grew) = laid(&family);
+        assert!(curve.joints.high > 0. && even.joints.high == 0.);
         assert_eq!(places.len(), grew.len());
-        // The two crowns are held on grids of their own.
-        let grid = [&tree, &even].map(|t| t.foliage.instances.reference.step().length());
-        let moved = |at: Vec3| grew.iter().all(|p| p.distance(at) > grid[0] + grid[1]);
+        let moved = |at: Vec3| grew.iter().all(|p| p.distance(at) > 1e-5);
         let set = 1 + curve.joints.paired.round() as usize;
         let together = |at: Vec3| places.iter().filter(|p| p.distance(at) < 1e-6).count();
         let (mut seated, mut asked) = (0, 0);
         for &leaf in places.iter().step_by((places.len() / 80).max(1)) {
-            let (far, along, run) = nearest(curve, leaf);
+            let (far, along, run) = nearest(&curve, leaf);
             let points = curve.run_points(run);
             let shoot = Shoot {
                 foot: points[0].along,

@@ -202,6 +202,7 @@ pub(super) fn prepare(
                 element,
                 f.limb_order,
                 input.seed,
+                Reference::grown(tree, input.reach.clone()?).step(),
             )?;
         }
         #[cfg(not(feature = "geometry"))]
@@ -216,6 +217,7 @@ pub(super) fn prepare(
                 element,
                 f.limb_order,
                 input.seed,
+                crate::math::Vec3::ZERO,
             )?;
         }
         ms = (request.clock)() - start;
