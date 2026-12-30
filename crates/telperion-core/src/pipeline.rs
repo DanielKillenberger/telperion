@@ -284,12 +284,10 @@ pub struct Outputs {
     /// The prickles on its bark, where it bears any and leaves were asked for.
     #[cfg(feature = "geometry")]
     pub thorns: Option<crate::mesh::Thorns>,
-    /// Canonical per-floret opening draws in `[0, 1)` (`-1.0` for rachis; up to
-    /// 2 for a frond's cluster that flowers all year) in
-    /// lockstep with `organ.instances.leaves` when `Request::full_bloom_phenology`
-    /// is set; empty otherwise.
+    /// The flowers' clusters, each organ in the order of `organ.instances`,
+    /// where `Request::full_bloom_phenology` is set.
     #[cfg(feature = "geometry")]
-    pub organ_opening_draws: Vec<f32>,
+    pub clusters: Option<foliage::Clusters>,
     /// The field read out to the request's grid (fn-257 R8).
     #[cfg(feature = "geometry")]
     pub field: Option<Grid>,

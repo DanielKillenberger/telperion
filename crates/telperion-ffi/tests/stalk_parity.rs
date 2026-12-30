@@ -2,13 +2,13 @@
 //! this holds the two to the same vertices: naga turns the WGSL into HLSL, and
 //! one C++ program compiles both and measures the farthest pair.
 use std::{fs, path::PathBuf, process::Command};
-use telperion_materials::wgsl::{RACHIS, STALK};
+use telperion_materials::wgsl::{ORGAN, RACHIS, STALK};
 
 /// What the two files read of the renderer's uniforms.
 const SCENE: &str = "struct Scene { stalk: vec4<f32>, eye: vec4<f32> }\nvar<private> u: Scene;\n";
 
 fn stalk_hlsl() -> String {
-    let source = format!("{SCENE}{RACHIS}\n{STALK}");
+    let source = format!("{SCENE}{RACHIS}\n{STALK}\n{ORGAN}");
     let module = naga::front::wgsl::parse_str(&source).expect("stalk.wgsl parses");
     let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
@@ -25,7 +25,10 @@ fn stalk_hlsl() -> String {
     hlsl.lines()
         .map(|line| match line.split_once(" = (") {
             Some((left, right)) if right.ends_with(")0;") => format!("{left} = {{}};\n"),
-            _ => format!("{}\n", line.replace(".xyz", ".xyz()")),
+            _ => format!(
+                "{}\n",
+                line.replace(".xyz", ".xyz()").replace(".zw", ".zw()")
+            ),
         })
         .collect()
 }
@@ -56,7 +59,7 @@ fn the_plugins_stalks_stand_where_the_renderers_do() {
         panic!("unexpected output: {text}")
     };
     println!("{pairs} pairs, farthest {at} m apart, normals {normal}");
-    assert_eq!(pairs, 5. * 5. * 3. * (3. * 15. + 2. * 9.) * 6.);
+    assert_eq!(pairs, 5. * 5. * 3. * (4. * 3. * 15. + 2. * 9.) * 6.);
     // A single-precision rounding step two metres from the origin is 0.24 um.
     assert!(at < 2e-6, "vertices stand {at} m apart");
     assert!(normal < 2e-5, "normals stand {normal} apart");

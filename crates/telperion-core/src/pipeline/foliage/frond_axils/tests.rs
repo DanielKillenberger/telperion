@@ -265,6 +265,9 @@ fn an_overridden_season_flowers_in_full_phenology() {
     session.grow_to(f.age).unwrap();
     let detail = crate::pipeline::Detail::FULL;
     let full = session.mesh_with_detail_full_phenology(f.age, detail, None);
-    let (tree, _, draws) = full.unwrap();
-    assert_eq!(draws.len(), tree.organ.unwrap().instances.len());
+    let (tree, _, clusters) = full.unwrap();
+    assert_eq!(
+        clusters.unwrap().years.len(),
+        tree.organ.unwrap().instances.len()
+    );
 }

@@ -46,6 +46,7 @@ fn from_c(declaration: &str, constants: &BTreeMap<String, u64>, argument: bool) 
         "double" => "f64",
         "uint8_t" => "u8",
         "uint32_t" => "u32",
+        "int32_t" => "i32",
         "uint64_t" => "u64",
         "char" => "c_char",
         "void" => "()",
