@@ -13,7 +13,7 @@ Asked for by the host, 30 Dec 2026, after seeing the prototype beside today's fl
 ## Acceptance Criteria
 
 - **R1:** A flower's coarsest level draws each petal as one triangle that covers what the two it had did, all from one shared foot, on a stalk and calyx that are one flat strip. Whether a flower takes this form follows from its petals: each must be two triangles on one edge from its foot. A corolla grown together and a cone keep the core's level. No species is named.
-- **R2:** While no petal can show, a tree that bears fruit draws a mesh without petals, with the same box and the same level distances. It never does so on a day a petal can show. A tree that flowers all year keeps its petals.
+- **R2:** While no petal can show, but for the fortnight of R4 on either side, a tree that bears fruit draws a mesh without petals, with the same box and the same level distances. It never does so on a day a petal can show. A tree that flowers all year keeps its petals.
 - **R3:** On the day the mesh changes, the two meshes give the same picture, pixel for pixel but for noise.
 - **R4:** Changing the mesh stops no frame for several trees at once: one tree changes a frame, and a tree has its petals a fortnight before and after they can show.
 - **R5:** In open bloom at 15 and 40 m, white highlights and hue hold against the level it replaces: mean colour within 2 of 255, and the share of bright pixels within a point.
