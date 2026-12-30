@@ -27,6 +27,11 @@ pub(crate) fn continuation_key(parent: u64, year: impl Into<u64>) -> u64 {
     key_mix(parent, year.into(), TAG_CONT_KEY, 0)
 }
 
+/// The shoot of a dormant bud that woke along the wood `parent`.
+pub(super) fn woken_key(parent: u64, year: impl Into<u64>) -> u64 {
+    key_mix(parent, year.into(), TAG_EPI_KEY, 0)
+}
+
 #[derive(Debug, Clone)]
 pub struct CommittedNewSeg {
     pub parent: usize,
@@ -230,7 +235,7 @@ pub fn plan_proposals_with_reiter(
                     path_back,
                     heading: h_epi,
                     side: parallel_transport(sd_par, h_par, h_epi),
-                    key: key_mix(s.key, u64::from(year), TAG_EPI_KEY, 0),
+                    key: woken_key(s.key, year),
                 }
             }
             SinkKind::Apex => CandPlan::Apex {

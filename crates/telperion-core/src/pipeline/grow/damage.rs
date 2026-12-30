@@ -2,7 +2,7 @@
 //! wood left behind remembers the wound (fn-16).
 use super::arena::{Arena, Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
 use super::convert::LimbWood;
-use super::propose::continuation_key;
+use super::propose::{continuation_key, woken_key};
 use super::rings::{radius, Outline, Sawn, Taper};
 use super::rng::{dot, sub};
 use super::setting::Placed;
@@ -219,14 +219,19 @@ pub(super) fn margin(chance: f64, (by_wound, call): (f64, f64), draw: f64) -> f6
 }
 
 /// Whether the axis of the wood segment `i` stood on ends where `i` was cut from
-/// it: `i` went on from its tip, and nothing that stays does. A bud woken along
-/// the wood has the same order, and takes no axis with it.
+/// it: `i` was that axis, and nothing that stays is. It may have gone on from the
+/// tip or been handed the lead from the side. A bud woken along a branch, or
+/// along wood a cut ended, is born with the same order, and takes no axis with it
+/// unless it bears the axis's whole share, as one that was handed the lead does.
 fn ends_axis(segs: &[Segment], keep: &[f64], i: usize) -> bool {
     let p = segs[i].parent as usize;
-    let goes_on = |k: &Segment| k.order == segs[p].order && k.base == segs[p].tip;
+    let on = &segs[p];
+    let woken = |k: &Segment| k.key == woken_key(on.key, k.birth_year);
+    let goes_on = |k: &Segment| k.order == on.order && !woken(k);
+    let was_it = |k: &Segment| k.order == on.order && k.recruitment >= on.recruitment;
     let beside = segs.iter().zip(keep).skip(p + 1);
     let mut stays = beside.filter(|(k, &keep)| k.parent as usize == p && k.alive() && keep > 0.0);
-    goes_on(&segs[i]) && !stays.any(|(k, _)| goes_on(k))
+    (goes_on(&segs[i]) || was_it(&segs[i])) && !stays.any(|(k, _)| goes_on(k))
 }
 
 /// The axes this pass goes through for the first time. `ended` holds the
@@ -731,21 +736,54 @@ mod tests {
     }
 
     /// A bud woken along a branch bears a shoot of the branch's own order. Cut, it
-    /// ends no axis: the branch goes on. A branch cut at its joint does end, but
-    /// not while its other fork goes on.
+    /// ends no axis, whether the branch goes on or has ended before. A branch cut
+    /// at its joint does end, but not while its other fork goes on.
     #[test]
     fn a_woken_shoot_takes_no_axis_with_it() {
         let mut segs = branched();
-        (segs[3].base, segs[5].base) = (segs[1].tip, [0.5, 0., 0.5]);
+        let (on, year) = (segs[1], segs[5].birth_year);
+        segs[5].key = woken_key(on.key, year);
+        segs[5].base = on.midpoint_v3().map(|x| x as f32);
+        segs[5].recruitment = 0.5 * on.recruitment;
         let mut keep = vec![1.; segs.len()];
         keep[5] = 0.;
         assert!(!ends_axis(&segs, &keep, 5));
         keep[3] = 0.;
+        assert!(!ends_axis(&segs, &keep, 5));
         assert!(ends_axis(&segs, &keep, 3));
         let fork = Segment { key: 8, ..segs[3] };
         segs.push(fork);
         keep.push(1.);
         assert!(!ends_axis(&segs, &keep, 3));
+    }
+
+    /// The trunk is cut over a branch, which takes the lead from its side. Cut
+    /// flush in its turn, it hands the lead and its share to the tip of the next one down.
+    #[test]
+    fn a_leader_from_the_side_hands_on_when_it_is_cut() {
+        let mut segs = branched();
+        for (s, share) in segs.iter_mut().zip([1., 0.3, 1., 0.3, 0.3, 0.3, 0.4]) {
+            s.recruitment = share;
+        }
+        segs[0].flags = FLAG_ALIVE;
+        segs[6].tip[2] = 0.95;
+        let mut keep = vec![1.; segs.len()];
+        keep[2] = 0.;
+        assert!(ends_axis(&segs, &keep, 2));
+        segs[2].flags = 0;
+        let mut heirs = BTreeSet::new();
+        hand_on(&mut segs, &[(0, None)], &mut heirs);
+        assert_eq!((segs[6].order, segs[6].recruitment), (0, 1.));
+        keep[6] = 0.;
+        assert!(ends_axis(&segs, &keep, 6));
+        // So does a shoot that woke on the trunk and was given its lead.
+        let own = segs[6].key;
+        segs[6].key = woken_key(segs[0].key, segs[6].birth_year);
+        assert!(ends_axis(&segs, &keep, 6));
+        segs[6].key = own;
+        segs[6].flags = 0;
+        hand_on(&mut segs, &[(0, None)], &mut heirs);
+        assert_eq!((segs[5].order, segs[5].recruitment), (0, 1.));
     }
 
     /// A shoot is cut beside the tip that the same pass has just given the lead.
