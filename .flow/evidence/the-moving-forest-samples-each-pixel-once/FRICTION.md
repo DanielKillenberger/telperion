@@ -67,3 +67,8 @@ slot would remove load differences and make timings conclusive.
 New close meshes invalidated the draw under inspection. Keeping
 the prepared uploads queued until release allowed the existing
 readback to finish without another synchronization point.
+
+30 Dec 2026. The clean text join added a required scale list to
+leaf instances. The test-only four-blade fixture did not have it.
+One guard compile, about 90 seconds. Matched the empty list on
+the other constant-scale fixtures. No assertion changed.

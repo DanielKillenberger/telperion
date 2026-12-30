@@ -1627,6 +1627,7 @@ fn projected_woodland_blade_opens_even_under_a_low_horizon() {
                 ..Default::default()
             },
             instances: Instances {
+                scales: Vec::new(),
                 development: vec![],
                 reference,
                 leaves: corners(54.).map(|m| reference.pack(&m)).to_vec(),
