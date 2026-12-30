@@ -49,7 +49,7 @@ fn trees() -> impl Iterator<Item = (Preset, Curve, Vec<TwigLevel>)> {
         let mut family = preset.parameters();
         family.age = age;
         let curve = mesh::drawn(&family).unwrap().curve;
-        let levels = twig_levels(&curve, THIN, 50.0, true);
+        let levels = twig_levels(&curve, THIN, 50.0, true, &[]);
         (preset, curve, levels)
     })
 }

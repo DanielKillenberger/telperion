@@ -35,9 +35,9 @@ use cover::Cover;
 pub use crown::cuts_steps;
 use crown::{balance, Choice, Crown, Pieces};
 pub use facing::blade_normals;
-pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
+pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest, CrownWidths};
 use solve::{solved, Widths};
-pub use twigs::{leaf_area, twig_levels, TwigLevel, TwigStick, LEVELS as TWIG_LEVELS};
+pub use twigs::{leaf_area, twig_levels, TwigLevel, TwigStick, TwigWidths, LEVELS as TWIG_LEVELS};
 use wood::{Gather, Wood};
 
 /// The finest groups wanted, in metres; zero for all the steps there are.

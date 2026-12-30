@@ -22,6 +22,7 @@ use crate::{
         pack_cache::BatchState,
         reflection::PlanarReflection,
         shadow_pack::ShadowState,
+        slot_edge::SlotEdge,
         terrain::{TerrainGpu, TerrainPipelines},
         tree::ForestTree,
         undergrowth::{UndergrowthGpu, UndergrowthPipelines},
@@ -116,6 +117,7 @@ pub struct ForestRenderer {
     pub(super) trees: Vec<ForestTree>,
     pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
+    pub(super) slot_edge: SlotEdge,
     /// The detail factor: how many times as wide on screen a group of leaves
     /// grows before it splits, and how many times as far a leaf's shape may
     /// be off, as at the finest, 1. It may change between any two frames.
@@ -273,6 +275,7 @@ impl ForestRenderer {
             trees: Vec::new(),
             bounds: None,
             policy,
+            slot_edge: SlotEdge::default(),
             coarser: COARSER,
             wind_time: 0.0,
             wind_revision: 0,
@@ -350,6 +353,14 @@ impl ForestRenderer {
 
     pub fn shadow_cached(&self) -> bool {
         self.shadow_state.cached() && self.near_shadow_state.cached()
+    }
+
+    /// Reserve the material arrays for a known planting before its first upload.
+    /// The real assignments still follow the arrival order of its trees.
+    pub fn reserve_materials(&mut self, families: &[Family]) {
+        if self.atlas.reserve(&self.gpu, families) {
+            self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
+        }
     }
 
     /// Unique live [bark, leaf] slices. GPU bytes also include spare capacity.
@@ -577,6 +588,7 @@ impl ForestRenderer {
         self.foliage_selector.clear();
         self.gpu_table.clear();
         self.hero_pool.clear();
+        self.slot_edge = SlotEdge::default();
         self.wind_pool.clear(&self.gpu);
         self.replaced_hero = false;
         self.pending_heroes.clear();
@@ -649,6 +661,14 @@ impl ForestRenderer {
             self.foliage_selector.invalidate();
             self.curve_arena.invalidate();
         }
+    }
+
+    /// Sets what the next picture may change of near trees' detail: the
+    /// largest step of its fade and the bytes written to the card.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn set_pace(&mut self, (rate, bytes): (f32, usize)) {
+        self.policy.hero_ramp_rate = rate;
+        self.set_upload_budget(Some(bytes));
     }
 
     pub fn tier_policy(&self) -> TierPolicy {

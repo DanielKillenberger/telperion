@@ -4868,7 +4868,7 @@ Representative fine-shoot twig length.
 
 ### `/traits/form/fineShootLeafM2`
 
-Leaf area carried by one fine shoot or rosette frond.
+What the leaves of one fine shoot cover: their area, one side, without what lies behind other leaves of the shoot. The crown is counted, shaded, fed and paid by it, and as many leaves are drawn as cover it. Of a palm it is one frond's whole leaf.
 
 - real, m2, [0.001, 10], default 0.04
 - read by grow, expand; removed growth path: as the direct build

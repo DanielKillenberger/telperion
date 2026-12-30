@@ -27,24 +27,16 @@ impl Graph {
         [&self.curvature, &self.surface, &self.mip]
     }
 
-    pub(super) fn bake(
+    pub(super) fn bake<const N: usize>(
         &self,
         gpu: &Gpu,
         height: &wgpu::ComputePipeline,
         pair: &Pair,
-        layer: u32,
-        inputs: &[f32],
+        layers: &[(u32, [f32; N])],
     ) {
         let edge = pair.edge();
-        let groups = edge.div_ceil(8);
-        let uniform = gpu
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("bark bake inputs"),
-                contents: bytemuck::cast_slice(inputs),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
-        // Transient 1024^2 Rgba16Float scratch textures for multi-pass height -> curvature/AO -> surface.
+        // Submissions on this queue are ordered. Each layer overwrites the
+        // two scratch maps before sampling them.
         let scratch = |label| {
             let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
@@ -63,9 +55,36 @@ impl Graph {
             let view = tex.create_view(&Default::default());
             (tex, view)
         };
-        let (_height_tex, height_view) = scratch("bark bake height scratch");
-        let (_curv_tex, curv_view) = scratch("bark bake curvature scratch");
+        let (height_tex, height_view) = scratch("bark bake height scratch");
+        let (curv_tex, curv_view) = scratch("bark bake curvature scratch");
 
+        for &(layer, inputs) in layers {
+            self.bake_layer(gpu, height, pair, &height_view, &curv_view, layer, &inputs);
+        }
+        height_tex.destroy();
+        curv_tex.destroy();
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn bake_layer(
+        &self,
+        gpu: &Gpu,
+        height: &wgpu::ComputePipeline,
+        pair: &Pair,
+        height_view: &wgpu::TextureView,
+        curv_view: &wgpu::TextureView,
+        layer: u32,
+        inputs: &[f32],
+    ) {
+        let edge = pair.edge();
+        let groups = edge.div_ceil(8);
+        let uniform = gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("bark bake inputs"),
+                contents: bytemuck::cast_slice(inputs),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
         let mut encoder = gpu.encoder(&Default::default());
 
         // Pass 1: fracture-mechanics height + fibres + plate tone + flecking.
@@ -83,7 +102,7 @@ impl Graph {
                 layout: &height.get_bind_group_layout(1),
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&height_view),
+                    resource: wgpu::BindingResource::TextureView(height_view),
                 }],
             });
             let mut pass = encoder.begin_compute_pass(&Default::default());
@@ -109,11 +128,11 @@ impl Graph {
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&curv_view),
+                        resource: wgpu::BindingResource::TextureView(curv_view),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&height_view),
+                        resource: wgpu::BindingResource::TextureView(height_view),
                     },
                 ],
             });
@@ -151,11 +170,11 @@ impl Graph {
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&height_view),
+                        resource: wgpu::BindingResource::TextureView(height_view),
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&curv_view),
+                        resource: wgpu::BindingResource::TextureView(curv_view),
                     },
                 ],
             });

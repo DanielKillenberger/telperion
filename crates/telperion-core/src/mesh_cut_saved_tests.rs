@@ -28,6 +28,20 @@ fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
     a.iter().filter(|&&p| !found(p)).count()
 }
 
+/// How many leaves differ between a tree as the saw at `height` left it and as
+/// it is built again, and how many more than there were stand there now. A place
+/// is stored to a tenth of a millimetre, over a crown the cut made smaller, so a
+/// leaf that near the saw may stand on either side of it.
+fn differ([was, is]: [&[Vec3]; 2], height: f64) -> f64 {
+    let clear = |of: &[Vec3]| -> Vec<Vec3> {
+        let off = of.iter().filter(|p| (p.y - height).abs() > 1e-4);
+        off.copied().collect()
+    };
+    let (far, now) = (clear(was), clear(is));
+    let more = now.len().saturating_sub(was.len());
+    (more + alone(&far, is, 1e-3) + alone(&now, was, 1e-3)) as f64
+}
+
 /// What stands of the leaves of `tree`, of `age`, once `cuts` have gone through
 /// it one after the other, and the limbs the last ends: as it was parted, and
 /// as it is built again.
@@ -321,6 +335,15 @@ fn leaves_on_a_limb_s_own_wood_stay_where_the_saw_left_them() {
         let (is, lost) = (again.len(), alone(&parted, &again, 1e-3));
         println!("{} leaves, {is} again, {lost} lost", parted.len());
         assert!(is <= parted.len() && lost <= 10);
+        let gone = |seed| {
+            let mut family = family.clone();
+            family.skeleton.seed = seed;
+            let tree = StandingTree::grow(family).unwrap();
+            let [(parted, _), (again, _)] = cut(tree, 20.0, &[height]);
+            assert!(parted.len() > 1000);
+            differ([&parted, &again], height)
+        };
+        over_seeds(&format!("leaves under {height} m"), 24, 0.0, gone).holds(24, 0.0);
     }
 }
 

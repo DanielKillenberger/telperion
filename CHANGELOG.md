@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Trees fill in as you walk to them in the landscape page
+
+**A tree some 40 metres ahead no longer gains its twigs and small leaves all at once.** They come in over the last third of the way there. You change no code, and no tree changes.
+
+- **While 16 trees or fewer are near, each shows what it did.** In a dense stand the trees from about 30 metres on now show less of their finest twigs than before.
+- **Detail takes 0.6 seconds to come in on every machine.** It was twice as fast at 120 pictures a second as at 60.
+
+### Conifers with overlapping leaves close their crowns
+
+**Yews, sequoias, cypresses and cedars grow a fuller crown.** Their leaves lie over one another on the shoot. The tree counted every one in full, took its crown for closed and was drawn too thin. You change no code. `fineShootLeafM2` now says what a shoot's leaves cover, and as many are drawn as cover it.
+
+- **Every tree grows the same wood as before.** Saved trees and links still open.
+- **A tree you saved or shared may look fuller than it did,** conifers above all: a hinoki bears about three times the leaf. No number in it changed.
+- **More leaf is drawn where leaves overlap:** three times as much on a hinoki or a red cedar, twice on a giant sequoia, a third more on a rubber tree or an umbrella thorn, a tenth more on a Scots pine, under 4 % on a broadleaf whose leaves lie apart.
+- **A full crown costs more to draw** than an open one.
+
 ### Trees in Unreal bear their fruit
 
 **Cherries, coconuts, pods and cones now show in Unreal in the season they show in the browser.** This is for the Unreal plugin. Until now it drew the flowers alone. You change no code.
@@ -12,6 +28,13 @@
 - **A tree that bears fruit takes 80 bytes of the card's memory a flower.** One without takes 16 KB.
 - **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
 - **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
+
+### Trees show their detail sooner as you come near in the landscape page
+
+You change no code, and every tree looks the same.
+
+- **A tree's full detail is ready sooner.** The page keeps some fifty numbers for each tree from when it was planted, 0.4 MB for 1,024 trees, and no longer works them out again.
+- **For a page of your own on `WebTreeWorker`:** `takeWidths()` after `packTree` or `growPacked` gives these numbers, and `refineHero(id, widths)` takes them. Without them it works as before.
 
 ### Palms and tree ferns grow their fronds through the year
 
@@ -38,6 +61,12 @@ You change no code, and every named tree is the same as before.
 
 - **A fruit moves to its place a little each day.** In some clusters single fruits jumped by up to 16 cm from one quarter of an hour to the next. It showed on trees of your own that bear fruit in clusters, such as a coconut or a hawthorn.
 - **Fruit in a cluster stands a little differently than before.** The flowers stand where they stood.
+
+### A growing forest takes less memory on the graphics card
+
+You change no code, and no tree changes.
+
+- **The landscape page needs about 5 GB at most to plant its 1,024 trees, where it needed 6.1.** This is on the graphics card, measured on a Mac. Room that young trees outgrow is given back while the forest grows, and packing it at the end no longer holds it twice. At rest it takes about as much as before, 4.1 to 4.4 GB.
 
 ### Leaves in Unreal keep their outline
 
