@@ -278,7 +278,7 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
             before = None;
         }
         settle(&mut forest, &subject, 30.0);
-        forest.trees[0].detail_blend = blend;
+        forest.come_in(blend);
         let seen = drawn(&mut forest, &subject, 30.0);
         assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
         let shown = Shown::of(&bare, &seen).beside(&whole);
