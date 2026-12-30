@@ -10,6 +10,7 @@ use super::rings::{face_of, Taper};
 use super::rng::{key_mix, norm, sub, V3};
 use super::setting::Placed;
 use super::solid::Solid;
+use super::stance::Turn;
 use super::strength;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
 use super::twig_steer::{leaf_persistence, node_spacing};
@@ -188,9 +189,21 @@ pub(super) struct Stops<'a, 's> {
     pub shears: Option<&'a mut Shears<'s>>,
     /// The nodes earlier cuts end twigs at.
     pub ended: &'a mut Vec<(u32, TwigEnd)>,
+    /// How the twig being laid has turned with its limb since it stood so.
+    pub turn: Option<Turn>,
 }
 
 impl Stops<'_, '_> {
+    /// Where a point of the twig being laid stands.
+    pub fn at(&self, p: V3) -> V3 {
+        self.turn.map_or(p, |turn| turn.at(p))
+    }
+
+    /// Where a way of it points.
+    pub fn way(&self, v: V3) -> V3 {
+        self.turn.map_or(v, |turn| turn.way(v))
+    }
+
     /// Where an earlier cut ended the twig `run`, or its chord.
     pub fn end(&self, run: u64, chord: bool) -> Option<TwigEnd> {
         if !CUTS {
@@ -214,6 +227,7 @@ impl Stops<'_, '_> {
     /// Notes where the cut in progress meets the chord from `a` to `b` that
     /// stands for the twig `run`.
     pub fn meet_chord(&mut self, run: u64, a: V3, b: V3) {
+        let [a, b] = [a, b].map(|p| self.at(p));
         let mut length = norm(sub(b, a));
         let (stop, mut b) = (self.length(run, true), b);
         if stop < length {

@@ -9,6 +9,7 @@ use super::engine::GrowthSession;
 use super::light::LightField;
 use super::rest::{take, Small};
 use super::rings::{Rings, Sawn, Taper};
+use super::stance::{Shared, Shot, Side};
 use super::storage::Scar;
 use super::trim::{Stroke, Trim, TwigEnd};
 use super::twigs::{Limb, SegSpan};
@@ -99,7 +100,10 @@ plain! {
     Limb { key, pa, order, birth_year, length, radius, middle, shoots, leaf, ends, bare }
     SegSpan { p0, pm, p1, end }
     Flowered { key, lit, radius, buds, ended }
-    Bore { seg, radius, gradient, level, pipe, shoots }
+    Shared { radius, gradient, level, pipe }
+    Side { way, turned }
+    Bore { seg, shoots, shared, side }
+    Shot { long, height, out, way }
 }
 
 impl Plain for bool {
@@ -318,7 +322,7 @@ fn put_autumn(out: &mut Vec<u8>, autumn: Option<&Autumn>) -> Result<()> {
         reach,
         flowered,
         bore,
-        lengths,
+        shots,
         paired,
         cut,
     }) = autumn
@@ -330,7 +334,7 @@ fn put_autumn(out: &mut Vec<u8>, autumn: Option<&Autumn>) -> Result<()> {
     put_one(out, &(cut.is_some(), *cut == Some(true)))?;
     put_all(out, flowered)?;
     put_all(out, bore)?;
-    put_all(out, lengths)
+    put_all(out, shots)
 }
 
 fn get_autumn(from: &mut &[u8]) -> Result<Option<Autumn>> {
@@ -346,7 +350,7 @@ fn get_autumn(from: &mut &[u8]) -> Result<Option<Autumn>> {
         },
         flowered: get_all(from)?,
         bore: get_all(from)?,
-        lengths: get_all(from)?,
+        shots: get_all(from)?,
     }))
 }
 
