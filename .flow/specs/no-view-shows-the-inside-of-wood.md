@@ -35,3 +35,5 @@ Who asked: the host, 29 Dec 2026, after a black hexagon stood in the Studio besi
 - The near plane of a whole tree is 0.02 m. The shaders already take two centimetres as the least distance.
 
 **Measured.** Twelve views of a beech, an oak and a birch: pictures with and without back faces differ by less than half a pixel's worth of light in all. Nine of ten views of standing and felled forest trees likewise; in the tenth a limb is cut by the near plane. Over twelve frames of a slow glide at 15, 40 and 90 metres, as many pixels turn at 0.02 m as at 0.1 m, on the bare oak and on its stump. Through a lens of two degrees, which no page has, the stump at 90 m turns 8 % more.
+
+**In the browser.** The Studio's scene of the hexagon, glided through in 110 frames with the built engine: the two twigs that pass right before the camera pass whole, and no black end shows. The landscape's live check passes with 256 trees, no errors and 16.7 ms between frames at the 95th percentile while it moves.
