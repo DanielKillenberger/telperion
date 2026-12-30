@@ -225,10 +225,10 @@ impl Curve {
         };
         let SawPlane { normal, offset } = face.plane;
         // Along the cut's plane a bearer runs too flat for its face to lie there.
-        let seated = self.way(bearer as usize, face.along).dot(normal) >= FLATTEST;
+        let seated = self.way(face).dot(normal) >= FLATTEST;
         let foot = self.entry(run, region).filter(|end| {
             // A limb that slants comes through longer than it is wide.
-            let reach = end.radius / self.way(run, end.along).dot(normal);
+            let reach = end.radius / self.way(end).dot(normal);
             let hidden = end.centre.distance(face.centre) + reach < face.radius;
             let starts = points[0].centre.dot(normal) < offset;
             seated && starts && end.plane == face.plane && hidden
@@ -240,11 +240,10 @@ impl Curve {
         })
     }
 
-    /// The way a run goes `along` it.
-    fn way(&self, run: usize, along: f64) -> Vec3 {
-        let mut pairs = self.run_points(&self.runs[run]).array_windows();
-        let pair = pairs.find(|[_, b]| along <= b.along);
-        pair.map_or(Vec3::ZERO, |[a, b]| (b.centre - a.centre).normalized())
+    /// The way a limb runs into its end, as its face is seated by (`ended`).
+    fn way(&self, end: &LimbEnd) -> Vec3 {
+        let points = self.run_points(&self.runs[end.run as usize]);
+        (end.centre - points[whole(points, end.along) - 1].centre).normalized()
     }
 
     /// Where a run first enters `region`.
@@ -309,11 +308,7 @@ impl Curve {
             let run = &self.runs[end.run as usize];
             let points = &self.points[run.first as usize..][..run.count as usize];
             let first = out.points.len() as u32;
-            // A ring hardly before the end would give it the way of a crumb.
-            let whole = points
-                .partition_point(|p| p.along < end.along - SLIVER_M)
-                .max(1);
-            out.points.extend(&points[..whole]);
+            out.points.extend(&points[..whole(points, end.along)]);
             let next = points.partition_point(|p| p.along < end.along);
             if let Some(next) = points.get(next.max(1)) {
                 let last = &points[points.partition_point(|p| p.along < next.along) - 1];
@@ -338,6 +333,13 @@ impl Curve {
         out.seat_saws();
         out
     }
+}
+
+/// How many points of a limb that ends `along` it stay before its end. One
+/// hardly before it would give the end the way of a crumb.
+fn whole(points: &[CurvePoint], along: f64) -> usize {
+    let before = |p: &CurvePoint| p.along < along - SLIVER_M;
+    points.partition_point(before).max(1)
 }
 
 /// The point `share` of the way from one to the next.
