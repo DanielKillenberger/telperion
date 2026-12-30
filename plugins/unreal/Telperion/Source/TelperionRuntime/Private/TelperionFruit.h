@@ -81,10 +81,10 @@ public:
     bool Tick(double Season, float DeltaTime, UTexture2D* Texture);
     FLinearColor Places() const { return Fruit->Places(Slots[0], Slots[1], Share); }
     /** UTelperionTreeComponent::GetFruitDays. */
-    FVector2D DaysOff() const
+    FVector2D DaysOff(double Season) const
     {
-        const double Hangs = FMath::Lerp(Days[0], Days[1], static_cast<double>(Share));
-        return 365.0 * FVector2D(FMath::Abs(Hangs - Now), AtAnEnd() ? 0.0 : FMath::Abs(Days[1] - Days[0]));
+        const double Off = FMath::Lerp(Days[0], Days[1], static_cast<double>(Share)) - Season;
+        return 365.0 * FVector2D(FMath::Abs(Off - FMath::RoundToDouble(Off)), AtAnEnd() ? 0.0 : FMath::Abs(Days[1] - Days[0]));
     }
 
 private:

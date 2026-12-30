@@ -400,7 +400,8 @@ public:
     UPrimitiveComponent* GetActiveWoodComponent() const;
     UInstancedStaticMeshComponent* GetLeafInstancesComponent() const { return LeafInstances; }
     UInstancedStaticMeshComponent* GetFlowerInstancesComponent() const { return FlowerInstances; }
-    /** How many days off the season its fruit hangs, and how far apart the two days are it hangs between; 0 on one. */
+    /** How many days off the season its fruit hangs, and how far apart the two days are it hangs between, 0 on one;
+     *  a year of each on a tree without fruit. */
     FVector2D GetFruitDays() const;
     /** The stalks several flowers share; null until a tree has some. */
     UInstancedStaticMeshComponent* GetRachisInstancesComponent() const { return RachisInstances; }

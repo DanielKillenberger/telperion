@@ -104,7 +104,7 @@ void CheckFruit(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
     // Stopped after long steps, it hangs as on the day it stopped on, whether or not the next of them is still on
     // its way: on that day, or between two so near that the way from one to the other is straight.
     // The plugin lays the day itself where those two are more than one and a half of its steps of three days apart.
-    constexpr double Near = 4.5 + 0.01;
+    constexpr double Near = 4.5 + 1e-4;
     int32 Between = 0, Hopped = 0;
     double Off = 0.0, Apart = 0.0;
     for (int32 k = 0; k < 8; ++k)

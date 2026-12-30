@@ -39,7 +39,8 @@ namespace
         return TelperionMeanSilhouette(At.GetData(), UV.GetData(), Sheets.GetData(), Sheets.Num());
     }
 
-    /** False where two triangles are no petal of this form: a corolla grown together, or a petal of more corners. */
+    /** False where two triangles are no petal of this form: a corolla grown together, or a petal of more corners. A tube's
+     *  wall is pairs too, but each stands on two corners at the foot. */
     bool ReadPair(const FTelperionMeshLod& Lod, const uint32* One, const uint32* Two, FPair& Out)
     {
         TArray<int32, TInlineAllocator<3>> Shared;
@@ -74,7 +75,8 @@ namespace
         Out.Middle = One[Shared[1]];
         FMemory::Memcpy(Out.Whole, One, sizeof(Out.Whole));
         Out.Whole[Shared[1]] = Two[Far];
-        return Along(Out.Foot) == 0.0f && Along(Out.Middle) > 0.0f;
+        const uint32 Side = One[3 - Shared[0] - Shared[1]];
+        return Along(Out.Foot) == 0.0f && FMath::Min3(Along(Out.Middle), Along(Side), Along(Two[Far])) > 0.0f;
     }
 
     /**

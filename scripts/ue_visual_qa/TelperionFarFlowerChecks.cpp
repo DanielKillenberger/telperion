@@ -96,6 +96,12 @@ namespace
             TEXT("  petals grown together into a tube stay as the core draws them (%d triangles)"), Tube.PetalTriangles));
         Stage.Clear();
 
+        const FCorners Whole = FarCornersOf(*MeshOf(*PlantWith(Stage, Cherry,
+            { { TEXT("/bloom/corollaFusion"), 1.0 }, { TEXT("/bloom/stamens"), 0.0 } })));
+        Stage.Check(Whole.PetalTriangles > 10, FString::Printf(
+            TEXT("  so does a corolla that is all tube, without a stamen (%d triangles)"), Whole.PetalTriangles));
+        Stage.Clear();
+
         const FCorners Brush = FarCornersOf(*MeshOf(*PlantWith(Stage, Cherry,
             { { TEXT("/bloom/stamens"), 60.0 }, { TEXT("/bloom/stamenLength"), 0.04 } })));
         Stage.Check(Brush.PetalTriangles > 5 && Brush.Petals > 11, FString::Printf(
@@ -155,14 +161,9 @@ namespace
         Stage.Clear();
     }
 
-    /** Several trees that are all past their bloom at once. */
-    void CheckTurns(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
+    /** Sets every tree to `Season` for some frames, and counts how many change their mesh in one. */
+    void CheckTurn(FTelperionCheckStage& Stage, const TArray<UTelperionTreeComponent*>& Trees, float Season, const TCHAR* What)
     {
-        TArray<UTelperionTreeComponent*> Trees;
-        for (int32 i = 0; i < 4; ++i)
-        {
-            Trees.Add(PlantWith(Stage, { Cherry.Species, Cherry.Seed + i, Cherry.Age }, Fruiting));
-        }
         int32 Most = 0, All = 0;
         for (int32 f = 0; f < 8; ++f)
         {
@@ -170,7 +171,7 @@ namespace
             for (UTelperionTreeComponent* Tree : Trees)
             {
                 const UStaticMesh* Before = MeshOf(*Tree);
-                Tree->SetSeason(0.5f);
+                Tree->SetSeason(Season);
                 Changed += MeshOf(*Tree) != Before ? 1 : 0;
             }
             TArray<const UStaticMesh*> Before;
@@ -184,7 +185,19 @@ namespace
             All += Changed;
         }
         Stage.Check(Most == 1 && All == Trees.Num(), FString::Printf(
-            TEXT("four trees past their bloom change their mesh one a frame (%d at most, %d in all)"), Most, All));
+            TEXT("%s change their mesh one a frame (%d at most, %d in all)"), What, Most, All));
+    }
+
+    /** Several trees that are all past their bloom at once. */
+    void CheckTurns(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
+    {
+        TArray<UTelperionTreeComponent*> Trees;
+        for (int32 i = 0; i < 4; ++i)
+        {
+            Trees.Add(PlantWith(Stage, { Cherry.Species, Cherry.Seed + i, Cherry.Age }, Fruiting));
+        }
+        CheckTurn(Stage, Trees, 0.5f, TEXT("four trees past their bloom"));
+        CheckTurn(Stage, Trees, 0.0f, TEXT("  the same four set back into bloom at once"));
         Stage.Clear();
     }
 }

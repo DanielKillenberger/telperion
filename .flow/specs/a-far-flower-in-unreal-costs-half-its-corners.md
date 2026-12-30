@@ -52,7 +52,7 @@ So a corner on every flower costs about 1.7 ms. The number of triangles and of p
 
 **Tried and dropped.** A flat face of five corners for the whole flower: cheaper still, but its petals no longer catch the sun one by one. Petals of one triangle with a foot each: four corners more for the same picture.
 
-**Changing the mesh of a tree of 123,000 flowers** makes that one frame about 20 ms longer. Nine trees in one frame made it 120 to 170 ms longer; one a frame, 10 to 25 ms each over nine frames. Hence R4. Measured at a load of 16 to 17.
+**Changing the mesh of a tree of 123,000 flowers** makes that one frame about 20 ms longer. Nine trees in one frame made it 120 to 170 ms longer; one a frame, 10 to 25 ms each over nine frames. Hence R4. Measured at a load of 16 to 17. A season that runs asks a fortnight ahead, so no tree waits while its petals show. A season set back into bloom in one step asks all at once, and each tree then waits its turn, a frame a tree, without its petals.
 
 **How large the one triangle is.** The petals grow until they cover, on average over all directions, what the two-triangle petals did. That is the measure the core's coarser levels are grown by. On the cherry it makes no visible difference to the two sizings tried before, the petal's surface and its area seen square on.
 
