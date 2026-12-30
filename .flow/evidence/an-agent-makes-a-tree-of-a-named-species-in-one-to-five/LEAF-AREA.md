@@ -59,7 +59,7 @@ With good limbs hinoki and sugi are nearer their published values, about three q
 
 **Taken back.** I first gave the cedar's short branches (200 m) as its likely main cause. That was the hand fit. With the older limbs it has as much branch as the spruce, and inside its outline it is as open as before.
 
-Pictures at http://omarchy.tailab4e9b.ts.net:8460/leaf-area/ : `a.jpg`, `b.jpg` (hand fits, as is and with half the shade); `hinoki.jpg`, `cedar.jpg`, `sugi.jpg`, `sequoia.jpg` (mixes A, B, C and the hand fit F, all at 40 years).
+Pictures: the hand fits as they are and with half the shade, and the mixes A, B, C beside the hand fit F, drawn at 40 years, kept on the owner's machine.
 
 ## The repair I would propose (not built)
 
