@@ -17,7 +17,6 @@ A twig seen close shows where its leaves sit: a narrow ring at each joint, and t
 - **R5:** The packer that places leaves and the shader that draws rings agree on every joint; a test puts both side by side.
 - **R6:** No memory is added for the joints, and the other bounds are those of the spec before: 5 % on wood and time, the same leaf area, no change at the far steps.
 - **R7:** Close pictures of an oak, a beech and a birch, in leaf and bare, stand beside photographs, and the twigs no longer read as wires.
-- **R8:** (its own pull request, after this one; host, 30 Dec 2026) A shoot of one internode bends at its joint with its bearer. Since shoots differ in strength more of a spruce's long shoots are ruler-straight single internodes: on the control spruce 0.41 from 0.22, on the shipped one 0.59 from 0.54 (host, 29 Dec 2026).
 
 ## Boundaries
 
@@ -38,3 +37,4 @@ A twig seen close shows where its leaves sit: a narrow ring at each joint, and t
 - Carrying a leaf's span along to the next leaf, or a joint's place, saved one hundredth or less of a birch's build and was left out: leaves stand in no order within a span, so each still looks for its own joint (measured, 30 Dec 2026).
 - Scars fade by the wood's thickness alone: the drawn pieces carry no age.
 - **Where each number comes from:** birch 2 cm, Liu et al. 2019 (PMC6801603). Japanese maple 3 cm, plant patents US20200375078P1 and USPP18501P2. Teak 8 cm, within the 4.5 to 16.5 cm of Moldenke's revision of *Tectona* (1955). By eye, with no figure found: beech 2.5 cm, oak, willow, small-leaved lime, London plane and rubber tree 2 cm. A plant patent gives 7.6 to 8.9 cm for three-year nursery trees of the plane's American parent (USPP34623), which a grown plane's twigs do not reach.
+- How a shoot of one internode bends at its foot is a spec of its own, `a-shoot-of-one-internode-bends-at-its-joint` (it was R8 here; host, 30 Dec 2026).
