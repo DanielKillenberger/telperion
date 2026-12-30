@@ -7,6 +7,9 @@ use std::ops::Range;
 
 /// `side` turned about the wood along `tangent` by `turn`.
 pub(super) fn about(side: Vec3, tangent: Vec3, turn: f64) -> Vec3 {
+    if turn == 0. {
+        return side;
+    }
     let (sin, cos) = turn.sin_cos_fixed();
     let across = tangent.cross(side);
     let on = tangent * tangent.dot(side);

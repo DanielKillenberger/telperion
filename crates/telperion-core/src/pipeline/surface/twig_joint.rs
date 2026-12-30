@@ -62,7 +62,15 @@ pub(crate) struct Joint {
 
 /// What the internodes up to joint `k` fall short, as a share of the most.
 fn short(k: u32) -> f64 {
-    1. - (0..k.min(64)).fold(1., |kept, _| kept * KEPT)
+    const LEFT: [f64; 65] = {
+        let (mut left, mut k) = ([1.; 65], 1);
+        while k < 65 {
+            left[k] = left[k - 1] * KEPT;
+            k += 1;
+        }
+        left
+    };
+    1. - LEFT[k.min(64) as usize]
 }
 
 /// How far joint `k` from one end of a year stands from it, in internodes.
@@ -91,64 +99,47 @@ impl Joints {
         k
     }
 
-    /// What a whole year counts: its rings, then its joints.
-    fn whole_year(&self) -> [u32; 2] {
-        let opening = self.opening(self.year, true);
-        [opening, GROUP + opening + CLOSING]
-    }
-
-    /// The mark numbered `n` on `shoot`: none past its end, and an empty one
-    /// where a year is too short to hold it.
-    fn numbered(&self, shoot: &Shoot, n: u32) -> Option<Option<Joint>> {
-        let [most, count] = self.whole_year();
-        let (y, n) = (n / count, n % count);
+    /// The marks of year `y` of `shoot`, from the `from`th joint on: none past
+    /// its end.
+    fn of_year(self, shoot: Shoot, y: u32, from: u32) -> Option<impl Iterator<Item = Joint>> {
         let foot = shoot.foot + f64::from(y) * self.year;
         if foot >= shoot.end {
             return None;
         }
-        if n < GROUP {
-            let at = foot + (f64::from(n) - 1.) * SCALES;
-            let ring = Joint {
-                at,
-                side: 0.,
-                ring: true,
-            };
-            return Some((y > 0).then_some(ring));
-        }
+        let rings = if y > 0 && from == 0 { GROUP } else { 0 };
+        let rings = (0..rings).map(move |n| Joint {
+            at: foot + (f64::from(n) - 1.) * SCALES,
+            side: 0.,
+            ring: true,
+        });
         let long = self.year.min(shoot.end - foot);
         let closes = shoot.whole || foot + self.year < shoot.end;
         let opening = self.opening(long, closes);
-        let k = n - GROUP + 1;
-        let (at, nth) = if k <= opening {
-            (place(k) + stray(k, 0, shoot.foot), k)
-        } else {
-            let back = count - n;
-            if back > CLOSING || !closes {
-                return Some(None);
-            }
-            let at = long / self.apart - place(back) - stray(back, 1, shoot.foot);
-            if at < 0.2 {
-                return Some(None);
-            }
-            (at, opening + CLOSING + 1 - back)
-        };
-        debug_assert!(most >= opening);
-        Some(Some(Joint {
+        let joint = move |at: f64, nth: u32| Joint {
             at: foot + at * self.apart,
             side: self.turn * f64::from(nth),
             ring: false,
-        }))
+        };
+        let opens =
+            (from.max(1)..=opening).map(move |k| joint(place(k) + stray(k, 0, shoot.foot), k));
+        let closing = (1..=if closes { CLOSING } else { 0 }).rev();
+        let closing = closing.filter_map(move |back| {
+            let at = long / self.apart - place(back) - stray(back, 1, shoot.foot);
+            (at >= 0.2).then(|| joint(at, opening + CLOSING + 1 - back))
+        });
+        Some(rings.chain(opens).chain(closing))
     }
 
     /// The marks of `shoot` from `from` to `to` metres along the wood.
     pub(crate) fn between(self, shoot: Shoot, from: f64, to: f64) -> impl Iterator<Item = Joint> {
-        let [most, count] = self.whole_year();
         let y = ((from - shoot.foot) / self.year).max(0.).floor();
         let on = (from - shoot.foot - y * self.year) / self.apart;
-        let k = (on.max(0.) as u32).min(most + 1);
-        let first = y as u32 * count + if k > 1 { GROUP + k - 1 } else { 0 };
+        // Joint `k` stands short of `k` whole internodes, so none before it
+        // lies past `from`.
+        let (first, k) = (y as u32, on.max(0.) as u32);
+        let k = if k > 1 { k } else { 0 };
         (first..)
-            .map_while(move |n| self.numbered(&shoot, n))
+            .map_while(move |y| self.of_year(shoot, y, if y == first { k } else { 0 }))
             .flatten()
             .skip_while(move |j| j.at < from)
             .take_while(move |j| j.at <= to)

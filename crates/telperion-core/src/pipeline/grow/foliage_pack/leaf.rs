@@ -12,23 +12,76 @@ use crate::{
 };
 use std::ops::Range;
 
-/// The leaves `place` makes of all `bearers`, in their order: in parts side
-/// by side where the target has threads and there are leaves enough.
-pub(super) fn in_parts(
-    bearers: Range<usize>,
-    leaves: usize,
-    place: impl Fn(Range<usize>) -> Result<Placed> + Sync,
-) -> Result<Placed> {
-    // The fewest leaves worth a thread of their own, and the most threads.
-    const PART: (usize, usize) = (16_384, 4);
-    // The rounds the threads go. While parts are joined their leaves are held
-    // twice, so a round is a small share of the crown.
-    const ROUNDS: usize = 8;
+/// How many threads `work` is worth, at `least` of it for each.
+fn threads(work: usize, least: usize) -> usize {
+    const MOST: usize = 4;
     let cores = match cfg!(target_arch = "wasm32") {
         true => 1,
         false => std::thread::available_parallelism().map_or(1, |n| n.get()),
     };
-    let n = (leaves / PART.0).min(PART.1).min(cores).max(1);
+    (work / least).min(MOST).min(cores).max(1)
+}
+
+/// What `make` makes of each of `n` parts, side by side and in their order.
+fn apart<T: Send>(n: usize, make: impl Fn(usize) -> Result<T> + Sync) -> Result<Vec<T>> {
+    let make = &make;
+    std::thread::scope(|scope| {
+        let start = |i: usize| std::thread::Builder::new().spawn_scoped(scope, move || make(i));
+        let started: Vec<_> = (1..n).map(start).collect();
+        let first = make(0);
+        // A part the system refuses a thread for is made here.
+        let rest = started.into_iter().enumerate().map(|(i, t)| match t {
+            Ok(t) => t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)),
+            Err(_) => make(i + 1),
+        });
+        std::iter::once(first).chain(rest).collect()
+    })
+}
+
+/// `a` and `b`, side by side on a tree of `bearers` limbs where that is worth
+/// a thread.
+pub(super) fn beside<A: Send, B>(
+    bearers: usize,
+    a: impl Fn() -> A + Sync,
+    b: impl FnOnce() -> B,
+) -> (A, B) {
+    if threads(bearers, 1024) == 1 {
+        return (a(), b());
+    }
+    std::thread::scope(|scope| {
+        let started = std::thread::Builder::new().spawn_scoped(scope, &a);
+        let b = b();
+        let a = match started {
+            Ok(t) => t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)),
+            Err(_) => a(),
+        };
+        (a, b)
+    })
+}
+
+/// How many shoots each of `bearers` limbs has, as `count` tells of a part.
+pub(super) fn counted(
+    bearers: usize,
+    count: impl Fn(Range<usize>) -> Result<Vec<usize>> + Sync,
+) -> Result<Vec<usize>> {
+    match threads(bearers, 1024) {
+        1 => count(0..bearers),
+        n => Ok(apart(n, |i| count(bearers * i / n..bearers * (i + 1) / n))?.concat()),
+    }
+}
+
+/// The leaves `place` makes of all limbs, in their order: in parts side by
+/// side where the target has threads and there are leaves enough. `counts` is
+/// how many each limb has.
+pub(super) fn in_parts(
+    counts: &[usize],
+    leaves: usize,
+    place: impl Fn(Range<usize>) -> Result<Placed> + Sync,
+) -> Result<Placed> {
+    // The rounds the threads go. While parts are joined their leaves are held
+    // twice, so a round is a small share of the crown.
+    const ROUNDS: usize = 8;
+    let n = threads(leaves, 8_192);
     // A test's record of its leaves is kept by its own thread.
     #[cfg(test)]
     let n = if crate::pipeline::foliage::RECORD_UNQUANTISED.with(|r| r.get()) {
@@ -37,39 +90,26 @@ pub(super) fn in_parts(
         n
     };
     if n == 1 {
-        return place(bearers);
+        return place(0..counts.len());
     }
-    let share = |i: usize| bearers.start + bearers.len() * i / (n * ROUNDS);
-    let part = |i: usize| share(i)..share(i + 1);
-    let mut all = round(n, part, &place)?;
+    // The threads of a round wait for each other, so parts are even in leaves.
+    let (all, mut sum) = (counts.iter().sum::<usize>(), 0);
+    let mut ends = vec![0];
+    for (limb, count) in counts.iter().enumerate() {
+        sum += count;
+        let done = sum * n * ROUNDS / all;
+        ends.resize(ends.len().max(done + 1), limb + 1);
+    }
+    let round = |r: usize| {
+        let mut parts = apart(n, |i| place(ends[r * n + i]..ends[r * n + i + 1]))?;
+        let first = parts.remove(0);
+        first.join(parts)
+    };
+    let mut all = round(0)?;
     for r in 1..ROUNDS {
-        let next = round(n, |i| part(r * n + i), &place)?;
-        all = all.join(vec![next])?;
+        all = all.join(vec![round(r)?])?;
     }
     Ok(all)
-}
-
-/// `n` parts placed side by side, in their order.
-fn round(
-    n: usize,
-    part: impl Fn(usize) -> Range<usize>,
-    place: &(impl Fn(Range<usize>) -> Result<Placed> + Sync),
-) -> Result<Placed> {
-    std::thread::scope(|scope| {
-        let start = |i: usize| {
-            let bearers = part(i);
-            let run = move || place(bearers);
-            std::thread::Builder::new().spawn_scoped(scope, run)
-        };
-        let started: Vec<_> = (1..n).map(start).collect();
-        let first = place(part(0))?;
-        // A part the system refuses a thread for is placed here.
-        let rest = started.into_iter().enumerate().map(|(i, t)| match t {
-            Ok(t) => t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)),
-            Err(_) => place(part(i + 1)),
-        });
-        first.join(rest.collect::<Result<_>>()?)
-    })
 }
 
 /// The wood a leaf stands on.

@@ -247,10 +247,18 @@ pub fn place_carried_sprays(
         vary: sv,
         pair: canopy.opposite_leaves.clamp(0., 1.),
     };
-    let mut pieces = Vec::new();
-    let mut counts = Vec::new();
-    crate::memory::reserve(&mut counts, crown.bearers.len(), "foliage limbs")?;
-    counts.extend(crown.bearers.iter().map(|b| law.set_out(b, &mut pieces).0));
+    let count = |part: std::ops::Range<usize>| {
+        let (mut pieces, mut counts) = (Vec::new(), Vec::new());
+        crate::memory::reserve(&mut counts, part.len(), "foliage limbs")?;
+        let limbs = crown.bearers[part].iter();
+        counts.extend(limbs.map(|b| law.set_out(b, &mut pieces).0));
+        Ok(counts)
+    };
+    // A needle stands along its shoot, a leaf at a joint of it.
+    let limbs = crown.bearers.len();
+    let joints = || seat::Seats::of(tree, 1. - tile);
+    let (joints, counts) = leaf::beside(limbs, joints, || leaf::counted(limbs, count));
+    let (joints, counts) = (joints?, counts?);
     let budget = counts.iter().fold(0_usize, |n, &c| n.saturating_add(c));
     if budget.saturating_mul(leaves) > canopy.max_instances {
         return Err(Error::ResourceLimit("foliage instance budget"));
@@ -281,8 +289,6 @@ pub fn place_carried_sprays(
     let scatter_rad = scatter_norm * std::f64::consts::FRAC_PI_2;
     let has_sky = tree.has_sky_visibility();
     let budding = axils.is_some();
-    // A needle stands along its shoot, a leaf at a joint of it.
-    let joints = seat::Seats::of(tree, 1. - tile)?;
     let empty = |leaves: usize| {
         let cohort = resolve_cohort.then_some(leaf::Cohort {
             mixed,
@@ -599,16 +605,15 @@ pub fn place_carried_sprays(
         }
         Ok(())
     };
-    let bearers = 0..crown.bearers.len();
     let placed = if coverage.is_some() {
         let mut placed = empty(total_inst)?;
         let mut scratch = Vec::new();
-        for bi in bearers {
+        for bi in 0..limbs {
             bearer(bi, &mut placed, &mut scratch, coverage.as_deref_mut())?;
         }
         placed
     } else {
-        leaf::in_parts(bearers, full_inst, |part| {
+        leaf::in_parts(&counts, full_inst, |part| {
             let own = counts[part.clone()].iter().sum::<usize>() * leaves;
             let own = (own as f64 * prefix.min(1.) * 1.05).ceil() as usize + 16;
             let mut placed = empty(own.min(total_inst))?;
