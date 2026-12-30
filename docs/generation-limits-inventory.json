@@ -517,12 +517,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": "if grown < = 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "A bloom whose presence has not grown in draws nothing: the share by degree, not a limit."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": "if life < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "A window of no length flowers never, as the row states."

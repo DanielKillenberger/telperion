@@ -23,9 +23,10 @@ namespace
         return Out;
     }
 
-    FTelperionElementSource OrganSource(const TelperionMesh* Mesh, float LodPixelError)
+    FTelperionElementSource OrganSource(const TelperionMesh* Mesh, float LodPixelError, bool bFruit)
     {
         FTelperionElementSource Out;
+        Out.bFruit = bFruit;
         telperion_mesh_organ_element(Mesh, &Out.View);
         telperion_mesh_organ_element_lods(Mesh, &Out.Levels);
         Out.LodPixelError = LodPixelError;
@@ -63,13 +64,16 @@ namespace
         return RoomCm / static_cast<float>(FMath::Max(Smallest, 0.01));
     }
 
-    /** A flower's or rachis's row: it moves with the wood at its seat (TelperionDefaultMaterials.cpp). */
-    void PackOrgan(TArray<float>& Out, const FTelperionFoliageSource& Source, uint32 Organ, float Sky, float Draw, float RadiusM)
+    /**
+     * A flower's or rachis's row: it moves with the wood at its seat (TelperionDefaultMaterials.cpp). On a tree that
+     * bears fruit the share of its stalk is a matter of the day, and it is told which organ it is instead.
+     */
+    void PackOrgan(TArray<float>& Out, const FTelperionFoliageSource& Source, uint32 Organ, float Sky, float Draw, float RadiusM, bool bFruit)
     {
         const float* Seat = Source.Seats.seats + 4 * Organ;
         const FVector At = TelperionCoords::PositionToUE(Seat);
         Out.Append({ static_cast<float>(Source.Seats.limb_ids[Organ]), static_cast<float>(At.X),
-            static_cast<float>(At.Y), static_cast<float>(At.Z), Sky, Draw, Seat[3], RadiusM });
+            static_cast<float>(At.Y), static_cast<float>(At.Z), Sky, Draw, bFruit ? static_cast<float>(Organ) : Seat[3], RadiusM });
     }
 }
 
@@ -132,6 +136,7 @@ TArray<float> FTelperionTreeDraft::FillLeaves(const FTelperionFoliageSource& Sou
 void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
     double ReachCm, float& OutThickestSeatM, float& OutStalkReachCm)
 {
+    const bool bFruit = Fruit.Fruit.IsValid() && Fruit.Fruit->Bears();
     for (uint32 o = 0u; o < Source.View.organ_count; ++o)
     {
         const uint32 i = Source.View.leaf_count + o;
@@ -148,7 +153,7 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
             const float RadiusM = static_cast<float>(Rest.GetMaximumAxisScale());
             OutThickestSeatM = FMath::Max(OutThickestSeatM, RadiusM);
             Rachises.Transforms.Add(FTransform(Rest.GetRotation(), Rest.GetLocation()));
-            PackOrgan(Rachises.CustomData, Source, o, Source.Sky(i), Draw, RadiusM);
+            PackOrgan(Rachises.CustomData, Source, o, Source.Sky(i), Draw, RadiusM, bFruit);
             continue;
         }
         BladeReachCm = FMath::Max(BladeReachCm, static_cast<float>(ReachCm * Rest.GetMaximumAxisScale()));
@@ -156,7 +161,7 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
         OutStalkReachCm = FMath::Max(OutStalkReachCm, Source.Stalks.pedicel_m * TelperionCoords::MetersToCm *
             Source.Seats.seats[4 * o + 3] / FMath::Max(static_cast<float>(Rest.GetMinimumAxisScale()), 1e-4f));
         Flowers.Transforms.Add(Rest);
-        PackOrgan(Flowers.CustomData, Source, o, Source.Sky(i), Draw, Source.Stalks.forked);
+        PackOrgan(Flowers.CustomData, Source, o, Source.Sky(i), Draw, Source.Stalks.forked, bFruit);
         if (Settings.bCpuPose)
         {
             FTelperionFoliageItem& Item = RestFlowers.Add_GetRef(RestItem(Inst, Rest));
@@ -229,11 +234,27 @@ bool FTelperionTreeDraft::FillFoliage(const TelperionMesh* Mesh, const FTelperio
         return false;
     }
     FTelperionElementSource Leaf = LeafSource(Mesh, Settings.LodPixelError, LeafAlphaCoverage);
-    FTelperionElementSource Organ = OrganSource(Mesh, Settings.LodPixelError);
+    Fruit.Fruit = FTelperionFruit::Of(Mesh);
+    const bool bFruit = Fruit.Fruit.IsValid() && Fruit.Fruit->Bears();
+    if (Fruit.Fruit && !Settings.bCpuPose)
+    {
+        Fruit.Season = Settings.SeasonNow;
+        Fruit.Texels = Fruit.Fruit->Lay(Fruit.Season);
+        if (!Fruit.Texels)
+        {
+            return false;
+        }
+    }
+    FTelperionElementSource Organ = OrganSource(Mesh, Settings.LodPixelError, bFruit);
     const double LeafReachCm = Settings.OwnLeafMesh ? Settings.OwnLeafReachCm : ElementReachCm(Leaf.View);
     const TArray<float> FallClocks = FillLeaves(Source, Settings, LeafReachCm, Transition);
     float ThickestSeatM = 0.0f, StalkReachCm = 0.0f;
     FillOrgans(Source, Settings, ElementReachCm(Organ.View), ThickestSeatM, StalkReachCm);
+    if (bFruit)
+    {
+        // It swings about its seat with the season, as far as its stalks are long.
+        StalkReachCm = 2.0f * (StalkReachCm + Source.Stalks.rachis_m * TelperionCoords::MetersToCm);
+    }
 
     Leaf.FallRoomCm = RoomOf(Leaves, FallRoomCm);
     Organ.FallRoomCm = RoomOf(Flowers, FallRoomCm);

@@ -6,6 +6,7 @@ mod cut;
 mod cut_mesh;
 mod cut_wood;
 mod family;
+mod fruit;
 mod materials;
 mod mesh;
 mod params;
@@ -25,6 +26,11 @@ pub use cut::*;
 pub use family::{
     telperion_family_blend, telperion_family_change, telperion_family_open,
     telperion_preset_family, telperion_text_free,
+};
+pub use fruit::{
+    telperion_fruit_age, telperion_fruit_free, telperion_fruit_places, telperion_fruit_view,
+    telperion_mesh_fruit, TelperionFruit, TelperionFruitView, TelperionOrganPlace,
+    TelperionOrganYear,
 };
 pub use materials::{
     telperion_bake_bark_maps, telperion_bake_leaf_maps, telperion_baked_maps_free,
@@ -196,6 +202,8 @@ pub extern "C" fn telperion_last_error() -> *const c_char {
 mod cut_tests;
 #[cfg(test)]
 mod family_tests;
+#[cfg(test)]
+mod fruit_tests;
 #[cfg(test)]
 mod mesh_cut_tests;
 #[cfg(test)]

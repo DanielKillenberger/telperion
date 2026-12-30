@@ -65,6 +65,8 @@ namespace
         TArray<FVector3f> Position;
         TArray<FVector3f> Normal;
         TArray<FVector2f> UV;
+        /** What a flower's material turns a cone's scale about, or how a fruit's skin faces. */
+        TArray<FVector2f> More[3];
 
         explicit FElementVertices(const FTelperionElementSource& Source)
         {
@@ -90,6 +92,39 @@ namespace
                 if (F && Source.bSheathed && UV[i].X > 0 && F[0] == 0 && F[1] == 0 && F[2] == 0 && F[3] == 1)
                 {
                     UV[i] = FVector2f::ZeroVector;
+                }
+            }
+            if (Source.bFruit)
+            {
+                Hinge(View);
+            }
+        }
+
+        /** A scale's foot and its turn, six floats; a fruit's skin is told as the way it faces round its axis. */
+        void Hinge(const TelperionElementView& View)
+        {
+            for (TArray<FVector2f>& Pair : More)
+            {
+                Pair.SetNumZeroed(Position.Num());
+            }
+            for (int32 i = 0; i < Position.Num(); ++i)
+            {
+                if (UV[i].X == 2.0f)
+                {
+                    const float* P = View.positions + 3 * i;
+                    const float* N = View.normals + 3 * i;
+                    const float Y = UV[i].Y, Wide = FMath::Max(FMath::Sqrt(P[0] * P[0] + P[2] * P[2]), 1e-12f);
+                    const FVector2f Ring(P[0] / Wide, P[2] / Wide);
+                    More[0][i] = Ring * FMath::Sqrt(FMath::Max(1.0f - Y * Y, 0.0f));
+                    // How deep it lies in the hollow about the stalk or the calyx.
+                    UV[i].X += FMath::Abs(Y) == 1.0f ? 1.0f : FMath::Clamp(-(N[0] * Ring.X + N[2] * Ring.Y), 0.0f, 1.0f);
+                }
+                else if (View.hinges)
+                {
+                    const float* H = View.hinges + 6 * i;
+                    More[0][i] = FVector2f(H[0], H[1]);
+                    More[1][i] = FVector2f(H[2], H[3]);
+                    More[2][i] = FVector2f(H[4], H[5]);
                 }
             }
         }
@@ -220,6 +255,10 @@ namespace
             V.TangentZ = N;
             V.Color = FColor::White;
             V.UVs[0] = Verts.UV[Orig];
+            for (int32 m = 0; m < 3 && Verts.More[0].Num() > 0; ++m)
+            {
+                V.UVs[1 + m] = Verts.More[m][Orig];
+            }
             const float* Rows[2] = { Source.Frames, Source.Pivots };
             for (int32 r = 0; r < 2 && Rows[r]; ++r)
             {
@@ -325,11 +364,12 @@ uint64 FTelperionElementSource::Key() const
     Out = HashArray(Out, View.normals, 3u * View.vertex_count);
     Out = HashArray(Out, View.uvs, 2u * View.vertex_count);
     Out = HashArray(Out, View.indices, View.index_count);
+    Out = HashArray(Out, View.hinges, 6u * View.vertex_count);
     Out = HashArray(Out, Levels.levels, Levels.level_count);
     Out = HashArray(Out, Levels.indices, Levels.total_index_count);
     Out = HashArray(Out, Frames, 4u * View.vertex_count);
     Out = HashArray(Out, Pivots, 4u * View.vertex_count);
-    Out = HashCombine64(Out, bSheathed ? 1u : 0u);
+    Out = HashCombine64(Out, (bSheathed ? 1u : 0u) | (bFruit ? 2u : 0u));
     for (float Value : { LodPixelError, AlphaCoverage, PedicelCm, StalkReachCm, FallRoomCm })
     {
         Out = HashFloat(Out, Value);
@@ -416,7 +456,7 @@ FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TA
 {
     FTelperionMeshOptions Options;
     Options.SlotName = FName(TEXT("TelperionOrganSlot0"));
-    Options.NumUVChannels = Source.Frames ? (Source.Pivots ? 5 : 3) : 1;
+    Options.NumUVChannels = Source.Frames ? (Source.Pivots ? 5 : 3) : Source.bFruit ? 4 : 1;
     Options.RayTracingMaxTriangles = 12;
     if (Lods.Num() > 0)
     {
