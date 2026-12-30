@@ -824,3 +824,54 @@ different output addresses and some different sides. The per-lane
 comparison above uses the very same source on both paths to avoid
 confusing that variation with reconstruction. No strip layout or
 shader change retained. Recheck after the winding change.
+
+### Spend sides before dropping a span
+
+The first attempt took eligible tubes in scan order. That included
+the nearer branch on 127. Taking tubes below two pixels of radius
+first reduced pixels over eight levels apart from 405 to 125 on a
+draw that still used strips on 127. Both attempts used the usual
+group margins and original stream. Neither clipped a span in the walk.
+
+The two ranks fit in the top bytes of the existing local offsets.
+Each 256-span block gets eight more bytes for the two sums. Both
+ranks are in segment order. The scan changes only as many plain
+eight-sided tubes into the existing rounded strip as it needs to
+free ten vertices and 36 indices apiece. Later pages start after the
+actual output. Demand feedback still asks for all the sides.
+
+The test with a 300-span helix limited to 3,000 initial vertices
+and the usual spare reached only 193 spans before this change.
+It now finds all 300 by reading the indexed triangles of that first
+draw and finds full detail on the next. Both shader checks and the
+generation limit guard passed.
+
+Browser check with emit failures counted at the capacity guard,
+at 2560 × 1440 and wind 0.44, without a prior walk. All 391 standing
+requests matched the earlier control. No lane hit that guard, and every
+page drew exactly its demand minus 36 indices per conversion. Thirteen
+frames used strips for tubes, including 18,110 spans on frame 1 and
+16,309 on frame 313. Which adjacent frames are affected depends on
+feedback arrival. On this run frame 126 used 1,487 and frame 127 had
+already grown. The other run above covers delayed feedback on 127.
+
+Against ample room the whole frame differed by over eight display
+levels at ten pixels on 127 and 387 on 313, with zero and four over
+32. The narrow sunlit trunk is present. Around each of these frames
+take four steps either side and subtract the control's frame-to-frame
+change from this draw's. Over a 320 × 192 crop on the largest
+difference on 127 and on the lost trunk on 313, the worst mean
+absolute residual in any step was 0.0147 and 0.0205 codes. At most
+22 and 30 pixels in one step differed by over eight in a channel.
+No abrupt loss was apparent in the crops. As before, async near
+arrivals can contribute to the differences on the turn.
+
+Limit found by also instrumenting startup. The first two submitted
+draws before walking exhausted all eligible tubes in standing groups
+2, 6 and 7 and still missed 100,964, 3,156 and 34,994 triangles
+respectively after simplification. From draw three through the end
+of loading the output fit. A view with too few eligible tubes or
+an earlier page filling the whole allocation can still truncate.
+This is not a universal capacity guarantee. The opening still should
+cover startup until a confirmed complete draw. Do not treat the
+first submission as ready or count a rehearsed walk as live proof.

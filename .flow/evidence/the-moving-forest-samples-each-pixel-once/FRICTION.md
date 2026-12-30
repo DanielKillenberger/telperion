@@ -52,3 +52,8 @@ avoid relying on browser command interception.
 drawing gate. Validated its browser shader with the already built
 Naga library before drawing. This avoids a card turn spent on a
 syntax error.
+
+30 Dec 2026. Inserting a temporary scan into the compiled browser
+by its leading comment failed because the build stripped comments.
+One aborted startup, about 15 seconds. Locate the declaration and
+validate the final composed shader instead.

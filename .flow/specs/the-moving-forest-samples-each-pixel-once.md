@@ -40,6 +40,12 @@ sky without spending four samples on every pixel.
 - **R6** Measure the whole windy walk and turn at 2560 × 1440 on the
   RTX 3080. Aim for 15.5 ms. Keep median time at most 16.7 ms, at
   most 5% above 20 ms and the driver peak at most 1500 decimal MB.
+- **R7** On the first walk and turn without rehearsal, emit every
+  selected wood span on all 391 frames. When an output would run
+  short, spend less on roundness in that frame, thin tubes first.
+  Keep requesting full detail. Check the branch on frame 127 and
+  the sunlit trunk on 313 against the same view with ample space.
+  Measure the cost and the near output separately.
 
 ## Boundaries
 

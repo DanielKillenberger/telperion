@@ -72,7 +72,7 @@ struct SegmentWork {
 @group(0) @binding(0) var<storage, read_write> work: array<SegmentWork>;
 // The slices counted, as an indirect dispatch.
 @group(1) @binding(6) var<storage, read_write> dense: array<atomic<u32>, 3>;
-@group(1) @binding(7) var<storage, read_write> scan_blocks: array<vec2<u32>>;
+@group(1) @binding(7) var<storage, read_write> scan_blocks: array<vec4u>;
 @group(1) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
 @group(1) @binding(9) var<storage, read_write> out_vertices: array<f32>;
 @group(1) @binding(10) var<storage, read_write> out_indices: array<u32>;
@@ -183,11 +183,14 @@ fn relief_sides(wp: vec3<f32>, local_y: f32, r: f32, base_sides: u32, tree: Fore
     return max(base_sides, relief_steps(TAU * r, spacing, 8.0, RELIEF_SIDES));
 }
 // Sides in the job word's high byte: as they are, or a relief's doublings.
+// Reserve a second code for an eight-sided end under two pixels
+// in radius. Ordinary sides end at 192, relief codes at 210.
+const THIN_EIGHT = 255u;
 fn pack_sides(sides: u32) -> u32 {
     return select(sides, 200u + firstTrailingBit(sides), sides >= 200u) << 24u;
 }
 fn unpack_sides(job: u32) -> u32 {
-    let code = job >> 24u;
+    let code = select(job >> 24u, 8u, (job >> 24u) == THIN_EIGHT);
     return select(code, 1u << (code - min(code, 200u)), code >= 200u);
 }
 
@@ -596,7 +599,7 @@ fn count_segments(
         }
         mid_sides = max(mid_sides, max(s0, s1));
         extra_rings = min(extra_rings, (SEGMENT_TRIANGLES - s0 - s1) / (2u * mid_sides));
-        job_word |= pack_sides(s0);
+        job_word |= select(pack_sides(s0), THIN_EIGHT << 24u, s0 == 8u && r_px < 2.0);
         verts = s0 + s1 + extra_rings*mid_sides;
         if (!faced && verts >= DENSE_VERTICES && slice_segment(tid, extra_rings + 2u)) {
             job_word |= JOB_SLICED_BIT;
@@ -620,12 +623,20 @@ fn count_segments(
     work[tid].counts_job = vec2<u32>(packed, job_word);
 }
 
-var<workgroup> scan: array<vec2<u32>, 256>;
+// Only plain tubes with two eight-sided rings can trade 16 vertices
+// and 48 indices for the existing rounded strip's 6 and 12. Count
+// the thin ones separately so that they give up their sides first.
+fn strip_candidates(rec: vec2u) -> vec2u {
+    if (rec.x != (16u | (16u << 16u)) || unpack_sides(rec.y) != 8u) { return vec2u(0); }
+    return select(vec2u(0, 1), vec2u(1, 0), (rec.y >> 24u) == THIN_EIGHT);
+}
+
+var<workgroup> scan: array<vec4u, 256>;
 
 fn scan_shared(local: u32) {
     for (var offset = 1u; offset < 256u; offset *= 2u) {
         workgroupBarrier();
-        var add = vec2<u32>(0u);
+        var add = vec4u(0u);
         if (local >= offset) {
             add = scan[local - offset];
         }
@@ -641,28 +652,31 @@ fn scan_local(
     @builtin(local_invocation_index) local: u32,
 ) {
     let tid = index_of(group, local);
-    var v = vec2<u32>(0u);
+    var v = vec4u(0u);
     if (tid < cfg.segment_count) {
-        let packed = work[tid].counts_job.x;
-        v = vec2<u32>(packed & 0xFFFFu, 3u * (packed >> 16u));
+        let rec = work[tid].counts_job;
+        v = vec4u(rec.x & 0xFFFFu, rec.x >> 16u, strip_candidates(rec));
     }
     scan[local] = v;
     scan_shared(local);
     if (tid < cfg.segment_count) {
-        work[tid].offsets = scan[local] - v;
+        let prefix = scan[local] - v;
+        // At most 255 preceding segments, each at most 65535
+        // vertices or triangles. The top bytes hold the two ranks.
+        work[tid].offsets = prefix.xy | (prefix.zw << vec2u(24u));
     }
     let block = group.x + group.y * cfg.row_groups;
     if (local == 255u && block < cfg.block_count) {
-        scan_blocks[block] = scan[255];
+        scan_blocks[block] = scan[255] * vec4u(1, 3, 1, 1);
     }
 }
 
 @compute @workgroup_size(256)
 fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
-    var carry = vec2<u32>(0u);
+    var carry = vec4u(0u);
     for (var base = 0u; base < cfg.block_count; base += 256u) {
         let i = base + local;
-        var v = vec2<u32>(0u);
+        var v = vec4u(0u);
         if (i < cfg.block_count) {
             v = scan_blocks[i];
         }
@@ -674,18 +688,29 @@ fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
         // The few dense segments of a view hold at most 196,605 indices
         // each, so a 256x256 tile fits u32. Saturate beyond the maximum bindable
         // buffer so a refused frame cannot wrap back into a live range.
-        carry = min(carry + scan[255],vec2u(0x3fffffffu));
+        carry = min(carry + scan[255], vec4u(0x3fffffffu));
         workgroupBarrier();
     }
     if (local == 0u) {
         // One invocation per page, in ordered dispatches.
         let v_base = atomicLoad(&shared_cursor[0]);
         let i_base = atomicLoad(&shared_cursor[1]);
-        atomicStore(&shared_cursor[0],min(0x3fffffffu,v_base+carry.x));
-        atomicStore(&shared_cursor[1],min(0x3fffffffu,i_base+carry.y));
         let v_avail = select(0u, cfg.max_vertices - v_base, v_base < cfg.max_vertices);
         let i_avail = select(0u, cfg.max_indices - i_base, i_base < cfg.max_indices);
-        let capped_idx = select(0u, min(carry.y, i_avail), v_avail > 0u);
+        let need = carry.xy - min(carry.xy, vec2u(v_avail, i_avail));
+        let requested = max((need.x + 9u) / 10u, (need.y + 35u) / 36u);
+        let reduce = min(carry.z + carry.w, requested);
+        // Later pages start after the actual mesh. Feedback still
+        // sees the original demand so that full tubes return on growth.
+        let used = carry.xy - reduce * vec2u(10u, 36u);
+        atomicStore(&shared_cursor[0], min(0x3fffffffu, v_base + used.x));
+        atomicStore(&shared_cursor[1], min(0x3fffffffu, i_base + used.y));
+        // Block zero has no predecessors. Reuse its rank fields to
+        // tell every block how many thin and then wider tubes to flatten.
+        let thin = min(carry.z, reduce);
+        scan_blocks[0].z = thin;
+        scan_blocks[0].w = reduce - thin;
+        let capped_idx = select(0u, min(used.y, i_avail), v_avail > 0u);
         atomicStore(&draw_args[0], capped_idx);
         atomicStore(&draw_args[1], select(0u, 1u, capped_idx > 0u));
         atomicStore(&draw_args[2], i_base);
@@ -706,7 +731,17 @@ fn scan_add(
     if (tid >= cfg.segment_count) {
         return;
     }
-    work[tid].offsets += scan_blocks[group.x + group.y * cfg.row_groups];
+    let index = group.x + group.y * cfg.row_groups;
+    let block = scan_blocks[index];
+    let local_off = work[tid].offsets;
+    let before = select(block.zw, vec2u(0), index == 0u) + (local_off >> vec2u(24u));
+    let reduce = scan_blocks[0].zw;
+    let full = block.xy + (local_off & vec2u(0xFFFFFFu)) * vec2u(1, 3);
+    let saved = min(before, reduce);
+    work[tid].offsets = full - (saved.x + saved.y) * vec2u(10, 36);
+    if (any((before < reduce) & (strip_candidates(work[tid].counts_job) != vec2u(0)))) {
+        work[tid].counts_job.x = RIBBON_VERTS | ((RIBBON_INDICES / 3u) << 16u);
+    }
 }
 
 // The felling state of the segment being emitted: the heights its wood is

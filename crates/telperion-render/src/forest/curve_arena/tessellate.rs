@@ -21,7 +21,7 @@ use crate::{
 const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 const SEGMENT_WORK_BYTES: u64 = 16;
-const BLOCK_BYTES: u64 = 8;
+const BLOCK_BYTES: u64 = 16;
 /// The slices of dense segments listed after the segments' own records, and
 /// the indirect dispatch that emits them.
 const DENSE_SLICES: u64 = 4096;

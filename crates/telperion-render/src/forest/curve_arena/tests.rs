@@ -21,6 +21,7 @@ use crate::{
     Camera, FIELD_OF_VIEW,
 };
 
+mod capacity;
 mod cut;
 mod relief;
 mod standing;
