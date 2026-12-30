@@ -25,7 +25,7 @@ So the grower names a leader that then does not grow.
 
 Every axis carries a share of the growth a tree could make (`recruitment`): the stem all of it, a side branch only a part. After a cut a branch took over the stem's order, but kept its own share. It led in name and grew on as the side branch it was. The shoots the cut woke passed it, and on seed 124 it could not keep itself and died.
 
-**Rule A, built.** The heir takes the share of the axis it follows, as it takes its order. It is the share of the axis that was cut, not a whole one: a limb cut back gets the limb's. If an heir is cut in its turn, the share goes on with the order.
+**Rule A, built.** The heir takes the share of the axis it follows, as it takes its order. It is the share of the axis that was cut, not a whole one: a limb cut back gets the limb's. If an heir is cut in its turn, the share goes on with the order. One case is left out: a sprout that had woken on the trunk before it was handed the lead, within a metre of the cut, hands nothing on if it is cut flush itself. Its wood is still marked as cut, and the next sprouts there repeat the trunk.
 
 Before and after, cut at 25 years at 0.6 of the height, looked at at 40:
 
