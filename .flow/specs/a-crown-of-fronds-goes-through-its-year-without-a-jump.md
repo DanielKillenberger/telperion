@@ -22,7 +22,8 @@ Who asked: the host, 30 Dec 2026.
 
 ## Decision Context
 
-**Measured** on master a00abaabf, 30 Dec 2026, on the tree fern of `ferns-are-tree-ferns-without-a-trunk` (`tree-fern.json`, 17 years; no start or named tree is a tree fern) and on the windmill palm's start. The buds open at age 16.731, between the eighth picture and the ninth. That one step, of 240 a year:
+**Measured** on master a00abaabf, 30 Dec 2026, on the tree fern of `ferns-are-tree-ferns-without-a-trunk` (`tree-fern.json`, 17 years; no start or named tree is a tree fern) and on the windmill palm's start. The buds open at age 16.731, between the eighth picture and the ninth. That one step, of 240 a year, is below. On master 5715d7ad7, on which the cure is built, both tests fail with the same figures.
+
 
 | | Tree fern, before | after | Windmill palm, before | after |
 | --- | --- | --- | --- | --- |
@@ -46,6 +47,8 @@ In every step before it nothing moved at all. The trunk never jumped. After the 
 - Every crown of fronds stands turned about its stem from where it stood, at every age. Its fronds, their lengths and their order are the same.
 - Grow In and an engine that draws a tree within its year show the crown by degree too. This follows from the code; it was not looked at.
 - `wood_that_touches_at_the_cut_is_one_stem` counts four pieces of wood where the saw meets the date palm, not three, for the boots stand elsewhere. That they are one stem is what it asks, and that holds.
+- `a_fruit_swells_beside_the_others` asked how deep the deepest two fruits of one coconut lie in each other. With the crown turned that tree missed the bar (0.165 for 0.14). It is chance: over seeds 1 to 24 master misses it on 11 trees and the cure on 8, and the mean share of overlapping pairs falls from 0.35 to 0.31 %. The test now asks those 24 trees, with the same bar. A law with four sizes for twelve, turned down in #582, fails on all 24.
+- Seven presets without fronds, 12 years old, are the same to the byte (beech, spruce, pine, birch, oak, maple, cherry).
 
 ## Open Questions
 
