@@ -333,7 +333,7 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     let diffuse = opening * leaf_fill(sky_mean, fill.open, sun_ground * fill.open,
         u.ground_colour.rgb, bounce_tint, exposed, shade_colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,shaded * opening,through,
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,shaded * opening,vec3f(0.0),through,
         environment * opening,underside * opening,mirrors,front,margin,rough,refl_filter) + diffuse;
     return vec4<f32>(tone(forest_haze(world, max(radiance, vec3<f32>(0.0)))), alpha);
 }

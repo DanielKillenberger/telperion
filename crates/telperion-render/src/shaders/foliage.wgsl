@@ -690,9 +690,10 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y,
         select(LEAF_TISSUE, u.leaf_front.rgb, petal_tissue));
     let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
-    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, u.canopy.y, shape.w) * ss.x
-        + leaf_neighbours(shade, sky_mean * fill.neighbours, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x)
-        + bloom_light(world,lit);
+    let ambient = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, u.canopy.y, shape.w) * ss.x
+        + leaf_neighbours(shade, sky_mean * fill.neighbours, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
+    let local = bloom_light(world,lit);
+    let shaded = ambient + local;
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, flower, unit.withered) * (1.0 - 0.72 * dry) * surf_var.y;
     let through = leaf_scatter(n,eye,sun,incident,behind * opening * fill.through,transmittance,u.canopy.z);
@@ -715,7 +716,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     let diffuse = opening * leaf_fill(sky_mean, own * fill.open, sun_ground * fill.open,
         u.ground_colour.rgb, bounce_tint, exposed, shade_colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,shaded * opening,through,
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,ambient * opening,local,through,
         environment * opening,underside * opening,mirrors,front,margin,rough,refl_filter) + diffuse;
     // A flower's stalk and its cup: their colour under the light the face
     // reads, with nothing passed through or mirrored. The organ's block

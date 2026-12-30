@@ -110,3 +110,64 @@ the white petal case passed. Run the integration binary built with
 `cargo test --profile ci -p telperion-render --test all --no-run` with
 `canopy_terms::crown_fill_keeps canopy_terms::a_thin_crown lobe_shade:: petal_white:: --nocapture --test-threads=1`.
 No quiet timing, memory or motion verdict yet.
+
+## Where the clumps go
+
+At the opening, project the right silver birch alone along the view,
+without wind or light. The full tree has 172,245 leaf centres and its
+middle level has 47,466 placements. In the central 256 × 192 pixels
+starting at (978, 510), 187 of 192 tiles of 16 × 16 pixels show more
+than 2% visible birch. In those tiles the two counts correlate at 0.90.
+The middle level retains the clumps. Even averaging its recorded sky in
+64 cm cubes in tree space retains 88% of its variance, weighted by the
+number of placements. It already provides a spatially coherent signal.
+
+| Opening, by projected leaf centres | Sparsest fifth | Densest fifth |
+| --- | ---: | ---: |
+| Full centres per pixel | 0.44 | 4.15 |
+| Pixels showing this birch | 21% | 54% |
+| Pixels showing other foliage | 51% | 13% |
+| Sky visible at this birch's leaves | 55% | 42% |
+| Display brightness at those pixels | 103 | 96 |
+| With haze off | 84 | 77 |
+
+Direct sun at the visible birch samples averages 0.8% of full sunlight
+in this rectangle. The other trees fill many apparent gaps. More
+contrast in the shade could separate clumps but cannot reveal clear
+sky through other crowns. This measures centres, not blade area. One
+draw supplies the surface identifiers and the settled picture supplies
+brightness, so edge pixels can include light from neighbouring surfaces.
+
+## Review
+
+The second review found that nearby flower emission followed the
+crown screen. Keep this local light separate from the sky return,
+with the original leaf pigment. An isolated emitter and direct light
+of equal intensity must then give the same diffuse response in the
+partial shade test. The forest paths have no such local term.
+
+After this correction both CPU guards passed. Adding `bloom_light::`
+to the integration command above ran eight focused GPU tests on
+30 Dec 2026. All eight passed, including the new local light assertion.
+
+### Separate angular sky study
+
+In the creek browser study only, weight overhead openings more strongly
+than oblique openings using the recorded sky. The two birches show the
+following means on the visible surface mask, before and after this trial.
+Inner and outer samples see less than 25% and more than 75% of the sky.
+They are pixels, not matched blade identities from the earlier table.
+
+| View | Left inner / outer | Right inner / outer |
+| --- | ---: | ---: |
+| Opening before | 63.3 / 100.6 | 83.3 / 125.4 |
+| Opening after | 57.5 / 101.8 | 79.6 / 126.3 |
+| Walk before | 59.3 / 100.8 | 77.0 / 123.2 |
+| Walk after | 52.8 / 102.1 | 72.8 / 124.2 |
+
+The corresponding beech bands moved by less than 0.1. The darkest
+tenth of the bank averaged 42.1 and 40.7. One opening sample was
+below 8 with haze off. On the right the most and least exposed fifths
+of tiles separated by 32 instead of 28 levels, but the sparsest and
+densest patches still gave 103 and 95. Individual specks remain visible.
+This trial stays outside the shared code pending a picture decision.

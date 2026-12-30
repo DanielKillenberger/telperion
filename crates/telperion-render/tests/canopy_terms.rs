@@ -505,7 +505,7 @@ fn crown_fill_keeps_lit_edges_and_separates_shaded_boughs() {
     let Some(gpu) = common::gpu() else { return };
     let rows = evaluate(
         &gpu,
-        10,
+        11,
         r#"
         let dark = crown_fill(1., 1., 0., 1.);
         let mid = crown_fill(.6, 1., 0., 1.);
@@ -528,9 +528,11 @@ fn crown_fill_keeps_lit_edges_and_separates_shaded_boughs() {
         let sun = vec3f(.29);
         let pigment = vec3f(.3,.5,.1);
         let sheltered = pigment * partial.pigment;
-        result[8] = vec4f(leaf_reflected(n,n,n,sun,sun,pigment,sheltered,z,z,z,z,
+        result[10] = vec4f(leaf_reflected(n,n,n,z,z,pigment,sheltered,z,sun,z,z,z,
             mirrors,true,0.,1.,0.), 0.);
-        result[9] = vec4f(leaf_reflected(n,n,n,z,z,pigment,sheltered,sun,z,z,z,
+        result[8] = vec4f(leaf_reflected(n,n,n,sun,sun,pigment,sheltered,z,z,z,z,z,
+            mirrors,true,0.,1.,0.), 0.);
+        result[9] = vec4f(leaf_reflected(n,n,n,z,z,pigment,sheltered,sun,z,z,z,z,
             mirrors,true,0.,1.,0.), 0.);
         "#,
     );
@@ -551,6 +553,7 @@ fn crown_fill_keeps_lit_edges_and_separates_shaded_boughs() {
     for (i, pigment) in [0.3, 0.5, 0.1].into_iter().enumerate() {
         assert!(close(rows[8][i], 0.29 * pigment));
         assert!(rows[9][i] < rows[8][i]);
+        assert!(close(rows[10][i], rows[8][i]));
     }
 }
 

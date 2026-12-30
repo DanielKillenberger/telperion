@@ -106,7 +106,8 @@ struct LeafMirrors {
 }
 
 fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,
-    colour: vec3f, shade_colour: vec3f, ambient_light: vec3f, through: vec3f, environment: vec3f,
+    colour: vec3f, shade_colour: vec3f, ambient_light: vec3f, local_light: vec3f,
+    through: vec3f, environment: vec3f,
     underside: vec3f, m: LeafMirrors, front: bool, margin: f32, rough: f32, subpixel: f32) -> vec3f {
     let back = select(m.back.w,0.0,front);
     let cosine = max(dot(n,sun),0.0);
@@ -137,7 +138,8 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     let sky_given = back + (1.0-back)*rise*smoothstep(0.0,0.04,back);
     let sheen_share = select(0.0, m.sheen + (1.0-m.sheen)*rise, m.sheen > 0.0);
     let cuticle = sheen_share*(1.0-sky_given);
-    let indirect = (shade_colour*ambient_light + through)*(1.0-sky_given-cuticle)
+    let diffuse = shade_colour * ambient_light + colour * local_light;
+    let indirect = (diffuse + through)*(1.0-sky_given-cuticle)
         + environment*cuticle + underside*m.back.rgb*sky_given;
     return indirect + direct*colour*(1.0-glint.x-added*share)
         + incident*cosine*(metal + glint.y);
