@@ -19,7 +19,7 @@ use super::strength::{self, Strength};
 use super::thorn::{dry_back, end_limbs, leafy as leafy_share, point, Dried, Thorn, POINT};
 use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
-use super::trim::{Shears, Stops};
+use super::trim::{foliage, lengths, Shears, Stops};
 use super::twig_steer::{
     arch, bend_most, crook_length, crookedness, ease_node, ease_turn, internode_bound,
     leaf_persistence, level_off, level_radius, longest_internode, next_internode, node_least,
@@ -1339,6 +1339,25 @@ impl<'a> Stand<'a> {
     }
 }
 
+impl Uncut {
+    /// Where it stood, as the tree of its own that ends at node `last`.
+    fn stand<'a>(&self, last: &'a u32) -> Stand<'a> {
+        Stand {
+            first: 1,
+            last: *last,
+            span: self.span,
+            heading: self.heading,
+            side: self.side,
+            flank: self.flank,
+            faces: if self.sawn {
+                std::slice::from_ref(last)
+            } else {
+                &[]
+            },
+        }
+    }
+}
+
 /// How the shoots off a limb come out.
 enum Shots<'a> {
     /// By the strength each draws now.
@@ -1788,6 +1807,36 @@ impl Crown<'_> {
         Ok(leaf_spans)
     }
 
+    /// The foliage the twigs of a limb on `on` would have room for, had no cut
+    /// ended one. They are laid at the end of `tree` and taken off again.
+    fn room(
+        &self,
+        (by, shots): (&LaidBy, Option<(&[Shot], Side)>),
+        on: &Stand,
+        tree: &mut Tree,
+        laid: &mut [Laid; 3],
+    ) -> Result<f64> {
+        let (nodes, frames) = (tree.nodes.len(), tree.frames.len());
+        let (keys, grown) = (tree.keys.len(), tree.grown.len());
+        let stops = Stops {
+            traits: self.traits,
+            seg: 0,
+            foot: on.last,
+            hidden: 0.0,
+            held: &[],
+            shears: None,
+            ended: &mut Vec::new(),
+            turn: None,
+        };
+        let spans = self.lay(by, shots.into(), false, on, None, tree, laid, stops)?;
+        let room = foliage(lengths(tree, &spans), self.traits);
+        tree.nodes.truncate(nodes);
+        tree.frames.truncate(frames);
+        tree.keys.truncate(keys);
+        tree.grown.truncate(grown);
+        Ok(room)
+    }
+
     /// The lengths of twig that bore leaf on a limb while it was whole, laid on
     /// `tree`, which holds that limb alone, and what stands of each: `left`, as
     /// they are on the tree they are drawn on.
@@ -2058,18 +2107,9 @@ pub(super) fn append_carried_twigs(
         let whole = match was {
             Some(was) if drawn => {
                 let (whole, last) = was.tree();
-                let alone = Stand {
-                    first: 1,
-                    last,
-                    span: was.span,
-                    heading: was.heading,
-                    side: was.side,
-                    flank: was.flank,
-                    faces: if was.sawn { &[last] } else { &[] },
-                };
                 Some(crown.whole(
                     (&by, shots),
-                    &alone,
+                    &was.stand(&last),
                     was,
                     whole,
                     (&spans, on.first, tree),
@@ -2078,11 +2118,31 @@ pub(super) fn append_carried_twigs(
             }
             _ => None,
         };
+        // What is left of the leaf it would bear, had no cut of an earlier year
+        // ended a twig of it: its stubs hang no more than they have room for,
+        // and ever less as the limb grows over them.
+        let leaf = if drawn && bearer.leaf < limb.leaf {
+            let (has, had) = match (&whole, was) {
+                (Some(whole), Some(was)) => {
+                    let (mut alone, last) = was.tree();
+                    let had = crown.room((&by, shots), &was.stand(&last), &mut alone, &mut laid)?;
+                    let has = whole.lengths.iter().map(|l| (l.weight, l.wood));
+                    (foliage(has, traits), had)
+                }
+                _ => {
+                    let had = crown.room((&by, shots), &on, tree, &mut laid)?;
+                    (foliage(lengths(tree, &spans), traits), had)
+                }
+            };
+            bearer.leaf.min(limb.leaf * has / had)
+        } else {
+            bearer.leaf
+        };
         carried_bearers.push(CarriedBearer {
             seg_key: limb.key,
             node_idx: on.last as usize,
             pa: limb.pa,
-            eff_leaf: bearer.leaf * spread,
+            eff_leaf: leaf * spread,
             sd: on.side,
             spans,
             whole,
