@@ -345,14 +345,15 @@ impl ForestRenderer {
         // The floor's undergrowth stands on the ground and in front of it,
         // so the ground after it shades only where none covers it.
         if let Some((growth, pipelines)) = self.undergrowth_parts() {
-            growth.draw(
+            curve_tris = curve_tris.saturating_add(growth.draw(
                 pipelines,
+                &self.curve_arena,
                 &mut pass,
                 self.scene.bind_group(),
                 self.csm.group(),
                 &Sight::new(ctx.camera, ctx.viewport),
                 stats,
-            );
+            ));
         }
 
         if let Some((terrain, pipelines, mirror)) = valley {

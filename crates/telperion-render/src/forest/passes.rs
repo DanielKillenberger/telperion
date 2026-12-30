@@ -174,8 +174,13 @@ impl ForestRenderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             return Err(self.gpu.lost().unwrap_or(err));
         }
+        let mirror_plan = self.classify_mirror(camera, viewport);
+        if let Err(err) = self.prepare_floor(&lod, size, mirror_plan.as_ref()) {
+            self.gpu.watch(scopes, self.frame_failed.clone());
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
         if retry_mirror {
-            let mirror_plan = self.classify_mirror(camera, viewport);
             self.prepare_mirror(viewport, mirror_plan.as_ref());
             if let Some(detail) = self.frame_error() {
                 self.gpu.watch(scopes, self.frame_failed.clone());
@@ -529,6 +534,10 @@ impl ForestRenderer {
             may_stand,
             wide_shadow,
         ) {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            self.last_curve_error = Some(err);
+        }
+        if let Err(err) = self.prepare_floor(&lod, size, mirror_plan.as_ref()) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             self.last_curve_error = Some(err);
         }

@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod record;
+pub(super) use record::MirrorPlan;
 
 /// The height of the water's plane the creek mirrors.
 pub(crate) const WATER_PLANE: f64 = 0.0;

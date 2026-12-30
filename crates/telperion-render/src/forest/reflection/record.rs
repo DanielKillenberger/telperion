@@ -255,6 +255,7 @@ impl ForestRenderer {
         if let Some((growth, growth_pipelines)) = self.undergrowth_parts() {
             growth.draw_mirror(
                 growth_pipelines,
+                &self.curve_arena,
                 &mut pass,
                 scene_group,
                 shadow_group,

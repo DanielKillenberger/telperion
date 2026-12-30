@@ -62,42 +62,6 @@ impl WoodOutput {
         detail_hash: u64,
         view: &WoodView<'_>,
     ) -> Result<()> {
-        while self.slots.len() < pages.len() {
-            self.slots
-                .push((TessellateSlot::new(gpu), TessellateSlot::new(gpu)));
-        }
-        let shared = &mut self.shared;
-        let detail_count_changed = self.detail_slots.len() != detail_pages.len();
-        self.detail_slots.truncate(detail_pages.len());
-        while self.detail_slots.len() < detail_pages.len() {
-            self.detail_slots.push(TessellateSlot::new(gpu));
-        }
-
-        // Poll async feedback across all slots and check aggregate demand against limits.
-        let mut any_growth = shared.take_pending_growth();
-        let mut total_demand_v = 0u64;
-        let mut total_demand_i = 0u64;
-        for (steady, fade) in &mut self.slots {
-            let (sg, sv, si) = steady.poll_feedback(gpu);
-            let (fg, fv, fi) = fade.poll_feedback(gpu);
-            any_growth |= sg || fg;
-            total_demand_v = total_demand_v.saturating_add(sv).saturating_add(fv);
-            total_demand_i = total_demand_i.saturating_add(si).saturating_add(fi);
-        }
-        for slot in &mut self.detail_slots {
-            let (dg, dv, di) = slot.poll_feedback(gpu);
-            any_growth |= dg;
-            total_demand_v = total_demand_v.saturating_add(dv);
-            total_demand_i = total_demand_i.saturating_add(di);
-        }
-        if total_demand_v > 0 || total_demand_i > 0 {
-            if let Err(err) = shared.note_demand(total_demand_v, total_demand_i, limit) {
-                self.idle();
-                return Err(err);
-            }
-            any_growth |= shared.take_pending_growth();
-        }
-
         let Some(trees_buf) = gpu_table.trees_buffer() else {
             self.idle();
             return Ok(());
@@ -133,6 +97,70 @@ impl WoodOutput {
             if let Some(jobs) = detail_jobs.get_mut(span.page as usize) {
                 add(jobs, span, distance);
             }
+        }
+
+        self.tessellate(
+            gpu,
+            pipelines,
+            limit,
+            (pages, detail_pages),
+            (trees_buf, trees_gen, max_trees),
+            [steady_jobs, fade_jobs, detail_jobs],
+            detail_hash,
+            view,
+        )
+    }
+
+    /// Tessellates each page's jobs as `view` sees them, unless the last output
+    /// still answers for exactly that: `[steady, fading, detail]`, each with
+    /// how many pieces its jobs name.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn tessellate(
+        &mut self,
+        gpu: &Gpu,
+        pipelines: &mut CurvePipelines,
+        limit: u64,
+        (pages, detail_pages): (&[CurvePage], &[CurvePage]),
+        (trees_buf, trees_gen, max_trees): (&wgpu::Buffer, u64, u32),
+        [steady_jobs, fade_jobs, detail_jobs]: [Vec<(Vec<CurveJobGpu>, u32)>; 3],
+        detail_hash: u64,
+        view: &WoodView<'_>,
+    ) -> Result<()> {
+        let n_pages = pages.len();
+        while self.slots.len() < pages.len() {
+            self.slots
+                .push((TessellateSlot::new(gpu), TessellateSlot::new(gpu)));
+        }
+        let shared = &mut self.shared;
+        let detail_count_changed = self.detail_slots.len() != detail_pages.len();
+        self.detail_slots.truncate(detail_pages.len());
+        while self.detail_slots.len() < detail_pages.len() {
+            self.detail_slots.push(TessellateSlot::new(gpu));
+        }
+
+        // Poll async feedback across all slots and check aggregate demand against limits.
+        let mut any_growth = shared.take_pending_growth();
+        let mut total_demand_v = 0u64;
+        let mut total_demand_i = 0u64;
+        for (steady, fade) in &mut self.slots {
+            let (sg, sv, si) = steady.poll_feedback(gpu);
+            let (fg, fv, fi) = fade.poll_feedback(gpu);
+            any_growth |= sg || fg;
+            total_demand_v = total_demand_v.saturating_add(sv).saturating_add(fv);
+            total_demand_i = total_demand_i.saturating_add(si).saturating_add(fi);
+        }
+        for slot in &mut self.detail_slots {
+            let (dg, dv, di) = slot.poll_feedback(gpu);
+            any_growth |= dg;
+            total_demand_v = total_demand_v.saturating_add(dv);
+            total_demand_i = total_demand_i.saturating_add(di);
+        }
+        if total_demand_v > 0 || total_demand_i > 0 {
+            if let Err(err) = shared.note_demand(total_demand_v, total_demand_i, limit) {
+                self.idle();
+                return Err(err);
+            }
+            any_growth |= shared.take_pending_growth();
         }
 
         let total_active_segments: u64 = steady_jobs
@@ -290,6 +318,16 @@ impl WoodOutput {
 
     pub(super) fn submitted(&mut self) {
         self.each_mut().for_each(|slot| slot.submitted());
+    }
+
+    /// What draws the steady trees of `page`, if any are drawn.
+    pub(super) fn steady_target(
+        &self,
+        page: usize,
+    ) -> Option<(&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, u32)> {
+        let (v, i) = self.shared.buffers()?;
+        let (steady, _) = self.slots.get(page)?;
+        Some((v, i, steady.draw_args()?, steady.last_triangles()))
     }
 
     pub(super) fn draw_targets(

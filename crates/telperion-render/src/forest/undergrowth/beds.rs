@@ -43,19 +43,20 @@ impl Sight {
         away.sqrt() < far + bed.radius
             && (self.planes.iter()).all(|p| p[0] * x + p[1] * y + p[2] * z + p[3] > -bed.radius)
     }
+}
 
-    /// The runs of plants to draw, beds side by side in one.
-    pub(super) fn runs(&self, beds: &[Bed], far: f32) -> Vec<Range<u32>> {
-        let mut runs: Vec<Range<u32>> = Vec::new();
-        for bed in beds.iter().filter(|bed| self.holds(bed, far)) {
-            let end = bed.first + bed.count;
-            match runs.last_mut() {
-                Some(run) if run.end == bed.first => run.end = end,
-                _ => runs.push(bed.first..end),
-            }
+/// The runs of plants that any of `sights` holds, beds side by side in one.
+pub(super) fn runs(sights: &[Sight], beds: &[Bed], far: f32) -> Vec<Range<u32>> {
+    let mut runs: Vec<Range<u32>> = Vec::new();
+    let seen = |bed: &&Bed| sights.iter().any(|sight| sight.holds(bed, far));
+    for bed in beds.iter().filter(seen) {
+        let end = bed.first + bed.count;
+        match runs.last_mut() {
+            Some(run) if run.end == bed.first => run.end = end,
+            _ => runs.push(bed.first..end),
         }
-        runs
     }
+    runs
 }
 
 /// `placed` in the order of its beds, row by row, and the beds. A plant at
@@ -119,9 +120,9 @@ mod tests {
                 near: 0.1,
                 far: 1500.0,
             };
-            let sight = Sight::new(&camera, (2560, 1440));
+            let sights = [Sight::new(&camera, (2560, 1440))];
             let mut drawn = vec![false; plants.len()];
-            for run in sight.runs(&beds, far) {
+            for run in runs(&sights, &beds, far) {
                 drawn[run.start as usize..run.end as usize].fill(true);
             }
             let (mut held, mut out) = (0, 0);
@@ -133,7 +134,7 @@ mod tests {
                     centre: [px, y, pz],
                     radius: reach * scale,
                 };
-                let seen = sight.holds(&alone, far - 2.0 * alone.radius);
+                let seen = sights[0].holds(&alone, far - 2.0 * alone.radius);
                 assert!(drawn || !seen, "{plant:?} is left out at turn {turn}");
                 held += usize::from(seen);
                 out += usize::from(drawn && !seen);
