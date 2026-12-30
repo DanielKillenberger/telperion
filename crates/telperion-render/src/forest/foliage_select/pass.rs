@@ -219,9 +219,6 @@ pub(crate) fn drawn_pages(
     let [thinned, share] = seen(tree, leaves_of(tree), factor);
     let split = twins || widest * metre * thinned * share > 2.0 * CLUSTER_SPLIT_HI_PX;
     let leaves = if twins { 1.0 } else { tree.detail_blend };
-    if std::env::var("TWDBG").is_ok_and(|v| v == "far") {
-        return far_alone;
-    }
     match split && tree.detail_blend > 0.0 {
         true => [(i, None, 1.0, 0.0), (i, near, leaves, 1.0)],
         false => far_alone,
