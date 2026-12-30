@@ -36,11 +36,19 @@ float3 TelperionRachisTangent(float3 heading, float droop, int segment)
     return TelperionStalkOr(heading + (toward - heading) * turned, toward);
 }
 
+// The point `along` a rachis as it is drawn, in rings.
+float3 TelperionRachisPoint(float3 seat, float3 heading, float4 stalk, float along)
+{
+    float3 at = seat;
+    for (int k = 0; k < 8 && float(k) < along; ++k)
+        at += TelperionRachisTangent(heading, stalk.y, k) * (min(along - float(k), 1.0f) * stalk.x / 8.0f);
+    return at;
+}
+
 FTelperionStalk TelperionRachisVertex(float3 seat, float3 heading, float radius,
     int ring, int side, bool ribbon, float4 stalk, float3 eye)
 {
-    float3 at = seat;
-    for (int k = 0; k < ring; ++k) at += TelperionRachisTangent(heading, stalk.y, k) * (stalk.x / 8.0f);
+    float3 at = TelperionRachisPoint(seat, heading, stalk, float(ring));
     float3 before = TelperionRachisTangent(heading, stalk.y, max(ring, 1) - 1);
     float3 after = TelperionRachisTangent(heading, stalk.y, min(ring, 7));
     float3 tangent = TelperionStalkOr(before + after, after);
@@ -108,6 +116,31 @@ FTelperionStalk TelperionStalkVertex(float2 name, float3 origin, float3 frameX, 
     else s = TelperionPedicelVertex(origin, frameX, axis, frameZ, ring, side, share, stalk);
     s.At.y = max(s.At.y, 0.0f);
     return s;
+}
+
+// How far the weight of a fruit of `size` moves a pedicel's vertex `t` of the way
+// along it: the stalk bends up in the middle, and widens under the fruit.
+float3 TelperionFruitStalk(float3 axis, float3 radial, float t, float4 stalk, float load, float size)
+{
+    float moment = load * size * size * size * stalk.w;
+    float3 up = float3(0, 1, 0) - axis * axis.y;
+    float3 arch = up * (1.0f / sqrt(max(dot(up, up), 0.0001f)));
+    float3 bend = arch * (0.58f * t * (1.0f - t) * stalk.w);
+    float3 button = radial * (1.6f * smoothstep(0.72f, 1.0f, t) * stalk.z);
+    return (bend + button) * (moment / (moment + 0.025f));
+}
+
+// How far one moves where the flower has become a cone: its calyx is gone, and
+// the stalk widens evenly and runs on into the cone's foot.
+float3 TelperionConeStalk(float3 frameX, float3 axis, float3 frameZ, int ring, int side, float share, float4 stalk)
+{
+    if (ring < 8) return float3(0, 0, 0);
+    float turn = 6.2831853f * float(side) / 6.0f;
+    float radius = stalk.z * min(10.0f * share, 1.0f);
+    float at = float(min(ring - 8, 6)) / 6.0f;
+    float wide = 1.0f + 1.6f * at * at - TelperionPedicelRing(ring, radius, stalk.w * share).y;
+    float3 outward = frameX * cos(turn) + frameZ * sin(turn);
+    return (outward * wide + axis * (5.0f * smoothstep(0.6f, 1.0f, at))) * radius;
 }
 
 // Unreal's directions, Z up and left-handed, to tree space and back.
