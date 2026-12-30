@@ -203,6 +203,9 @@ impl ForestCurveArena {
     ) {
         let old = std::mem::take(&mut self.pages);
         self.outputs_mut().for_each(|out| out.slots.clear());
+        // The single page that served a growing stand can be larger than
+        // every group after compaction. No draw consumes old scan results.
+        self.release_workspace();
         let mut moves = Vec::new();
         for span in by_page(spans, |span| span.page) {
             let from = *span;
@@ -295,7 +298,7 @@ impl ForestCurveArena {
             detail_culling,
             may_stand,
         )?;
-        let Some(pipelines) = self.pipelines.as_ref() else {
+        let Some(pipelines) = self.pipelines.as_mut() else {
             return Ok(());
         };
         self.standing.prepare(
@@ -361,7 +364,7 @@ impl ForestCurveArena {
         detail_culling: bool,
         carved_near: bool,
     ) -> Result<()> {
-        let (Some(pipelines), Some(near)) = (self.pipelines.as_ref(), self.near.as_mut()) else {
+        let (Some(pipelines), Some(near)) = (self.pipelines.as_mut(), self.near.as_mut()) else {
             return Ok(());
         };
         let slack = |culling| if culling { 0.0 } else { -1.0 };
@@ -412,6 +415,10 @@ impl ForestCurveArena {
 
     pub(crate) fn dispatch(&self, pass: &mut wgpu::ComputePass<'_>) {
         if let Some(pipelines) = self.pipelines.as_ref() {
+            let Some(workspace) = &pipelines.workspace_group else {
+                return;
+            };
+            pass.set_bind_group(0, workspace, &[]);
             self.outputs().for_each(|out| out.dispatch(pipelines, pass));
         }
     }
@@ -459,14 +466,27 @@ impl ForestCurveArena {
         self.bands = Default::default();
         self.pages.clear();
         self.outputs_mut().for_each(WoodOutput::clear);
+        self.release_workspace();
+    }
+
+    fn release_workspace(&mut self) {
+        if let Some(pipelines) = self.pipelines.as_mut() {
+            pipelines.workspace_group = None;
+            pipelines.workspace = None;
+        }
     }
 
     pub(crate) fn resident_bytes(&self) -> u64 {
         self.pages.iter().map(CurvePage::resident_bytes).sum()
     }
 
+    pub(super) fn workspace_bytes(&self) -> u64 {
+        let work = self.pipelines.as_ref().and_then(|p| p.workspace.as_ref());
+        work.map_or(0, |w| w.buffer().size())
+    }
+
     pub(crate) fn transient_bytes(&self) -> u64 {
-        self.outputs().map(WoodOutput::bytes).sum()
+        self.outputs().map(WoodOutput::bytes).sum::<u64>() + self.workspace_bytes()
     }
 
     pub(crate) fn bytes(&self) -> u64 {

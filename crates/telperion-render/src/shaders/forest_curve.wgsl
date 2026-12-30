@@ -58,25 +58,25 @@ struct Point {
     sky_vis: f32,
 };
 
-@group(0) @binding(0) var<uniform> cfg: CurveFrameConfig;
-@group(0) @binding(1) var<storage, read> points: array<u32>;
-@group(0) @binding(2) var<storage, read> segments: array<CurveSegment>;
-@group(0) @binding(3) var<storage, read> trees: array<ForestTreeGpu>;
-@group(0) @binding(4) var<storage, read> jobs: array<CurveJob>;
+@group(1) @binding(0) var<uniform> cfg: CurveFrameConfig;
+@group(1) @binding(1) var<storage, read> points: array<u32>;
+@group(1) @binding(2) var<storage, read> segments: array<CurveSegment>;
+@group(1) @binding(3) var<storage, read> trees: array<ForestTreeGpu>;
+@group(1) @binding(4) var<storage, read> jobs: array<CurveJob>;
 // One binding keeps emission at WebGPU's eight storage buffers.
 struct SegmentWork {
     counts_job: vec2<u32>,
     offsets: vec2<u32>,
 };
 // Past the segments' own, the slices of dense segments.
-@group(0) @binding(5) var<storage, read_write> work: array<SegmentWork>;
+@group(0) @binding(0) var<storage, read_write> work: array<SegmentWork>;
 // The slices counted, as an indirect dispatch.
-@group(0) @binding(6) var<storage, read_write> dense: array<atomic<u32>, 3>;
-@group(0) @binding(7) var<storage, read_write> scan_blocks: array<vec2<u32>>;
-@group(0) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
-@group(0) @binding(9) var<storage, read_write> out_vertices: array<f32>;
-@group(0) @binding(10) var<storage, read_write> out_indices: array<u32>;
-@group(0) @binding(11) var<storage, read_write> shared_cursor: array<atomic<u32>>;
+@group(1) @binding(6) var<storage, read_write> dense: array<atomic<u32>, 3>;
+@group(1) @binding(7) var<storage, read_write> scan_blocks: array<vec2<u32>>;
+@group(1) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
+@group(1) @binding(9) var<storage, read_write> out_vertices: array<f32>;
+@group(1) @binding(10) var<storage, read_write> out_indices: array<u32>;
+@group(1) @binding(11) var<storage, read_write> shared_cursor: array<atomic<u32>>;
 
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;

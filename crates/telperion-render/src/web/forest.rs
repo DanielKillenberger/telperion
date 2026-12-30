@@ -22,7 +22,7 @@ use crate::{
         ForestRenderer, ForestTier, TreePlacement,
     },
     pass::attachment,
-    Camera, SceneRow, Target, DEPTH_FORMAT, FIELD_OF_VIEW,
+    Camera, SceneRow, FIELD_OF_VIEW,
 };
 
 use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::parsed, js_error};
@@ -52,7 +52,6 @@ struct LiveForest {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     colour: Option<wgpu::TextureView>,
-    depth: wgpu::TextureView,
     forest: ForestRenderer,
     camera: Camera,
     stats: crate::ForestStats,
@@ -72,7 +71,7 @@ impl LiveForest {
         surface.configure(&gpu.device, &config);
         let mut forest = ForestRenderer::new(gpu, canvas_format(&config));
         forest.set_upload_budget(Some(NEAR_BYTES_PER_FRAME));
-        let (colour, depth) = forest_attachments(&forest, width, height);
+        let colour = forest_colour(&forest, width, height);
         let camera = Camera {
             position: Vec3::new(3.0, 5.5, 42.0),
             target: Vec3::new(-2.0, 9.0, -35.0),
@@ -84,7 +83,6 @@ impl LiveForest {
             surface,
             config,
             colour,
-            depth,
             forest,
             camera,
             stats: crate::ForestStats::default(),
@@ -102,7 +100,7 @@ impl LiveForest {
         (self.config.width, self.config.height) = (width, height);
         self.surface
             .configure(&self.forest.gpu().device, &self.config);
-        (self.colour, self.depth) = forest_attachments(&self.forest, width, height);
+        self.colour = forest_colour(&self.forest, width, height);
     }
 
     fn texture(&mut self) -> Result<wgpu::SurfaceTexture> {
@@ -144,51 +142,31 @@ impl LiveForest {
     fn draw(&mut self) -> Result<crate::ForestStats> {
         let frame = self.texture()?;
         let canvas = canvas_view(&frame, self.forest.surface().format);
-        let target = match &self.colour {
-            Some(colour) => Target {
-                colour,
-                depth: &self.depth,
-                resolve: Some(&canvas),
-            },
-            None => Target {
-                colour: &canvas,
-                depth: &self.depth,
-                resolve: None,
-            },
+        let target = crate::hdr::Output {
+            colour: self.colour.as_ref().unwrap_or(&canvas),
+            resolve: self.colour.as_ref().map(|_| &canvas),
+            depth: None,
         };
         let size = (self.config.width, self.config.height);
-        let stats = self.forest.draw(&self.camera, size, target);
+        let stats = self.forest.draw_with(&self.camera, size, target, None);
         self.forest.gpu().queue.present(frame);
         Ok(stats)
     }
 }
 
-/// Colour and depth attachments matching `forest.surface()` at `(width, height)`.
-fn forest_attachments(
-    forest: &ForestRenderer,
-    width: u32,
-    height: u32,
-) -> (Option<wgpu::TextureView>, wgpu::TextureView) {
-    let gpu = forest.gpu();
+/// Only the multisample colour needs a separate attachment before resolve.
+fn forest_colour(forest: &ForestRenderer, width: u32, height: u32) -> Option<wgpu::TextureView> {
     let surface = forest.surface();
-    let view = |texture: wgpu::Texture| texture.create_view(&Default::default());
-    let colour = (surface.samples > 1).then(|| {
-        view(attachment(
-            gpu,
+    (surface.samples > 1).then(|| {
+        attachment(
+            forest.gpu(),
             "forest canvas colour",
             surface.format,
             (width, height),
             surface.samples,
-        ))
-    });
-    let depth = view(attachment(
-        gpu,
-        "forest canvas depth",
-        DEPTH_FORMAT,
-        (width, height),
-        surface.samples,
-    ));
-    (colour, depth)
+        )
+        .create_view(&Default::default())
+    })
 }
 
 /// Browser WebGPU multi-tree forest renderer bound to a single HTML canvas.
