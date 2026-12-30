@@ -98,7 +98,7 @@ Real sugi shoots show .5 to .7, so the new needles meet it. For red cedar no fig
 ## Cost
 
 - Browser module 1,994,355 bytes on this branch, about 10,000 of them from this change; the ceiling is 2,000,000. Together with #582 on master it is 2,003,806 and over it.
-- Measuring the cover with the earlier mesh of 12 by 4, headless Chromium, machine busy (load 21): starts in use 11 to 26 ms, presets 1 to 19. The densest older starts took up to 49. The present mesh of 24 by 4 is not timed yet; that waits for a quiet machine.
+- Measuring the cover, headless Chromium, machine busy (load 13 to 17), 33 trees, median of four engines after the first: a hinoki mix 20.5 ms, the hinoki 19.5, the red cedar mix 18.3, all others 17 or less. In the first engine of the page the slowest is the Italian cypress with 24.6. To be timed again on a quiet machine. A palm measures none.
 - A second tree of a species builds and measures nothing.
 
 ## From needles to blades
