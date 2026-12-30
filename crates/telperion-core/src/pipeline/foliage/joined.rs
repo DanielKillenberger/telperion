@@ -406,16 +406,14 @@ impl Fan {
     }
 
     /// How much of the way from its own margin to the seam at the fork row `r`
-    /// of segment `i` takes, which leads `inward` that far towards its rib:
-    /// never farther than it is wide there itself, or a narrow tip would be
-    /// drawn in past the rib. A way outward it takes whole.
+    /// of segment `i` takes, which leads `inward` that far across the blade
+    /// towards its rib: never farther than it is wide there itself, or a narrow
+    /// tip would be drawn in past the rib. A way outward it takes whole.
     fn follows(&self, i: usize, r: usize, inward: f64) -> f64 {
-        let half = |r: usize| {
-            let across = &self.rows[r].across;
-            let ends = across[across.len() - 1].0 - across[0].0;
-            0.5 * ends.length() * self.segments[i].share
-        };
-        (half(r) / inward.min(half(self.fork)).max(1e-12)).min(1.)
+        let across = &self.rows[r].across;
+        let ends = across[across.len() - 1].0 - across[0].0;
+        let half = 0.5 * ends.length() * self.segments[i].share;
+        (half / inward.max(1e-12)).min(1.)
     }
 
     fn rib(&self, i: usize, r: usize) -> Vec3 {
@@ -480,8 +478,9 @@ impl Fan {
             let far = if across > 0. { row.across.len() - 1 } else { 0 };
             let own = self.segments[i].point(self.rows[shared].across[far].0);
             let off = edge - own;
+            let inward = -across.signum() * off.dot(self.segments[i].side);
             let follows = match r > self.fork {
-                true => self.follows(i, r, off.dot((self.rib(i, shared) - own).normalized())),
+                true => self.follows(i, r, inward),
                 false => 1.,
             };
             at += off * (held * follows * across.abs());

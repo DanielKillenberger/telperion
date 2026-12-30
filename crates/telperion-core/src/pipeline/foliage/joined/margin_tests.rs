@@ -139,8 +139,11 @@ fn a_narrow_tip_is_never_drawn_past_its_rib() {
         grown: 0.,
         join: 0.,
     };
-    for tip in [0., 0.1, 0.3] {
-        let base = build_element(blade(|l| l.acumination = tip)).unwrap();
+    for (tip, cup) in [0., 0.1, 0.3]
+        .map(|tip| [0., 0.5, 1.].map(|cup| (tip, cup)))
+        .concat()
+    {
+        let base = build_element(blade(|l| (l.acumination, l.cup) = (tip, cup))).unwrap();
         for apart in [5., 15., 50.] {
             // The basal leaflets stand outermost, the end one in the middle.
             let segments = [-2., 2., -1., 1., 0.].map(|k| segment(k * apart));
@@ -158,7 +161,7 @@ fn a_narrow_tip_is_never_drawn_past_its_rib() {
                     });
                     assert!(
                         left < 1e-9 && right > -1e-9,
-                        "tip {tip}, {apart} degrees apart, joined {join}: {left} to {right} at {}",
+                        "tip {tip}, cup {cup}, {apart} degrees apart, joined {join}: {left} to {right} at {}",
                         fan.rows[r].t
                     );
                 }
