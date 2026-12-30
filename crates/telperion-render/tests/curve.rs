@@ -232,8 +232,15 @@ fn wood_in_the_frames_corner_keeps_its_own_depth() {
 /// A view small enough that its screen-sized budget is crossed halfway, so
 /// every record, vertex and index past the first slice is written through
 /// the second binding (host decision 21), and still the reference's. The
-/// tree is the ordinary tree at 40: at 30 a view draws so little that a
-/// single ring more is over a thousandth of it.
+/// tree is the ordinary tree at 40, as it was before fn-354. That one asked for
+/// so much wood that no view here drew it at the finest scale, and 30 stood in;
+/// since its limbs that earn too little go (28 Dec 2026), 40 asks for 2,792 of
+/// the 4,800 rings the smallest view has room for. At 30 the view this picks,
+/// 44 pixels wide, holds one ring more on the device: 3,000 vertices for 2,997.
+/// A stretch of one thin limb is cut in the root of its sag, 0.99999786 in
+/// float64 and so 1 piece, 1.0000010 in float32 and so 2: the deferred boundary
+/// `compare` names, on wood too far off to show a joint (30 Dec 2026). At 40 no
+/// stretch stands there, so the two must agree to the last index.
 #[test]
 fn the_second_slices_hold_what_the_first_could_not() {
     let Some(gpu) = gpu() else { return };
@@ -261,6 +268,11 @@ fn the_second_slices_hold_what_the_first_could_not() {
         }
     }
     let (size, close, report) = crossed.expect("no view reached the second slices at scale 1");
+    let (vertices, tubes, ribbons) = renderer.curve_mesh().unwrap();
+    let cpu = curve.tessellate(&curve_viewer(&close, size), 0.5, None);
+    let cpu = cpu.unwrap();
+    assert_eq!(vertices.len() / 10, cpu.radii.len());
+    assert!(tubes == cpu.indices && ribbons == cpu.ribbons);
     println!("{}", compare(&renderer, &curve, &close, size, report.scale));
 }
 
