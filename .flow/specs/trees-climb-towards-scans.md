@@ -36,4 +36,5 @@ A species' form is fitted to laser scans of real trees by a search that runs on 
 - 30 Dec 2026, host: the poplar's first climb over its second, whose top parts into columns. It is climbed again with the parted top as a limit and crown width counted more. The lime rows stay the proposal and are fitted again after #541.
 - 30 Dec 2026, host: the twig limits are built into the search, and trees nobody has read are set aside for the next climbs.
 - 30 Dec 2026, host: leaf over ground and leaf in a cubic metre of crown join the score of every climb, against a measured value where one is found, else no lower than today's tree.
+- 30 Dec 2026, host: the leafy poplar is the choice, the narrow one stays beside it. Nothing ships before the owner has seen poplar, lime and beech. Found: no poplar preset or start exists in the repository, so there is none to change.
 - Result and proposed rows: `.flow/evidence/trees-climb-towards-scans/RESULT.md`.

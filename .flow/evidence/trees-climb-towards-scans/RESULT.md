@@ -25,7 +25,11 @@ The poplar is judged by 24 trees nobody had read before its last two climbs. The
 
 ![Grown poplars: fresh scans, today, narrow climb, leafy climb](poplar-grown.jpg)
 
-Today's poplar is a bottlebrush: tufts on a pole. The proposed one, the leafy climb ([poplar.rows.json](poplar.rows.json)), is a narrow column of steep limbs up one trunk, closed low down as well. The narrow climb ([poplar-narrow.rows.json](poplar-narrow.rows.json)) is the other choice: taller, better when young, thinner.
+**The host chose the leafy climb. Its leaf target is today's tree, not a measured one**; no measured leaf was found for a Lombardy poplar.
+
+"Today's" poplar ships nowhere. The repository has no poplar preset or start. It is the tree maker's third making of 27 Dec 2026, kept on the host's machine. [poplar.family.json](poplar.family.json) is that tree whole with the leafy rows, at the grown band's age of 82. Only its form was fitted; leaf and bark are the maker's. On master at `b6132eb77` the leafy rows grow the same wood, byte for byte, at four seeds and both ages.
+
+Today's poplar is a bottlebrush: tufts on a pole. The chosen one, the leafy climb ([poplar.rows.json](poplar.rows.json)), is a narrow column of steep limbs up one trunk, closed low down as well. The narrow climb ([poplar-narrow.rows.json](poplar-narrow.rows.json)) is the other choice: taller, better when young, thinner.
 
 | Against the fresh trees | Today | First climb | Narrow climb | Leafy climb | Real |
 |---|---|---|---|---|---|
@@ -111,7 +115,7 @@ Each seed, grown: before 1.28 1.02 1.47 1.00 1.16 1.25 1.07 1.07 1.14; after 1.5
 - **Measured leaf comes from photographs taken under the crown**, which read dense crowns low, and the leaf in a cubic metre is my sum from the study's means, over a crown volume drawn more simply than ours.
 - **Leaf is taken as even along the leafy twig** in our trees. Against every drawn leaf at one seed each it reads up to 7 % low on the new poplars, 10 on the new lime, 15 on the new plane and 28 on today's poplar, so today's floor is a little too easy.
 - **A limit judges the middle tree of three**, so a lone tree of a set can still pass it. Only the parted top looks at the worst tree.
-- **The proof was made anew for lime and poplar on their first climbed trees.** On the shipped ones the reader failed. So "before" for these two is read less well than "after".
+- **The proof was made anew for lime and poplar on their first climbed trees.** On the ones before it the reader failed. So "before" for these two is read less well than "after".
 - **At several seeds the reader finds no trunk at 1.3 m**, before the climb above all, and that counts as the worst value. Part of the "size" gain is this.
 - **Winding is not judged for lime and poplar.** Their wander rows are held; both may be too straight.
 - **Twig limits were set by eye** for the lime (reach, fork, droop), after the whips.
@@ -123,4 +127,4 @@ Each seed, grown: before 1.28 1.02 1.47 1.00 1.16 1.25 1.07 1.07 1.14; after 1.5
 
 ## Run it
 
-`fetch.py` gets single clouds, `split.py` halves them, `clouds.py` makes them readable, `climb.py scans | prove | climb | table` and `pictures.py` do the rest, `shade.py` reads the shoots, `limits.py` holds what no climb may break. A species' file names its rows; the starts are the shipped starts without retired rows. The exporter is `climb_wood.rs`, the beech's with twig and leaf counted, copied to `crates/telperion-core/examples/` for the build and not kept there.
+`fetch.py` gets single clouds, `split.py` halves them, `clouds.py` makes them readable, `climb.py scans | prove | climb | table` and `pictures.py` do the rest, `shade.py` reads the shoots, `limits.py` holds what no climb may break. A species' file names its rows; lime and plane start from the shipped starts, the poplar from the tree maker's making, all without retired rows. The exporter is `climb_wood.rs`, the beech's with twig and leaf counted, copied to `crates/telperion-core/examples/` for the build and not kept there.
