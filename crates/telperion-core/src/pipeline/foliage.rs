@@ -109,7 +109,7 @@ pub use rest::Wedge;
 /// placing a leaf: a bad row is refused by the name `place` refuses it by.
 pub(crate) use rosette::validate as validate_canopy;
 pub(crate) use rosette::{branch_fit, burial, stem_node};
-pub use rosette::{frame, rosettes, Rosette, MAX_FRONDS, MAX_LEAFLETS};
+pub use rosette::{frame, rosettes, spiral, Rosette, MAX_FRONDS, MAX_LEAFLETS};
 #[cfg(feature = "geometry")]
 pub(crate) use station::axis;
 pub(crate) use steps::complete;

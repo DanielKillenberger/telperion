@@ -1384,7 +1384,8 @@ pub(super) fn limb_wood(
         ended,
         branch_crowns,
         year: Some(Year {
-            age: f64::from(age),
+            age: f64::from(age) - 1. + season.passed,
+            springs: age,
             budburst: 0.0,
             elongation: 226.0,
             expansion: 139.0,
