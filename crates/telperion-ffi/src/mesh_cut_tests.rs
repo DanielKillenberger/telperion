@@ -327,6 +327,28 @@ fn the_capsules_of_a_cut_run_stay_on_their_side() {
     }
 }
 
+/// A shoot sawn within the trunk's face shows no face of its own. Its colliders
+/// stay on their sides, and no wood is lost or weighed twice.
+#[test]
+fn a_foot_hidden_in_the_stump_is_parted_like_any_limb() {
+    let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+    let grown = Grown::seeded("oregon-white-oak", &[], 25, 1);
+    let whole = grown.seasonal();
+    let halves = cut(&whole, &grown, &saw([0., 0.77, 0.], [0., -1., 0.])).unwrap();
+    let mut parted = 0;
+    for a in &halves[0].capsules {
+        for b in halves[1].capsules.iter().filter(|b| b.run_id == a.run_id) {
+            let reach = f64::from(a.radius.max(0.015) + b.radius.max(0.015));
+            let apart = between(vec(a.a), vec(a.b), vec(b.a), vec(b.b));
+            assert!(reach - apart < 1e-3, "{}: {} m", a.run_id, reach - apart);
+            parted += u32::from(a.run_id != 0);
+        }
+    }
+    assert!(parted > 0, "no shoot is parted there");
+    let [all, stump, log] = [&whole, &halves[0], &halves[1]].map(|half| mass(half));
+    assert!((stump.mass_kg + log.mass_kg - all.mass_kg).abs() < 1e-6 * all.mass_kg);
+}
+
 /// A limb of one ring has a ball for its collider, which has no way to be pulled
 /// in along. It fits its half too, or is left out, and what grew on it then grows
 /// on what it grew on.

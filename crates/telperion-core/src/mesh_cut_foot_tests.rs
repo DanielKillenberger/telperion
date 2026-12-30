@@ -61,7 +61,7 @@ fn no_shoot_s_foot_stands_out_of_the_fallen_piece() {
         let divided = parts.divided[1].iter().map(|p| p.place(place));
         for at in whole.chain(divided) {
             if (at - face.centre).length() < face.radius {
-                lowest = lowest.max(-shape.within(at).above(at));
+                lowest = lowest.max(-shape.within(at, face.axis).0.above(at));
             }
         }
     }
@@ -91,13 +91,13 @@ fn a_foot_ends_in_the_face_that_hides_it() {
     };
     let wood = tree.mesh.wood.as_ref().unwrap();
     for foot in &cut.parting.feet {
-        let shape = face.shape.within(foot.centre);
+        let beyond = |at: Vec3| face.shape.within(at, face.saw.axis).0.above(at);
         let (mut stands, mut hangs) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
         for piece in wood.run_table.iter().filter(|piece| piece.run == foot.run) {
             let chunk = &wood.chunks[piece.chunk as usize];
             let first = piece.span.first_index as usize;
             for &v in &chunk.indices[first..][..piece.span.index_count as usize] {
-                stands = stands.max(shape.above(place(chunk, v)));
+                stands = stands.max(beyond(place(chunk, v)));
             }
         }
         for (chunk, parts) in old.chunks.iter().zip(&cut.wood) {
@@ -109,7 +109,7 @@ fn a_foot_ends_in_the_face_that_hides_it() {
                     let divided = parts.divided[1][from[1]..to[1]].iter();
                     let divided = divided.map(|p| p.place(|v| place(chunk, v)));
                     for at in whole.chain(divided) {
-                        hangs = hangs.max(-shape.above(at));
+                        hangs = hangs.max(-beyond(at));
                     }
                 }
                 from = to;

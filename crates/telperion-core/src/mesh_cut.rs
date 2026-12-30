@@ -252,6 +252,7 @@ impl GrowthSession {
                 along: end.along,
                 saw: *saw,
                 shape: limbs.cut_shape(saw)?,
+                ring: CutEnd::RING,
             })
         };
         let shown: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
@@ -263,14 +264,21 @@ impl GrowthSession {
             let bearer = curve.runs[foot.run as usize].parent;
             let face = shown.binary_search_by_key(&bearer, |end| end.run).ok()?;
             let face = &shown[face];
+            let points = curve.run_points(&curve.runs[foot.run as usize]);
+            let next = points.partition_point(|p| p.along <= foot.along);
+            let sides = [points[..next].last(), points.get(next)];
+            let sides = sides.into_iter().flatten();
+            let ring = sides.map(|p| (p.along - foot.along).abs());
+            let (shape, up) = face.shape.within(foot.centre, saw.axis);
             Some(CutEnd {
                 run: foot.run,
-                along: foot.along,
+                along: foot.along + up,
                 saw: Saw {
                     breadth: face.saw.breadth,
                     ..*saw
                 },
-                shape: face.shape.within(foot.centre),
+                shape,
+                ring: ring.fold(CutEnd::RING, f64::max),
             })
         };
         let hidden: Option<Vec<_>> = parting.feet.iter().zip(&feet).map(shaped).collect();

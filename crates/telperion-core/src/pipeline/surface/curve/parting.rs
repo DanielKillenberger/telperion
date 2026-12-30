@@ -73,6 +73,9 @@ pub struct CutEnd {
     pub along: f64,
     pub saw: Saw,
     pub shape: CutShape,
+    /// How far off, in metres along the limb, the rings either side of the cut
+    /// lie: they hold the triangles it goes through.
+    pub ring: f64,
 }
 
 /// What shapes all that one cut ends, each list in run order.
@@ -94,14 +97,15 @@ impl CutEnds {
 }
 
 impl CutEnd {
+    /// `ring` for a limb whose cut shows.
+    pub const RING: f64 = 0.02;
+
     /// How far along the wood from its end a ring still reaches the cut.
     pub fn near(&self) -> f64 {
-        /// The rings either side of the cut hold triangles it goes through.
-        const RING: f64 = 0.02;
         let cosine = self.saw.plane.normal.dot(self.saw.axis);
         let slant = (1.0 - cosine * cosine).max(0.0).sqrt() / cosine;
         let relief = (self.saw.tool).relief_along(self.saw.breadth, self.shape.rise().max(1.0));
-        relief + (1.0 + slant) * self.saw.radius + RING
+        relief + (1.0 + slant) * self.saw.radius + self.ring
     }
 
     /// How far beyond the cut a point of the bark lies, `along` the wood; where

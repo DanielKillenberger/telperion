@@ -375,6 +375,7 @@ pub(crate) fn show(mesh: &mut TelperionMesh, family: &Family) {
             along: along + (saw.centre - last).dot(saw.axis),
             saw: *saw,
             shape: curve.cut_shape(saw)?,
+            ring: CutEnd::RING,
         })
     });
     let mut ends = CutEnds {
