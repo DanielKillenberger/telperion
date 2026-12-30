@@ -75,6 +75,6 @@ Built 30 Dec 2026, measured against master 7000c2a55 unless a line says otherwis
   | Most of both in any other step | 9 | 57 |
 
   There are 3.8 times as many steps, because the leaf now comes over the whole spring. The one large jump at bud opening is gone. The host accepts this. Spacing that glides was tried and dropped: 900 shoots still moved over within a step, because the glide takes about half a day, and in summer 9 % of the twigs with two or more shoots had two of them closer than half their gap.
-- **A step at the end of spring, as before.** While shoots grow their twigs stand as last summer's crown laid them; when they are out, about 62 days after the buds open, this year's crown lays them anew at once (`append_carried_twigs` in `crates/telperion-core/src/pipeline/grow/twigs.rs`, the match on `laid_then`). It moves 526 shoots of that pine, 475 before. It is a fault of its own and separate work.
+- **A step at the end of spring, as before.** While shoots grow their twigs stand as last summer's crown laid them; when they are out, about 62 days after the buds open, this year's crown lays them anew at once (`append_carried_twigs` in `crates/telperion-core/src/pipeline/grow/twigs.rs`, the match on `laid_then`). It moves 526 shoots of that pine, 475 before. With #591 and #605 joined it still moves 539 of 8,261, and as the buds open none moves. It is a fault of its own and separate work.
 - A limb that dies still drops its leaves at once.
-- With #591, whose test of the crown's cover judges one tree of three years, that test must ask many trees too. The change is prepared.
+- #591's test of the crown's cover judged one tree of three years. It now asks 240 while the shoots bear needles and 48 with blades, at the same 1 %.
