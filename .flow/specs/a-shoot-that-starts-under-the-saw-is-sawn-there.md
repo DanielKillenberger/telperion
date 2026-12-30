@@ -21,7 +21,7 @@ Measured in the core on 30 Dec 2026, on the oak of 25 years and seed 1 whose cut
 - Host, 30 Dec 2026: such a shoot is sawn at the plane. A test shows the fault first, and another holds that wood over a region with an upper side still falls.
 - Host, 30 Dec 2026: the change starts from the branch of `a-cut-holds-on-every-seed`, which changes the same file.
 - Host, 30 Dec 2026: the foot stays in the stump as wood and gets no face, so `a_sawn_twig_grown_again_is_as_thick_as_it_was` stays as it is.
-- Builder: a limb is sawn this way only where its middle starts outside the region, enters it by the very plane that cut its bearer, and lies within the bearer's face there with all its slanting width. Anything else past the cut falls as before.
+- Builder: a limb is sawn this way only where its middle starts outside the region, enters it by the very plane that cut its bearer, and lies within the bearer's face there with all its slanting width. A bearer that lies nearly along the cut hides none, since its face is drawn askew. Anything else past the cut falls as before.
 - Builder: a foot ends level, as high as the bearer's face stands where it lies. The triangles of a thin shoot are up to 13 cm long there, so its cut looks as far along it as its next rings. Without that, the foot's end came out square to the shoot and stood 9 mm out of the stump as an open ring.
 - Builder: nothing hangs on a foot. What it bore falls.
 - Builder: a later cut that leaves the bearer as it stands leaves its feet too, even one that reaches into the stump and through a foot.

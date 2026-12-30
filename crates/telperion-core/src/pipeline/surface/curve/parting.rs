@@ -1,7 +1,7 @@
 //! What a cut takes off wood that is already meshed: every limb stays, falls or
 //! ends. No vertex moves; the triangles are sorted, and those a cut goes
 //! through are divided along the very edge its tool left.
-use super::{Curve, CurvePoint, CutShape, Saw, SurfaceMesh, Vec3};
+use super::{saw::FLATTEST, Curve, CurvePoint, CutShape, Saw, SurfaceMesh, Vec3};
 use crate::math::sort_by;
 use crate::pipeline::SLIVER_M;
 use crate::tree::{CutFace, SawPlane};
@@ -224,23 +224,27 @@ impl Curve {
             return Some((stood, None));
         };
         let SawPlane { normal, offset } = face.plane;
+        // Along the cut's plane a bearer runs too flat for its face to lie there.
+        let seated = self.way(bearer as usize, face.along).dot(normal) >= FLATTEST;
         let foot = self.entry(run, region).filter(|end| {
-            let mut pairs = points.array_windows();
-            pairs
-                .find(|[_, b]| end.along <= b.along)
-                .is_some_and(|[a, b]| {
-                    let way = (b.centre - a.centre).normalized();
-                    // A limb that slants comes through longer than it is wide.
-                    let reach = end.radius / way.dot(normal);
-                    let hidden = end.centre.distance(face.centre) + reach < face.radius;
-                    points[0].centre.dot(normal) < offset && end.plane == face.plane && hidden
-                })
+            // A limb that slants comes through longer than it is wide.
+            let reach = end.radius / self.way(run, end.along).dot(normal);
+            let hidden = end.centre.distance(face.centre) + reach < face.radius;
+            let starts = points[0].centre.dot(normal) < offset;
+            seated && starts && end.plane == face.plane && hidden
         });
         Some(match foot {
             Some(foot) if foot.along < stood => (foot.along, Some(foot)),
             Some(_) => (stood, None),
             None => (FALLS, None),
         })
+    }
+
+    /// The way a run goes `along` it.
+    fn way(&self, run: usize, along: f64) -> Vec3 {
+        let mut pairs = self.run_points(&self.runs[run]).array_windows();
+        let pair = pairs.find(|[_, b]| along <= b.along);
+        pair.map_or(Vec3::ZERO, |[a, b]| (b.centre - a.centre).normalized())
     }
 
     /// Where a run first enters `region`.

@@ -197,4 +197,13 @@ fn a_shoot_too_flat_for_the_face_falls() {
         assert_eq!(parting.is_foot(foot.run), hidden, "it rises {rise} m");
         assert_eq!(parting.kept[foot.run as usize].is_finite(), hidden);
     }
+    // Nor is one in a trunk that lies along the cut, whose face stands askew.
+    curve.points[first].centre = out(0.01, -0.05);
+    curve.points[first + 1].centre = out(0.11, 0.05);
+    let run = curve.runs[trunk as usize];
+    for point in &mut curve.points[run.first as usize..][..run.count as usize] {
+        let up = point.centre.y - OVER;
+        point.centre = out(up, 0.1 * up);
+    }
+    assert!(!curve.parting(&above(OVER), &[]).is_foot(foot.run));
 }
