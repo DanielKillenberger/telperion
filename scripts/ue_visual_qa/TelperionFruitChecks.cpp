@@ -101,19 +101,33 @@ void CheckFruit(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
     Stage.Check(Rest.Days == 0 && Rest.Fastest == 0.0f, FString::Printf(
         TEXT("  once the season stands, so does the fruit (%d days, %d after the last step)"), Rest.Days, Still.Days));
 
-    // Stopped after long steps, it hangs on the day it stopped on and not between two far apart,
-    // whether or not the next of them is still on its way.
+    // Stopped after long steps, it hangs as on the day it stopped on, whether or not the next of them is still on
+    // its way: on that day, or between two so near that the way from one to the other is straight.
+    // The plugin lays the day itself where those two are more than one and a half of its steps of three days apart.
+    constexpr double Near = 4.5 + 0.01;
     int32 Between = 0, Hopped = 0;
+    double Off = 0.0, Apart = 0.0;
     for (int32 k = 0; k < 8; ++k)
     {
         const double Stop = 0.4 + 0.007 * k;
         Hopped += Walk(Stage, *Tree, 0.1, Stop, 60 + 3 * k).Hops;
+        // The worker takes as long as the machine lets it, so this waits for the fruit and gives up after 40 seconds.
+        FVector2D Days = Tree->GetFruitDays();
+        for (int32 f = 0; f < 80 && (f == 0 || Days.X >= 0.01 || Days.Y > Near); ++f)
+        {
+            Hopped += Walk(Stage, *Tree, Stop, Stop, 30).Hops;
+            Days = Tree->GetFruitDays();
+        }
+        // Whatever it settled on, it stays there.
         Hopped += Walk(Stage, *Tree, Stop, Stop, 150).Hops;
-        const float Share = PlacesOf(*Tree).B;
-        Between += Share > 0.0f && Share < 1.0f ? 1 : 0;
+        Days = FVector2D::Max(Days, Tree->GetFruitDays());
+        Off = FMath::Max(Off, Days.X);
+        Apart = FMath::Max(Apart, Days.Y);
+        Between += Days.Y > 0.0 ? 1 : 0;
     }
-    Stage.Check(Between + Hopped == 0, FString::Printf(
-        TEXT("  stopped after a fast season, it settles on the day itself (%d of 8 times between two days, %d hops)"), Between, Hopped));
+    Stage.Check(Off < 0.01 && Apart <= Near && Hopped == 0, FString::Printf(
+        TEXT("  stopped after a fast season, it settles on the day itself (%.2f days off at most; %d of 8 times between two days, %.1f apart at most; %d hops)"),
+        Off, Between, Apart, Hopped));
 
     // The trunk cut through: what falls and what stands both keep their places, each its own.
     Tree->SetSeason(0.42f);

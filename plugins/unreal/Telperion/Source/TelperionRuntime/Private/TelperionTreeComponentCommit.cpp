@@ -364,6 +364,11 @@ void UTelperionTreeComponent::BindFruit()
     }
 }
 
+FVector2D UTelperionTreeComponent::GetFruitDays() const
+{
+    return FruitGlide.IsValid() ? FruitGlide->DaysOff() : FVector2D::ZeroVector;
+}
+
 void UTelperionTreeComponent::MoveFruit(float DeltaTime)
 {
     if (FruitGlide.IsValid() && bHasCachedSeasonState && FruitGlide->Tick(CachedSeasonState.season_now, DeltaTime, FruitTexture) && FlowerMID)
