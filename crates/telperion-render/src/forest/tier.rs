@@ -62,7 +62,7 @@ pub struct TierPolicy {
     /// (default `0.0`: the full crown at once; the valley uses `0.25`).
     pub hero_ramp: f64,
     /// Largest change of that glide in one frame (default `1.0`: immediate;
-    /// the valley uses `0.06`, about a third of a second at 60 FPS).
+    /// the browser sets it each picture so that it takes 0.6 s, `pace`).
     pub hero_ramp_rate: f32,
     /// Share of `hero_px` at which a streaming tree's full mesh is asked
     /// for, so it is refined before it arrives (default `0.68`).

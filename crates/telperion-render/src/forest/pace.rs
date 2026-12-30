@@ -6,8 +6,8 @@
 
 /// Seconds a near tree's detail takes to come in or go.
 const FADE_S: f64 = 0.6;
-/// Shortest and longest a picture counts for: a coarse clock never stops a
-/// fade, and a pause never makes detail step.
+/// Shortest a picture counts for, so a coarse clock never stops a fade, and
+/// longest one does after a quick one, so a pause never makes detail step.
 const COUNTS_S: (f64, f64) = (0.001, 0.1);
 /// Bytes of near trees' detail written to the card in a second.
 const BYTES_PER_S: f64 = 120.0 * 1024.0 * 1024.0;
@@ -32,10 +32,9 @@ impl Pace {
         let calm = took.min(self.took.unwrap_or(took));
         (self.drawn_at, self.took) = (Some(now), Some(took));
         let bytes = (calm.max(COUNTS_S.0) * BYTES_PER_S).min(BYTES_PER_FRAME);
-        (
-            (took.clamp(COUNTS_S.0, COUNTS_S.1) / FADE_S) as f32,
-            bytes as usize,
-        )
+        // Where every picture is slow, each counts for all of its time.
+        let counts = took.clamp(COUNTS_S.0, calm.max(COUNTS_S.1));
+        ((counts / FADE_S).min(1.0) as f32, bytes as usize)
     }
 }
 
@@ -59,6 +58,13 @@ mod tests {
             assert!((pictures / per_second - FADE_S).abs() < 1e-3);
             assert!((bytes / BYTES_PER_S - 1.0).abs() < 1e-3, "{per_second}");
         }
+    }
+
+    #[test]
+    fn a_fade_takes_as_long_where_every_picture_is_slow() {
+        let (pictures, bytes) = at(5.0);
+        assert!((pictures / 5.0 - FADE_S).abs() < 1e-3, "{pictures}");
+        assert!(bytes <= BYTES_PER_FRAME * 5.0);
     }
 
     #[test]

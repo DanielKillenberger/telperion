@@ -580,6 +580,7 @@ impl ForestRenderer {
         self.foliage_selector.clear();
         self.gpu_table.clear();
         self.hero_pool.clear();
+        self.slot_edge = SlotEdge::default();
         self.wind_pool.clear(&self.gpu);
         self.replaced_hero = false;
         self.pending_heroes.clear();

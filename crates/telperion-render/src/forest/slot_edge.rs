@@ -7,7 +7,7 @@
 
 /// Share of the edge's distance over which a tree's detail comes in.
 const BAND: f64 = 0.3;
-/// Share of it just inside where there is none yet, so a slot is free to
+/// Part of that, next to the edge, where there is none yet, so a slot is free to
 /// change hands there: only a tree without detail gives its slot up at once.
 const CLEAR: f64 = 0.02;
 /// Share of its distance a tree with a slot is ranked nearer by, so two trees
@@ -37,7 +37,7 @@ impl SlotEdge {
 
     /// The most of its detail a tree `distance` metres away may show.
     pub(super) fn share(&self, distance: f64) -> f32 {
-        let t = ((1.0 - CLEAR - distance * self.0) / BAND).clamp(0.0, 1.0) as f32;
+        let t = ((1.0 - CLEAR - distance * self.0) / (BAND - CLEAR)).clamp(0.0, 1.0) as f32;
         t * t * (3.0 - 2.0 * t)
     }
 }
@@ -56,6 +56,7 @@ mod tests {
         edge.follow(vec![90., 40., 10.], 2, 1.0);
         assert_eq!(edge.share(90.), 0.0);
         assert_eq!(edge.share(61.), 1.0);
+        assert!(edge.share(90. * (1. - BAND)) > 1.0 - 1e-6);
         assert!((0.3..0.7).contains(&edge.share(76.)));
     }
 

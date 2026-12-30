@@ -651,7 +651,12 @@ impl ForestRenderer {
             // limbs take the blow (`felling`).
             let pressed = self.under_fall(i);
             let distance = if pressed { 0.0 } else { c.dist_sq.sqrt() };
-            if glides && tier != ForestTier::Culled && (pressed || c.norm_px >= asks_from) {
+            // Only a tree that may take a slot asks for one: a streamed tree
+            // does so sooner than one drawn from its mesh or its recipe.
+            let asks = pressed
+                || tier == ForestTier::Hero
+                || (tree.hero_source.is_streaming() && c.norm_px >= asks_from);
+            if glides && tier != ForestTier::Culled && asks {
                 asking.push(distance);
             }
             distances.push(distance);
