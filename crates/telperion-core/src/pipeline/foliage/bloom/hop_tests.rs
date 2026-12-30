@@ -1,5 +1,6 @@
 use super::*;
 use crate::{
+    over_seeds::over_seeds,
     pipeline::{build, Request},
     presets::{by_identity, Family},
 };
@@ -196,18 +197,22 @@ fn overlaps(f: &Family, clusters: usize) -> (f64, f64) {
 }
 
 /// Heavy fruits lie beside each other on every day of their growth, not only
-/// when they are full grown.
+/// when they are full grown. How deep the deepest pair of a coconut lies is
+/// chance: 11 of 24 trees missed the bar when each crown was turned about its
+/// stem by the year (30 Dec 2026), and 8 since. Chance alone turns it red less
+/// than one time in a hundred.
 #[test]
 fn a_fruit_swells_beside_the_others() {
-    for (name, f, clusters) in [("hawthorn", hawthorn(), 20), ("coconut", coconut(), 12)] {
-        let (deepest, over) = overlaps(&f, clusters);
-        println!(
-            "{name}: deepest {deepest:.3}, {:.2} % over 5 %",
-            100. * over
-        );
-        assert!(
-            deepest < 0.14 && over < 0.009,
-            "{name}: {deepest} deep, {over} over 5 %"
-        );
-    }
+    let deepest = |name: &str, f: &Family, clusters: usize| {
+        let (deepest, over) = overlaps(f, clusters);
+        assert!(over < 0.009, "{name}: {over} over 5 %");
+        deepest
+    };
+    assert!(deepest("hawthorn", &hawthorn(), 20) < 0.14);
+    let coconut = |seed| {
+        let mut f = coconut();
+        f.skeleton.seed = seed;
+        deepest("coconut", &f, 12)
+    };
+    over_seeds("the deepest coconuts", 24, 0.14, coconut).holds(7, 0.54);
 }

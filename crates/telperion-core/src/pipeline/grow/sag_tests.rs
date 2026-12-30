@@ -130,3 +130,30 @@ fn a_limb_counts_its_flank_past_one_whole_turn() {
     assert!((was - first).abs() > 19.0);
     assert_eq!(limb.debt(), 0);
 }
+
+/// Its list is as long as the wood, so it is reserved once, by its count, and
+/// never grown: the one place a machine without the room can refuse it.
+#[test]
+fn what_hangs_is_every_living_limb_once_by_its_key() {
+    let traits = Preset::SilverBirch.parameters().traits.to_traits();
+    let mut g = GrowthSession::begin(traits, ModelConstants::default(), 1);
+    g.grow_to(20);
+    let mut arena = g.arena().clone();
+    // The wood stands by its place in the tree, not by its key.
+    for s in &mut arena.segs {
+        s.key = s.key.reverse_bits();
+    }
+    assert!(!arena.segs.is_sorted_by_key(|s| s.key));
+    arena.segs.last_mut().unwrap().flags = 0;
+    let hung = hung(&arena, g.traits()).unwrap();
+    let living = arena.segs.iter().filter(|s| s.alive());
+    let living: std::collections::BTreeMap<_, _> = living.map(|s| (s.key, s)).collect();
+    let (alive, all) = (living.len(), arena.segs.len());
+    assert!(alive > 100 && alive < all, "{alive} of {all}");
+    assert!(hung.iter().map(|h| h.key).eq(living.keys().copied()));
+    assert_eq!(hung.capacity(), hung.len());
+    for h in &hung {
+        let limb = living[&h.key];
+        assert_eq!((h.length, h.order), (limb.length as f32, limb.order));
+    }
+}
