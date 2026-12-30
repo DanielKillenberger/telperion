@@ -206,8 +206,9 @@ pub extern "C" fn build() -> u32 {
 /// Bakes the two maps of a bark or a leaf `edge` texels a side, from the f32
 /// inputs in the request buffer: sixteen are a bark's, twenty-four a leaf's
 /// (the build metadata's `maps`); twelve are a bark's stored by 0.6.2, whose
-/// plates had one shape, and twenty a leaf's stored by 0.7.0. Each map is RGBA8 and holds its mips one after
-/// the other, down to one texel. The last tree built stays as it is.
+/// plates had one shape, and twenty a leaf's stored by 0.7.0. Each map is
+/// RGBA8 and holds its mips one after the other, down to one texel. The last
+/// tree built stays as it is.
 #[no_mangle]
 pub extern "C" fn bake(edge: u32) -> u32 {
     let mut e = engine();

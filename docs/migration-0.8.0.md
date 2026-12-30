@@ -24,7 +24,7 @@ The TypeScript type `Family` asks for 27 new numbers, in `canopy`, `element`, `b
 
 If you read the leaf's `outline` (`FoliageAnatomy`) for a shader of your own: it has twelve numbers, where it had eight. The new four stand at the end: `mainVeins`, `lobeBluntness`, `cordation`, `acumination`. Code that types it with eight no longer compiles.
 
-`output.maps.leaf` holds 24 numbers, where it held 20. `bakeMaps` and `engine.bake` still take 20 you kept, and draw the leaf as 0.7.0 did.
+`output.maps.leaf` holds 24 numbers, where it held 20. `bakeMaps` and `engine.bake` still take 20 you kept. The leaves of the eleven trees come out as 0.7.0 drew them. A leaf with rays and side lobes at once, `palmate` and `lobeCount` both above 0, has a slightly different edge, as it has when you open such a tree.
 
 ## If you cut trees in three.js
 
