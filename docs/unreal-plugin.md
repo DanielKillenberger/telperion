@@ -248,7 +248,8 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
 - **The piece is a body** with the weight of its green wood, 50 g at least, and its true middle, on the limb capsules.
   How it falls is your game's affair. `DetachedPieceClass` names the actor.
   Capsules follow a bent bough only roughly. When a cut makes two pieces of boughs that pass close by each other,
-  their capsules may reach into each other and push the pieces apart by up to 65 mm as they separate.
+  their capsules may reach into each other and push the pieces apart as they separate: by up to 65 mm on a
+  60-year oak sawn at 8 to 9 m.
 - **`ApplyAxeStrike`** takes a blow and deepens a notch in the limb's strength. The blow that goes through
   returns `bFractured` at once and cuts the tree there, with the axe's marks. The notch itself is not drawn yet.
   **`PruneAtPoint`** saws the nearest branch off in one go.

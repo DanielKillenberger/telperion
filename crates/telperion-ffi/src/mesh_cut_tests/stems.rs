@@ -157,13 +157,7 @@ fn a_stem_can_lie_on_its_capsules() {
 /// into each other.
 fn apart(x: &TelperionCapsule, y: &TelperionCapsule) -> f64 {
     let [a, b, p, q] = [x.a, x.b, y.a, y.b].map(vec);
-    let way = q - p;
-    let near = (0..=50).map(|i| {
-        let at = a + (b - a) * (f64::from(i) / 50.0);
-        let share = (at - p).dot(way) / way.dot(way).max(1e-12);
-        at.distance(p + way * share.clamp(0.0, 1.0))
-    });
-    near.fold(f64::INFINITY, f64::min) - f64::from(x.radius + y.radius)
+    between(a, b, p, q) - f64::from(x.radius + y.radius)
 }
 
 /// Every capsule of one of the bodies a level cut leaves of `whole`, beside
