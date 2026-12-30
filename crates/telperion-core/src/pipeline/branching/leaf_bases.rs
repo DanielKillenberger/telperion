@@ -221,7 +221,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         // One reference a stem, taken on the apex's own axis: the crown's
         // own, so the two sequences are one spiral.
         let apex = coat.pointed();
-        let (reference, _) = foliage::frame(apex);
+        let (reference, _) = foliage::spiral(apex);
         let oldest = f64::from(bases.saturating_sub(1));
         let spacing = clothed / oldest.max(1.);
         let first = out.len();

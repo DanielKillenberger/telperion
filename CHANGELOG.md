@@ -20,6 +20,14 @@
 - **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
 - **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
 
+### Palms and tree ferns grow their fronds through the year
+
+**A palm or a tree fern no longer changes its whole crown in one day.** You change no code.
+
+- **Fronds unfold and die one after another** when you play a year or grow a tree in. Until now a year's fronds all appeared in the same picture.
+- **The crown stands still on its trunk from year to year.** It used to turn a little each spring.
+- **A palm you have stands turned about its trunk** from how it stood before. Its fronds are the same.
+
 ### A leaf seen from close by has no see-through patches
 
 **Narrow leaves no longer let the sky through in pale squares, and the middle of a fan palm's leaf is solid.** You saw it on the Chinese windmill palm, the frangipani, the teak and the rubber tree when you stood close. You change no code. From 20 metres on a crown covers what it did, to within 0.6 %. In a forest the nearest leaves can still be pale at their tips.

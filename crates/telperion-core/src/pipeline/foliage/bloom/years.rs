@@ -27,9 +27,9 @@ pub(crate) fn place(
     };
     let now = super::now(p, season);
     let since = (now - p.opens).rem_euclid(1.);
-    let springs = age.map_or(year.age as u32, |at| grow::springs(at, p));
+    let springs = age.map_or(year.springs, |at| grow::springs(at, p));
     let year = match all {
-        true => year.age as i64,
+        true => i64::from(year.springs),
         false => grow::flowered(springs, p, now),
     };
     // For the whole year to come: this year's fruit, or the one it follows.
