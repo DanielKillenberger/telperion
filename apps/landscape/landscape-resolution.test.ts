@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { sizeCanvas } from "@telperion/render/canvas";
-import { prepareOpening } from "./landscape-resolution";
+import { OpeningHold, prepareOpening } from "./landscape-resolution";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -35,7 +35,7 @@ function visit(ms: number) {
   });
   const setCamera = vi.fn();
   const selectEntryPixels = vi.fn();
-  const draw = vi.fn(() => JSON.stringify({ skipped: ++draws === 2 || draws === 18 }));
+  const draw = vi.fn(() => JSON.stringify({ woodReady: true, skipped: ++draws === 2 || draws === 18 }));
   const opening = {
     canvas: { getContext: () => ({ getConfiguration: () => ({
       device: { queue: { onSubmittedWorkDone: finish } },
@@ -81,4 +81,29 @@ it("never reveals a stale entry or touches its renderer after queue completion",
   expect(await prepareOpening(v.opening)).toBe(false);
   expect(v.draw).toHaveBeenCalledTimes(1);
   expect(v.selectEntryPixels).not.toHaveBeenCalled();
+});
+
+it("keeps the first pose until the card confirms every span and never stops the walk", () => {
+  const hold = new OpeningHold();
+  expect(hold.release({ skipped: true, woodReady: true }, 20)).toBe(false);
+  expect(hold.release({ woodReady: false }, 40)).toBe(false);
+  expect(hold.release({ woodReady: true }, 60)).toBe(true);
+  expect(hold.release({ woodReady: false }, 2000)).toBe(false);
+  expect(hold.pending).toBe(false);
+});
+
+it("records one timeout per rebuilt view even when the card is busy", () => {
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const measure = vi.spyOn(performance, "measure");
+  for (const stats of [{ skipped: true }, { woodReady: false }]) {
+    const hold = new OpeningHold();
+    expect(hold.release(stats, 80)).toBe(false);
+    expect(hold.release(stats, 1079)).toBe(false);
+    expect(hold.release(stats, 1080)).toBe(true);
+    expect(hold.release(stats, 1090)).toBe(false);
+  }
+  expect(log).toHaveBeenCalledTimes(2);
+  expect(measure).toHaveBeenCalledWith("landscape-reveal", {
+    start: 80, end: 1080, detail: { timedOut: true },
+  });
 });

@@ -381,6 +381,12 @@ impl ForestRenderer {
         self.frame_failed.lock().ok()?.clone()
     }
 
+    /// Whether feedback has confirmed full wood for the latest outputs.
+    /// A page may keep its opening still up while these first grow.
+    pub fn wood_ready(&self) -> bool {
+        self.curve_arena.complete()
+    }
+
     pub fn shadow_cached(&self) -> bool {
         self.shadow_state.cached() && self.near_shadow_state.cached()
     }

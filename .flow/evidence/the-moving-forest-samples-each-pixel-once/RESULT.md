@@ -899,3 +899,29 @@ reduces renderer allocations, but this driver peak did not fall.
 The uncarved near output still grows. Carving retains the larger
 reserve. Both guards and three drawing tests passed, including
 the shared output, initial shortage and capacity retry tests.
+
+### Opening and rebuilding, 30 December 2026
+
+The landscape holds its camera while existing asynchronous wood
+readbacks confirm the latest draw. No extra readback. A rebuild or
+changed drawing size restarts the hold. A one-second deadline uses
+the first active refresh at or after it and records a performance
+measure with the timeout flag. It cannot make a device that has yet
+to submit anything present a frame.
+
+The headless WebGPU browser on the test stand at 2560 × 1440
+reached the first submission in 10.730 s and confirmed wood in
+11.160 s. The extra 430 ms misses the ten-second goal even before
+any network allowance. This local run used the placement harness,
+cached tree data and no screen readback. A separate pair of
+captures at the same camera shows the first available draw and
+the released one, 428 ms apart. History and wind advance. The
+nearby trees keep the same outlines. Resizing to 1920 × 1080
+held the still 283 ms without readback.
+
+On the growing eight-tree landscape the wait after first submission
+was 102 ms. Resize and regrow held for 32 and 80 ms. Forcing the
+ready flag off on another resize released at 1014 ms and recorded
+a timeout. Nine entry tests passed, as did the feedback and retry
+checks and both shader and generation guards. No visitor creek
+route is included in this comparison.

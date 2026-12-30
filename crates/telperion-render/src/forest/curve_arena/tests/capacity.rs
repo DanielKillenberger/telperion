@@ -45,7 +45,9 @@ fn a_short_output_keeps_the_whole_run_across_scan_blocks() {
         arena.finish(&mut encoder);
         gpu.submit([encoder.finish()]);
         arena.submitted();
+        assert!(!arena.complete());
         let (drawn, again) = arena.read_drawn_triangles_blocking(&gpu).unwrap();
+        assert_eq!(arena.complete(), !first);
         let (vb, ib, args, _) = arena.draw_targets(false).next().unwrap();
         let args: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(&gpu, args, 32));
         assert_eq!((args[5], args[6]), (4800, 14400));

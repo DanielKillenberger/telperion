@@ -19,6 +19,7 @@ pub(super) struct CurveFeedback {
     staging: Owned,
     copy: CopyState,
     needs_copy: bool,
+    complete: bool,
     pending_growth: bool,
     mapped: Arc<Mutex<Option<bool>>>,
     last_drawn_indices: u32,
@@ -42,6 +43,7 @@ impl CurveFeedback {
             ),
             copy: CopyState::Idle,
             needs_copy: false,
+            complete: false,
             pending_growth: false,
             mapped: Arc::default(),
             last_drawn_indices: 0,
@@ -81,7 +83,12 @@ impl CurveFeedback {
         self.last_max_i = u64::from(max_i);
     }
 
+    pub(super) fn complete(&self) -> bool {
+        self.complete
+    }
+
     pub(super) fn request_copy(&mut self) {
+        self.complete = false;
         self.needs_copy = true;
     }
 
@@ -152,6 +159,9 @@ impl CurveFeedback {
         let v_end = v_base.saturating_add(demand_v);
         let i_end = i_base.saturating_add(demand_i);
         let overflowed = v_end > self.last_max_v || i_end > self.last_max_i;
+        // A map can finish after a newer draw has asked for its own
+        // copy. Only the latest draw can release the opening still.
+        self.complete = !self.needs_copy && !overflowed && u64::from(words[0]) == demand_i;
         self.pending_growth |= overflowed;
         overflowed
     }

@@ -1,3 +1,4 @@
+import { OpeningHold } from "./landscape-resolution";
 import { sizeCanvas } from "@telperion/render/canvas";
 import { phoneScreen, usePageActive, watchDevice } from "../site/page-active";
 import { Header } from "../site/Header";
@@ -149,6 +150,11 @@ function LandscapeViewer() {
   const [duration, setDuration] = useState<number>(DEFAULT_DURATION_S);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
   const [presented, setPresented] = useState(false);
+  const openingHold = useRef(new OpeningHold());
+  const coverView = useCallback(() => {
+    openingHold.current = new OpeningHold();
+    setPresented(false);
+  }, []);
   const [progress, setProgress] = useState<LandscapeProgress | null>({
     current: 0,
     total: initialDensity,
@@ -234,6 +240,7 @@ function LandscapeViewer() {
       const pool = poolRef.current;
       if (!renderer || !pool) return;
       const token = ++buildTokenRef.current;
+      coverView();
       loadingRef.current = true;
       setMissing("");
       growthRef.current = growthMetrics();
@@ -263,7 +270,7 @@ function LandscapeViewer() {
         } else failFatal(e instanceof Error ? e.message : String(e));
       }
     },
-    [benchEnabled, failFatal],
+    [benchEnabled, failFatal, coverView],
   );
 
   const pauseForFreeFly = useCallback(() => {
@@ -307,8 +314,13 @@ function LandscapeViewer() {
     let stopWatching: (() => void) | undefined;
 
     const resizeCanvas = () => {
+      const { width, height } = canvas;
       sizeCanvas(canvas, MAX_PIXEL_RATIO, MAX_CANVAS_PIXELS);
-      if (readyRef.current) rendererRef.current?.resize(canvas.width, canvas.height);
+      if (width === canvas.width && height === canvas.height) return;
+      if (readyRef.current) {
+        coverView();
+        rendererRef.current?.resize(canvas.width, canvas.height);
+      }
     };
 
     const start = async () => {
@@ -389,18 +401,19 @@ function LandscapeViewer() {
             rafIdRef.current = requestAnimationFrame(tick);
             return;
           }
-          if (!loadingRef.current && !loadRecorded) {
+          const opening = openingHold.current;
+          if (!opening.pending && !loadingRef.current && !loadRecorded) {
             loadRecorded = true;
             loadDurationMs = now - loadStartMs;
             lastPresentedMs = now;
           }
 
           try {
-            if (MOVE_KEYS.some((k) => keysRef.current.has(k))) {
+            if (!opening.pending && MOVE_KEYS.some((k) => keysRef.current.has(k))) {
               pauseForFreeFly();
               const moved = flyStep(cameraRef.current, keysRef.current, dtSec, "look");
               if (moved !== cameraRef.current) syncCamera(moved);
-            } else if (tourPlayingRef.current && (!(benchEnabled || phone) || !loadingRef.current)) {
+            } else if (!opening.pending && tourPlayingRef.current && (!(benchEnabled || phone) || !loadingRef.current)) {
               tourTimeRef.current = (tourTimeRef.current + dtSec) % durationRef.current;
               const targetPose = sampleSplinePose(tourTimeRef.current);
               let activePose = targetPose;
@@ -440,7 +453,9 @@ function LandscapeViewer() {
             const ready = readyMeshesRef.current;
             discardMismatchedHeroes(ready, specIdsRef.current);
             const speed = Math.hypot(...smoothVel);
-            const nextMesh = ready.shift();
+            // A new upload invalidates the very output we are checking.
+            // Workers keep preparing detail behind the opening still.
+            const nextMesh = opening.pending ? undefined : ready.shift();
             if (nextMesh) {
               const tDec0 = performance.now();
               active.submitHeroMeshBytes(nextMesh.treeId, nextMesh.bytes);
@@ -556,13 +571,20 @@ function LandscapeViewer() {
             const tDraw0 = performance.now();
             const stats = JSON.parse(active.draw()) as ForestFrameStats;
             const drawCpuMs = performance.now() - tDraw0;
+            if (opening.pending) {
+              if (!opening.release(stats, performance.now())) {
+                askedWind = false;
+                lastPresentedMs = now;
+                rafIdRef.current = requestAnimationFrame(tick);
+                return;
+              }
+              setPresented(true);
+            }
             totalFrames += 1;
             let presentedDtMs = 0;
             if (stats.skipped) {
               skippedFrames += 1;
             } else {
-              // Growing can report progress before WebGPU has drawn even the ground.
-              if (totalFrames - skippedFrames === 1) setPresented(true);
               askedWind = false;
               growthRef.current.growthStepsPresented = growthRef.current.growthStepsApplied;
               presentedDtMs = Math.max(0.1, now - lastPresentedMs);
@@ -657,7 +679,7 @@ function LandscapeViewer() {
       stopWatching?.();
       setPresented(false);
     };
-  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, pageActive, error]);
+  }, [applyMood, coverView, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, pageActive, error]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

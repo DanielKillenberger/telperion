@@ -3,6 +3,26 @@ import type { CameraPose } from "@telperion/render/camera";
 import { drawingQueue } from "../site/page-active";
 import { applyPose } from "./landscape-tour";
 
+/** The still covers initial buffer growth. Once released, no later
+ * shortage can stop motion. Recreate only when rebuilding the view. */
+export class OpeningHold {
+  pending = true;
+  private start?: number;
+
+  release(stats: { skipped?: boolean; woodReady?: boolean }, now: number) {
+    if (!this.pending) return false;
+    this.start ??= now;
+    const complete = !stats.skipped && stats.woodReady === true;
+    if (!complete && now - this.start < 1000) return false;
+    this.pending = false;
+    performance.measure("landscape-reveal", {
+      start: this.start, end: now, detail: { timedOut: !complete },
+    });
+    if (!complete) console.warn("Wood was still growing after one second. Showing the available draw.");
+    return true;
+  }
+}
+
 interface Opening {
   canvas: HTMLCanvasElement;
   renderer: WebForestRenderer;
@@ -56,5 +76,25 @@ export async function prepareOpening({
 
   renderer.selectEntryPixels(pixels);
   applyPose(renderer, first);
-  return (await frame()) !== undefined;
+  const hold = new OpeningHold();
+  const deadline = performance.now() + 1000;
+  while (isCurrent()) {
+    await new Promise<void>(done => requestAnimationFrame(() => done()));
+    if (!isCurrent()) return false;
+    const stats = JSON.parse(renderer.draw());
+    if (!hold.release(stats, performance.now())) continue;
+    if (queue && stats.woodReady) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          queue.onSubmittedWorkDone(),
+          new Promise<void>(done => { timer = setTimeout(done, deadline - performance.now()); }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return isCurrent();
+  }
+  return false;
 }

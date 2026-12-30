@@ -49,6 +49,12 @@ sky without spending four samples on every pixel.
   the shared near output start smaller and grow on demand.
   Measure the cost and the near output separately.
 
+- **R8** Keep the opening pose under the still through the first
+  confirmed complete wood draw. On the first refresh after a second
+  release the available draw and record a timeout if still short.
+  Repeat on resize and rebuild, never during a walk. Measure the
+  added time against the ten-second opening goal.
+
 ## Boundaries
 
 Keep one renderer, native resolution and the lighter phone settings.

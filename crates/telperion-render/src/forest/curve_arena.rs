@@ -405,6 +405,10 @@ impl ForestCurveArena {
         self.near.iter_mut().chain(self.standing.outputs_mut())
     }
 
+    pub(super) fn complete(&self) -> bool {
+        self.outputs().all(WoodOutput::complete)
+    }
+
     pub(crate) fn dirty(&self) -> bool {
         self.outputs().any(WoodOutput::dirty)
     }

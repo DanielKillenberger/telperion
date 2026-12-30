@@ -439,7 +439,7 @@ impl WebForestRenderer {
             return Err(js_val(lost));
         }
         if !live.programs_ready()? {
-            return Ok(stats_json(live.stats, live.forest.shadow_cached(), true));
+            return Ok(stats_json(live.stats, &live.forest, true));
         }
         let prev = live
             .in_flight
@@ -447,7 +447,7 @@ impl WebForestRenderer {
                 (n < MAX_IN_FLIGHT_FRAMES).then_some(n + 1)
             });
         if prev.is_err() {
-            return Ok(stats_json(live.stats, live.forest.shadow_cached(), true));
+            return Ok(stats_json(live.stats, &live.forest, true));
         }
         let stats = match live.draw() {
             Ok(stats) => stats,
@@ -461,7 +461,7 @@ impl WebForestRenderer {
         live.forest.gpu().queue.on_submitted_work_done(move || {
             in_flight.fetch_sub(1, Ordering::AcqRel);
         });
-        Ok(stats_json(stats, live.forest.shadow_cached(), false))
+        Ok(stats_json(stats, &live.forest, false))
     }
 
     /// Releases the GPU device, surface, and all forest resources.
@@ -640,7 +640,7 @@ impl WebForestRenderer {
     }
 }
 
-fn stats_json(stats: crate::ForestStats, shadow_cached: bool, skipped: bool) -> String {
+fn stats_json(stats: crate::ForestStats, forest: &ForestRenderer, skipped: bool) -> String {
     json!({
         "drawCalls": stats.draw_calls,
         "triangles": stats.triangles,
@@ -649,7 +649,8 @@ fn stats_json(stats: crate::ForestStats, shadow_cached: bool, skipped: bool) -> 
         "mid": stats.mid_trees,
         "far": stats.far_trees,
         "culled": stats.culled_trees,
-        "shadowCached": shadow_cached,
+        "shadowCached": forest.shadow_cached(),
+        "woodReady": !skipped && forest.wood_ready(),
         "skipped": skipped,
     })
     .to_string()

@@ -361,6 +361,10 @@ impl TessellateSlot {
         self.dirty && self.active_segments > 0
     }
 
+    pub(super) fn complete(&self) -> bool {
+        !self.is_active() || (!self.dirty && self.feedback.complete())
+    }
+
     pub(super) fn is_active(&self) -> bool {
         self.active_segments > 0
     }

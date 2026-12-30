@@ -270,6 +270,10 @@ impl WoodOutput {
         self.each_mut().for_each(TessellateSlot::mark_idle);
     }
 
+    pub(super) fn complete(&self) -> bool {
+        self.each().all(TessellateSlot::complete)
+    }
+
     pub(super) fn dirty(&self) -> bool {
         self.each().any(TessellateSlot::dirty)
     }

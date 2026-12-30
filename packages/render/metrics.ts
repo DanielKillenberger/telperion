@@ -8,6 +8,7 @@ export interface ForestFrameStats {
   culled: number;
   shadowCached: boolean;
   skipped?: boolean;
+  woodReady?: boolean;
 }
 
 export interface HudMetrics {
