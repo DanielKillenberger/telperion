@@ -553,3 +553,24 @@ fn crown_fill_keeps_lit_edges_and_separates_shaded_boughs() {
         assert!(rows[9][i] < rows[8][i]);
     }
 }
+
+#[test]
+fn a_thin_crown_only_screens_the_extra_sky_in_shade() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        2,
+        r#"
+        let overhead = crown_sky_occlusion(.15, .32);
+        let thin = crown_fill(.85, .32, 0., 1.);
+        result[0] = vec4f(crown_opening(.15, overhead, thin.shade, -1.),
+                           crown_opening(.15, overhead, thin.shade, 1.),
+                           crown_opening(.15, overhead, 0., -1.),
+                           crown_opening(.15, crown_sky_occlusion(.15, .65), 1., -1.));
+        result[1] = vec4f(crown_opening(0., crown_sky_occlusion(0., 1.), 1., -1.));
+        "#,
+    );
+    let [away, toward, lit, dense] = rows[0];
+    assert!(0. < away && away < toward && toward < 1.);
+    assert!(close(lit, 1.) && close(dense, 1.) && close(rows[1][0], 1.));
+}

@@ -302,6 +302,7 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
 
     let lit = canopy_normal(n, unit.outward, canopy_normal_weight(mat.canopy.x, subpixel));
     let shade = leaf_shade(1.0 - unit.crown_depth, unit.overhead, vec2f(mat.bark_extra.y, mat.leaf_front.w), strength);
+    let opening = crown_opening(shade.sky, unit.overhead, fill.shade, dot(unit.outward, sun));
     let exposed = shade.exposed;
     let direct = incident * wrapped(dot(lit,sun), mat.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb) * shade.ambient;
@@ -312,7 +313,7 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
         + leaf_neighbours(shade, sky_mean * fill.neighbours, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, false, unit.withered) * (1.0 - 0.72 * dry) * surf_var.y;
-    let through = leaf_scatter(n,eye,sun,incident,behind * fill.through,transmittance,mat.canopy.z);
+    let through = leaf_scatter(n,eye,sun,incident,behind * opening * fill.through,transmittance,mat.canopy.z);
 
     let rough = coat.y;
     let polish = mat.leaf_colour_detail.w;
@@ -330,10 +331,10 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
-    let diffuse = leaf_fill(sky_mean, fill.open, sun_ground * fill.open,
+    let diffuse = opening * leaf_fill(sky_mean, fill.open, sun_ground * fill.open,
         u.ground_colour.rgb, bounce_tint, exposed, shade_colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,shaded,through,
-        environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,shaded * opening,through,
+        environment * opening,underside * opening,mirrors,front,margin,rough,refl_filter) + diffuse;
     return vec4<f32>(tone(forest_haze(world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 

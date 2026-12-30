@@ -23,6 +23,9 @@ same response in the one-tree and forest renderers.
   with haze removed. Compare the near leaves and ferns at both poses.
 - R4. Use the data already available to the shader. [inferred] Keep petals,
   flower supports and materials with crown shading off out of the new attenuation.
+- R5. In a thin crown reduce excess sky fill on the sheltered side.
+  Preserve the exposure of a dense crown that already admits no more
+  than the recorded sky. Compare both birch patches on the walk.
 
 ## Boundaries
 

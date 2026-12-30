@@ -171,3 +171,12 @@ fn tree_vitality(phase: f32, variation: vec4f, shade: f32) -> vec3f {
     let indirect = vec3f(1.0 + 0.42 * warmth) + vec3f(1.13, 0.0, -1.27) * tint;
     return mix(sunlight, indirect, shade);
 }
+
+// A lightly shaded crown can admit more overhead light than the sky
+// recorded at a leaf. Screen that excess once, before local cluster shade.
+// The bright part of the sky around the sun reaches the facing side.
+fn crown_opening(sky: f32, overhead: f32, shade: f32, toward_sun: f32) -> f32 {
+    let minimum = crown_sky_occlusion(0.0, 1.0);
+    let excess = max(0.0, overhead - max(sky, minimum)) / max(overhead, minimum);
+    return 1.0 - shade * excess * (1.0 - 0.45 * saturate(toward_sun));
+}

@@ -7,3 +7,8 @@ the wait.
 The CPU checks finished, so the shared code can be reviewed while the
 drawing checks retain priority. A notification when the card has no
 waiters would avoid checking the lock between tasks.
+
+30 Dec 2026. The three short diagnostic and picture turns waited roughly
+8, 16 and 10 minutes respectively for the card after the host allowed
+joining the line. Combining the lighting and black-surface controls in
+one browser start would save one wait.
