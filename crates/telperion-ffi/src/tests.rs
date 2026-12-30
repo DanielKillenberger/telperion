@@ -43,6 +43,34 @@ fn null_pointers_and_bad_args_return_clean_status_without_panicking() {
     }
 }
 
+/// Unreal's material leaves what lies at nought standing, as a stalk does.
+#[test]
+fn a_notched_leaf_is_handed_over_with_a_foot_that_turns_about_its_stalks_end() {
+    for cordation in [0., 0.3] {
+        unsafe {
+            let session = session("european-beech", &[("/element/cordation", cordation)], 1, 6);
+            let mut age = 0;
+            let grown = telperion_session_step_year(session, 6, &mut age);
+            assert_eq!(grown, TelperionStatus::Ok);
+            let mut mesh = ptr::null_mut();
+            let built = telperion_session_build_mesh(session, 6., 0., 1., 0, &mut mesh);
+            assert_eq!(built, TelperionStatus::Ok);
+            let mut leaf = std::mem::zeroed::<TelperionElementView>();
+            let status = telperion_mesh_leaf_element(mesh, &mut leaf);
+            assert_eq!(status, TelperionStatus::Ok);
+            // The blade's first corner is its foot.
+            let (foot, pivot) = (
+                *leaf.positions.add(1),
+                *telperion_mesh_leaf_pivots(mesh).add(1),
+            );
+            assert_eq!(*leaf.uvs > 0., cordation > 0.);
+            assert_eq!(pivot > foot, cordation > 0.);
+            telperion_mesh_free(mesh);
+            telperion_session_free(session);
+        }
+    }
+}
+
 #[test]
 fn session_mesh_colliders_and_always_physical_wind_lifecycle() {
     unsafe {
@@ -934,9 +962,8 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
             ),
             TelperionStatus::Ok
         );
-        let mid_age = 13.0 + (spring.bloom_opens + 0.5 * spring.bloom_lasts) as f64;
         assert_eq!(
-            telperion_session_build_mesh(stag_sess, mid_age, 0.0, 1.0, 0, &mut stag_mid),
+            telperion_session_build_mesh(stag_sess, 14.0, 0.0, 1.0, 0, &mut stag_mid),
             TelperionStatus::Ok
         );
         let mut fol_stag = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();

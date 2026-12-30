@@ -173,6 +173,7 @@ impl SupernaturalFlowering {
     };
 
     /// Age `k`'s override.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn get(&self, k: usize) -> Option<f64> {
         (Self::ROWS[k].get)(self).number()
     }

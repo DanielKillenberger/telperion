@@ -1,6 +1,9 @@
 //! One local frame for each connected sheet of the shared template.
 //! No placement data or tree-specific growth state enters this calculation.
-use telperion_core::math::Vec3;
+use telperion_core::{
+    foliage::{stalk_end, Element},
+    math::Vec3,
+};
 
 fn root(parent: &mut [usize], mut i: usize) -> usize {
     while i != parent[i] {
@@ -100,6 +103,27 @@ pub fn flat(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> V
     kinds.map(|k| k.map_or(0, |k| k as u8 + 1)).collect()
 }
 
+/// How far along its blade the foot of one that grows back past its stalk is
+/// said to lie: a hundredth of a per cent. The shaders leave what lies at
+/// nought standing, as a stalk does.
+const FOOT: f32 = 1e-4;
+
+/// What a leaf's template gives the shaders for every vertex: its place on its
+/// blade, and what it knows of its own sheet. Behind a stalk's end the foot of
+/// the blade turns with the rest of it (`FOOT`).
+pub fn template(e: &Element) -> (Vec<f32>, Sheets) {
+    let basal = e.basal();
+    let mut coords = e.coords.clone();
+    let sheets = sheets(&e.positions, &coords, &e.indices, &e.level_indices, basal);
+    if basal > 0. {
+        let turned = coords.as_chunks_mut::<2>().0.iter_mut().zip(&sheets.frames);
+        for (on, _) in turned.filter(|(on, f)| on[0] == 0. && f[..3] != [0.; 3]) {
+            on[0] = FOOT;
+        }
+    }
+    (coords, sheets)
+}
+
 /// How much of what the finest level's parts show is their upper side alone,
 /// and how much their underside alone, for a consumer that draws one blade for
 /// many of them.
@@ -115,14 +139,15 @@ pub fn sides(points: &[Vec3], uv: &[f32], triangles: &[u32]) -> [f64; 2] {
 /// several tips, such as a joined fan leaf, has a zero frame: it keeps its
 /// shape, for one blade's bend about one axis would tear its folds apart.
 pub fn frames(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Vec<[f32; 4]> {
-    sheets(points, uv, triangles, levels).frames
+    sheets(points, uv, triangles, levels, 0.).frames
 }
 
 /// What every vertex of a foliage template mesh knows of its own sheet.
 pub struct Sheets {
     /// The local frame `(axis.xyz, transverse_or_radial_w)`.
     pub frames: Vec<[f32; 4]>,
-    /// The petiole pivot `(origin.xyz, along_spray_frac)`.
+    /// The petiole pivot `(stalk_end.xyz, along_spray_frac)`: the place on the
+    /// drawn midrib that its blade turns about.
     pub pivots: Vec<[f32; 4]>,
     /// The one direction an open sheet or a coarser level's blade faces,
     /// whatever its cup leans each vertex's normal to; zero on a shaft or
@@ -130,7 +155,15 @@ pub struct Sheets {
     pub faces: Vec<[f32; 3]>,
 }
 
-pub fn sheets(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Sheets {
+/// `basal` is how much of each blade lies behind its stalk's end
+/// (`Element::basal`).
+pub fn sheets(
+    points: &[Vec3],
+    uv: &[f32],
+    triangles: &[u32],
+    levels: &[u32],
+    basal: f32,
+) -> Sheets {
     if uv.len() != points.len() * 2 {
         return Sheets {
             frames: vec![[0.; 4]; points.len()],
@@ -139,6 +172,7 @@ pub fn sheets(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) ->
         };
     }
     let (sheets, of) = pieces(points, uv, triangles, levels);
+    let ends = (basal > 0.).then(|| stalk_ends(points, uv, &sheets, &of, basal));
     let mut min_y = f64::INFINITY;
     let mut max_y = f64::NEG_INFINITY;
     for (i, sheet) in sheets.iter().enumerate() {
@@ -186,7 +220,8 @@ pub fn sheets(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) ->
         } else {
             0.5
         };
-        let pivot = [origin.x as f32, origin.y as f32, origin.z as f32, along];
+        let end = ends.as_ref().map_or(origin, |ends| ends[of[i]]);
+        let pivot = [end.x as f32, end.y as f32, end.z as f32, along];
         let blade = blade[of[i]];
         let open = blade.is_some() || !sheet.closed();
         if sheet.sided && open && !sheet.forked && across.length_squared() >= 1e-30 {
@@ -217,6 +252,25 @@ pub fn sheets(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) ->
         pivots: out_pivots,
         faces,
     }
+}
+
+/// Where each piece meets its stalk, at its first vertex's place.
+fn stalk_ends(
+    points: &[Vec3],
+    uv: &[f32],
+    sheets: &[Sheet],
+    of: &[usize],
+    basal: f32,
+) -> Vec<Vec3> {
+    let mut blades = vec![Vec::new(); points.len()];
+    let vertices = points.iter().zip(uv.as_chunks::<2>().0).zip(of);
+    for ((&p, &on), &i) in vertices {
+        blades[i].push((p, on));
+    }
+    let base = |sheet: &Sheet| sheet.low.map_or(Vec3::ZERO, |(_, sum, n)| sum / n as f64);
+    let ends = sheets.iter().map(base).zip(blades);
+    ends.map(|(base, blade)| stalk_end(base, blade, basal))
+        .collect()
 }
 
 /// How much of what the finest level's parts show is their upper side alone,
@@ -346,6 +400,9 @@ fn radial_pair(axis: Vec3, offset: Vec3) -> f32 {
     };
     (1024. + pack(x) + 32. * pack(y)) as f32
 }
+
+#[cfg(test)]
+mod stalk_end_tests;
 
 #[test]
 fn translated_spray_and_sheath() {

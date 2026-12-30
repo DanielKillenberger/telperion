@@ -535,6 +535,18 @@ fn organic_twig_curvature_and_smoothness_across_species() {
         measure_twig_curvature(&built.skeleton.tree, curve).max_span_turn_deg / 33.0
     };
     over_seeds("the control maple's sharpest bend", 12, 1.0, bend).holds(11, 1.1);
+    // Twelve control beeches, each with a median bow of 0.037 or more (owner,
+    // 29 Dec 2026). One was asked for 0.040, which 3 of these 12 had: 0.0396 in
+    // the mean. Since shoots differ in strength more are short, a short one
+    // bows less, and the mean is 0.0387.
+    let bow = |seed| {
+        let mut f = controls::family(Preset::EuropeanBeech);
+        (f.age, f.skeleton.seed) = (40.0, seed);
+        let built = pipeline::build(&f, Request::drawn()).unwrap();
+        let curve = built.outputs.curve.as_ref().unwrap();
+        0.037 / measure_twig_curvature(&built.skeleton.tree, curve).median_bow_ratio
+    };
+    over_seeds("the control beech's bow", 12, 1.0, bow).holds(12, 1.0);
     // The control maple has about a hundred long forks: 12 of 24 have as many,
     // with a joint in four of five.
     let short = |seed| {
@@ -637,8 +649,10 @@ fn check_form(control: bool) {
             stats.straight_share,
             stats.long_shoots
         );
+        // The control beech's is asked of twelve trees above.
+        let counted = control && preset == Preset::EuropeanBeech;
         assert!(
-            stats.median_bow_ratio >= min_med_bow,
+            counted || stats.median_bow_ratio >= min_med_bow,
             "{preset:?}: median bow ratio {:.4} below {min_med_bow:.4} (stats={stats:?})",
             stats.median_bow_ratio
         );

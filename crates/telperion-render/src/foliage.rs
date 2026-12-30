@@ -4,6 +4,7 @@
 //! element's f64 positions are narrowed, once per tree, because a vertex
 //! buffer holds f32.
 mod fruit;
+use telperion_core::foliage::Develops;
 use telperion_core::{foliage::Element, math::Vec3, mesh, surface::Bounds};
 
 #[cfg(any(test, target_arch = "wasm32"))]
@@ -53,20 +54,32 @@ pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] 
 }
 
 pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
-    let sheets = telperion_materials::frame::sheets(
-        &element.positions,
-        &element.coords,
-        &element.indices,
-        &element.level_indices,
-    );
-    let uv = buffer::attributes(&element.coords, element.positions.len() * 2);
-    uv.chunks_exact(2)
+    let (coords, sheets) = telperion_materials::frame::template(element);
+    let uv = buffer::attributes(&coords, element.positions.len() * 2);
+    let mut each = uv
+        .chunks_exact(2)
         .zip(sheets.frames)
         .zip(sheets.pivots)
         .zip(sheets.faces)
         .flat_map(|(((c, frame), pivot), face)| {
             c.iter().copied().chain(frame).chain(pivot).chain(face)
         })
+        .collect::<Vec<f32>>();
+    // A flower reads neither where its petals stand nor how they face, so a
+    // cone's hinges take those places.
+    for (row, [foot, turn]) in each.chunks_exact_mut(COORD_FLOATS).zip(&element.hinges) {
+        row[6..9].copy_from_slice(foot);
+        row[10..13].copy_from_slice(turn);
+    }
+    each
+}
+
+/// Where each vertex lies on the leaf's outline, of what [`coordinates`] says.
+pub(crate) fn places(coordinates: &[f32]) -> Vec<f32> {
+    let place = |c: &[f32]| [c[0], c[1]];
+    coordinates
+        .chunks_exact(COORD_FLOATS)
+        .flat_map(place)
         .collect()
 }
 
@@ -164,13 +177,10 @@ pub(crate) struct FoliagePipelines {
 
 impl FoliagePipelines {
     /// States what flowers or fruit are drawn through before a frame draws
-    /// some: `developing`, those that carry their own state.
+    /// some, by what those carry of their own.
     #[cfg(any(test, target_arch = "wasm32"))]
-    pub(crate) fn expect(&self, gpu: &Gpu, developing: bool) {
-        let programs = self.variants.of(gpu, self.inspecting);
-        if developing {
-            programs.developing(gpu);
-        }
+    pub(crate) fn expect(&self, gpu: &Gpu, develops: Develops) {
+        self.variants.of(gpu, self.inspecting).draw(gpu, develops);
     }
 
     pub(crate) fn new(
@@ -200,7 +210,7 @@ impl FoliagePipelines {
             ),
             inspecting: false,
             close_search: shadow.close_search,
-            developing: std::sync::OnceLock::new(),
+            own: Default::default(),
             layouts,
             surface,
             output,
@@ -259,7 +269,7 @@ impl Variants {
                     true,
                     p.close_search,
                 ),
-                developing: Default::default(),
+                own: Default::default(),
                 layouts: p.layouts.clone(),
                 surface: p.surface,
                 output: p.output,
@@ -273,18 +283,24 @@ struct Programs {
     /// `Shadow::close_search` of the map they read.
     close_search: bool,
     standard: Draw,
-    developing: std::sync::OnceLock<Draw>,
+    /// For organs that carry a stage of growth, and for cones.
+    own: [std::sync::OnceLock<Draw>; 2],
     layouts: [wgpu::BindGroupLayout; 4],
     surface: crate::pass::Surface,
     output: crate::pass::Surface,
 }
 
 impl Programs {
-    /// The set for organs that carry their own state, stated at first use.
-    fn developing(&self, gpu: &Gpu) -> &Draw {
-        self.developing.get_or_init(|| {
+    /// The set for organs that carry this of their own, stated at first use.
+    fn draw(&self, gpu: &Gpu, develops: Develops) -> &Draw {
+        let own = match develops {
+            Develops::Not => return &self.standard,
+            Develops::Stage => &self.own[0],
+            Develops::Cone => &self.own[1],
+        };
+        own.get_or_init(|| {
             let light = fruit::Fruit::light_layout(gpu);
-            let light = Some(&light);
+            let light = Some((&light, develops));
             Draw::compile(
                 gpu,
                 &self.layouts,
@@ -317,14 +333,15 @@ impl Draw {
         layouts: &[wgpu::BindGroupLayout; 4],
         surface: crate::pass::Surface,
         output: crate::pass::Surface,
-        light: Option<&wgpu::BindGroupLayout>,
+        own: Option<(&wgpu::BindGroupLayout, Develops)>,
         inspecting: bool,
         close_search: bool,
     ) -> Self {
         let groups = layouts.each_ref().map(Some);
-        let (device, developing) = (gpu.clone(), light.is_some());
+        let light = own.map(|(light, _)| light);
+        let (device, develops) = (gpu.clone(), own.map_or(Develops::Not, |(_, own)| own));
         let shader = Module::from(move || {
-            let source = crate::shaders::foliage_variant(developing);
+            let source = crate::shaders::foliage_variant(develops);
             let mut source = crate::shaders::inspection(source, inspecting);
             if !close_search {
                 source = crate::shaders::without_close_search(source);
@@ -475,7 +492,7 @@ pub struct Foliage {
     fruit: Option<fruit::Fruit>,
     programs: std::sync::Arc<Programs>,
     variants: std::sync::Arc<Variants>,
-    developing: bool,
+    develops: Develops,
     shadow: Later<wgpu::RenderPipeline>,
     select: Select,
     positions: Option<Held>,
@@ -509,7 +526,7 @@ impl Foliage {
         Self {
             programs: pipelines.variants.normal.clone(),
             variants: pipelines.variants.clone(),
-            developing: false,
+            develops: Develops::Not,
             fruit: None,
             shadow: pipelines.shadow.clone(),
             select: Select::with_shared(gpu, &pipelines.select),
@@ -528,26 +545,22 @@ impl Foliage {
             return;
         }
         let next = self.variants.of(gpu, enabled);
-        if self.developing {
-            next.developing(gpu);
-        }
+        next.draw(gpu, self.develops);
         self.select.inspecting = enabled;
         self.programs = next.clone();
     }
 
     fn program(&self) -> &Draw {
-        if self.developing {
-            self.programs
-                .developing
-                .get()
-                .expect("compiled at organ submission")
-        } else {
-            &self.programs.standard
-        }
+        let own = match self.develops {
+            Develops::Not => return &self.programs.standard,
+            Develops::Stage => &self.programs.own[0],
+            Develops::Cone => &self.programs.own[1],
+        };
+        own.get().expect("compiled at organ submission")
     }
 
     pub(crate) fn developing(&self) -> bool {
-        self.developing
+        self.develops != Develops::Not
     }
 
     /// Lets the crown's buffers go: nothing is drawn until the next submit.
@@ -645,10 +658,8 @@ impl Foliage {
     }
 
     fn develop(&mut self, gpu: &Gpu, element: &Element, crown: &CrownHead) {
-        self.developing = crown.developing;
-        if self.developing {
-            self.programs.developing(gpu);
-        }
+        self.develops = crown.develops;
+        self.programs.draw(gpu, self.develops);
         self.fruit = crown
             .fruiting
             .then(|| fruit::Fruit::new(gpu, element))
@@ -703,6 +714,18 @@ impl Foliage {
         );
     }
 
+    /// Whether `view` draws any of this. A bare tree has no leaf and no flower
+    /// on it, and all the prickles its bark bears.
+    fn shows(&self, view: View) -> bool {
+        view != View::Bare || self.select.bears_prickles()
+    }
+
+    /// Whether `view` chooses levels here, and of what.
+    fn selects(&mut self, view: View) -> bool {
+        self.select.prickles_alone = view == View::Bare;
+        view.selects() || view == View::Bare && self.shows(view)
+    }
+
     pub(crate) fn prepare_dispatch(
         &mut self,
         gpu: &Gpu,
@@ -711,8 +734,9 @@ impl Foliage {
         viewport: (u32, u32),
         view: View,
     ) -> Option<u32> {
+        let crown = self.selects(view);
         self.select
-            .prepare_dispatch(gpu, encoder, camera, viewport, view.selects())
+            .prepare_dispatch(gpu, encoder, camera, viewport, crown)
     }
 
     pub(crate) fn dispatch_into_pass(
@@ -732,8 +756,7 @@ impl Foliage {
     }
 
     /// Chooses a level for every leaf of the crown, before the frame draws
-    /// any of it. Only the whole view selects: the bare view has no crown to
-    /// select from, and the leaf view is one instance at one known level. The
+    /// any of it. The bare view has no crown to select from, only prickles, and the leaf view is one instance at one known level. The
     /// pass is still opened for a timed frame that selects nothing, so its
     /// timestamp pair is written either way.
     pub fn dispatch(
@@ -745,8 +768,9 @@ impl Foliage {
         view: View,
         timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
+        let crown = self.selects(view);
         self.select
-            .dispatch(gpu, encoder, camera, viewport, view.selects(), timestamps);
+            .dispatch(gpu, encoder, camera, viewport, crown, timestamps);
     }
 
     pub fn supports_dew(&self) -> bool {
@@ -862,7 +886,7 @@ impl Foliage {
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        if view == View::Bare || view == View::Leaf || !self.bind(pass, wind) {
+        if !self.shows(view) || view == View::Leaf || !self.bind(pass, wind) {
             return FrameStats::default();
         }
         FrameStats {
@@ -882,7 +906,7 @@ impl Foliage {
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        if view == View::Bare || !self.bind(pass, wind) {
+        if !self.shows(view) || !self.bind(pass, wind) {
             return FrameStats::default();
         }
         let program = self.program();
@@ -899,7 +923,7 @@ impl Foliage {
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        if view == View::Bare || !self.bind(pass, wind) {
+        if !self.shows(view) || !self.bind(pass, wind) {
             return FrameStats::default();
         }
         let program = self.program();
@@ -917,7 +941,7 @@ impl Foliage {
         wind: &wgpu::BindGroup,
         crossfade: bool,
     ) -> FrameStats {
-        if view == View::Bare || !self.bind(pass, wind) {
+        if !self.shows(view) || !self.bind(pass, wind) {
             return FrameStats::default();
         }
         let program = self.program();
@@ -947,14 +971,11 @@ impl Foliage {
         )
     }
 
-    /// The programs a crown still to come is drawn through, `developing` when
-    /// its organs carry their own state.
+    /// The programs a crown still to come is drawn through, by what its organs
+    /// carry of their own.
     #[cfg(target_arch = "wasm32")]
-    pub(crate) fn expected<'a>(&'a self, gpu: &Gpu, developing: bool, needs: &mut Needs<'a>) {
-        let program = match developing {
-            true => self.programs.developing(gpu),
-            false => &self.programs.standard,
-        };
+    pub(crate) fn expected<'a>(&'a self, gpu: &Gpu, develops: Develops, needs: &mut Needs<'a>) {
+        let program = self.programs.draw(gpu, develops);
         needs.extend([&self.shadow, &program.depth, &program.pipeline].map(|p| p as &dyn Needed));
         needs.extend(self.select.programs());
     }
@@ -962,7 +983,7 @@ impl Foliage {
     /// The programs this crown is drawn through in `view`.
     #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn needs<'a>(&'a self, view: View, dew: bool, needs: &mut Needs<'a>) {
-        if self.positions.is_none() || view == View::Bare {
+        if self.positions.is_none() || !self.shows(view) {
             return;
         }
         let program = self.program();
@@ -1076,6 +1097,20 @@ mod tests {
     use telperion_core::pipeline::executor;
 
     use super::*;
+
+    #[test]
+    fn a_notched_leaf_is_drawn_with_the_foot_that_turns() {
+        let leaf = ElementParams {
+            cordation: 0.3,
+            ..ElementParams::default()
+        };
+        let element = executor::element(leaf).expect("the core built a leaf");
+        let (coords, _) = telperion_materials::frame::template(&element);
+        assert!(coords[0] > element.coords[0]);
+        let drawn = coordinates(&element);
+        let each = drawn.chunks_exact(COORD_FLOATS).zip(coords.chunks_exact(2));
+        assert!(each.into_iter().all(|(drawn, on)| drawn[..2] == *on));
+    }
 
     #[test]
     fn a_leaf_carries_a_normal_off_its_own_face() {

@@ -504,7 +504,7 @@ fn cpu_thin_radius(elem: &Element) -> f64 {
 #[test]
 fn a_shoots_steps_hide_as_much_from_every_side() {
     for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {
-        let elem = crate::pipeline::foliage::complete(conifer_element(preset), 1);
+        let elem = crate::pipeline::foliage::complete(conifer_element(preset), 1, false);
         let finest = elem.levels.len() - 1;
         for step in 2..finest {
             for side in 0..12 {

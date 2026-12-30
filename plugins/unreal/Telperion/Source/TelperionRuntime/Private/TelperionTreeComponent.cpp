@@ -11,8 +11,6 @@
 #include "LandscapeHeightfieldCollisionComponent.h"
 #include "LandscapeProxy.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "ProceduralMeshComponent.h"
 #include "RenderUtils.h"
@@ -21,10 +19,12 @@
 #include "TelperionDefaultMaterials.h"
 #include "TelperionFamily.h"
 #include "TelperionFoliageComponent.h"
+#include "TelperionNursery.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionSubsystem.h"
 #include "TelperionTreeActor.h"
 #include "TelperionTreeDraft.h"
+#include "TelperionYearBuild.h"
 #include "TextureResource.h"
 #if WITH_EDITOR
 #include "UObject/ObjectSaveContext.h"
@@ -115,8 +115,7 @@ void UTelperionTreeComponent::ApplyWpoDistanceSettings()
 {
     const int32 WpoDist = MotionDistance();
     const bool bMovesForRays = (bEvaluateWpoInRayTracing || bTwigs) && !bUseCpuPoseFallback;
-    const bool bActiveFlowerBloom = bHasCachedSeasonState
-        && CachedSeasonState.flower_presence > 0.001f;
+    const bool bActiveFlowerBloom = bHasCachedSeasonState && ShowsFlowers();
     if (WoodStaticMeshComponent)
     {
         WoodStaticMeshComponent->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
@@ -254,14 +253,8 @@ void UTelperionTreeComponent::BeginPlay()
     // A fallen piece gets its mesh from the tree it came off (DropPiece).
     if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid() && YearBuilds.IsEmpty())
     {
-        if (FamilyJsonPath.IsEmpty())
-        {
-            SetPreset(PresetId);
-        }
-        else
-        {
-            LoadFamilyJsonFile(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), FamilyJsonPath));
-        }
+        Plant();
+        UTelperionNursery::Of(*this).Add(*this);
     }
 }
 
@@ -272,6 +265,8 @@ void UTelperionTreeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Mesh.Reset();
     Session.Reset();
     SeedlingSession.Reset();
+    // The next play is told of its tree anew.
+    bToldReady = false;
     Super::EndPlay(EndPlayReason);
 }
 
@@ -395,18 +390,11 @@ bool UTelperionTreeComponent::LoadFamilyJson(const FString& FamilyJson, bool bUs
 
 bool UTelperionTreeComponent::LoadFamilyJsonFile(const FString& FilePath, bool bUseJsonSeedAndAge)
 {
-    FString FamilyJson;
-    if (!FFileHelper::LoadFileToString(FamilyJson, *FilePath))
-    {
-        UE_LOG(LogTelperion, Error, TEXT("Cannot read Family JSON file '%s'"), *FilePath);
-        return false;
-    }
-    if (!LoadFamilyJson(FamilyJson, bUseJsonSeedAndAge))
-    {
-        UE_LOG(LogTelperion, Error, TEXT("Family JSON file '%s' grew no tree"), *FilePath);
-        return false;
-    }
-    return true;
+    FString Family;
+    int32 JsonSeed = 0;
+    int32 JsonAgeYears = 0;
+    return TelperionFamily::OpenFile(FilePath, Family, JsonSeed, JsonAgeYears) &&
+        RebuildAt(Family, bUseJsonSeedAndAge ? JsonSeed : Seed, bUseJsonSeedAndAge ? JsonAgeYears : InitialAgeYears);
 }
 
 bool UTelperionTreeComponent::InitializeEmptySession(const FString& InPresetId, int32 InSeed, int32 InMaxAgeYears)
@@ -831,6 +819,7 @@ void UTelperionTreeComponent::TickComponent(
     // The solver turns the world's wind into the tree's space by the body motion set above.
     telperion_wind_step(Solver.Get(), SimElapsedSeconds, WindStrength, WindDegrees, WindGust);
     ApplyLimbPosesToGeometry();
+    MoveFruit(DeltaTime);
     if (bTwigs && telperion_wind_lies(Solver.Get()) != 0u)
     {
         SetComponentTickEnabled(false);
@@ -1252,6 +1241,7 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
         bFlowerUniformsBound = false;
         bLeafRtColorBound = false;
         ApplyProceduralMaterialParameters();
+        BindFruit();
         ApplySeasonalMaterialState();
         bMaterialParamsDirty = false;
     }
@@ -1259,6 +1249,13 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
     {
         BindLimbPoseParameters();
     }
+}
+
+bool UTelperionTreeComponent::ShowsFlowers() const
+{
+    return Fruit.IsValid()
+        ? Fruit->Shows(CachedSeasonState.season_now)
+        : CachedSeasonState.flower_presence > 0.001f;
 }
 
 void UTelperionTreeComponent::ApplySeasonalMaterialState()
@@ -1278,13 +1275,9 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
     const FLinearColor LeafSeasonVec = (bHasCachedSeasonState && !bUseCpuPoseFallback)
         ? FLinearColor(CachedSeasonState.leaf_scale, CachedSeasonState.leaf_keep, GrowthFold, 0.0f)
         : FLinearColor(1.0f, 1.0f, 0.0f, 0.0f);
-    const FLinearColor FlowerSeasonVec = (bHasCachedSeasonState && !bUseCpuPoseFallback)
-        ? FLinearColor(
-            CachedSeasonState.season_now,
-            CachedSeasonState.bloom_opens,
-            CachedSeasonState.bloom_lasts,
-            CachedSeasonState.bloom_stagger)
-        : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    // The CPU pose sizes each flower itself, and draws no fruit.
+    const bool bYear = bHasCachedSeasonState && FruitTexture;
+    const FLinearColor FlowerClock = bYear ? Fruit->Clock(CachedSeasonState.season_now) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
 
     if (BarkMID && !bSeasonUniformsBound)
     {
@@ -1345,7 +1338,7 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
     const bool bHasFlowers = FlowerInstances && FlowerInstances->GetInstanceCount() > 0;
     const bool bShowFlowers = !bHasCachedSeasonState
         ? bHasFlowers
-        : (bHasFlowers && CachedSeasonState.flower_presence > 0.001f);
+        : (bHasFlowers && ShowsFlowers());
     for (UInstancedStaticMeshComponent* Flowers : { FlowerInstances.Get(), RachisInstances.Get() })
     {
         if (Flowers && Flowers->IsVisible() != bShowFlowers)
@@ -1356,15 +1349,17 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
     if (FlowerMID && bShowFlowers)
     {
         const bool bFlowerPhaseChanged = !bFlowerUniformsBound || bPhaseChanged;
-        const bool bFlowerSeasonChanged = !bFlowerUniformsBound || ColorsDiff(FlowerSeasonVec, LastBoundFlowerSeason, 1e-3f);
+        const bool bFlowerSeasonChanged = !bFlowerUniformsBound || ColorsDiff(FlowerClock, LastBoundFlowerClock, 1e-5f);
         if (bFlowerPhaseChanged)
         {
             FlowerMID->SetVectorParameterValue(TEXT("LeafPhase"), PhaseVec);
         }
         if (bFlowerSeasonChanged)
         {
-            FlowerMID->SetVectorParameterValue(TEXT("SeasonFlowerParams"), FlowerSeasonVec);
-            LastBoundFlowerSeason = FlowerSeasonVec;
+            FlowerMID->SetVectorParameterValue(TEXT("FruitClock"), FlowerClock);
+            FlowerMID->SetVectorParameterValue(TEXT("FruitForm"),
+                bYear ? Fruit->Form(CachedSeasonState.season_now) : FLinearColor(0.0f, 0.0f, 1.0f, 0.0f));
+            LastBoundFlowerClock = FlowerClock;
         }
         bFlowerUniformsBound = true;
     }
@@ -1553,23 +1548,7 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
                 : FMath::SmoothStep(0.0f, 0.05f, CachedSeasonState.leaf_keep - FMath::Clamp(Item.SeasonDraw, 0.0f, 1.0f));
             return CachedSeasonState.leaf_scale * Keep;
         }
-        if (CachedSeasonState.bloom_lasts <= 1e-5f || Item.SeasonDraw < -1.5f)
-        {
-            return 1.0f;
-        }
-        if (Item.SeasonDraw < -0.5f)
-        {
-            const float Wx = FMath::Frac(CachedSeasonState.season_now - CachedSeasonState.bloom_opens + 2.0f) / CachedSeasonState.bloom_lasts;
-            return (Wx >= 1.0f) ? 0.0f : 1.0f;
-        }
-        const float Life = FMath::Max(CachedSeasonState.bloom_lasts * (1.0f - 0.5f * CachedSeasonState.bloom_stagger), 1e-5f);
-        const float Offset = FMath::Clamp(Item.SeasonDraw, 0.0f, 1.0f) * (CachedSeasonState.bloom_lasts - Life);
-        const float X = FMath::Frac(CachedSeasonState.season_now - CachedSeasonState.bloom_opens - Offset + 2.0f) / Life;
-        if (X >= 1.0f)
-        {
-            return 0.0f;
-        }
-        return FMath::Min(FMath::SmoothStep(0.0f, 0.25f, X), FMath::SmoothStep(0.0f, 0.25f, 1.0f - X));
+        return Fruit.IsValid() ? Fruit->PetalsAt(CachedSeasonState.season_now, Item.SeasonDraw) : 1.0f;
     };
 
     auto UpdateFoliage = [&](const TArray<FTelperionFoliageItem>& Items, TArray<FTransform>& OutTransforms, UInstancedStaticMeshComponent* Comp)

@@ -1,0 +1,67 @@
+diff --git i/crates/telperion-core/src/pipeline/grow/twig_steer.rs w/crates/telperion-core/src/pipeline/grow/twig_steer.rs
+index 3e261e0ca..2dad3c9c5 100644
+--- i/crates/telperion-core/src/pipeline/grow/twig_steer.rs
++++ w/crates/telperion-core/src/pipeline/grow/twig_steer.rs
+@@ -413,8 +413,8 @@ pub(super) fn steer_step(
+     let target = add(scale(horiz, run), [0., 0., rise]);
+     let pull = super::shoot::pull(
+         target,
+-        traits.tropism_at(pa),
+-        traits.shoot_orthotropy,
++        traits.tropism_at(pa) + shade_turn() * shaded(motion.light_level),
++        traits.shoot_orthotropy * (1. - shaded(motion.light_level)),
+         g_dir,
+         traits.fine_seek() * motion.light_level,
+         load * (0.38 + 0.96 * step_frac),
+@@ -799,3 +799,21 @@ mod tests {
+         );
+     }
+ }
++
++/// Throwaway trial. How far shade turns a shoot towards the level: half at
++/// the fifth of open light where young beeches grow level (Cater 2010),
++/// times `TRY_SHADE`, which is 0 when unset.
++pub(super) fn shaded(level: f64) -> f64 {
++    static K: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
++    let k = *K.get_or_init(|| env("TRY_SHADE"));
++    let r = level.max(0.) / 0.2;
++    k / (1. + r * r)
++}
++/// The turning a shoot in full shade adds, in radians a metre.
++fn shade_turn() -> f64 {
++    static K: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
++    *K.get_or_init(|| env("TRY_TURN"))
++}
++fn env(n: &str) -> f64 {
++    std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(0.)
++}
+diff --git i/crates/telperion-core/src/pipeline/grow/twigs.rs w/crates/telperion-core/src/pipeline/grow/twigs.rs
+index 9ff3e7662..b425850da 100644
+--- i/crates/telperion-core/src/pipeline/grow/twigs.rs
++++ w/crates/telperion-core/src/pipeline/grow/twigs.rs
+@@ -1052,6 +1052,7 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out:
+         .min(0.9 * seat.radius)
+         .max(tip);
+     let planarity = traits.fine_planarity(b.fork_pa);
++        let planarity = planarity + super::twig_steer::shaded(b.level) * (1. - planarity);
+     // A fork leaves at its own angle, not every one alike.
+     let splay = 0.44 + 0.42 * unit_f64(key_mix(sk, 1, 2, 3));
+     let fwd = 0.54 + 0.28 * unit_f64(key_mix(sk, 4, 5, 6));
+@@ -1345,7 +1346,9 @@ impl Crown<'_> {
+         let phi0 = unit_f64(key_mix(limb.key, TAG_TWIG, 999, 0)) * std::f64::consts::TAU;
+         let ins_tw = traits.insertion_at(limb.pa.max(0.55));
+         let fork_pa = (limb.pa + 0.15).min(1.0);
++        if std::env::var_os("TRY_SAY").is_some() { eprintln!("L {:.2} {:.3}", limb.middle[2], level); }
+         let p_eff = traits.planarity_at(limb.pa);
++        let p_eff = p_eff + super::twig_steer::shaded(level) * (1. - p_eff);
+         let r_pipe = (leaf
+             / ((n_twigs as f64)
+                 * std::f64::consts::PI
+@@ -1389,6 +1392,7 @@ impl Crown<'_> {
+             fork_pa,
+         };
+         let shoot_planarity = traits.fine_planarity(limb.pa);
++        let shoot_planarity = shoot_planarity + super::twig_steer::shaded(level) * (1. - shoot_planarity);
+         let wander_s = traits.wander_at(limb.pa);
+         for tw in 0..n_twigs {
+             // Keep pair keys and attachment fractions fixed as the last

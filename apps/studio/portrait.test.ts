@@ -164,3 +164,28 @@ it("cuts the trunk flat at the ground", async () => {
   expect(widths.at(-1)).toBeGreaterThan(0.9 * widths.at(-8)!);
   engine.dispose();
 });
+
+const coned = (rows: object) => {
+  const family = structuredClone(PRESETS.find(p => p.id === "scots-pine")!);
+  family.age = 12;
+  Object.assign(family.bloom, {
+    flowering: 1, florets: 1, rachis: 0, pedicel: 0.006, lasts: 0.05, stagger: 0, fruitSet: 1, ovaryExpansion: 1, ovaryElongation: 20, petals: 1, stamens: 64, petalody: 1,
+    axisGrowth: 1, persistence: 1, fruitRipening: 0.6, fruitHang: 0.4, stamenLength: 0.02, stamenWidth: 0.017, open: 30, displayPhase: (family.bloom.opens + 0.5) % 1, ...rows,
+  });
+  return family;
+};
+
+it("draws a shut cone round next to no core", async () => {
+  const engine = await TreeEngine.create(), family = coned({ ovaryExpansion: 1e-20 });
+  expect(portrait(family, engine.build(family, { structure: true, foliage: true })).some(Boolean)).toBe(true);
+  engine.dispose();
+});
+
+it("draws a fruit whose scales have fallen", async () => {
+  const engine = await TreeEngine.create(), family = coned({ persistence: 0, displayPhase: 0.15 });
+  const output = engine.build(family, { structure: true, foliage: true }), { development, scales } = output.organ!;
+  expect([scales![0], development![0] >>> 8 & 255]).toEqual([0, 255]);
+  const none = { ...output, organ: { ...output.organ!, development: development!.map(() => 0) } };
+  expect(hash(portrait(family, output))).not.toBe(hash(portrait(family, none)));
+  engine.dispose();
+});

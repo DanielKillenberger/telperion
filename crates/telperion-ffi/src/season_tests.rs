@@ -39,9 +39,14 @@ impl Grown {
     }
 
     pub(crate) fn seasonal(&self) -> Box<TelperionMesh> {
+        self.seasonal_at(0.0)
+    }
+
+    /// The whole year's mesh, its twigs as they stand at `at`.
+    pub(crate) fn seasonal_at(&self, at: f64) -> Box<TelperionMesh> {
         let mut mesh = ptr::null_mut();
         unsafe {
-            let built = telperion_session_build_seasonal_mesh(self.0, 0.0, 0.0, 1.0, 0, &mut mesh);
+            let built = telperion_session_build_seasonal_mesh(self.0, at, 0.0, 1.0, 0, &mut mesh);
             assert_eq!(built, TelperionStatus::Ok);
             Box::from_raw(mesh)
         }
@@ -184,8 +189,6 @@ fn leaves_fall_when_the_core_drops_them() {
         ("norway-spruce", &[][..], 1.),
     ] {
         let grown = Grown::new(species, changes, 8);
-        let mesh = grown.seasonal();
-        let clocks = falls(&mesh);
         // From midsummer, when shoots and leaves are full grown, to midwinter.
         let mut year: Vec<_> = (1..=100)
             .map(|k| grown.at(f64::from(k) / 100.))
@@ -194,11 +197,21 @@ fn leaves_fall_when_the_core_drops_them() {
             .collect();
         year.sort_by(|a, b| a.0.season_now.total_cmp(&b.0.season_now));
         let winter = year.last().unwrap().0.leaf_phase[0];
+        // The tree of a summer stands through the autumn after it.
+        let after = |at: f64| if at.fract() == 0. { at } else { at + 1. };
+        // The mesh is asked for at midsummer, where the comparison starts, for in
+        // spring a tree still has last summer's twigs.
+        let mesh = grown.seasonal_at(after(year[0].1));
+        let clocks = falls(&mesh);
         let mut shares = Vec::new();
         for (season, at) in year {
             let clock = season.leaf_phase[0];
             let standing = clocks.iter().filter(|&&falls| falls > clock).count();
-            assert_eq!(standing, grown.standing(at), "{species} at clock {clock}");
+            assert_eq!(
+                standing,
+                grown.standing(after(at)),
+                "{species} at clock {clock}"
+            );
             shares.push(standing as f32 / clocks.len() as f32);
         }
         let last = *shares.last().unwrap();
@@ -223,6 +236,18 @@ fn leaves_fall_when_the_core_drops_them() {
         );
         assert!(kept == 1. || falling >= 5, "{species}: {falling} phases");
     }
+}
+
+/// The cherry's birthday is in spring, so a mesh asked for then has last
+/// summer's twigs, and they may change how many leaves it bears by no more than
+/// one in a hundred.
+#[test]
+fn a_birthday_in_spring_changes_few_leaves() {
+    let grown = Grown::new("yoshino-cherry", &[], 8);
+    let [spring, summer] = [8.0, 8.4].map(|at| falls(&grown.seasonal_at(at)).len());
+    println!("{spring} leaves in spring, {summer} in summer");
+    assert!(spring != summer, "both have the same twigs");
+    assert!(spring.abs_diff(summer) * 100 <= summer);
 }
 
 /// The plugin reads the season from a one-year session while a worker holds

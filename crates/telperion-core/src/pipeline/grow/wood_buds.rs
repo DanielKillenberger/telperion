@@ -3,6 +3,7 @@
 //! or lost, and has one fate: it flowers on young wood (`lateral`), or after
 //! years under thick bark (`old`).
 use super::arena::Arena;
+use super::autumn::Autumn;
 use crate::{
     math::{sort_by, Vec3},
     support::{
@@ -12,7 +13,7 @@ use crate::{
     tree::{Bloom, CutFace, NodeKind, Tree, WoodBloom},
     Result,
 };
-use std::f64::consts::TAU;
+use std::f64::consts::{PI, TAU};
 
 /// The wood radius at which a bud is as much a young shoot's as an old limb's.
 const BARK: f64 = 0.03;
@@ -22,6 +23,8 @@ const BARK: f64 = 0.03;
 pub(crate) struct Buds {
     pub(crate) lateral: f64,
     pub(crate) old: f64,
+    /// For how many years a fruit stays.
+    pub(crate) stay: f64,
 }
 
 impl Buds {
@@ -46,6 +49,8 @@ pub(super) struct Stock<'a> {
     pub(super) lifts: &'a [f64],
     /// How readily the light on each node's shoot lets it flower.
     pub(super) lit: &'a [f64],
+    /// The wood as it was last autumn, where it is that year's fruit it bears.
+    pub(super) autumn: Option<&'a Autumn>,
     pub(super) age: u32,
     /// World metres from one bud to the next on a new shoot.
     pub(super) spacing: f64,
@@ -58,7 +63,7 @@ fn uniform(key: u64) -> f64 {
 }
 
 /// The bark `distance` along the edge into `node`, turned `angle` about it.
-fn seat(tree: &Tree, node: usize, distance: f64, angle: f64) -> Option<WoodBloom> {
+pub(crate) fn seat(tree: &Tree, node: usize, distance: f64, angle: f64) -> Option<WoodBloom> {
     let end = &tree.nodes[node];
     let start = &tree.nodes[end.parent? as usize];
     let step = tree.grown[node];
@@ -90,6 +95,7 @@ fn seat(tree: &Tree, node: usize, distance: f64, angle: f64) -> Option<WoodBloom
         radius,
         heading: outward,
         opening: None,
+        stay: None,
     })
 }
 
@@ -120,12 +126,21 @@ pub(super) fn place(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
     Ok(())
 }
 
-/// A saw that meets a limb at a slant takes more of its bark on one side: the
-/// buds that sit past the face there are gone with it.
+/// The buds that sit past a saw's face are gone with the bark there.
 pub(crate) fn go_with_the_bark(tree: &mut Tree) {
     if tree.faces.is_empty() || tree.wood_blooms.is_empty() {
         return;
     }
+    let mut buds = std::mem::take(&mut tree.wood_blooms);
+    let left = left_by_the_saws(tree);
+    buds.retain(|bud| left(bud.bloom.node, bud.seat));
+    drop(left);
+    tree.wood_blooms = buds;
+}
+
+/// Whether the saws left the bark at a place on the edge into a node: one that
+/// meets a limb at a slant takes more of it on one side.
+pub(crate) fn left_by_the_saws(tree: &Tree) -> impl Fn(u32, Vec3) -> bool + '_ {
     let nodes = &tree.nodes;
     let end = |face: &CutFace| {
         let [x, y, z] = face.drawn.aside;
@@ -145,35 +160,38 @@ pub(crate) fn go_with_the_bark(tree: &mut Tree) {
     };
     let mut ends: Vec<_> = tree.faces.iter().map(end).collect();
     sort_by(&mut ends, |a, b| a.0.cmp(&b.0));
-    tree.wood_blooms.retain(|bud| {
-        let on = bud.bloom.node;
+    move |on: u32, seat: Vec3| {
         let run = nodes[on as usize].branch;
         let Ok(k) = ends.binary_search_by_key(&run, |end| end.0) else {
             return true;
         };
         let (_, met, middle, normal) = &ends[k];
-        on <= met.start || on > met.end || (bud.seat - *middle).dot(*normal) <= 0.
-    });
+        on <= met.start || on > met.end || (seat - *middle).dot(*normal) <= 0.
+    }
 }
 
 /// The buds the grower still counts on each year's wood.
 fn on_limbs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
     for (i, s) in stock.arena.segs.iter().enumerate() {
-        let years = stock.age.saturating_sub(u32::from(s.birth_year)) as f64;
+        let mut years = stock.age.saturating_sub(u32::from(s.birth_year)) as f64;
+        let (mut stood, mut thinner) = (s.dormant_buds, 1.);
+        if let Some(then) = stock.autumn {
+            // A bud that has gone to grow since had flowered or not by then.
+            let Some(then) = then.flowered(s.key) else {
+                continue;
+            };
+            (years, stood) = (years - 1., then.buds.into());
+            thinner = f64::from(then.radius) / (s.section / PI).sqrt();
+        }
         let (first, tip) = (stock.first[i], stock.tip[i]);
-        if !s.alive()
-            || years == 0.0
-            || s.dormant_buds <= 0.0
-            || first == u32::MAX
-            || tip == u32::MAX
-        {
+        if !s.alive() || years == 0.0 || stood <= 0.0 || first == u32::MAX || tip == u32::MAX {
             continue;
         }
         let family = child(s.key, WOOD_BUD);
         let roll = TAU * uniform(family);
         let span = first as usize..=tip as usize;
         let length: f64 = tree.grown[span.clone()].iter().sum();
-        for j in 0..s.dormant_buds.ceil() as u64 {
+        for j in 0..stood.ceil() as u64 {
             let key = child(family, j);
             let mut distance = uniform(key) * length;
             let mut node = first as usize;
@@ -187,9 +205,9 @@ fn on_limbs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
             if bud.seat.y <= stock.lifts.get(node).copied().unwrap_or_default() {
                 continue;
             }
-            let kept = (s.dormant_buds - j as f64).min(1.);
+            let kept = (stood - j as f64).min(1.);
             let lit = stock.lit.get(node).copied().unwrap_or(1.);
-            let share = kept * buds.share(bud.radius, years, lit);
+            let share = kept * buds.share(bud.radius * thinner, years, lit);
             recruit(tree, bud, key, share)?;
         }
     }
@@ -199,7 +217,10 @@ fn on_limbs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
 /// The buds of last summer's shoots, one at every node in the shoot's own
 /// spiral. The bearer's wood covers those at its foot.
 fn on_twigs(tree: &mut Tree, stock: &Stock, lateral: f64) -> Result<()> {
-    let buds = Buds { lateral, old: 0. };
+    let buds = Buds {
+        lateral,
+        ..Buds::default()
+    };
     let (mut family, mut roll, mut along, mut next) = (0, 0., 0., 0u64);
     for node in tree.crossover..tree.nodes.len() {
         let n = &tree.nodes[node];

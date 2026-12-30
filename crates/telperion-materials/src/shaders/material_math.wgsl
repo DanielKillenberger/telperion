@@ -1501,6 +1501,25 @@ fn petal_surface(p: vec2f, pixel: vec2f, seed: vec2f, radial: vec2f) -> PetalSur
     );
 }
 
+// A cone's scale: its petal's colour until the petals fall, green as the young
+// fruit then, and the fruit's own, `skin`, once it is `ripe`.
+fn scale_colour(petal: vec3f, skin: vec3f, petals: f32, ripe: f32) -> vec3f { // FRUIT
+    return mix(mix(vec3f(0.052, 0.078, 0.022), petal, petals), skin, ripe); // FRUIT
+} // FRUIT
+
+// How light a scale's wood is where the petal it was has `coord`: the other
+// scales stand over its foot, less so the wider they are `open`, and over the
+// side it turns `inward`. Its end is worn pale, over the shade under its lip.
+fn scale_shade(at: vec2f, blur: f32, open: f32, inward: bool) -> f32 { // FRUIT
+    let coord = clamp(at, vec2f(0.0, -1.0), vec2f(1.0)); // FRUIT
+    let deep = mix(mix(0.40, 0.55, open), 1.0, smoothstep(0.36, 0.97, coord.x)) * select(1.0, 0.8, inward); // FRUIT
+    let end = coord.x + coord.y * coord.y / 6.0; // FRUIT
+    let wide = max(blur, 0.012); // FRUIT
+    let lip = smoothstep(0.945 - wide, 0.945 + wide, end); // FRUIT
+    let under = smoothstep(0.80, 0.93, end) * (1.0 - lip); // FRUIT
+    return deep * (1.0 + (0.55 * lip - 0.38 * under) * saturate(1.0 - 4.0 * (wide - 0.012))); // FRUIT
+} // FRUIT
+
 // Fruit cuticle, in local meridian coordinates. Interpolate between
 // offset slices of the shared lattice to avoid seams at the stem and calyx.
 fn fruit_noise(p: vec3f, footprint: f32) -> f32 {

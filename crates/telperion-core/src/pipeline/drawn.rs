@@ -24,6 +24,12 @@ pub(super) fn needs_axils(tree: &Tree, inputs: &Inputs, request: Request) -> boo
         && (request.leaves || request.field.is_some())
 }
 
+/// Whether the curve is to say which of its runs each node lies on: a limb's
+/// motion reads it, and so does a prickle's.
+fn tracks_nodes(tree: &Tree, request: Request) -> bool {
+    request.motion || !tree.prickles.is_empty()
+}
+
 /// Stages 3 and 4 with the wood and the leaves compiled in.
 pub(super) fn outputs(
     tree: &Tree,
@@ -61,7 +67,7 @@ pub(super) fn outputs(
                     surface.height,
                     &surface.params,
                     surface.extra,
-                    request.motion,
+                    tracks_nodes(tree, request),
                     floors,
                     request.curve_tables,
                 )
@@ -80,8 +86,9 @@ pub(super) fn outputs(
             let mut prepared = stage::prepare(tree, &inputs.plan, prepare, prepare.leaves)?;
             // Here the element is drawn; the taper before it only measures.
             let mates = prepared.axis.mates();
+            let sheet = inputs.plan.canopy.leaflet_join > 0.;
             let drawn = |e| match request.leaves_drawn {
-                true => super::foliage::complete(e, mates),
+                true => super::foliage::complete(e, mates, sheet),
                 false => e,
             };
             prepared.element = prepared.element.map(drawn);
@@ -164,8 +171,16 @@ pub(super) fn outputs(
         .zip(rings)
         .map(|((faces, _), rings)| rings.into_mesh(faces));
     tag::at(tag::ORGAN);
-    let (organ, organ_opening_draws) = organ(tree, inputs, request, &prepared, florets.flatten())?;
+    let (organ, clusters) = organ(tree, inputs, request, &prepared, florets.flatten())?;
     let traced_curve = drawn_from.or(alone);
+    let bare = request.leaves && !request.leaves_drawn;
+    let thorns = match (request.wood || request.leaves) && !bare {
+        true => {
+            let runs = traced_curve.as_ref().map(|(_, runs)| runs.as_slice());
+            foliage::thorns(tree, surface, runs, request.detail.min_wood_radius)?
+        }
+        false => None,
+    };
     let base_radius = traced_curve
         .as_ref()
         .and_then(|(c, _)| {
@@ -253,7 +268,8 @@ pub(super) fn outputs(
         curve,
         leaves: leaves.map(|(l, _, _)| l),
         organ,
-        organ_opening_draws,
+        thorns,
+        clusters,
         field,
         structure,
         motion_rig,
@@ -337,10 +353,10 @@ pub(super) fn rings(
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
         // The CPU surface is drawn from every run, so a curve shared with it
         // is traced in full at authored params whatever the wood tessellation cap.
-        let (motion, tables) = (request.motion, request.curve_tables);
+        let (nodes, tables) = (tracks_nodes(tree, request), request.curve_tables);
         let floors = [0.0; 2];
         let traced =
-            surface::traced_with_extra(tree, height, params, extra, motion, floors, tables)?;
+            surface::traced_with_extra(tree, height, params, extra, nodes, floors, tables)?;
         traced_at = (request.clock)();
         let rings =
             surface::drawn_from_with_extra(&traced, tree, height, &wood_params, wood_extra, seats)?;
@@ -611,44 +627,47 @@ fn organ(
     request: Request,
     prepared: &Prepared,
     field: Option<Instances>,
-) -> Result<(Option<crate::mesh::Foliage>, Vec<f32>)> {
+) -> Result<(Option<crate::mesh::Foliage>, Option<foliage::Clusters>)> {
     let wanted = request.leaves && request.leaves_drawn;
     if !wanted || (tree.blooms.is_empty() && tree.wood_blooms.is_empty()) {
-        return Ok((None, Vec::new()));
+        return Ok((None, None));
     }
     let element = foliage::bloom_element(&inputs.bloom)?;
     let p = &inputs.bloom;
-    let (instances, opening_draws) = match (prepared.reference, field) {
-        (Some(leaf), Some(placed)) if !request.full_bloom_phenology => {
-            debug_assert_eq!(placed.reference, foliage::bloom_box(leaf, p));
-            (placed, Vec::new())
-        }
-        (Some(leaf), _) if request.full_bloom_phenology => foliage::place_blooms_in_full_phenology(
-            tree,
-            p,
-            request.season,
-            foliage::bloom_box(leaf, p),
-            &prepared.axils,
-        )?,
-        (Some(leaf), _) => (
-            foliage::place_blooms_in(
-                tree,
-                p,
-                request.season,
-                foliage::bloom_box(leaf, p),
-                &prepared.axils,
-            )?,
-            Vec::new(),
-        ),
-        (None, _) if request.full_bloom_phenology => {
-            foliage::place_blooms_full_phenology(tree, p, request.season)?
-        }
-        (None, _) => (foliage::place_blooms(tree, p, request.season)?, Vec::new()),
-    };
-    Ok((
-        Some(crate::mesh::Foliage { element, instances }),
-        opening_draws,
-    ))
+    let whole = |(instances, clusters)| (instances, Some(clusters));
+    let (instances, clusters) =
+        match (prepared.reference, field) {
+            (Some(leaf), Some(placed)) if !request.full_bloom_phenology => {
+                debug_assert_eq!(placed.reference, foliage::bloom_box(leaf, p));
+                (placed, None)
+            }
+            (Some(leaf), _) if request.full_bloom_phenology => {
+                let within = foliage::bloom_box(leaf, p);
+                let axils = &prepared.axils;
+                whole(foliage::place_blooms_in_full_phenology(
+                    tree,
+                    p,
+                    request.season,
+                    within,
+                    axils,
+                )?)
+            }
+            (Some(leaf), _) => (
+                foliage::place_blooms_in(
+                    tree,
+                    p,
+                    request.season,
+                    foliage::bloom_box(leaf, p),
+                    &prepared.axils,
+                )?,
+                None,
+            ),
+            (None, _) if request.full_bloom_phenology => whole(
+                foliage::place_blooms_full_phenology(tree, p, request.season)?,
+            ),
+            (None, _) => (foliage::place_blooms(tree, p, request.season)?, None),
+        };
+    Ok((Some(crate::mesh::Foliage { element, instances }), clusters))
 }
 
 /// Merge cauline spray instances and rosette frond instances into one quantized

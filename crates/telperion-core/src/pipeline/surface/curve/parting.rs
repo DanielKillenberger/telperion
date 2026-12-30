@@ -174,8 +174,17 @@ impl Curve {
         let limb = &self.runs[run];
         let points = &self.points[limb.first as usize..][..limb.count as usize];
         let limb_start = points[0].along;
+        let line = points.iter().map(|p| (p.centre, p.along));
+        // What stands on no other limb goes with its foot.
+        let out = match limb.parent {
+            u32::MAX => limb_start,
+            _ => region.past_foot(line, points[0].radius),
+        };
         points.windows(2).find_map(|pair| {
             let [a, b] = [&pair[0], &pair[1]];
+            if a.along < out {
+                return None;
+            }
             let (share, plane) = region.entered(a.centre, b.centre)?;
             let least = (limb_start + HAIR - a.along) / (b.along - a.along);
             if b.along <= limb_start + HAIR {
@@ -314,18 +323,33 @@ impl Parting {
         if kept.is_infinite() {
             return kept < 0.0;
         }
-        let run = &curve.runs[limb as usize];
-        let points = &curve.points[run.first as usize..][..run.count as usize];
-        // The foot of the way from `at` to the run's middle, and how far it is.
+        curve.foot(limb, at).is_some_and(|foot| foot.along > kept)
+    }
+
+    /// Whether what stands on the bark of run `limb` at `at` falls: with the
+    /// bark under it, on whichever side of the cut's own face that is.
+    pub fn bares(&self, curve: &Curve, ends: &[CutEnd], limb: u32, at: Vec3) -> bool {
+        match ends.binary_search_by_key(&limb, |end| end.run) {
+            Ok(end) => (curve.foot(limb, at))
+                .is_some_and(|foot| ends[end].beyond(at, foot.along, ends[end].near()) > 0.0),
+            Err(_) => self.kept[limb as usize] == f64::NEG_INFINITY,
+        }
+    }
+}
+
+impl Curve {
+    /// The place on the middle of run `limb` nearest to `at`.
+    fn foot(&self, limb: u32, at: Vec3) -> Option<CurvePoint> {
+        let run = &self.runs[limb as usize];
+        let points = &self.points[run.first as usize..][..run.count as usize];
         let feet = points.windows(2).map(|pair| {
             let [a, b] = [&pair[0], &pair[1]];
             let way = b.centre - a.centre;
             let share = (at - a.centre).dot(way) / way.dot(way).max(f64::MIN_POSITIVE);
-            let foot = between(a, b, share.clamp(0.0, 1.0));
-            (foot.centre.distance(at), foot.along)
+            between(a, b, share.clamp(0.0, 1.0))
         });
-        let nearest = feet.min_by(|a, b| a.0.total_cmp(&b.0));
-        nearest.is_some_and(|(_, along)| along > kept)
+        let far = |foot: &CurvePoint| foot.centre.distance(at);
+        feet.min_by(|a, b| far(a).total_cmp(&far(b)))
     }
 }
 

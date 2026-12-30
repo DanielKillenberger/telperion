@@ -24,6 +24,8 @@ fn shade_forest_flower(in: Varying, blade: Blade, front_raw: bool) -> vec4f {
     let place = fruit_place(in);
     let dpdx_p = dpdx(place);
     let dpdy_p = dpdy(place);
+    // Chrome takes no derivative behind a branch.
+    let wide = max(length(dpdx(in.mesh_pos)), length(dpdy(in.mesh_pos)));
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, 1.0); }
     let unit = unit_of(in.unit);
     let mat = forest_material(blade.mat_id);
@@ -35,8 +37,12 @@ fn shade_forest_flower(in: Varying, blade: Blade, front_raw: bool) -> vec4f {
     let tree = trees[min(packed[in.unit.x].tree_id & 0x7fffffffu, arrayLength(&trees) - 1u)];
     // Its row tells fruit from petals and only a stamen stays at nought: at the
     // centre of a pixel larger than a petal its coordinate runs on past both.
-    let ripe = tree.crown_max_phase.w;
-    let fruit = ripe >= 0.0;
+    let state = tree.crown_max_phase.w;
+    // From two on it is a cone's scales, and what lies above tells first how
+    // ripe they are and then how far open.
+    let scale = state >= 2.0;
+    let ripe = select(state, min(state - 2.0, 1.0), scale);
+    let fruit = state >= 0.0 && !scale;
     let petal = !fruit && abs(in.coord.x) > 1e-4;
     let coord = vec2f(saturate(in.coord.x), clamp(in.coord.y, -1.0, 1.0));
     let eye = normalize(u.eye.xyz - world);
@@ -48,6 +54,7 @@ fn shade_forest_flower(in: Varying, blade: Blade, front_raw: bool) -> vec4f {
         * tree_within(unit.lit, eye, sun));
 
     var face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, 0.0);
+    if (scale) { face = scale_colour(face, mat.leaf_dead.rgb, 0.0, ripe); }
     if (mat.margin.w > 0.0) {
         face = mix(face, mat.margin.rgb,
             eye_share(coord.x, mat.margin.w, select(0.0, 1.0, petal), pixel.x));
@@ -91,6 +98,14 @@ fn shade_forest_flower(in: Varying, blade: Blade, front_raw: bool) -> vec4f {
         let skin = FruitSkin(place, dpdx_p, dpdy_p, dpdx_w, dpdy_w, unit.seed_shape, ripe, mat.leaf_dead);
         let lit = FruitLight(sun, eye, incident, shaded, shade.exposed, mix(0.52, 1.0, ss.x));
         return vec4f(tone(forest_haze(world, shade_fruit(skin, lit, geometric))), 1.0);
+    }
+
+    if (scale) {
+        let grain = fruit_noise(in.mesh_pos * 900.0, wide * 900.0);
+        let tone_of = scale_shade(coord, pixel.x, max(state - 3.0, 0.0), front_raw);
+        let bounced = sky_mean * 0.56 + sun_ground * (0.055 * shade.ambient);
+        let wood = colour * (1.0 + 0.5 * grain) * tone_of * (max(shaded, bounced) + direct);
+        return vec4f(tone(forest_haze(world, wood)), 1.0);
     }
 
     let behind = mix(light.above, light.below, 0.5 + 0.5 * n.y);

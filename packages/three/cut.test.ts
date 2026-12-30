@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { Box3, Group, InstancedMesh, Mesh, Quaternion, ShaderLib, Vector3, type BufferGeometry, type IUniform, type Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { Box3, Group, InstancedMesh, InterleavedBufferAttribute, Mesh, Quaternion, ShaderLib, Vector3, type BufferGeometry, type IUniform, type Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { deformPoint, POSE_FLOATS, PRESETS, TreeEngine, type CutAnswer, type CutRequest, type Family, type TreeOutput } from "telperion";
 import type { CutPiece } from "./cut";
 import { buildThreeTree, type TelperionThreeTree } from "./three";
@@ -27,15 +27,27 @@ class SameThread {
 }
 const family = (id: string, age: number): Family => ({ ...PRESETS.find(p => p.id === id)!, age });
 const birch = family("silver-birch", 12), cherry = family("yoshino-cherry", 8);
+/** One that bears prickles too. */
+const prickly = structuredClone(cherry);
+Object.assign(prickly.traits.form, { prickleDensity: 200, prickleLife: 40 });
 /** A birch whose trunk has limbs beside it at breast height. */
 const forked = { ...family("silver-birch", 20) };
 forked.skeleton = { ...forked.skeleton, seed: 7 };
+/** A pine whose every flower has become a cone. */
+const pine = structuredClone(family("scots-pine", 12));
+Object.assign(pine.bloom, {
+  flowering: 1, florets: 1, rachis: 0, pedicel: 0.006, pedicelWidth: 0.001, lasts: 0.05, stagger: 0, fruitSet: 1, ovaryExpansion: 1, petals: 1,
+  stamens: 64, petalody: 1, axisGrowth: 1, persistence: 1, fruitRipening: 0.6, fruitHang: 0.4, stamenLength: 0.018, stamenWidth: 0.017, open: 88,
+  displayPhase: (pine.bloom.opens + 0.8) % 1,
+});
 const outputs = new Map<Family, TreeOutput>();
 let engine: TreeEngine;
 afterAll(() => engine.dispose());
 beforeAll(async () => {
   engine = await TreeEngine.create();
   outputs.set(cherry, engine.build(cherry, { surface: true, foliage: true }));
+  outputs.set(prickly, engine.build(prickly, { surface: true, foliage: true }));
+  outputs.set(pine, engine.build(pine, { surface: true, foliage: true }));
   outputs.set(forked, engine.build(forked, { surface: true, foliage: true }));
   // The last one built: a tree sways only until its engine builds again.
   outputs.set(birch, engine.build(birch, { surface: true, foliage: true, motion: true }));
@@ -75,8 +87,9 @@ const uniforms = (material: Material) => {
 };
 
 it("parts the wood and the leaves between the tree and the piece, and loses none", async () => {
-  for (const [of, names] of [[birch, ["foliage"]], [cherry, ["foliage", "flowers"]]] as const) {
+  for (const [of, names] of [[birch, ["foliage"]], [cherry, ["foliage", "flowers"]], [prickly, ["foliage", "flowers", "prickles"]]] as const) {
     const tree = grown(of), before = wood(tree), all = names.map(name => placed(tree, name).sort());
+    expect(all.every(rows => rows.length > 0)).toBe(true);
     const pieces: CutPiece[][] = [];
     // The second goes through chunks the first one made, and leaves less than it takes.
     for (const y of [2.5, 1]) {
@@ -96,6 +109,58 @@ it("parts the wood and the leaves between the tree and the piece, and loses none
     free(...pieces);
     tree.dispose();
   }
+});
+
+it("lets a cone fall with its stem, by the attributes it stood by", async () => {
+  const tree = buildThreeTree(outputs.get(pine)!, pine, { maps: false, tsl: await import("three/tsl") });
+  const flowers = (of: TelperionThreeTree | CutPiece[]) => meshes(of).filter(m => m.name === "flowers") as InstancedMesh[];
+  await tree.ready;
+  const before = placed(tree, "flowers").sort(), whole = flowers(tree)[0].geometry.attributes, turns = [whole.aFoot, whole.aTurn].map(a => a.array);
+  const fell = await tree.cut(above(1.2)), all = [...flowers(tree), ...flowers(fell)];
+  expect([tree, ...fell].flatMap(part => placed(part, "flowers")).sort()).toEqual(before);
+  const named = all.filter(mesh => mesh.geometry.hasAttribute("aStem"));
+  expect(named.length).toBeGreaterThan(0);
+  for (const { geometry: { attributes }, instanceMatrix, count } of all) {
+    // What a scale turns by is each vertex's, and no placement's.
+    expect([attributes.aFoot, attributes.aTurn].every((a, k) => a.array.every((n, i) => n === turns[k][i]))).toBe(true);
+    const buffers = new Set(Object.values(attributes).map(a => a instanceof InterleavedBufferAttribute ? a.data : a));
+    // Its own colours are among them, and its matrices.
+    expect(buffers.size).toBeLessThanOrEqual(8);
+    expect(buffers.has(instanceMatrix as never)).toBe(true);
+    for (let k = 0; k < count; k++) for (let c = 0; c < 3; c++) expect(attributes.aOrigin.getComponent(k, c)).toBe(instanceMatrix.array[16 * k + 12 + c]);
+  }
+  for (const { geometry: { attributes: { aOrigin, aStem } }, count } of named) for (let k = 0; k < count; k++)
+    expect(aOrigin.getW(k)).toBe(Math.round(255 * aStem.getX(k)) + 256 * Math.round(255 * aStem.getY(k)));
+  free(fell);
+  tree.dispose();
+});
+
+it("waits for the cones before it cuts, though the maps could not be baked", async () => {
+  let send = () => {};
+  const late = new Promise<void>(done => { send = done; });
+  vi.doMock("./cone", async original => { await late; return original(); });
+  vi.stubGlobal("Worker", class extends SameThread {
+    postMessage(data: CutRequest) {
+      if (this.url.href.includes("bake")) setTimeout(() => this.onmessage?.({ data: { error: "no memory" } }));
+      else super.postMessage(data);
+    }
+  });
+  try {
+    const tree = buildThreeTree(outputs.get(pine)!, pine), ready = expect(tree.ready).rejects.toThrow("no memory");
+    let there = false;
+    const cut = tree.cut(above(1.2)).then(fell => { there = true; return fell; });
+    // Longer than it takes to hold the tree and to cut it.
+    await new Promise(done => setTimeout(done, 800));
+    expect(there).toBe(false);
+    send();
+    const fell = await cut, light = meshes(fell).find(mesh => mesh.name === "flowers" && mesh.geometry.hasAttribute("aStem"))!;
+    await ready;
+    const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, IUniform> };
+    (light.material as Material).onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, {} as WebGLRenderer);
+    expect(shader.vertexShader).toContain("if (coneScale()) transformed");
+    free(fell);
+    tree.dispose();
+  } finally { vi.doUnmock("./cone"); }
 });
 
 it("draws both parts from the tree's own vertices, freed with the last of them", async () => {
@@ -391,7 +456,7 @@ it("clones a piece, and a scene with cut trees in it", async () => {
   const twin = light.clone();
   expect([twin.weight, twin.centre, twin.twigs]).toEqual([light.weight, light.centre, 3]);
   expect(meshes(twin).length).toBe(meshes(light).length);
-  const lowest = (piece: CutPiece) => stems(piece).map(({ bark }) => Math.min(...bark.map(at => at.y))), stood = lowest(light);
+  const lowest = (piece: CutPiece) => stems(piece).map(({ bark }) => bark.reduce((least, at) => Math.min(least, at.y), Infinity)), stood = lowest(light);
   expect(lowest(twin)).toEqual(stood);
   expect(twin.fall(0.1)).toBe(true);
   lowest(twin).forEach((y, k) => expect(y).toBeLessThan(stood[k]));

@@ -18,9 +18,19 @@ fn meshed(p: ElementParams, axial_segments: u32, cross_segments: u32) -> Element
     }
 }
 
+mod tip;
+
 /// What the mesh of a blade draws inside its cut margin, and its stalk's
 /// outline: taken triangle by triangle, apart from `Lamina::area`.
 fn drawn(e: &Element) -> (f64, f64) {
+    let a = e.anatomy.as_ref().unwrap();
+    let peg = &e.positions[a.vertices.end..];
+    let blade = inside(e, &e.indices[a.indices.clone()]);
+    (blade, 2. * peg[0].x * peg[4].y)
+}
+
+/// What the triangles `of` a blade draw inside its cut margin.
+fn inside(e: &Element, of: &[u32]) -> f64 {
     const PLACES: u32 = 24;
     let a = e.anatomy.as_ref().unwrap();
     let leaf = margin::outline(e.section_roundness, a.outline);
@@ -28,7 +38,7 @@ fn drawn(e: &Element) -> (f64, f64) {
     let on = e.coords.as_chunks::<2>().0;
     let at = |i: u32| (f64::from(i) + 1. / 3.) / f64::from(PLACES);
     let mut blade = 0.;
-    for t in e.indices[a.indices.clone()].as_chunks::<3>().0 {
+    for t in of.as_chunks::<3>().0 {
         let [p, q, r] = t.map(|i| e.positions[i as usize]);
         let on = t.map(|i| on[i as usize]);
         let places = (0..PLACES).flat_map(|i| (0..PLACES - i).map(move |j| (at(i), at(j))));
@@ -39,8 +49,7 @@ fn drawn(e: &Element) -> (f64, f64) {
         let share = inside.count() as f64 / places.count() as f64;
         blade += 0.5 * (q - p).cross(r - p).length() * share;
     }
-    let peg = &e.positions[a.vertices.end..];
-    (blade, 2. * peg[0].x * peg[4].y)
+    blade
 }
 
 /// Every flat leaf the presets have covers the area it is counted for, on
@@ -284,4 +293,276 @@ fn a_frond_among_shoots_holds_its_own_leaf() {
         stood += 1;
     }
     assert!((3..12).contains(&stood), "{stood} trees stand a frond");
+}
+
+/// A lime's leaf and a redbud's, flat and curled, grown `cordation` back.
+fn hearts(cordation: f64) -> [ElementParams; 3] {
+    let lime = ElementParams {
+        length: 0.07,
+        width: 0.065,
+        connector_length: 0.03,
+        widest_at: 0.35,
+        base_fullness: 0.5,
+        tip_sharpness: 1.2,
+        axial_segments: 8,
+        cordation,
+        ..ElementParams::default()
+    };
+    let curled = ElementParams {
+        curl: 0.3,
+        cup: 0.2,
+        ..lime
+    };
+    let redbud = ElementParams {
+        palmate: 1.,
+        lobe_bluntness: 1.,
+        width: 0.08,
+        ..lime
+    };
+    [lime, curled, redbud]
+}
+
+#[test]
+fn the_stalk_ends_at_the_top_of_the_notch_and_no_triangle_is_added() {
+    for (heart, whole) in hearts(0.15).into_iter().zip(hearts(0.)) {
+        let (e, was) = (build_element(heart).unwrap(), build_element(whole).unwrap());
+        assert_eq!(e.indices, was.indices);
+        let blade = e.anatomy.as_ref().unwrap().vertices.clone();
+        let end = *e.positions.last().unwrap();
+        assert!((end.y - heart.connector_length).abs() < 1e-7);
+        // Where the blade's middle has the coordinate the notch ends at.
+        let middle: Vec<_> = blade
+            .filter(|&i| e.coords[2 * i + 1] == 0.)
+            .map(|i| (f64::from(e.coords[2 * i]), e.positions[i]))
+            .collect();
+        let above = middle.iter().position(|(s, _)| *s > 0.15).unwrap();
+        let ((s0, a), (s1, b)) = (middle[above - 1], middle[above]);
+        let top = a + (b - a) * ((0.15 - s0) / (s1 - s0));
+        let gap = (top - end).length() / heart.length;
+        assert!(gap < 0.01, "{gap} of the leaf between stalk and blade");
+    }
+}
+
+/// The mesh runs straight between its sections, and the stalk ends on it
+/// however few they are and however far the blade bends.
+#[test]
+fn the_stalk_ends_on_the_mesh_of_a_curled_blade() {
+    for axial_segments in [2, 3, 5, 12] {
+        for cordation in [0.04, 0.15, 0.3] {
+            for curl in [2., -2.] {
+                let e = build_element(ElementParams {
+                    axial_segments,
+                    cordation,
+                    curl,
+                    ..hearts(0.)[0]
+                })
+                .unwrap();
+                let a = e.anatomy.as_ref().unwrap();
+                let middle = |r: &std::ops::Range<usize>| {
+                    let i = (r.start + r.end) / 2;
+                    (f64::from(e.coords[2 * i]), e.positions[i])
+                };
+                let sections: Vec<_> = a.sections.iter().map(middle).collect();
+                let above = sections.iter().position(|(s, _)| *s > cordation).unwrap();
+                let [(s, p), (t, q)] = [above - 1, above].map(|i| sections[i]);
+                let top = p + (q - p) * ((cordation - s) / (t - s));
+                let gap = (top - *e.positions.last().unwrap()).length() / hearts(0.)[0].length;
+                assert!(gap < 1e-5, "{axial_segments} {cordation} {curl}: {gap}");
+            }
+        }
+    }
+}
+
+/// However little leaf a pointed blade has, a step of the row changes no more
+/// than a fiftieth of it, once the first hundredth has opened the notch.
+#[test]
+fn a_pointed_leaf_grows_broad_at_the_rate_of_its_own_area() {
+    for (widest_at, base_fullness, tip_sharpness) in [
+        (0.95, 8., 8.),
+        (0.95, 2.5, 8.),
+        (0.7, 8., 8.),
+        (0.7, 4., 2.),
+        (0.4, 8., 0.8),
+        (0.4, 8., 8.),
+    ] {
+        let area = |step: u32| {
+            let leaf = ElementParams {
+                widest_at,
+                base_fullness,
+                tip_sharpness,
+                cordation: 0.002 * f64::from(step),
+                ..hearts(0.)[0]
+            };
+            build_element(leaf).unwrap().leaf_area()
+        };
+        let areas: Vec<_> = (5..=150).map(area).collect();
+        let steps = areas.windows(2).map(|a| (a[1] / a[0] - 1.).abs());
+        let most = steps.fold(0., f64::max);
+        assert!(
+            most < 0.02,
+            "{widest_at} {base_fullness} {tip_sharpness}: {most}"
+        );
+    }
+}
+
+/// A leaflet's notch, not the bottom of its lobes, stands where its stalk is:
+/// as far as it grows back, its tip draws in.
+#[test]
+fn a_notched_leaflet_stands_on_its_station() {
+    let tips = |back: f64| -> Vec<Vec3> {
+        let p = hearts(back)[0];
+        let canopy = CanopyParams {
+            leaflet_count: 3.,
+            leaflet_fan_arc: 200.,
+            size_variation: 0.,
+            rachis_length: 0.08,
+            ..CanopyParams::default()
+        };
+        let e = compound(build_element(p).unwrap(), &p, &canopy, 3).unwrap();
+        let on = e.coords.as_chunks::<2>().0.iter().zip(&e.positions);
+        on.filter(|(on, _)| **on == [1., 0.])
+            .map(|(_, p)| *p)
+            .collect()
+    };
+    let was = tips(0.);
+    assert_eq!(was.len(), 3);
+    for back in [0.12, 0.3] {
+        for (was, now) in was.iter().zip(tips(back)) {
+            let drawn_in = (*was - now).length() / hearts(0.)[0].length;
+            assert!((drawn_in - back).abs() < 0.01, "{back}: {drawn_in}");
+        }
+    }
+}
+
+/// The rachis starts where the leaf's stalk ends, and each leaflet's own stalk
+/// runs straight on from its station, though the curled blade's notch lies out
+/// of the stalk's plane; so it is where the leaflets are one sheet.
+#[test]
+fn a_curled_compound_leafs_stalks_meet_end_to_end() {
+    for (leaflet_join, curl) in [0., 0.002].into_iter().flat_map(|j| [(j, 0.4), (j, -2.)]) {
+        let leaf = ElementParams {
+            length: 0.07,
+            width: 0.035,
+            // Pointed, so that its stalk shows some way into it.
+            base_fullness: 1.3,
+            axial_segments: 2,
+            cordation: 0.15,
+            curl,
+            cup: 0.,
+            ..hearts(0.)[0]
+        };
+        let canopy = CanopyParams {
+            leaflet_count: 3.,
+            leaflet_join,
+            leaflet_fan_arc: 200.,
+            size_variation: 0.,
+            rachis_length: 0.08,
+            ..CanopyParams::default()
+        };
+        let base = build_element(leaf).unwrap();
+        let end = *base.positions.last().unwrap();
+        assert!(end.z.abs() > base.positions[base.anatomy.as_ref().unwrap().vertices.end].x);
+        let e = compound(base, &leaf, &canopy, 3).unwrap();
+        // The rachis and the leaflets' stalks come last, ten vertices each,
+        // the two cap centres at the end; before them, unjoined, the leaflets.
+        let rods: Vec<_> = e.positions[e.positions.len() - 40..].chunks(10).collect();
+        let centre = |ring: &[Vec3]| ring.iter().fold(Vec3::ZERO, |sum, v| sum + *v) * 0.25;
+        for rod in &rods {
+            for (ring, cap) in [(&rod[..4], rod[8]), (&rod[4..8], rod[9])] {
+                assert!(
+                    (centre(ring) - cap).length() < 1e-7,
+                    "{leaflet_join} {curl}: a cap off its ring"
+                );
+            }
+        }
+        assert!((rods[0][8] - end).length() < 1e-9, "{leaflet_join} {curl}");
+        assert!((rods[0][9] - end - Vec3::Y * canopy.rachis_length).length() < 1e-9);
+        for stalk in &rods[1..] {
+            // Every leaflet lies in the leaf's own plane, at the rachis's height.
+            for cap in [stalk[8], stalk[9]] {
+                assert!(
+                    (cap.z - end.z).abs() < 1e-9,
+                    "{leaflet_join} {curl}: {cap:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_needle_has_no_notch_and_a_scale_loses_it() {
+    let grown = |p: ElementParams| {
+        build_element(ElementParams {
+            cordation: 0.2,
+            ..p
+        })
+        .unwrap()
+    };
+    for id in ["norway-spruce", "scots-pine"] {
+        let p = Preset::from_id(id).unwrap().parameters().element;
+        assert_eq!(grown(p), build_element(p).unwrap(), "{id}");
+    }
+    let [leaf, ..] = hearts(0.);
+    let card = ElementParams { card: true, ..leaf };
+    assert_eq!(grown(card), build_element(card).unwrap());
+    let notch = [0., 0.5, 1.].map(|scale_appress| {
+        let e = grown(ElementParams {
+            scale_appress,
+            ..leaf
+        });
+        e.anatomy.unwrap().outline[10]
+    });
+    assert_eq!(notch, [0.2, 0.1, 0.]);
+}
+
+/// From afar a leaf keeps four triangles, and its first strip begins in a
+/// point: that cuts hardly more from the lobes behind a stalk than from a leaf
+/// without them.
+#[test]
+fn far_meshes_keep_the_lobes_behind_a_stalk() {
+    let lost = |p: ElementParams| {
+        let e = build_element(p).unwrap();
+        let far = e.levels[0].indices.clone();
+        assert_eq!(far.len(), 12);
+        let far = inside(&e, &e.level_indices[far.start as usize..far.end as usize]);
+        1. - far / inside(&e, &e.indices[e.anatomy.as_ref().unwrap().indices.clone()])
+    };
+    let leaves = |back| {
+        let [entire, _, redbud] = hearts(back);
+        let lime = ElementParams {
+            serration_count: 30.,
+            serration_depth: 0.3,
+            ..entire
+        };
+        let plane = ElementParams {
+            main_veins: 5.,
+            lobe_depth: 0.33,
+            lobe_bluntness: 0.,
+            ..redbud
+        };
+        [entire, lime, redbud, plane]
+    };
+    // A pointed leaf grows broad with its notch, and then loses what a broad
+    // leaf does.
+    let along = |base_fullness: f64, cordation: f64| {
+        lost(ElementParams {
+            base_fullness,
+            widest_at: 0.4,
+            cordation,
+            ..hearts(0.)[0]
+        })
+    };
+    let broad = along(0.5, 0.);
+    for back in [0.05, 0.1, 0.15, 0.2, 0.3] {
+        for pointed in [1.3, 2.5] {
+            let now = along(pointed, back);
+            assert!(now < broad + 0.02, "{pointed} {back}: {now}, broad {broad}");
+        }
+    }
+    let was = leaves(0.).map(lost);
+    for back in [0.01, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3] {
+        for (now, was) in leaves(back).map(lost).into_iter().zip(was) {
+            assert!(now < was + 0.02, "{back}: {now} of the leaf, {was} at 0");
+        }
+    }
 }

@@ -23,9 +23,10 @@ import type { Bark } from "./bark";
 import type { Cutter, Standing, CutOptions, CutPiece, CutRegion, CutTool } from "./cut";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
-import { instanceColours, woodColours, type Variation } from "./colour";
+import { instanceColours, woodColours, type Variation, corkColours } from "./colour";
 import { bladed, withStalk } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
+import type { Coned } from "./cone";
 import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
 
@@ -253,6 +254,15 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
+  if (output.prickles) {
+    const { positions, up, widths, leaves, reference, skyVisibility, limbIds } = output.prickles, count = leaves.length / LEAF_WORDS;
+    const cork = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, {});
+    const prickles = placements("prickles", positions, drawn(output.prickles, error), leaves, reference, cork, new Float32Array(3 * count).fill(1), widths);
+    prickles.geometry.setAttribute("color", new BufferAttribute(corkColours(up, rgb(m, "bark")), 3));
+    shaded(prickles, KIND.wood, leaves, skyVisibility);
+    if (moving) ride(prickles, limbIds, count, InstancedBufferAttribute);
+    parts.push(prickles);
+  }
   if (output.organ) {
     const { positions, leaves, reference, coords } = output.organ, indices = drawn(output.organ, error);
     placed("flowers", coords, positions);
@@ -279,15 +289,17 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
     const uncut = shadow();
     for (const part of parts) shadowed(part, (part.material as MeshStandardMaterial).alphaTest ? shadow() : uncut);
   }
+  let coned: Promise<Coned> | undefined;
   if (output.organ?.development) {
     const flowers = parts.at(-1)! as InstancedMesh;
     shadowed(flowers, shadow());
-    develop(flowers, output.organ, m, tsl);
+    coned = develop(flowers, output.organ, m, tsl);
+    if (coned) also.push(coned.then(() => {}));
   }
   if (stalk) {
     const flowers = parts.at(-1)!.material as MeshStandardMaterial;
-    also.push(import("./stalk").then(laid => {
-      stalk.laid = laid;
+    also.push(Promise.all([import("./stalk"), coned]).then(([laid, cone]) => {
+      Object.assign(stalk, { laid, cone });
       // What was compiled before the stalks came must not serve after.
       const key = `${flowers.customProgramCacheKey()}:stalk`;
       flowers.customProgramCacheKey = () => key;
@@ -436,7 +448,7 @@ function wood(chunk: SurfaceChunk, k: number, material: Material, m: Rows): Mesh
 /** One element mesh drawn at every packed placement, each in its own of `colours`. */
 function placements(
   name: string, positions: Float32Array, indices: Uint32Array, leaves: Uint32Array,
-  reference: LeafReference | null, material: Material, colours: Float32Array,
+  reference: LeafReference | null, material: Material, colours: Float32Array, widths?: Float32Array,
 ): InstancedMesh {
   const vertices = positions.length / 3, count = leaves.length / LEAF_WORDS;
   if (!Number.isInteger(vertices)) throw Error(`The ${name} mesh is malformed: ${positions.length} position floats`);
@@ -451,6 +463,7 @@ function placements(
   mesh.name = name;
   const matrices = mesh.instanceMatrix.array as Float32Array;
   for (let i = 0; i < count; i++) matrices.set(leafTransform(leafWords(leaves, i), reference!), i * 16);
+  widths?.forEach((wide, i) => { for (let k = 0; k < 3; k++) matrices[16 * i + k] *= wide; });
   mesh.instanceColor = new InstancedBufferAttribute(colours, 3);
   mesh.computeBoundingBox();
   mesh.computeBoundingSphere();

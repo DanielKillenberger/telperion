@@ -6,6 +6,7 @@ mod cut;
 mod cut_mesh;
 mod cut_wood;
 mod family;
+mod fruit;
 mod materials;
 mod mesh;
 mod params;
@@ -26,6 +27,11 @@ pub use family::{
     telperion_family_blend, telperion_family_change, telperion_family_open,
     telperion_preset_family, telperion_text_free,
 };
+pub use fruit::{
+    telperion_fruit_age, telperion_fruit_free, telperion_fruit_places, telperion_fruit_view,
+    telperion_mesh_fruit, TelperionFruit, TelperionFruitView, TelperionOrganPlace,
+    TelperionOrganYear,
+};
 pub use materials::{
     telperion_bake_bark_maps, telperion_bake_leaf_maps, telperion_baked_maps_free,
     telperion_baked_maps_view, telperion_mesh_bark_rows, telperion_mesh_blade_variation,
@@ -38,10 +44,10 @@ pub use mesh::{
     telperion_mesh_foliage_growth, telperion_mesh_free, telperion_mesh_leaf_element,
     telperion_mesh_leaf_element_lods, telperion_mesh_leaf_frames, telperion_mesh_leaf_pivots,
     telperion_mesh_material, telperion_mesh_organ_element, telperion_mesh_organ_element_lods,
-    telperion_mesh_organ_opening_draws, telperion_mesh_procedural_pbr, telperion_mesh_wood,
-    telperion_mesh_wood_attributes, telperion_mesh_wood_contacts, telperion_mesh_wood_growth,
-    telperion_mesh_wood_relief_shares, TelperionCapsule, TelperionColliderView,
-    TelperionElementLod, TelperionElementLodView, TelperionElementView,
+    telperion_mesh_organ_hinges, telperion_mesh_organ_opening_draws, telperion_mesh_procedural_pbr,
+    telperion_mesh_wood, telperion_mesh_wood_attributes, telperion_mesh_wood_contacts,
+    telperion_mesh_wood_growth, telperion_mesh_wood_relief_shares, TelperionCapsule,
+    TelperionColliderView, TelperionElementLod, TelperionElementLodView, TelperionElementView,
     TelperionFoliageAttributesView, TelperionFoliageGrowthView, TelperionFoliageInstance,
     TelperionFoliageView, TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo,
     TelperionWoodAttributesView, TelperionWoodGrowthView, TelperionWoodView,
@@ -171,6 +177,22 @@ pub extern "C" fn telperion_abi_version() -> u32 {
     TELPERION_ABI_VERSION
 }
 
+/// Starts the threads that baking and cutting share, instead of one for each
+/// logical core at the first of either.
+#[no_mangle]
+pub extern "C" fn telperion_start_threads(count: u32) -> TelperionStatus {
+    ffi_guard(|| {
+        let refused = |why: String| (TelperionStatus::ErrInvalidArg, why);
+        if count == 0 {
+            return Err(refused("count is 0".into()));
+        }
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(count as usize)
+            .build_global()
+            .map_err(|e| refused(e.to_string()))
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn telperion_last_error() -> *const c_char {
     LAST_ERROR.with(|slot| slot.borrow().as_ptr())
@@ -180,6 +202,8 @@ pub extern "C" fn telperion_last_error() -> *const c_char {
 mod cut_tests;
 #[cfg(test)]
 mod family_tests;
+#[cfg(test)]
+mod fruit_tests;
 #[cfg(test)]
 mod mesh_cut_tests;
 #[cfg(test)]

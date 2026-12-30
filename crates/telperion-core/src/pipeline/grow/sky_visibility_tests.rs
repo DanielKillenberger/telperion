@@ -308,11 +308,29 @@ fn sun_vs_shade_leaf_allometry_scales_monotonically_and_conserves_optical_area()
             sun_n > 50 && shade_n > 50,
             "{preset:?}: sun={sun_n}, shade={shade_n}"
         );
-        let mean_sun = sun_sc / (sun_n as f64);
-        let mean_shade = shade_sc / (shade_n as f64);
+        let sun_to_shade = (sun_sc / sun_n as f64) / (shade_sc / shade_n as f64);
         assert!(
-            mean_sun < mean_shade * 0.96,
-            "{preset:?}: sun-leaf mean scale ({mean_sun:.4}) must be smaller than shade-leaf ({mean_shade:.4})"
+            sun_to_shade < 1.,
+            "{preset:?}: sun leaves are {sun_to_shade:.4} of shade leaves"
+        );
+        // A short twig holds a small spray, and in the shade more twigs are
+        // short: what light does is what it adds to the same crown without.
+        let tree = &built.skeleton.tree;
+        let unlit = |sun: bool| {
+            let sizes = (0..base_inst.len()).filter_map(|i| {
+                let m = base_inst.matrix(i);
+                let at = Vec3::new(m[12].into(), m[13].into(), m[14].into());
+                let sky = tree.sample_sky_visibility(at);
+                (if sun { sky >= 0.65 } else { sky <= 0.35 }).then(|| mean_scale(&m))
+            });
+            let (sum, count) = sizes.fold((0., 0.), |(sum, n), size| (sum + size, n + 1.));
+            sum / count
+        };
+        let light = sun_to_shade / (unlit(true) / unlit(false));
+        println!("{preset:?}: {sun_to_shade:.4} in all, {light:.4} by light");
+        assert!(
+            light < 0.96,
+            "{preset:?}: light makes sun leaves {light:.4} of shade leaves"
         );
 
         // And their optical leaf area stays what it was.

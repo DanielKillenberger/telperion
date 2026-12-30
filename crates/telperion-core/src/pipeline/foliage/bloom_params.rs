@@ -417,7 +417,7 @@ crate::catalogue::rows! {
             dial: FLOWERS,
         },
         /// A stamen's width in metres.
-        pub stamen_width: f64 = "stamenWidth" "m" Bounds::closed(1e-5, 0.01) => [Plan] {
+        pub stamen_width: f64 = "stamenWidth" "m" Bounds::closed(1e-5, 0.05) => [Plan] {
             wire: 254,
             check: input(Site::Bloom, 19, "bloom stamen width"),
             applies: "no flowering, or `stamens` zero",
@@ -432,6 +432,31 @@ crate::catalogue::rows! {
             wire: 514,
             check: input(Site::Bloom, 53, "bloom petalody"),
             applies: "no flowering, or `stamens` zero",
+            dial: FLOWERS,
+        },
+        /// Share of its fruit's length a flower's inner petals stand along, in one
+        /// spiral up its axis. At nought they all stand in one place. A cone's
+        /// fruit is its thin core. Its radius is `petalLength` times
+        /// `ovaryExpansion`: more than about half of `stamenLength`, and the
+        /// core hides the scales.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub axis_growth: f64 = "axisGrowth" "share of the fruit's length"
+            Bounds::closed(0.0, 1.0) => [Plan] {
+            wire: 522,
+            check: input(Site::Bloom, 54, "bloom axis growth"),
+            applies: "no fruit set, or `stamens` or `petalody` zero",
+            dial: FLOWERS,
+        },
+        /// How long a flower's inner petals stay: up to one, for that share of the
+        /// fruit's time, growing with it as a cone's scales do. They are then as
+        /// large as `stamenLength` and `stamenWidth` say. Past one, the fruit
+        /// itself stays that many years: it stands on the limbs' ends, for twigs
+        /// are shed, on all of them from two years on.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub persistence: f64 = "persistence" "years" Bounds::closed(0.0, 30.0) => [Plan, Grow, Expand] {
+            wire: 523,
+            check: input(Site::Bloom, 55, "bloom persistence"),
+            applies: "no fruit set",
             dial: FLOWERS,
         },
         /// How far a floret's size varies from one to the next, as a share.
@@ -512,6 +537,16 @@ impl BloomParams {
         (at.fract() + self.display_phase + self.season_advance).rem_euclid(1.)
     }
 
+    /// For how many years a fruit stays: none where the tree sets none.
+    pub(crate) fn stay(&self) -> f64 {
+        self.persistence * f64::from(u8::from(self.fruits()))
+    }
+
+    /// Whether its flowers set fruit that is drawn.
+    pub(crate) fn fruits(&self) -> bool {
+        self.fruit_set > 0. && self.ovary_expansion > 0. && self.lasts > 0.
+    }
+
     /// Whether any stalk of a cluster may bear another.
     pub fn forks(&self) -> bool {
         self.stalk_branching > 0. && self.pedicel > 0. && self.spread > 0.
@@ -583,6 +618,8 @@ impl Default for BloomParams {
             stamen_length: 0.008,
             stamen_width: 0.0004,
             petalody: 0.0,
+            axis_growth: 0.0,
+            persistence: 0.0,
             scatter: 0.1,
             opens: 0.45,
             lasts: 0.1,
@@ -627,6 +664,23 @@ pub(super) fn bud_presence(share: f64, u: f64) -> f64 {
 
 fn within(window: f64, share: f64, u: f64) -> f64 {
     ((share - u * (1.0 - window)) / window).clamp(0.0, 1.0)
+}
+
+/// How grown the cluster keyed `key` is on a limb's end, where fruit stays for
+/// `stay` years: none do up to a year, and all from two on.
+pub(crate) fn limb_share(stay: f64, key: u64) -> f64 {
+    bud_presence((stay - 1.).clamp(0., 1.), stays(key))
+}
+
+/// The same for one on a twig, which is shed before its second year.
+#[cfg(feature = "geometry")]
+pub(super) fn twig_share(stay: f64, key: u64) -> f64 {
+    bud_presence((2. - stay).clamp(0., 1.), stays(key))
+}
+
+fn stays(key: u64) -> f64 {
+    use crate::support::{contract, lineage_keys::STAYS};
+    contract::draw(contract::child(key, STAYS)) as f64 / (1u64 << 53) as f64
 }
 
 /// Reject unrecruited side buds before reserving their floret stores.

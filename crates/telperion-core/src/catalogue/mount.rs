@@ -154,6 +154,7 @@ const fn find<S>(rows: &[Row<S>], path: &str) -> Option<usize> {
     None
 }
 
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 const fn same(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;

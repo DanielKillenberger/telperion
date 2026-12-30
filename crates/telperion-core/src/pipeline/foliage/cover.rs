@@ -1,6 +1,11 @@
 //! A coarse level's own corners. Chords cut a round outline short, so a
 //! level of few of them would hide less than the flower it stands for.
-use super::{levels::distance_to_triangle, margin::Cut, steps::sky::Sky, Element, Vec3};
+use super::{
+    levels::{distance_to_triangle, farthest},
+    margin::Cut,
+    steps::sky::Sky,
+    Element, Vec3,
+};
 use crate::math::mapped;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -23,14 +28,54 @@ fn face(e: &Element, t: &[u32; 3]) -> Vec3 {
 /// on the mean, which sets its colour. Returns the farthest any moved.
 pub(super) fn over(e: &mut Element, coarse: &mut [u32], whole: &[u32], centre: Vec3) -> f64 {
     // A fruit's skin is named by that coordinate and keeps it.
-    let up = match whole.iter().all(|i| e.coords[2 * *i as usize] == 2.) {
+    // So does a cone's scale, whose own say what shows of it (`double.rs`).
+    let skin = whole.iter().all(|i| e.coords[2 * *i as usize] == 2.);
+    let up = match skin || !e.hinges.is_empty() {
         true => 1.,
         false => (along(e, whole) / along(e, coarse)).min(1.) as f32,
     };
     let sky = Sky::over(&e.positions, whole);
     let hidden = sky.hidden(&e.positions, whole);
     let seen = (&sky, None, hidden);
-    own(e, coarse, seen, (up, 1.5, up != 1.), |_| centre)
+    // A scale grows about its own foot.
+    let feet = e.hinges.clone();
+    let foot = |i: usize| match feet.get(i) {
+        Some(&[[x, y, z], turn]) if turn != [0.; 3] => Vec3::new(x.into(), y.into(), z.into()),
+        _ => centre,
+    };
+    // Eleven scales stand for all 64 of a cone, and reach farther for it.
+    let most = if feet.is_empty() { 1.5 } else { 3. };
+    let first = e.positions.len();
+    let moved = own(e, coarse, seen, (up, most, up != 1.), foot);
+    shut(e, coarse, whole, first);
+    moved
+}
+
+/// Turns the scales of `coarse` whose corners stand from `first` on as far
+/// shut as hides the sky `whole` does with its own shut.
+fn shut(e: &mut Element, coarse: &[u32], whole: &[u32], first: usize) {
+    if e.hinges[first.min(e.hinges.len())..]
+        .iter()
+        .all(|h| h[1] == [0.; 3])
+    {
+        return;
+    }
+    let mut at: Vec<_> = (0..e.positions.len()).map(|i| e.posed(i, 0.)).collect();
+    let sky = Sky::over(&at, whole);
+    let hidden = sky.hidden_aside(&at, whole);
+    let (mut low, mut high) = (0.5_f64, 3.);
+    for _ in 0..9 {
+        let turn = 0.5 * (low + high);
+        (first..at.len()).for_each(|i| at[i] = e.posed(i, 1. - turn));
+        match sky.hidden_aside(&at, coarse) > hidden {
+            true => low = turn,
+            false => high = turn,
+        }
+    }
+    let turn = (0.5 * (low + high)) as f32;
+    for hinge in &mut e.hinges[first..] {
+        hinge[1] = hinge[1].map(|v| v * turn);
+    }
 }
 
 /// Gives `coarse` corners of its own, as much farther from where `middle`
@@ -84,6 +129,10 @@ fn own(
             let to = grown(i, e.positions[i], size);
             farthest = farthest.max((to - e.positions[i]).length());
             e.positions.push(to);
+            if let Some(&hinge) = e.hinges.get(i) {
+                e.hinges.resize(e.positions.len() - 1, Default::default());
+                e.hinges.push(hinge);
+            }
             e.coords.extend([e.coords[2 * i] * up, e.coords[2 * i + 1]]);
             e.positions.len() as u32 - 1
         });
@@ -119,8 +168,10 @@ const SAME: f64 = 0.02;
 /// than the finest corners of its own: each row across a blade as much wider
 /// as makes that up. The petiole, the tip and the length stay. So does the
 /// distance it is drawn from: it stands for the leaf better than the level it
-/// was, which was drawn from there.
-pub(super) fn keep(e: &mut Element) {
+/// was, which was drawn from there. A joined leaf's rows run across all its
+/// blades, so its corners may move far: where the leaflets are one `sheet`, it is
+/// drawn from as far as they do.
+pub(super) fn keep(e: &mut Element, sheet: bool) {
     if e.coords.is_empty() {
         return;
     }
@@ -131,7 +182,8 @@ pub(super) fn keep(e: &mut Element) {
         sky.hidden_by(&e.positions, drawn, cut)
     };
     let hidden = hides(e, &e.indices);
-    let alone = joined(e);
+    // Its notched blades need not touch where the join ends behind their stalks.
+    let alone = (sheet && e.basal() > 0.) || joined(e);
     for k in 0..e.levels.len() {
         let range = e.levels[k].indices.start as usize..e.levels[k].indices.end as usize;
         let mut coarse = e.level_indices[range.clone()].to_vec();
@@ -148,6 +200,24 @@ pub(super) fn keep(e: &mut Element) {
             |i| middle[&i],
         );
         e.level_indices[range].copy_from_slice(&coarse);
+    }
+    if sheet {
+        reached(e);
+    }
+}
+
+/// Lets each level of `e` say at least how far its own corners stand off the
+/// finest, and more than the next finer one says.
+fn reached(e: &mut Element) {
+    let leaf = e.indices.iter().max().map_or(0, |last| last + 1);
+    let finest = e.indices.as_chunks::<3>().0.iter();
+    let mut finer = 0.;
+    for level in e.levels.iter_mut().rev().filter(|l| l.deviation > 0.) {
+        let drawn = level.indices.start as usize..level.indices.end as usize;
+        let own = e.level_indices[drawn].iter().filter(|i| **i >= leaf);
+        let off = farthest(&e.positions, own, finest.clone());
+        level.deviation = level.deviation.max(off).max(finer * 1.001);
+        finer = level.deviation;
     }
 }
 

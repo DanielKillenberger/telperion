@@ -1,0 +1,173 @@
+#ifndef TELPERION_FRUIT_USH
+#define TELPERION_FRUIT_USH
+
+#include "/Plugin/Telperion/Private/TelperionStalk.ush"
+
+// A flower's year, looked up in the texture TelperionFruit.cpp fills: how large
+// its petals and its fruit are, how ripe that is, and where it hangs. The core
+// answers all of it; nothing here knows what a season does.
+//
+// Texels are counted along rows of 1024. First come the tables, one after the
+// other, then two texels an organ with its own year, then three bands of one
+// texel an organ, each where every organ stands on one day.
+//   Clock   years since such a tree began to flower, the same for this tree,
+//           how far apart the first and the last flower open, how long all flower
+//           (0: no table, and every flower stands open)
+//   Places  the bands it hangs between, how far from one to the other, and the
+//           first texel of the organs' years (0: it hangs where it was built)
+
+struct FTelperionBloom
+{
+    float Petals;
+    float Fruit;
+    float Ripe;
+    float Scales;
+    float Open;
+    bool Stands;
+};
+
+float4 TelperionFruitTexel(Texture2D Tex, int i)
+{
+    return Tex.Load(int3(i & 1023, i >> 10, 0));
+}
+
+// Table `table` at the age `age`: petals, fruit, ripeness and standing scales, and how far those are open.
+float TelperionStage(Texture2D Tex, int table, float age, out float4 grown)
+{
+    // Twelve rows of 17 pairs of texels.
+    int base = table * 408;
+    grown = 0.0;
+    if (age < 0.0) return 0.0;
+    int row = 0;
+    for (int hop = 8; hop > 0; hop >>= 1)
+    {
+        if (row + hop < 12 && TelperionFruitTexel(Tex, base + (row + hop) * 34 + 1).y <= age) row += hop;
+    }
+    float4 span = TelperionFruitTexel(Tex, base + row * 34 + 1);
+    float x = (age - span.y) / span.z * 16.0;
+    if (x >= 16.0) return 0.0;
+    int k = base + row * 34 + 2 * int(x);
+    grown = lerp(TelperionFruitTexel(Tex, k), TelperionFruitTexel(Tex, k + 2), frac(x));
+    return lerp(TelperionFruitTexel(Tex, k + 1).x, TelperionFruitTexel(Tex, k + 3).x, frac(x));
+}
+
+// An organ that opens at `opening` of the spread: -1 is a rachis, and -2 a flower
+// of a tree built for one day. `organ` is its place in a fruiting tree's order, and
+// `forked` is set on any other where its stalk may bear a flower that opens first.
+FTelperionBloom TelperionBloomNow(Texture2D Tex, float4 Clock, float4 Places, float kept,
+    float opening, float organ, bool forked)
+{
+    FTelperionBloom Out;
+    Out.Petals = 1.0;
+    Out.Fruit = Out.Ripe = Out.Scales = 0.0;
+    Out.Open = 1.0;
+    Out.Stands = true;
+    if (Clock.w <= 0.0 || opening < -1.5) return Out;
+    bool flower = opening > -0.5;
+    float offset = flower ? opening * Clock.z : 0.0;
+    float age = frac(Clock.x - offset + 4.0);
+    float sets = 0.0;
+    int table = 0;
+    if (Places.w > 0.0)
+    {
+        int at = int(Places.w) + 2 * int(organ + 0.5);
+        float4 year = TelperionFruitTexel(Tex, at);
+        float4 more = TelperionFruitTexel(Tex, at + 1);
+        sets = year.x;
+        int before = int(more.x + 0.5) >> 3;
+        table = int(more.x + 0.5) & 7;
+        if (table > 0)
+        {
+            // Its fruit lasts for years. The one before it hangs until this flower opens.
+            float since = year.w + Clock.y;
+            Out.Stands = (since >= year.y && since < year.z) || (before > 0 && since + more.y < year.z);
+            if (since < offset && before > 0)
+            {
+                since += more.y;
+                table = before;
+            }
+            age = since - offset;
+        }
+        else Out.Stands = frac(Clock.x - year.y + 4.0) < year.z - year.y;
+    }
+    else Out.Stands = Clock.x < Clock.w;
+    if (!flower) return Out;
+    float4 grown;
+    Out.Open = TelperionStage(Tex, table, age, grown);
+    Out.Petals = grown.x;
+    Out.Fruit = grown.y * sets;
+    Out.Ripe = grown.z;
+    Out.Scales = lerp(grown.x, grown.w * sets, kept);
+    if (Places.w <= 0.0 && !forked) Out.Stands = Out.Petals > 0.001;
+    return Out;
+}
+
+struct FTelperionPlace
+{
+    float3 Foot;
+    float3 Axis;
+    float Share;
+};
+
+// The exponent holds the share, so that no packed texel is a number that is none.
+FTelperionPlace TelperionPlaceOn(float4 texel)
+{
+    uint bits = asuint(texel.w);
+    float2 e = float2((bits >> 12) & 2047u | (bits >> 31) << 11, bits & 4095u) / 2047.5 - 1.0;
+    float3 a = float3(e, 1.0 - abs(e.x) - abs(e.y));
+    if (a.z < 0.0) a.xy = (1.0 - abs(a.yx)) * float2(a.x >= 0.0 ? 1.0 : -1.0, a.y >= 0.0 ? 1.0 : -1.0);
+    FTelperionPlace Out;
+    Out.Foot = texel.xyz;
+    Out.Axis = normalize(a);
+    Out.Share = (float((bits >> 23) & 255u) - 1.0) / 253.0;
+    return Out;
+}
+
+// Where organ `organ` stands between the two days, its foot as its band tells it.
+FTelperionPlace TelperionPlaceOf(Texture2D Tex, float4 Places, int organ)
+{
+    FTelperionPlace a = TelperionPlaceOn(TelperionFruitTexel(Tex, int(Places.x) + organ));
+    if (Places.z <= 0.0) return a;
+    FTelperionPlace b = TelperionPlaceOn(TelperionFruitTexel(Tex, int(Places.y) + organ));
+    a.Foot = lerp(a.Foot, b.Foot, Places.z);
+    a.Axis = TelperionStalkOr(lerp(a.Axis, b.Axis, Places.z), b.Axis);
+    a.Share = lerp(a.Share, b.Share, Places.z);
+    return a;
+}
+
+// Where an organ's own base, axis and share of its stalk are on this day. A flower's
+// foot is told from the point of its rachis it leaves, on the rachis as that is drawn.
+FTelperionPlace TelperionStandsAt(Texture2D Tex, float4 Places, float organ, bool flower, float4 stalk)
+{
+    int own = int(organ + 0.5);
+    FTelperionPlace Out = TelperionPlaceOf(Tex, Places, own);
+    if (!flower) return Out;
+    float2 seat = TelperionFruitTexel(Tex, int(Places.w) + 2 * own + 1).zw;
+    if (seat.y >= 0.0)
+    {
+        FTelperionPlace axis = TelperionPlaceOf(Tex, Places, int(seat.y + 0.5));
+        Out.Foot += lerp(axis.Foot, TelperionRachisPoint(axis.Foot, axis.Axis, stalk, 8.0 * seat.x), axis.Share);
+    }
+    Out.Foot += Out.Axis * (stalk.w * Out.Share);
+    return Out;
+}
+
+// `v` turned as `from` turns to `to` the short way.
+float3 TelperionTurned(float3 v, float3 from, float3 to)
+{
+    float3 about = cross(from, to);
+    float3 once = cross(about, v);
+    return v + once + cross(about, once) / max(1.0 + dot(from, to), 1e-3);
+}
+
+// `v` turned about `turn`, whose length is the angle, `share` of the way.
+float3 TelperionHinged(float3 v, float3 turn, float share)
+{
+    float angle = length(turn);
+    float3 axis = turn / max(angle, 1e-9);
+    float2 sc;
+    sincos(angle * share, sc.x, sc.y);
+    return v * sc.y + cross(axis, v) * sc.x + axis * (dot(axis, v) * (1.0 - sc.y));
+}
+
+#endif

@@ -19,13 +19,20 @@ const AXIS: f64 = 2.0;
 
 /// A straight run along x thickening from `THIN` to `THICK`, as its curve.
 pub fn ramp() -> TreeMesh {
-    let rings = 151_u32;
+    let radius = |k| THIN + (THICK - THIN) * f64::from(k) / 150.0;
+    limb(&(0..151).map(radius).collect::<Vec<_>>())
+}
+
+/// A straight run along x that is as thick as `radii` say, evenly spaced.
+pub fn limb(radii: &[f64]) -> TreeMesh {
+    let rings = radii.len() as u32;
+    let thick = radii.iter().fold(0.0, |a: f64, &b| a.max(b));
     let points = (0..rings)
         .map(|ring| {
             let along = LENGTH * f64::from(ring) / f64::from(rings - 1);
             CurvePoint {
                 centre: Vec3::new(along - LENGTH / 2.0, AXIS, 0.0),
-                radius: THIN + (THICK - THIN) * along / LENGTH,
+                radius: radii[ring as usize],
                 along,
                 normal: Vec3::new(0.0, 1.0, 0.0),
                 binormal: Vec3::new(0.0, 0.0, 1.0),
@@ -44,7 +51,7 @@ pub fn ramp() -> TreeMesh {
         root: false,
         parent: u32::MAX,
         section: None,
-        largest_radius: THICK,
+        largest_radius: thick,
     };
     TreeMesh {
         wood: None,
@@ -54,9 +61,10 @@ pub fn ramp() -> TreeMesh {
             instances: Instances::default(),
         },
         organ: None,
+        thorns: None,
         bounds: Bounds {
-            min: Vec3::new(-LENGTH / 2.0, AXIS - THICK, -THICK),
-            max: Vec3::new(LENGTH / 2.0, AXIS + THICK, THICK),
+            min: Vec3::new(-LENGTH / 2.0, AXIS - thick, -thick),
+            max: Vec3::new(LENGTH / 2.0, AXIS + thick, thick),
         },
         motion: Default::default(),
     }

@@ -493,3 +493,74 @@ fn a_tree_out_of_bloom_has_no_stalks() {
     assert_eq!(g.array("materials").len(), 4);
     assert!(whole(&g, "flower.stalk").is_empty() && whole(&g, "flower.cup").is_empty());
 }
+
+/// A pine whose every flower has become a cone, `at` a share of the year past
+/// its flower.
+fn coned(at: f64) -> Family {
+    let mut family = Preset::ScotsPine.parameters();
+    family.age = 12.0;
+    let bloom = &mut family.bloom;
+    (bloom.flowering, bloom.florets, bloom.rachis) = (1.0, 1.0, 0.0);
+    (bloom.pedicel, bloom.pedicel_width) = (0.006, 0.001);
+    (bloom.lasts, bloom.stagger, bloom.fruit_set) = (0.05, 0.0, 1.0);
+    (bloom.stamens, bloom.petalody, bloom.petals) = (64.0, 1.0, 1.0);
+    (bloom.axis_growth, bloom.persistence) = (1.0, 1.0);
+    (
+        bloom.fruit_ripening,
+        bloom.fruit_hang,
+        bloom.ovary_expansion,
+    ) = (0.6, 0.4, 1.0);
+    (bloom.stamen_length, bloom.stamen_width, bloom.open) = (0.018, 0.017, 88.0);
+    bloom.display_phase = (bloom.opens + at).rem_euclid(1.0);
+    family
+}
+
+/// Where the scales fall with the petals the fruit they stood round stays: it
+/// is written at its own size.
+#[test]
+fn a_fruit_whose_scales_have_fallen_is_written() {
+    for (persistence, bare) in [(0.0, true), (0.5, false)] {
+        let mut family = coned(0.7);
+        family.bloom.persistence = persistence;
+        let organ = mesh::drawn(&family).unwrap().organ.unwrap();
+        let (state, scale) = (organ.instances.development[0], organ.instances.scales[0]);
+        assert!(state[1] == 255 && scale[0] < 255, "{state:?} {scale:?}");
+        assert_eq!(scale[0] == 0, bare);
+        let g = exported(&family, false);
+        let fruits = whole(&g, "flower.cone.ripe");
+        let each = 1 + usize::from(!bare);
+        assert_eq!(fruits.len(), each * organ.instances.len());
+    }
+}
+
+/// Its scales are written as they stand, in the colour they have come to, and
+/// its stalk runs into it without a cup.
+#[test]
+fn a_cone_is_written_as_open_and_as_ripe_as_it_is() {
+    let mut widths = Vec::new();
+    for (at, name) in [(0.3, "flower.cone.green"), (0.85, "flower.cone.ripe")] {
+        let family = coned(at);
+        let organ = mesh::drawn(&family).unwrap().organ.unwrap();
+        let g = exported(&family, false);
+        let cones = whole(&g, name);
+        assert_eq!(cones.len(), organ.instances.len(), "{name}");
+        assert!(whole(&g, "flower.cup").is_empty());
+        assert!(whole(&g, "flower.stalk").len() >= cones.len());
+        let mesh = g.array("meshes").iter().find(|m| m["name"] == name);
+        let drawn = &mesh.unwrap()["primitives"][0];
+        let points = g.floats(drawn["attributes"]["POSITION"].as_u64().unwrap() as usize);
+        let open = f64::from(organ.instances.scales[0][1]) / 255.0;
+        let nearest = (2.0 * open).round() / 2.0;
+        for (k, p) in points.chunks_exact(3).enumerate() {
+            let own = organ.element.posed(k, nearest);
+            let off = Vec3::new(p[0].into(), p[1].into(), p[2].into()) - own;
+            assert!(off.length() < 1e-6, "corner {k} is {} m off", off.length());
+        }
+        // The mesh keeps the corners of the petals that fell, which none draws.
+        let stands = |k: &usize| organ.element.hinges[*k][1] != [0.0; 3];
+        let scales = (0..points.len() / 3).filter(stands);
+        let wide = scales.map(|k| points[3 * k].hypot(points[3 * k + 2]));
+        widths.push(wide.fold(0.0, f32::max));
+    }
+    assert!(widths[1] > 1.1 * widths[0], "{widths:?} m wide");
+}

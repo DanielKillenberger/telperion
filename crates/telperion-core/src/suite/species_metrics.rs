@@ -573,9 +573,7 @@ fn glimpse_agrees(family: &telperion_core::Family) {
     }
     // A share of an angle near level means nothing, so this one is held in
     // degrees; past 40 that is stricter than the 5 % it was (host, 27 Dec 2026).
-    // The glimpse is off by, at seeds 1 to 7: birch 0.2, 0.5, 1.2, 0.1, 0.9,
-    // 1.2, 0.6, its middle leaf at 6 to 10; cherry 0.4 at seed 6, else 0, at
-    // -16 to -21.
+    // Of 24 birches and 24 cherries the glimpse is off by 1.6 at worst.
     let hang = |m: &serde_json::Value| m["leaf_hang_deg"]["value"].as_f64().unwrap();
     let (a, b) = (hang(&whole), hang(&seen));
     assert!((a - b).abs() < 2., "leaf_hang_deg: {a} and {b}");

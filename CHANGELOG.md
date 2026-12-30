@@ -2,6 +2,93 @@
 
 ## Unreleased
 
+### Trees in Unreal bear their fruit
+
+**Cherries, coconuts, pods and cones now show in Unreal in the season they show in the browser.** This is for the Unreal plugin. Until now it drew the flowers alone. You change no code.
+
+- **Fruit grows, ripens and falls as you move the season**, and its stalk bends under it. A cut or fallen piece keeps its fruit.
+- **Cones hang closed and green, open when they are ripe**, and stay for as many years as the family says. A family states its cones' colour with `/material/fruitRed`, `fruitGreen` and `fruitBlue`; the default is a cherry's red.
+- **On a tree that flowers all year, each cluster flowers in its own month.**
+- **A tree that bears fruit takes 80 bytes of the card's memory a flower.** One without takes 16 KB.
+- **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
+- **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
+
+### A leaf seen from close by has no see-through patches
+
+**Narrow leaves no longer let the sky through in pale squares, and the middle of a fan palm's leaf is solid.** You saw it on the Chinese windmill palm, the frangipani, the teak and the rubber tree when you stood close. You change no code. From 20 metres on a crown covers what it did, to within 0.6 %. In a forest the nearest leaves can still be pale at their tips.
+
+### Joined leaflets with teeth, lobes or a drip tip are whole
+
+This is for a leaf you make with `leafletJoin` above 0. You change no code, and every named tree is the same as before.
+
+- **No gaps open between the leaflets close to the stalk.** They did where leaflets joined by less than a tenth had teeth, lobes, rays or a drip tip.
+- **A leaflet no longer pinches to a point halfway up its tip.** It did where leaflets were joined by about 0.4 or more. Such leaves run out a little wider or narrower than before, also without a drip tip.
+
+### Fruit no longer jumps
+
+You change no code, and every named tree is the same as before.
+
+- **A fruit moves to its place a little each day.** In some clusters single fruits jumped by up to 16 cm from one quarter of an hour to the next. It showed on trees of your own that bear fruit in clusters, such as a coconut or a hawthorn.
+- **Fruit in a cluster stands a little differently than before.** The flowers stand where they stood.
+
+### Leaves in Unreal keep their outline
+
+**A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.
+
+- **`FoliageLodPixelError` is now 1 instead of 6.4.** It is how many pixels a coarser leaf may be off. At 6.4 a beech's leaves were diamonds from 1.6 m away, and an oak's had lost their lobes at 5 m.
+- **It costs frame time**: with one beech or oak 5 m away a frame takes 9 to 13 % longer, with 16 beeches 9.6 %.
+- **To have the time back, set it higher.** 3 costs less, but a beech's leaves show corners from 5 m away. 6.4 is the setting until now. A tree you saved with a value of its own keeps it.
+
+### Fruit, twigs and needles stay on the tree through the winter
+
+You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before, but for the Yoshino cherry: its birthday is in spring.
+
+- **What stands on 31 December stands on 1 January.** Until now a spruce lost nine of ten cones that night, and a tenth of its twigs with their needles. Ripe fruit now hangs on the twig it grew on until it falls.
+- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.
+- **Bare boughs no longer rise when the leaves fall.** They stand as the leaves bent them until the next ones come.
+- **Play Year in the Studio grows the tree again from its seed**, in under a second for every named tree. The one you see stays until then.
+- **In C, `telperion_session_build_mesh` refuses an autumn or winter day** once the session has grown the spring after it. `telperion_session_build_seasonal_mesh` still draws it. [What to change](docs/migration-next.md).
+
+### Twigs of one branch differ in strength
+
+You change no code. The same seed grows a slightly different tree, a saved one too.
+
+- **A branch bears a few long, stout shoots among many short, thin ones**, and their ends are not all one width. All used to be nearly alike. Strength follows the light a shoot grows into, its place on its branch and its own draw. One that stands upright or grows out beyond the crown strays little from its species' length, so trees stay about as tall and as wide as they were, young ones too.
+- **A tree carries the same leaf area on about as much wood**, within 5 % of what it had. The Japanese maple has 5 to 7 % more leaves and the weeping willow 7 to 8 %, each a little smaller.
+- **A twig whose foot only grazes a cut stays**, on the tree you see and on the one grown again. The live cut took it and the regrown tree had it back.
+- **A slim tree keeps its breadth from afar.** In a forest a distant Italian cypress was drawn up to a third too narrow in the middle and too wide at its tip, so its bark showed through. Leaf groups are now sized height by height.
+- **A tree fills up evenly as you walk up to it in a forest.** Most of the change used to come in the first tenth of the way; a birch's largest step falls from 22 % of the picture to 15 %.
+- **Line of sight allows for leaves that crowd.** `telperion/sight` took the leaves in each cell of its grid as spread evenly, and so hid a little too much. Behind a birch at half its height the mean error falls from 0.070 to 0.064. Making a sight object takes 0.05 to 0.1 s longer for most trees, once a model, and less time than before for a palm; a question takes as long as before.
+
+### Play starts at once in Unreal
+
+**A level with trees no longer stands still while they are made.** This is for the Unreal plugin. The trees are the same.
+
+- **Each tree appears when it is ready**, the one nearest the player first.
+- **A game that reads a tree right after `BeginPlay` has to wait for it.** Ask `IsTreeReady`, or bind the new event `OnTreeReady`, which also says when a tree cannot be made. [What to change](docs/migration-next.md).
+- **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
+- **New in C: `telperion_start_threads(count)`** sets how many threads bake and cut. Until now it was one for every core of the computer, and a game that ran meanwhile had to wait for one. The plugin starts as many as Unreal has background workers, two fewer than the computer has threads, and they give way to the game.
+
+### Neighbours can be taller
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/neighbourHeight`** is how tall the wood stands that `neighbourCloseness` puts round a tree, as a share of the tree's own height. It was always half; that is the default. At 0.6 or 0.7 a forest tree gets a longer bare trunk, shorter limbs and a narrower crown. The beech starves from about 0.85 up.
+- **It does nothing where `neighbourCloseness` is 0**: a tree alone has no neighbours.
+- In the Studio it is "Height of the neighbours", under Trunk.
+
+### Trees bear woody cones that stay for years
+
+You change no code, and every tree you have looks as before. Two new rows under `/bloom` do nothing until you set them.
+
+- **A flower's inner petals can become a cone's scales.** `/bloom/axisGrowth`, from 0 to 1, spreads them up the fruit in a spiral. `/bloom/stamenLength` and `/bloom/stamenWidth` are a scale's size, `/bloom/open` how far it leans out when the cone opens.
+- **They can stay when the petals fall.** `/bloom/persistence` is how long, in years, up to 30. A cone is green and shut, then brown, then opens. Above one year last year's cones stand on the older wood, beside this year's.
+- **One set of rows makes many kinds**: a pine's, spruce's or larch's cone, an alder's, a sugar pine's of 40 cm, a tulip tree or magnolia with a flower and then a cone, and the leafy bract a hornbeam's nut hangs by.
+- **`/bloom/stamenWidth` goes to 5 cm** instead of 1 cm.
+- **Three.js, the Studio, line of sight and glTF files show the cones.** Three.js turns the scales on the card, with one more file of 7 KB, `three-cone.js`, fetched only for a tree with cones. A glTF file holds each cone as it stands that day, in the nearest of three openings and three colours. Unreal shows no fruit yet, and no cones.
+- **Keep the fruit thin inside a cone** with a low `/bloom/ovaryExpansion`: a thick one hides short scales.
+- Not yet: the three points of a hornbeam's bract, which has two at most, and purple young cones. An open pine cone is a little hollow at its foot.
+
 ### Shoots can harden into thorns
 
 You change no code, and no tree changes until you ask for it.
@@ -9,6 +96,18 @@ You change no code, and no tree changes until you ask for it.
 - **New: `/traits/form/shootHardening`**, from 0 to 1, says how readily a young shoot's tip dies back into a thorn, as a blackthorn's do. The shoot stops short and its end is bare wood that comes to a point. Short shoots harden first; at 1 every shoot does, and every limb runs out in a thorn until its bud grows on.
 - **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
 - **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
+
+### Trunks and canes can bear prickles
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/prickleDensity`** is how many cones of cork a square metre of young bark bears, as on a kapok or a silk floss tree. About 300 looks like a lightly armed silk floss trunk, 500 to 800 like a heavily armed one.
+- **`prickleLength`, `prickleHook` and `prickleLife`** beside it say how far an old one stands out in metres, how far their points bend back, and how many years one lasts. Each keeps growing while it lives, so large ones stand among small ones.
+- **They age with the bark.** As a trunk widens, its prickles move apart and new ones grow on the new bark between them. In the end they wear down and drop, so an old trunk is nearly bare while its young limbs are still armed.
+- **New: `prickleEarly`**, from 0 to 1, puts them on young shoots too, as on a dog rose or a blackberry. At 1 they come with the shoot, are full grown in its first season, and older bark brings no more. A cane 7 mm thick with 100 to a metre takes a `prickleDensity` of about 4,500.
+- **On thin wood a prickle is narrow**, so that its foot is no wider than the cane, and it grows to three times the cane's radius at the most.
+- **Studio, three.js and glTF files carry them.** In three.js they are one more instanced mesh, named `prickles`; `tree.cut` and the wind take them along. A stored tree output has none until you build it again.
+- **Unreal does not draw them yet.**
 
 ### In three.js each stem a cut lets go of falls by itself
 
@@ -36,6 +135,8 @@ You change no code. The plane is the only shipped tree that looks different: its
 - **A palmate leaf has as many main veins as its species**: `mainVeins`, 1 to 11, under `/element`. It was always seven.
 - **`lobeDepth` cuts between those veins too**: at 0 the blade is whole, as a redbud's, at 1 it is separate rays, as a Japanese maple's.
 - **Lobes end pointed or round**: `lobeBluntness`, 0 to 1. If you write parameters by hand and use `lobeCount` with round lobes, set it to 1; at its default of 0 they are pointed, as a red oak's.
+- **New: `cordation`** grows the blade back past the end of its stalk, in two lobes with a notch between them, as a lime's or a redbud's: the share of the blade's length behind the stalk, 0 to 0.3. From 0.03 on it also takes away the round knob a palmate leaf has at its stalk. A pointed base grows broad with it. At 0, where every shipped tree stands, no leaf changes.
+- **New: `acumination`** runs the blade's tip out into a narrow drip tip, as a lime's, a birch's or a sacred fig's: the share of the blade's length the tip takes, 0 to 0.35. It is part of `length`, so a leaf keeps its length and loses some area. A palmate leaf does not take it. At 0, where every shipped tree stands, no leaf changes.
 - **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A leaf with rays that is also pressed to its twig (`palmate` and `scaleAppress` both above 0), as no shipped tree has, now loses the gaps between its rays as it becomes a scale. A link you shared opens the same way.
 
 ### Cedars, cypresses, sugi and giant sequoias bear forked shoots
@@ -45,6 +146,7 @@ Every shipped tree looks as before; only trees of your own with `scaleAppress` a
 - **A shoot whose leaves are pressed to it forks into thin cords**, each clothed to its tip: in one plane as a red cedar's (`sprayFlatten` 1) or all round as a sugi's (0). Leaves too long for it, as a monkey puzzle's, leave the shoot whole.
 - **Scales in pairs keep their fan.** `oppositeLeaves` used to close it.
 - **The number of scales follows from their length**, so a shoot of 3 mm scales draws about 9,000 triangles close up. A 40-year hinoki took 18 ms a frame from 6 m in our measurement, a Norway spruce 19.
+- **`sideBudBreak` says how readily such a shoot's side buds open**, new under `/canopy`, 0 to 1. At 1, the default, it opens all its branches; at 0.3 it is a few long ropes, as a sugi's. The buds near the tip open first.
 
 ### Old trees may keep their dead limbs
 
@@ -70,6 +172,20 @@ This is for a tree that is cut and saved: in C, Unreal and Rust. You change no c
 
 - **A drooping limb whose crest just touches the saw falls there, as it did on screen.** Opened again, the tree had the limb back, on one spruce with 850 of its 14,000 needles.
 
+### A palm's fans keep their shape from afar
+
+You change no code. Only a leaf whose leaflets are joined looks different, of the shipped trees the Chinese windmill palm's.
+
+- **A joined leaf seen from afar no longer reaches out past itself.** Some leaves you could ask for drew triangles metres long there.
+- **The windmill palm shows its fans from about 120 to 210 metres away**, where it had lost them. It draws about 9,000 triangles more at those distances.
+
+### Joined leaflets can have a heart-shaped base
+
+This is for a leaf you make with both `leafletJoin` and `cordation` above 0. No shipped tree has one, and no tree you have saved without the two together changes near by.
+
+- **Each leaflet stands on its stalk by its notch, joined or not.** Joined ones stood on the bottom of their lobes, so the leaf jumped by up to 0.3 of a leaflet's length as the join began.
+- **The leaflets grow together from the notch on.** The lobes behind the stalk stay free, so a join shorter than the notch joins nothing.
+
 ### Shadows seen from close by have no squares
 
 You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.
@@ -91,6 +207,13 @@ You change no code, and no shipped tree changes. A palm you saved with both `flo
 - **A thick stalk arches under its fruit** where a thin one hangs. This moves only a cluster that has both a `rachis` and fruit; no preset does.
 - **Unreal shows a palm's flowers but not its fruit**, as on every tree there today.
 - Still missing: the crownshaft, the green sheath a royal palm's clusters hang under.
+
+### A Rust program can have the tree itself
+
+You change no code, and no tree changes. This is for Rust.
+
+- **New: `GrowthSession::tree(at)`** returns the `Tree` that `drawn(at)` builds its meshes from, its cuts among them, for a program that draws its own bark and leaves. It builds none of the tree's meshes, so it is quick. [From Rust](docs/native-entry.md#rust).
+- **The check that classifies the generator's limits reads paths on Windows**, where it failed for every file.
 
 ## 0.7.0
 
