@@ -15,6 +15,9 @@ use telperion_core::{
     },
 };
 
+/// The words of `Config` in `curve.wgsl`.
+const CONFIG_WORDS: usize = 196;
+
 pub(crate) mod cuts;
 mod draw;
 pub(crate) mod faces;
@@ -715,9 +718,9 @@ impl CurveGpu {
         }
     }
 
-    fn config(&self, t: &Target, v: &Viewer) -> [u32; 196] {
+    fn config(&self, t: &Target, v: &Viewer) -> [u32; CONFIG_WORDS] {
         let f = |x: f64| (x as f32).to_bits();
-        let mut c = [0u32; 196];
+        let mut c = [0u32; CONFIG_WORDS];
         c[..4].copy_from_slice(&[f(v.eye.x), f(v.eye.y), f(v.eye.z), f(v.near)]);
         let d = v.forward;
         c[4..8].copy_from_slice(&[f(d.x), f(d.y), f(d.z), f(v.pixels_per_metre)]);
