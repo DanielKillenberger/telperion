@@ -9,6 +9,9 @@ use crate::{
     Error, Result,
 };
 
+mod apart;
+pub use apart::apart;
+
 /// Which runs carry capsules and how closely they fit.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fit {

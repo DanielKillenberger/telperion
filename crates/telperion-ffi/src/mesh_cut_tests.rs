@@ -597,8 +597,19 @@ fn a_named_tool_is_its_eleven_numbers() {
 /// Limbs of this tree have steps of 8 and 19 mm in their outlines. The search
 /// for points to follow one with never ended. An outline that folds has a stop
 /// of its own, the deepest edge of a face's mesh, which this tree does not need.
+/// One cut for each test: a second in the same process finds the memory of the
+/// first in pieces and sometimes takes 100 MiB more.
 #[test]
 fn a_step_in_a_limbs_outline_ends() {
+    follows_a_step(TELPERION_CUT_TOOL_CHAINSAW);
+}
+
+#[test]
+fn a_step_in_a_broken_limbs_outline_ends() {
+    follows_a_step(TELPERION_CUT_TOOL_BREAK);
+}
+
+fn follows_a_step(kind: u32) {
     let grown = Grown::seeded("telperion", &[], 60, 42);
     let mut whole = grown.seasonal();
     let at = 0.6;
@@ -627,16 +638,14 @@ fn a_step_in_a_limbs_outline_ends() {
     whole.wood = sorted(&wood, |_| 0, 1).remove(0);
     drop(wood);
     let region = saw([at as f32, 0., 0.], [-1., 0., 0.]);
-    for kind in [TELPERION_CUT_TOOL_CHAINSAW, TELPERION_CUT_TOOL_BREAK] {
-        let mut tool = unsafe { std::mem::zeroed() };
-        let named = unsafe { telperion_cut_tool(kind, &mut tool) };
-        assert_eq!(named, TelperionStatus::Ok);
-        let [standing, piece] = cut_with(&whole, &grown, &region, &tool).unwrap();
-        let count = |mesh: &TelperionMesh| faces(mesh, 0).vertex_count;
-        println!("{} points on the faces", count(&standing));
-        assert_eq!(count(&standing), count(&piece));
-        assert!(count(&standing) < 2_000_000);
-    }
+    let mut tool = unsafe { std::mem::zeroed() };
+    let named = unsafe { telperion_cut_tool(kind, &mut tool) };
+    assert_eq!(named, TelperionStatus::Ok);
+    let [standing, piece] = cut_with(&whole, &grown, &region, &tool).unwrap();
+    let count = |mesh: &TelperionMesh| faces(mesh, 0).vertex_count;
+    println!("{} points on the faces", count(&standing));
+    assert_eq!(count(&standing), count(&piece));
+    assert!(count(&standing) < 2_000_000);
 }
 
 /// A tree that was cut and grew on shows its cut wood in every mesh built of

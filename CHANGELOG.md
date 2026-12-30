@@ -11,6 +11,14 @@ You change no code. Trees near their full height look different, and three small
 - **Of the 23 trees that come with Telperion, 20 stay within 3 % in height, spread and leaves** at the age they are shown at. The red frangipani, the American witch hazel and the common hawthorn change by more. The frangipani is lower by a tenth and bears half as many leaves again.
 - **A saved tree grown past its middle age may come out lower.** To get the height back, raise `heightScale`.
 
+### Boughs that pass close by fall without a push
+
+**When you saw between two boughs that pass close by each other, the pieces no longer push apart.** Their colliders reached into each other where the wood did not, by up to 24 mm on an old oak. This is for the Unreal plugin and for C. You change no code.
+
+- **Only colliders that would touch get shorter.** All others stay as they were, and so does a tree nobody cut.
+- **In Unreal thin limbs may still overlap a little**, by about 1 cm, as no collider there is thinner than 1.5 cm.
+- **Two limbs that have grown through each other still push apart**, by up to 72 mm on that oak. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
+
 ### Trees in flower and in fruit draw faster in Unreal
 
 **The flowers of a cherry in bloom or in fruit cost far less to draw from a distance.** This is for the Unreal plugin. You change no code and see no difference.

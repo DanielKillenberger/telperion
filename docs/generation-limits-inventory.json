@@ -48,6 +48,48 @@
     "reason": "Walks a run's kept rings once, each capsule ending on a later ring; it ends at the run's last ring, not at a count."
   },
   {
+    "path": "crates/telperion-core/src/colliders/apart.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A ring's projection onto a capsule's segment stays between its two ends; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/apart.rs",
+    "site": "const CLOSE : f64 = 0 . 005 ;",
+    "classification": "numeric",
+    "reason": "How far two capsules of two bodies may reach into each other before they are halved; it changes colliders alone and limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/apart.rs",
+    "site": "for x in from [ 0 ] . . = to [ 0 ] {",
+    "classification": "algorithm",
+    "reason": "Walks the grid cells a capsule's box lies in, to find the capsules near it; it leaves none out."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/apart.rs",
+    "site": "for y in from [ 1 ] . . = to [ 1 ] {",
+    "classification": "algorithm",
+    "reason": "Walks the grid cells a capsule's box lies in, to find the capsules near it; it leaves none out."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/apart.rs",
+    "site": "if det > 0 . 0 & & ( 0 . 0 . . = 1 . 0 ) . contains ( & s ) & & ( 0 . 0 . . = 1 . 0 ) . contains ( & t ) {",
+    "classification": "algorithm",
+    "reason": "Asks whether two lines come nearest within both segments; otherwise an end of one is nearest. It limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/apart.rs",
+    "site": "if p . to - p . from < 2 {",
+    "classification": "algorithm",
+    "reason": "Whether a ring lies between a piece's ends: at none it can be halved no more. It limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/apart.rs",
+    "site": "if reach ( & two [ 0 ] . is , & two [ 1 ] . is ) < = most {",
+    "classification": "algorithm",
+    "reason": "Whether two capsules are clear of each other, or no deeper than they were. It limits no population."
+  },
+  {
     "path": "crates/telperion-core/src/envelope.rs",
     "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",

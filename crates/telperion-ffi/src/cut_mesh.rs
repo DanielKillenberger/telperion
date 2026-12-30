@@ -2,6 +2,7 @@
 //! moves: the wood parts where the tool went, each leaf, flower and collider
 //! goes with its limb, and both halves show the years the grower wrote down.
 
+mod bodies;
 mod hang;
 pub(crate) mod stems;
 
@@ -74,6 +75,8 @@ pub(crate) struct Fell {
     order: Vec<u32>,
     /// Capsules down to its twigs, for stems of thin wood.
     pub(crate) fine: Vec<TelperionCapsule>,
+    /// How wide each of these was before a cut halved it.
+    wide: Vec<f32>,
 }
 
 impl Cut {
@@ -514,7 +517,11 @@ pub(crate) fn cut_in_two(
         Some(fine) => capsules(curve, fine, &cut),
         None => capsules(curve, &fine_capsules(curve, run_to_limb)?, &cut),
     };
-    let [fine, fallen] = fine;
+    let [fine, mut fallen] = fine;
+    let mut thick = capsules(curve, &mesh.capsules, &cut);
+    let stems = curve.stems(&cut.parting, kept);
+    let [stands, falls] = &mut thick;
+    let wide = bodies::keep_apart(curve, &stems, stands, [falls, &mut fallen]);
     let order = orders(curve).map_err(map_core_error)?;
     let order = cut.ends.shown.iter().map(|end| order[end.run as usize]);
     let mut fell = Some(Fell {
@@ -523,6 +530,7 @@ pub(crate) fn cut_in_two(
         run_to_limb: run_to_limb.to_vec(),
         order: order.collect(),
         fine: fallen,
+        wide,
     });
     let mut fine = Some(fine);
 
@@ -534,7 +542,7 @@ pub(crate) fn cut_in_two(
     let [leaves, organs] = Hang::of(curve, run_to_limb, falls).shared(mesh, 2);
 
     let halves = sides.into_iter().zip(levels).zip(leaves).zip(organs);
-    let halves = halves.zip(capsules(curve, &mesh.capsules, &cut)).zip(faces);
+    let halves = halves.zip(thick).zip(faces);
     let parting = &cut.parting;
     let halves = halves.enumerate().map(|(side, all)| {
         let (((((wood, levels), leaves), organs), capsules), faces) = all;
