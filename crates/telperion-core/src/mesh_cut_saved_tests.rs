@@ -1,5 +1,6 @@
 //! A cut tree grown again is the tree the player saw.
 use super::*;
+use crate::foliage::Instances;
 use crate::over_seeds::{over_seeds, worst_of};
 use crate::presets::{self, Family};
 use crate::surface::{Curve, Saw};
@@ -33,51 +34,63 @@ fn strays(a: &[Vec3], b: &[Vec3], near: f64) -> Vec<Vec3> {
     a.iter().copied().filter(|&p| !found(p)).collect()
 }
 
-/// The leaves of `tree` laid within a tenth of a millimetre of a saw at `height`,
-/// where they are stored. The grower ends a twig at a joint that near below the
-/// saw, and lays it straight where it is drawn as a curve, so such a leaf may go
-/// with the one and stay with the other.
-fn by_the_saw(tree: &StandingTree, height: f64) -> Vec<Vec3> {
-    let curve = &tree.mesh.curve;
-    let near = |seat: &Seat| {
-        let line = curve.run_points(&curve.runs[seat.run() as usize]);
-        let along = f64::from(seat.along);
-        let above = line.partition_point(|p| p.along < along);
-        let above = above.clamp(1, line.len() - 1);
-        let [a, b] = [&line[above - 1], &line[above]];
-        let share = (along - a.along) / (b.along - a.along);
-        (a.centre.lerp(b.centre, share).y - height).abs() < 1e-4
-    };
-    let seats = tree.leaves.iter().enumerate();
-    let there = seats.filter(|(_, seat)| seat.as_ref().is_some_and(near));
-    let place = |(k, _)| tree.mesh.foliage.instances.position(k);
-    there.map(place).collect()
+/// How many leaves differ between a tree as the saw at `height` left it and as
+/// it is built again, and how many more than there were stand there now. Two laid
+/// within a tenth of a millimetre of the saw may: the grower ends a twig at a
+/// joint that near below it, and lays it straight where it is drawn as a curve.
+fn differ([was, is]: [&[Vec3]; 2], height: f64) -> f64 {
+    let near = |p: &Vec3| (p.y - height).abs() <= 1e-4;
+    let [lost, new] = [strays(was, is, 1e-3), strays(is, was, 1e-3)];
+    let [lost_near, new_near] = [&lost, &new].map(|of| of.iter().filter(|p| near(p)).count());
+    let far = lost.len() + new.len() - lost_near - new_near;
+    let more = is.len().saturating_sub(was.len() + new_near);
+    let by = lost_near + new_near;
+    if by > 0 {
+        println!("{by} leaves by the saw differ");
+    }
+    (more + far + by.saturating_sub(2)) as f64
 }
 
-/// How many leaves differ between a tree as the saw left it and as it is built
-/// again, and how many more than there were stand there now. Of those `by` the
-/// saw two may: more count as well.
-fn differ([was, is]: [&[Vec3]; 2], by: &[Vec3]) -> f64 {
-    let gone = |a: &[Vec3], b: &[Vec3]| -> [usize; 2] {
-        let odd = strays(a, b, 1e-3);
-        let far = alone(&odd, by, 1e-3);
-        [far, odd.len() - far]
+/// Where each leaf of `session` was laid at `age`, in the mesh's order. Its
+/// stored place lies some tenths of a millimetre off, by its key.
+fn laid(session: &GrowthSession, age: f64, _: &Instances) -> Vec<Vec3> {
+    let season = session.standing_at(age).unwrap();
+    let tree = session.tree_at_season(season, pipeline::Detail::FULL, None);
+    let (family, mut tree) = tree.unwrap();
+    let request = pipeline::Request {
+        season: Some(family.bloom.phase(age)),
+        age: Some(age),
+        laid: true,
+        ..pipeline::Request::mesh()
     };
-    let [lost, new] = [gone(was, is), gone(is, was)];
-    let (far, near) = (lost[0] + new[0], lost[1] + new[1]);
-    let more = is.len().saturating_sub(was.len() + new[0] + new[1]);
-    if near > 0 {
-        println!("{near} of {} leaves by the saw differ", by.len());
-    }
-    (more + far + near.saturating_sub(2)) as f64
+    let outputs = pipeline::from_tree(&family, &mut tree, request, 0.0).unwrap();
+    let laid = outputs.leaves.unwrap().laid.unwrap().into_iter();
+    let place = |p: [f32; 3]| {
+        let [x, y, z] = p.map(f64::from);
+        Vec3::new(x, y, z)
+    };
+    laid.map(place).collect()
 }
 
 /// What stands of the leaves of `tree`, of `age`, once `cuts` have gone through
 /// it one after the other, and the limbs the last ends: as it was parted, and
 /// as it is built again.
-fn cut(mut tree: StandingTree, age: f64, cuts: &[f64]) -> [(Vec<Vec3>, Curve); 2] {
+fn cut(tree: StandingTree, age: f64, cuts: &[f64]) -> [(Vec<Vec3>, Curve); 2] {
+    cut_at(tree, age, cuts, |_, _, leaves| {
+        (0..leaves.len()).map(|k| leaves.position(k)).collect()
+    })
+}
+
+/// The same, with each leaf where `places` says.
+fn cut_at(
+    mut tree: StandingTree,
+    age: f64,
+    cuts: &[f64],
+    places: impl Fn(&GrowthSession, f64, &Instances) -> Vec<Vec3>,
+) -> [(Vec<Vec3>, Curve); 2] {
     let tool = CutTool::CHAINSAW;
     let mut limbs = None;
+    let was = places(&tree.session, age, &tree.mesh.foliage.instances);
     for &height in cuts {
         let severed = tree.cut(&above(height), &tool).unwrap();
         limbs = severed.map(|severed| severed.limbs);
@@ -88,13 +101,11 @@ fn cut(mut tree: StandingTree, age: f64, cuts: &[f64]) -> [(Vec<Vec3>, Curve); 2
     let detail = pipeline::Detail::FULL;
     let again = tree.session.mesh_with_detail(age, detail, None);
     let again = again.unwrap().0;
-    let parted = &tree.mesh.foliage.instances;
-    let stand = (0..parted.len()).filter(|&k| tree.leaves[k].is_some());
-    let leaves = &again.foliage.instances;
-    let leaves = (0..leaves.len()).map(|k| leaves.position(k)).collect();
+    let is = places(&tree.session, age, &again.foliage.instances);
+    let stand = (0..was.len()).filter(|&k| tree.leaves[k].is_some());
     [
-        (stand.map(|k| parted.position(k)).collect(), limbs.unwrap()),
-        (leaves, again.curve),
+        (stand.map(|k| was[k]).collect(), limbs.unwrap()),
+        (is, again.curve),
     ]
 }
 
@@ -260,10 +271,9 @@ fn a_new_leader_keeps_its_needles_for_the_year() {
             let mut family = family.clone();
             family.skeleton.seed = seed;
             let tree = StandingTree::grow(family).unwrap();
-            let by = by_the_saw(&tree, height);
-            let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
+            let [(parted, _), (again, _)] = cut_at(tree, 25.0, &[height], laid);
             assert!(parted.len() > 1000);
-            differ([&parted, &again], &by)
+            differ([&parted, &again], height)
         };
         over_seeds(&format!("needles over {height} m"), 24, 0.0, moved).holds(24, 0.0);
     }
@@ -366,10 +376,9 @@ fn a_shoot_the_saw_meets_inside_its_bearer_stays() {
     let mut family = birch(20.0);
     family.skeleton.seed = 22;
     let tree = StandingTree::grow(family).unwrap();
-    let by = by_the_saw(&tree, 3.46);
-    let [(parted, _), (again, _)] = cut(tree, 20.0, &[3.46]);
+    let [(parted, _), (again, _)] = cut_at(tree, 20.0, &[3.46], laid);
     assert!(parted.len() > 1000);
-    assert_eq!(differ([&parted, &again], &by), 0.0);
+    assert_eq!(differ([&parted, &again], 3.46), 0.0);
 }
 
 /// Leaves that stand on the limb's own wood, as a hawthorn's do. A cut sets the
@@ -389,10 +398,9 @@ fn leaves_on_a_limb_s_own_wood_stay_where_the_saw_left_them() {
             let mut family = family.clone();
             family.skeleton.seed = seed;
             let tree = StandingTree::grow(family).unwrap();
-            let by = by_the_saw(&tree, height);
-            let [(parted, _), (again, _)] = cut(tree, 20.0, &[height]);
+            let [(parted, _), (again, _)] = cut_at(tree, 20.0, &[height], laid);
             assert!(parted.len() > 1000);
-            differ([&parted, &again], &by)
+            differ([&parted, &again], height)
         };
         over_seeds(&format!("leaves under {height} m"), 24, 0.0, gone).holds(24, 0.0);
     }
@@ -574,6 +582,28 @@ fn a_palm_leaved_along_its_stem_keeps_the_leaves_below_the_cut() {
             assert_eq!(apart, [0, 0]);
         }
     }
+}
+
+/// Where each leaf was laid is told with the motion rig and without, and a
+/// request for no leaves tells none.
+#[test]
+fn a_palm_tells_where_its_leaves_were_laid_without_the_motion_rig() {
+    let mut palm = presets::by_identity("date-palm").unwrap();
+    palm.age = 10.0;
+    let laid = |motion, leaves| {
+        let request = pipeline::Request {
+            laid: true,
+            motion,
+            leaves,
+            ..pipeline::Request::mesh()
+        };
+        let leaves = pipeline::build(&palm, request).unwrap().outputs.leaves;
+        leaves.map(|l| (l.instances.len(), l.laid.unwrap_or_default()))
+    };
+    let (count, places) = laid(false, true).unwrap();
+    assert!(count > 1000 && places.len() == count);
+    assert!(laid(true, true).unwrap().1 == places);
+    assert!(laid(false, false).is_none_or(|(_, places)| places.is_empty()));
 }
 
 #[test]
