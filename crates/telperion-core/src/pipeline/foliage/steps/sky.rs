@@ -24,46 +24,47 @@ pub(in crate::pipeline) fn cover(e: &Element) -> f64 {
     seen_from(e, (LOOKS / triangles).clamp(3, 24))
 }
 
-/// The leaf an element is, one side of it, over the surface that draws it.
-fn share(e: &Element) -> f64 {
-    let share = e.anatomy.as_ref().map(|a| a.share);
-    share.map_or(1., |s| s.side * s.within)
+/// One side of the leaf over the surface that draws it.
+fn side(e: &Element) -> f64 {
+    e.anatomy.as_ref().map_or(1., |a| a.share.side)
 }
 
 /// The triangles `cover` looks at, all sides together. A shoot of so many that
 /// only three sides are left is bushy, and hides nearly the same from each.
 const LOOKS: usize = 300_000;
 
-/// `cover` from so `many` directions.
+/// `cover` from so `many` directions. The leaves lying apart are counted by the
+/// same cells as the sky they hide, so a leaf narrower than a cell is missed by
+/// both alike, and one that lies in front of nothing gives 1 at any width.
 fn seen_from(e: &Element, many: usize) -> f64 {
     let (points, triangles) = (e.finest(), e.indices.as_chunks::<3>().0);
     let sky = Sky::about(points.iter().copied());
     let cut = Cut::of(e);
     let on = e.coords.as_chunks::<2>().0;
     let mut placed = Vec::with_capacity(points.len());
-    let (mut hidden, mut apart) = (0., 0.);
-    for (k, view) in around(many).enumerate() {
-        let screen = sky.screen(view).turned(k as f64);
+    let (mut hidden, mut apart) = (0, 0);
+    for view in around(many) {
+        let screen = sky.screen(view);
         placed.clear();
         placed.extend(points.iter().map(|&p| screen.place(p)));
         let mut hit = [0_u128; GRID];
         for t in triangles {
             let [a, b, c] = t.map(|i| placed[i as usize]);
-            apart += 0.5 * ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)).abs();
             let on = cut.as_ref().map(|cut| (cut, t.map(|i| on[i as usize])));
             let holds = on.map(|(cut, on)| {
                 move |row, column| cut.holds(between(&on, nearest(&[a, b, c], row, column)))
             });
             scan([a, b, c], |row, from, to| {
-                hit[row] |= held(&holds, row, from, to)
+                let cells = held(&holds, row, from, to);
+                apart += u64::from(cells.count_ones());
+                hit[row] |= cells;
             });
         }
-        hidden += f64::from(cells(&hit));
+        hidden += u64::from(cells(&hit));
     }
-    apart *= share(e);
-    match apart > 0. {
-        true => hidden / apart,
-        false => 1.,
+    match apart {
+        0 => 1.,
+        _ => hidden as f64 / (apart as f64 * side(e)),
     }
 }
 
@@ -244,22 +245,6 @@ struct Screen {
 }
 
 impl Screen {
-    /// The grid turned about the line of sight and shifted by part of a cell,
-    /// another way for each view `k`. A leaf narrower than a cell can lie
-    /// between two columns of one grid, and does not in the next.
-    fn turned(self, k: f64) -> Self {
-        let (sin, cos) = (k + 0.5).sin_cos_fixed();
-        let (right, up) = (self.right, self.up);
-        let (right, up) = (right * cos + up * sin, up * cos - right * sin);
-        let part = |by: f64| ((k + 0.5) * by).fract() * self.cell;
-        Self {
-            right,
-            up,
-            centre: self.centre + right * part(0.754_877_666) + up * part(0.569_840_291),
-            ..self
-        }
-    }
-
     /// Where a point falls, in cells.
     fn place(&self, p: Vec3) -> (f64, f64) {
         let p = (p - self.centre) / self.cell;

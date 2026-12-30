@@ -36,7 +36,7 @@ impl Counted {
     ) -> Self {
         Self {
             leaf: ElementParams {
-                axial_segments: 12,
+                axial_segments: 24,
                 cross_segments: 4,
                 ..leaf
             },

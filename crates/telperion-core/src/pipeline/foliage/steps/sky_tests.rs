@@ -50,7 +50,9 @@ fn a_flat_leaf_covers_all_of_its_leaf_however_it_stands() {
 /// Narrower than a cell of the grid, a leaf is still seen, and by degree.
 #[test]
 fn a_leaf_as_thin_as_a_thread_covers_all_of_its_leaf() {
-    for width in [0.002, 0.004, 0.006, 0.008_15, 0.008_2, 0.02] {
+    for width in [
+        0.0005, 0.002, 0.004, 0.004_33, 0.006, 0.008_15, 0.008_2, 0.02,
+    ] {
         let blade = build_element(ElementParams {
             card: true,
             length: 1.,
@@ -59,8 +61,11 @@ fn a_leaf_as_thin_as_a_thread_covers_all_of_its_leaf() {
             curl: 0.,
             ..Family::default().element
         });
-        let share = cover(&blade.unwrap());
-        assert!((share - 1.).abs() < 0.02, "{width} m wide: {share}");
+        let blade = blade.unwrap();
+        for (lean, turn) in [(0., 0.), (0.7, 0.3), (2.2, 2.9)] {
+            let share = cover(&turned(blade.clone(), lean, turn));
+            assert!((share - 1.).abs() < 0.01, "{width} m wide: {share}");
+        }
     }
 }
 

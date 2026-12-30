@@ -4,7 +4,7 @@
 
 ### Conifers with overlapping leaves close their crowns
 
-**Yews, sequoias, cypresses and cedars no longer stand open.** Their leaves lie over one another on the shoot. The tree counted every one in full, took its crown for closed and was drawn too thin. You change no code. `fineShootLeafM2` now says what a shoot's leaves cover, and as many are drawn as cover it.
+**Yews, sequoias, cypresses and cedars grow a fuller crown.** Their leaves lie over one another on the shoot. The tree counted every one in full, took its crown for closed and was drawn too thin. You change no code. `fineShootLeafM2` now says what a shoot's leaves cover, and as many are drawn as cover it.
 
 - **Every tree grows the same wood as before.** Saved trees and links open unchanged.
 - **More leaf is drawn where leaves overlap:** three times as much on a hinoki or a red cedar, twice on a giant sequoia, a third more on a rubber tree or an umbrella thorn, a tenth more on a Scots pine, under 4 % on a broadleaf whose leaves lie apart.
