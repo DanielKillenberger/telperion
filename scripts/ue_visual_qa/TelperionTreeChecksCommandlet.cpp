@@ -365,6 +365,10 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
             CheckBlossoms(Stage, { Family });
         }
     }
+    if (Wanted(TEXT("Fruit")))
+    {
+        CheckFruit(Stage, { TEXT("yoshino-cherry"), 7, 12 });
+    }
     if (Wanted(TEXT("Autumn")))
     {
         CheckAutumn(Stage, { TEXT("japanese-maple"), 7, 20 }, false);

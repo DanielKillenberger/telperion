@@ -30,8 +30,8 @@ pub mod foliage {
     };
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::foliage::{
-        bloom_box, enlarged, pedicel_line, rachis_line, rachis_low, rachis_triangles, Develops,
-        Section,
+        bloom_box, enlarged, pedicel_line, rachis_line, rachis_low, rachis_triangles, Clusters,
+        Develops, OrganPlace, OrganYear, Section, Stage, Stages, Stretch, STAGE_SAMPLES,
     };
     pub mod margin {
         pub use crate::pipeline::foliage::margin::{

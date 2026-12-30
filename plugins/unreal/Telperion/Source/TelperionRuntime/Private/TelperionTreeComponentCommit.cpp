@@ -45,6 +45,7 @@ FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthS
     FTelperionDraftSettings Out;
     Out.Seed = Seed;
     Out.LodPixelError = FoliageLodPixelError;
+    Out.SeasonNow = CachedSeasonState.season_now;
     Out.bStaticWood = bUseStaticMeshWood && !bUseCpuPoseFallback;
     Out.bCoarseWood = bEnableMultiLodWood && !bFastGrowthStep;
     Out.bCpuPose = bUseCpuPoseFallback;
@@ -137,6 +138,7 @@ bool UTelperionTreeComponent::CommitFrame(FTelperionTreeDraft& Draft, bool bAnim
     CommitWood(Draft);
     CommitCutWood(Draft);
     CommitElements(Draft);
+    CommitFruit(Draft.Fruit);
     MakeShadowPieces(Draft);
     // Set before the parts that follow reach the renderer, which would else take each of them twice.
     bMaterialParamsDirty = true;
@@ -328,6 +330,46 @@ void UTelperionTreeComponent::CommitFoliage(FTelperionTreeDraft& Draft)
     Take(LeafInstances, Draft.Leaves, TelperionLeafFloats);
     Take(FlowerInstances, Draft.Flowers, TelperionFlowerFloats);
     Take(RachisInstances, Draft.Rachises, TelperionFlowerFloats);
+}
+
+void UTelperionTreeComponent::CommitFruit(FTelperionFruitDraft& Draft)
+{
+    Fruit = Draft.Fruit;
+    FruitTexture = Draft.Texels ? MakeTelperionFruitTexture(MoveTemp(Draft.Texels)) : nullptr;
+    FruitGlide = FruitTexture ? MakeShared<FTelperionFruitGlide>(Draft, FruitGlide.Get()) : TSharedPtr<FTelperionFruitGlide>();
+}
+
+void UTelperionTreeComponent::BindFruit()
+{
+    if (!FlowerMID)
+    {
+        return;
+    }
+    if (!FruitTexture)
+    {
+        // The material outlives the tree it was made for, and would hold that one's texture.
+        UTexture* None = nullptr;
+        if (FlowerMID->Parent && FlowerMID->Parent->GetTextureParameterValue(TEXT("FruitTex"), None))
+        {
+            FlowerMID->SetTextureParameterValue(TEXT("FruitTex"), None);
+            FlowerMID->SetVectorParameterValue(TEXT("FruitPlaces"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+        }
+        return;
+    }
+    FlowerMID->SetTextureParameterValue(TEXT("FruitTex"), FruitTexture);
+    FlowerMID->SetVectorParameterValue(TEXT("FruitPlaces"), FruitGlide->Places());
+    if (Fruit->Bears() && !FlowerMaterial)
+    {
+        FlowerMID->SetVectorParameterValue(TEXT("LeafDeadColor"), Fruit->Skin());
+    }
+}
+
+void UTelperionTreeComponent::MoveFruit(float DeltaTime)
+{
+    if (FruitGlide.IsValid() && bHasCachedSeasonState && FruitGlide->Tick(CachedSeasonState.season_now, DeltaTime, FruitTexture) && FlowerMID)
+    {
+        FlowerMID->SetVectorParameterValue(TEXT("FruitPlaces"), FruitGlide->Places());
+    }
 }
 
 void UTelperionTreeComponent::MakeShadowPieces(const FTelperionTreeDraft& Draft)
