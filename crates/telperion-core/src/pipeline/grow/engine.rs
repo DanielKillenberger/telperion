@@ -695,7 +695,7 @@ impl GrowthSession {
             &mut self.light_scratch,
             &self.external,
             &self.occluders,
-            Wood::around(h_tree, traits.neighbour_closeness, traits.extinction_k),
+            Wood::around(h_tree, traits.neighbours(), traits.extinction_k),
             &self.site_sky,
         )?;
         let column = self.arena.rings.column(self.arena.segs.len())?;
@@ -753,7 +753,7 @@ impl GrowthSession {
                     &mut self.light_scratch,
                     &self.external,
                     &self.occluders,
-                    Wood::around(h_tree, traits.neighbour_closeness, traits.extinction_k),
+                    Wood::around(h_tree, traits.neighbours(), traits.extinction_k),
                     &self.site_sky,
                 )?;
                 let summer = summed(&mut arena, &light);

@@ -27,6 +27,7 @@ mod limb_account;
 mod limb_ends;
 mod mechanics;
 mod pass2;
+mod prickles;
 mod propose;
 mod rest;
 #[allow(unused_imports)]
@@ -93,10 +94,15 @@ pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
 pub(crate) use foliage_pack::place_carried_sprays;
 #[allow(unused_imports)]
 pub(crate) use foliage_pack::CarriedCrown;
+pub(crate) use prickles::Prickles;
+#[cfg(feature = "geometry")]
+pub(crate) use prickles::FOOT as PRICKLE_FOOT;
 #[cfg(feature = "geometry")]
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
+#[cfg(feature = "geometry")]
+pub(crate) use wood_buds::left_by_the_saws;
 pub(crate) use wood_buds::{go_with_the_bark, seat, Buds};
 
 #[cfg(all(test, feature = "geometry"))]

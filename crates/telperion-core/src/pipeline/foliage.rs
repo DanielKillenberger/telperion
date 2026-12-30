@@ -47,6 +47,8 @@ mod station;
 #[cfg(all(test, feature = "geometry"))]
 mod stem_end_tests;
 mod steps;
+#[cfg(feature = "geometry")]
+mod thorn;
 #[cfg(test)]
 use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
@@ -111,6 +113,8 @@ pub use rosette::{frame, rosettes, Rosette, MAX_FRONDS, MAX_LEAFLETS};
 #[cfg(feature = "geometry")]
 pub(crate) use station::axis;
 pub(crate) use steps::complete;
+#[cfg(feature = "geometry")]
+pub(crate) use thorn::thorns;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {

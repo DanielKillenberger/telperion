@@ -6,7 +6,7 @@
 //! change to bark resolution refreshes the committed margins on purpose.
 use std::path::PathBuf;
 
-use telperion_render::{render, Camera, Renderer, Still};
+use telperion_render::Still;
 
 #[allow(dead_code)]
 pub fn masked_agreement(high: &Still, low: &Still, mask: &[(usize, usize)]) -> (f64, f64) {
@@ -34,15 +34,6 @@ pub fn agreement(mut errors: Vec<f64>) -> (f64, f64) {
     let mean = errors.iter().sum::<f64>() / errors.len() as f64;
     errors.sort_by(f64::total_cmp);
     (mean, errors[errors.len() * 95 / 100])
-}
-
-/// A still of a view whose wood budget has settled: a view that asks more
-/// than the budget holds draws coarser for one frame while it grows
-/// (fn-258), so the still is the second frame.
-#[allow(dead_code)]
-pub fn settled(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32) -> Still {
-    render(renderer, camera, width, height).unwrap();
-    render(renderer, camera, width, height).unwrap()
 }
 
 /// Pixels the clay room paints as wood, eroded clear of every silhouette.

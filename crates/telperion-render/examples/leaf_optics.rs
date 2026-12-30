@@ -49,6 +49,7 @@ fn blade(element: Element) -> TreeMesh {
         curve: Default::default(),
         foliage: Foliage { element, instances },
         organ: None,
+        thorns: None,
         bounds: Bounds { min, max },
         motion: Default::default(),
     }

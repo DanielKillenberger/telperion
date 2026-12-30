@@ -346,6 +346,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             curve: Default::default(),
             foliage: Foliage { element, instances },
             organ: None,
+            thorns: None,
             bounds: Bounds { min, max },
             motion: Default::default(),
         };

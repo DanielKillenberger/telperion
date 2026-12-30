@@ -40,6 +40,11 @@ pub const fn default_creep_ratio() -> f64 {
 pub const fn default_reaction_strain() -> f64 {
     1840.0
 }
+/// The tree we draw is the one that got ahead of its neighbours. Chosen by eye
+/// over twelve species.
+pub const fn default_neighbour_height() -> f64 {
+    0.5
+}
 /// Two parts: a fork's primary and one sibling.
 pub const fn default_fork_ways() -> f64 {
     2.0
@@ -137,6 +142,12 @@ pub const fn default_twig_slenderness() -> f64 {
 pub const LEAST_THORN: f64 = 1e-4;
 pub const fn default_thorn_length() -> f64 {
     0.02
+}
+pub const fn default_prickle_length() -> f64 {
+    0.04
+}
+pub const fn default_prickle_life() -> f64 {
+    25.0
 }
 
 pub const fn default_socket_containment() -> f64 {

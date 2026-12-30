@@ -39,6 +39,8 @@ pub(crate) struct Output {
     pub(crate) organ_levels: Vec<u32>,
     pub(crate) organ_hinges: Vec<[[f32; 3]; 2]>,
     pub(crate) organ: Option<foliage::Instances>,
+    /// The prickles on its bark; none where it bears none.
+    pub(crate) prickles: Option<Prickles>,
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
     pub(crate) roots: Vec<f64>,
@@ -49,6 +51,14 @@ pub(crate) struct Output {
     pub(crate) twigs: Option<steps::Twigs>,
     /// The tree's wind solver and limb ids, where motion was asked for.
     pub(crate) motion: Option<Motion>,
+}
+/// Prickles as the binding hands them on: their mesh, how far up it each of its
+/// vertices is, its levels, and where each stands.
+pub(crate) struct Prickles {
+    pub(crate) positions: Vec<f32>,
+    pub(crate) up: Vec<f32>,
+    pub(crate) levels: Vec<u32>,
+    pub(crate) instances: foliage::Instances,
 }
 /// The field's grid as the binding hands it on, one entry a cell in the
 /// grid's order: the flags (wood 1, foliage 2, flowers 4), the leaf
@@ -89,6 +99,12 @@ impl FieldCells {
 }
 /// Texels a side of a leaf's maps where their mean alone is wanted.
 const MEAN_EDGE: u32 = 32;
+
+/// Three f32 a point.
+fn flat(points: &[Vec3]) -> Vec<f32> {
+    let each = |p: &Vec3| [p.x as f32, p.y as f32, p.z as f32];
+    points.iter().flat_map(each).collect()
+}
 
 thread_local! {
     /// The last leaf's outline and roundness, and its mask: a tree built
@@ -307,11 +323,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             "indices": [a.indices.start, a.indices.end],
             "sections": a.sections.iter().map(|r| [r.start, r.end]).collect::<Vec<_>>()
         }));
-        out.element_positions = blade
-            .positions
-            .iter()
-            .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
-            .collect();
+        out.element_positions = flat(&blade.positions);
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
         out.element_levels = blade.level_indices.clone();
@@ -326,12 +338,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     // A window of no length flowers never: its organ has no floret and
     // crosses as none, not as an empty one.
     if let Some(organ) = o.organ.filter(|o| !o.instances.leaves.is_empty()) {
-        out.organ_positions = organ
-            .element
-            .positions
-            .iter()
-            .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
-            .collect();
+        out.organ_positions = flat(&organ.element.positions);
         organ_levels = ladder(&organ.element);
         // A species without a rachis has none to draw.
         let rachis = match f.applied().bloom.rachis > 0.0 {
@@ -344,19 +351,40 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         out.organ_hinges = organ.element.hinges;
         out.organ = Some(organ.instances);
     }
+    let mut prickle_levels = json!([]);
+    let mut prickle_runs = Vec::new();
+    if let Some(thorns) = o.thorns {
+        let foliage::Element {
+            positions,
+            coords,
+            level_indices,
+            ..
+        } = &thorns.foliage.element;
+        prickle_levels = ladder(&thorns.foliage.element);
+        prickle_runs = thorns.runs;
+        out.prickles = Some(Prickles {
+            positions: flat(positions),
+            up: coords.chunks_exact(2).map(|c| c[0]).collect(),
+            levels: level_indices.clone(),
+            instances: thorns.foliage.instances,
+        });
+    }
     if moves {
         let missing = Error::InvalidInput("motion needs the wood's curve and its limbs");
         let (Some(curve), Some(limbs)) = (o.curve.take(), o.motion.take()) else {
             return Err(missing);
         };
         let (wood, organ) = (out.surface.as_ref(), out.organ.as_ref());
-        out.motion = Some(Motion::of(&curve, o.motion_rig, &limbs, wood, organ)?);
+        let hung = (&limbs, &prickle_runs[..]);
+        out.motion = Some(Motion::of(&curve, o.motion_rig, hung, wood, organ)?);
     }
     let reference = out.instances.reference;
-    let organ_reference = out.organ.as_ref().map(|o| {
+    let boxed = |o: &foliage::Instances| {
         let r = o.reference;
         json!({"min": [r.min.x, r.min.y, r.min.z], "extent": [r.extent.x, r.extent.y, r.extent.z]})
-    });
+    };
+    let organ_reference = out.organ.as_ref().map(boxed);
+    let prickle_reference = out.prickles.as_ref().map(|p| boxed(&p.instances));
     let (bloom, material) = (&f.applied().bloom, f.drawn_material());
     let stalks = out.organ.as_ref().map(|_| {
         json!({
@@ -449,6 +477,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // The box the flowers' florets are quantised against; null where
         // the tree grew none.
         "organReference":organ_reference,
+        // The same of the prickles; null where the tree bears none.
+        "prickleReference":prickle_reference,
+        "prickleLevels":prickle_levels,
         // What the flowers' stalks are laid from (`stalk.wgsl`), and the
         // colours of the stalk and of the cup that ends it.
         "organStalks":stalks,

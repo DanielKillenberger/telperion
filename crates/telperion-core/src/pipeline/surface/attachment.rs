@@ -91,12 +91,27 @@ impl AttachmentSurface<'static> {
         Self::selected_with_extra(tree, height, params, SurfaceExtra::default(), None)
     }
 
+    /// The bark of the limbs that `nodes` lie on, for what stands on it.
+    pub(crate) fn under(
+        tree: &Tree,
+        surface: &crate::pipeline::input::SurfaceInput,
+        nodes: &mut dyn Iterator<Item = u32>,
+    ) -> Result<Self> {
+        let mut selected = filled(tree.nodes.len(), false)?;
+        for node in nodes {
+            let unborne = Error::InvalidInput("what stands on bark names a node the tree has not");
+            *selected.get_mut(node as usize).ok_or(unborne)? = true;
+        }
+        let (height, params) = (surface.height, &surface.params);
+        Self::selected_with_extra(tree, height, params, surface.extra, Some(&selected))
+    }
+
     pub(crate) fn selected_with_extra(
         tree: &Tree,
         height: f64,
         params: &SurfaceParams,
         extra: SurfaceExtra,
-        selected: Option<&std::collections::BTreeSet<crate::tree::NodeIdentity>>,
+        selected: Option<&[bool]>,
     ) -> Result<Self> {
         tree.validate_solved()?;
         params.validate()?;
@@ -124,12 +139,7 @@ impl AttachmentSurface<'static> {
         let mut count = 0;
         for (id, path) in paths.runs.iter().enumerate() {
             let nodes = &paths.nodes[path.start..path.end];
-            if selected.is_some_and(|ids| {
-                !nodes
-                    .iter()
-                    .skip(1)
-                    .any(|&i| ids.contains(&tree.nodes[i].identity))
-            }) {
+            if selected.is_some_and(|under| !nodes.iter().skip(1).any(|&i| under[i])) {
                 continue;
             }
             sample_path(
