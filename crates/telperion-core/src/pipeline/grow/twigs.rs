@@ -2107,7 +2107,8 @@ pub(super) fn append_carried_twigs(
         )?;
     }
 
-    if shears.is_none() {
+    // The twigs a cut asks about are laid as they are shown.
+    if shears.as_ref().is_none_or(|s| !s.whole.is_empty()) {
         // Twigs come behind the limbs, each behind its bearer.
         tree.faces.extend(arena.twig_faces(&ended));
     }
