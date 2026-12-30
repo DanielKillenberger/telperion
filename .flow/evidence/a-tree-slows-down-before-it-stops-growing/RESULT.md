@@ -1,6 +1,6 @@
 # A tree slows down before it stops growing: what was measured
 
-30 Dec 2026, on `7000c2a55`, rustc 1.98.1, profile `ci`. "Before" is that commit, "now" the same with this change. The branch has since been put on `dd7f66232`, which leaves the wood of every tree as it was and draws more leaves on some conifers. Every tree is grown from its seed. Heights are in metres.
+30 Dec 2026, on `dd7f66232`, rustc 1.98.1, profile `ci`. "Before" is that commit, "now" the same with this change. Every tree is grown from its seed. Heights are in metres.
 
 ## Height growth ends by degrees
 
@@ -50,8 +50,8 @@ In `a_shaded_limb_goes_as_soon_with_its_tips_resting` the limbs that die are the
 | | Height | Spread | Leaves drawn |
 |---|---|---|---|
 | Red frangipani, 25 y | 3.30 to 2.98 (-10 %) | 2.63 to 2.37 (-10 %) | 3,960 to 1,992 (-50 %) |
-| American witch hazel, 18 y | 3.88 to 3.44 (-11 %) | 1.53 to 1.39 (-9 %) | 584 to 320 (-45 %) |
-| Common hawthorn, 25 y | 5.98 to 5.62 (-6 %) | 7.44 to 7.39 (-1 %) | 214,625 to 196,340 (-9 %) |
+| American witch hazel, 18 y | 3.88 to 3.44 (-11 %) | 1.53 to 1.39 (-9 %) | 588 to 323 (-45 %) |
+| Common hawthorn, 25 y | 5.98 to 5.62 (-6 %) | 7.44 to 7.39 (-1 %) | 215,350 to 197,020 (-9 %) |
 
 The frangipani's leaf area falls by a sixth only; an end keeps its rosette by how long its shoot is, so shorter shoots leave fewer rosettes. The witch hazel is shown in autumn, with few leaves left. The next largest are the London plane (+2.4 % height) and the teak (-2.1 % spread).
 
@@ -60,6 +60,19 @@ The rows of the tall conifers were fitted to the old wall and need reading again
 ![Before and now, side by side](before-and-now.jpg)
 
 From the top, always before and then now: Scots pine at 160 years, birch, sequoia and cedar at 120, seeds 2, 3 and 4, the whole tree and its top; below them the frangipani, the witch hazel and the hawthorn. The frangipani looks worse, thinner in its crown. The witch hazel looks the same, and the hawthorn has another shape.
+
+## Six tests of today are red
+
+GitHub ran every suite on this branch: 17 checks pass, and in the other five exactly these six tests fail. All six pass on `dd7f66232`. Five of them judge one named tree, or the first 16.
+
+| Test | What it finds | The same question asked of more |
+|---|---|---|
+| `across_seed_diversity...` | Heights of 16 Japanese maples vary by 5.6 %, bar 6.0 | Over 64 trees: 5.8 % before, 5.5 % now. The bar held for the first 16 seeds alone |
+| `competition_peers_branch_apart...` | One of two neighbours leans away by 0.044 m, bar 0.05 | Over 27 pairs the mean lean is the same: 0.138 and 0.140 m before, 0.143 and 0.137 now |
+| `stems_start_beside_each_other...` | Two boughs of an oak cut at 6.7 m overlap by 21 mm, bar 5 | The same oak cut at 23 heights: 6 overlap before, by up to 121 mm; 16 now, by up to 122 mm |
+| `a_sawn_dead_limb_shows_its_own_rings...` | The severed piece and its stub show a ring more or less | Of the 24 longest dead limbs 17 differ before, 19 now |
+| `points_once_refused_for_their_plate...` | Points 3 and 10 of 12 no longer cut their roots to the wood | Both were dead stumps before. They live now, and their roots fit |
+| `crown_arrest_walk...` | The top of an arrested acacia is flatter than that of one left to grow by 0.22, bar 0.25 | The arrested top is as flat as before, 0.68. The other one is flatter, 0.46 for 0.42, because its leader slows |
 
 ## Two forms that were tried and dropped
 
