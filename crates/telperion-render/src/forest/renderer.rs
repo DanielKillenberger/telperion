@@ -76,7 +76,8 @@ pub struct ForestMemory {
     pub hero_pool: u64,
     /// The sculpted ground's vertex and index buffers; zero on flat ground.
     pub terrain: u64,
-    /// The undergrowth's meshes, kinds and instances; zero without any.
+    /// The undergrowth's plants, stones and kinds and what is drawn of them;
+    /// zero without any.
     pub undergrowth: u64,
     /// The float picture every pass draws into and its glow textures.
     pub post: u64,
@@ -387,7 +388,8 @@ impl ForestRenderer {
         let terrain = self.terrain.as_ref().map_or(0, |ground| {
             ground.bytes() + self.reflection.as_ref().map_or(0, PlanarReflection::bytes)
         });
-        let undergrowth = self.undergrowth.as_ref().map_or(0, UndergrowthGpu::bytes);
+        let undergrowth = self.undergrowth.as_ref().map_or(0, UndergrowthGpu::bytes)
+            + self.curve_arena.floor_bytes();
         let post = self.hdr.bytes() + self.scene.ssao_bytes();
         let material_atlas = self.atlas.bytes();
         ForestMemory {

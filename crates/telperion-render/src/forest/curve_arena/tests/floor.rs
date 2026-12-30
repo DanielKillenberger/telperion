@@ -42,7 +42,12 @@ struct Bench {
 }
 
 impl Bench {
-    fn new((shape, leaflets): (Vec<blades::Blade>, [f32; 2])) -> Option<Self> {
+    fn new(shape: (Vec<blades::Blade>, [f32; 2])) -> Option<Self> {
+        Self::at(shape, 0.)
+    }
+
+    /// The plant stands `up` metres over the water.
+    fn at((shape, leaflets): (Vec<blades::Blade>, [f32; 2]), up: f32) -> Option<Self> {
         let gpu = pollster::block_on(Gpu::request(None)).ok()?;
         let kind = blades::Kind {
             blades: shape,
@@ -51,7 +56,7 @@ impl Bench {
             mirrored: false,
         };
         let plant = UndergrowthInstance {
-            pos_scale: [0., 0., 0., 1.],
+            pos_scale: [0., up, 0., 1.],
             rot_tint: [0., 0., 0.5, 0.5],
         };
         let (rows, first) = kind.rows(&[plant]);
@@ -65,13 +70,14 @@ impl Bench {
         })
     }
 
-    /// The blades of the one plant, those that have come, as an eye `away` metres off has it
-    /// in a wind that lays it over by `sway`.
-    fn drawn(&mut self, away: f64, sway: f32) -> Vec<Drawn> {
+    /// Draws the one plant for this eye, in a wind that lays it over by `sway`
+    /// and by a creek or none; how many triangles it takes.
+    fn draw(&mut self, eye: &Camera, sway: f32, creek: bool) -> u32 {
         let (gpu, arena) = (&self.gpu, &mut self.arena);
         loop {
-            let jobs = vec![self.kind.jobs(self.first, &[(0..1, blades::STEPS)], sway)];
-            arena.prepare_floor(gpu, jobs, &eye(away), VIEW).unwrap();
+            let runs = [(0..1, blades::STEPS)];
+            let jobs = vec![self.kind.jobs(self.first, &runs, sway, creek)];
+            arena.prepare_floor(gpu, jobs, eye, VIEW).unwrap();
             let mut encoder = gpu.encoder(&Default::default());
             arena.clear_cursor(&mut encoder);
             {
@@ -81,10 +87,17 @@ impl Bench {
             arena.finish(&mut encoder);
             gpu.submit([encoder.finish()]);
             arena.submitted();
-            if !arena.read_drawn_triangles_blocking(gpu).unwrap().1 {
-                break;
+            let (triangles, again) = arena.read_drawn_triangles_blocking(gpu).unwrap();
+            if !again {
+                return triangles;
             }
         }
+    }
+
+    /// Its blades as drawn, those that have come.
+    fn drawn(&mut self, eye: &Camera, sway: f32) -> Vec<Drawn> {
+        self.draw(eye, sway, false);
+        let (gpu, arena) = (&self.gpu, &self.arena);
         let (vb, ib, indirect, _) = arena.floor_target(0).expect("the plant is in view");
         let args: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(gpu, indirect, 32));
         let points = u64::from(args[7]) + u64::from(args[5]);
@@ -172,7 +185,7 @@ fn a_drawn_blade_lies_within_half_a_pixel_of_its_curve() {
         let aways = [0.8, 1.5, 3., 10., 40.];
         for (away, sway) in aways.into_iter().flat_map(|away| [(away, 0.), (away, 0.3)]) {
             let camera = eye(away);
-            let drawn = bench.drawn(away, sway);
+            let drawn = bench.drawn(&camera, sway);
             assert_eq!(drawn.len(), bench.kind.blades.len());
             for (blade, drawn) in bench.kind.blades.iter().zip(&drawn) {
                 for (i, side) in (0..=256).flat_map(|i| [(i, 0), (i, 1)]) {
@@ -201,7 +214,7 @@ fn a_ferns_midribs_and_leaflets_lie_within_half_a_pixel_of_theirs() {
     let mut before = 0;
     for away in [40., 20., 10., 5., 3., 1.5] {
         let camera = eye(away);
-        let drawn = bench.drawn(away, 0.);
+        let drawn = bench.drawn(&camera, 0.);
         assert!(drawn.len() >= before, "{} at {away} m", drawn.len());
         before = drawn.len();
         // They come until the eye is some 2 m off; then all are whole.
@@ -228,20 +241,21 @@ fn nears(shape: (Vec<blades::Blade>, [f32; 2]), [far, near]: [f64; 2], most: f64
     };
     for sway in [0., 0.3] {
         let mut away = far;
-        let mut before = bench.drawn(away, sway);
+        let mut before = bench.drawn(&eye(away), sway);
         while away > near {
             away *= 0.99875;
             let camera = eye(away);
-            let now = bench.drawn(away, sway);
+            let now = bench.drawn(&camera, sway);
             assert!(now.len() >= before.len());
             for (i, new) in now.iter().enumerate() {
-                // One that just came did so out of its own foot.
-                let old = before.get(i);
-                for k in 0..=32 {
-                    let (t, side) = (k as f32 / 32., k % 2);
-                    let old = old.unwrap_or(new).edge(old.map_or(0., |_| t), side, sway);
-                    let new = new.edge(t, side, sway);
-                    let moved = apart(pixel(&camera, old), pixel(&camera, new));
+                // One that just came did so out of its foot.
+                let foot = &bench.kind.blades[i];
+                let foot = laid(foot.at(0.).at, foot.rise[0], sway);
+                // And just below the tip, where a new point leaves it.
+                let ways = (0..=32).map(|k| k as f32 / 32.).chain([0.998]);
+                for (t, side) in ways.flat_map(|t| [(t, 0), (t, 1)]) {
+                    let old = before.get(i).map_or(foot, |old| old.edge(t, side, sway));
+                    let moved = apart(pixel(&camera, old), pixel(&camera, new.edge(t, side, sway)));
                     assert!(
                         moved < most,
                         "blade {i} {moved} pixels at {t}, {away} m off, {sway}"
@@ -262,4 +276,68 @@ fn no_blade_jumps_as_the_eye_nears() {
 #[test]
 fn no_frond_or_leaflet_jumps_as_the_eye_nears() {
     nears(fern::fern(), [24., 1.5], 0.3);
+}
+
+/// A hand from a blade, whose own bend brings it nearer than its ends are.
+#[test]
+fn a_blade_before_the_eye_lies_within_half_a_pixel_of_its_curve() {
+    let shapes = || plants().into_iter().chain([fern::fern()]);
+    for (shape, i) in shapes().zip([0; 3]).chain(shapes().zip([1; 3])) {
+        let (blades, leaflets) = shape;
+        let one = blades.into_iter().skip(i).take(1).collect();
+        let Some(mut bench) = Bench::new((one, leaflets)) else {
+            return;
+        };
+        for (t, off) in [(0.5, 0.06), (0.75, 0.11), (0.9, 0.3)] {
+            let [x, y, z] = bench.kind.blades[0].at(t).at.map(f64::from);
+            let camera = Camera {
+                position: Vec3::new(x, y, z + off),
+                target: Vec3::new(x, y, z),
+                ..eye(1.)
+            };
+            let drawn = bench.drawn(&camera, 0.);
+            for t in (0..=1024).map(|i| i as f32 / 1024.) {
+                let own = bench.kind.blades[0].at(t).at;
+                let [a, b] = [0, 1].map(|side| drawn[0].edge(t, side, 0.));
+                let line = std::array::from_fn(|c| 0.5 * (a[c] + b[c]));
+                // What stands before the near plane is not drawn.
+                let shown = camera.position.z - f64::from(own[2]) > camera.near;
+                let own = pixel(&camera, own);
+                let off = apart(own, pixel(&camera, line));
+                assert!(!shown || !seen(own) || off < 0.5, "{off} pixels off at {t}");
+            }
+        }
+    }
+}
+
+/// By a creek too, for its image there stands behind the eye as well.
+#[test]
+fn a_plant_behind_the_eye_takes_no_triangle() {
+    let Some(mut bench) = Bench::new((blades::reed(), [0.; 2])) else {
+        return;
+    };
+    let behind = Camera {
+        target: Vec3::new(0., 0.4, 8.),
+        ..eye(4.)
+    };
+    for creek in [false, true] {
+        assert!(bench.draw(&eye(4.), 0., creek) > 0);
+        assert_eq!(bench.draw(&behind, 0., creek), 0);
+    }
+}
+
+/// Looking down at the water from its bank: the plant stands above the picture,
+/// its image in it.
+#[test]
+fn a_plant_seen_in_the_creek_alone_is_drawn_for_it() {
+    let Some(mut bench) = Bench::at((blades::reed(), [0.; 2]), 3.) else {
+        return;
+    };
+    let camera = Camera {
+        position: Vec3::new(0., 4., 12.),
+        target: Vec3::new(0., -5., 0.),
+        ..eye(1.)
+    };
+    assert_eq!(bench.draw(&camera, 0., false), 0);
+    assert!(bench.draw(&camera, 0., true) > 0);
 }

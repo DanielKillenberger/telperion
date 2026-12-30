@@ -66,6 +66,7 @@ So: yes, with a new section and points on the curve, and no second chain.
 The curve goes through three knots or more, by the same rule at any distance. The pieces of a blade have one length, by how much the curve bends and how many pixels a metre spans, and a last short one closes on the tip. As the eye nears, the points slide down the curve and a new one leaves the tip. Doubling the pieces, as the trunks' sides do, was built first and took 1.02 M triangles for grass and reeds where this takes 0.34 to 0.54 M.
 
 - The drawn middle line may lie 0.35 pixels off in the middle of the view, which is half a pixel in its corners. An edge counts a third as much.
+- A metre's pixels go by the nearest the curve itself can come to the eye, not by its two ends, and no number of pieces is the most.
 - The wind's bend is added to the blade's own at a right angle, for a blade bends down and outward. It counts by the strongest gust, so that a gust changes no count.
 - The fold comes in from one pixel of depth on.
 - Every choice is by distance alone, so standing still changes nothing and turning the head changes nothing but which blades are left out.
@@ -74,7 +75,7 @@ The curve goes through three knots or more, by the same rule at any distance. Th
 
 The fern is the engine's male fern at its smaller growth (`male-fern.json`, the parameters), grown and read once as points (`male-fern.bin`, 15 KB). A test grows it again and refuses a file that differs. The dead fronds are left out, and a midrib is a curve through five of its points, within 3 cm of the grown one. The fold of a far frond is a guess, not read from the grown fern.
 
-Far away a frond is one blade as wide as its leaflets reach. Once every second pair would stand 8 pixels from the next, some 9 m off, that blade draws in to the midrib and leaves those pairs standing, each leaflet as wide as two; then the pairs between grow from no length while the others narrow. A step before these, with a fourth of the pairs, was built and taken out: its leaflets were as wide as long, and the fern read as a round-leaved plant. The whole plant goes by one distance.
+Far away a frond is one blade as wide as its leaflets reach. Once every second pair would stand 8 pixels from the next, some 9 m off, those pairs grow out of the midrib along that blade, each leaflet as wide as two, and then the blade draws in to the midrib and leaves them standing; then the pairs between grow from no length while the others narrow. A step before these, with a fourth of the pairs, was built and taken out: its leaflets were as wide as long, and the fern read as a round-leaved plant. The whole plant goes by one distance.
 
 ### Beds
 

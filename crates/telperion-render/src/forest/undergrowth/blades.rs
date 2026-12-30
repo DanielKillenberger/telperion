@@ -4,10 +4,14 @@
 use std::{f32::consts::TAU, ops::Range};
 
 use super::{mesh::cross, UndergrowthInstance};
-use crate::forest::curve_arena::{CurveJobGpu, CurvePointGpu};
+use crate::forest::{
+    curve_arena::{CurveJobGpu, CurvePointGpu},
+    reflection::WATER_PLANE,
+};
 
 /// Bit 30 of a job's first point says that it is of plants.
 const BLADE_JOB: u32 = 1 << 30;
+const CREEK_JOB: u32 = 1 << 31;
 /// The knots along a strand.
 const KNOTS: usize = 5;
 
@@ -174,11 +178,11 @@ impl Kind {
         let count = self.blades.len() as u32;
         let [near, far] = self.fade.map(f);
         let [apart, wide] = self.leaflets.map(f);
-        let mirrored = u32::from(self.mirrored);
+        let water = f(WATER_PLANE as f32);
         let first = STEPS as u32 + 1;
         let kind = |steps| {
             let (drawn, reach) = (self.drawn(steps), f(self.reach()));
-            [first, drawn, near, far, reach, mirrored, apart, wide]
+            [first, drawn, near, far, reach, water, apart, wide]
         };
         let mut rows: Vec<CurvePointGpu> = (0..=STEPS).map(kind).collect();
         let mut knots = first + count;
@@ -223,13 +227,20 @@ impl Kind {
 
     /// A job for each of the `runs` of plants, which start at row `first`, with
     /// as many steps of leaflets as each names, and how many blades they are
-    /// of. The wind lays a tip over by `sway` of its height.
+    /// of. The wind lays a tip over by `sway` of its height; `creek` is whether
+    /// there is one that mirrors them.
     pub(in crate::forest) fn jobs(
         &self,
         first: u32,
         runs: &[(Range<u32>, usize)],
         sway: f32,
+        creek: bool,
     ) -> (Vec<CurveJobGpu>, u32) {
+        let mark = if creek {
+            BLADE_JOB | CREEK_JOB
+        } else {
+            BLADE_JOB
+        };
         let mut blades = 0;
         let jobs = runs.iter().map(|(run, steps)| {
             let job = CurveJobGpu {
@@ -237,7 +248,7 @@ impl Kind {
                 seg_count: run.len() as u32 * self.drawn(*steps),
                 out_offset: blades,
                 tree_id: *steps as u32,
-                first_point: BLADE_JOB | (first + run.start),
+                first_point: mark | (first + run.start),
             };
             blades += job.seg_count;
             job

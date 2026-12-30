@@ -205,7 +205,7 @@ impl ForestRenderer {
         let shadow_group = self.csm.group();
         pass.set_bind_group(0, scene_group, &[]);
         stats.draw_calls += mirror.sky.draw(&mut pass, true).draw_calls;
-        let mut mirror_foliage_tris = 0u32;
+        let mut mirror_tris = 0u32;
         if let Some(table_group) = self.batch_state.table_group() {
             for (p, pack) in mirror.wood_packs.iter().enumerate() {
                 let (Some(vertices), Some(indices)) = (
@@ -249,11 +249,11 @@ impl ForestRenderer {
             }
             let (_, emitted_tris) = mirror.foliage.reported_counts(fallback_tris);
             stats.triangles = stats.triangles.saturating_add(emitted_tris);
-            mirror_foliage_tris = emitted_tris;
+            mirror_tris = emitted_tris;
         }
         // The bank's reeds and stones stand in the creek beside the trees.
         if let Some((growth, growth_pipelines)) = self.undergrowth_parts() {
-            growth.draw_mirror(
+            let reeds = growth.draw_mirror(
                 growth_pipelines,
                 &self.curve_arena,
                 &mut pass,
@@ -262,6 +262,7 @@ impl ForestRenderer {
                 &Sight::new(&camera, target.size),
                 stats,
             );
+            mirror_tris = mirror_tris.saturating_add(reeds);
         }
         pass.set_bind_group(0, scene_group, &[]);
         pass.set_bind_group(2, shadow_group, &[]);
@@ -269,6 +270,6 @@ impl ForestRenderer {
         terrain.draw_mirror(pipelines, &mut pass);
         stats.draw_calls += 1;
         stats.triangles = stats.triangles.saturating_add(terrain.triangles());
-        mirror_foliage_tris
+        mirror_tris
     }
 }

@@ -492,10 +492,7 @@ impl ForestCurveArena {
     }
 
     pub(crate) fn resident_bytes(&self) -> u64 {
-        let floor = self.floor.iter().flat_map(|floor| &floor.pages);
-        (self.pages.iter().chain(floor))
-            .map(CurvePage::resident_bytes)
-            .sum()
+        self.pages.iter().map(CurvePage::resident_bytes).sum()
     }
 
     pub(super) fn workspace_bytes(&self) -> u64 {
@@ -504,7 +501,7 @@ impl ForestCurveArena {
     }
 
     pub(crate) fn transient_bytes(&self) -> u64 {
-        self.outputs().map(WoodOutput::bytes).sum::<u64>() + self.workspace_bytes()
+        self.wood().map(WoodOutput::bytes).sum::<u64>() + self.workspace_bytes()
     }
 
     pub(crate) fn bytes(&self) -> u64 {

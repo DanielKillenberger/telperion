@@ -74,11 +74,13 @@ impl ForestRenderer {
         let (fol_inst, fol_tris, foliage_redraw) =
             self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         let hard_limit = self.foliage_selector.hard_limit();
+        let floor = self.undergrowth.as_ref();
+        let reeds = floor.map_or(0, |floor| floor.mirrored_triangles(&self.curve_arena));
         let (mirror_tris, mirror_redraw) =
             if let Some(mirror) = self.reflection.as_mut().filter(|m| m.active()) {
                 let (_, m_tris, m_redraw) =
                     mirror.foliage.read_drawn_blocking(&self.gpu, hard_limit)?;
-                (m_tris, m_redraw)
+                (m_tris.saturating_add(reeds), m_redraw)
             } else {
                 (0, false)
             };
@@ -270,11 +272,13 @@ impl ForestRenderer {
         let (fol_inst, fol_tris, fol_still) =
             self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         let hard_limit = self.foliage_selector.hard_limit();
+        let floor = self.undergrowth.as_ref();
+        let reeds = floor.map_or(0, |floor| floor.mirrored_triangles(&self.curve_arena));
         let (mirror_tris, mirror_still) = if let Some(mirror) =
             self.reflection.as_mut().filter(|m| m.active())
         {
             let (_, m_tris, m_still) = mirror.foliage.read_drawn_blocking(&self.gpu, hard_limit)?;
-            (m_tris, m_still)
+            (m_tris.saturating_add(reeds), m_still)
         } else {
             (0, false)
         };

@@ -190,6 +190,51 @@ mod tests {
         assert!(UndergrowthData::default().is_empty());
     }
 
+    /// The first still tells the triangles of the second, the creek's reeds
+    /// with them, and what the reeds hold counts as the floor's, not as wood.
+    #[test]
+    fn a_first_still_counts_its_mirrored_reeds_and_their_bytes_are_the_floors() {
+        use crate::forest::landscape::landscape_terrain;
+        use telperion_core::math::Vec3;
+        let Ok(gpu) = pollster::block_on(crate::device::Gpu::request(None)) else {
+            return;
+        };
+        let mut forest = ForestRenderer::new(gpu, crate::STILL_FORMAT);
+        forest.set_terrain(Some(&landscape_terrain(&[]))).unwrap();
+        let bare = forest.gpu_bytes();
+        let reed = |i: i32| UndergrowthInstance {
+            pos_scale: [0.3 * i as f32, 0.1, 0.0, 1.0],
+            rot_tint: [i as f32, 0.0, 0.5, 0.5],
+        };
+        let reeds = UndergrowthData {
+            reeds: (-20..20).map(reed).collect(),
+            ..Default::default()
+        };
+        forest.set_undergrowth(Some(&reeds)).unwrap();
+        let camera = Camera {
+            position: Vec3::new(0.0, 2.0, 9.0),
+            target: Vec3::new(0.0, 0.3, 0.0),
+            field_of_view: crate::FIELD_OF_VIEW,
+            near: 0.1,
+            far: 500.0,
+        };
+        let mut still = || forest.render(&camera, 640, 360).unwrap().stats.triangles;
+        let first = still();
+        assert_eq!(first, still());
+        let mirrored = |forest: &ForestRenderer| {
+            let floor = forest.undergrowth.as_ref().unwrap();
+            floor.mirrored_triangles(&forest.curve_arena)
+        };
+        assert!(forest.reflection.as_ref().is_some_and(|m| m.active()));
+        assert!(mirrored(&forest) > 1000);
+        let full = forest.gpu_bytes();
+        assert!(full.undergrowth > 40 * 32);
+        assert_eq!(
+            full.wood_arena - forest.curve_arena.workspace_bytes(),
+            bare.wood_arena
+        );
+    }
+
     /// The creek walk at 2560x1440: each kind's blades take what the view
     /// needs, not what the floor has: 105,000 tufts, 13,000 ferns and 11,000
     /// reeds, 3.55 M triangles when each was one mesh.

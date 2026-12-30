@@ -249,11 +249,12 @@ impl UndergrowthGpu {
         let sights: Vec<Sight> = [eye].into_iter().chain(creek).collect();
         let jobs = self.blades.iter().map(|blades| {
             let kind = &blades.kind;
-            let sights = &sights[..if kind.mirrored { sights.len() } else { 1 }];
+            let creek = kind.mirrored && sights.len() > 1;
+            let sights = &sights[..if creek { 2 } else { 1 }];
             let runs = beds::runs(sights, &blades.beds, kind.fade[1], |away| {
                 kind.steps(away, blades.most, pixels)
             });
-            kind.jobs(blades.first, &runs, wind * blades.sway)
+            kind.jobs(blades.first, &runs, wind * blades.sway, creek)
         });
         jobs.collect()
     }
@@ -329,7 +330,8 @@ impl UndergrowthGpu {
         drawn
     }
 
-    /// Draws the reeds and stones above the water into the creek's mirror.
+    /// Draws the reeds and stones above the water into the creek's mirror; how
+    /// many triangles of it are the curves'.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_mirror(
         &self,
@@ -340,13 +342,26 @@ impl UndergrowthGpu {
         shadow: &wgpu::BindGroup,
         sight: &Sight,
         stats: &mut ForestStats,
-    ) {
+    ) -> u32 {
         pass.set_bind_group(0, scene, &[]);
         pass.set_bind_group(2, shadow, &[]);
         pass.set_pipeline(&pipelines.blade_mirror);
-        self.draw_blades(|kind| kind.mirrored, curves, pass, stats);
+        let drawn = self.draw_blades(|kind| kind.mirrored, curves, pass, stats);
         pass.set_pipeline(&pipelines.stone_mirror);
         Self::draw_layer(&self.stones, sight, pass, stats);
+        drawn
+    }
+
+    /// How many triangles the creek's mirror took of the curves, as last heard.
+    pub(crate) fn mirrored_triangles(&self, curves: &ForestCurveArena) -> u32 {
+        let mirrored = self
+            .blades
+            .iter()
+            .enumerate()
+            .filter(|(_, blades)| blades.kind.mirrored);
+        mirrored
+            .filter_map(|(i, _)| Some(curves.floor_target(i)?.3))
+            .sum()
     }
 
     /// Whether the floor carries any shadow-casting stones.

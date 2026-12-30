@@ -64,6 +64,14 @@ impl ForestCurveArena {
         Ok(())
     }
 
+    /// Bytes the floor's plants hold, rows and output.
+    pub(crate) fn floor_bytes(&self) -> u64 {
+        self.floor.as_ref().map_or(0, |floor| {
+            let rows = floor.pages.iter().map(CurvePage::resident_bytes);
+            rows.sum::<u64>() + floor.out.bytes() + floor.no_tree.size()
+        })
+    }
+
     /// Tessellates each kind's `jobs` as `camera` sees them.
     pub(crate) fn prepare_floor(
         &mut self,
