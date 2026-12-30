@@ -53,6 +53,7 @@ pub(crate) mod spray;
 mod spray_lod;
 #[cfg(feature = "geometry")]
 mod spray_sparse;
+pub(crate) mod stance;
 mod storage;
 mod strength;
 mod thorn;
