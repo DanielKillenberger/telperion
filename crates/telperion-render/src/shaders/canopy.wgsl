@@ -142,3 +142,29 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     return indirect + direct*colour*(1.0-glint.x-added*share)
         + incident*cosine*(metal + glint.y);
 }
+
+// Sky from outside the crown is screened more than the diffuse light
+// returned by neighbouring leaves. Sun reaching the leaf opens the gap.
+struct CrownFill {
+    shade: f32,
+    open: f32,
+    neighbours: f32,
+    through: f32,
+    pigment: vec3f,
+}
+
+fn crown_fill(depth: f32, strength: f32, sun: f32, chroma: f32) -> CrownFill {
+    let shade = saturate(2.4 * strength) * (1.0 - smoothstep(0.0, 0.58, sun));
+    let inside = shade * smoothstep(0.25, 0.98, depth);
+    let lost = 0.60 * inside;
+    let pigment = vec3f(1.0) - inside * chroma * vec3f(0.36, 0.18, 0.15);
+    return CrownFill(shade, 1.0 - lost, 1.0 - 0.65 * lost, 1.0 - 0.70 * lost, pigment);
+}
+
+// The packed warmth spans the material's brightness range. Keep that
+// lightness, but let the hue range limit the colour shift in shade.
+fn tree_vitality(warmth: f32, variation: vec4f, shade: f32) -> vec3f {
+    let span = max(0.0001, min(0.32, variation.w - variation.z));
+    let tint = warmth * mix(1.0, saturate((variation.y - variation.x) / span), shade);
+    return vec3f(1.0 + 0.42 * warmth) + vec3f(1.13, 0.0, -1.27) * tint;
+}
