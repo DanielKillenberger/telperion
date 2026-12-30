@@ -15,6 +15,9 @@ async function withTable<T>(run: () => Promise<T>) {
   }
 }
 
+/** The one tree with this id, where a visitor named it and everybody sees it. */
+const NAMED = "id=? AND tier='community' AND status='published'";
+
 export async function report(request: Request, env: Env, tree: string) {
   const reason = words(json(await capped(request, 4096)).reason, "reason", 300);
   const from = await visitor(request, env);
@@ -24,20 +27,19 @@ export async function report(request: Request, env: Env, tree: string) {
   const id = crypto.randomUUID(), now = Date.now(), db = env.DB;
   const charge = (key: string) => db.prepare("INSERT INTO rate_limits SELECT ?,?,1 WHERE EXISTS (SELECT 1 FROM reports WHERE id=?) " +
     "ON CONFLICT(ip_hash,window_start) DO UPDATE SET count=count+1").bind(key, now, id);
-  const [, before, rates, stored] = await withTable(async () => db.batch([
+  const [, trees, rates, stored] = await withTable(async () => db.batch([
     db.prepare("DELETE FROM rate_limits WHERE window_start <= ?").bind(now - DAY),
-    db.prepare("SELECT 1 FROM rate_limits WHERE ip_hash=?").bind(seen),
+    db.prepare(`SELECT EXISTS (SELECT 1 FROM rate_limits WHERE ip_hash=?) AS seen FROM trees WHERE ${NAMED}`).bind(seen, tree),
     db.prepare("SELECT window_start,count FROM rate_limits WHERE ip_hash=? ORDER BY window_start").bind(hash),
-    db.prepare(`INSERT INTO reports SELECT ?,id,?,? FROM trees WHERE id=? AND tier='community' AND status IN ('published','stale')
+    db.prepare(`INSERT INTO reports SELECT ?,id,?,? FROM trees WHERE ${NAMED}
       AND NOT EXISTS (SELECT 1 FROM rate_limits WHERE ip_hash=?) AND ${WITHIN_LIMITS}`)
       .bind(id, reason, now, tree, seen, ...limits(hash, now)),
     charge(hash), charge(seen),
   ]));
-  if (!stored.meta.changes && !before.results.length) {
-    const wait = retryAfter(rates.results, now);
-    if (wait) return Response.json({ error: "Report limit reached" }, { status: 429, headers: { "Retry-After": String(wait) } });
-    throw new Refusal("Tree unavailable", 404);
-  }
+  const [named] = trees.results;
+  if (!named) throw new Refusal("Tree unavailable", 404);
+  if (!stored.meta.changes && !named.seen) return Response.json({ error: "Report limit reached" },
+    { status: 429, headers: { "Retry-After": String(retryAfter(rates.results, now)) } });
   return Response.json({ reported: true }, { status: 201 });
 }
 

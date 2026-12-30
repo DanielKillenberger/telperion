@@ -65,11 +65,22 @@ it("refuses a tree that is not there, not published or official", async () => {
   const { report, ids: [id], sql, stored } = await library();
   sql.exec(execFileSync(process.execPath, ["scripts/library-seed.mjs"], { encoding: "utf8" }));
   sql.exec("UPDATE trees SET status='hidden' WHERE id='" + id + "'");
-  for (const at of [id, "silver-birch", "nobody"]) {
+  const refused = async (at: string) => {
     const response = await report(at);
     expect([response.status, await response.json()], at).toEqual([404, { error: "Tree unavailable" }]);
-  }
+  };
+  for (const at of [id, "silver-birch", "nobody"]) await refused(at);
+  sql.exec("UPDATE trees SET status='stale' WHERE id='" + id + "'");
+  await refused(id);
   expect(stored()).toEqual([]);
+  expect(sql.prepare("SELECT count(*) AS n FROM rate_limits").get()).toEqual({ n: 0 });
+});
+
+it("does not thank for a second report of a tree deleted since the first", async () => {
+  const { report, ids: [id], call } = await library();
+  expect((await report(id)).status).toBe(201);
+  expect((await call("admin/trees/" + id, { method: "DELETE", headers: bearer })).status).toBe(204);
+  expect((await report(id)).status).toBe(404);
 });
 
 it("counts one visitor's second report of a tree once, for as long as the ledger remembers", async () => {
