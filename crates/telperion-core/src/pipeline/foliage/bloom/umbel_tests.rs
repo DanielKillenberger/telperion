@@ -166,3 +166,21 @@ fn a_floret_grows_in_without_moving_the_others() {
         }
     }
 }
+
+/// A list of every pair of fruits that share one point would outgrow memory.
+#[test]
+fn crowded_fruits_are_not_listed() {
+    let fruit = |_| {
+        std::array::from_fn(|k| umbel::Fruit {
+            at: Vec3::ZERO,
+            rim: 0.02,
+            radius: 0.001 * (k + 1) as f64,
+        })
+    };
+    let fruits: Vec<_> = (0..200).map(fruit).collect();
+    let mut ways = vec![Vec3::Y; fruits.len()];
+    let middles = vec![[Vec3::ZERO; umbel::SIZES]; fruits.len()];
+    assert!(umbel::neighbours(&fruits, &middles).is_none());
+    umbel::swell(&mut ways, &fruits);
+    assert!(ways.iter().any(|way| *way != Vec3::Y));
+}

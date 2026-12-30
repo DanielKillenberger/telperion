@@ -10,7 +10,7 @@ As fruit grows heavier its stalk sinks, a little each day. In some clusters sing
 
 ## Acceptance Criteria
 
-- **R1:** On 300 dates of a year, no grown fruit moves more than 1 mm in 15 minutes, on a hawthorn, a forked cherry, a coconut and a fan palm. The test is `a_fruit_never_hops` in `crates/telperion-core/src/pipeline/foliage/bloom/hop_tests.rs`.
+- **R1:** On 300 dates of a year, no grown fruit moves more than 1 mm in 15 minutes, on a hawthorn, a forked cherry, a coconut, a fan palm and a heavy cluster at the end of an upright shoot. The test is `a_fruit_never_hops` in `crates/telperion-core/src/pipeline/foliage/bloom/hop_tests.rs`.
 - **R2:** Open flowers still make room for each other, heavy fruits still lie beside each other and forked stalks still join as they do: the present tests of `umbel_tests.rs`, `fork_tests.rs` and `tests.rs` pass unloosened, and a hawthorn, a forked cherry, a coconut and a fan palm in flower and in full fruit are shown before and after.
 - **R3:** Placing the flowers of a cherry of 40 years takes no longer than before by more than measuring error.
 
@@ -57,7 +57,7 @@ As fruit grows heavier its stalk sinks, a little each day. In some clusters sing
 
 Built 30 Dec 2026, on 57e3aea4b.
 
-- **R1**, farthest move in 15 minutes: hawthorn 12 mm before and under 0.05 mm now, forked cherry 18 and under 0.05, coconut 13.4 and 0.3, fan palm 165 and 0.5.
+- **R1**, farthest move in 15 minutes: hawthorn 12 mm before and under 0.05 mm now, forked cherry 18 and under 0.05, coconut 13.4 and 0.3, fan palm 165 and 0.5. A cluster at a shoot's end still hopped by 4.2 mm in the first build, because its flowers made room beside the axis as the fruit had bent it; they now do beside the shoot as it grew, and the move is under 0.05 mm (review of #586).
 - **R2**: no present test was changed. A new one, `a_fruit_swells_beside_the_others`, holds the fruits of the hawthorn and the coconut to master's overlap on 300 dates. `hawthorn.jpg`, `cherry.jpg`, `coconut.jpg` and `fanpalm.jpg` in `.flow/evidence/fruit-moves-to-its-place-and-never-hops/` show master left and this right, in flower above and in fruit below. The flowers stand where they stood.
 - **R3**, a cherry of 40 years in flower: 57 ms, before 61. A cluster's florets are now drawn from their keys once.
 
@@ -74,6 +74,7 @@ Built 30 Dec 2026, on 57e3aea4b.
 
 ## Weak spots
 
+- Where a cluster's fruits crowd on one point, past 64 pairs for each fruit, the pairs are not kept in memory but asked again in every round (review of #586). The fruits stand the same, bit for bit; with no list at all the date palm of the palm spec takes about nine times as long. It lists 13 pairs for each fruit.
 - Two fruits of one cluster that grow at different times are asked only at equal shares of their growth.
 - Fruit of a forked cluster is still not kept clear of its neighbours, as before.
 - The twelve sizes were chosen on one coconut's 12 clusters and one hawthorn's 20.

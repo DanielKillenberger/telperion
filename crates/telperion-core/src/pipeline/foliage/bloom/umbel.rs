@@ -22,6 +22,10 @@ const CLOSE: f64 = 1e-2;
 /// full grown may meet on the way. From ten sizes on, none of a coconut's do.
 pub(super) const SIZES: usize = 12;
 
+/// The pairs listed for each fruit of a cluster, on average. Where more stand
+/// near each other, as on one point, each pair is asked anew instead.
+const LISTED: usize = 64;
+
 /// One flower of the cluster: where its stalk leaves the axis, the way it
 /// points, and how far along it the petals' rim stands and how wide.
 #[derive(Clone, Copy)]
@@ -133,7 +137,7 @@ pub(super) fn swell(ways: &mut [Vec3], fruits: &[[Fruit; SIZES]]) {
     let mut middles: Vec<_> = (fruits.iter().zip(&*ways))
         .map(|(fruit, way)| stand(fruit, *way))
         .collect();
-    let (mut near, mut listed) = (vec![], vec![]);
+    let (mut near, mut listed, mut stood) = (None, vec![], vec![]);
     for _ in 0..ROUNDS {
         // Only stalks within a radius of each other's fruit are asked, until
         // one has gone as far as that.
@@ -142,11 +146,11 @@ pub(super) fn swell(ways: &mut [Vec3], fruits: &[[Fruit; SIZES]]) {
             (ways[i] - *was).length() * full.rim > full.radius
         };
         if listed.is_empty() || listed.iter().enumerate().any(far) {
-            near = neighbours(fruits, &middles);
-            listed = ways.to_vec();
+            (listed, stood) = (ways.to_vec(), middles.clone());
+            near = neighbours(fruits, &stood);
         }
         let mut moved = false;
-        for &(i, j) in &near {
+        let mut part = |i: usize, j: usize| {
             for k in 0..SIZES {
                 let [mut a, mut b] = [i, j].map(|f| fruits[f][k].on(ways[f]));
                 let apart = middles[i][k] - middles[j][k];
@@ -158,6 +162,12 @@ pub(super) fn swell(ways: &mut [Vec3], fruits: &[[Fruit; SIZES]]) {
                         (stand(&fruits[i], ways[i]), stand(&fruits[j], ways[j]));
                 }
             }
+        };
+        match &near {
+            Some(near) => near.iter().for_each(|&(i, j)| part(i, j)),
+            None => pairs(fruits.len())
+                .filter(|&(i, j)| meet(fruits, &stood, i, j))
+                .for_each(|(i, j)| part(i, j)),
         }
         if !moved {
             break;
@@ -165,23 +175,33 @@ pub(super) fn swell(ways: &mut [Vec3], fruits: &[[Fruit; SIZES]]) {
     }
 }
 
-/// The pairs that at some size stand no more than their full radii farther
-/// apart than they need.
-fn neighbours(fruits: &[[Fruit; SIZES]], middles: &[[Vec3; SIZES]]) -> Vec<(usize, usize)> {
+fn pairs(count: usize) -> impl Iterator<Item = (usize, usize)> {
+    (0..count).flat_map(move |i| (i + 1..count).map(move |j| (i, j)))
+}
+
+/// The pairs that `meet`, or none where they are too many to list.
+pub(super) fn neighbours(
+    fruits: &[[Fruit; SIZES]],
+    middles: &[[Vec3; SIZES]],
+) -> Option<Vec<(usize, usize)>> {
     let mut near = vec![];
-    for i in 0..fruits.len() {
-        for j in i + 1..fruits.len() {
-            let spare = fruits[i][SIZES - 1].radius + fruits[j][SIZES - 1].radius;
-            let meets = |k: usize| {
-                let room = ROOM * (fruits[i][k].radius + fruits[j][k].radius) + spare;
-                (middles[i][k] - middles[j][k]).length_squared() < room * room
-            };
-            if (0..SIZES).any(meets) {
-                near.push((i, j));
-            }
+    for (i, j) in pairs(fruits.len()).filter(|&(i, j)| meet(fruits, middles, i, j)) {
+        if near.len() == LISTED * fruits.len() {
+            return None;
         }
+        near.push((i, j));
     }
-    near
+    Some(near)
+}
+
+/// Whether two fruits at some size stand no more than their full radii
+/// farther apart than they need.
+fn meet(fruits: &[[Fruit; SIZES]], middles: &[[Vec3; SIZES]], i: usize, j: usize) -> bool {
+    let spare = fruits[i][SIZES - 1].radius + fruits[j][SIZES - 1].radius;
+    (0..SIZES).any(|k| {
+        let room = ROOM * (fruits[i][k].radius + fruits[j][k].radius) + spare;
+        (middles[i][k] - middles[j][k]).length_squared() < room * room
+    })
 }
 
 /// Which way the first of two flowers whose middles stand `apart` gives the

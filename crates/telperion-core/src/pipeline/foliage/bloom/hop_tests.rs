@@ -68,17 +68,39 @@ fn fan_palm() -> Family {
     f
 }
 
-/// What `clusters` of its clusters bear, as long after its first flower as asked.
-fn borne(f: &Family, clusters: usize) -> impl Fn(f64) -> (Vec<Matrix>, Vec<[u8; 6]>) {
+/// Heavy fruit on a limp axis at the end of each shoot, which hangs past the shoot itself as it ripens.
+fn terminal() -> Family {
+    let mut f = bears("yoshino-cherry", |b| {
+        (b.axillary_share, b.florets, b.rachis, b.droop) = (0., 12., 0.06, 0.);
+        (b.pedicel, b.pedicel_width, b.pedicel_variation) = (0.03, 0.0008, 0.4);
+        (b.spread, b.spread_variation) = (70., 1.);
+        (b.lasts, b.stagger) = (0.06, 0.3);
+        (b.petal_length, b.ovary_expansion) = (0.012, 0.6);
+        (b.fruit_ripening, b.fruit_hang) = (0.3, 0.1);
+    });
+    f.age = 12.;
+    f
+}
+
+/// What `clusters` of its clusters bear, those at the shoots' ends or those along the wood, as long after its first
+/// flower as asked.
+fn borne(f: &Family, clusters: usize, ends: bool) -> impl Fn(f64) -> (Vec<Matrix>, Vec<[u8; 6]>) {
     let p = f.bloom;
-    let ask = Request {
-        season: Some(p.opens),
-        ..Request::drawn()
+    let tree = if ends {
+        let mut tree = tests::stem(clusters as u32, 1.);
+        tree.nodes.iter_mut().for_each(|n| n.radius = 0.0006);
+        tree
+    } else {
+        let ask = Request {
+            season: Some(p.opens),
+            ..Request::drawn()
+        };
+        let mut tree = build(f, ask).unwrap().skeleton.tree;
+        tree.wood_blooms.truncate(clusters);
+        assert_eq!(tree.wood_blooms.len(), clusters);
+        tree.blooms.clear();
+        tree
     };
-    let mut tree = build(f, ask).unwrap().skeleton.tree;
-    tree.wood_blooms.truncate(clusters);
-    assert_eq!(tree.wood_blooms.len(), clusters);
-    tree.blooms.clear();
     move |t| {
         let now = Some((p.opens + t) % 1.);
         let (at, state, _) = matrices_opts(&tree, &p, now, None, &[], true).unwrap();
@@ -88,8 +110,8 @@ fn borne(f: &Family, clusters: usize) -> impl Fn(f64) -> (Vec<Matrix>, Vec<[u8; 
 
 /// The share of fruits that move over a millimetre in a quarter of an hour, and the farthest any does, over 300
 /// dates from its first flower on.
-fn hops(f: &Family, clusters: usize) -> (f64, f64) {
-    let at = borne(f, clusters);
+fn hops(f: &Family, clusters: usize, ends: bool) -> (f64, f64) {
+    let at = borne(f, clusters, ends);
     let place = |m: &Matrix| Vec3::new(m.0[12].into(), m.0[13].into(), m.0[14].into());
     let size = |m: &Matrix| Vec3::new(m.0[4].into(), m.0[5].into(), m.0[6].into()).length();
     let (mut seen, mut over, mut far) = (0, 0, 0.0_f64);
@@ -115,14 +137,15 @@ fn hops(f: &Family, clusters: usize) -> (f64, f64) {
 #[test]
 fn a_fruit_never_hops() {
     let all = [
-        ("hawthorn", hawthorn(), 20),
-        ("forked cherry", forked_cherry(), 20),
-        ("coconut", coconut(), 12),
-        ("fan palm", fan_palm(), 4),
+        ("hawthorn", hawthorn(), 20, false),
+        ("forked cherry", forked_cherry(), 20, false),
+        ("coconut", coconut(), 12, false),
+        ("fan palm", fan_palm(), 4, false),
+        ("shoot's end", terminal(), 40, true),
     ];
     let mut hop = Vec::new();
-    for (name, f, clusters) in &all {
-        let (share, far) = hops(f, *clusters);
+    for (name, f, clusters, ends) in &all {
+        let (share, far) = hops(f, *clusters, *ends);
         println!(
             "{name}: {:.3} % over 1 mm in 15 minutes, farthest {:.1} mm",
             100. * share,
@@ -138,7 +161,7 @@ fn a_fruit_never_hops() {
 /// How deep the fruits of one cluster reach into each other, as a share of
 /// their two radii: the deepest of 300 dates, and the share of pairs over 5 %.
 fn overlaps(f: &Family, clusters: usize) -> (f64, f64) {
-    let (p, at) = (f.bloom, borne(f, clusters));
+    let (p, at) = (f.bloom, borne(f, clusters, false));
     let largest = p.petal_length * p.ovary_expansion;
     let (mut deepest, mut over, mut pairs) = (f64::NEG_INFINITY, 0, 0);
     for date in 0..300 {

@@ -861,7 +861,8 @@ fn inflorescence_opts(
                 let along = or(node.position - tree.nodes[q as usize].position, Vec3::Y);
                 [along, -along]
             }
-            _ => [-heading; 2],
+            // The shoot stays where it grew as fruit bends the axis.
+            _ => [-rises; 2],
         };
         let (rise, radius) = umbel::rim(p);
         let mut flowers: Vec<_> = (0..count)
