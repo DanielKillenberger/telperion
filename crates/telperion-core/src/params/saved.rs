@@ -360,19 +360,32 @@ fn keep_the_rays(tree: &mut Value) {
     if !(0.0..=64.0).contains(&lobes) || lobes.fract() != 0.0 {
         return;
     }
-    let lobed = lobes > 0.0 && depth > 0.0;
+    let [count, deeper, blunt] = leaf_before_main_veins([lobes, depth, rays]);
     if rays > 0.0 && (0.0..=1.0).contains(&depth) {
-        let mostly = (2.0 * rays - 1.0).clamp(0.0, 1.0);
-        let rays_alone = mostly * mostly * (3.0 - 2.0 * mostly);
-        let deeper = depth + (1.0 - depth) * rays_alone;
-        answer(tree, "/element/lobeDepth", if lobed { deeper } else { 1.0 });
-        if let Some(leaf) = group(tree, "/element").filter(|_| !lobed) {
+        answer(tree, "/element/lobeDepth", deeper);
+        if let Some(leaf) = group(tree, "/element").filter(|_| count == 0.0) {
             leaf.insert("lobeCount".into(), json!(0));
         }
     }
-    if lobed && rays <= 0.0 {
-        answer(tree, "/element/lobeBluntness", 1.0);
+    if blunt > 0.0 {
+        answer(tree, "/element/lobeBluntness", blunt);
     }
+}
+
+/// `lobeCount`, `lobeDepth` and `lobeBluntness` of a leaf from before
+/// `mainVeins`, of its `lobeCount`, `lobeDepth` and `palmate`. It had seven
+/// main veins.
+pub fn leaf_before_main_veins([lobes, depth, rays]: [f64; 3]) -> [f64; 3] {
+    let lobed = lobes > 0.0 && depth > 0.0;
+    if rays <= 0.0 {
+        return [lobes, depth, if lobed { 1.0 } else { 0.0 }];
+    }
+    if !lobed {
+        return [0.0, 1.0, 0.0];
+    }
+    let mostly = (2.0 * rays - 1.0).clamp(0.0, 1.0);
+    let rays_alone = mostly * mostly * (3.0 - 2.0 * mostly);
+    [lobes, depth + (1.0 - depth) * rays_alone, 0.0]
 }
 
 /// Before a tree had a display phase it stood in full summer leaf with its

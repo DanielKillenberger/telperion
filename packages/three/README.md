@@ -345,7 +345,7 @@ await tree.prepareCut(); // optional: when the player takes out the saw
 const pieces = await tree.cut([{ point: [0, 1.2, 0], normal: [0, -1, 0] }], "chainsaw");
 for (const piece of pieces) scene.attach(piece); // empty: no wood was there
 
-// In every frame: the stems too light to be a piece fall by themselves.
+// In every frame, with the seconds since the last one: the stems too light to be a piece fall by themselves.
 for (const piece of pieces) piece.fall(seconds);
 ```
 

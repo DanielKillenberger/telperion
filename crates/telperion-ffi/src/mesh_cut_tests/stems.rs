@@ -192,8 +192,8 @@ fn stems_start_beside_each_other_and_the_stump() {
 
 /// At any height a cut adds nothing to what the capsules of two limbs of the
 /// whole tree reach into each other, fitted down to its twigs as its pieces
-/// have them. Those of a bent bough stand a little off it, so where two boughs
-/// of this oak pass close by theirs do, by 65 mm. There is no other such pair.
+/// have them. One thin limb of this oak grew straight through a stouter one: their
+/// wood overlaps by 35 mm, their capsules by 65. There is no other such pair.
 #[test]
 fn no_cut_pushes_two_limbs_into_each_other() {
     let grown = Grown::new("oregon-white-oak", &[], 60);

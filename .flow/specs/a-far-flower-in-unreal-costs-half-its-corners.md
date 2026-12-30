@@ -50,6 +50,27 @@ So a corner on every flower costs about 1.7 ms. The number of triangles and of p
 | ripe fruit, 40 m | 111 to 112 | 50 to 56 |
 | no flowers at all, 15 m and 40 m | 25 to 31, 17 to 20 | |
 
+**As merged** (R7), whole frames in ms, measured by the host on 30 Dec 2026 from 15:56 to 15:59 at a load of 3 to 11, on the same card, scene and size:
+
+| | before | after |
+|---|---|---|
+| bloom, 15 m | 100 | 74 |
+| bloom, 40 m | 111 | 72 |
+| fruit, 15 m | 101 | 53 |
+| fruit, 40 m | 109 | 50 |
+| no flowers and no fruit, 40 m | | 14 |
+
+This is not yet fast. `far-flowers-and-fruit-in-unreal-are-drawn-in-groups` goes on with it.
+
+**R6 is missed by a hair.** A box around the crown flickers 0.2 to 0.4 % more than with the old flower. Measured on 30 Dec 2026 on one cherry in full bloom, 16 to 14 m away, 1280 x 720, 37 frames, mean over the box in steps of 255, new against old:
+
+| | from frame to frame | from the mean of the two frames beside it |
+|---|---|---|
+| the eye walking | 9.585 against 9.564, 0.22 % more | 8.276 against 8.258, 0.22 % more |
+| standing, in wind | 9.512 against 9.474, 0.40 % more | 8.136 against 8.102, 0.42 % more |
+
+Each side ran twice, with the same figures to three digits. Over the whole picture it is slightly less. It cannot be seen, and the host lets it stand for 0.8.0 (30 Dec 2026).
+
 **Tried and dropped.** A flat face of five corners for the whole flower: cheaper still, but its petals no longer catch the sun one by one. Petals of one triangle with a foot each: four corners more for the same picture.
 
 **Changing the mesh of a tree of 123,000 flowers** makes that one frame about 20 ms longer. Nine trees in one frame made it 120 to 170 ms longer; one a frame, 10 to 25 ms each over nine frames. Hence R4. Measured at a load of 16 to 17. A tree has its petals from a fortnight before they show to a fortnight after, so a season that runs, forwards or backwards, waits for them only where it takes fewer frames for that fortnight than there are trees: at a year in 20 seconds and 60 frames a second those are 46. A season set back into bloom in one step asks all at once, and each tree then waits its turn, a frame a tree, without its petals.

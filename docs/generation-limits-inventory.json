@@ -9103,6 +9103,12 @@
   },
   {
     "path": "crates/telperion-core/src/params/saved.rs",
+    "site": "if rays < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Tells an older leaf without rays from one with them while its rows are opened; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/params/saved.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
     "reason": "A share of an older leaf's rays held to nought and one while its rows are opened; it limits no generated population."
@@ -10426,6 +10432,12 @@
     "site": ". clamp ( 0 . 0 , if short > 0 . 5 { short } else { 1 . 0 } )",
     "classification": "numeric",
     "reason": "A dead limb cut at its joint ends a sliver short of it, so that what stood on the joint goes; it limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trim.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The fronds at a limb's apex are at most all of what earlier cuts left it, where the limb has grown since; it limits no growth."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trim.rs",

@@ -23,7 +23,20 @@ const LIGHT = [['with', 'with the sun'], ['against', 'against the sun'], ['overh
 /* The steps that may miss it, by name, and how far each (host, 25 Dec 2026).
  * A top of one shoot moves by a pixel more in so small a crown. */
 const YOUNG = { top: 3 };
-const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-white-oak at 12, bare': YOUNG,
+const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG,
+  // One long twig, thinner than a pixel, tops it, and chance says which picture
+  // catches it. The owner's, 30 Dec 2026: "Yes, 5 pixels for this tree only".
+  // It goes with `a-step-keeps-its-tree-s-top-and-outline-on-ten-seeds`.
+  'oregon-white-oak at 12, bare, shipped seed': { top: 5 },
+  // Top and outline are judged on the shipped tree alone. Of ten oaks and ten
+  // cherries it is the only one past 2; the birch's outline is rougher since 0.8.0.
+  // The owner's, 30 Dec 2026: "Yes, these three entries only". They go with
+  // `a-step-keeps-its-tree-s-top-and-outline-on-ten-seeds`, whose table has them.
+  'oregon-white-oak at 40, groups of 0.80 m, shipped seed': { top: 3 },
+  'silver-birch at 40, groups of 1.13 m, shipped seed': { outline: 2.3 },
+  'yoshino-cherry at 40, groups of 0.28 m, shipped seed': { top: 3 },
+  // The owner's, 30 Dec 2026: "Yes, 4 pixels for this one cherry step in WebGPU". The other nine miss by 1.
+  'yoshino-cherry at 40, webgpu, groups of 0.28 m, shipped seed': { top: 4 },
   // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Its shoots hang loose, and the tree itself strays by more than that when it
@@ -66,9 +79,8 @@ const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-p
   .filter(([presetId, age]) => !only.length || only.includes(presetId) || only.includes(`${presetId}@${age}`)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07, tile: 4096 }));
 for (const name of grown ? only : []) if (!GROWN.some(tree => name === tree.presetId || name === `${tree.presetId}@${tree.age}`)) throw Error(`${name} is none of the grown trees`);
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
-// The shipped seed: three bare oaks in ten have a topmost twig that a step draws
-// four pixels off, seven before the trees of 27 Dec 2026, and the next seed is
-// one of them.
+// The shipped seed: ten bare oaks in twenty, this one among them, have a topmost
+// twig that a step draws four to ten pixels off (30 Dec 2026).
 const WINTER = [{ presetId: 'oregon-white-oak', age: 12, bare: true }];
 const SMALL = [
   // The step that shows best what was wrong on 25 Dec 2026, a spruce drawn too
@@ -98,9 +110,9 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
 
 /** What a step misses the bar by, in words. A bare tree is held to its shape
  * alone: its twigs are a fraction of a pixel wide in every step. */
-function faults(tree, { bare, suns, adapter }, s) {
+function faults(tree, { bare, suns, adapter, seed }, s) {
   const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree.replace(', webgpu', '')}, far`] : [], step, ...SOFTWARE.test(adapter) ? [`${step}, software`] : []];
-  const bar = names.reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
+  const bar = names.reduce((held, name) => ({ ...held, ...PAST[name], ...seed === undefined && PAST[`${name}, shipped seed`] }), BAR);
   const all = read => s.trees.map(read), few = s.far && s.trees.length < SEEDS / 2, said = read => all(read).map(percent).join(', ');
   const checks = [
     // Both of the first tree alone; the others' were not measured, and are 0.

@@ -248,9 +248,8 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
   `Handsaw`, `Axe` or `Break`. `CutWoodMaterial` replaces the material.
 - **The piece is a body** with the weight of its green wood, 50 g at least, and its true middle, on the limb capsules.
   How it falls is your game's affair. `DetachedPieceClass` names the actor.
-  Capsules follow a bent bough only roughly. When a cut makes two pieces of boughs that pass close by each other,
-  their capsules may reach into each other and push the pieces apart as they separate: by up to 65 mm on a
-  60-year oak sawn at 8 to 9 m.
+  Where a twig has grown through another limb, the two may still push apart as they separate, by up to 65 mm on a
+  60-year Oregon white oak sawn at 8 to 9 m.
 - **`ApplyAxeStrike`** takes a blow and deepens a notch in the limb's strength. The blow that goes through
   returns `bFractured` at once and cuts the tree there, with the axe's marks. The notch itself is not drawn yet.
   **`PruneAtPoint`** saws the nearest branch off in one go.
@@ -357,6 +356,16 @@ each an equal share of its leaves in the order they fall, and each is hidden at 
 moment the middle leaf of its share falls. The ground shadow follows the crown to within
 a sixteenth of its leaves. Leaves that never fall sit in the piece that is never hidden.
 An evergreen keeps one piece.
+
+### Trees in full bloom and the card's memory
+
+Walking towards several trees in full bloom can fill the graphics card's memory for a
+moment, because Unreal's list for virtual shadow maps is made anew at each new size.
+Frames stall, and the memory comes back when nothing in view changes any more. A game
+that meets this can set `r.Shadow.Virtual.NonNanite.MaxCulledInstanceAllocationSize=16777216` and
+`r.Shadow.Virtual.NonNanite.CulledInstanceAllocationFactor=4`. They hold for the whole
+game; Unreal logs one error in a development build, and in a much larger scene shadows
+could go missing. The changelog of 0.8.0 has the figures.
 
 ### Lumen Distance Fields (UE 5.9)
 
