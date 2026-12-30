@@ -141,6 +141,9 @@ pub struct GrowthSession {
 impl GrowthSession {
     /// Start a fresh seedling session at year 0.
     pub fn begin(mut traits: Traits, mc: ModelConstants, seed: u64) -> Self {
+        // Not for master: `scripts/shift-seeds.py` asks a test about other trees.
+        #[cfg(test)]
+        let seed = seed + std::env::var("SEED_SHIFT").map_or(0, |v| v.parse::<u64>().unwrap());
         // Lever 1: 4 orthogonal, zero-mean, smoothly bounded genetic & microsite
         // plasticity axes, all strictly continuous in `Traits` and dormant where zero.
         let key = key_mix(seed, 0, 0x524F_4F54, 0);
