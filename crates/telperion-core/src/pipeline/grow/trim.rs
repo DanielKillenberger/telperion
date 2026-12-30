@@ -1,6 +1,6 @@
 //! What a cut leaves of the fine twigs. A twig is laid from its limb's key at
 //! every drawing, so the cut leaves two records beside the limbs: where each
-//! twig it met ends, and the share of its shoots each limb keeps. The region
+//! twig it met ends, and the share of its foliage each limb keeps. The region
 //! is not kept, since the limbs move with the seasons and with growth.
 use super::arena::{mark_main_stem, Arena, Cohort, Segment};
 use super::convert::LimbWood;

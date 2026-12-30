@@ -29,6 +29,12 @@
 - **A thorny limb ends in a point.** This alone changes a tree that was never cut.
 - **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` gives the counts and names seeds that show it.
 
+### A cut tree keeps leaves of their right size
+
+**A tree you cut no longer carries millions of leaves too small to see in the years after.** It could happen to every species where the saw left a very short bit of a leafy twig: a young birch of 8,000 leaves came to 4.4 million. You change no code, and a tree that was never cut stays the same.
+
+- **A stub too short for a leafy shoot dies back.** A tree cut almost bare may therefore take a year longer to grow its leaves back.
+
 ### A sawn bough leaves no collider behind in Unreal
 
 **A bough you saw off is no longer thrown aside by a collider that stayed with the stump.** It happened where a bough bends back past the height of the saw: on an old oak sawn at 4.5 m one collider stayed 3 m from the trunk, where no wood was left. This is for the Unreal plugin and for C. You change no code.
