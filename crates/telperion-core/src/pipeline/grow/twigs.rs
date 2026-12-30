@@ -2079,11 +2079,13 @@ pub(super) fn append_carried_twigs(
     }
 
     if traits.shoot_hardening > 0. {
-        let ends = (seg_nodes, spans, crown.floor);
+        let nodes = (first_nodes, seg_nodes);
+        let ends = (spans, crown.floor);
         let chain = &mut laid[0];
         end_limbs(
             arena,
             pose,
+            nodes,
             ends,
             traits,
             chain,

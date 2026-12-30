@@ -155,6 +155,14 @@ fn free_ends(tree: &Tree) -> Vec<bool> {
     free
 }
 
+/// Whether the limb that begins at node `first` stands on the end `tip` of
+/// the one that bears it.
+fn on_tip(tree: &Tree, first: u32, tip: u32) -> bool {
+    tree.nodes
+        .get(first as usize)
+        .is_some_and(|n| n.parent == Some(tip))
+}
+
 /// The point at the end of a limb.
 #[derive(Clone, Copy, Default)]
 struct LimbThorn {
@@ -185,7 +193,8 @@ impl LimbThorn {
 pub(super) fn end_limbs(
     arena: &Arena,
     pose: &SaggedPose,
-    (seg_nodes, spans, floor): (&[u32], &[Option<SegSpan>], f64),
+    (first_nodes, seg_nodes): (&[u32], &[u32]),
+    (spans, floor): (&[Option<SegSpan>], f64),
     traits: &Traits,
     laid: &mut Laid,
     shears: &mut Option<Shears>,
@@ -197,8 +206,10 @@ pub(super) fn end_limbs(
     for (i, s) in arena.segs.iter().enumerate() {
         let grown = spans[i].map_or(1., |span| norm(sub(span.p1, span.p0)) / s.length);
         let from = arena.segs.get(s.parent as usize).filter(|parent| {
-            // Only its own bud carries a limb's axis on.
+            // Its own bud carries a limb's axis on, or the side bud at its very
+            // tip that takes over, however little that has grown yet.
             s.key == continuation_key(parent.key, s.birth_year)
+                || on_tip(tree, first_nodes[i], seg_nodes[s.parent as usize])
         });
         let from = from.map_or(LimbThorn::default(), |_| thorns[s.parent as usize]);
         let thorn = from.grown_on(traits, s.length, grown.min(1.));
@@ -215,7 +226,12 @@ pub(super) fn end_limbs(
             .map_or(position, |p| tree.nodes[p as usize].position);
         let dir = unit_or(to_zup(position - before), pose.headings[i]);
         let (hard, long) = (thorn.hard, thorn.length(traits));
-        if long < SLIVER_M || floor > radius {
+        if floor > radius {
+            continue;
+        }
+        if long < SLIVER_M {
+            // It has hardly grown: its own end is the point.
+            tree.nodes[last as usize].radius = sharpened(radius, hard);
             continue;
         }
         let key = key_mix(s.key, TAG_THORN, 0, 0);

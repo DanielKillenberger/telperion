@@ -1,6 +1,7 @@
 //! What hardening does to a shoot, by degree and through a year.
 use super::super::twigs::bend;
 use super::*;
+use crate::over_seeds::over_seeds;
 use crate::{
     mesh::GrowthSession,
     pipeline::{skeleton, GrowInput},
@@ -118,16 +119,24 @@ fn shoots_harden_by_degree_and_none_is_added() {
 /// the wood it ends in is no run of its own.
 #[test]
 fn a_limb_ends_in_a_point_at_every_thickness() {
-    let blunt = |row: f64| {
-        let tree = grown(&shrub(row));
+    let blunt = |family: &Family| {
+        let tree = grown(family);
         let limbs = tree.nodes.iter().filter(|n| n.kind != NodeKind::Twig);
         let on: HashSet<u32> = limbs.filter_map(|n| n.parent).collect();
         let ends = tree.nodes.iter().enumerate();
         let ends = ends.filter(|(i, n)| n.kind != NodeKind::Twig && !on.contains(&(*i as u32)));
         (ends.filter(|(_, n)| n.radius > 0.000_29).count(), tree)
     };
-    let ((ends, _), (left, tree)) = (blunt(0.), blunt(1.));
-    assert!(ends > 0 && left == 0, "{left} of {ends} limbs end blunt");
+    let left = |seed| {
+        let of = |row| {
+            let mut family = shrub(row);
+            family.skeleton.seed = seed;
+            blunt(&family).0
+        };
+        assert!(of(0.) > 0);
+        of(1.) as f64
+    };
+    over_seeds("a thorny shrub's blunt limbs", 24, 0., left).holds(24, 0.);
     let runs = |f: &Family| {
         let mut session = GrowthSession::begin(f.clone()).unwrap();
         session.grow_to(8.).unwrap();
@@ -135,6 +144,7 @@ fn a_limb_ends_in_a_point_at_every_thickness() {
     };
     let (plain, thorny) = (runs(&shrub(0.)), runs(&shrub(1.)));
     assert!(thorny <= plain, "{thorny} runs after {plain}");
+    let tree = blunt(&shrub(1.)).1;
     let thinnest = tree.nodes.iter().map(|n| n.radius).fold(1., f64::min);
     assert_eq!(thinnest, POINT);
     let half = sharpened(0.004, 0.5);
