@@ -153,41 +153,80 @@ fn a_stem_can_lie_on_its_capsules() {
     }
 }
 
+/// How far apart the rounds of two capsules are, below nothing where they reach
+/// into each other.
+fn apart(x: &TelperionCapsule, y: &TelperionCapsule) -> f64 {
+    let [a, b, p, q] = [x.a, x.b, y.a, y.b].map(vec);
+    between(a, b, p, q) - f64::from(x.radius + y.radius)
+}
+
+/// Every capsule of one of the bodies a level cut leaves of `whole`, beside
+/// every one of another, and how far apart they are.
+fn beside(whole: &TelperionMesh, grown: &Grown, height: f32, mut pair: impl FnMut([u32; 2], f64)) {
+    let [stump, piece] = cut(whole, grown, &saw([0., height, 0.], DOWN)).unwrap();
+    let mut others = vec![stump];
+    for stem in parted(&piece, 1.0).into_iter().next().unwrap() {
+        for y in others.iter().flat_map(|other| &other.capsules) {
+            for x in &stem.capsules {
+                pair([y.run_id, x.run_id], apart(x, y));
+            }
+        }
+        others.push(stem);
+    }
+}
+
 /// Two bodies that start in each other are thrown apart: no stem's capsules
 /// reach into the stump's, nor into another stem's.
 #[test]
 fn stems_start_beside_each_other_and_the_stump() {
-    let apart = |x: &TelperionCapsule, y: &TelperionCapsule| {
-        let [a, b, p, q] = [x.a, x.b, y.a, y.b].map(vec);
-        let way = q - p;
-        let near = (0..=50).map(|i| {
-            let at = a + (b - a) * (f64::from(i) / 50.0);
-            let share = (at - p).dot(way) / way.dot(way).max(1e-12);
-            at.distance(p + way * share.clamp(0.0, 1.0))
-        });
-        near.fold(f64::INFINITY, f64::min) - f64::from(x.radius + y.radius)
-    };
     for (species, age, height) in [("silver-birch", 20, 1.3), ("oregon-white-oak", 60, 6.7)] {
         let grown = Grown::new(species, &[], age);
         let mut whole = grown.seasonal();
         // Capsules know no levels, and a cut holds the mesh and both halves.
         whole.wood_levels = Vec::new();
-        let plane = saw([0., height, 0.], DOWN);
-        let [stump, piece] = cut(&whole, &grown, &plane).unwrap();
-        drop(whole);
-        let mut others = vec![stump];
-        for stem in parted(&piece, 1.0).into_iter().next().unwrap() {
-            for other in &others {
-                let pairs = stem.capsules.iter();
-                let pairs = pairs.flat_map(|x| other.capsules.iter().map(move |y| (x, y)));
-                let least = pairs
-                    .map(|(x, y)| apart(x, y))
-                    .fold(f64::INFINITY, f64::min);
-                assert!(least > -0.005, "{species}: {least} m");
-            }
-            others.push(stem);
-        }
+        beside(&whole, &grown, height, |runs, apart| {
+            assert!(apart > -0.005, "{species}: {apart} m between {runs:?}");
+        });
     }
+}
+
+/// At any height a cut adds nothing to what the capsules of two limbs of the
+/// whole tree reach into each other, fitted down to its twigs as its pieces
+/// have them. Those of a bent bough stand a little off it, so where two boughs
+/// of this oak pass close by theirs do, by 65 mm. There is no other such pair.
+#[test]
+fn no_cut_pushes_two_limbs_into_each_other() {
+    let grown = Grown::new("oregon-white-oak", &[], 60);
+    let mut whole = ptr::null_mut();
+    // Its limbs have three sides: capsules follow the wood's course and not its
+    // mesh, and to cut one with all its sides this often takes over a GiB.
+    let built =
+        unsafe { telperion_session_build_seasonal_mesh(grown.0, 0.0, 0.0, 1.0, 3, &mut whole) };
+    assert_eq!(built, TelperionStatus::Ok);
+    let mut whole = unsafe { Box::from_raw(whole) };
+    whole.wood_levels = Vec::new();
+    let limbs = vec![0; whole.curve.runs.len()];
+    let fine = crate::cut_mesh::fine_capsules(&whole.curve, &limbs).unwrap();
+    let standing = |runs: [u32; 2]| {
+        let [of, other] = runs.map(|run| fine.iter().filter(move |c| c.run_id == run));
+        let pairs = of.flat_map(|x| other.clone().map(move |y| apart(x, y)));
+        pairs.fold(0.0, f64::min)
+    };
+    let mut known = std::collections::BTreeMap::new();
+    for step in 0..23 {
+        let height = 4.5 + 0.2 * step as f32;
+        beside(&whole, &grown, height, |runs, apart| {
+            if apart < -0.005 {
+                let stood = *known.entry(runs).or_insert_with(|| standing(runs));
+                assert!(
+                    apart > stood - 0.005,
+                    "{height} m: {apart} m between {runs:?}, {stood} m uncut"
+                );
+            }
+        });
+    }
+    println!("reach into each other uncut: {known:?}");
+    assert!(known.keys().eq([&[46, 1243]]), "{known:?}");
 }
 
 /// The leaf bases on a palm's trunk that the saw goes through too, and limbs

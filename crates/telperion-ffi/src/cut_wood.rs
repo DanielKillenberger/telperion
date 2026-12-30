@@ -7,7 +7,7 @@ mod finer;
 use crate::relief::OwnedWoodBuffers;
 use finer::Finer;
 use std::collections::HashMap;
-use telperion_core::surface::{BarkEdge, Between, Curve, CutEnd, Parted};
+use telperion_core::surface::{BarkEdge, Between, Curve, CutEnd, CutEnds, Parted};
 
 /// No vertex of the new mesh yet.
 const NONE: u32 = u32::MAX;
@@ -99,13 +99,13 @@ pub(crate) fn reach(wood: &mut OwnedWoodBuffers, curve: &Curve, ends: &[CutEnd],
 }
 
 /// `wood` on either side of a cut, what stays and what falls, and where the
-/// bark ends at each of its `ends`, with its colour there. `kept` says how far
+/// bark ends at each end that shows a face, with its colour there. `kept` says how far
 /// each limb stands, `apart` how close the points of an end's bark stand, and
 /// `rise` is what the bark's first coordinate has over the metres along the wood.
 pub(crate) fn part(
     wood: &OwnedWoodBuffers,
     kept: &[f64],
-    cut: &[CutEnd],
+    cut: &CutEnds,
     apart: impl Fn(&CutEnd) -> f64,
     rise: f32,
 ) -> ([OwnedWoodBuffers; 2], Vec<(BarkEdge, [f32; 4])>) {
@@ -114,21 +114,22 @@ pub(crate) fn part(
     let mut finer = Finer::of(wood, rise);
     let runs = wood.runs.iter().zip(stops).map(|(&[run, first], stop)| {
         let indices = &wood.indices[first as usize..stop];
-        let end = cut.binary_search_by_key(&run, |end| end.run).ok();
-        let fine = end.map(|k| (k, finer.divided(indices, &cut[k], apart(&cut[k]))));
+        let end = cut.of(run);
+        let fine = end.map(|(k, end)| (k, end, finer.divided(indices, end, apart(end))));
         (run, indices, fine)
     });
     let runs: Vec<_> = runs.collect();
     let mut sides = [Side::of(&finer), Side::of(&finer)];
-    let mut edges = vec![(BarkEdge::default(), [0.0; 4]); cut.len()];
+    let mut edges = vec![(BarkEdge::default(), [0.0; 4]); cut.shown.len()];
     for (run, indices, fine) in &runs {
-        let Some((k, indices)) = fine else {
+        let Some((k, end, indices)) = fine else {
             let falls = kept[*run as usize] == f64::NEG_INFINITY;
             sides[usize::from(falls)].add(*run, indices, &[]);
             continue;
         };
-        let (mut parted, edge) = (Parted::default(), &mut edges[*k]);
-        cut[*k].part(indices, |v| finer.vertex(v), &mut parted, &mut edge.0);
+        let (mut parted, mut hidden) = (Parted::default(), Default::default());
+        let edge = k.map_or(&mut hidden, |k| &mut edges[k]);
+        end.part(indices, |v| finer.vertex(v), &mut parted, &mut edge.0);
         if let Some(p) = parted.divided[0].first() {
             edge.1 = finer.mixed(|w| &w.colors, p);
         }

@@ -2,26 +2,54 @@
 //! already: what a cut takes is told from the mesh it has, and the wood it bares
 //! from the years the grower wrote down. Nothing grows, sags or is meshed anew,
 //! so a cut takes milliseconds and what it leaves stands where it stood.
-use super::{pick, GrowthSession, TreeMesh, WoodPickPiece};
+use super::{pick::DrawnWood, GrowthSession, TreeMesh};
 use crate::math::Vec3;
-use crate::surface::{BarkEdge, Curve, CutEnd, LimbEnd, PartedChunk, Parting, Saw, Stems};
+use crate::surface::{BarkEdge, Curve, CutEnd, CutEnds, LimbEnd, PartedChunk, Parting, Saw, Stems};
 use crate::tree::{CutFace, CutTool, Grain};
 use crate::wind::LooseTwig;
 use crate::{pipeline, Error, Result, Solid};
+use std::num::NonZeroU32;
 
 /// A tree and its mesh, less what its cuts took. The mesh's leaves and flowers
 /// all stay listed, whether or not they fell.
 pub struct StandingTree {
     session: GrowthSession,
     pub mesh: TreeMesh,
-    /// The run each leaf and each flower hangs on, or none once it fell.
-    leaves: Vec<Option<u32>>,
+    /// Where each leaf hangs, or none once it fell.
+    leaves: Vec<Option<Seat>>,
+    /// The run each flower hangs on, or none once it fell.
     flowers: Vec<Option<u32>>,
     /// The run each prickle stands on, or none once it fell.
     prickles: Vec<Option<u32>>,
-    pieces: Vec<WoodPickPiece>,
+    drawn: DrawnWood,
     /// How far along the wood each run still stands.
     kept: Vec<f64>,
+    /// The runs cut within their bearer's face, which show none.
+    feet: Vec<u32>,
+}
+
+/// Where a leaf hangs. A stored leaf stands up to a millimetre beside its
+/// place, so its seat is read from where it was laid, as the grower reads it.
+#[derive(Clone, Copy)]
+struct Seat {
+    /// One more than its run, so that a leaf takes eight bytes, fallen or not.
+    limb: NonZeroU32,
+    /// Metres along the wood from the root.
+    along: f32,
+}
+
+impl Seat {
+    fn on(curve: &Curve, run: u32, [x, y, z]: [f32; 3]) -> Option<Self> {
+        let at = Vec3::new(x.into(), y.into(), z.into());
+        Some(Self {
+            limb: NonZeroU32::new(run + 1)?,
+            along: curve.seat(run, at) as f32,
+        })
+    }
+
+    fn run(self) -> u32 {
+        self.limb.get() - 1
+    }
 }
 
 /// What one cut did.
@@ -69,13 +97,18 @@ impl StandingTree {
             season: Some(family.bloom.phase(age)),
             age: Some(age),
             motion: true,
+            laid: true,
             curve_tables: false,
             ..pipeline::Request::mesh()
         };
         let mut outputs = pipeline::from_tree(&family, &mut tree, request, 0.0)?;
         let missing = Error::InvalidInput("a tree to cut needs its limbs");
-        let leaves = outputs.motion.take().ok_or(missing)?.foliage_limbs;
+        let runs = outputs.motion.take().ok_or(missing)?.foliage_limbs;
+        let laid = outputs.leaves.as_mut().and_then(|l| l.laid.take());
         let mesh = super::assembled(outputs)?;
+        let seats = runs.into_iter().zip(laid.unwrap_or_default());
+        let leaves = seats.map(|(run, at)| Seat::on(&mesh.curve, run, at));
+        let leaves = leaves.collect();
         let flowers = mesh.organ.as_ref().map_or(Vec::new(), |organ| {
             let held = session.held(&organ.instances);
             let seats = crate::wind::seats(&mesh.curve, &held);
@@ -83,11 +116,12 @@ impl StandingTree {
         });
         let runs = mesh.thorns.as_ref().map_or(&[][..], |t| &t.runs);
         Ok(Self {
-            pieces: pick::pieces(&tree, &owners),
-            leaves: leaves.into_iter().map(Some).collect(),
+            drawn: DrawnWood::drawn(&tree, &owners, &pipeline::GrowInput::of(&family)?)?,
+            leaves,
             flowers,
             prickles: runs.iter().copied().map(Some).collect(),
             kept: Vec::new(),
+            feet: Vec::new(),
             session,
             mesh,
         })
@@ -100,7 +134,7 @@ impl StandingTree {
         let made = (tool, self.session.grain());
         let Some(cut) = self
             .session
-            .ends(&self.pieces, curve, &self.kept, region, made)?
+            .ends(&self.drawn, curve, &self.kept, region, made)?
         else {
             return Ok(None);
         };
@@ -112,32 +146,37 @@ impl StandingTree {
         let missing = Error::InvalidInput("a tree to cut needs its wood");
         let wood = self.mesh.wood.as_mut().ok_or(missing)?;
         let (wood, edges) = parting.wood(wood, &ends);
-        for (end, edge) in ends.iter_mut().zip(&edges) {
+        for (end, edge) in ends.shown.iter_mut().zip(&edges) {
             end.shape.fit(&edge.pieces);
         }
-        let placed = &self.mesh.foliage.instances;
-        let leaves = fallen(&mut self.leaves, |k, run| {
-            parting.takes(curve, run, placed.position(k))
+        let leaves = fallen(&mut self.leaves, Seat::run, |_, leaf| {
+            parting.falls(leaf.run(), leaf.along.into())
         });
         let organ = self.mesh.organ.as_ref();
         let flowers = organ.map_or(Vec::new(), |organ| {
             // A cluster falls whole, however far below the cut its fruit hangs.
             let held = self.session.held(&organ.instances);
-            fallen(&mut self.flowers, |k, run| {
-                parting.takes(curve, run, held[k])
-            })
+            fallen(
+                &mut self.flowers,
+                |run| run,
+                |k, run| parting.takes(curve, run, held[k]),
+            )
         });
         let prickles = self.mesh.thorns.as_ref().map_or(Vec::new(), |thorns| {
             let at = |k| thorns.foliage.instances.position(k);
-            fallen(&mut self.prickles, |k, run| {
-                parting.bares(curve, &ends, run, at(k))
-            })
+            fallen(
+                &mut self.prickles,
+                |run| run,
+                |k, run| parting.bares(curve, &ends, run, at(k)),
+            )
         });
         let ended = self.kept.iter().zip(&parting.kept).enumerate();
         let bared = ended
             .filter(|(_, (had, kept))| had.is_finite() && kept < had)
             .map(|(run, _)| run as u32)
+            .filter(|run| !self.feet.contains(run))
             .collect();
+        self.feet.extend(parting.feet.iter().map(|foot| foot.run));
         let stems = curve.stems(&parting, &self.kept);
         let before = std::mem::replace(&mut self.kept, parting.kept.clone());
         Ok(Some(Severed {
@@ -148,7 +187,7 @@ impl StandingTree {
             prickles,
             bared,
             limbs,
-            ends,
+            ends: ends.shown,
             edges,
             parting,
             before,
@@ -166,9 +205,9 @@ impl StandingTree {
 /// What a cut does to the limbs of a tree already meshed.
 pub struct LimbCut {
     pub parting: Parting,
-    /// The limbs it ended, up to their ends, and what shapes those.
+    /// The limbs it ended, up to their ends, and what shapes all it ended.
     pub limbs: Curve,
-    pub ends: Vec<CutEnd>,
+    pub ends: CutEnds,
 }
 
 impl GrowthSession {
@@ -185,15 +224,15 @@ impl GrowthSession {
     ) -> Result<Option<LimbCut>> {
         let made = (tool, self.grain());
         if let Some(wood) = &self.wood {
-            return self.ends(wood.pieces(), curve, kept, region, made);
+            return self.ends(wood, curve, kept, region, made);
         }
-        let wood = pick::WoodPickSnapshot::of(self)?;
-        self.ends(wood.pieces(), curve, kept, region, made)
+        let wood = DrawnWood::of(self)?;
+        self.ends(&wood, curve, kept, region, made)
     }
 
     fn ends(
         &self,
-        pieces: &[WoodPickPiece],
+        wood: &DrawnWood,
         curve: &Curve,
         kept: &[f64],
         region: &Solid,
@@ -205,7 +244,7 @@ impl GrowthSession {
         if parting.ends.is_empty() {
             return Ok(None);
         }
-        let faces = self.faces(pieces, region, &parting.ends, made);
+        let faces = self.faces((wood, curve), &parting.ends, made);
         let limbs = curve.ended(&parting.ends, faces);
         let shaped = |(end, saw): (&LimbEnd, &Saw)| {
             Some(CutEnd {
@@ -213,57 +252,57 @@ impl GrowthSession {
                 along: end.along,
                 saw: *saw,
                 shape: limbs.cut_shape(saw)?,
+                ring: CutEnd::RING,
             })
         };
-        let ends: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
-        let ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        let shown: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
+        let shown = shown.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        // A foot ends in the very face that hides it.
+        let faces = self.faces((wood, curve), &parting.feet, made);
+        let feet = curve.ended(&parting.feet, faces).saws;
+        let shaped = |(foot, saw): (&LimbEnd, &Saw)| {
+            let bearer = curve.runs[foot.run as usize].parent;
+            let face = shown.binary_search_by_key(&bearer, |end| end.run).ok()?;
+            let face = &shown[face];
+            let points = curve.run_points(&curve.runs[foot.run as usize]);
+            let next = points.partition_point(|p| p.along <= foot.along);
+            let sides = [points[..next].last(), points.get(next)];
+            let sides = sides.into_iter().flatten();
+            let ring = sides.map(|p| (p.along - foot.along).abs());
+            let (shape, up) = face.shape.within(foot.centre, saw.axis);
+            Some(CutEnd {
+                run: foot.run,
+                along: foot.along + up,
+                saw: Saw {
+                    breadth: face.saw.breadth,
+                    ..*saw
+                },
+                shape,
+                ring: ring.fold(CutEnd::RING, f64::max),
+            })
+        };
+        let hidden: Option<Vec<_>> = parting.feet.iter().zip(&feet).map(shaped).collect();
+        let hidden = hidden.ok_or(Error::InvalidInput("a cut foot has no bearer"))?;
         Ok(Some(LimbCut {
             parting,
             limbs,
-            ends,
+            ends: CutEnds { shown, hidden },
         }))
     }
 
     /// The years each end shows: those of the piece of wood that stands there.
     fn faces(
         &self,
-        pieces: &[WoodPickPiece],
-        region: &Solid,
+        (wood, curve): (&DrawnWood, &Curve),
         ends: &[LimbEnd],
         made: (&CutTool, Grain),
     ) -> Vec<CutFace> {
-        let entered = |p: &&WoodPickPiece| {
-            let [a, b] = drawn(p);
-            let entry = region.entered(a, b);
-            entry.is_some_and(|(share, _)| share > 0.0)
+        let face = |end: &LimbEnd| {
+            let segment = wood.under(curve, end.run, end.along);
+            self.inner.face_on(segment, end.plane, made)
         };
-        let mut crossed: Vec<&WoodPickPiece> = pieces.iter().filter(entered).collect();
-        // A tree cut before stands a little beside its mesh.
-        if crossed.is_empty() {
-            crossed.extend(pieces);
-        }
-        // Where two limbs stand side by side their girth tells them apart.
-        let off = |end: &LimbEnd, p: &WoodPickPiece| {
-            let [a, b] = drawn(p);
-            let along = b - a;
-            let share = (end.centre - a).dot(along) / along.dot(along).max(f64::MIN_POSITIVE);
-            let at = a + along * share.clamp(0.0, 1.0);
-            at.distance(end.centre) + (p.radius - end.radius).abs()
-        };
-        ends.iter()
-            .map(|end| {
-                let near = crossed.iter();
-                let piece = near.min_by(|a, b| off(end, a).total_cmp(&off(end, b)));
-                let segment = piece.map_or(0, |p| p.segment);
-                self.inner.face_on(segment, end.plane, made)
-            })
-            .collect()
+        ends.iter().map(face).collect()
     }
-}
-
-/// The ends of a piece of wood.
-fn drawn(piece: &WoodPickPiece) -> [Vec3; 2] {
-    [piece.a, piece.b].map(|[x, y, z]| Vec3::new(x, y, z))
 }
 
 impl GrowthSession {
@@ -274,18 +313,23 @@ impl GrowthSession {
 }
 
 /// The placements that fall, by which and its limb, each let go by that.
-fn fallen(limbs: &mut [Option<u32>], falls: impl Fn(usize, u32) -> bool) -> Vec<[u32; 2]> {
+fn fallen<S: Copy>(
+    seats: &mut [Option<S>],
+    run: impl Fn(S) -> u32,
+    falls: impl Fn(usize, S) -> bool,
+) -> Vec<[u32; 2]> {
     let mut out = Vec::new();
-    for (k, limb) in limbs.iter_mut().enumerate() {
-        let run = limb.filter(|&run| falls(k, run));
-        if let Some(run) = run {
-            *limb = None;
-            out.push([k as u32, run]);
+    for (k, seat) in seats.iter_mut().enumerate() {
+        if let Some(gone) = seat.take_if(|seat| falls(k, *seat)) {
+            out.push([k as u32, run(gone)]);
         }
     }
     out
 }
 
+#[cfg(test)]
+#[path = "mesh_cut_foot_tests.rs"]
+mod foot_tests;
 #[cfg(test)]
 #[path = "mesh_forward_tests.rs"]
 mod forward_tests;

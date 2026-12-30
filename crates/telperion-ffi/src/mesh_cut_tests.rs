@@ -327,6 +327,78 @@ fn the_capsules_of_a_cut_run_stay_on_their_side() {
     }
 }
 
+/// A shoot sawn within the trunk's face shows no face of its own. Its colliders
+/// stay on their sides, and no wood is lost or weighed twice.
+#[test]
+fn a_foot_hidden_in_the_stump_is_parted_like_any_limb() {
+    let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+    let grown = Grown::seeded("oregon-white-oak", &[], 25, 1);
+    let whole = grown.seasonal();
+    let halves = cut(&whole, &grown, &saw([0., 0.77, 0.], [0., -1., 0.])).unwrap();
+    let [stump, piece] = [0, 1].map(|k| halves[k].cut.as_ref().unwrap());
+    let fell = piece.fell.as_ref().unwrap();
+    assert!(!fell.parting.feet.is_empty(), "no shoot is hidden there");
+    for foot in &fell.parting.feet {
+        for half in &halves {
+            assert!(half.wood.runs.iter().any(|[run, _]| *run == foot.run));
+        }
+        // Too thin for a collider of its own, but for those of a fallen stem.
+        let stump = stump.fine.iter().flatten().chain(&halves[0].capsules);
+        let mut there = 0;
+        for a in stump.filter(|c| c.run_id == foot.run) {
+            for b in fell.fine.iter().filter(|c| c.run_id == foot.run) {
+                let reach = f64::from(a.radius + b.radius);
+                let apart = between(vec(a.a), vec(a.b), vec(b.a), vec(b.b));
+                assert!(reach - apart < 1e-3, "{} m", reach - apart);
+                there += 1;
+            }
+        }
+        assert!(there > 0, "run {} has no colliders", foot.run);
+    }
+    let [all, stump, log] = [&whole, &halves[0], &halves[1]].map(|half| mass(half));
+    assert!((stump.mass_kg + log.mass_kg - all.mass_kg).abs() < 1e-6 * all.mass_kg);
+}
+
+/// A bough of this oak bends back and crosses the plane of its cut once more,
+/// 3 m from the trunk. Each half has the colliders along its own wood alone,
+/// those of the limbs beyond the cut too, and so when the stump is cut again.
+#[test]
+fn a_bough_that_bends_back_is_parted_once() {
+    let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+    let grown = Grown::new("oregon-white-oak", &[], 60);
+    let mut standing = grown.seasonal();
+    // Capsules know no levels.
+    standing.wood_levels = Vec::new();
+    let (mut parted, mut borne) = (0, 0);
+    for height in [4.9, 4.5] {
+        let level = saw([0., height, 0.], [0., -1., 0.]);
+        let [stump, piece] = cut(&standing, &grown, &level).unwrap();
+        let fell = piece.cut.as_ref().unwrap().fell.as_ref();
+        let kept = &fell.unwrap().parting.kept;
+        // How far past the end of the wood that stands the middle of one is.
+        let past = |c: &TelperionCapsule| {
+            let middle = (vec(c.a) + vec(c.b)) * 0.5;
+            stump.curve.seat(c.run_id, middle) - kept[c.run_id as usize]
+        };
+        for c in &stump.capsules {
+            assert!(past(c) < 0.0, "{height}: {c:?} stays, {} m past", past(c));
+        }
+        for c in &piece.capsules {
+            assert!(past(c) > 0.0, "{height}: {c:?} falls, {} m past", past(c));
+            borne += usize::from(kept[c.run_id as usize] == f64::NEG_INFINITY);
+            let own = stump.capsules.iter().filter(|o| o.run_id == c.run_id);
+            for o in own {
+                let reach = f64::from(c.radius + o.radius);
+                let apart = between(vec(c.a), vec(c.b), vec(o.a), vec(o.b));
+                assert!(reach - apart < 5e-3, "{height}: {c:?} is in {o:?}");
+                parted += 1;
+            }
+        }
+        standing = stump;
+    }
+    assert!(parted > 0 && borne > 0);
+}
+
 /// A limb of one ring has a ball for its collider, which has no way to be pulled
 /// in along. It fits its half too, or is left out, and what grew on it then grows
 /// on what it grew on.

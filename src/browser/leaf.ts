@@ -11,7 +11,8 @@
  * bits each, over plus or minus one over root two. Word 1 is x and y as
  * unsigned normals over the reference box, word 2 is z in its low half and the
  * uniform scale as a half float in its high half. A scale is never negative,
- * so the half float's sign bit marks a withered leaf instead. */
+ * so the half float's sign bit marks a withered leaf instead. The lowest bits
+ * of the place and the scale are the leaf's key (`leafKey`). */
 
 /** Words one stored leaf occupies. */
 export const LEAF_WORDS = 3;
@@ -32,6 +33,13 @@ export function leafWords(leaves: Uint32Array, index: number): LeafWords {
   const at = index * LEAF_WORDS;
   if (at < 0 || at + LEAF_WORDS > leaves.length) throw Error(`Leaf ${index} is outside the packed buffer`);
   return [leaves[at], leaves[at + 1], leaves[at + 2]];
+}
+
+/** Which of 1,024 a leaf is, for as long as it hangs: what its tone is drawn
+ * by, as `leaf_key` of `leaf.wgsl`. Its place in the list changes as the tree
+ * grows. */
+export function leafKey(words: LeafWords): number {
+  return (words[1] & 3) | ((words[1] >>> 14) & 12) | ((words[2] & 3) << 4) | ((words[2] >>> 10) & 960);
 }
 
 /** Where a leaf stands. The crown's bounds and any spatial pass read nothing

@@ -40,7 +40,7 @@ pub(crate) mod rings;
 pub(crate) mod rng;
 pub(crate) mod sag;
 mod setting;
-#[cfg(any(test, feature = "cuts"))]
+#[cfg(any(test, feature = "geometry"))]
 pub(crate) use setting::Setting;
 mod shoot;
 mod sinks;

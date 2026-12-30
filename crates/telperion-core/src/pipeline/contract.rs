@@ -23,9 +23,9 @@ pub mod foliage {
     #[cfg(test)]
     pub use crate::pipeline::foliage::*;
     pub use crate::pipeline::foliage::{
-        blade, leaf_senescence, stalk_end, transform_point, withered, AnatomyGeometry, BloomParams,
-        Bounds, CanopyParams, Crown, Element, ElementParams, FoliageUnit, Instances, Leaf,
-        LeafShare, Level, Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS,
+        blade, key, keyed, leaf_senescence, stalk_end, transform_point, withered, AnatomyGeometry,
+        BloomParams, Bounds, CanopyParams, Crown, Element, ElementParams, FoliageUnit, Instances,
+        Leaf, LeafShare, Level, Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS,
         WITHERED, WORDS,
     };
     #[cfg(feature = "geometry")]
@@ -75,10 +75,10 @@ pub mod surface {
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::surface::{
         BarkAges, BarkEdge, Between, Budget, Bulk, CambialSite, CoarseWood, Curve, CurveCluster,
-        CurvePoint, CurveRun, CutEnd, CutShape, Demand, FaceMaker, FaceMesh, FaceVertex, Fillet,
-        LimbEnd, PackedPoint, Parted, PartedChunk, Parting, Saw, Stems, Tessellation, TrunkCollar,
-        Viewer, CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS,
-        RIBBON, SCALES, SECTION_FLOATS, STROKE,
+        CurvePoint, CurveRun, CutEnd, CutEnds, CutShape, Demand, FaceMaker, FaceMesh, FaceVertex,
+        Fillet, LimbEnd, PackedPoint, Parted, PartedChunk, Parting, Saw, Stems, Tessellation,
+        TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS, MAX_TRUNK_COLLARS,
+        POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
     };
     pub use crate::pipeline::surface::{
         Bounds, FlatWood, SurfaceChunk, SurfaceMesh, SurfaceParams, SurfaceRun, WoodExtent,

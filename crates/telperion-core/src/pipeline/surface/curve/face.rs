@@ -69,6 +69,8 @@ pub struct CutShape {
     /// How far what stands on the face throws its shade.
     reach: f64,
     radius: f64,
+    /// How far off the plane the bark ends, where that is the same all round.
+    even: Option<f32>,
 }
 
 /// Two axes of the plane a face looks along, as `cut_tool.wgsl` takes them.
@@ -149,6 +151,7 @@ impl Curve {
             outline: Vec::new(),
             around: TAU * saw.radius,
             radius: saw.radius,
+            even: None,
         };
         while shape.outline.len() < shape.ring_of(FACE_SPACING) {
             let ring = self.end_ring(saw.run, shape.ring_of(FACE_SPACING));
@@ -303,8 +306,26 @@ impl CutShape {
 
     /// How far the bark's end stands off the plane at `on`.
     fn end(&self, on: Vec3) -> f32 {
+        self.even.unwrap_or_else(|| {
+            let pixel = 0.6 * self.marks.finest(FACE_SPACING);
+            self.mark(self.place(on), 1.0, pixel).up as f32
+        })
+    }
+
+    /// What shapes a thin limb that runs `way` and ends at `at`, within this
+    /// face, and how far along it from the plane: all of it ends as high as the
+    /// face stands there.
+    pub(crate) fn within(&self, at: Vec3, way: Vec3) -> (Self, f64) {
+        let out = at.distance(self.centre) / self.radius;
         let pixel = 0.6 * self.marks.finest(FACE_SPACING);
-        self.mark(self.place(on), 1.0, pixel).up as f32
+        let up = self.mark(self.place(self.level(at)), out, pixel).up;
+        let up = up * self.axis.dot(self.normal) / way.dot(self.normal);
+        let shape = Self {
+            axis: way,
+            even: Some(up as f32),
+            ..self.clone()
+        };
+        (shape, up)
     }
 
     /// Where the outline stands `turn` of the way round.
