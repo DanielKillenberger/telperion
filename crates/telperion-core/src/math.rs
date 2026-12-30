@@ -123,8 +123,7 @@ impl SubAssign for Vec3 {
 /// `sort_unstable_by` does not, so the longest lists keep that: what `ranked`
 /// ranks, a crown's leaves, its limbs' light and flowers, and the field's cells.
 pub fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
-    let mut order: Vec<usize> = (0..items.len()).collect();
-    merge_sort(&mut order, &|a, b| by(&items[a], &items[b]).is_gt());
+    let mut order = merge_sort(items.len(), &|a, b| by(&items[a], &items[b]).is_gt());
     // Each round of places that pass their items on, once.
     for start in 0..order.len() {
         let mut to = start;
@@ -139,10 +138,11 @@ pub fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
     }
 }
 
-/// Sorts places by `after`, whether the first belongs behind the second: ever
-/// longer sorted stretches, merged two by two.
-fn merge_sort(order: &mut Vec<usize>, after: &dyn Fn(usize, usize) -> bool) {
-    let mut merged = Vec::with_capacity(order.len());
+/// The first `len` places sorted by `after`, whether the first belongs behind
+/// the second: ever longer sorted stretches, merged two by two.
+fn merge_sort(len: usize, after: &dyn Fn(usize, usize) -> bool) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..len).collect();
+    let mut merged = Vec::with_capacity(len);
     let mut sorted = 1;
     while sorted < order.len() {
         for pair in order.chunks(2 * sorted) {
@@ -154,10 +154,11 @@ fn merge_sort(order: &mut Vec<usize>, after: &dyn Fn(usize, usize) -> bool) {
             }
             merged.extend(a.iter().chain(b));
         }
-        std::mem::swap(order, &mut merged);
+        std::mem::swap(&mut order, &mut merged);
         merged.clear();
         sorted *= 2;
     }
+    order
 }
 
 /// `pairs` as a map; of two with one key the later stays. The standard library's
