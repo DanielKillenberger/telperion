@@ -51,6 +51,17 @@ impl WebForestRenderer {
         .to_string())
     }
 
+    /// Reserve room for the potential surfaces in the incoming planting.
+    #[wasm_bindgen(js_name = reserveMaterials)]
+    pub fn reserve_materials(&self, families: Vec<String>) -> std::result::Result<(), JsValue> {
+        let families = families
+            .iter()
+            .map(|s| parsed(s))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.borrow()?.forest.reserve_materials(&families);
+        Ok(())
+    }
+
     /// Places a tree packed by `WebTreeWorker::packTree`: its bytes are
     /// copied into the arenas and nothing is meshed, simplified or clustered
     /// on this thread. Returns the tree's index.
@@ -193,7 +204,7 @@ impl WebForestRenderer {
     }
 
     /// Enables hysteresis (`hero_hold = 0.80`, `mid_hold = 0.85`), smooth
-    /// distance-coupled detail/foliage/wind glides (`0.06`/frame), and early
+    /// distance-coupled detail/foliage/wind glides (`Pace`), and early
     /// Hero pre-warming (`0.50`) so streamed trees upload quietly before the
     /// close-up ramp begins.
     #[wasm_bindgen(js_name = enableSmoothTransitions)]
@@ -203,7 +214,6 @@ impl WebForestRenderer {
             policy.hero_hold = 0.80;
             policy.mid_hold = 0.85;
             policy.hero_ramp = 0.25;
-            policy.hero_ramp_rate = 0.06;
             policy.prewarm = 0.50;
             policy.horizon_prefix = 0.015;
             live.forest.set_tier_policy(policy);

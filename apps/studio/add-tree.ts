@@ -78,7 +78,8 @@ const PLACES: [RegExp, Place, string][] = [
   [/^Another publication/, "send", "Another tree is just being added from this Studio. Wait a moment, then add this one again."],
 ];
 
-function wait(seconds: number) {
+/** A wait the library asks for, in words. */
+export function wait(seconds: number) {
   const minutes = Math.max(1, Math.ceil(seconds / 60));
   if (minutes < 90) return minutes === 1 ? "in a minute" : `in ${minutes} minutes`;
   return `in ${Math.ceil(minutes / 60)} hours`;

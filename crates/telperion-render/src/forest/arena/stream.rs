@@ -189,6 +189,11 @@ impl<T: Pod> Stream<T> {
         self.holes.iter().map(|hole| hole.len() as u64).sum()
     }
 
+    /// Items a tree has.
+    pub(crate) fn taken(&self) -> u64 {
+        u64::from(self.len) - self.spare()
+    }
+
     /// Makes room for `needed` bytes the caller writes itself. Returns whether
     /// the buffer is new.
     pub(crate) fn reserve(&mut self, gpu: &Gpu, needed: u64, hard_limit: u64) -> bool {
@@ -216,9 +221,21 @@ impl<T: Pod> Stream<T> {
     }
 }
 
+/// `spans` in the order they are moved in: page by page, and as they come within
+/// one. A page is let go once it has been moved, so little is held twice.
+pub(in crate::forest) fn by_page<'a, S>(
+    spans: impl Iterator<Item = &'a mut S>,
+    page: impl Fn(&S) -> u32,
+) -> Vec<&'a mut S> {
+    let mut spans: Vec<_> = spans.collect();
+    spans.sort_by_key(|span| page(span));
+    spans
+}
+
 /// Has the card copy every span of the pages `old` to where `moves` says it
 /// went, first where it was and then where it is. An old page is let go once
-/// its last span has left it, so that little is held twice.
+/// its last span has left it, and before the next copy is begun, which would
+/// keep it: so that little is held twice.
 pub(in crate::forest) fn settle<P, S>(
     gpu: &Gpu,
     old: Vec<P>,
@@ -233,16 +250,16 @@ pub(in crate::forest) fn settle<P, S>(
     }
     let held = |(page, &left): (P, &usize)| (left > 0).then_some(page);
     let mut old: Vec<Option<P>> = old.into_iter().zip(&left).map(held).collect();
-    let mut encoder = gpu.encoder(&Default::default());
+    let mut copies = None;
     for (from, to) in moves {
         let at = page(from);
         if let Some(page) = &old[at] {
-            copy(&mut encoder, page, from, to);
+            let encoder = copies.get_or_insert_with(|| gpu.encoder(&Default::default()));
+            copy(encoder, page, from, to);
         }
         left[at] -= 1;
         if left[at] == 0 {
-            let done = std::mem::replace(&mut encoder, gpu.encoder(&Default::default()));
-            gpu.submit([done.finish()]);
+            gpu.submit(copies.take().map(|done| done.finish()));
             old[at] = None;
         }
     }
@@ -351,6 +368,46 @@ mod tests {
         assert!(!moved.copy((&gpu, &mut encoder), limit, &stream, (3, 3, 2)));
         gpu.submit([encoder.finish()]);
         assert_eq!(moved.read(&gpu), [7, 8, 9, 10, 11]);
+    }
+
+    /// Trees that grew have their neighbours on every page. Moved page by page
+    /// only one page is held twice, though half of each is holes. It shows the
+    /// order alone: these pages go when dropped, a card's only once no encoder
+    /// begun before keeps them.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_repack_holds_one_page_twice() {
+        use std::{cell::Cell, collections::BTreeSet, rc::Rc};
+        struct Page(Rc<Cell<usize>>);
+        impl Drop for Page {
+            fn drop(&mut self) {
+                self.0.set(self.0.get() - 1);
+            }
+        }
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        const PAGES: usize = 8;
+        let held = Rc::new(Cell::new(PAGES));
+        let old = (0..PAGES).map(|_| Page(held.clone())).collect();
+        // Four trees a page where it has room for eight.
+        let mut spans: Vec<u32> = (0..PAGES as u32).cycle().take(4 * PAGES).collect();
+        let moved = by_page(spans.iter_mut(), |page| *page)
+            .into_iter()
+            .enumerate();
+        let moves: Vec<_> = moved.map(|(i, page)| (*page, i as u32 / 8)).collect();
+        let (mut new, mut most) = (BTreeSet::new(), 0);
+        settle(
+            &gpu,
+            old,
+            &moves,
+            |&page| page,
+            |_, _, _, to| {
+                new.insert(*to);
+                most = most.max(held.get() + new.len());
+            },
+        );
+        assert_eq!((held.get(), new.len(), most), (0, PAGES / 2, PAGES + 1));
     }
 
     #[test]
