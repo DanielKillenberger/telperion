@@ -15,6 +15,8 @@ A young shoot that meets a limb of its own tree does not come out on the other s
 
 In the picture of the birch a pencil-thin, leafy shoot stands upright near the middle of the pale face, with nothing at its foot: it began on a side of the stem below the face, ran up inside the wood and came out through the cut. Beside it stands an ordinary side shoot that left the stem at its rim, as it should.
 
+**A leaf on a stump.** Oregon white oak seed 7, 40 years, sawn at 0.7 m: a low limb 1.4 cm thick lies wholly inside the stem, which has grown over it, and still bears shoots there. One of its leaves has its foot 2.4 cm under the sawn face and its blade stands up through the wood.
+
 **On trees never cut.** Counted: side limbs and twigs whose middle runs through a limb over 2 cm thick, at least three of its radii away from their own foot, and at most half as thick as it. Eight seeds each:
 
 | Tree | Shoots through older wood, per tree |

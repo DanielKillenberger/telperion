@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Sawn wood in the forest shows its inside
+
+**A stump or a limb you sawed now ends in a flat face of light wood in the forest view.** Until now its bark was drawn together to a point. You change no code.
+
+- **The face lies as the saw went**, however the limb leans, on every limb from a centimetre across. It has even rings; the marks of the saw and the true width of each year show in Tree Studio alone.
+- **Wood and rim have the species' own colours**, the ones Tree Studio shows, on a tree the forest fells as well.
+- **A limb the wind broke keeps the end it had.**
+- **The simpler models for far views end on the saw's plane too**, here and in the ones other engines get. They ended square to the limb.
+
+### Cuts hold on many more trees
+
+**A cut tree that is grown again now keeps its ends, its twigs and its rings on the trees we asked, 24 seeds of each kind.** The tests had asked one or a few trees and missed faults that ordinary trees show. You change no code.
+
+- **A sawn dead limb keeps its rings, its width and its place** when the tree is grown again.
+- **A limb cut right at a fork ends in a closed face** as wide as it was drawn.
+- **No shoot or twig is lost** because the saw met only the hidden foot of its limb.
+- **A sawn face shows the rings of its own limb,** not those of one beside it.
+- **A thorny limb ends in a point.** This alone changes a tree that was never cut.
+- **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` gives the counts and names seeds that show it.
+
 ### Trees fill in as you walk to them in the landscape page
 
 **A tree some 40 metres ahead no longer gains its twigs and small leaves all at once.** They come in over the last third of the way there. You change no code, and no tree changes.
@@ -89,10 +109,10 @@ You change no code, and no tree changes.
 
 ### Fruit, twigs and needles stay on the tree through the winter
 
-You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before, but for the Yoshino cherry: its birthday is in spring.
+You change no code, unless you draw autumn through the C interface. Every named tree at a whole age looks the same as before, but for the Yoshino cherry: its birthday is in spring. Twigs moved by a few hundredths of a millimetre, and on some trees a few leaves came or went.
 
 - **What stands on 31 December stands on 1 January.** Until now a spruce lost nine of ten cones that night, and a tenth of its twigs with their needles. Ripe fruit now hangs on the twig it grew on until it falls.
-- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.
+- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, every one as long and as thick as it was, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.
 - **Bare boughs no longer rise when the leaves fall.** They stand as the leaves bent them until the next ones come.
 - **Play Year in the Studio grows the tree again from its seed**, in under a second for every named tree. The one you see stays until then.
 - **In C, `telperion_session_build_mesh` refuses an autumn or winter day** once the session has grown the spring after it. `telperion_session_build_seasonal_mesh` still draws it. [What to change](docs/migration-next.md).

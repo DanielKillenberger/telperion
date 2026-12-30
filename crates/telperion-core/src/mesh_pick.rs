@@ -2,6 +2,7 @@
 //! pointer's ray meets the tree as it is drawn, and a cut is made on the tree
 //! as it is drawn, so the place met is the place to cut.
 use super::GrowthSession;
+use crate::math::ranked;
 use crate::surface::Curve;
 use crate::tree::{BudFate, Tree};
 use crate::{math::Vec3, pipeline, Error, Result};
@@ -109,6 +110,10 @@ pub(super) struct DrawnWood {
     along: Vec<[f64; 3]>,
     /// The most a cut may leave of a piece and it is gone, as the grower has it.
     sliver: f64,
+    /// The pieces by where along the wood the first of each may be shown, and
+    /// the most metres any goes on from there.
+    order: Vec<(f64, usize)>,
+    longest: f64,
 }
 
 impl DrawnWood {
@@ -164,10 +169,16 @@ impl DrawnWood {
         let pick = WoodPickSnapshot { pieces };
         // The grower asks it of the wood before the tree's scale.
         let sliver = pipeline::SLIVER_M * pipeline::grow::Setting::of(input).scale;
+        let first = |[from, _, within]: [f64; 3]| from + sliver - within;
+        let order = ranked(along.iter().enumerate().map(|(k, &a)| (first(a), k)));
+        let order = order.into_iter().map(|k| (first(along[k]), k)).collect();
+        let long = along.iter().map(|&a| a[1] + sliver - first(a));
         Ok(Self {
+            longest: long.fold(0.0, f64::max),
             pick,
             along,
             sliver,
+            order,
         })
     }
 
@@ -191,21 +202,30 @@ impl DrawnWood {
                 let off = on.distance(Vec3::new(x, y, z)) + (radius - piece.radius).abs();
                 (off, off < radius)
             };
-            let pieces = self.pick.pieces.iter().zip(&self.along);
-            let there = pieces.filter_map(|(piece, &[from, to, within])| {
+            // A micrometre more than rounding takes on either side.
+            let least = at - self.longest - 1e-6;
+            let near = &self.order[self.order.partition_point(|p| p.0 < least)..];
+            let near = near.iter().take_while(|p| p.0 < at + 1e-6);
+            let there = near.filter_map(|&(_, k)| {
+                let (piece, [from, to, within]) = (&self.pick.pieces[k], self.along[k]);
                 // Less than a sliver past a joint nothing of the upper piece
                 // stands, and the face is the lower one's.
                 let before = (from + self.sliver - at).max(0.0);
                 let holds = before < within.max(f64::MIN_POSITIVE);
                 (holds && at <= to + self.sliver).then(|| {
                     let (off, on) = off(piece, to);
-                    ((!on, before > 0.0), off, piece.segment)
+                    ((!on, before > 0.0), off, k)
                 })
             });
-            let own = there.min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+            let by = |a: &((bool, bool), f64, usize), b: &((bool, bool), f64, usize)| {
+                a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2))
+            };
+            let own = there
+                .min_by(by)
+                .map(|(on, _, k)| (on, self.pick.pieces[k].segment));
             match own {
-                Some(((false, _), _, segment)) => return segment,
-                _ if limb.parent == u32::MAX => return own.map_or(0, |(.., segment)| segment),
+                Some(((false, _), segment)) => return segment,
+                _ if limb.parent == u32::MAX => return own.map_or(0, |(_, segment)| segment),
                 _ => (run, at) = (limb.parent, line[0].along),
             }
         }
