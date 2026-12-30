@@ -2,7 +2,8 @@
 //! twigs share them and how large they are. A limb bears whole leaves and by
 //! its own chance one more, so what is drawn is what the grower counted on the
 //! mean of many limbs, not on each: one with a quarter of a leaf is bare in
-//! three of four cases. No leaf moves to another limb.
+//! about seven of ten cases, and in some of the others its leaf is part-grown.
+//! No leaf moves to another limb.
 use super::{key_mix, unit_f64, CarriedBearer, TAG_LEAF};
 use crate::tree::Tree;
 

@@ -193,7 +193,9 @@ impl Expansion {
         surface::build_with_extra(&self.tree, s.height, &s.params, s.extra)
     }
     /// The leaf its shoots carry and the leaf drawn on them, at full leaf
-    /// whatever the day; `None` on a tree that bears no leafy shoots.
+    /// whatever the day; `None` on a tree that bears no leafy shoots. While an
+    /// evergreen's buds open, what is drawn is on its way from last summer's
+    /// leaf to this year's, and what is carried is this year's.
     #[cfg(feature = "geometry")]
     pub fn leaf_area(&self) -> Result<Option<LeafArea>> {
         let plan = &self.inputs.plan;

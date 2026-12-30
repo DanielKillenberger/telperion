@@ -26,7 +26,7 @@ Who asked: the host, 30 Dec 2026, after a trial of the rule on four seeds.
 
 ## Decision Context
 
-- **Bare limbs are right.** One with a quarter of a leaf is bare in three of four cases (host). At least one leaf a limb would keep the small leaves this removes.
+- **Bare limbs are right.** One with a quarter of a leaf is bare in about seven of ten cases (host: three of four, before the added leaf grew by degree). At least one leaf a limb would keep the small leaves this removes.
 - **How the added leaf grows.** It grows from nothing to its size while the limb's leaf grows by a tenth of a leaf (`GROWS`). Then at most 11 % of limbs have a part-grown leaf; a fifth would make it up to 25 %. The stretch is bent near 0 and 1, so that the mean over all chances is exactly the limb's leaf (`reach`, `borne` in `limb.rs`).
 - **What is drawn is a shoot** (host): on needle trees and trees with composite shoots the added shoot grows in as one, with all its leaves.
 - **Short needle shoots.** Where a limb would leave a twig bare, its shoots are shorter and there are more of them. Their number is drawn too, not rounded down: with leaf for 5.4 of them it bears five or six (host: "The draw is then made on M").
@@ -79,6 +79,7 @@ Built 30 Dec 2026, measured against master 7000c2a55 unless a line says otherwis
 
   There are 3.8 times as many steps, because the leaf now comes over the whole spring. The one large jump at bud opening is gone. The host accepts this. Spacing that glides was tried and dropped: 900 shoots still moved over within a step, because the glide takes about half a day, and in summer 9 % of the twigs with two or more shoots had two of them closer than half their gap.
 - **A step at the end of spring, as before.** While shoots grow their twigs stand as last summer's crown laid them; when they are out, about 62 days after the buds open, this year's crown lays them anew at once (`append_carried_twigs` in `crates/telperion-core/src/pipeline/grow/twigs.rs`, the match on `laid_then`). It moves 526 shoots of that pine, 475 before. With #591 and #605 joined it still moves 539 of 8,261; before it, 1,193 change twig and 1,248 move over, and as the buds open none does. It is a fault of its own and separate work.
+- `Expansion::leaf_area`, a reading for tests and examples, compares the drawn leaf with this year's. While an evergreen's buds open the drawn leaf is still on its way there, so the two differ then. Its comment says so.
 - A limb that dies still drops its leaves at once.
 - `the_sun_reaches_a_pines_steps_as_the_pine` stands at its bar: 15 of its 24 pines must keep it, and about two pines in three do, with this work and without. So any change to a pine fails it about one time in four. It failed once on this branch, with 14. The test is as it was.
 - #591's test of the crown's cover judged one tree of three years. It now asks 240 while the shoots bear needles and 48 with blades, at the same 1 %.
