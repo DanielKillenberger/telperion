@@ -30,6 +30,7 @@ fn leaves(session: &GrowthSession, season: SeasonPose) -> BTreeMap<u64, f64> {
         None,
         None,
         Some(&mut keys),
+        None,
     )
     .unwrap();
     let area = |leaf| (placed.reference.scale(leaf) / carried.scale).powi(2);

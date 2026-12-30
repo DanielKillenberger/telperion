@@ -197,6 +197,7 @@ fn place_on(
     .map(|(instances, _)| instances)
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn place_on_tracked(
     tree: &Tree,
@@ -208,6 +209,34 @@ pub(crate) fn place_on_tracked(
     reference: Reference,
     element: &super::Element,
     record_owners: bool,
+) -> Result<(Instances, Vec<u32>)> {
+    let row = (reference, element);
+    place_laid(
+        tree,
+        envelope,
+        seed,
+        p,
+        twig,
+        contacts,
+        row,
+        record_owners,
+        None,
+    )
+}
+
+/// The same, with where each leaf was `laid` before it was stored: a station's
+/// with the station, a cluster's and a frond's with the tip that bears it.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn place_laid(
+    tree: &Tree,
+    envelope: Envelope,
+    seed: u32,
+    p: CanopyParams,
+    twig: Option<TwigPlacement>,
+    contacts: Option<&AttachmentSurface<'_>>,
+    (reference, element): (Reference, &super::Element),
+    record_owners: bool,
+    mut laid: Option<&mut Vec<[f32; 3]>>,
 ) -> Result<(Instances, Vec<u32>)> {
     if !bearing(tree, envelope, p, twig)? {
         return Ok((Instances::new(reference), Vec::new()));
@@ -256,6 +285,7 @@ pub(crate) fn place_on_tracked(
             &mut rng,
             &mut out,
             motion_owners.as_mut(),
+            laid.as_deref_mut(),
         )?;
         if let Some(owners) = clump_owners.as_mut() {
             owners.resize(out.leaves.len(), nodes[1] as u32);
@@ -298,6 +328,11 @@ pub(crate) fn place_on_tracked(
             clump_owners.as_mut(),
         )?;
     }
+    if let (Some(laid), Some(owners)) = (laid.as_deref_mut(), &motion_owners) {
+        crate::memory::reserve(laid, owners.len(), "foliage places")?;
+        let tip = |&node: &u32| super::laid_at(tree.nodes[node as usize].position);
+        laid.extend(owners[laid.len()..].iter().map(tip));
+    }
     if tree.has_sky_visibility() && !out.leaves.is_empty() {
         crate::memory::reserve(
             &mut out.sky_visibility,
@@ -310,7 +345,14 @@ pub(crate) fn place_on_tracked(
         }
     }
     if let Some(owners) = clump_owners {
-        clumping::thin(tree, &owners, motion_owners.as_mut(), seed, p, &mut out);
+        clumping::thin(
+            tree,
+            &owners,
+            (motion_owners.as_mut(), laid),
+            seed,
+            p,
+            &mut out,
+        );
     }
     Ok((out, motion_owners.unwrap_or_default()))
 }

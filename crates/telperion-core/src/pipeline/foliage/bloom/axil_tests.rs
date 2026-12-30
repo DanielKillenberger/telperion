@@ -341,13 +341,15 @@ fn rosemary_axils_follow_basal_retention_at_every_detail() {
     f.bloom.flowering = 1.;
     let mut req = Request {
         leaves: true,
+        schedule: crate::pipeline::Schedule::Serial,
         ..Default::default()
     };
     let mut previous = usize::MAX;
     for zone in [0., 0.6, 1.] {
         f.canopy.basal_shedding = zone;
         req.detail.foliage_prefix = 1.;
-        let outputs = build(&f, req).unwrap().outputs;
+        let built = crate::foliage::recorded(|| build(&f, req));
+        let outputs = built.unwrap().outputs;
         let flowers = outputs.organ.unwrap().instances;
         let leaves = outputs.leaves.unwrap().instances;
         assert!(
@@ -357,7 +359,7 @@ fn rosemary_axils_follow_basal_retention_at_every_detail() {
         );
         previous = flowers.len();
         let tol = leaves.reference.step().length() + flowers.reference.step().length();
-        let mut seats: Vec<_> = (0..leaves.len()).map(|i| leaves.position(i)).collect();
+        let mut seats: Vec<_> = (0..leaves.len()).map(|i| leaves.laid(i)).collect();
         seats.sort_by(|a, b| a.y.total_cmp(&b.y));
         for i in 0..flowers.len() {
             let p = flowers.position(i);

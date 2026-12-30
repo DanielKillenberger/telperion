@@ -21,15 +21,17 @@ pub(super) fn placed(f: &Family) -> (Tree, foliage::Instances) {
         .expect("expansion");
     let tree = x.tree().clone();
     let envelope = telperion_core::pipeline::grown_envelope(&tree);
-    let crown = foliage::place(
-        &tree,
-        envelope,
-        f.skeleton.seed,
-        f.canopy,
-        Some(TwigPlacement::of(f).expect("the twig rows resolve")),
-        Reference::grown(&tree, foliage::Reach::of(f).expect("reach")),
-    )
-    .expect("the crown is placed");
+    let place = || {
+        foliage::place(
+            &tree,
+            envelope,
+            f.skeleton.seed,
+            f.canopy,
+            Some(TwigPlacement::of(f).expect("the twig rows resolve")),
+            Reference::grown(&tree, foliage::Reach::of(f).expect("reach")),
+        )
+    };
+    let crown = crate::foliage::recorded(place).expect("the crown is placed");
     (tree, crown)
 }
 
@@ -61,10 +63,7 @@ fn the_skirt_hangs_its_count_of_withered_fronds_after_the_living_crown() {
     for (i, (&now, &was)) in crown.leaves.iter().zip(&living.leaves).enumerate() {
         assert_eq!(now[0], was[0], "living leaf {i} turned");
         assert_eq!(now[2] >> 16, was[2] >> 16, "living leaf {i} rescaled");
-        let moved = crown
-            .reference
-            .position(now)
-            .distance(living.reference.position(was));
+        let moved = crown.laid(i).distance(living.laid(i));
         assert!(
             moved <= step,
             "living leaf {i} moved {moved}, past the step {step}"

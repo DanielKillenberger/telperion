@@ -116,13 +116,13 @@ fn unit_of(id: u32, vertex: u32) -> Unit {
         mass = mass_depth(at);
     }
     return Unit(
-        select(own, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf),
-        select(own, blade_seed(sheet, pivot, vary_ch(id, 3u), 3u), is_leaf),
-        select(own, blade_seed(sheet, pivot, vary_ch(id, 4u), 4u), is_leaf),
+        select(own, blade_seed(sheet, pivot, vary_ch(leaf_key(words), 0u), 0u), is_leaf),
+        select(own, blade_seed(sheet, pivot, vary_ch(leaf_key(words), 3u), 3u), is_leaf),
+        select(own, blade_seed(sheet, pivot, vary_ch(leaf_key(words), 4u), 4u), is_leaf),
         cohort, placement_depth(id, at), placement_scale(words, at), placement_tint(id, words),
         pivot.w, length(sheet.xyz), mass, select(0.0, 1.0, leaf_withered(words) && !organ),
         select(select(0.0, select(1.0, 2.0, sheets[row + 1u] >= 9.0 * f32(STALK_SIDES)), kind < -0.5), 3.0, thorn),
-        placement_chirality(id, is_leaf),
+        placement_chirality(words, is_leaf),
         select(0.0, u.lichen_detail.z, formed && sheet.w < 1024.0), sheet.w);
 }
 
@@ -178,8 +178,8 @@ fn placement_depth(id: u32, at: vec3f) -> f32 {
     return depth_in_crown(at);
 }
 
-fn placement_chirality(id: u32, is_leaf: bool) -> f32 {
-    return select(1.0, leaf_chirality(vary_ch(id, 5u).x, u.lichen_detail.z), is_leaf && u.crown_centre.w > 0.5);
+fn placement_chirality(words: vec3<u32>, is_leaf: bool) -> f32 {
+    return select(1.0, leaf_chirality(vary_ch(leaf_key(words), 5u).x, u.lichen_detail.z), is_leaf && u.crown_centre.w > 0.5);
 }
 
 /// The half width a flower's stalk of half width `thick` is drawn at from
@@ -289,8 +289,8 @@ fn vertex(
     let is_leaf = leaf_tissue(template_uv.x);
     let frame = leaf_rotation(words.x);
     let sky = 1.0 - placement_depth(id, at);
-    let chir = placement_chirality(id, is_leaf);
-    let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf);
+    let chir = placement_chirality(words, is_leaf);
+    let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(leaf_key(words), 0u), 0u), is_leaf);
     var expanded = position;
     var leaf_pos = position;
     var leaf_nrm = normal;
@@ -305,8 +305,8 @@ fn vertex(
             let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
             let q = leaf_blade_pose(
                 sheet,
-                blade_seed(sheet, pivot, vary_ch(id, 1u), 1u),
-                blade_seed(sheet, pivot, vary_ch(id, 2u), 2u),
+                blade_seed(sheet, pivot, vary_ch(leaf_key(words), 1u), 1u),
+                blade_seed(sheet, pivot, vary_ch(leaf_key(words), 2u), 2u),
                 sky,
                 u.leaf_detail.w,
                 u.lichen_detail.z,
@@ -415,7 +415,9 @@ fn vertex(
     return out;
 }
 
-fn leaf_of(in: Varying) -> u32 { return in.unit.x * 31u + in.unit.y; }
+/// What a leaf's edge draws its samples by: its key, and which of its shoot's
+/// leaves it is.
+fn leaf_of(in: Varying) -> u32 { return leaf_key(unit_words(in.unit.x)) * 31u + in.unit.y; }
 
 /// Where a pixel's four samples lie, from its middle.
 const SAMPLES_AT = array<vec2f, 4>(

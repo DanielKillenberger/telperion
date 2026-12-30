@@ -78,6 +78,7 @@ pub(crate) fn taper(tree: &mut Tree, input: &PlanInput) -> Result<()> {
             Some(&mut reach),
             None,
             None,
+            None,
         )?;
     }
     for (i, tip) in free.into_iter().enumerate() {

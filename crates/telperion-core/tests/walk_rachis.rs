@@ -17,7 +17,8 @@ use telperion_core::{
     blend, foliage::Leaf, math::Vec3, mesh, presets::Preset, surface::Curve, Family,
 };
 
-/// What "on the wood" admits: a millimetre off the drawn curve.
+/// What "on the wood" admits: a millimetre off the drawn curve. A leaf's key
+/// adds the two steps it may move it by (`packed::keyed`).
 const ON: f64 = 1e-3;
 /// The walk's shares: its ends, the halo at least every 0.05 with the
 /// film's measured edges and worst frame, and the palm's side.
@@ -129,6 +130,8 @@ fn off_piece([(a, ra), (b, rb)]: [(Vec3, f64); 2], p: Vec3) -> f64 {
 
 /// One frame's leaves split by source and measured against its wood.
 struct Frame {
+    /// How far its key may move a leaf.
+    keyed: f64,
     fronds: Vec<f64>,
     stations: Vec<f64>,
 }
@@ -149,6 +152,7 @@ fn frame(a: &Family, b: &Family, t: f64) -> Frame {
     }
     let wood = Wood::of(&mesh.curve);
     let mut out = Frame {
+        keyed: 2.0 * mesh.foliage.instances.reference.step().length(),
         fronds: Vec::new(),
         stations: Vec::new(),
     };
@@ -189,13 +193,14 @@ fn every_frond_leaflet_on_the_walk_lies_on_drawn_wood() {
     let (mut off, mut bare) = (Vec::new(), Vec::new());
     for t in SHARES {
         let Frame {
+            keyed,
             mut fronds,
             mut stations,
         } = frame(&a, &b, t);
         if (HALO.0..=HALO.1).contains(&t) && fronds.is_empty() {
             bare.push(t);
         }
-        let far = fronds.iter().filter(|&&d| d >= ON);
+        let far = fronds.iter().filter(|&&d| d >= ON + keyed);
         off.extend(far.map(|d| format!("{t}: {d:.3e} m")));
         println!("{t}\t{}\t{}", summary(&mut fronds), summary(&mut stations));
     }

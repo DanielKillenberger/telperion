@@ -408,7 +408,16 @@ pub fn plan(
     seed: u32,
 ) -> Result<Option<Plan>> {
     plan_with_furrow(
-        tree, envelope, p, twig, surface, 0.0, element, limb_order, seed,
+        tree,
+        envelope,
+        p,
+        twig,
+        surface,
+        0.0,
+        element,
+        limb_order,
+        seed,
+        Vec3::ZERO,
     )
 }
 
@@ -423,6 +432,7 @@ pub(crate) fn plan_with_furrow(
     element: &Element,
     limb_order: Option<u32>,
     seed: u32,
+    step: Vec3,
 ) -> Result<Option<Plan>> {
     surface.validate()?;
     element.validate()?;
@@ -472,7 +482,7 @@ pub(crate) fn plan_with_furrow(
     // The crown's leaflets, each a box carrying its own reach, beside the
     // wood's; the stands bear the wood's leaves alone.
     let wood = (total, descriptors.len());
-    let crown = fronds::describe(tree, p, element, seed, &system, &mut descriptors)?;
+    let crown = fronds::describe(tree, p, element, seed, &system, step, &mut descriptors)?;
     total = (wood.0)
         .checked_add(crown)
         .filter(|&n| n as usize <= p.max_instances)
