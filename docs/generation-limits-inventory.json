@@ -1951,6 +1951,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": "if up < 1e - 9 {",
+    "classification": "numeric",
+    "reason": "a-crown-of-fronds-goes-through-its-year-without-a-jump: a stem that points straight down has no one way to tilt the world's sides; it keeps the frame of its own axis. A tolerance."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
     "reason": "The share of this year's fronds emerged over the stem's elongation is a share of that span (fn-270 R5b)."

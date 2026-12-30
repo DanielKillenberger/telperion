@@ -179,7 +179,7 @@ fn every_day_of_the_kept_flowers_is_the_cores_own_tree_of_that_day() {
             // The age of the year in which this tree stands on that day.
             let year = f.age.floor() - 1.;
             let age = (0..2).map(|k| year + f64::from(k) + (now - p.phase(0.)).rem_euclid(1.));
-            let springs = tree.year.unwrap().age as u32;
+            let springs = tree.year.unwrap().springs;
             let Some(age) = age.into_iter().find(|a| grow::springs(*a, &p) == springs) else {
                 continue;
             };

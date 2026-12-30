@@ -332,6 +332,7 @@ fn last_years_fronds_stay_whole_and_the_year_turns_with_no_pop() {
     let f = family("date-palm", 1);
     let year = |age: f64| Year {
         age,
+        springs: age.ceil() as u32,
         budburst: 0.0,
         elongation: 226.0,
         expansion: 139.0,
@@ -385,6 +386,7 @@ fn a_young_palms_fronds_are_made_small_and_keep_their_size() {
     );
     let year = |age: f64| Year {
         age,
+        springs: age.ceil() as u32,
         budburst: 0.0,
         elongation: 226.0,
         expansion: 139.0,
