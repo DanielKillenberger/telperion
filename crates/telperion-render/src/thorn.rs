@@ -25,10 +25,10 @@ const LEAST: f64 = 1e-9;
 /// floret is large enough for, counted on from there. The remainder is how long
 /// it is and how thick its limb is in its own lengths, each to an even share of a
 /// doubling. No limb is thinner than a third of a prickle on it (the grower's
-/// `STANDS`), and on one of forty lengths a foot is as wide as it gets.
+/// `STANDS`), and the codes reach 680 lengths: a trunk of 7 m under one of 1 cm.
 const MARK: u32 = 0x4400;
 const LENGTHS: Codes = Codes(1e-4, 18.0, 256);
-const LIMBS: Codes = Codes(1.0 / 3.0, 8.0, 56);
+const LIMBS: Codes = Codes(1.0 / 3.0, 5.0, 56);
 
 /// The least value coded, the codes to a doubling, and how many there are.
 struct Codes(f64, f64, u32);

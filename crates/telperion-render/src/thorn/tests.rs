@@ -17,14 +17,22 @@ fn read(leaf: [u32; 3]) -> (f64, f64) {
 }
 
 /// `thorn.wgsl` narrows a prickle by what its word holds, so on wood of any
-/// thickness its foot is as wide as the core's own (review of #590).
+/// thickness its foot is as wide as the core's own, and as old as the bark
+/// around it, whose colour asks for the limb's radius (reviews of #590).
 #[test]
 fn a_word_keeps_how_wide_a_prickle_stands() {
-    for (length, radius) in [(5.9e-4, 2e-4), (0.02, 0.0067), (0.02, 0.03), (0.01, 5.)] {
+    for (length, radius) in [(5.9e-4, 2e-4), (0.02, 0.0067), (0.02, 0.03), (0.01, 6.)] {
         let (l, r) = read([0, 0, word(length, radius) << 16]);
         let (drawn, own) = (Thorns::across(l, r), Thorns::across(length, radius));
-        assert!((drawn / own - 1.).abs() < 0.045, "{drawn} for {own}");
+        assert!((drawn / own - 1.).abs() < 0.075, "{drawn} for {own}");
+        assert!((r / radius - 1.).abs() < 0.1, "{r} for {radius} m");
     }
+    // The shader reads the same codes, and gives metres as `read` does.
+    let limb = format!(
+        "return thorn_length(words) * exp2(f32(code) / {:?}) / 3.0;",
+        LIMBS.1
+    );
+    assert!(include_str!("../shaders/thorn.wgsl").contains(&limb));
 }
 
 #[test]

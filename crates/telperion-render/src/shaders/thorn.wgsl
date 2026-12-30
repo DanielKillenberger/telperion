@@ -22,15 +22,15 @@ fn thorn_length(words: vec3<u32>) -> f32 {
     return 1e-4 * exp2(f32(code) / 18.0);
 }
 
-/// The radius of the limb under it, in its own lengths.
+/// The radius of the limb under it, in metres.
 fn thorn_limb(words: vec3<u32>) -> f32 {
     let code = ((words.z >> 16u) - THORN_MARK) / THORN_LENGTHS;
-    return exp2(f32(code) / 8.0) / 3.0;
+    return thorn_length(words) * exp2(f32(code) / 5.0) / 3.0;
 }
 
 /// How wide it stands across its limb, as a share of its form: `Thorns::across`.
 fn thorn_across(words: vec3<u32>) -> f32 {
-    let wide = 1.0 / (0.7 * thorn_limb(words));
+    let wide = thorn_length(words) / (0.7 * thorn_limb(words));
     return inverseSqrt(1.0 + wide * wide);
 }
 
