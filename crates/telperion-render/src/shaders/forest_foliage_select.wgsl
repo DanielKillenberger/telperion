@@ -55,9 +55,8 @@ struct PackedLeaf {
     node_id: u32,     // bit 31 = 1 for cluster node, 0 for placement leaf
     tree_id: u32,
     comp_scale: f32,  // area compensation scale
-    limb_morph: u32,  // low 16: local_limb_id, high 16: lod_morph unorm16
+    split_morph: u32, // low 10: group split, high 16: lod_morph unorm16
     parent_id: u32,   // low 31: parent cluster idx (0x7FFFFFFF = none), bit 31: anchor flag
-    split_t: f32,     // continuous parent -> child spatial morph in [0, 1]
 };
 
 @group(0) @binding(0) var<uniform> cfg: FoliageSelectConfig;
@@ -522,15 +521,12 @@ fn scatter(
     let id = job.node_base + local_idx;
     var node_id = id;
     var parent_id = NO_PARENT;
-    var limb_id = 0u;
     if (node_level > 0u) {
         let c = clusters[id];
         node_id = id | CLUSTER_BIT;
         parent_id = group_parent(c, job.parent_base);
-        limb_id = c.shape & 0xFFFFu;
     } else {
         let own = crown_leaf(id);
-        limb_id = own.shape & 0xFFFFu;
         if (job.parent_base != NO_PARENT) {
             parent_id = crown_parent(own.info, job.parent_base);
         }
@@ -538,14 +534,12 @@ fn scatter(
 
     let morph_q = (packed_meta >> 13u) & 0x1FFu;
     let morph_u16 = (morph_q * 65535u + 255u) / 511u;
-    let limb_morph = limb_id | (morph_u16 << 16u);
-    let split_t = f32((packed_meta >> 22u) & 0x3FFu) * (1.0 / 1023.0);
+    let split_morph = (packed_meta >> 22u) | (morph_u16 << 16u);
     out_packed[dst] = PackedLeaf(
         node_id,
         job.tree_id,
         bitcast<f32>(job.comp_scale_bits),
-        limb_morph,
+        split_morph,
         parent_id,
-        split_t,
     );
 }

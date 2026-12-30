@@ -472,6 +472,8 @@ impl DetailFoliagePage {
             return;
         }
         let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
+        #[cfg(test)]
+        let usage = usage | wgpu::BufferUsages::COPY_SRC;
         let mut hold = |slot: &mut Option<Owned>, label, bytes| {
             if reserve(gpu, slot, label, usage, bytes, limit) {
                 self.generation = next_foliage_page_gen();

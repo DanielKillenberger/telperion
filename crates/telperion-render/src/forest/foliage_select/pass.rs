@@ -490,7 +490,7 @@ impl FoliagePassState {
     }
 
     #[cfg(test)]
-    pub(crate) fn read_packed_leaves(&self, gpu: &Gpu, count: u32) -> Vec<[u32; 6]> {
+    pub(crate) fn read_packed_leaves(&self, gpu: &Gpu, count: u32) -> Vec<[u32; 5]> {
         let Some(out) = self.out_packed.as_ref() else {
             return Vec::new();
         };
@@ -499,31 +499,10 @@ impl FoliagePassState {
             return Vec::new();
         }
         let bytes = n * PACKED_LEAF_BYTES;
-        let staging = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("test foliage out_packed readback"),
-            size: bytes,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut enc = gpu.encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("test foliage out_packed copy"),
-        });
-        enc.copy_buffer_to_buffer(out, 0, &staging, 0, bytes);
-        gpu.submit([enc.finish()]);
-        let slice = staging.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |r| {
-            let _ = tx.send(r);
-        });
-        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
-        let mut out_vec = Vec::new();
-        if rx.recv().ok().and_then(std::result::Result::ok).is_some() {
-            let data = slice.get_mapped_range().expect("out_packed staging mapped");
-            let words: &[[u32; 6]] = bytemuck::cast_slice(&data);
-            out_vec.extend_from_slice(words);
-        }
-        staging.unmap();
-        out_vec
+        let data = crate::buffer::read_first(gpu, out, bytes).unwrap();
+        data.chunks_exact(PACKED_LEAF_BYTES as usize)
+            .map(bytemuck::pod_read_unaligned)
+            .collect()
     }
 
     #[cfg(test)]

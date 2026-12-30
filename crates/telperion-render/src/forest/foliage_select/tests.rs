@@ -2017,7 +2017,31 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
         .sum();
     assert!(drawn > 64, "reflected hero must emit foliage, got {drawn}");
     let packed = mirror_pass.read_packed_leaves(forest.gpu(), drawn);
-    let unique_limbs: BTreeSet<u32> = packed.iter().map(|w| w[3] & 0xFFFF).collect();
+    // Follow the selected node IDs into the same detail page as the
+    // draw. The wind limb lives in the low half of its shape word.
+    use crate::forest::arena::{ClusterNodeGpu, CrownLeaf};
+    let (span, _) = forest.hero_pool.detail_foliage_span(0).unwrap();
+    let page = forest.hero_pool.detail_foliage_page(span.page).unwrap();
+    let read = |b: &wgpu::Buffer| crate::buffer::read_first(forest.gpu(), b, b.size()).unwrap();
+    let nodes = read(page.clusters_buffer().unwrap());
+    let leaves = read(page.placements_buffer().unwrap());
+    fn at<T: bytemuck::Pod>(bytes: &[u8], i: usize) -> T {
+        let size = size_of::<T>();
+        bytemuck::pod_read_unaligned(&bytes[i * size..(i + 1) * size])
+    }
+    let unique_limbs: BTreeSet<u32> = packed
+        .iter()
+        .map(|w| {
+            assert_ne!(w[1] >> 31, 0, "expected the detail page");
+            let i = (w[0] & 0x7fff_ffff) as usize;
+            let shape = if w[0] >> 31 != 0 {
+                at::<ClusterNodeGpu>(&nodes, i).shape
+            } else {
+                at::<CrownLeaf>(&leaves, i).shape
+            };
+            shape & 0xffff
+        })
+        .collect();
     assert!(
         unique_limbs.len() > 4,
         "reflected windy Hero foliage must retain multiple distinct per-limb IDs (got {unique_limbs:?})"

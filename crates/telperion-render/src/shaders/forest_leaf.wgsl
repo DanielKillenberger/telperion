@@ -67,10 +67,13 @@ struct PackedLeaf {
     node_id: u32,
     tree_id: u32,
     comp_scale: f32,
-    limb_morph: u32,
+    split_morph: u32,
     parent_id: u32,
-    split_t: f32,
 };
+
+fn group_split(item: PackedLeaf) -> f32 {
+    return f32(item.split_morph & 0x3FFu) * (1.0 / 1023.0);
+}
 
 /// One level of one page's draw, as `finalize` leaves it.
 struct DrawSlot {
@@ -130,6 +133,7 @@ struct ForestLeaf {
     // where the parent stood.
     anchored: bool,
     mirrored: u32,
+    limb: u32,
 };
 
 fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLeaf {
@@ -151,6 +155,9 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
         info = placements[base + 4u];
         mirrored = (info >> 10u) & 1u;
     }
+    // The selected seat always supplies its own wind limb, including
+    // the anchor during a handoff. Its shape is already in registers.
+    let limb = shape & 0xFFFFu;
     let stretch = crown_reach(shape, shape, 1.0);
     let sky = crown_sky(info);
     let lit = crown_lit(info);
@@ -163,10 +170,10 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
     let withered = select(0u, RECORD_WITHERED, leaf_withered(words));
     let bearer = leaf_bearer(tree_id, tree.crown_min_valid.w, tree.curve_shape.x);
     let seed = forest_leaf_seed(words, bearer);
-    let split = clamp(item.split_t, 0.0, 1.0);
+    let split = group_split(item);
     let parent_id = item.parent_id & 0x7FFFFFFFu;
     if (parent_id == 0x7FFFFFFFu || split >= 1.0) {
-        return ForestLeaf(seat, quat.yzwx, scale, stretch, sky, lit, withered, seed, seed, split, false, mirrored);
+        return ForestLeaf(seat, quat.yzwx, scale, stretch, sky, lit, withered, seed, seed, split, false, mirrored, limb);
     }
 
     let parent = clusters[min(parent_id, arrayLength(&clusters) - 1u)];
@@ -177,7 +184,7 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
     let turn = select(quat, q_mix / q_len, q_len > 1e-6).yzwx;
     let at = mix(leaf_position(p_words, box_min, box_ext), seat, split);
     if ((item.parent_id & 0x80000000u) == 0u) {
-        return ForestLeaf(at, turn, scale * split, stretch, sky, lit, withered, seed, seed, split, false, mirrored);
+        return ForestLeaf(at, turn, scale * split, stretch, sky, lit, withered, seed, seed, split, false, mirrored, limb);
     }
     let p_scale = leaf_scale(p_words) * item.comp_scale;
     return ForestLeaf(at, turn,
@@ -186,7 +193,7 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
         mix(crown_sky(parent.sky_vis), sky, split),
         mix(crown_lit(parent.sky_vis), lit, split),
         withered | select(0u, RECORD_PARENT_WITHERED, leaf_withered(p_words)),
-        seed, forest_leaf_seed(p_words, bearer), split, true, mirrored);
+        seed, forest_leaf_seed(p_words, bearer), split, true, mirrored, limb);
 }
 
 /// What is the same all over one drawn leaf, in the sixty-eight bytes
@@ -271,7 +278,7 @@ fn record_stretch(leaf: LeafRecord) -> vec3f {
 /// pixel the leaf takes.
 fn record_split(bits: u32, at: u32) -> f32 {
     if ((bits & RECORD_ANCHORED) == 0u) { return 1.0; }
-    return clamp(packed[at].split_t, 0.0, 1.0);
+    return group_split(packed[at]);
 }
 
 /// Channel `ch` of the seed of the blade that `sheet` and `pivot` describe.
@@ -347,13 +354,13 @@ fn leaf_looks(item: PackedLeaf, tree: ForestTreeGpu, leaf: ForestLeaf) -> LeafRe
         | select(0u, RECORD_MIRRORED, mirrored)
         | select(0u, RECORD_VOLUMETRIC, volumetric)
         | leaf.withered_bits
-        | (item.limb_morph & 0xFFFF0000u);
+        | (item.split_morph & 0xFFFF0000u);
     out.stretch = pack2x16float(leaf.stretch);
     // Its few steps end at none, and no leaf is without.
     out.sky_lit = pack2x16unorm(vec2f(leaf.sky, max(leaf.lit, 1e-3)));
     out.shade = pack2x16unorm(vec2f(overhead, crown_depth));
     out.outward = octahedral(outward);
-    out.cohort = pack2x16float(leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, leaf.seat,
+    out.cohort = pack2x16float(leaf_cohort_shift(leaf.limb, tree.wind_meta.y > 0.0, leaf.seat,
         abs(hue.y - hue.x) + abs(hue.w - hue.z), mat.bark_height.w));
     let alive = 1.0 - record_withered(out.bits, leaf.split);
     out.tint_warmth = pack2x16snorm(alive * vec2f(leaf_tint(mat.phenology, leaf.sky, axis_x),
@@ -392,7 +399,7 @@ fn leaf_record(item: PackedLeaf) -> LeafRecord {
         let detail = (item.tree_id & 0x80000000u) != 0u;
         let xform = forest_wind(at, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, tree.wind_meta.xyz,
-            item.limb_morph & 0xFFFFu, select(BASE_OWNER, DETAIL_OWNER, detail), true);
+            leaf.limb, select(BASE_OWNER, DETAIL_OWNER, detail), true);
         var hinge = leaf_hinge_quat(at, leaf.seed, u.wind.w, xform.gust, 0.35);
         if (leaf.anchored) {
             let parent = leaf_hinge_quat(at, leaf.parent_seed, u.wind.w, xform.gust, 0.35);

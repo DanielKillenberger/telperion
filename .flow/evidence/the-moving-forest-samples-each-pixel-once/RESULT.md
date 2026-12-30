@@ -330,3 +330,20 @@ Drop the shortcut. Keep the shared displacement calculation.
 A separate count on the same run summed the finest requested rows
 per tree from every main selector job upload. The first request was
 89.97 MB. The largest was 98.16 MB, against 125.96 MB allocated.
+
+### Five words per selected leaf
+
+Put the ten existing split bits next to the unchanged mesh morph.
+Recover the wind limb from the selected leaf or group's shape,
+which the draw already reads. No change to stored trees or vertices.
+The reflected wind test follows each selected ID into its bound page
+and checks the distinct limbs there. Both guards and ten focused
+drawing tests passed, including the first dense close draw and
+overflow retry. The opening, bend, end and turn matched the review
+fixes pixel for pixel. The full motion block data differs during the
+turn. The walk counts were unchanged at 90 and 1406.
+
+At load 20.0–21.4, median 17.630 ms, p95 19.665, 7/391 above 20 ms.
+The main selection allocation fell from 125.96 to 104.97 MB.
+Driver peak fell 1617 → 1594 MB, renderer 1331 → 1307 MB.
+The 0.24 ms rise in median needs a matched check under quiet load.

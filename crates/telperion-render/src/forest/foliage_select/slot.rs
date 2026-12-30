@@ -10,7 +10,7 @@ use crate::{
     select::MAX_LEVELS,
 };
 
-pub(super) const PACKED_LEAF_BYTES: u64 = 24;
+pub(super) const PACKED_LEAF_BYTES: u64 = 20;
 /// One level's draw as the shaders read it (`DrawSlot`).
 pub(crate) const DRAW_SLOT_BYTES: u64 = 48;
 pub(crate) const DRAW_ARG_STRIDE: u64 = 20;
