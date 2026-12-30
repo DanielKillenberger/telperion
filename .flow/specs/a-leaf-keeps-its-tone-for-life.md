@@ -48,7 +48,7 @@ Who asked: the host, 30 Dec 2026, after the palm's fans were seen to change colo
 
 **The key does not choose which leaf a group looks like** (found by the drawing gate, 30 Dec 2026). A group of leaves far off takes its colour and its face from its largest leaf, and a key makes a leaf up to 1/128 larger or smaller. Among a cypress's nearly equal leaves the key chose, and the far tree turned a tenth darker. A leaf now counts as larger only beyond what a key can add; of leaves alike the first is taken, as before the key.
 
-**A flower has no key.** Its turn to be dropped far off read one out of its place and size, in 64 coarse turns. It goes by the hash of its words again.
+**A flower has no key.** Its turn to be dropped far off read one out of its place and size, in 64 coarse turns. It goes by the hash of its words again. In the forest, where a crown of flowers is gathered into groups as one of leaves is, each flower is given a key from where it stands.
 
 **Thinning, measured** on a birch, an oak, a spruce and a date palm of 15 years: the share of leaves drawn is off the share asked for by at most 0.0085, within chance, and the area drawn by at most half a percent of the crown.
 

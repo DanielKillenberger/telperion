@@ -4,7 +4,7 @@
 //! growth. Here each gets the triangles it is made of and that stage as its
 //! size. The stalks they hang on are drawn near by only.
 use telperion_core::{
-    foliage::{withered, Element, Instances, Level},
+    foliage::{keyed, withered, Element, Instances, Leaf, Level},
     mesh::{Foliage, TreeMesh},
 };
 
@@ -90,6 +90,13 @@ fn ripenesses(organ: &Foliage, part: Part) -> Vec<[f64; 2]> {
     (0..count as usize).map(own).collect()
 }
 
+/// The core gives a flower no key, and a crown is varied by its leaves': one
+/// out of where the flower stands and how it is turned.
+fn key_of([x, y, z]: Leaf) -> u32 {
+    let mixed = x ^ y.wrapping_mul(1_664_525) ^ z.wrapping_mul(1_013_904_223);
+    (telperion_materials::inputs::vary_u32(mixed)[0] * 1024.0) as u32
+}
+
 impl Blossom {
     /// Those of `part` from `least` to `most` ripe.
     fn of(organ: &Foliage, part: Part, [least, most]: [f64; 2]) -> Option<Self> {
@@ -107,7 +114,9 @@ impl Blossom {
                 continue;
             }
             let at = &all.reference;
-            instances.leaves.push(at.moved(leaf, at, size));
+            instances
+                .leaves
+                .push(keyed(at.moved(leaf, at, size), key_of(leaf)));
             instances.sky_visibility.extend(all.sky_visibility.get(i));
             ripe += ripeness;
         }

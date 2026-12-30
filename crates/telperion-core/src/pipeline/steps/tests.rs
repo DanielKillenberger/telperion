@@ -673,11 +673,15 @@ fn a_key_makes_no_leaf_the_largest_of_its_group() {
     for group in all.chunks_exact(16) {
         assert_eq!(crown.largest(group), group[0]);
     }
-    let last = alike.leaves.last_mut().unwrap();
-    // A sixteenth larger, as a half float.
-    last[2] += 64 << 16;
+    // Each larger than the one before by less than a key can add, all by more:
+    // however they are gathered, what stands for them is not the smallest.
+    for (leaf, more) in alike.leaves.iter_mut().zip([0, 16, 32]) {
+        leaf[2] = leaf[2] & 0xffff | 0x3c00 + more << 16;
+    }
     let crown = Crown::new(element, &alike, 0).unwrap();
-    assert_eq!(crown.largest(&all), *all.last().unwrap());
+    let [a, b, c] = [0, 1, 2].map(|i| crown.alone(i));
+    let gathered = crown.larger(a, crown.larger(b, c)).leaf;
+    assert_eq!([crown.largest(&[0, 1, 2]), gathered], [2, 1]);
 }
 
 /// A fruit's skin is the largest part of its flower, and has no size until the
