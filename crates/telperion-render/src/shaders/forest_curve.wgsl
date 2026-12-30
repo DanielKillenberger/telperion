@@ -615,9 +615,9 @@ fn count_segments(
                     // 55 interior rings plus both ends fit the 16-bit index count.
                     let density = min(112.0/max(band.z-band.y,0.01),cfg.forward.w/max(dist,0.01));
                     extra_rings = u32(min(55.0, floor(length(span)*density)));
+                    mid_sides = PORTRAIT_SIDES;
+                    job_word |= JOB_PORTRAIT_BIT;
                 }
-                mid_sides = PORTRAIT_SIDES;
-                job_word |= JOB_PORTRAIT_BIT;
                 break;
             }
         }

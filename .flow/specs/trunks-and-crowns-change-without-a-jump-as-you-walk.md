@@ -46,7 +46,7 @@ The way of 33 m over the river in still air, 1,024 trees at 1280x720 on a MacBoo
 
 - The sides a ring asks for are a real number, and it draws the next of 8, 16, 32. Every other corner is new; it starts on the one before it and slides to its place as the ring asks for more. No side is ever wider than if the number asked for were spread evenly, so nothing is drawn coarser than before.
 - The bark's relief already doubled its corners, but all at once. It follows the same rule, and where it first stands on the mesh its corners come in while it is under a quarter of its height. All at once they moved a corner by 8 cm.
-- A carved trunk's rings above its carving follow it too.
+- A carved trunk's rings above its carving follow it too, those between a span's ends among them. Only a span the carving reaches takes the portrait's.
 - A portrait's own rings keep their fixed numbers.
 
 - Not built: a trunk that keeps one number of sides near by. It would need the most sides everywhere and cost more than doubling does. Not measured.
@@ -85,20 +85,20 @@ The same way before and after, on a MacBook:
 | Patches over 4 | 10 | 2 |
 | Jumps in one picture | 12 | 6 |
 
-- With every cause held still nothing changes, before and after.
+- With every cause held still nothing changes, before and after. After was walked before the first review.
 - Many patches lie close to 3, so the count differs from walk to walk. The build before the first review gave 19, 23, 2 and 4. Both builds walked twice more at the nine places where they differed: 10 and 9 patches after the review, 6 and 11 before it, and the same mean change.
 - The jumps of the trunk at places 62 and 64 and of the birch at 55 are gone. The six left are single patches at 35, 46, 63, 83, 84 and 91; 83 was there before.
 - The film's two scenes, the picture held while the detail walks on at 1.2 m/s: among the trees 9 jumps before and none after.
 
-Cost on the same MacBook, the landscape page beside master's, three walks a load, two loads of this and one of master's first:
+Cost on the same MacBook, the landscape page beside master's, three walks a load, two loads of each in turn:
 
 | | Master | This |
 |---|---|---|
-| Frame, mean | 51.5 ms | 51.4 to 51.7 ms |
+| Frame, mean | 51.4 to 51.6 ms | 51.4 to 51.7 ms |
 | Triangles | 19.116 M | 19.115 M |
-| Card's memory | 3,436 MB | 3,377 to 3,396 MB |
+| Card's memory | 3,393 to 3,436 MB | 3,377 to 3,396 MB |
 
-Before was walked and filmed on 96285831d, after on a005e8e60 with this change on top, which are six and four commits older than the base of this change, b03d27a5f. The walks, the cost, the tests and the page check have the fixes of the first review; the films were made before them and not again.
+Before was walked and filmed on 96285831d, after on a005e8e60 with this change on top, which are six and four commits older than the base of this change, b03d27a5f. The walks, the cost, the tests and the page check have the fixes of the first review; the second's touches carved trunks alone and has the Linux tests; the films were made before them and not again.
 
 ## Open Questions
 

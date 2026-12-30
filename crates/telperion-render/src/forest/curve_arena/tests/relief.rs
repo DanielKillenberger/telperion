@@ -142,10 +142,10 @@ fn surfaced_from(
     read_buffer_head(gpu, vb, u64::from(count) * FOREST_WOOD_VERTEX_FLOATS * 4)
 }
 
-/// A trunk gets more sides as the eye comes nearer. The corners of its end
-/// rings stay where they were or slide on: none is anywhere another was not
-/// close by. So too where furrowed bark comes onto the mesh, and on a carved
-/// trunk above its carving.
+/// A trunk gets more sides as the eye comes nearer. The corners of its rings
+/// stay where they were or slide on: none is anywhere another was not close
+/// by. So too where furrowed bark comes onto the mesh, and on a carved trunk
+/// above its carving, at a span's ends and between them.
 #[test]
 fn a_nearer_trunk_gains_corners_and_shifts_none() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
@@ -163,33 +163,53 @@ fn a_nearer_trunk_gains_corners_and_shifts_none() {
     let carved = |arena: &mut ForestCurveArena, _: &mut ForestGpuTable| {
         arena.bands[0] = [0.0, 1.0, 2.0, 1.0];
     };
-    comes_near(&gpu, "smooth", 0.0, [200.0, 3.0, 0.97], 4, smooth);
+    let both = |arena: &mut ForestCurveArena, table: &mut ForestGpuTable| {
+        furrowed(arena, table);
+        carved(arena, table);
+    };
+    comes_near(
+        &gpu,
+        "smooth",
+        &[0., 5.],
+        [200.0, 3.0, 0.97],
+        (4, 0.02),
+        smooth,
+    );
     let sets_in = [1.05 * set_in, 0.8 * set_in, 0.997];
-    comes_near(&gpu, "furrowed", 0.0, sets_in, 3, furrowed);
-    comes_near(&gpu, "carved", 4.0, [200.0, 3.0, 0.97], 4, carved);
+    comes_near(&gpu, "furrowed", &[0., 5.], sets_in, (3, 0.02), furrowed);
+    comes_near(&gpu, "carved", &[5.], [200.0, 3.0, 0.97], (4, 0.02), carved);
+    // Four metres up it stays in view so far.
+    let doubles = [0.75 * set_in, 0.52 * set_in, 0.99];
+    comes_near(&gpu, "both", &[4.], doubles, (2, 0.002), both);
 }
 
-/// Walks up to a trunk by a share of the way at a time and holds its end rings
-/// from `least` metres up; at last they have `gained` times the corners.
+/// Walks up to a trunk by a share of the way at a time and holds its rings at
+/// the heights `rings`; at last they have `gained` times the corners, and none
+/// ever moved `far`.
 fn comes_near(
     gpu: &Gpu,
     name: &str,
-    least: f32,
+    rings: &[f32],
     [from, to, by]: [f64; 3],
-    gained: usize,
+    (gained, far): (usize, f32),
     dressed: impl Fn(&mut ForestCurveArena, &mut ForestGpuTable),
 ) {
-    let mut curve = synthetic_curve(2, 0.5, true);
-    for pt in &mut curve.points {
-        pt.centre = Vec3::new(0., pt.along, 0.);
-        pt.radius = 0.5;
+    let mut curve = synthetic_curve(3, 0.5, true);
+    for (pt, (y, radius)) in curve
+        .points
+        .iter_mut()
+        .zip([(0., 0.5), (3., 0.5), (5., 0.4)])
+    {
+        pt.centre = Vec3::new(0., y, 0.);
+        pt.along = y;
+        pt.radius = radius;
     }
     curve.bark_relief = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.04];
     let corners = |away: f64| -> Vec<[f32; 3]> {
         bytemuck::cast_slice::<_, f32>(&surfaced_from(gpu, &curve, false, away, &dressed))
             .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
             .map(|v| [v[0], v[1], v[2]])
-            .filter(|v| !(0.01..4.99).contains(&v[1]) && v[1] >= least - 0.01)
+            .filter(|v| rings.iter().any(|y| (v[1] - y).abs() < 0.01))
             .collect()
     };
     let furthest = |of: &[[f32; 3]], from: &[[f32; 3]]| {
@@ -204,7 +224,7 @@ fn comes_near(
         away *= by;
         let now = corners(away);
         let moved = furthest(&now, &before).max(furthest(&before, &now));
-        assert!(moved < 0.02, "{name}: a corner moved {moved} m at {away} m");
+        assert!(moved < far, "{name}: a corner moved {moved} m at {away} m");
         before = now;
     }
     let last = before.len();
