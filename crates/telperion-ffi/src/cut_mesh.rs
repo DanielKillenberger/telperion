@@ -250,14 +250,15 @@ fn capsules(curve: &Curve, all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<Telp
     for capsule in all {
         let (a, b) = (point(capsule.a), point(capsule.b));
         let end = cut.ends.of(capsule.run_id).map(|(_, end)| end);
+        let kept = cut.parting.kept[capsule.run_id as usize];
         let share = match end {
-            None if cut.parting.kept[capsule.run_id as usize] == f64::NEG_INFINITY => 0.0,
+            None if kept == f64::NEG_INFINITY => 0.0,
             None => 1.0,
             // By the way along the limb: one that bends back can cross the
             // plane of its cut again further out.
-            Some(end) => {
+            Some(_) => {
                 let [from, to] = [a, b].map(|end| curve.seat(capsule.run_id, end));
-                let before = end.along - from;
+                let before = kept - from;
                 let share = before / (to - from);
                 if share.is_finite() {
                     share.clamp(0.0, 1.0)
