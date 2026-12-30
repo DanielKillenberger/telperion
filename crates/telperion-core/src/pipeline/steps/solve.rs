@@ -37,7 +37,7 @@ pub(super) fn solved(area: f64, under: &Cover, from: f64, draw: &dyn Fn(f64, &mu
 
 /// A width at each height of a crown, from one to the next without a step.
 #[derive(Clone, Copy)]
-pub(super) struct Tapered([f64; BANDS]);
+pub(super) struct Tapered(pub(super) [f64; BANDS]);
 
 impl Tapered {
     /// The same width all the way up.
