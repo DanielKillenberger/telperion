@@ -1,3 +1,5 @@
 # Friction
 
 - 30 Dec 2026: a picture program that takes the shared card's lock itself was started under `flock` on the same lock. It waited for itself until its time ran out, twice, and held the card idle for about four minutes. Cost: 12 minutes. What would have removed it: one place that takes the lock, the caller or the program, never both.
+- 30 Dec 2026: the build time was measured only after the looks were agreed, and it was a quarter over on two trees. Finding the cause took about two hours, half of it telling noise from cost on a machine under load 10 to 29, with no profiler installed for native code. Node's own profiler named the function for the Wasm build at once. What would have removed it: a time reading beside the first pictures, and that profile as the first step.
+- 30 Dec 2026: a change to a function's return type was checked by building the library, not its tests, so a 20-minute run ended in a compile error in a test. What would have removed it: `cargo test --no-run` before every long run.

@@ -1573,19 +1573,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/packed.rs",
-    "site": "for corner in 0 . . 8u32 {",
-    "classification": "numeric",
-    "reason": "Packed leaf encoding normalizes quaternion/position domains and implements finite binary16 scale limits; no leaf instances are dropped."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/packed.rs",
     "site": "for i in 1 . . 4 {",
-    "classification": "numeric",
-    "reason": "Packed leaf encoding normalizes quaternion/position domains and implements finite binary16 scale limits; no leaf instances are dropped."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/packed.rs",
-    "site": "for slot in 0 . . 3 {",
     "classification": "numeric",
     "reason": "Packed leaf encoding normalizes quaternion/position domains and implements finite binary16 scale limits; no leaf instances are dropped."
   },
