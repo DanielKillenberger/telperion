@@ -394,7 +394,7 @@ namespace
             const TStrongObjectPtr<UStaticMesh> Cube(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
             const TStrongObjectPtr<UStaticMesh> Cone(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")));
             const TPair<const TCHAR*, TFunction<void(UTelperionTreeComponent&)>> Changes[] = {
-                { TEXT("coarser far leaves are asked for"), [](UTelperionTreeComponent& T) { T.FoliageLodPixelError = 1.0f; } },
+                { TEXT("coarser far leaves are asked for"), [](UTelperionTreeComponent& T) { T.FoliageLodPixelError = 6.4f; } },
                 { TEXT("the merged shadow is turned off"), [](UTelperionTreeComponent& T) { T.bUseMergedFoliageRayTracingProxy = false; } },
                 { TEXT("the wood's far levels are turned off"), [](UTelperionTreeComponent& T) { T.bEnableMultiLodWood = false; } },
                 { TEXT("the thin wood is left out"), [](UTelperionTreeComponent& T) { T.MinWoodRadiusMeters = 0.02f; } },

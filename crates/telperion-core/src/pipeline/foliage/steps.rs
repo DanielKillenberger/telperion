@@ -53,10 +53,11 @@ const COVER: f64 = 0.1;
 
 /// `e` with the steps its ladder misses; one that misses none as it came. A
 /// leaf placed by itself is one of the `mates` that make a shoot, and is judged
-/// as its share of one: every bound here is a shoot's.
-pub(crate) fn complete(e: Element, mates: usize) -> Element {
+/// as its share of one: every bound here is a shoot's. `sheet` says whether its
+/// leaflets are joined (`joined::share`).
+pub(crate) fn complete(e: Element, mates: usize, sheet: bool) -> Element {
     let mut e = stepped(e, mates);
-    super::cover::keep(&mut e);
+    super::cover::keep(&mut e, sheet);
     sweep(&mut e);
     e
 }

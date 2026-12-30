@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Leaves in Unreal keep their outline
+
+**A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.
+
+- **`FoliageLodPixelError` is now 1 instead of 6.4.** It is how many pixels a coarser leaf may be off. At 6.4 a beech's leaves were diamonds from 1.6 m away, and an oak's had lost their lobes at 5 m.
+- **It costs frame time**: with one beech or oak 5 m away a frame takes 9 to 13 % longer, with 16 beeches 9.6 %.
+- **To have the time back, set it higher.** 3 costs less, but a beech's leaves show corners from 5 m away. 6.4 is the setting until now. A tree you saved with a value of its own keeps it.
+
 ### Fruit, twigs and needles stay on the tree through the winter
 
 You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before, but for the Yoshino cherry: its birthday is in spring.
@@ -133,6 +141,13 @@ This is for a tree that is cut and saved: in C, Unreal and Rust. You change no c
 
 - **A drooping limb whose crest just touches the saw falls there, as it did on screen.** Opened again, the tree had the limb back, on one spruce with 850 of its 14,000 needles.
 
+### A palm's fans keep their shape from afar
+
+You change no code. Only a leaf whose leaflets are joined looks different, of the shipped trees the Chinese windmill palm's.
+
+- **A joined leaf seen from afar no longer reaches out past itself.** Some leaves you could ask for drew triangles metres long there.
+- **The windmill palm shows its fans from about 120 to 210 metres away**, where it had lost them. It draws about 9,000 triangles more at those distances.
+
 ### Shadows seen from close by have no squares
 
 You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.
@@ -154,6 +169,13 @@ You change no code, and no shipped tree changes. A palm you saved with both `flo
 - **A thick stalk arches under its fruit** where a thin one hangs. This moves only a cluster that has both a `rachis` and fruit; no preset does.
 - **Unreal shows a palm's flowers but not its fruit**, as on every tree there today.
 - Still missing: the crownshaft, the green sheath a royal palm's clusters hang under.
+
+### A Rust program can have the tree itself
+
+You change no code, and no tree changes. This is for Rust.
+
+- **New: `GrowthSession::tree(at)`** returns the `Tree` that `drawn(at)` builds its meshes from, its cuts among them, for a program that draws its own bark and leaves. It builds none of the tree's meshes, so it is quick. [From Rust](docs/native-entry.md#rust).
+- **The check that classifies the generator's limits reads paths on Windows**, where it failed for every file.
 
 ## 0.7.0
 

@@ -8047,6 +8047,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
+    "site": ". max ( finer * 1 . 001 )",
+    "classification": "numeric",
+    "reason": "a-joined-leaf-s-far-levels-stay-at-the-leaf: a coarser level's deviation stays above the finer one's so the ladder orders strictly; a thousandth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "Bisects the size at which a coarser flower or leaf hides the sky its finest level hides; it limits no generated population."
@@ -8416,6 +8422,12 @@
     "site": "for i in ( self . end . . blades ) . chain ( 0 . . self . end ) {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: every joined segment once, from the one that ends the petiole round to the one before it; no population is cut."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "a-joined-leaf-s-far-levels-stay-at-the-leaf: a sector whose tips stand at its fork divides by no nought; a picometre, and such a sector draws nothing past the fork."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
