@@ -34,8 +34,8 @@ struct Piece {
 /// another `body` and in shorter pieces do not. Both of such two are halved as
 /// often as it takes. The shortest piece lies from one ring of its limb to the
 /// next: the wood is straight in between, so none follows it closer. Two that
-/// still meet then have wood that meets, at a fork or where one has grown
-/// through the other, and they stay as they are.
+/// still meet stay as they are: their wood meets, at a fork or where one has
+/// grown through the other, or one ends at a cut and is as wide as it was.
 pub fn apart(curve: &Curve, capsules: &[Capsule], body: &[u32]) -> BTreeMap<usize, Vec<Capsule>> {
     let near = near(capsules, body);
     let mut parts: BTreeMap<usize, Vec<Piece>> = BTreeMap::new();

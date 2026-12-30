@@ -45,7 +45,7 @@ The worst single body, a piece of oak seed 6, loses 0.6 %.
 
 At a cut, each collider of one body is asked against those of the others the same cut made: the stump, and every stem of the piece. Where two meet and shorter ones would not, both are halved, and halved again, until they are clear. A half can stand out where the whole did not, so each new one is asked again. Two that cannot be clear are halved until they reach no deeper than they did.
 
-The shortest piece runs from one ring of its limb to the next. The wood is straight in between, so nothing shorter follows it closer. Two that still meet at that size have wood that meets, and both stay whole.
+The shortest piece runs from one ring of its limb to the next. The wood is straight in between, so nothing shorter follows it closer. Two that still meet at that size stay whole. In nearly every case their wood meets too. A piece that ends at a cut keeps the width of the whole collider, so beside one a pair may be left whose wood is clear by up to about a centimetre; the survey has none.
 
 A collider that ends at a cut was pulled in by its radius, so that its round reaches the cut. The piece that keeps this end is the same collider made shorter, with its line and its width. So it reaches the cut as before, covers what it covered, and stands out nowhere the whole one did not. A stem of thin wood still takes its colliders by the width they were fitted with, not by the piece's.
 

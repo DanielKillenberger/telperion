@@ -249,7 +249,7 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
 - **The piece is a body** with the weight of its green wood, 50 g at least, and its true middle, on the limb capsules.
   How it falls is your game's affair. `DetachedPieceClass` names the actor.
   Pieces of boughs that pass close by each other start clear of each other. As no capsule here is thinner than
-  1.5 cm, those of thin limbs may still overlap, by about 1 cm. Now and then two limbs have grown through each
+  1.5 cm, those of thin limbs may still overlap, by about 1 cm, and so may one that ends right at the cut. Now and then two limbs have grown through each
   other. When a cut makes two pieces of them, their capsules push the pieces apart as they separate: by up to
   72 mm on a 60-year oak.
 - **`ApplyAxeStrike`** takes a blow and deepens a notch in the limb's strength. The blow that goes through
