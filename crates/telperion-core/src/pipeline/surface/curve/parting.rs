@@ -235,9 +235,9 @@ impl Curve {
             let run = &self.runs[end.run as usize];
             let points = &self.points[run.first as usize..][..run.count as usize];
             let first = out.points.len() as u32;
-            // A ring in the very place of the end would leave it no direction.
+            // A ring hardly before the end would give it the way of a crumb.
             let whole = points
-                .partition_point(|p| p.along < end.along - 1e-6)
+                .partition_point(|p| p.along < end.along - SLIVER_M)
                 .max(1);
             out.points.extend(&points[..whole]);
             if let Some(next) = points.get(whole) {
