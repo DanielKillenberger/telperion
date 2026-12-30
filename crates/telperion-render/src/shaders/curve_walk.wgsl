@@ -712,7 +712,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     mark=next_mark(socket,u32(mark.y),n,stop);
                 } else if (node.x<t) {
                     t=node.x;
-                    node=joint_mark(joints,a,b,start,n,stop,u32(node.y));
+                    node=joint_mark(joints,a,b,max(start,node.x),n,stop,u32(node.y));
                 } else { j++; }
                 var pt=hermite(a,b,t);
                 var dr=sa+(sb-sa)*t;

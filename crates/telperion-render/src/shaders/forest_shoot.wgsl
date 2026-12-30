@@ -90,7 +90,7 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
     var node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,0u);
     while (node.x<1.0) {
         plan.extra++;
-        node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,u32(node.y));
+        node=joint_mark(plan.joints,a,b,max(start,node.x),plan.pieces,plan.stop,u32(node.y));
     }
     if (plan.socket.weight>0.0) {
         var mark=next_mark(plan.socket,0u,plan.pieces,plan.stop);
@@ -155,7 +155,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
                 mark=next_mark(plan.socket,u32(mark.y),plan.pieces,plan.stop);
             } else if (node.x<t) {
                 t=node.x;
-                node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,u32(node.y));
+                node=joint_mark(plan.joints,a,b,max(start,node.x),plan.pieces,plan.stop,u32(node.y));
             } else {j++;}
             sides=select(max(s0,s1),s0,i==0u);
             p=hermite(a,b,t);

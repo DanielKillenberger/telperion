@@ -325,8 +325,8 @@ fn joint_ring(n:u32,rings:u32) -> f32 {
     return f32(sign(k))*place[abs(k)];
 }
 
-// The place on the span of the first of its marks' rings from `number` on, and
-// the number after it.
+// The place on the span of the first of its marks' rings from `number` on that
+// lies past `start`, and the number after it.
 fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> vec2f {
     if (js.law.high<=0.0) {return vec2f(1.0,0.0);}
     let ds=max(b.along-a.along,1e-9);

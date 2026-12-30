@@ -1171,6 +1171,56 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
     }
 }
 
+/// A year's last scars reach over the rings of the winter after it, and no ring
+/// of the mesh stands behind the one before.
+#[test]
+fn the_rings_of_marks_that_overlap_stand_in_their_order() {
+    let along = (0..=1).chain(30..=42).map(|i| 0.1 * f64::from(i));
+    let points = along.map(|along| CurvePoint {
+        centre: Vec3::Y * along,
+        radius: 0.004,
+        along,
+        normal: Vec3::Z,
+        binormal: Vec3::X,
+        sky_visibility: 1.,
+    });
+    let stem = CurveRun {
+        count: 2,
+        trunk: true,
+        largest_radius: 0.004,
+        ..twig().0.runs[0]
+    };
+    let own = CurveRun {
+        first: 2,
+        count: 13,
+        trunk: false,
+        ..stem
+    };
+    let mut curve = Curve::of_runs(points.collect(), vec![stem, own]);
+    curve.joints = Joints {
+        apart: 0.02,
+        year: 0.6,
+        turn: 2.4,
+        paired: 0.,
+        high: 1.,
+    };
+    let view = Viewer {
+        pixels_per_metre: 8000.,
+        orthographic: true,
+        ..viewer(0.1)
+    };
+    let mut rings = 0;
+    for i in 0..curve.clusters.len() {
+        let plan = curve.plan(i, &view, 0.5).unwrap();
+        rings += plan.rings.len();
+        for pair in plan.rings.windows(2) {
+            let [a, b] = [pair[0].point.along, pair[1].point.along];
+            assert!(b >= a, "{b} after {a}");
+        }
+    }
+    assert!(rings > 400, "{rings}");
+}
+
 #[test]
 fn resolved_shoot_secondary_bud_keeps_its_aspect_across_detail_levels() {
     let (tree, _) = twig();
