@@ -191,10 +191,11 @@ fn most_on(tree: &Tree, bark: &Bark, traits: &Traits, i: usize) -> f64 {
     TAU * bark.scale * young.sum::<f64>() * length * traits.prickle_density
 }
 
-/// The laid shoots, each by its first node and its last, where any bear.
+/// The laid shoots, each by its first node and its last, where any bear: a
+/// season old, they have none left of a life that is over by then.
 fn shoots<'a>(tree: &'a Tree, traits: &Traits) -> impl Iterator<Item = (usize, usize)> + 'a {
     let end = tree.nodes.len();
-    let from = if traits.prickle_early > 0. {
+    let from = if traits.prickle_early > 0. && LIVES[1] * traits.prickle_life > 1. {
         tree.crossover
     } else {
         end

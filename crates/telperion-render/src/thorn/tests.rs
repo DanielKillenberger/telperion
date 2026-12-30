@@ -13,7 +13,18 @@ fn read(leaf: [u32; 3]) -> (f64, f64) {
     let code = (leaf[2] >> 16) - MARK;
     let value = |c: &Codes, code: u32| c.0 * (f64::from(code) / c.1).exp2();
     let length = value(&LENGTHS, code % LENGTHS.2);
-    (length, value(&RADII, code / LENGTHS.2))
+    (length, length * value(&LIMBS, code / LENGTHS.2))
+}
+
+/// `thorn.wgsl` narrows a prickle by what its word holds, so on wood of any
+/// thickness its foot is as wide as the core's own (review of #590).
+#[test]
+fn a_word_keeps_how_wide_a_prickle_stands() {
+    for (length, radius) in [(5.9e-4, 2e-4), (0.02, 0.0067), (0.02, 0.03), (0.01, 5.)] {
+        let (l, r) = read([0, 0, word(length, radius) << 16]);
+        let (drawn, own) = (Thorns::across(l, r), Thorns::across(length, radius));
+        assert!((drawn / own - 1.).abs() < 0.045, "{drawn} for {own}");
+    }
 }
 
 #[test]

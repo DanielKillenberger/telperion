@@ -293,6 +293,10 @@ fn no_density_is_worked_through_for_nothing() {
     f.traits.form.prickle_density = 1e25;
     f.traits.form.prickle_life = 1e-20;
     assert!(grown(&f).prickles.is_empty());
+    // Nor on a shoot, which is a season old.
+    f.traits.form.prickle_early = 1.;
+    assert!(grown(&f).prickles.is_empty());
+    f.traits.form.prickle_early = 0.;
     // A moment's worth would fit, but the place in the count does not.
     f.traits.form.prickle_density = 1e19;
     f.traits.form.prickle_life = 3e-15;
