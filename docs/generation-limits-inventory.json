@@ -877,9 +877,33 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "const SIZES : usize = 12 ;",
+    "classification": "numeric",
+    "reason": "How many sizes of its growth a fruit is asked at whether it is clear of its neighbours. It drops no fruit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "for k in 0 . . SIZES {",
+    "classification": "numeric",
+    "reason": "Asks one pair of fruits at each of those sizes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
     "site": "for _ in 0 . . ROUNDS {",
     "classification": "numeric",
     "reason": "Relaxes the stalks of one cluster; it ends when none moves."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "for _ in 0 . . ROUNDS {",
+    "classification": "numeric",
+    "reason": "Relaxes the stalks of one cluster; it ends when none moves."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "if apart . length_squared ( ) > room * room * ( 1 . + 1e - 9 ) {",
+    "classification": "numeric",
+    "reason": "Two flowers clear of each other by their radii alone push none; the tolerance only spares the square root."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/clumping.rs",

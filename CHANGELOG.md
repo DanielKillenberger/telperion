@@ -13,6 +13,13 @@
 - **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
 - **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
 
+### Fruit no longer jumps
+
+You change no code, and every named tree is the same as before.
+
+- **A fruit moves to its place a little each day.** In some clusters single fruits jumped by up to 16 cm from one quarter of an hour to the next. It showed on trees of your own that bear fruit in clusters, such as a coconut or a hawthorn.
+- **Fruit in a cluster stands a little differently than before.** The flowers stand where they stood.
+
 ### Leaves in Unreal keep their outline
 
 **A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.

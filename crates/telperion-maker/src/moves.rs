@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use serde_json::Value;
 use telperion_core::Family;
 
-use super::free::row_of;
+use super::free::{row_of, twigs};
 use super::parts::{self, Part};
 use super::sweep::Row;
 use super::tint::{self, Colour, Wanted};
@@ -80,6 +80,12 @@ pub fn touching<'a>(moves: &'a [Move], rows: &[Row], part: Part) -> Option<&'a s
     let each = moves.iter().map(|m| m.parameter.as_str());
     each.into_iter()
         .find(|name| of(name).is_some_and(|row| parts::of(&row.entry) == Some(part)))
+}
+
+/// The row of a twig that one of the moves names.
+pub fn twig(moves: &[Move]) -> Option<&str> {
+    let mut each = moves.iter().map(|m| m.parameter.as_str());
+    each.find(|path| twigs(path))
 }
 
 fn row<'a>(rows: &'a [Row], path: &str) -> Option<&'a Row> {

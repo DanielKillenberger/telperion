@@ -34,10 +34,12 @@ use room::Room;
 
 const INSTRUCTIONS: &str = "Makes the tree of a named species. Call begin; it tells the steps.";
 
-/// One species being made, and the folder it is written into.
+/// One species being made, the folder it is written into, and the starts as
+/// they stood when it was begun.
 struct Held {
     making: Making,
     place: Place,
+    shelf: Arc<Shelf>,
 }
 
 /// One client: agents that share a connection each make their own species.
@@ -47,11 +49,8 @@ struct Client<'a> {
 }
 
 impl Shop {
-    fn maker(&self) -> Maker<'_, Shop> {
-        Maker {
-            shelf: &self.shelf,
-            hands: self,
-        }
+    fn maker<'a>(&'a self, shelf: &'a Shelf) -> Maker<'a, Shop> {
+        Maker { shelf, hands: self }
     }
 }
 
@@ -78,7 +77,7 @@ impl Held {
     fn finish(&mut self, shop: &Shop, args: &Value, looked: bool) -> Result<String, Stop> {
         let recipe = self.place.at.join("family.json");
         let written = recipe.display().to_string();
-        let (maker, before) = (shop.maker(), self.making.spent.clone());
+        let (maker, before) = (shop.maker(&self.shelf), self.making.spent.clone());
         let done = maker.finish(&mut self.making, args, looked, &written);
         let done = block_on(done);
         self.log(&before);
@@ -127,7 +126,8 @@ impl mcp::Tools for Client<'_> {
         }
         let held = self.making(args, held)?;
         let held = &mut held.lock().unwrap_or_else(PoisonError::into_inner);
-        let (maker, before) = (self.shop.maker(), held.making.spent.clone());
+        let (shelf, before) = (held.shelf.clone(), held.making.spent.clone());
+        let maker = self.shop.maker(&shelf);
         let look = match name {
             "start" => {
                 anew(&held.making, args)?;
@@ -197,8 +197,8 @@ pub fn serve(args: &Args) -> Done {
         return Ok(Value::Null);
     }
     let room = Room::new(threads as usize);
-    let shelf = shelf::of(&species);
     if args.has("--learn") {
+        let shelf = shelf::of(&species);
         let (folder, starts) = (species.join(shelf::FOLDER), &shelf.starts);
         // The small trees first, so most starts are known soon.
         let size = |s: &Start| apart::grown(&s.family, true).map_or(0.0, |t| sweep::nodes(&t));
@@ -219,10 +219,10 @@ pub fn serve(args: &Args) -> Done {
         return Ok(told);
     }
     let shop = Shop {
+        starts: shelf::Live::new(&species),
         species,
         room,
         card: Card::new(),
-        shelf,
     };
     if let Some(name) = args.value("--refit") {
         let (mut done, mut failed) = (BTreeMap::new(), BTreeMap::new());

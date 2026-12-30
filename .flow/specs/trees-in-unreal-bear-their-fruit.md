@@ -41,6 +41,8 @@ A tree that bears fruit in the browser bears it in Unreal too. Today Unreal draw
   | Hawthorn | 3.3 % | 32 mm | 13 mm |
   | Fan palm | 5.8 % | 332 mm | 197 mm |
 
+- **With `fruit-moves-to-its-place-and-never-hops`** joined to this, the core's own places no longer hop, and a glide of 3 days then follows them everywhere: over a third of a width strayed 0 of 1.2 million readings on a forked cherry, 0 of 3 million on a hawthorn, 0 of 7,218 on a coconut and 1 of 95,789 on a fan palm (that spec's own test clusters, 30 Dec 2026). The table above is from before.
+
 - **What moving the season costs**: nine Yoshino cherries of 40 years, 123,010 flowers each, 15 m away at 1920 x 1080 on an RTX 3080, load under 12. With the season running a whole year in a minute, so that places go to the card in every frame (then the steps are longer than 3 days anyway), the middle frame is 0.45 ms shorter in one part of the year and 0.57 ms longer in another, against the season standing still. Nine in ten frames are within 1.4 ms. The bar was 2 ms. The single longest of 480 frames was 7 ms longer; at 103 ms a frame that is within what standing still scatters.
 - **What fruit costs to draw**: those nine trees take 101 to 105 ms a frame with flowers or fruit on them and 27 to 29 without. Nine that only blossom take 70 ms in bloom and 22 outside it. An organ costs by its triangles: far off 41 with fruit, 27 without. Reading the texture adds nothing that shows. A tree with fruit pays this from its first flower to its last fruit's fall. Leaving out the petals once they have fallen, and the fruit before it sets, would save up to a third; not built.
 - **Memory**, as the engine reports it: 10.5 MB for one such tree, 94 MB for nine. That is 80 bytes an organ, 16 of them for each of the three days held. The third day alone is 2.0 MB a tree and 17.8 MB for nine. A flowering tree without fruit carries a table of 16 KB, 0.13 MB on the card since the engine rounds up. One without flowers carries nothing.
@@ -66,6 +68,6 @@ Walking 8 m towards a crown at 1 cm a frame, 1280 by 720, some spots change brig
 | Oregon white oak, 40 years | 12 | 2 | 0 | 12 |
 
 - The strong flashes are in the shadows, and part of them comes from shadow pages the engine keeps from earlier frames (`r.Shadow.Virtual.Cache`). Fainter flashes, 5 to 10 levels, stay without shadows: 4,781 on the beech as shipped, 5,769 without.
-- `r.Shadow.NaniteLODBias=0`, the engine's setting for finer shadow detail, was applied and changed no count. No setting tried removes the flashes and keeps the shadows.
+- `r.Shadow.NaniteLODBias=0` changed no count and cannot: it steers Nanite meshes, and the plugin builds none, since a game has no Nanite builder. No setting tried removes the flashes and keeps the shadows.
 - Unknown: what in the shadow changes for that one frame, and what turning the cache off costs. The machine was busy and the same setting took 5.3 ms in one run and 8.4 ms in the next.
 - One walk for each setting, so chance between runs is not measured.

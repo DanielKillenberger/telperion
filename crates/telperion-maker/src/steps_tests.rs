@@ -178,6 +178,59 @@ fn a_kept_bark_is_neither_coloured_nor_sized_nor_moved() {
 }
 
 #[test]
+fn kept_twigs_are_moved_by_no_measure_and_by_no_hand() {
+    let known = [0, 1].map(|n| params::by_identity(params::CATALOGUE[n].1).unwrap());
+    let rows = sweep::rows_of(&known);
+    let starts = Vec::new();
+    let maker = Maker {
+        shelf: &Shelf { starts, rows },
+        hands: &Plain,
+    };
+    let paths = |kept: bool| -> Vec<String> {
+        let rows = maker.free(kept);
+        rows.iter().map(|r| r.entry.path().to_string()).collect()
+    };
+    let (free, all) = (paths(true), paths(false));
+    let gone: Vec<_> = all.iter().filter(|p| !free.contains(p)).collect();
+    for row in [
+        "fineShootLenM",
+        "fineShootLeafM2",
+        "shootMaxM",
+        "twigReachM",
+    ] {
+        assert!(gone.contains(&&format!("/traits/form/{row}")), "{row}");
+    }
+    assert!(gone.iter().all(|p| crate::free::twigs(p)) && free.len() > 40);
+    let [tree, _] = known;
+    let mut making = Making::new("a-tree", json!({}), Vec::new(), 0.0);
+    making.set.twigs_kept = true;
+    making.steps.push(Step {
+        family: tree,
+        metrics: Flat::new(),
+        held: BTreeSet::new(),
+        kept: Vec::new(),
+        said: json!({}),
+        set: making.set.clone(),
+    });
+    let moved = json!({"moves": [{"parameter": "/traits/form/twigReachM", "by": 1}]});
+    let refused = block_on(maker.improve(&mut making, &moved));
+    assert!(matches!(refused, Err(Stop::Refused(why)) if why.code == "twigs-kept"));
+}
+
+#[test]
+fn a_tree_whose_start_has_gone_is_refused_when_taken_up_again() {
+    let shelf = Shelf {
+        starts: Vec::new(),
+        rows: Vec::new(),
+    };
+    let (shelf, hands) = (&shelf, &Plain);
+    let mut making = Making::new("a-tree", json!({}), Vec::new(), 0.0);
+    making.set.from = vec![("gone".into(), 1.0)];
+    let refused = block_on(Maker { shelf, hands }.learnt(&mut making));
+    assert!(matches!(refused, Err(Stop::Refused(why)) if why.code == "unknown-start"));
+}
+
+#[test]
 fn a_start_that_names_no_timber_is_asked_for_it() {
     let tree = params::by_identity(params::CATALOGUE[0].1).unwrap();
     let starts = vec![Start::new("a-tree", tree)];

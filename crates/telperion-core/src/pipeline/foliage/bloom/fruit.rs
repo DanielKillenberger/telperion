@@ -6,6 +6,9 @@ use std::f64::consts::{PI, TAU};
 #[derive(Clone, Copy, Default)]
 pub(super) struct Ovary {
     pub scale: f64,
+    /// The size it grows to, and the share of it that it has reached.
+    pub set: f64,
+    pub grown: f64,
     pub ripe: f64,
     // Volume relative to a sphere of 2 cm radius.
     pub load: f64,
@@ -110,6 +113,8 @@ impl Course {
         let weighs = |scale: f64| load(p.petal_length * p.ovary_expansion * scale, p.solid());
         Ovary {
             scale,
+            set,
+            grown,
             ripe: smooth((u - 0.5 * self.ripe) / (0.5 * self.ripe)),
             load: weighs(scale),
             borne: weighs(set * grown),
