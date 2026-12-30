@@ -117,8 +117,8 @@
 
 /* The report of a name: quieter than the actions beside it. */
 .gd .phone-foot .sheet-body .tree-tools .report-open { color:var(--quiet) }
-.gd .report-name { width:min(440px,96vw) }
+.gd .report-name { width:min(500px,96vw) }
 .gd .report-name :is(button,textarea) { min-height:44px }
-.gd .report-name .named { margin:0;overflow-wrap:anywhere }
+.gd .report-name .named { margin:0;color:#edf6ed;overflow-wrap:anywhere }
 .gd .report-name form > .hint { margin:6px 0 16px;font-size:15px }
 .gd .report-name form > .accent { margin-top:4px }
