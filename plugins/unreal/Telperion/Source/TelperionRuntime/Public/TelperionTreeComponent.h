@@ -537,6 +537,8 @@ private:
     void CommitFruit(struct FTelperionFruitDraft& Draft);
     void BindFruit();
     void MoveFruit(float DeltaTime);
+    /** The mesh with or without petals, as the season asks. */
+    void ShowFlowerMesh();
     TSharedPtr<const class FTelperionFruit, ESPMode::ThreadSafe> Fruit;
     TSharedPtr<class FTelperionFruitGlide> FruitGlide;
     void MakeShadowPieces(const FTelperionTreeDraft& Draft);
@@ -600,6 +602,10 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> GeneratedFlowerMesh = nullptr;
+
+    /** Drawn in its place while no petal can show. */
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> GeneratedFruitMesh = nullptr;
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> GeneratedRachisMesh = nullptr;

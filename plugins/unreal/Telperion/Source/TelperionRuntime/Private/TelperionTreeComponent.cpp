@@ -1346,6 +1346,7 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
             Flowers->SetVisibility(bShowFlowers, false);
         }
     }
+    ShowFlowerMesh();
     if (FlowerMID && bShowFlowers)
     {
         const bool bFlowerPhaseChanged = !bFlowerUniformsBound || bPhaseChanged;

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Trees in flower and in fruit draw faster in Unreal
+
+**The flowers of a cherry in bloom or in fruit cost far less to draw from a distance.** This is for the Unreal plugin. You change no code and see no difference.
+
+- **A flower far away is drawn with half the corners**, whatever species it is on, unless its petals are grown together.
+- **A tree in fruit draws no petals until it flowers again.** When several trees change over at once, they do it one a frame.
+
 ### Trees in Unreal bear their fruit
 
 **Cherries, coconuts, pods and cones now show in Unreal in the season they show in the browser.** This is for the Unreal plugin. Until now it drew the flowers alone. You change no code.
