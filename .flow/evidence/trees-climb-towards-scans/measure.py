@@ -22,6 +22,7 @@ FAMILIES = {
     "leader": ("strongest stem at 0.4", "strongest stem at 0.6"),
     "outline": ("side view filled", "steps in the outline"),
     "bough": ("reach of a lone bough",),
+    "bole": ("clear bole m", "lowest limb m"),
     "size": ("height", "breast"),
 }
 FULL = FAMILIES["fullness"][1]
@@ -106,6 +107,7 @@ def measured(tree, wood):
     told["figures"] |= dict(zip(FAMILIES["leader"], (strongest(tree, k * top) for k in (0.4, 0.6))))
     told["figures"] |= dict(zip(FAMILIES["outline"], outline(wood, top)))
     told["figures"][FULL] = [filled(wood)]
+    told["figures"][FAMILIES["bole"][0]] = [bole(wood)]
     return sized(told)
 
 
@@ -133,6 +135,19 @@ def outline(wood, top, cell=0.5, turns=6):
     return [float(np.median(full))], [float(np.median(steps))]
 
 
+def bole(wood, off=1.0, slab=0.5):
+    """Metres of trunk with no crown about it: up to the first half metre of
+    height in which over a quarter of the wood stands a metre off its middle.
+    In metres, for as a share of the height a dwarf's is as good as a tree's."""
+    c = np.unique(np.floor((wood - [0, 0, wood[:, 2].min()]) / 0.2).astype(int), axis=0) * 0.2
+    level = (c[:, 2] / slab).astype(int)
+    for k in range(1, level.max() + 1):
+        here = c[level == k, :2]
+        if len(here) and (np.hypot(*(here - np.median(here, 0)).T) > off).mean() > 0.25:
+            return float(k * slab)
+    return float(level.max() * slab)
+
+
 def balance(foot, wood, top):
     """The reader's crown width is the middle of twelve sides round the crown's
     own middle, so a leaning or one-sided tree reads as a round one. Here: the
@@ -154,7 +169,10 @@ def balance(foot, wood, top):
 
 
 def sized(tree):
-    """Height and trunk beside the shares, as figures like any other."""
+    """Height, trunk and the lowest limb in metres beside the shares, as figures
+    like any other."""
+    foot = tree["figures"]["lowest limb"][0]
+    tree["figures"][FAMILIES["bole"][1]] = [foot * tree["tree"]["height"]]
     for key in FAMILIES["size"]:
         v = tree["tree"][key]
         tree["figures"][key] = [v] if v == v else []

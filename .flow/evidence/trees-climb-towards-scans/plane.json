@@ -3,7 +3,7 @@
  "start": "/var/tmp/climb/plane-start.json",
  "split": "/var/tmp/climb/plane.split.json",
  "ply": "/var/tmp/climb/ply/plane",
- "read": "/var/tmp/climb/read4/plane",
+ "read": "/var/tmp/climb/read5/plane",
  "out_dir": "/var/tmp/climb/out/plane",
  "trunk": {
   "2023-01-09_5_1_37_000157": 0.354945581,
@@ -295,5 +295,9 @@
    ],
    2
   ]
+ ],
+ "counted": [
+  "clear bole m",
+  "lowest limb m"
  ]
 }

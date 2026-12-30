@@ -98,14 +98,35 @@ Each seed, grown: before 1.28 1.02 1.47 1.00 1.16 1.25 1.07 1.07 1.14; after 1.5
 
 - **Gap.** Each figure's distance between our set and the scans, over how far the scans spread; then the mean over families of figures.
 - **Halves.** Scans were halved before the first look. The search saw one half. Our trees are read as points like a scan, at nine seeds no search used.
-- **Fresh trees.** Once a half has been read several times it is no longer unseen. Then both old halves are fitted, and trees nobody has read judge (`fresh.py`): 24 poplars, read for two climbs. 24 limes and 24 planes are named and not downloaded.
+- **Fresh trees.** Once a half has been read several times it is no longer unseen. Then both old halves are fitted, and trees nobody has read judge (`fresh.py`): 24 poplars, read for two climbs. The 24 fresh planes are read; the 24 fresh limes are downloaded and not read.
 - **Limits.** Twig for each leaf and the share of wood under 5 mm may not pass what nineteen of twenty of today's trees stay under (`limits.py`). A set of rows that breaks one ranks below every set that keeps them, and is never written out. Tried on known trees: today's plane, lime and poplar keep them in 21 of 22 draws of three seeds; the refused plane and the refused poplar in none of 12.
 - **Leaf.** A leafless scan cannot tell a hollow crown. So what a crown lacks in leaf over ground and in a cubic metre is added to the gap: against a measured value where one was found (lime 3.0 and 0.29, plane 2.1 and 0.11), else against the middle one of today's trees (poplar).
 - **Size.** The scans have no age. Two bands by trunk; one set of rows serves both, and each band's age is found with it.
 - **Neighbours.** Plane and lime: no other scanned tree within 10 m, ours grow in the open. The poplars stand in rows; ours have `neighbourCloseness` 0.2.
-- **Pruning.** Low limbs are cut for traffic. The lowest limb and the crown's lowest fifth are shown and carry no weight.
+- **Height floor.** No climbed tree may be shorter than today's middle tree or than the scans' lowest tenth, whichever is higher: plane 15.0 m young and 18.0 m grown, lime 11.1 and 15.7 m. The shortest tree of a set is asked. See "A dwarf no longer wins".
+- **Pruning.** Low limbs are cut for traffic. The crown's lowest fifth is shown and carries no weight. The plane is held to the scans' clear bole and lowest limb all the same, in metres (host, 30 Dec 2026), so it is climbed towards a street plane; for the other species both are only shown.
 - **What counts.** Only figures the reader gives back from our own trees' points. The rest are shown.
 - **Fullness** counts cells of wood in a half-metre cube. Scans lose thin wood, how much nobody measured, so ours are read midway between losing none and losing all under 5 mm.
+
+## A dwarf no longer wins
+
+Two plane climbs on master with #541 (30 Dec 2026) ended in squat shrubs, 9.5 and 10.0 m tall when grown, and by eye worse than today's plane. The score had them better, 0.96 and 0.95 against 1.07: most figures are shares of a tree's own height, so a dwarf keeps them. **Today's plane rows stay.** The score now has the height floor and, for the plane, the clear bole and the lowest limb in metres. `ranks.py` gives, with no new climb:
+
+| | Score | Gap alone, young and grown | Shortest tree, young and grown | Clear bole, grown | Lowest limb, grown |
+|---|---|---|---|---|---|
+| Four unused scans, grown | **4.01** | -, 0.81 | -, 17.7 m | 3.8 m | 3.7 m |
+| Today's plane | **4.55** | 1.25, 1.01 | 8.9, 12.7 m | 0.5 m | 0.4 m |
+| Climb 24 | **5.14** | 1.07, 0.96 | 6.5, 9.1 m | 0.5 m | 0.4 m |
+| Climb 23 | **5.21** | 1.06, 0.99 | 6.2, 9.0 m | 0.5 m | 0.4 m |
+
+A score of 4 or more means a limit is broken; what is over 4 says by how much.
+
+**The lime had the same hole.** The proposed grown lime, its shape kept and only its height shrunk to 40 %, went from a gap of 0.69 to 0.90 and still beat today's lime at 1.23. The floor now refuses it.
+
+- **The floor alone turns the order.** By the gap alone both climbs still beat today's plane. The two bole figures do not part them: no plane of ours has a clear bole.
+- **Today's plane and lime, and the young proposed lime, break the floor** (10.5 m against 11.1), so a climb from them starts outside it.
+- **The floor is strict.** The shortest of several real trees often falls under the scans' lowest tenth: the four above miss it by 0.3 m.
+- **The lowest limb is read poorly.** The proof had dropped it: from points it comes out 0.3 to 0.7 m too high on our planes. The clear bole agreed within half a metre at three seeds.
 
 ## Weaknesses
 
@@ -127,4 +148,4 @@ Each seed, grown: before 1.28 1.02 1.47 1.00 1.16 1.25 1.07 1.07 1.14; after 1.5
 
 ## Run it
 
-`fetch.py` gets single clouds, `split.py` halves them, `clouds.py` makes them readable, `climb.py scans | prove | climb | table` and `pictures.py` do the rest, `shade.py` reads the shoots, `limits.py` holds what no climb may break. A species' file names its rows; lime and plane start from the shipped starts, the poplar from the tree maker's making, all without retired rows. The exporter is `climb_wood.rs`, the beech's with twig and leaf counted, copied to `crates/telperion-core/examples/` for the build and not kept there.
+`fetch.py` gets single clouds, `split.py` halves them, `clouds.py` makes them readable, `climb.py scans | prove | climb | table` and `pictures.py` do the rest, `shade.py` reads the shoots, `limits.py` holds what no climb may break, `ranks.py` checks that the score ranks what the eye has ranked: run it after every change of the score. A stopped climb goes on with `resume`. A species' file names its rows; lime and plane start from the shipped starts, the poplar from the tree maker's making, all without retired rows. The exporter is `climb_wood.rs`, the beech's with twig and leaf counted, copied to `crates/telperion-core/examples/` for the build and not kept there.

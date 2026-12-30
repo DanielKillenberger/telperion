@@ -128,6 +128,8 @@ class Band:
             self.scale[f] = Y.spread(v, w) if len(v) > 2 else np.nan
         kept = f"{species['read']}/kept-{self.name}.json"
         self.kept = json.load(open(kept)) if os.path.exists(kept) else list(self.scale)
+        # What a species' file counts by name, whatever the proof says of it.
+        self.kept += [f for f in species.get("counted", ()) if f not in self.kept]
         self.kept = [f for f in self.kept if f not in species["incomparable"]]
         # Climbed on one family alone, a species shows how far its rows reach in it.
         only = [f for n in species.get("only", ()) for f in FAMILIES[n]]
@@ -151,6 +153,16 @@ class Band:
         if species.get("parted"):
             most[L.PARTED] = max(L.parted(cloud(f"{species['ply']}/{t['id']}.ply")) for t in self.fit)
         return most
+
+    def floor(self, today):
+        """The least height of any climbed tree: today's middle tree's or the low
+        end of the scans, their lowest tenth's, whichever is higher. Most figures
+        are shares of the height, so without it a dwarf scores well."""
+        return max(np.median([t["tree"]["height"] for t in today]), np.quantile([t["tree"]["height"] for t in self.fit], 0.1))
+
+    def short(self, trees):
+        """How far a set's shortest tree is under the floor, 0 where none is."""
+        return float(max(self.least_height / min(t["tree"]["height"] for t in trees) - 1, 0))
 
     def loss(self, trees, against=None, more=()):
         """The mean over the families of figures, and each family's own. `more`
@@ -192,7 +204,7 @@ def score(species, bands, trees, seeds):
         for figure, most in species.get("most", {}).items():
             v, w = Y.pooled(mine, figure)
             broken += max(float(Y.quantiles(v, w, 0.5) / most - 1 if len(v) else 1), 0)
-        broken += L.over(mine, b.most)
+        broken += L.over(mine, b.most) + b.short(mine)
         told[b.name] = told[b.name][0] + L.bare(mine, b.least), told[b.name][1]
     if broken:
         return FAR + broken, {}
@@ -218,11 +230,12 @@ def limited(species, bands, pool):
     for k, b in enumerate(bands):
         b.least = L.leafy(species, trees[k * len(L.TODAY) : (k + 1) * len(L.TODAY)])
         b.most = b.limits(species, trees[k * len(L.TODAY) : (k + 1) * len(L.TODAY)])
+        b.least_height = b.floor(trees[k * len(L.TODAY) : (k + 1) * len(L.TODAY)])
     # A young top is a few metres long and counts coarsely: one limit for the species.
     top = max(b.most.get(L.PARTED, 0) for b in bands)
     for b in bands:
         b.most |= {L.PARTED: top} if L.PARTED in b.most else {}
-        print(b.name, "at most", {n: round(v, 3) for n, v in b.most.items()}, "at least", b.least, flush=True)
+        print(b.name, "at most", {n: round(v, 3) for n, v in b.most.items()}, "at least", b.least, "height", round(b.least_height, 1), flush=True)
 
 
 def replay(search, x0, names, rounds):

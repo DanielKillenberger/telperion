@@ -3,7 +3,7 @@
  "start": "/var/tmp/climb/lime-start.json",
  "split": "/var/tmp/climb/lime.split.json",
  "ply": "/var/tmp/climb/ply/lime",
- "read": "/var/tmp/climb/read3/lime",
+ "read": "/var/tmp/climb/read5/lime",
  "out_dir": "/var/tmp/climb/out/lime",
  "trunk": {
   "2023-01-10_11_000015": 0.345395051,
