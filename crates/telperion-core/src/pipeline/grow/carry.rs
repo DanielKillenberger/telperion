@@ -102,7 +102,7 @@ plain! {
     Flowered { key, lit, radius, buds, ended }
     Shared { radius, gradient, level, pipe }
     Side { way, turned }
-    Bore { seg, shoots, shared, side }
+    Bore { seg, leaf, shoots, shared, side }
     Shot { long, height, out, way }
 }
 

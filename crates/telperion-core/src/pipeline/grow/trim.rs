@@ -430,6 +430,7 @@ impl Leaves<'_> {
             0.0,
             Some(shears),
             (arena.last_summer(placed.setting().keeps), None),
+            1.0,
             &mut tree,
         )?;
         let seats = tree.nodes[bare..].iter().filter_map(|twig| twig.parent);
@@ -481,6 +482,7 @@ pub(super) fn trim(
             0.0,
             Some(shears),
             (arena.last_summer(placed.setting().keeps), None),
+            1.0,
             &mut tree,
         )?;
         let bearers = crown.iter().flat_map(|c| &c.bearers);

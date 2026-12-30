@@ -335,6 +335,7 @@ fn adjacent_structural_spray_seats_have_independent_tangents() {
             node_idx: 1,
             pa: 0.,
             eff_leaf: 1.,
+            light: 0.5,
             sd: [0., 1., 0.],
             spans: [2, 3]
                 .map(|node| CarriedSpan {

@@ -2400,6 +2400,12 @@
     "reason": "Keeps a share of a piece with no length finite."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "As the buds open the shoots are a hundredth of their length out, and a rounding below that is no way back to last summer's leaf."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -2676,6 +2682,18 @@
     "reason": "How far along its length of twig the last leaf stands, of what stands of it; it limits no leaf."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1 )",
+    "classification": "numeric",
+    "reason": "A nonzero denominator where a twig has one other seat or none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The seat of the shoot that grows in stands at the twig's end; it limits no count."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
@@ -2686,12 +2704,6 @@
     "site": ". max ( 0 . )",
     "classification": "numeric",
     "reason": "No shoots are left over where a limb has fewer than living twigs."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
-    "site": ". max ( 1 . )",
-    "classification": "numeric",
-    "reason": "A limb that carries leaf draws at least one shoot; a floor, never a ceiling."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
@@ -2737,45 +2749,111 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
-    "site": ". max ( ( 1 . - living / count ) * self . tile )",
-    "classification": "numeric",
-    "reason": "The share of the shoots that stand by length, the shorter ones among them; it limits no count."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
-    "site": ". clamp ( 1 . , count )",
-    "classification": "algorithm",
-    "reason": "How many shoots a limb takes at once while its leaf is not yet drawn: at least one, at most as many again; the loop goes on until all is drawn."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
-    "site": ". max ( ( short + TIE ) . floor ( ) )",
-    "classification": "algorithm",
-    "reason": "A limb with less leaf than twig divides it into more, shorter shoots; a floor, never a ceiling."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
-    "site": "const MISS : f64 = 2e - 3 ;",
-    "classification": "numeric",
-    "reason": "The tolerance of the solve for the shoots' size; the leaf drawn is held by tests/leaf_drawn.rs."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
     "site": "const TIE : f64 = 1e - 3 ;",
     "classification": "numeric",
     "reason": "Rounding at the end of a twig's share of the limb, in shoots; it decides the twig, never the count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
-    "site": "if self . axis > 0 . | | self . pair < = 0 . | | ( slot ^ 1 ) > = count {",
+    "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
-    "reason": "A lone leaf without a partner keeps its own place."
+    "reason": "The share that has grown of a limb's last leaf, from none to all."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
-    "site": "while has < leaf * ( 1 . - MISS ) {",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The share a seat has of a whole leaf, in where it stands along its limb."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The part of one shoot over the whole ones, first guess of the solve; the whole ones are counted apart."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The part of one shoot over the whole ones, in each round of the solve; the whole ones are counted apart."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": ". max ( ( 1 . - living / borne ) * self . tile )",
+    "classification": "numeric",
+    "reason": "The share of the shoots that stand by length, the shorter ones among them; it limits no count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The share of all chances that has the next leaf whole, none before the first has."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The share of all chances without the next leaf, where few have begun it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The share of all chances with the next leaf whole, where few have it not."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "A nonzero denominator in the solve for the part of one shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The share of all chances that has begun the next leaf, at most all."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": "for _ in 0 . . 4 {",
     "classification": "algorithm",
-    "reason": "Steps of the solve for the shoots' size; each comes nearer, and it ends when the leaf is drawn."
+    "reason": "Rounds of the solve for the part of one shoot over the whole ones; it limits no count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": "for _ in 0 . . 8 {",
+    "classification": "algorithm",
+    "reason": "Rounds of the solve for the size of shorter shoots; it limits no count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": "if borne < = 0 . {",
+    "classification": "numeric",
+    "reason": "No shoot has no leaf, in the solve."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": "if borne < = 0 . {",
+    "classification": "numeric",
+    "reason": "A limb whose chance gives it no leaf draws none; on the mean of many the leaf is all drawn."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": "if self . axis > 0 . {",
+    "classification": "numeric",
+    "reason": "A shoot carries its pairs itself and keeps its own place; a lone leaf pairs."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": "while of [ 0 ] > leaf & & low > 0 . {",
+    "classification": "algorithm",
+    "reason": "Goes to the whole number of shoots just below the limb's leaf, down."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/limb.rs",
+    "site": "while of [ 2 ] < leaf {",
+    "classification": "algorithm",
+    "reason": "Goes to the whole number of shoots just above the limb's leaf, up, for as long as it takes; it limits no count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/executor.rs",

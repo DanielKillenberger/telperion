@@ -31,6 +31,8 @@ pub struct Flowered {
 pub struct Bore {
     /// The limb's place in the arena.
     pub seg: u32,
+    /// The leaf it drew, in square metres.
+    pub leaf: f32,
     /// How many shoots, twice, and one more where it bore no other limb.
     pub shoots: u32,
     pub shared: Shared,
@@ -38,8 +40,30 @@ pub struct Bore {
 }
 
 impl Bore {
+    /// What a limb the saw left some of still bears.
+    fn cut(b: &Bearer, spread: f64) -> Self {
+        Self {
+            seg: b.seg as u32,
+            leaf: (b.left * spread) as f32,
+            shoots: 0,
+            shared: Shared::new(0., b.level, [0.; 3], 0.),
+            side: Side::new([0.; 3], 0.),
+        }
+    }
+
+    /// The leaf it drew and the light that grew in.
+    pub(super) fn bore(&self) -> [f64; 2] {
+        [self.leaf.into(), self.shared.level()]
+    }
+
+    /// Whether its twigs stand as they were laid. What a saw left of a limb is
+    /// laid out anew in spring, and only its leaf is remembered.
+    pub(super) fn laid(&self) -> bool {
+        self.shoots > 0
+    }
+
     /// What `limb` laid its twigs by then.
-    fn by(&self, limb: &Limb) -> LaidBy {
+    pub(super) fn by(&self, limb: &Limb) -> LaidBy {
         let radius = self.shared.radius.into();
         let ends = self.shoots % 2 == 1;
         LaidBy {
@@ -101,9 +125,9 @@ pub(super) struct Walk<'a> {
 }
 
 impl<'a> Walk<'a> {
-    /// What the twigs of `limb`, the `seg`th, were laid by, how they came out
-    /// and the limb's side. It is asked in the arena's order.
-    pub(super) fn at(&mut self, seg: usize, limb: &Limb) -> Option<(LaidBy, (&'a [Shot], Side))> {
+    /// The `seg`th limb, how its twigs came out and its side. It is asked in
+    /// the arena's order.
+    pub(super) fn at(&mut self, seg: usize) -> Option<(&'a Bore, (&'a [Shot], Side))> {
         while let Some((first, rest)) = self.bore.split_first() {
             if first.seg as usize > seg {
                 break;
@@ -112,7 +136,7 @@ impl<'a> Walk<'a> {
             let (own, others) = self.shots.split_at(shoots);
             (self.bore, self.shots) = (rest, others);
             if first.seg as usize == seg {
-                return Some((first.by(limb), (own, first.side)));
+                return Some((first, (own, first.side)));
             }
         }
         None
@@ -130,24 +154,26 @@ impl Autumn {
     ) -> Result<Self> {
         let cut = arena.uncut();
         let bearers = bearing(arena, light, traits)?;
-        let bears = |b: &&Bearer| {
-            // What a saw left of a limb is laid out anew in spring.
-            !b.limb.bare && cut.is_none_or(|cut| cut.limb(b.limb.key).is_none())
-        };
-        let twigs = || bearers.limbs.iter().filter(bears);
+        let whole = |b: &Bearer| cut.is_none_or(|cut| cut.limb(b.limb.key).is_none());
+        let twigs = || bearers.limbs.iter().filter(|b| !b.limb.bare);
         let mut bore = room(twigs().count())?;
-        let limbs = twigs().map(|b| {
+        let limbs = twigs().filter_map(|b| {
+            if !whole(b) {
+                bore.push(Bore::cut(b, bearers.spread));
+                return None;
+            }
             let leaf = b.limb.leaf * bearers.spread_whole;
             let gradient = light.gradient(b.limb.middle);
             let by = LaidBy::new(traits, b.limb, (b.level, gradient), leaf);
             let turned = arena.segs[b.seg].flank_turned();
             bore.push(Bore {
                 seg: b.seg as u32,
+                leaf: (b.leaf * bearers.spread) as f32,
                 shoots: 2 * by.shoots as u32 + u32::from(b.limb.ends),
                 shared: by.shared,
                 side: Side::new(pose.sides[b.seg], turned),
             });
-            (b.seg, by)
+            Some((b.seg, by))
         });
         let reach = cut.map_or_else(|| crown_reach(&arena.segs, pose), |cut| cut.reach);
         let wood = summer_limbs(arena, pose, age, traits, &ask.canopy)?;

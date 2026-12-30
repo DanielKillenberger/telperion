@@ -4,7 +4,7 @@
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena, Segment, FLAG_SEVERED, FLAG_STOOL};
-use super::budburst::{closed, dated, elongation, keeps, outlasts, springs};
+use super::budburst::{closed, dated, elongation, keeps, opening, outlasts, springs};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
@@ -246,6 +246,9 @@ pub(super) fn apply_rosette_establishment(
 pub struct SeasonPose {
     /// Elongation share of the committed year's new shoots (`0.0` winter -> `1.0` summer).
     pub shoot_elong: f64,
+    /// How far each limb's leaf has gone from last summer's amount to this
+    /// year's (`0.0` as the buds open -> `1.0` once the shoots have their length).
+    pub leaf_in: f64,
     /// Retained leaf share (`0.0` bare deciduous winter -> `1.0` full leaf; evergreens stay high).
     pub leaf_keep: f64,
     /// Expanding leaf scale during spring budburst (`0.18 -> 1.0`).
@@ -268,6 +271,7 @@ impl SeasonPose {
     pub fn summer() -> Self {
         Self {
             shoot_elong: 1.0,
+            leaf_in: 1.0,
             leaf_keep: 1.0,
             leaf_scale: 1.0,
             load: 1.0,
@@ -302,12 +306,19 @@ impl SeasonPose {
         let emergence = ramp(p.budburst, p.budburst + 0.10);
         let leaf_keep = emergence + retained * (1. - emergence);
         let leaf_scale = 1. - 0.82 * (1. - retained) * (1. - expansion);
+        // While the buds are closed last summer's tree stands, all of it.
+        let grown = match closed(p, tau) {
+            true => 1.,
+            false => elongation(p, tau),
+        };
+        // The shoots are already out of the bud, a little, as it opens.
+        let out = elongation(p, opening(p));
+        let since = ((grown - out) / (1. - out)).max(0.);
         Self {
-            // While the buds are closed last summer's tree stands, all of it.
-            shoot_elong: match closed(p, tau) {
-                true => 1.,
-                false => elongation(p, tau),
-            },
+            shoot_elong: grown,
+            // What outlasts the winter goes over to the new year's leaf; where
+            // all are shed all are the new year's.
+            leaf_in: 1. - retained * (1. - since),
             leaf_keep,
             leaf_scale,
             // Wood does not spring back as the leaves fall: it stands as they
@@ -338,6 +349,7 @@ impl SeasonPose {
         let u = f * f * (3.0 - 2.0 * f);
         Self {
             shoot_elong: 0.25 + 0.75 * u,
+            leaf_in: u,
             leaf_keep: 1.0,
             leaf_scale: 0.92 + 0.08 * u,
             load: 0.92 + 0.08 * u,
@@ -1455,6 +1467,7 @@ fn convert_parts(
             min_wood_radius,
             None,
             (last, autumn),
+            season.leaf_in,
             &mut tree,
         )?;
         if let Some(c) = carried.as_mut() {
@@ -1833,6 +1846,7 @@ pub(super) fn stood(
             0.0,
             None,
             (arena.last_summer(setting.keeps), None),
+            1.0,
             &mut tree,
         )?;
     }
