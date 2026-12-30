@@ -55,6 +55,11 @@ fn vertices(gpu: &Gpu, curve: &Curve) -> Vec<u8> {
 }
 
 fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
+    surfaced_from(gpu, curve, detail, if detail { 0.6 } else { 8. })
+}
+
+/// Surfaced for an eye `away` metres from the axis.
+fn surfaced_from(gpu: &Gpu, curve: &Curve, detail: bool, away: f64) -> Vec<u8> {
     let mut arena = ForestCurveArena::new(gpu);
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(
@@ -76,7 +81,7 @@ fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
     .unwrap();
     table.sync(gpu);
     let camera = Camera {
-        position: Vec3::new(0., 2., if detail { 0.6 } else { 8. }),
+        position: Vec3::new(0., 2., away),
         target: Vec3::new(0., 2., 0.),
         field_of_view: FIELD_OF_VIEW,
         near: 0.1,
@@ -128,6 +133,46 @@ fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
         assert!(used.iter().all(|&v| v));
     }
     read_buffer_head(gpu, vb, u64::from(count) * FOREST_WOOD_VERTEX_FLOATS * 4)
+}
+
+/// A trunk gets more sides as the eye comes nearer. Its corners stay where
+/// they were or slide on: none is anywhere another was not close by.
+#[test]
+fn a_nearer_trunk_gains_corners_and_shifts_none() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut curve = synthetic_curve(2, 0.5, true);
+    for pt in &mut curve.points {
+        pt.centre = Vec3::new(0., pt.along, 0.);
+        pt.radius = 0.5;
+    }
+    let corners = |away: f64| -> Vec<[f32; 3]> {
+        bytemuck::cast_slice::<_, f32>(&surfaced_from(&gpu, &curve, false, away))
+            .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+            .map(|v| [v[0], v[1], v[2]])
+            .collect()
+    };
+    let furthest = |of: &[[f32; 3]], from: &[[f32; 3]]| {
+        let apart = |a: &[f32; 3], b: &[f32; 3]| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>();
+        let nearest = |a| from.iter().map(|b| apart(a, b)).fold(f32::MAX, f32::min);
+        of.iter().map(nearest).fold(0.0, f32::max).sqrt()
+    };
+    let mut away = 200.0;
+    let mut before = corners(away);
+    let first = before.len();
+    while away > 3.0 {
+        away *= 0.97;
+        let now = corners(away);
+        let moved = furthest(&now, &before).max(furthest(&before, &now));
+        assert!(moved < 0.02, "a corner moved {moved} m at {away} m");
+        before = now;
+    }
+    assert!(
+        before.len() >= 4 * first,
+        "{first} to {} corners",
+        before.len()
+    );
 }
 
 #[test]
