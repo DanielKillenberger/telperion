@@ -107,7 +107,8 @@ void CheckFruit(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
     for (int32 k = 0; k < 8; ++k)
     {
         const double Stop = 0.4 + 0.007 * k;
-        Hopped += Walk(Stage, *Tree, 0.1, Stop, 60 + 3 * k).Hops + Walk(Stage, *Tree, Stop, Stop, 150).Hops;
+        Hopped += Walk(Stage, *Tree, 0.1, Stop, 60 + 3 * k).Hops;
+        Hopped += Walk(Stage, *Tree, Stop, Stop, 150).Hops;
         const float Share = PlacesOf(*Tree).B;
         Between += Share > 0.0f && Share < 1.0f ? 1 : 0;
     }
