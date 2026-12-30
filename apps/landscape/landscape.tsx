@@ -304,9 +304,17 @@ function LandscapeViewer() {
     let disposed = false;
     let stopWatching: (() => void) | undefined;
 
+    let entry: import("./creek").CreekOpening | undefined;
     const resizeCanvas = () => {
       sizeCanvas(canvas, MAX_PIXEL_RATIO, creek ? 2560 * 1440 : MAX_CANVAS_PIXELS);
-      if (readyRef.current) rendererRef.current?.resize(canvas.width, canvas.height);
+      const active = rendererRef.current;
+      if (!readyRef.current || !active) return;
+      active.resize(canvas.width, canvas.height);
+      const pose = entry?.resize(canvas.width, canvas.height);
+      if (pose) {
+        cameraRef.current = cameraFromPose(pose);
+        applyPose(active, pose);
+      }
     };
 
     const start = async () => {
@@ -340,11 +348,10 @@ function LandscapeViewer() {
         created.setTierPolicy(16, 220, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
         if (bank) {
-          const pose = bank.creekPose(canvas.height > canvas.width);
-          cameraRef.current = cameraFromPose(pose);
+          entry = new bank.CreekOpening();
           created.setScene(JSON.stringify(bank.creekLight));
           created.setWindField(true);
-          applyPose(created, pose);
+          resizeCanvas();
         } else if (Object.keys(sceneRowRef.current).length) {
           created.setScene(JSON.stringify(sceneRowRef.current));
           created.setWindField(windField);
@@ -376,8 +383,6 @@ function LandscapeViewer() {
         let skippedFrames = 0;
         // One pose of the near trees a picture, not one a tick.
         let askedWind = false;
-        let settledSince = 0;
-        let entering = creek;
         let heroUploads = 0;
         const recentRafMs: number[] = [];
 
@@ -396,7 +401,7 @@ function LandscapeViewer() {
           }
 
           try {
-            if (!entering && MOVE_KEYS.some((k) => keysRef.current.has(k))) {
+            if (!entry && MOVE_KEYS.some((k) => keysRef.current.has(k))) {
               pauseForFreeFly();
               const moved = flyStep(cameraRef.current, keysRef.current, dtSec, "look");
               if (moved !== cameraRef.current) syncCamera(moved);
@@ -563,13 +568,11 @@ function LandscapeViewer() {
             } else {
               // Growing can report progress before WebGPU has drawn even the ground.
               if (!creek && totalFrames - skippedFrames === 1) setPresented(true);
-              if (entering && !loadingRef.current) {
+              if (entry && !loadingRef.current) {
                 const busy = hadPending || inFlightRef.current.size || ready.length ||
                   active.wantedHeroes().length;
-                // Let the final near meshes finish their 0.6 second detail glide.
-                settledSince = busy ? 0 : settledSince || now;
-                if (settledSince && now - settledSince >= 600) {
-                  entering = false;
+                if (entry.presented(now, Boolean(busy))) {
+                  entry = undefined;
                   performance.mark("creek-ready");
                   setPresented(true);
                 }

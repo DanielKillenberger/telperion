@@ -93,3 +93,30 @@ export async function growCreek(
   renderer.compactGrowthArenas();
   return true;
 }
+
+/** Only the opening owns the camera. After handover, a resize must leave
+ * the visitor where they walked. */
+export class CreekOpening {
+  private portrait?: boolean;
+  private draws = 0;
+  private quietSince?: number;
+  private complete = false;
+
+  resize(width: number, height: number): CameraPose | undefined {
+    const portrait = height > width;
+    if (this.complete || this.portrait === portrait) return;
+    this.portrait = portrait;
+    this.quietSince = undefined;
+    return creekPose(portrait);
+  }
+
+  /** Count only successful draws after the last tree arrived. The renderer
+   * brings a tree in by 0.08 per draw, but glides near detail by the clock. */
+  presented(now: number, busy: boolean): boolean {
+    this.draws++;
+    this.quietSince = busy ? undefined : this.quietSince ?? now;
+    this.complete = this.draws >= Math.ceil(1 / 0.08)
+      && this.quietSince !== undefined && now - this.quietSince >= 600;
+    return this.complete;
+  }
+}

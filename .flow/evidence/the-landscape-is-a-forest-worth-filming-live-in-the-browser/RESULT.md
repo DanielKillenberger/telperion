@@ -1024,3 +1024,11 @@ closest trees changed. Of 187 plants, 24 were culled, 33 far, 116 middle,
 A long task of 1.91 s covered setup of the ground and materials, followed
 by 34 long tasks during the ferns. Moving that work off the main thread
 could keep controls responsive but would leave the worker pack path.
+
+The rehearsal preceded two review fixes. The last tree now gets at least
+13 successful draws (0.08 spawn per draw) even when the device presents
+fewer than 13 pictures during the 0.6 s near-detail glide. Turning a phone
+during entry reapplies the opening for the new orientation and restarts
+the settle time. After handover the visitor owns the camera. Four focused
+entry tests and the TypeScript check pass, including a 10 fps opening
+and an orientation change with new detail pending.

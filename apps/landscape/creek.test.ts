@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { WebForestRenderer } from "@telperion/render/bindings";
 import { loadModule } from "@telperion/render/module";
-import { creekPose, growCreek } from "./creek";
+import { CreekOpening, creekPose, growCreek } from "./creek";
 import { growthMetrics } from "./landscape-growth";
 import type { LandscapeWorkerPool } from "./landscape-pool";
 import type { LandscapeTreeSpec } from "./landscape-tour";
@@ -55,4 +55,23 @@ test("each creek tree grows every year before its single final pack", async () =
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("a slow opening needs the last tree's draws as well as time", () => {
+  const entry = new CreekOpening();
+  for (let i = 0; i < 12; i++) expect(entry.presented(i * 100, false)).toBe(false);
+  expect(entry.presented(1200, false)).toBe(true);
+});
+
+test("turning the phone during entry reframes and settles again, then leaves the walker alone", async () => {
+  await loadModule();
+  const entry = new CreekOpening();
+  expect(entry.resize(844, 390)).toEqual(creekPose(false));
+  for (let i = 0; i < 25; i++) expect(entry.presented(i * 20, false)).toBe(false);
+  expect(entry.resize(390, 844)).toEqual(creekPose(true));
+  expect(entry.presented(650, false)).toBe(false);
+  expect(entry.presented(900, true)).toBe(false);
+  expect(entry.presented(1400, false)).toBe(false);
+  expect(entry.presented(2000, false)).toBe(true);
+  expect(entry.resize(844, 390)).toBeUndefined();
 });
