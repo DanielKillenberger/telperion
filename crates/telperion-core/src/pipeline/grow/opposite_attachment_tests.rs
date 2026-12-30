@@ -1402,6 +1402,7 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
             node_idx: 0,
             pa: 0.5,
             eff_leaf: elem_area,
+            light: 0.5,
             sd: [0.0, 1.0, 0.0],
             spans: vec![
                 CarriedSpan {

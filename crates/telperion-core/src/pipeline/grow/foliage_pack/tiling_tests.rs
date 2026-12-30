@@ -27,6 +27,21 @@ fn specimen(
     years: Option<f64>,
     sun: bool,
 ) -> (Vec<u32>, Instances) {
+    limbs(123..124, round, lengths, count, prefix, flat, years, sun)
+}
+
+/// Limbs of so many `keys`, all alike but for their own chance.
+#[allow(clippy::too_many_arguments)]
+fn limbs(
+    keys: std::ops::Range<u64>,
+    round: f64,
+    lengths: &[f64],
+    count: usize,
+    prefix: f64,
+    flat: f64,
+    years: Option<f64>,
+    sun: bool,
+) -> (Vec<u32>, Instances) {
     let mut traits = spruce().traits.to_traits();
     let axis = if let Some(years) = years {
         traits.leaf_years = years;
@@ -68,15 +83,18 @@ fn specimen(
         senescence: 0.,
         season_leaf_keep: 1.,
         season_leaf_scale: 1.,
-        bearers: vec![CarriedBearer {
-            whole: None,
-            seg_key: 123,
-            node_idx: 0,
-            pa: 0.5,
-            eff_leaf: area,
-            sd: [1., 0., 0.],
-            spans,
-        }],
+        bearers: keys
+            .map(|seg_key| CarriedBearer {
+                whole: None,
+                seg_key,
+                node_idx: 0,
+                pa: 0.5,
+                eff_leaf: area,
+                light: if sun { 1. } else { 0.5 },
+                sd: [1., 0., 0.],
+                spans: spans.clone(),
+            })
+            .collect(),
     };
     let mut owners = vec![];
     let sites = place_carried_sprays(
@@ -93,7 +111,7 @@ fn specimen(
                 opposite_leaves: 0.,
                 scatter: 0.,
                 size_variation: 0.15,
-                max_instances: 512,
+                max_instances: 1 << 22,
                 ..Default::default()
             },
             1.,
@@ -160,17 +178,25 @@ fn fixed_slot_transforms_move_continuously_with_roundness() {
     }
 }
 
+/// The leaf that such a limb draws, in shoots, on the mean of many.
+fn mean_leaf(many: u64, round: f64, lengths: &[f64], leaf: usize, flat: f64) -> f64 {
+    let (_, sites) = limbs(0..many, round, lengths, leaf, 1., flat, None, false);
+    let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
+    scales.map(|s| s * s).sum::<f64>() / many as f64
+}
+
 #[test]
 fn a_poor_twig_bears_shorter_shoots_before_it_stands_bare() {
     for (leaf, shoots) in [(2, 4), (3, 5), (4, 4), (6, 6)] {
-        let (_, sites) = place(1., &[4.], leaf, 1.);
-        assert_eq!(
-            sites.len(),
-            shoots,
-            "{leaf} shoots' leaf on a twig for four"
-        );
-        let scale = |i| f64::from(sites.matrix(i)[5]);
-        let drawn: f64 = (0..shoots).map(|i| scale(i).powi(2)).sum();
+        for key in 0..40 {
+            let (_, sites) = limbs(key..key + 1, 1., &[4.], leaf, 1., 0., None, false);
+            assert!(
+                (shoots..=shoots + 1).contains(&sites.len()),
+                "{leaf} shoots' leaf on a twig for four: {}",
+                sites.len()
+            );
+        }
+        let drawn = mean_leaf(80_000, 1., &[4.], leaf, 0.);
         assert!((drawn / leaf as f64 - 1.).abs() < 1e-3, "drawn {drawn}");
     }
 }
@@ -245,19 +271,24 @@ fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
 
 #[test]
 fn a_first_hint_of_roundness_leaves_the_size_alone() {
-    // The short span holds its shoot back, and the other makes up for it.
-    let scale = |round| {
-        let (owners, sites) = specimen(round, &[4., 0.5], 1, 1., 0., None, true);
-        assert_eq!(owners, [1, 2]);
-        sites.matrix(0)[5]
-    };
-    let (flat, almost) = (scale(0.), scale(1e-9));
-    assert!((flat - almost).abs() < 0.001, "{flat} vs {almost}");
+    // The short span holds its shoot back, and more of them make up for it.
+    let mut both = 0;
+    for key in 0..40 {
+        let grown = |round| limbs(key..key + 1, round, &[4., 0.5], 1, 1., 0., None, true);
+        let ((on, flat), (still_on, almost)) = (grown(0.), grown(1e-9));
+        assert_eq!(on, still_on);
+        both += usize::from(on == [1, 2]);
+        for i in 0..on.len() {
+            let (flat, almost) = (flat.matrix(i)[5], almost.matrix(i)[5]);
+            assert!((flat - almost).abs() < 0.001, "{flat} vs {almost}");
+        }
+    }
+    assert!(both > 10, "both spans bear on {both} limbs of 40");
 }
 
 #[test]
 fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
-    let limbs: [&[f64]; 7] = [
+    let limbs_of: [&[f64]; 7] = [
         &[0.625],
         &[1.],
         &[0.5],
@@ -266,7 +297,7 @@ fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
         &[0.2, 0.3],
         &[0.5, 2.],
     ];
-    for lengths in limbs {
+    for lengths in limbs_of {
         for (round, leaf, flat) in [
             (1., 1, 0.),
             (1., 4, 0.),
@@ -277,19 +308,18 @@ fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
             (0.5, 2, 1.),
             (0., 2, 1.),
         ] {
-            let (_, sites) = specimen(round, lengths, leaf, 1., flat, None, false);
             let told = format!("{leaf} shoots' leaf on {lengths:?}, round {round}, flat {flat}");
-            let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
-            let drawn: f64 = scales.clone().map(|s| s * s).sum();
+            let drawn = mean_leaf(80_000 / leaf as u64, round, lengths, leaf, flat);
             assert!((drawn / leaf as f64 - 1.).abs() < 0.005, "{told}: {drawn}");
-            let mean = drawn / sites.len() as f64;
-            assert!(
-                mean < 1. + 0.15 * 0.15 / 3. + 0.005,
-                "{told}: they grew to {mean}"
-            );
-            for i in 0..sites.len() {
-                let twin = (0..i).any(|j| sites.matrix(i) == sites.matrix(j));
-                assert!(!twin, "{told}: shoot {i} hides another");
+            for key in 0..20 {
+                let (_, sites) = limbs(key..key + 1, round, lengths, leaf, 1., flat, None, false);
+                let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
+                let most = scales.fold(0., f64::max);
+                assert!(most < 1.15 + 0.005, "{told}: one grew to {most}");
+                for i in 0..sites.len() {
+                    let twin = (0..i).any(|j| sites.matrix(i) == sites.matrix(j));
+                    assert!(!twin, "{told}: shoot {i} hides another");
+                }
             }
         }
     }
@@ -316,9 +346,9 @@ fn a_pair_of_leaves_is_sized_for_the_twig_it_stands_on() {
             weight: 1.,
             wood: share,
             hold: 1.,
-            shade: 1.,
             first: 0,
             last: 0,
+            bears: 0.,
             from: 0.,
             to: share * count as f64,
         });
@@ -326,9 +356,9 @@ fn a_pair_of_leaves_is_sized_for_the_twig_it_stands_on() {
             pieces[i].from = pieces[i - 1].to;
             pieces[i].to += pieces[i].from;
         }
-        law.seat(count, &mut pieces);
+        law.seat(count as f64, &mut pieces);
         for slot in 0..count {
-            let on = &pieces[limb::under(&pieces, law.station(slot, count))];
+            let on = &pieces[limb::under(&pieces, law.station(slot, count as f64))];
             assert!((on.first..on.last).contains(&slot), "{slot} of {count}");
         }
     }

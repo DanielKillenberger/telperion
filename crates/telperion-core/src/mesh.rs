@@ -504,7 +504,7 @@ impl GrowthSession {
         let springs = pipeline::grow::springs(at, &self.family.bloom);
         if springs != committed {
             // The year's shoots are grown and still in their buds.
-            (season.shoot_elong, season.keeps) = (0., true);
+            (season.shoot_elong, season.leaf_in, season.keeps) = (0., 0., true);
             season.passed = (season.passed + f64::from(springs) - f64::from(committed)).max(0.);
         }
         Ok(season)

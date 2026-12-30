@@ -1781,7 +1781,7 @@ impl Crown<'_> {
         on: &Stand,
         was: &Uncut,
         mut tree: Tree,
-        (left, foot, drawn): (&[CarriedSpan], u32, &Tree),
+        (left, drawn): (&[CarriedSpan], &Tree),
         laid: &mut [Laid; 3],
     ) -> Result<Whole> {
         let stops = Stops {
@@ -1838,17 +1838,12 @@ impl Crown<'_> {
                 stands,
                 along,
                 wood,
-                middle: a.lerp(b, 0.5) - tree.nodes[on.first as usize].position,
                 weight: span.weight,
                 pair_retention: span.pair_retention,
             });
         }
         let twigs = spans.iter().filter(|s| twig(&tree, s).is_some()).count();
-        Ok(Whole {
-            lengths,
-            twigs,
-            foot,
-        })
+        Ok(Whole { lengths, twigs })
     }
 }
 
@@ -1925,7 +1920,8 @@ pub(super) fn lengths(
 /// `faces` holds the cut faces of the limbs, by run (`LimbWood`).
 /// `shears` holds the cut in progress, where one is. By the `last` summer, where
 /// given, stand the twigs of the limbs there were, and what flowers or fruits is
-/// what did in the `autumn`.
+/// what did in the `autumn`. A limb's leaf is the share `leaf_in` of the way
+/// from last summer's, where that is remembered.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn append_carried_twigs(
     arena: &Arena,
@@ -1943,6 +1939,7 @@ pub(super) fn append_carried_twigs(
     min_wood_radius: f64,
     shears: Option<Shears>,
     (last, autumn): (Option<&Autumn>, Option<&Autumn>),
+    leaf_in: f64,
     tree: &mut Tree,
 ) -> Result<Option<CarriedCrown>> {
     let Bearers {
@@ -1987,7 +1984,8 @@ pub(super) fn append_carried_twigs(
     let mut laid = [Laid::default(), Laid::default(), Laid::default()];
     let mut skipped_any = false;
     let mut ended = Vec::new();
-    let mut walk = last.map(Autumn::walk);
+    let leafing = arena.autumn.as_deref().filter(|_| leaf_in < 1.);
+    let mut walk = last.or(leafing).map(Autumn::walk);
     for bearer in limbs.iter().filter(|b| !b.limb.bare) {
         let i = bearer.seg;
         if shears.as_ref().is_some_and(|s| !s.limbs[i]) {
@@ -2011,8 +2009,15 @@ pub(super) fn append_carried_twigs(
             ended: &mut ended,
         };
         let then = walk.as_mut().and_then(|then| then.at(i, limb));
+        // A limb there was not last summer had no leaf then, in today's light.
+        let now = [bearer.leaf * spread, bearer.level];
+        let had = then.as_ref().map(|(by, _, leaf)| [*leaf, by.level]);
+        let [leaf, lit] = match leafing.map(|_| had.unwrap_or([0., bearer.level])) {
+            Some(had) => [0, 1].map(|i| had[i] + leaf_in * (now[i] - had[i])),
+            None => now,
+        };
         let (by, lengths, crown) = match (then, last) {
-            (Some((by, lengths)), Some(Autumn { reach, .. })) => {
+            (Some((by, lengths, _)), Some(Autumn { reach, .. })) => {
                 let crown = Crown {
                     age: age.saturating_sub(1),
                     reach: *reach,
@@ -2057,7 +2062,7 @@ pub(super) fn append_carried_twigs(
                     &alone,
                     was,
                     whole,
-                    (&spans, on.first, tree),
+                    (&spans, tree),
                     &mut laid,
                 )?)
             }
@@ -2067,7 +2072,8 @@ pub(super) fn append_carried_twigs(
             seg_key: limb.key,
             node_idx: on.last as usize,
             pa: limb.pa,
-            eff_leaf: bearer.leaf * spread,
+            eff_leaf: leaf,
+            light: lit,
             sd: on.side,
             spans,
             whole,

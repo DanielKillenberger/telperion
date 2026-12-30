@@ -32,6 +32,8 @@ pub struct Bore {
     /// The limb's place in the arena.
     pub seg: u32,
     pub radius: f32,
+    /// The leaf it drew, in square metres.
+    pub leaf: f32,
     /// The light's gradient, its level and the wood its leaf gave each shoot,
     /// as shares of the most each can be.
     pub gradient: [i16; 3],
@@ -45,13 +47,14 @@ pub struct Bore {
 pub(super) const WIDEST: f64 = 0.0038;
 
 impl Bore {
-    fn of(seg: usize, by: &LaidBy) -> Self {
+    fn of(seg: usize, by: &LaidBy, leaf: f64) -> Self {
         let share = |x: f64| (x.clamp(0., 1.) * f64::from(u16::MAX)).round() as u16;
         let slope = |x: f64| (x * 2. * CELL * f64::from(i16::MAX)).round() as i16;
         let shoots = by.shoots.min(usize::from(u16::MAX / 2)) as u16;
         Self {
             seg: seg as u32,
             radius: by.limb.radius as f32,
+            leaf: leaf as f32,
             gradient: by.gradient.map(slope),
             level: share(by.level),
             pipe: share(by.pipe / WIDEST),
@@ -121,9 +124,9 @@ pub(super) struct Walk<'a> {
 }
 
 impl<'a> Walk<'a> {
-    /// What the twigs of `limb`, the `seg`th, were laid by, and how long they
-    /// were. It is asked in the arena's order.
-    pub(super) fn at(&mut self, seg: usize, limb: &Limb) -> Option<(LaidBy, &'a [f32])> {
+    /// What the twigs of `limb`, the `seg`th, were laid by, how long they were
+    /// and the leaf they drew. It is asked in the arena's order.
+    pub(super) fn at(&mut self, seg: usize, limb: &Limb) -> Option<(LaidBy, &'a [f32], f64)> {
         while let Some((first, rest)) = self.bore.split_first() {
             if first.seg as usize > seg {
                 break;
@@ -132,7 +135,7 @@ impl<'a> Walk<'a> {
             let (own, others) = self.lengths.split_at(shoots);
             (self.bore, self.lengths) = (rest, others);
             if first.seg as usize == seg {
-                return Some((first.by(limb), own));
+                return Some((first.by(limb), own, first.leaf.into()));
             }
         }
         None
@@ -160,7 +163,7 @@ impl Autumn {
             let leaf = b.limb.leaf * bearers.spread_whole;
             let gradient = light.gradient(b.limb.middle);
             let by = LaidBy::new(traits, b.limb, (b.level, gradient), leaf);
-            bore.push(Bore::of(b.seg, &by));
+            bore.push(Bore::of(b.seg, &by, b.leaf * bearers.spread));
             (b.seg, by)
         });
         let reach = cut.map_or_else(|| crown_reach(&arena.segs, pose), |cut| cut.reach);

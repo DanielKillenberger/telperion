@@ -99,7 +99,7 @@ plain! {
     Limb { key, pa, order, birth_year, length, radius, middle, shoots, leaf, ends, bare }
     SegSpan { p0, pm, p1, end }
     Flowered { key, lit, radius, buds, ended }
-    Bore { seg, radius, gradient, level, pipe, shoots }
+    Bore { seg, radius, leaf, gradient, level, pipe, shoots }
 }
 
 impl Plain for bool {
