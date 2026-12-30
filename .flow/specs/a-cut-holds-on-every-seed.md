@@ -1,10 +1,10 @@
 ---
 id: a-cut-holds-on-every-seed
-title: "A cut holds on every seed"
+title: "Cuts hold on the seeds asked"
 after: [a-cut-tree-saved-and-grown-again-has-the-leaves-it-had]
 ---
 
-# A cut holds on every seed
+# Cuts hold on the seeds asked
 
 ## Goal
 
@@ -43,6 +43,9 @@ Not cured here, each with its own spec: a shoot that grows through older wood (`
 - Builder, from the first review: a stem that has lost its sawn face passes the stump test only if no living wood carries its number.
 - Builder: the needle survey over 24 spruces asks for more than 1,000 needles, since some of them bear as few as 2,457. The spruce named before keeps its 5,000 and an exact match.
 - Builder: GitHub ends a test at two minutes and at 1 GiB, so the longest surveys are split by species, height or seeds. Together they ask what they asked in one.
+
+- Host, 30 Dec 2026: title and changelog say what the table shows. Cuts hold on the seeds asked; the known ones that miss are named in the open spec.
+- Builder: which wood a face shows is looked up among the pieces sorted by place, not among all of them. Five species cut at three heights each give the same faces to the bit, and a beech of 30 years is cut in 10 to 12 ms, where master took 14.5.
 
 ## Acceptance Criteria
 
