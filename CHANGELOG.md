@@ -137,6 +137,13 @@ You change no code. Only a leaf whose leaflets are joined looks different, of th
 - **A joined leaf seen from afar no longer reaches out past itself.** Some leaves you could ask for drew triangles metres long there.
 - **The windmill palm shows its fans from about 120 to 210 metres away**, where it had lost them. It draws about 9,000 triangles more at those distances.
 
+### Joined leaflets can have a heart-shaped base
+
+This is for a leaf you make with both `leafletJoin` and `cordation` above 0. No shipped tree has one, and no tree you have saved without the two together changes near by.
+
+- **Each leaflet stands on its stalk by its notch, joined or not.** Joined ones stood on the bottom of their lobes, so the leaf jumped by up to 0.3 of a leaflet's length as the join began.
+- **The leaflets grow together from the notch on.** The lobes behind the stalk stay free, so a join shorter than the notch joins nothing.
+
 ### Shadows seen from close by have no squares
 
 You change no code. This is for a single tree in Telperion's own renderer; a forest looks as before and takes as long.

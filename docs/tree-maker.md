@@ -71,7 +71,8 @@ seen by somebody before it is published.
   given both stands whole in flower and close by in fruit. A fruit takes its
   species' own time: `fruit` has when the tree flowers, when it hangs ripe (`at`)
   and when the last have fallen (`until`). With the harvest alone the flowers are
-  set back by the start's own time, and the look says that this is a guess. Fruit and cones are asked of every tree: `start` is refused without them or the
+  set back by the start's own time, and the look says that this is a guess. Name the colour of a ripe
+  cone too: one left unsaid is a cherry's red. Fruit and cones are asked of every tree: `start` is refused without them or the
   reason why the tree shows none, `season` or `unseen`. A tree that bears
   nothing though it was asked to, as every palm does, is told at that look, and
   ends as not reached whatever else its maker says of it. One that bore at another
@@ -93,6 +94,12 @@ seen by somebody before it is published.
 - **Lone shoots.** `shoots` is the share of the outline too thin to be a mass.
   It is held to what the start has, or the whippier of two starts, since a tree
   between two may throw whips neither has.
+- **A start fitted by hand.** Foliage is fitted close up, on a young tree. Limb
+  angles are fitted only on a grown one, and the two never on the same tree of ten
+  years: a hinoki whose limbs were set beside its shoots at that age looked right
+  close by and grew into a bare skeleton. To give an older start new
+  foliage, keep its limb and form rows, and bring over only the shoot's own rows
+  and how twigs reach and hang.
 - **Weeping.** A tree told to weep (`twig_hang_deg`) is held to that before its
   limb angles: half of what leaves its trunk hangs too.
 - **Made new.** Here a species never starts from the build of its own earlier
