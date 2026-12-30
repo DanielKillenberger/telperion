@@ -1,7 +1,7 @@
 //! Pass 5 integrated Euler-Bernoulli cantilever sag (`sag/turn.rs` hanging-settle map)
 //! and pre-vs-post-sag moment/stress delta measurement.
 
-use super::arena::{Arena, Segment};
+use super::arena::Arena;
 use super::mechanics::stress_of_section;
 use super::rng::{
     add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, Mat3, MAT3_ID, V3,
