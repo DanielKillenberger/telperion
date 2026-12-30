@@ -49,15 +49,14 @@ impl Counted {
     }
 
     /// `foliage::cover` of it. The trees of a species share one shoot, so it is
-    /// built and looked at once for all of them.
+    /// built and looked at once for all of them; those that ask meanwhile wait.
     pub(super) fn cover(self) -> Result<f64> {
         static SEEN: Mutex<VecDeque<(Counted, f64)>> = Mutex::new(VecDeque::new());
-        let seen = || SEEN.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(&(_, cover)) = seen().iter().find(|(other, _)| *other == self) {
+        let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(&(_, cover)) = seen.iter().find(|(other, _)| *other == self) {
             return Ok(cover);
         }
         let cover = foliage::cover(&self.build()?);
-        let mut seen = seen();
         if seen.len() == KEPT {
             seen.pop_front();
         }

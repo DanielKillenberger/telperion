@@ -47,6 +47,61 @@ fn a_flat_leaf_covers_all_of_its_leaf_however_it_stands() {
     }
 }
 
+/// Narrower than a cell of the grid, a leaf is still seen, and by degree.
+#[test]
+fn a_leaf_as_thin_as_a_thread_covers_all_of_its_leaf() {
+    for width in [0.002, 0.004, 0.006, 0.008_15, 0.008_2, 0.02] {
+        let blade = build_element(ElementParams {
+            card: true,
+            length: 1.,
+            width,
+            cup: 0.,
+            curl: 0.,
+            ..Family::default().element
+        });
+        let share = cover(&blade.unwrap());
+        assert!((share - 1.).abs() < 0.02, "{width} m wide: {share}");
+    }
+}
+
+/// Two lobed leaves crossing on one another let the sky through their gaps.
+#[test]
+fn a_gap_between_lobes_hides_nothing() {
+    let lobed = ElementParams {
+        connector_length: 1e-6,
+        cup: 0.,
+        curl: 0.,
+        lobe_count: 5,
+        lobe_depth: 0.6,
+        axial_segments: 40,
+        cross_segments: 8,
+        ..Family::default().element
+    };
+    let one = build_element(lobed).unwrap();
+    let mut two = one.clone();
+    let count = one.positions.len() as u32;
+    let across = |p: &Vec3| p.rotate(Vec3::Z, 0.6) + Vec3::new(0., 0., 1e-4);
+    two.positions.extend(one.positions.iter().map(across));
+    two.coords.extend_from_slice(&one.coords);
+    two.indices.extend(one.indices.iter().map(|i| i + count));
+    // Counted from the front on a fine lattice, by the outline itself.
+    let cut = crate::pipeline::foliage::margin::Cut::of(&one).unwrap();
+    let sky = super::Sky::over(&two.positions, &two.indices);
+    let hides = |e: &Element| {
+        let cut = (Some(&cut), &e.coords[..]);
+        sky.hidden_by(&e.positions, &e.indices, cut)
+    };
+    let share = cover(&two);
+    let known = hides(&two) / (2. * hides(&one));
+    assert!((share - known).abs() < 0.02, "{share} for {known}");
+    let whole = |e: &Element| sky.hidden(&e.positions, &e.indices);
+    let filled = whole(&two) / (2. * whole(&one));
+    assert!(
+        (filled - known).abs() > 0.03,
+        "the gaps tell nothing: {filled}"
+    );
+}
+
 #[test]
 fn a_leaf_behind_another_covers_nothing_more() {
     let one = build_element(Family::default().element).unwrap();

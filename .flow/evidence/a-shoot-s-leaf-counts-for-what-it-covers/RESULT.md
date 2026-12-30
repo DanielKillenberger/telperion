@@ -80,6 +80,21 @@ With the number kept instead, as much leaf is drawn but on the twigs already the
 
 **Weak:** the restated red cedar ends in a flat top at 80 years on three of three seeds (one of three before). Old narrow conifers carry much covering leaf over their own ground: sugi 18.6, hinoki mix 17.5, red cedar 15.9. The sugi's new needles, thinner and longer, hide only a twentieth of their leaf and yet leave 10.4 at 40 years, so the needles were not the cause.
 
+## The broad side of a shoot
+
+The most of its leaf, one side, that a shoot shows, turned about its axis; meshed 20 by 8.
+
+| shoot | broad side | narrow side |
+|---|--:|--:|
+| sugi, start in use | .36 | .32 |
+| sugi, new needles (1.2 mm wide, 12 mm long) | **.61** | .53 |
+| red cedar, start in use | .30 | .09 |
+| red cedar mix | .30 | .09 |
+| hinoki mix | .30 | .07 |
+| Norway spruce | .64 | .47 |
+
+Real sugi shoots show .5 to .7, so the new needles meet it. For red cedar no figure was found. Its scales lie pressed round a flat shoot, as the hinoki's do, and it shows as much as the hinoki; it was left as it is.
+
 ## Cost
 
 - Browser module 1,983,098 bytes; the ceiling is 2,000,000.

@@ -24,9 +24,10 @@ pub(in crate::pipeline) fn cover(e: &Element) -> f64 {
     seen_from(e, (LOOKS / triangles).clamp(3, 24))
 }
 
-/// One side of its leaf over the surface that draws it.
-fn side(e: &Element) -> Option<f64> {
-    e.anatomy.as_ref().map(|a| a.share.side)
+/// The leaf an element is, one side of it, over the surface that draws it.
+fn share(e: &Element) -> f64 {
+    let share = e.anatomy.as_ref().map(|a| a.share);
+    share.map_or(1., |s| s.side * s.within)
 }
 
 /// The triangles `cover` looks at, all sides together. A shoot of so many that
@@ -37,21 +38,29 @@ const LOOKS: usize = 300_000;
 fn seen_from(e: &Element, many: usize) -> f64 {
     let (points, triangles) = (e.finest(), e.indices.as_chunks::<3>().0);
     let sky = Sky::about(points.iter().copied());
+    let cut = Cut::of(e);
+    let on = e.coords.as_chunks::<2>().0;
     let mut placed = Vec::with_capacity(points.len());
     let (mut hidden, mut apart) = (0., 0.);
-    for view in around(many) {
-        let screen = sky.screen(view);
+    for (k, view) in around(many).enumerate() {
+        let screen = sky.screen(view).turned(k as f64);
         placed.clear();
         placed.extend(points.iter().map(|&p| screen.place(p)));
         let mut hit = [0_u128; GRID];
         for t in triangles {
             let [a, b, c] = t.map(|i| placed[i as usize]);
             apart += 0.5 * ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)).abs();
-            scan([a, b, c], |row, from, to| hit[row] |= run(from, to));
+            let on = cut.as_ref().map(|cut| (cut, t.map(|i| on[i as usize])));
+            let holds = on.map(|(cut, on)| {
+                move |row, column| cut.holds(between(&on, nearest(&[a, b, c], row, column)))
+            });
+            scan([a, b, c], |row, from, to| {
+                hit[row] |= held(&holds, row, from, to)
+            });
         }
         hidden += f64::from(cells(&hit));
     }
-    apart *= side(e).unwrap_or(1.);
+    apart *= share(e);
     match apart > 0. {
         true => hidden / apart,
         false => 1.,
@@ -77,6 +86,16 @@ fn around(many: usize) -> impl Iterator<Item = [f64; 3]> {
 /// A row's cells from one column up to another.
 fn run(from: usize, to: usize) -> u128 {
     (u128::MAX >> (GRID - (to - from))) << from
+}
+
+/// The cells of that run which `holds` keeps; all of it where nothing is cut.
+fn held(holds: &Option<impl Fn(usize, usize) -> bool>, row: usize, from: usize, to: usize) -> u128 {
+    match holds {
+        None => run(from, to),
+        Some(holds) => (from..to)
+            .filter(|&column| holds(row, column))
+            .fold(0, |hit, column| hit | 1 << column),
+    }
 }
 
 /// Samples across the box, a side.
@@ -162,12 +181,7 @@ impl Sky {
                 let corners = t.map(|i| placed[i as usize]);
                 let holds = inside(t, corners);
                 scan(corners, |row, from, to| {
-                    hit[row] |= match &holds {
-                        None => run(from, to),
-                        Some(holds) => (from..to)
-                            .filter(|&column| holds(row, column))
-                            .fold(0, |hit, column| hit | 1 << column),
-                    };
+                    hit[row] |= held(&holds, row, from, to)
                 });
             }
             f64::from(cells(&hit)) * self.cell().powi(2)
@@ -230,6 +244,22 @@ struct Screen {
 }
 
 impl Screen {
+    /// The grid turned about the line of sight and shifted by part of a cell,
+    /// another way for each view `k`. A leaf narrower than a cell can lie
+    /// between two columns of one grid, and does not in the next.
+    fn turned(self, k: f64) -> Self {
+        let (sin, cos) = (k + 0.5).sin_cos_fixed();
+        let (right, up) = (self.right, self.up);
+        let (right, up) = (right * cos + up * sin, up * cos - right * sin);
+        let part = |by: f64| ((k + 0.5) * by).fract() * self.cell;
+        Self {
+            right,
+            up,
+            centre: self.centre + right * part(0.754_877_666) + up * part(0.569_840_291),
+            ..self
+        }
+    }
+
     /// Where a point falls, in cells.
     fn place(&self, p: Vec3) -> (f64, f64) {
         let p = (p - self.centre) / self.cell;
@@ -279,6 +309,6 @@ fn scan(p: [(f64, f64); 3], mut row_of: impl FnMut(usize, usize, usize)) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 #[path = "sky_tests.rs"]
 mod tests;
