@@ -245,6 +245,7 @@ pub(super) fn end_limbs(
             held: arena.seg_twig_ends(i),
             shears: shears.as_mut(),
             ended: &mut *ended,
+            turn: None,
         };
         let first = tree.nodes.len();
         let seats = &mut laid.seats;

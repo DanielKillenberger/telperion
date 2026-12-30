@@ -102,7 +102,7 @@ export async function giftState(env: Env, token: string) {
 }
 
 /** The body, refused past `max` bytes before it is all read. */
-async function capped(request: Request, max: number) {
+export async function capped(request: Request, max: number) {
   const bytes = new Uint8Array(max);
   let used = 0;
   const reader = request.body?.getReader();
@@ -116,7 +116,7 @@ async function capped(request: Request, max: number) {
   return bytes.subarray(0, used);
 }
 
-function json(bytes: Uint8Array): Record<string, unknown> {
+export function json(bytes: Uint8Array): Record<string, unknown> {
   try {
     const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     if (value && typeof value === "object" && !Array.isArray(value)) return value;
@@ -124,7 +124,7 @@ function json(bytes: Uint8Array): Record<string, unknown> {
   throw new Refusal("Invalid JSON");
 }
 
-function words(value: unknown, field: string, max: number) {
+export function words(value: unknown, field: string, max: number) {
   if (value === undefined || value === null) return "";
   // eslint-disable-next-line no-control-regex
   if (typeof value !== "string" || value.length > max || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(value))

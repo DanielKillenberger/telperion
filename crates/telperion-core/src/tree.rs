@@ -351,6 +351,13 @@ pub struct CutFace {
     pub drawn: Drawn,
 }
 
+impl CutFace {
+    /// True where a blade left it flat, and no break its splinters.
+    pub fn is_flat(&self) -> bool {
+        self.tool.splinter == 0.0
+    }
+}
+
 #[cfg(test)]
 impl CutFace {
     /// A face at node `at` that looks along `normal`, and no more to it.

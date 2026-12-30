@@ -141,8 +141,7 @@ fn a_forest_shows_no_inside_of_wood_either() {
             "from within along {way:?}"
         );
     }
-    // It draws no end on a limb as thick as this one's, sawn or not.
-    for (camera, least) in outside().iter().zip([4000, 60, 0, 8]) {
+    for (camera, least) in outside().iter().zip([4000, 60, 2500, 8]) {
         let seen = wood(camera);
         assert!(seen >= least, "from {:?}: {seen}", camera.position);
     }
