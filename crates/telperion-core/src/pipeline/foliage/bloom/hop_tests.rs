@@ -101,10 +101,11 @@ fn borne(f: &Family, clusters: usize, ends: bool) -> impl Fn(f64) -> (Vec<Matrix
         tree.blooms.clear();
         tree
     };
+    let clusters = Clusters::of(&tree, &p, None, &[]).unwrap();
     move |t| {
-        let now = Some((p.opens + t) % 1.);
-        let (at, state, _) = matrices_opts(&tree, &p, now, None, &[], true).unwrap();
-        (at, state)
+        let now = now(&p, Some((p.opens + t) % 1.));
+        let laid = clusters.lay(now, Pose::Flower).unwrap();
+        (laid.matrices, laid.data)
     }
 }
 
