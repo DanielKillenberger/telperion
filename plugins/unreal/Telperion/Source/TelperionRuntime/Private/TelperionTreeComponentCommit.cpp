@@ -373,7 +373,7 @@ void UTelperionTreeComponent::ShowFlowerMesh()
 {
     // The renderer takes a component's every flower anew with another mesh, some 20 ms for 120,000 of them. So one tree
     // changes a frame, and has its petals a fortnight before and after they show: a season that runs, forwards or back,
-    // never waits for them.
+    // waits for them only where it takes fewer frames for that fortnight than there are trees.
     constexpr float Room = 14.0f / 365.0f;
     static uint64 ChangedFrame = 0u;
     if (!FlowerInstances)

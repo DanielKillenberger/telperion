@@ -52,12 +52,13 @@ namespace
         return CornersOf(Mesh, Mesh.GetNumLODs() - 1);
     }
 
-    /** Whether the material may draw a petal today (FTelperionFruit::Form). */
+    /** Whether the material may draw a petal today (FTelperionFruit::Form). It keeps what it was last told while the
+     *  tree shows no flower and no fruit. */
     bool PetalsCanShow(const UTelperionTreeComponent& Tree)
     {
         FLinearColor Form(0.0f, 0.0f, 1.0f, 0.0f);
         Tree.GetFlowerInstancesComponent()->GetMaterial(0)->GetVectorParameterValue(FMaterialParameterInfo(TEXT("FruitForm")), Form);
-        return Form.B > 0.5f;
+        return Form.B > 0.5f && Tree.GetFlowerInstancesComponent()->IsVisible();
     }
 
     UTelperionTreeComponent* PlantWith(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen, const TMap<FString, double>& Rows)
