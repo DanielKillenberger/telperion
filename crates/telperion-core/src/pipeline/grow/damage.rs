@@ -266,16 +266,19 @@ fn leads(segs: &[Segment], i: usize, heirs: &BTreeSet<u64>) -> bool {
     }
 }
 
-/// The order of the axis each segment ends if it goes: its own, or that of an
-/// heir which goes along with it.
-fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<u8> {
-    let mut lead: Vec<u8> = segs.iter().map(|s| s.order).collect();
+/// An axis a cut ends: its order, and the share of potential growth it bore.
+type Lead = (u8, f32);
+
+/// The axis each segment ends if it goes: its own, or that of an heir which
+/// goes along with it.
+fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<Lead> {
+    let mut lead: Vec<Lead> = segs.iter().map(|s| (s.order, s.recruitment)).collect();
     for i in (1..segs.len()).rev() {
         let s = &segs[i];
         let gone = s.alive() && keep[i] == 0.0 && s.parent != u32::MAX;
-        if gone && (lead[i] < s.order || leads(segs, i, heirs)) {
+        if gone && (lead[i].0 < s.order || leads(segs, i, heirs)) {
             let p = s.parent as usize;
-            lead[p] = lead[p].min(lead[i]);
+            lead[p] = (lead[p].0.min(lead[i].0), lead[p].1.max(lead[i].1));
         }
     }
     lead
@@ -288,10 +291,14 @@ fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<u8>
 /// side twig on it a few millimetres higher. The laterals of one segment
 /// stand as one whorl. An end met again keeps its living heir of `heirs`.
 ///
+/// The heir takes the axis's share of potential growth with its order. With
+/// the branch's own it leads in name alone: it grows on as the side branch it
+/// was, and the shoots the cut woke pass it.
+///
 /// An end is that of its own axis. An heir that is cut ends the axis it was
 /// handed, whose order comes with the end: it is handed on from below the
 /// branch the heir stood on.
-fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTreeSet<u64>) {
+fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<Lead>)], heirs: &mut BTreeSet<u64>) {
     let n = segs.len();
     let higher = |segs: &[Segment], a: u32, b: u32| {
         b == u32::MAX || {
@@ -324,7 +331,7 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTree
     }
     for &(end, lead) in ends {
         let (mut at, mut path, mut top) = (end, 0.0f64, u32::MAX);
-        let order = lead.unwrap_or(segs[end].order);
+        let (order, share) = lead.unwrap_or((segs[end].order, segs[end].recruitment));
         loop {
             // The branch under an heir is no part of the axis.
             if segs[at].order <= order {
@@ -356,6 +363,7 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTree
         if top != u32::MAX {
             let top = &mut segs[top as usize];
             top.order = top.order.min(order);
+            top.recruitment = top.recruitment.max(share);
             heirs.insert(top.key);
         }
     }
@@ -490,7 +498,7 @@ pub(super) fn sever<'a>(
             faces.push(i);
             ends.push(i);
             handed.push((i, None));
-            if lead[i] < arena.segs[i].order {
+            if lead[i].0 < arena.segs[i].order {
                 handed.push((i, Some(lead[i])));
             }
             continue;
@@ -508,7 +516,7 @@ pub(super) fn sever<'a>(
             if s.order == on.order && !handed.contains(&(p, None)) {
                 handed.push((p, None));
             }
-            if led || lead[i] < s.order {
+            if led || lead[i].0 < s.order {
                 handed.push((p, Some(lead[i])));
             }
             // The piece an heir went on from ends open, as that of any axis.
@@ -655,12 +663,12 @@ mod tests {
         let mut keep = vec![1.; segs.len()];
         (keep[4], keep[5]) = (0., 0.);
         assert!(!leads(&segs, 5, &none));
-        assert_eq!(taken_leads(&segs, &keep, &none)[4], 2);
+        assert_eq!(taken_leads(&segs, &keep, &none)[4].0, 2);
         // The same shoot, if it was handed the lead in this cut or the trunk's.
         assert!(leads(&segs, 5, &BTreeSet::from([6])));
         segs[5].order = 0;
         assert!(leads(&segs, 5, &none));
-        assert_eq!(taken_leads(&segs, &keep, &none)[4], 0);
+        assert_eq!(taken_leads(&segs, &keep, &none)[4].0, 0);
     }
 
     /// The branch a lost leader stood on lives: the trunk's lead goes to its
@@ -672,7 +680,7 @@ mod tests {
         segs[5].flags = 0;
         segs[6].tip[2] = 0.95;
         let mut heirs = BTreeSet::from([6]);
-        hand_on(&mut segs, &[(1, Some(0))], &mut heirs);
+        hand_on(&mut segs, &[(1, Some((0, 1.)))], &mut heirs);
         let orders: Vec<u8> = segs.iter().map(|s| s.order).collect();
         assert_eq!(orders, [0, 1, 0, 1, 2, 1, 0]);
         assert_eq!(segs[1].flags & FLAG_SEVERED, 0);
@@ -688,6 +696,26 @@ mod tests {
         segs[1].tip[2] = 0.8;
         hand_on(&mut segs, &[(0, None), (1, None)], &mut BTreeSet::new());
         assert_eq!((segs[1].order, segs[4].order), (0, 0));
+    }
+
+    /// The next branch grows with the lost leader's share, though the leader
+    /// stood on a branch that bore less. Nothing beside it gains.
+    #[test]
+    fn an_heir_takes_the_share_of_its_axis() {
+        let mut segs = branched();
+        for (s, share) in segs.iter_mut().zip([1., 0.3, 1., 0.3, 0.3, 1., 0.4]) {
+            s.recruitment = share;
+        }
+        (segs[5].parent, segs[5].order) = (4, 0);
+        segs[6].tip[2] = 0.95;
+        let mut keep = vec![1.; segs.len()];
+        (keep[4], keep[5]) = (0., 0.);
+        let lead = taken_leads(&segs, &keep, &BTreeSet::new())[1];
+        assert_eq!(lead, (0, 1.));
+        (segs[4].flags, segs[5].flags) = (0, 0);
+        hand_on(&mut segs, &[(1, Some(lead))], &mut BTreeSet::new());
+        let shares: Vec<f32> = segs.iter().map(|s| s.recruitment).collect();
+        assert_eq!(shares, [1., 0.3, 1., 0.3, 0.3, 1., 1.]);
     }
 
     /// A shoot is cut beside the tip that the same pass has just given the lead.

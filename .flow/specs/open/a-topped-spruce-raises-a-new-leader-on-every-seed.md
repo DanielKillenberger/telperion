@@ -21,17 +21,49 @@ Measured again on master by another worker, over 200 seeds, cut at 25 years at 0
 
 So the grower names a leader that then does not grow.
 
-The test runs on fewer seeds than these, and passes on master.
+## The cause, proven on 30 Dec 2026
 
-## What is not known
+Every axis carries a share of the growth a tree could make (`recruitment`): the stem all of it, a side branch only a part. After a cut a branch took over the stem's order, but kept its own share. It led in name and grew on as the side branch it was. The shoots the cut woke passed it, and on seed 124 it could not keep itself and died.
 
-- Why a leader stalls: too little light, too thin, too little of the root's store, overtaken by the shoots that woke, or the promotion lost again.
-- A likely right behaviour (host): another branch of the top whorl takes over when the named one fails. The cause is proven first, and the rule goes to the host in half a page before anything is built.
-- Whether real spruces fail as often. Leaders do fail after topping, and several branches may rise together. A cited figure would say how many of 180 should.
+**Rule A, built.** The heir takes the share of the axis it follows, as it takes its order. It is the share of the axis that was cut, not a whole one: a limb cut back gets the limb's. If an heir is cut in its turn, the share goes on with the order.
+
+Before and after, cut at 25 years at 0.6 of the height, looked at at 40:
+
+| 200 spruces of the test | Before | Rule A |
+|---|---|---|
+| Leader under 1.4 times the cut | 15 | 5 |
+| Leader under a woken shoot | 13 | 3 |
+| Middle leader, times the cut | 2.15 | 2.15 |
+| Middle height of the tree | 12.3 m | 12.4 m |
+
+Seed 79 goes from 1.00 to 1.61, seed 124 from a dead leader to 2.13.
+
+The shipped species, 40 seeds each, topped the same way. Leader is the highest axis that took a lead over:
+
+| | Leader under 1.4 times the cut | Middle leader, times the cut | Middle height (uncut twin) | Taller than the twin | Most over the twin |
+|---|---|---|---|---|---|
+| Norway spruce | 2 → 0 | 2.13 → 2.15 | 11.86 → 12.57 m (15.18) | 0 → 0 | none |
+| Silver birch | 36 → 9 | 0.98 → 1.78 | 9.19 → 9.31 m (11.13) | 1 → 1 | 1.019 → 1.007 |
+| Scots pine | 30 → 20 | 0.97 → 1.40 | 7.81 → 7.87 m (8.46) | 5 → 5 | 1.048 → 1.043 |
+| Oregon white oak | 33 → 9 | 0.99 → 1.58 | 7.81 → 7.86 m (9.52) | 0 → 0 | none |
+| European beech | 40 → 39 | 0.92 → 0.94 | 8.75 → 8.73 m (10.27) | 5 → 5 | 1.242 → 1.213 |
+
+The five pines are not all the same: seed 25 is new, at 1.013, and seed 27 no longer is one.
+
+A limb cut back at the middle of its axis, the stoutest on the stem between 0.2 and 0.6 of the height, 38 to 40 trees a species: the tree's height changes by at most 0.5 %, and how far the limb reaches stays, but for the birch's middle, 2.38 → 2.45 m where the uncut limb reaches 3.70.
+
+**What still misses.** Seeds 49, 86, 101, 104 and 167 reach 1.25 to 1.37 times the cut. Their heir is also as old in its growth (`pa`) as the side branch was. Giving it the stem's age as well cures all five, but such trees grow to 15.6 m in the middle, and the host refused it: they are not to be cured by a part of that.
+
+**Is that many or few?** No published share was found in half an hour of searching. Nykänen and others (1997, Silva Fennica 31(2), 193-213) say only that trees whose top broke "often recover satisfactorily", that their stems tend to be crooked and forked with several leaders, and that a tree broken below its living crown dies.
+
+## What was seen beside it
+
+- Five of 40 topped beeches outgrow their uncut twin, by up to 1.24, on master as with rule A. Not looked into.
 
 ## Decision Context
 
 - Host, 30 Dec 2026: a spec of its own. The bar of 1.4 stays for now, and the test stays as it is on master.
+- Host, 30 Dec 2026: rule A, for 0.9, and not the younger age beside it. The bar of 1.4 does not move. Whether five of 200 may miss is put to the owner, with pictures.
 - **A change that reshuffles the trees may turn that test red** without having made anything worse: about one seed in 14 misses. Whoever meets that compares the 180 seeds before and after, not the one.
 
 ## Acceptance Criteria
