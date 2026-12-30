@@ -2,6 +2,7 @@
 //! session but what `GrowthSession::begin` gives any tree of its family.
 
 use super::arena::{Arena, ArenaStocks};
+use super::autumn::{Autumn, Bore, LaidBy};
 use super::competition::{CrownSummary, ExternalCanopy};
 use super::dead::DeadPiece;
 use super::engine::GrowthSession;
@@ -97,6 +98,8 @@ plain! {
     Coat { stem, run, girth, axis }
     Limb { key, pa, order, birth_year, length, radius, middle, shoots, leaf, ends, bare }
     SegSpan { p0, pm, p1, end }
+    Bore { key, lit, radius, buds, ended }
+    LaidBy { limb, level, gradient, leaf }
 }
 
 impl Plain for bool {
@@ -307,6 +310,28 @@ fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
     }))
 }
 
+/// Only a tree whose fruit outlasts the winter writes more than that it is not.
+fn put_autumn(out: &mut Vec<u8>, autumn: Option<&Autumn>) -> Result<()> {
+    put_one(out, &autumn.is_some())?;
+    let Some(Autumn { reach, bore, laid }) = autumn else {
+        return Ok(());
+    };
+    put_one(out, reach)?;
+    put_all(out, bore)?;
+    put_all(out, laid)
+}
+
+fn get_autumn(from: &mut &[u8]) -> Result<Option<Autumn>> {
+    if !bool::get(from) {
+        return Ok(None);
+    }
+    Ok(Some(Autumn {
+        reach: Plain::get(from),
+        bore: get_all(from)?,
+        laid: get_all(from)?,
+    }))
+}
+
 /// `session` and its `small` part as bytes. A tree among occluders is refused,
 /// and so is one whose last year ran out of memory before its end.
 pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
@@ -355,6 +380,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         sawn,
         stood,
         unfolded,
+        autumn,
     } = arena;
     let LightField {
         low,
@@ -405,6 +431,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
     put_all(&mut out, sawn)?;
     put_stood(&mut out, stood)?;
     put_unfolded(&mut out, unfolded.as_deref())?;
+    put_autumn(&mut out, autumn.as_deref())?;
     put_all(&mut out, borne)?;
     put_all(&mut out, external)?;
     put_all(&mut out, committed_external)?;
@@ -449,6 +476,7 @@ pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Smal
         sawn: get_all(from)?,
         stood: get_stood(from)?,
         unfolded: get_unfolded(from)?.map(Into::into),
+        autumn: get_autumn(from)?.map(Into::into),
     };
     s.borne = get_all(from)?;
     s.external = get_all(from)?;

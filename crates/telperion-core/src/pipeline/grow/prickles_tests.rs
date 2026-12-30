@@ -216,13 +216,24 @@ fn a_saw_takes_the_bark_and_what_stands_on_it() {
 }
 
 /// Its time is the year's own, whichever way the years are played: over no
-/// birthday and no midwinter does one lose a year or come back.
+/// birthday, no midwinter and no bud burst does one lose a year or come back.
+/// The new bark of a year is there once its buds open, with all it bore since
+/// the birthday.
 #[test]
 fn a_prickle_ages_with_the_calendar_in_both_ways_to_play_the_years() {
     let mut f = bark(2000., 13., 5);
     f.traits.form.prickle_life = 3.;
     (f.bloom.display_phase, f.bloom.season_advance) = (0.5, 0.);
-    let mut session = GrowthSession::begin(f).unwrap();
+    // The year is grown when its buds open, or at its birthday to unfold.
+    let grown = |at: f64| crate::pipeline::grow::springs(at, &f.bloom);
+    let days = (0..1000).map(|day| 10. + 0.001 * f64::from(day));
+    let burst = days.map(|at| (at, grown(at) < grown(at + 0.001)));
+    let burst = burst
+        .filter(|(_, bursts)| *bursts)
+        .map(|(at, _)| at + 0.0005);
+    let burst: Vec<_> = burst.collect();
+    assert_eq!(burst.len(), 1, "{burst:?}");
+    let mut sessions = [(); 2].map(|()| GrowthSession::begin(f.clone()).unwrap());
     let low = |mut tree: Tree| {
         let trunk = tree.nodes[1].branch;
         let mut each = std::mem::take(&mut tree.prickles.each);
@@ -233,14 +244,16 @@ fn a_prickle_ages_with_the_calendar_in_both_ways_to_play_the_years() {
         tree.prickles.each = each;
         stand(&tree)
     };
-    for at in [9.5, 10., 10.5, 11., 11.5, 12.] {
+    for at in [9.5, 10., 10.5, burst[0], 11., 11.5, burst[0] + 1., 12.] {
         let mut sides = [Vec::new(), Vec::new()];
         for off in [-0.001, 0., 0.001] {
             let at = at + off;
-            session.grow_to(at).unwrap();
-            let growth = SeasonPose::growth_unfold(at, session.committed());
-            let seasons = [session.season_pose(at).unwrap(), growth];
-            for (side, season) in sides.iter_mut().zip(seasons) {
+            let [year, growth] = &mut sessions;
+            year.grow_to(at).unwrap();
+            let years = growth.unfold_to(at).unwrap();
+            let unfolds = SeasonPose::growth_unfold(at, years);
+            let seasons = [(&*year, year.season_pose(at).unwrap()), (growth, unfolds)];
+            for (side, (session, season)) in sides.iter_mut().zip(seasons) {
                 let (_, tree) = session.tree_at_season(season, Detail::FULL, None).unwrap();
                 side.push(low(tree));
             }
@@ -252,7 +265,12 @@ fn a_prickle_ages_with_the_calendar_in_both_ways_to_play_the_years() {
                 assert!(pair[0].len() > 50, "{} in {at}", pair[0].len());
                 for (a, b) in [(&pair[0], &pair[1]), (&pair[1], &pair[0])] {
                     for (turn, &(_, size)) in a {
-                        let other = b.get(turn).map_or(0., |o| o.1);
+                        let other = b.get(turn).map(|o| o.1);
+                        if other.is_none() && way == 0 && at.fract() == burst[0].fract() {
+                            assert!(size < 0.75 / 3., "one of {size} in {at}");
+                            continue;
+                        }
+                        let other = other.unwrap_or_default();
                         assert!(
                             (size - other).abs() < 0.09,
                             "way {way}, year {at}: {size} and {other}"

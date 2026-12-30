@@ -307,6 +307,8 @@ pub struct Arena {
     pub stood: crate::tree::Before,
     /// What this year's leaves were laid by, where a cut came after them.
     pub unfolded: Option<std::sync::Arc<super::unfolded::Unfolded>>,
+    /// The wood last year's fruit hangs on, where it outlasts the winter.
+    pub autumn: Option<std::sync::Arc<super::autumn::Autumn>>,
 }
 
 impl Arena {

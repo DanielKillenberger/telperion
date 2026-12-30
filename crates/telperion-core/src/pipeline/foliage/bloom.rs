@@ -1178,6 +1178,8 @@ pub(crate) use years::place as place_stays;
 #[cfg(test)]
 mod axil_tests;
 #[cfg(test)]
+mod calendar_tests;
+#[cfg(test)]
 mod double_tests;
 #[cfg(test)]
 mod fork_tests;
@@ -1191,5 +1193,7 @@ mod tests;
 mod umbel_tests;
 #[cfg(test)]
 mod wing_tests;
+#[cfg(test)]
+mod winter_tests;
 #[cfg(test)]
 mod years_tests;

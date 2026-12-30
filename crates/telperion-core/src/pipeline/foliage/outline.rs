@@ -37,7 +37,7 @@ pub(super) fn carrier(p: &ElementParams) -> f64 {
         0.
     };
     let fan = p.palmate * keep;
-    (10. * teeth.max(lobes).max(fan).max(10. * basal(p))).min(1.) * open(p)
+    (10. * teeth.max(lobes).max(fan).max(10. * basal(p).max(drip(p)))).min(1.) * open(p)
 }
 
 /// How flat the blade still is: 1 for a strip, 0 from half round on, where a
@@ -52,10 +52,16 @@ pub(super) fn basal(p: &ElementParams) -> f64 {
     p.cordation * (1. - p.scale_appress) * open(p)
 }
 
+/// How much of the blade's length its drip tip takes: `acumination`, as far as
+/// the leaf is a flat free blade.
+fn drip(p: &ElementParams) -> f64 {
+    p.acumination * (1. - p.scale_appress) * open(p)
+}
+
 /// The rows that say where the margin is cut (`AnatomyGeometry::outline`).
 /// Lobes, rays and teeth fade as `scale_appress` rises: an appressed scale
 /// has an entire margin.
-pub(super) fn cut(p: &ElementParams) -> [f32; 11] {
+pub(super) fn cut(p: &ElementParams) -> [f32; 12] {
     let keep = if p.scale_appress == 0.0 {
         1.
     } else {
@@ -73,6 +79,7 @@ pub(super) fn cut(p: &ElementParams) -> [f32; 11] {
         p.main_veins,
         p.lobe_bluntness,
         basal(p),
+        drip(p),
     ]
     .map(|v| v as f32)
 }
@@ -127,7 +134,8 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
     // Fit the carrier to the swept outline. The small allowance covers
     // curvature between stations and avoids counting empty corners as leaf.
     let basal = basal(p);
-    let wide = if basal > 0. && t < basal.max(p.widest_at) {
+    let grown = basal > 0. && t < basal.max(p.widest_at) || drip(p) > 0. && t > p.widest_at;
+    let wide = if grown {
         let leaf = margin::outline(p.section_roundness, cut(p));
         f64::from(margin::blade_envelope(t as f32, &leaf))
     } else {
