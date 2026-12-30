@@ -70,6 +70,7 @@ impl Reference {
 
     /// The box spanning two corners, in either order, with a negative or
     /// unmeasurable side flattened to none.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn spanning(a: Vec3, b: Vec3) -> Self {
         let lo = |a: f64, b: f64| a.min(b);
         let hi = |a: f64, b: f64| a.max(b);
@@ -403,6 +404,7 @@ fn half_bits(v: f64) -> u16 {
 }
 
 /// The value a half float's bits stand for.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn half_value(bits: u16) -> f32 {
     let sign = u32::from(bits & 0x8000) << 16;
     let exponent = i32::from((bits >> 10) & 0x1f);

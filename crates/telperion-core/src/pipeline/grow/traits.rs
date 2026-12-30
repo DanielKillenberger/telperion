@@ -183,6 +183,7 @@ pub struct ModelConstants {
 }
 
 impl Default for ModelConstants {
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     fn default() -> Self {
         Self {
             alpha_p: 2.0,

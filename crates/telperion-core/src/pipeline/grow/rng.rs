@@ -83,6 +83,7 @@ pub fn from_f32(a: [f32; 3]) -> V3 {
 }
 
 /// Orthonormal fallback vector perpendicular to unit vector `h`.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub fn any_perp(h: V3) -> V3 {
     let ref_v = if h[2].abs() < 0.9 {
         [0.0, 0.0, 1.0]

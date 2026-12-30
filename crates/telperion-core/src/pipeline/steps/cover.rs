@@ -194,6 +194,7 @@ impl Cover {
     }
 
     /// The samples covered over all the sides.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub(super) fn area(&self) -> f64 {
         self.views.iter().map(|v| count(&v.rows)).sum()
     }
@@ -427,6 +428,7 @@ impl View {
     }
 }
 
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn count(rows: &[[u64; WORDS]]) -> f64 {
     let ones = rows.iter().flatten().map(|w| u64::from(w.count_ones()));
     ones.sum::<u64>() as f64

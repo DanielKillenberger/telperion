@@ -118,6 +118,7 @@ impl Solid {
     }
 
     /// The stretch `[t0, t1]` of `a + t * u`, `0 <= t <= reach`, inside the solid.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     fn span(&self, a: V3, u: V3, reach: f64) -> Option<(f64, f64)> {
         let (mut t0, mut t1) = (0.0f64, reach);
         let beside = PARALLEL * extent(u);

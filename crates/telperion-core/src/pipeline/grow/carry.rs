@@ -159,6 +159,7 @@ fn no_room(needed: usize) -> Error {
 }
 
 /// Writes nothing before there is room for all of it.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn put_one<T: Plain>(out: &mut Vec<u8>, one: &T) -> Result<()> {
     let needed = one.bytes();
     out.try_reserve(needed).map_err(|_| no_room(needed))?;

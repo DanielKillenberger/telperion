@@ -63,6 +63,7 @@ pub(super) fn effective_scale(input: &GrowInput<'_>) -> f64 {
 }
 
 /// An explicit legacy schedule owns initiation, even when all its values are zero.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(crate) fn flowering_share(supernatural: &Supernatural, natural: f64) -> f64 {
     if supernatural.enabled {
         if let Some(best) = supernatural
