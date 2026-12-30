@@ -218,6 +218,19 @@ fn kept_twigs_are_moved_by_no_measure_and_by_no_hand() {
 }
 
 #[test]
+fn a_tree_whose_start_has_gone_is_refused_when_taken_up_again() {
+    let shelf = Shelf {
+        starts: Vec::new(),
+        rows: Vec::new(),
+    };
+    let (shelf, hands) = (&shelf, &Plain);
+    let mut making = Making::new("a-tree", json!({}), Vec::new(), 0.0);
+    making.set.from = vec![("gone".into(), 1.0)];
+    let refused = block_on(Maker { shelf, hands }.learnt(&mut making));
+    assert!(matches!(refused, Err(Stop::Refused(why)) if why.code == "unknown-start"));
+}
+
+#[test]
 fn a_start_that_names_no_timber_is_asked_for_it() {
     let tree = params::by_identity(params::CATALOGUE[0].1).unwrap();
     let starts = vec![Start::new("a-tree", tree)];

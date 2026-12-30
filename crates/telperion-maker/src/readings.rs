@@ -55,6 +55,14 @@ pub fn fitting(told: &Value, start: &Start, rows: &[Row]) -> Result<Sweep, Stop>
     Sweep::unwire(told).ok_or_else(|| no(format!("the reading by engine {engine} is broken")))
 }
 
+/// Whether the kept reading `told` was taken of the tree `start` is now, on
+/// whatever scale. One from before readings said so is taken at its word.
+pub fn same_tree(told: &Value, start: &Start) -> bool {
+    let now = of(start, &[]);
+    let same = |(row, was): (&String, &Value)| now.get(row).is_none_or(|is| is[0] == was[0]);
+    told["of"].as_object().is_none_or(|of| of.iter().all(same))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,6 +81,11 @@ mod tests {
         };
         let told = kept(&sweep, "abc", one, &rows);
         assert!(fitting(&told, one, &rows).is_ok());
+        assert!(same_tree(&told, one) && !same_tree(&told, other));
+        assert!(
+            same_tree(&sweep.wire(), other),
+            "it says nothing of its tree"
+        );
         // An engine with one row more than the reading knows.
         let mut older = told.clone();
         older["of"].as_object_mut().unwrap().remove("/age");

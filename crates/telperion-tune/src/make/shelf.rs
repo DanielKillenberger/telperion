@@ -100,8 +100,8 @@ pub fn gallery(folder: &Path, starts: &[Start]) -> PathBuf {
 }
 
 /// Reads what each row does to `start`, from `folder` where it was read
-/// before; an older generator's reading still tells the solver where to begin,
-/// and it corrects itself as it goes. `anew` reads it for this one.
+/// before; an older generator's reading of the same tree still tells the solver
+/// where to begin, and it corrects itself as it goes. `anew` reads it for this one.
 pub fn learn(
     start: &Start,
     rows: &[Row],
@@ -115,7 +115,8 @@ pub fn learn(
         return Ok(());
     }
     let at = place(start, rows, folder);
-    let older = || (!anew).then(|| newest(folder, &start.id)).flatten();
+    let same = |told: &Value| readings::same_tree(told, start);
+    let older = || newest(folder, &start.id).filter(|told| !anew && same(told));
     // One kept before readings said what they were taken of is taken again.
     let whole = |told: &Value| !anew || readings::fitting(told, start, rows).is_ok();
     let kept = read_json(&at).ok().filter(whole).or_else(older);
