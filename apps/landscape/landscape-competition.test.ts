@@ -378,6 +378,7 @@ test("a skipped draw cannot hide a shown year, even for the last tree", async ()
   const pool = fakePool(0, age => age === 2 && sprouted.promise) as unknown as LandscapeWorkerPool;
   const updates: number[] = [];
   const renderer = {
+    reserveMaterials(families: string[]) { expect(families).toHaveLength(1); },
     loadLandscapeTerrain() {}, clearUndergrowth() {}, setCinemaGrade() {}, setLandscapeFloorBytes() {},
     needsHeroRefresh: () => false, viewScales: () => new Float32Array(1),
     addPackedTree: () => (sprouted.resolve(), 0),
@@ -436,6 +437,7 @@ test("resident updates wait for their year's Hero to be on the card, and retire 
   const asked = new Map<Uint8Array, number>();
   let staged: Uint8Array | undefined;
   const renderer = {
+    reserveMaterials(families: string[]) { expect(families).toHaveLength(1); },
     loadLandscapeTerrain() {}, clearUndergrowth() {}, setCinemaGrade() {}, setLandscapeFloorBytes() {},
     needsHeroRefresh: () => true, viewScales: () => Float32Array.of(20, 20),
     addPackedTree: (_bytes: Uint8Array, _family: string, index: number) => index,

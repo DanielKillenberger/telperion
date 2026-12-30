@@ -6,7 +6,10 @@ mod shadow;
 use telperion_core::surface::Bounds;
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::device::{RenderError, Result};
+use crate::{
+    device::{RenderError, Result},
+    pass::Target,
+};
 use crate::{
     forest::{
         csm::{
@@ -18,7 +21,6 @@ use crate::{
         tree::{active_foliage_count_for, WIDE_SHADOW_TEXEL_M},
         ForestTier,
     },
-    pass::Target,
     shadow::Light,
     Camera, SceneRow, Timed,
 };
@@ -46,14 +48,15 @@ struct RetrySnapshot {
 }
 
 impl ForestRenderer {
-    pub(super) fn draw_with(
+    pub(crate) fn draw_with<'a>(
         &mut self,
         camera: &Camera,
         viewport: (u32, u32),
-        target: Target<'_>,
+        target: impl Into<crate::hdr::Output<'a>>,
         timed: Option<Timed<'_>>,
     ) -> ForestStats {
-        self.draw_core(camera, viewport, target, timed, false).0
+        self.draw_core(camera, viewport, target.into(), timed, false)
+            .0
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -63,7 +66,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> Result<(ForestStats, u32)> {
-        let (mut stats, snap) = self.draw_core(camera, viewport, target, None, true);
+        let (mut stats, snap) = self.draw_core(camera, viewport, target.into(), None, true);
         self.check_draw_errors()?;
         let (curve_tris, curve_redraw) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
@@ -243,7 +246,7 @@ impl ForestRenderer {
             None,
         );
         let (curve_drawn, fol_est_inst, fol_est_tris, mirror_est_tris) =
-            self.record_present(&mut encoder, &ctx, target, None, stats);
+            self.record_present(&mut encoder, &ctx, target.into(), None, stats);
         self.last_drawn_curve_tris = curve_drawn;
         self.last_drawn_foliage = (fol_est_inst, fol_est_tris);
         self.last_drawn_mirror_tris = mirror_est_tris;
@@ -296,7 +299,7 @@ impl ForestRenderer {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         ctx: &FrameContext<'_>,
-        target: Target<'_>,
+        target: crate::hdr::Output<'_>,
         mut veg_w: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
     ) -> (u32, u32, u32, u32) {
@@ -322,7 +325,7 @@ impl ForestRenderer {
         &mut self,
         camera: &Camera,
         viewport: (u32, u32),
-        target: Target<'_>,
+        target: crate::hdr::Output<'_>,
         timed: Option<Timed<'_>>,
         still: bool,
     ) -> (ForestStats, RetrySnapshot) {

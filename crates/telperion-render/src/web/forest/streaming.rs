@@ -51,6 +51,19 @@ impl WebForestRenderer {
         .to_string())
     }
 
+    /// Reserve one layer per distinct surface in the incoming planting.
+    #[wasm_bindgen(js_name = reserveMaterials)]
+    pub fn reserve_materials(&self, families: Vec<String>) -> std::result::Result<(), JsValue> {
+        let families = families
+            .iter()
+            .map(|s| parsed(s))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.borrow()?
+            .forest
+            .reserve_materials(&families)
+            .map_err(js_val)
+    }
+
     /// Places a tree packed by `WebTreeWorker::packTree`: its bytes are
     /// copied into the arenas and nothing is meshed, simplified or clustered
     /// on this thread. Returns the tree's index.

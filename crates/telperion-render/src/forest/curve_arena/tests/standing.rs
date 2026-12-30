@@ -156,3 +156,85 @@ fn a_carved_trunk_is_whole_in_the_first_picture_of_a_forest() {
     assert!(triangles > 25_000, "{triangles} triangles carry no carving");
     assert!(!cut_off, "the carved trunk is cut off");
 }
+
+/// After grouping the stand, turn from the empty sky behind the oak to its
+/// bark and back. Read each first draw, before a second one can repair it.
+#[test]
+fn abrupt_turn_keeps_the_first_draw_whole() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let (mut forest, mut eye) = clearing(gpu.clone());
+    forest.policy.max_heroes = 0;
+    let size = (1280, 720);
+    let frame = forest.frame("turn", size);
+    let mut draws = Vec::new();
+    for z in [40., -40., 40., -40.] {
+        eye.target.z = z;
+        forest.draw(&eye, size, frame.target());
+        let (count, clipped) = forest
+            .curve_arena
+            .read_drawn_triangles_blocking(&gpu)
+            .unwrap();
+        assert!(!clipped, "a turn to {z} ran out of wood");
+        draws.push(count);
+    }
+    assert!(draws[1] > draws[0]);
+    assert_eq!(draws[..2], draws[2..]);
+}
+
+/// The eye turns from young birches to an old oak. One group is made again a
+/// picture, so the others wait while the workspace grows for the oak's; the
+/// picture that comes of it is a fresh forest's.
+#[test]
+fn groups_that_wait_while_the_workspace_grows_are_made_as_fresh_ones() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let size = (1280, 720);
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.age = 60.0;
+    let oak = mesh::drawn(&family).expect("the oak grows");
+    let planted = || {
+        let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+        forest.policy.max_heroes = 0;
+        birches(&mut forest);
+        let at = TreePlacement::new(Vec3::new(60.0, 0.0, 0.0), 0.0);
+        forest
+            .add_tree(&oak, &family, at)
+            .expect("the oak is added");
+        for tree in &mut forest.trees {
+            tree.spawn_blend = 1.0;
+        }
+        forest
+    };
+    let mut forest = planted();
+    let frame = forest.frame("turning", size);
+    let draw = |forest: &mut ForestRenderer, degrees: f64| {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let position = Vec3::new(0.0, 1.7, 10.0);
+        let camera = Camera {
+            position,
+            target: position + Vec3::new(sin, 0.0, -cos) * 40.0,
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.1,
+            far: 500.0,
+        };
+        forest.draw(&camera, size, frame.target());
+        let drawn = forest.curve_arena.read_drawn_triangles_blocking(&gpu);
+        assert!(!drawn.expect("the wood is read").1, "wood is cut off");
+        assert_eq!(forest.frame_error(), None);
+    };
+    draw(&mut forest, 0.0);
+    let before = forest.curve_arena.workspace_bytes();
+    (1..=70).for_each(|degrees| draw(&mut forest, f64::from(degrees)));
+    assert!(forest.curve_arena.workspace_bytes() > before);
+
+    let settled = |forest: &mut ForestRenderer| {
+        (0..GROUPS).for_each(|_| draw(forest, 70.0));
+        let still = crate::headless::readback(&gpu, &frame, size.0, size.1, Default::default());
+        still.expect("the picture is read").rgba
+    };
+    let turned = settled(&mut forest);
+    assert!(turned == settled(&mut planted()));
+}
