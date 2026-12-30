@@ -135,7 +135,16 @@ Four blockers and four weaker points, all of them real. The four blockers were e
 - **From 31 December to bud burst**, on the twigs that bear fruit or may (spruce of 12 and 24 years, birch 12, cherry 24, beech 12): a shoot off a limb changes its length by at most 0.11 %, a fork off it by at most 6.5 %, and no width by more than 1.9 %.
 - Still open: a fork leads by how upright it stands, and leans a little when its limb does; that is the 6.5 %. A limb that bore no fruit has its shoots drawn anew at bud burst, up to 40 % longer or shorter on the beech. So have the limbs a cut meets in spring while last year's fruit still hangs.
 
-- **Found while joining: a young tree can lose height on the day its buds open.** Its topmost twigs are laid anew then. Of 48 seeds each of oak, birch, spruce and beech at 1, 2 and 4 years, 97 of 576 trees stood lower in spring than in winter, the worst by 34 %; joined with the twigs it is 74 of 576 and 18 %. On average they gain. Without the winter's change no tree loses more than 0.3 %. It belongs to `a-twig-keeps-the-way-it-once-grew`.
+- **Found while joining: a young tree lost height on the day its buds opened**, 194 of 576 by more than 0.3 %, the worst by 40 %. Its topmost twigs were laid anew then.
+
+### A tree keeps its height when its buds open
+
+- **Every limb keeps what its twigs were laid by last summer** until its new shoots have their length, or its fruit has fallen where that is later: how long each shoot came out, how many there are, whether the limb ended, its wood, its light and that light's direction. `Bore` holds it in 20 bytes a limb, found by the limb's place in the arena, which a year and a cut only close up (`Autumn::follow`).
+- **The bar (host, 30 Dec 2026): 2 of 100 trees may stand lower by more than 0.3 %, none by 2 %**, for a limb may bend a little under what grows on it. It is 7 of 576, the worst by 1.2 % (`a_young_tree_keeps_its_height_when_its_buds_open`).
+- **A cut in spring** meets the twigs as they hang then (`Setting::keeps`). It had met them as they would hang in summer, and a cherry, whose birthday is in spring, lost a fifth of the leaves near the saw.
+- **Cost, 100-year spruce:** 1.6 MB more than the fruit's memory alone (7.4 %; host's limit 8 %), and about 65 ms on a build of 2.7 s.
+- **A forest that steps its trees year by year** would have worked out each summer for nothing, 4.8 s in place of 2.7. `GrowthSession::step_to` keeps a summer only where the day asked for is in spring, and refuses to draw a spring day it kept nothing for.
+- What this only puts off, and the two other rules that were tried, are in `a-twig-keeps-the-way-it-once-grew`.
 
 ## Open Questions
 

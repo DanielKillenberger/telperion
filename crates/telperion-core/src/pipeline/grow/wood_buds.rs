@@ -177,7 +177,7 @@ fn on_limbs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
         let (mut stood, mut thinner) = (s.dormant_buds, 1.);
         if let Some(then) = stock.autumn {
             // A bud that has gone to grow since had flowered or not by then.
-            let Some(then) = then.bore(s.key) else {
+            let Some(then) = then.flowered(s.key) else {
                 continue;
             };
             (years, stood) = (years - 1., then.buds.into());

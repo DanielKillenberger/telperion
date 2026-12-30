@@ -49,13 +49,23 @@ pub(super) fn outlasts(p: &BloomParams, phase: f64) -> bool {
     !closed(p, phase) && hangs(p, phase)
 }
 
-/// What a tree of `family` is to remember of a summer when its buds open: the
-/// wood it flowered on, where its fruit hangs on past that day.
+/// Whether a limb still carries its twigs as last summer laid them: until its
+/// new shoots have their length, and as long as last year's fruit hangs there.
+pub(super) fn keeps(p: &BloomParams, phase: f64) -> bool {
+    !closed(p, phase) && (elongation(p, phase) < 1. || hangs(p, phase))
+}
+
+/// What a tree of `family` is to remember of a summer when its buds open: how
+/// its twigs were laid, and what it flowered on, where its fruit hangs on past
+/// that day.
 pub(crate) fn remember(family: &Family) -> Option<Remember> {
     let bloom = &family.bloom;
     let tips = super::convert::flowering_share(&family.supernatural, bloom.flowering);
     let along = bloom.lateral_flowering.max(bloom.old_wood_flowering) > 0.;
-    (hangs(bloom, opening(bloom)) && (along || tips > 0.)).then_some(Remember {
+    let fruit = hangs(bloom, opening(bloom)) && (along || tips > 0.);
+    let twigs = family.traits.to_traits().cauline_frac > 0.;
+    (fruit || twigs).then_some(Remember {
+        fruit,
         along,
         canopy: family.canopy,
     })

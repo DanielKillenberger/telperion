@@ -216,6 +216,8 @@ pub struct GrowthSession {
     family: Family,
     horizon: u32,
     inner: pipeline::grow::GrowthSession,
+    /// The age it was last grown to, at which a cut finds its twigs.
+    at: f64,
     /// The summer wood a pointer picks from, made on the first pick after
     /// a year or a cut and let go by the next (`pick_wood`).
     wood: Option<pick::WoodPickSnapshot>,
@@ -325,6 +327,7 @@ impl GrowthSession {
             family,
             horizon: age as u32,
             inner,
+            at: age,
             wood: None,
         })
     }
@@ -370,7 +373,8 @@ impl GrowthSession {
         self.wood = None;
         let grain = self.grain();
         let input = pipeline::GrowInput::of(&self.family)?;
-        let setting = pipeline::grow::Setting::of(&input);
+        let mut setting = pipeline::grow::Setting::of(&input);
+        setting.keeps = self.family.season(self.at).keeps;
         let family = &self.family;
         let outline = pipeline::DrawnLimbs { family, region };
         self.inner
@@ -411,16 +415,24 @@ impl GrowthSession {
     /// the whole years grown.
     pub fn grow_to(&mut self, age: f64) -> Result<u32> {
         let years = pipeline::grow::springs(age, &self.family.bloom);
-        self.advance(age, years)
+        self.advance(age, years, true)
+    }
+
+    /// `grow_to` for a forest whose trees are drawn only at the ages they are
+    /// grown to: it keeps of last summer what that day needs, and refuses to
+    /// draw a spring day it keeps nothing for.
+    pub fn step_to(&mut self, age: f64) -> Result<u32> {
+        let years = pipeline::grow::springs(age, &self.family.bloom);
+        self.advance(age, years, self.family.season(age).keeps)
     }
 
     /// Advance the session to `ceil(age)` whole years, for `drawn_growth`
     /// and the full phenology, which show a year's shoots all year long.
     pub fn unfold_to(&mut self, age: f64) -> Result<u32> {
-        self.advance(age, age.ceil() as u32)
+        self.advance(age, age.ceil() as u32, true)
     }
 
-    fn advance(&mut self, age: f64, years: u32) -> Result<u32> {
+    fn advance(&mut self, age: f64, years: u32, keep: bool) -> Result<u32> {
         let committed = self.inner.committed();
         let floor = f64::from(committed.saturating_sub(1));
         if !age.is_finite() || age <= 0.0 || age < floor || age > f64::from(self.horizon) {
@@ -431,7 +443,8 @@ impl GrowthSession {
         }
         self.wood = None;
         let remember = pipeline::grow::remember(&self.family);
-        self.inner.grow_on(years, remember)?;
+        self.inner.grow_on(years, remember.filter(|_| keep))?;
+        self.at = age;
         Ok(self.inner.committed())
     }
 
@@ -463,7 +476,7 @@ impl GrowthSession {
         let springs = pipeline::grow::springs(at, &self.family.bloom);
         if springs != committed {
             // The year's shoots are grown and still in their buds.
-            season.shoot_elong = 0.;
+            (season.shoot_elong, season.keeps) = (0., true);
             season.passed = (season.passed + f64::from(springs) - f64::from(committed)).max(0.);
         }
         Ok(season)
@@ -500,6 +513,12 @@ impl GrowthSession {
         detail: pipeline::Detail,
         owners: Option<&mut Vec<(u32, f64)>>,
     ) -> Result<(Family, crate::tree::Tree)> {
+        let forgot = self.inner.arena().autumn.is_none();
+        if season.keeps && forgot && pipeline::grow::remember(&self.family).is_some() {
+            return Err(Error::InvalidInput(
+                "a spring day of a tree stepped past it",
+            ));
+        }
         let committed = self.inner.committed();
         let mut family_at = self.family.clone();
         family_at.age = f64::from(committed);

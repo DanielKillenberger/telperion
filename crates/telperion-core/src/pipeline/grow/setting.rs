@@ -23,6 +23,8 @@ pub(crate) struct Setting<'a> {
     pub scale: f64,
     pub writhe: SupernaturalParams,
     pub seed: u32,
+    /// Whether its limbs carry their twigs as last summer laid them.
+    pub keeps: bool,
 }
 
 impl<'a> Setting<'a> {
@@ -32,6 +34,7 @@ impl<'a> Setting<'a> {
             scale: effective_scale(input),
             writhe: input.bias_supernatural,
             seed: input.seed,
+            keeps: input.season.keeps,
         }
     }
 
@@ -43,6 +46,7 @@ impl<'a> Setting<'a> {
             scale: 1.0,
             writhe: SupernaturalParams::default(),
             seed: 0,
+            keeps: false,
         }
     }
 }

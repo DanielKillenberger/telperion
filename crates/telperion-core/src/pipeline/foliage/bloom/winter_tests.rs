@@ -183,6 +183,44 @@ fn fruit_hangs_in_spring_where_it_hung_in_autumn() {
     }
 }
 
+/// The day after its buds open a tree stands as high as the day before, though
+/// what its limbs' twigs grow by is another: their light, their leaf and their
+/// wood, and whether they end. A limb may bend a little under what grows on it,
+/// so 2 of 100 trees may stand lower by more than 0.3 %, and none by 2 %.
+#[test]
+fn a_young_tree_keeps_its_height_when_its_buds_open() {
+    let lost = |preset: Preset, age: f64, seed: u32| {
+        let mut f = preset.parameters();
+        (f.age, f.skeleton.seed) = (age, seed);
+        let opens = age - 1.
+            + (crate::pipeline::grow::opening(&f.bloom) - f.bloom.phase(0.)).rem_euclid(1.);
+        let mut session = GrowthSession::begin(f).unwrap();
+        let mut top = |at: f64| {
+            let years = session.grow_to(at).unwrap();
+            (years, session.drawn(at).unwrap().bounds.max.y)
+        };
+        let [winter, spring] = [opens - 0.01, opens + 0.001].map(&mut top);
+        assert_eq!(winter.0 + 1, spring.0);
+        1. - spring.1 / winter.1
+    };
+    let mut all = Vec::new();
+    for preset in [
+        Preset::OregonWhiteOak,
+        Preset::SilverBirch,
+        Preset::NorwaySpruce,
+        Preset::EuropeanBeech,
+    ] {
+        for age in [1., 2., 4.] {
+            all.extend((0..48).map(|seed| (lost(preset, age, seed), preset, age, seed)));
+        }
+    }
+    let trees = all.len();
+    all.retain(|tree| tree.0 > 0.003);
+    println!("{} of {trees}: {all:?}", all.len());
+    assert!(all.len() * 100 <= trees * 2);
+    assert!(all.iter().all(|tree| tree.0 < 0.02));
+}
+
 struct Run {
     long: f64,
     wide: f64,
@@ -274,6 +312,30 @@ fn a_session_remembers_the_wood_its_fruit_hangs_on() {
     let set = |mesh: &TreeMesh| mesh.organ.as_ref().unwrap().instances.leaves.clone();
     assert!(set(&here) == set(&there) && set(&here) == set(&once));
     assert_eq!(here.curve, once.curve);
+}
+
+/// A forest grows its trees year by year and draws each on its birthday: they
+/// are the trees grown at once, and remember a summer only where that day is in
+/// spring.
+#[test]
+fn a_stepped_tree_remembers_what_its_birthday_needs() {
+    for (phase, spring) in [(0.5, false), (0.3, true)] {
+        let mut f = Preset::SilverBirch.parameters();
+        (f.age, f.bloom.display_phase, f.bloom.season_advance) = (9., phase, 0.);
+        let mut stepped = GrowthSession::begin(f.clone()).unwrap();
+        for year in 1..=9 {
+            stepped.step_to(f64::from(year)).unwrap();
+        }
+        let mut once = GrowthSession::begin(f.clone()).unwrap();
+        once.grow_to(9.).unwrap();
+        let [a, b] = [&stepped, &once].map(|tree| tree.drawn(9.).unwrap());
+        assert_eq!(a.curve, b.curve);
+        assert_eq!(a.curve, grown(&f).1.curve);
+        // The day its new shoots are half out.
+        let half = 9. - (phase - 0.3) - 0.01;
+        assert!(once.drawn(half).is_ok());
+        assert_eq!(stepped.drawn(half).is_ok(), spring);
+    }
 }
 
 /// Cones that stay for years: at New Year none is lost, doubled or moved, and

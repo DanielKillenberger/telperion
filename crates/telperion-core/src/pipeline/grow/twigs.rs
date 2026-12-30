@@ -5,7 +5,7 @@
 //! optical-area foliage packing. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena, Segment};
-use super::autumn::{Autumn, LaidBy};
+use super::autumn::{slots, Autumn, WIDEST};
 use super::convert::{LimbWood, BEHIND_FACE};
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan, Length, Whole};
 use super::light::LightField;
@@ -130,6 +130,80 @@ pub struct Limb {
     pub ends: bool,
     /// Whether it is too thick and shaded to bear twigs.
     pub bare: bool,
+}
+
+/// How far a limb is leafy shoots of kept needles itself, those of its first
+/// two degrees along living wood, and how much it gives its twigs.
+fn vigour(traits: &Traits, limb: &Limb, level: f64) -> (f64, f64, f64) {
+    // Persistent evergreen foliage clothes 1st- and 2nd-degree branches along
+    // living branch wood (`r_par < 0.036 m`), naturally thinning only on thick,
+    // heavily shaded basal collars right against the lower trunk (`S1`/`S3`).
+    let r_frac = limb.radius / 0.036;
+    let young = if r_frac >= 1.0 || (limb.radius > 0.022 && level < 0.24) {
+        0.0
+    } else {
+        let taper = 1.0 - r_frac * r_frac;
+        taper * (0.60 + 0.40 * level)
+    };
+    let evergreen: f64 = if limb.order == 0 || traits.leaf_years <= 1.0 {
+        0.0
+    } else if traits.leaf_years >= 5.0 {
+        young
+    } else {
+        young * (traits.leaf_years - 1.0) / 4.0
+    };
+    let wood_factor = if limb.ends {
+        1.0
+    } else {
+        let base_wf = (1.0 - (limb.radius / 0.042).min(0.75)) * (0.45 + 0.55 * level);
+        base_wf + evergreen * (0.85 - base_wf) * (if base_wf < 0.85 { 1.0 } else { 0.0 })
+    };
+    (young, evergreen, wood_factor)
+}
+
+/// What a limb's twigs are laid by.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct LaidBy {
+    pub limb: Limb,
+    /// The light's level and its gradient there.
+    pub level: f64,
+    pub gradient: V3,
+    /// How many shoots leave it.
+    pub shoots: usize,
+    /// The radius of wood the leaf of each needs.
+    pub pipe: f64,
+}
+
+impl LaidBy {
+    /// Those of `limb` in the light of its `level` and gradient, which bore
+    /// `leaf` in all while it was whole.
+    pub(super) fn new(
+        traits: &Traits,
+        limb: Limb,
+        (level, gradient): (f64, V3),
+        leaf: f64,
+    ) -> Self {
+        let (_, evergreen, wood_factor) = vigour(traits, &limb, level);
+        let buds = limb.length * traits.bud_stock_per_m;
+        let supported = limb.shoots.sqrt() * (1. + evergreen) * wood_factor;
+        // The bearer supplies its primary. Sample the fractional stock of laterals
+        // once per segment so tiny bud expectations do not all round up.
+        let shoots = 1
+            + (buds * (supported - 1.).max(0.) / (supported + buds) + unit_f64(limb.key)) as usize;
+        let pipe = (leaf
+            / ((shoots as f64)
+                * std::f64::consts::PI
+                * traits.leaf_per_sapwood_lo.max(0.05)
+                * 1e4))
+            .sqrt();
+        Self {
+            limb,
+            level,
+            gradient,
+            shoots,
+            pipe,
+        }
+    }
 }
 
 /// A limb of the arena that has leaf.
@@ -1274,6 +1348,12 @@ enum Lengths<'a> {
     Noted(&'a mut Vec<f32>),
 }
 
+impl<'a> From<Option<&'a [f32]>> for Lengths<'a> {
+    fn from(kept: Option<&'a [f32]>) -> Self {
+        kept.map_or(Self::Drawn, Self::Kept)
+    }
+}
+
 /// What all limbs of a crown lay their twigs by.
 #[derive(Clone, Copy)]
 struct Crown<'a> {
@@ -1344,9 +1424,10 @@ impl Crown<'_> {
             limb,
             level,
             gradient,
-            leaf,
+            shoots: n_twigs,
+            pipe,
         } = by;
-        let (level, leaf) = (*level, *leaf);
+        let (level, n_twigs) = (*level, *n_twigs);
         let par_node = on.last;
         let sd = on.side;
         let leafy = 1.0 - leaf_persistence(traits);
@@ -1363,41 +1444,13 @@ impl Crown<'_> {
         } else {
             base_pair
         };
-        // Persistent evergreen foliage clothes 1st- and 2nd-degree branches along
-        // living branch wood (`r_par < 0.036 m`), naturally thinning only on thick,
-        // heavily shaded basal collars right against the lower trunk (`S1`/`S3`).
-        let r_frac = limb.radius / 0.036;
-        let young = if r_frac >= 1.0 || (limb.radius > 0.022 && level < 0.24) {
-            0.0
-        } else {
-            let taper = 1.0 - r_frac * r_frac;
-            taper * (0.60 + 0.40 * level)
-        };
-        let evergreen: f64 = if limb.order == 0 || traits.leaf_years <= 1.0 {
-            0.0
-        } else if traits.leaf_years >= 5.0 {
-            young
-        } else {
-            young * (traits.leaf_years - 1.0) / 4.0
-        };
-        let wood_factor = if limb.ends {
-            1.0
-        } else {
-            let base_wf = (1.0 - (limb.radius / 0.042).min(0.75)) * (0.45 + 0.55 * level);
-            base_wf + evergreen * (0.85 - base_wf) * (if base_wf < 0.85 { 1.0 } else { 0.0 })
-        };
-        let buds = limb.length * traits.bud_stock_per_m;
-        let supported = limb.shoots.sqrt() * (1. + evergreen) * wood_factor;
-        // The bearer supplies its primary. Sample the fractional stock of laterals
-        // once per segment so tiny bud expectations do not all round up.
-        let n_twigs = 1
-            + (buds * (supported - 1.).max(0.) / (supported + buds) + unit_f64(limb.key)) as usize;
+        let (young, evergreen, wood_factor) = vigour(traits, limb, level);
         let noted = matches!(lengths, Lengths::Noted(_));
         let mut noted_from = 0;
         if let Lengths::Noted(all) = &mut lengths {
-            let slots = n_twigs + usize::from(opp > 0.0 && n_twigs % 2 == 1);
+            let slots = slots(n_twigs, opp > 0.0);
             all.try_reserve(slots).map_err(|_| Error::Memory {
-                store: "last autumn's wood",
+                store: "last summer's wood",
                 needed: ((all.len() + slots) * size_of::<f32>()) as u64,
             })?;
             noted_from = all.len();
@@ -1407,12 +1460,6 @@ impl Crown<'_> {
         let ins_tw = traits.insertion_at(limb.pa.max(0.55));
         let fork_pa = (limb.pa + 0.15).min(1.0);
         let p_eff = traits.planarity_at(limb.pa);
-        let r_pipe = (leaf
-            / ((n_twigs as f64)
-                * std::f64::consts::PI
-                * traits.leaf_per_sapwood_lo.max(0.05)
-                * 1e4))
-            .sqrt();
         // How far the bearer's shoots hold themselves up: none of a
         // whip's droop in them.
         let non_weeping = 1.0 / (1.0 + traits.twig_droop_at(limb.pa) / 1.10);
@@ -1423,7 +1470,7 @@ impl Crown<'_> {
             .max(0.0003);
         // A shoot is never thinner at its base than a living tip.
         let r_least = r_floor.max(0.0010);
-        let r0 = r_pipe.clamp(r_least, limb.radius.min(0.0038).max(r_least));
+        let r0 = pipe.clamp(r_least, limb.radius.min(WIDEST).max(r_least));
         let mut leaf_spans = Vec::with_capacity(16);
         let direct = if stem_share > 0. && young > 0. {
             let years = age.saturating_sub(u32::from(limb.birth_year));
@@ -1734,7 +1781,7 @@ impl Crown<'_> {
     /// they are on the tree they are drawn on.
     fn whole(
         &self,
-        by: &LaidBy,
+        (by, lengths): (&LaidBy, Option<&[f32]>),
         on: &Stand,
         was: &Uncut,
         mut tree: Tree,
@@ -1749,8 +1796,7 @@ impl Crown<'_> {
             shears: None,
             ended: &mut Vec::new(),
         };
-        let drawn_now = Lengths::Drawn; // no limb a cut met remembers any
-        let spans = self.lay(by, drawn_now, false, on, None, &mut tree, laid, stops)?;
+        let spans = self.lay(by, lengths.into(), false, on, None, &mut tree, laid, stops)?;
         let twig = |tree: &Tree, s: &CarriedSpan| {
             let node = &tree.nodes[s.node as usize];
             (node.kind == NodeKind::Twig).then_some(node.identity)
@@ -1811,7 +1857,7 @@ impl Crown<'_> {
 }
 
 /// How long the shoots off each limb of `laid`, by its segment, stand in the
-/// summer of `age` on the wood `limbs`, and where in that list each begins.
+/// summer of `age` on the wood `limbs`.
 pub(super) fn lengths(
     arena: &Arena,
     pose: &SaggedPose,
@@ -1819,8 +1865,8 @@ pub(super) fn lengths(
     mut limbs: LimbWood,
     (age, stem_share, reach): (u32, f64, f64),
     traits: &Traits,
-    laid: &[(usize, LaidBy)],
-) -> Result<(Vec<u32>, Vec<f32>)> {
+    laid: impl Iterator<Item = (usize, LaidBy)>,
+) -> Result<Vec<f32>> {
     let crown = Crown {
         traits,
         light,
@@ -1830,34 +1876,30 @@ pub(super) fn lengths(
         floor: 0.0,
         reach,
     };
-    let (mut from, mut all) = (Vec::new(), Vec::new());
-    from.try_reserve_exact(laid.len())
-        .map_err(|_| Error::Memory {
-            store: "last autumn's wood",
-            needed: (laid.len() * size_of::<u32>()) as u64,
-        })?;
+    let mut all = Vec::new();
     let mut chains = [Laid::default(), Laid::default(), Laid::default()];
     let new = arena.sawn.iter().filter(|face| face.year == age);
     let new: Vec<u32> = new.map(|face| limbs.tip[face.seg as usize]).collect();
     limbs.faces.retain(|face| !new.contains(face));
     for (i, by) in laid {
-        from.push(all.len() as u32);
-        let nodes = [limbs.first[*i], limbs.tip[*i]];
+        let nodes = [limbs.first[i], limbs.tip[i]];
         if nodes[1] == u32::MAX {
+            let none = slots(by.shoots, traits.opposite_branching > 0.0);
+            all.resize(all.len() + none, 0.0);
             continue;
         }
-        let on = Stand::of(arena, pose, *i, nodes, limbs.spans[*i], &limbs.faces);
+        let on = Stand::of(arena, pose, i, nodes, limbs.spans[i], &limbs.faces);
         let stops = Stops {
             traits,
-            seg: *i as u32,
+            seg: i as u32,
             foot: on.last,
-            held: arena.seg_twig_ends(*i),
+            held: arena.seg_twig_ends(i),
             shears: None,
             ended: &mut Vec::new(),
         };
         let note = Lengths::Noted(&mut all);
         crown.lay(
-            by,
+            &by,
             note,
             false,
             &on,
@@ -1868,15 +1910,16 @@ pub(super) fn lengths(
         )?;
     }
     all.shrink_to_fit();
-    Ok((from, all))
+    Ok(all)
 }
 
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
 /// Below the detail floor a primary has one straight bearing edge.
 /// Dropping whole shoots would thin the crown before prefix selection.
 /// `faces` holds the cut faces of the limbs, by run (`LimbWood`).
-/// `shears` holds the cut in progress, where one is. Where last `autumn` is
-/// given, what flowers or fruits is what did then, on the twigs it did so on.
+/// `shears` holds the cut in progress, where one is. By the `last` summer, where
+/// given, stand the twigs of the limbs there were, and what flowers or fruits is
+/// what did in the `autumn`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn append_carried_twigs(
     arena: &Arena,
@@ -1893,7 +1936,7 @@ pub(super) fn append_carried_twigs(
     scale_factor: f64,
     min_wood_radius: f64,
     shears: Option<Shears>,
-    autumn: Option<&Autumn>,
+    (last, autumn): (Option<&Autumn>, Option<&Autumn>),
     tree: &mut Tree,
 ) -> Result<Option<CarriedCrown>> {
     let Bearers {
@@ -1938,6 +1981,7 @@ pub(super) fn append_carried_twigs(
     let mut laid = [Laid::default(), Laid::default(), Laid::default()];
     let mut skipped_any = false;
     let mut ended = Vec::new();
+    let mut walk = last.map(Autumn::walk);
     for bearer in limbs.iter().filter(|b| !b.limb.bare) {
         let i = bearer.seg;
         if shears.as_ref().is_some_and(|s| !s.limbs[i]) {
@@ -1960,36 +2004,36 @@ pub(super) fn append_carried_twigs(
             shears: shears.as_mut(),
             ended: &mut ended,
         };
-        let then = autumn.filter(|_| was.is_none());
-        let then = then.and_then(|then| Some((then.laid(limb.key)?, then.reach)));
-        let (by, lengths, crown) = match then {
-            Some(((by, lengths), reach)) => {
-                let age = age.saturating_sub(1);
-                (
-                    *by,
-                    Lengths::Kept(lengths),
-                    Crown {
-                        age,
-                        reach,
-                        ..crown
-                    },
-                )
-            }
-            None => {
-                let by = LaidBy {
-                    limb: *limb,
-                    level: bearer.level,
-                    gradient: light.gradient(limb.middle),
-                    leaf: limb.leaf * spread_whole,
+        let then = walk.as_mut().and_then(|then| then.at(i, limb));
+        let (by, lengths, crown) = match (then, last) {
+            (Some((by, lengths)), Some(Autumn { reach, .. })) => {
+                let crown = Crown {
+                    age: age.saturating_sub(1),
+                    reach: *reach,
+                    ..crown
                 };
-                (by, Lengths::Drawn, crown)
+                (by, Some(lengths), crown)
+            }
+            _ => {
+                let light = (bearer.level, light.gradient(limb.middle));
+                let by = LaidBy::new(traits, *limb, light, limb.leaf * spread_whole);
+                (by, None, crown)
             }
         };
         let flowers = match autumn {
-            Some(then) => then.bore(limb.key).is_some_and(|then| then.ended),
+            Some(then) => then.flowered(limb.key).is_some_and(|then| then.ended),
             None => limb.ends,
         };
-        let spans = crown.lay(&by, lengths, flowers, &on, was, tree, &mut laid, stops)?;
+        let spans = crown.lay(
+            &by,
+            lengths.into(),
+            flowers,
+            &on,
+            was,
+            tree,
+            &mut laid,
+            stops,
+        )?;
         let whole = match was {
             Some(was) if drawn => {
                 let (whole, last) = was.tree();
@@ -2002,7 +2046,14 @@ pub(super) fn append_carried_twigs(
                     flank: was.flank,
                     faces: if was.sawn { &[last] } else { &[] },
                 };
-                Some(crown.whole(&by, &alone, was, whole, (&spans, on.first, tree), &mut laid)?)
+                Some(crown.whole(
+                    (&by, lengths),
+                    &alone,
+                    was,
+                    whole,
+                    (&spans, on.first, tree),
+                    &mut laid,
+                )?)
             }
             _ => None,
         };

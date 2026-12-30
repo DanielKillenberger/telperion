@@ -627,26 +627,14 @@ fn incremental_growth_session_and_within_year_unfolding() {
             && y1_winter.curve.points.len() < y1_summer.curve.points.len(),
         "year-1 winter keeps root stem and strictly omits unemerged year-1 flushes"
     );
-    assert!(y1_spring.bounds.max.y < y1_summer.bounds.max.y);
-    // Bud burst lays the twigs of last year's wood anew, and where the topmost
-    // comes out shorter the seedling loses height that day
-    // (`a-twig-keeps-the-way-it-once-grew`): 4 of these 24, by 5 % at most, and
-    // as many by 3 % before shoots differed in strength (30 Dec 2026).
-    let lost = |seed: u32| {
-        let mut f = y1.clone();
-        f.skeleton.seed = seed;
-        let mut session = GrowthSession::begin(f).unwrap();
-        let mut top = |at: f64| {
-            session.grow_to(at).unwrap();
-            session.drawn(at).unwrap().bounds.max.y
-        };
-        let [winter, spring, summer] = [0.55, 0.84, 1.0].map(&mut top);
-        assert!(spring < summer, "{seed}: {spring} in spring, then {summer}");
-        1. - spring / winter
-    };
-    let survey = over_seeds("a seedling's height lost at bud burst", 24, 0., lost);
-    survey.holds(15, 0.1);
-    assert!(survey.mean < -0.1, "{} on average", survey.mean);
+    assert!(
+        y1_winter.bounds.max.y < y1_spring.bounds.max.y
+            && y1_spring.bounds.max.y < y1_summer.bounds.max.y,
+        "year-1 height grows strictly from winter ({}) -> spring ({}) -> summer ({})",
+        y1_winter.bounds.max.y,
+        y1_spring.bounds.max.y,
+        y1_summer.bounds.max.y
+    );
 
     // 5. Evergreen Norway spruce retains needles through winter with zero autumn colouring,
     //    and rendered late-spring Curve runs stay strictly inside the summer envelope.
