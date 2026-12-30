@@ -162,6 +162,7 @@ class Band:
                 told[family] = np.mean([np.mean(self.far(trees, against or self.fit, f)) for f in figures])
         every = list(told.values())
         for figures, times in more:
+            figures = [f for f in figures if f in self.kept]
             every += [np.mean([np.mean(self.far(trees, against or self.fit, f)) for f in figures])] * times
         return float(np.mean(every)), told
 

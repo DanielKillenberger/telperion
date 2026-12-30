@@ -4,6 +4,7 @@ figures it lacks. `climb.py` puts that reader's folder on the path."""
 import figures
 import numpy as np
 from figures import read
+from scipy.spatial import ConvexHull
 
 # Each family of figures counts once, however many figures it has.
 FAMILIES = {
@@ -18,6 +19,8 @@ FAMILIES = {
     "crown": tuple(f"crown half width {k / 10:.1f}-{(k + 1) / 10:.1f}" for k in range(10)),
     "balance": ("crown off its foot", "narrow sides over wide"),
     "fullness": ("wood a metre of limb", "twigs in a crown's cube"),
+    "leader": ("strongest stem at 0.4", "strongest stem at 0.6"),
+    "outline": ("side view filled", "steps in the outline"),
     "bough": ("reach of a lone bough",),
     "size": ("height", "breast"),
 }
@@ -100,8 +103,34 @@ def measured(tree, wood):
             wood_a_metre.append(long_axes.carried[a[1]] / length)
     told["figures"] |= shoots | {"wood a metre of limb": wood_a_metre}
     told["figures"] |= dict(zip(FAMILIES["balance"], balance(tree.at[0], wood, top)))
+    told["figures"] |= dict(zip(FAMILIES["leader"], (strongest(tree, k * top) for k in (0.4, 0.6))))
+    told["figures"] |= dict(zip(FAMILIES["outline"], outline(wood, top)))
     told["figures"][FULL] = [filled(wood)]
     return sized(told)
+
+
+def strongest(tree, height):
+    """The share of the wood carried past a height that one stem carries: near 1
+    where a trunk runs through the crown, a third where it divides into three."""
+    z, up, carried = tree.at[:, 2], tree.parent, np.array(long_axes.carried)
+    here = np.flatnonzero((z[1:] >= height) & (z[up[1:]] < height)) + 1
+    return [float(carried[here].max() / carried[here].sum())] if len(here) else []
+
+
+def outline(wood, top, cell=0.5, turns=6):
+    """How closed the crown looks from the side, over so many sides: the share of
+    the view's convex outline that holds wood, and how much the crown's width
+    jumps from one half metre of height to the next, over its widest."""
+    crown, full, steps = wood[wood[:, 2] > 0.25 * top], [], []
+    for a in np.arange(turns) * np.pi / turns:
+        x = crown[:, 0] * np.cos(a) + crown[:, 1] * np.sin(a)
+        c = np.unique(np.floor(np.stack([x, crown[:, 2]], 1) / cell).astype(int), axis=0)
+        hull = ConvexHull(c)
+        # A hull through cells' corners, widened by half a cell on every side.
+        full.append(len(c) / (hull.volume + hull.area / 2 + 1))
+        wide = [np.ptp(row) + 1 if len(row := c[c[:, 1] == z, 0]) else 0 for z in range(c[:, 1].min(), c[:, 1].max() + 1)]
+        steps.append(np.abs(np.diff(wide)).sum() / (2 * max(wide)))
+    return [float(np.median(full))], [float(np.median(steps))]
 
 
 def balance(foot, wood, top):

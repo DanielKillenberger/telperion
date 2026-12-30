@@ -3,7 +3,7 @@
  "start": "/var/tmp/climb/plane-start.json",
  "split": "/var/tmp/climb/plane.split.json",
  "ply": "/var/tmp/climb/ply/plane",
- "read": "/var/tmp/climb/read3/plane",
+ "read": "/var/tmp/climb/read4/plane",
  "out_dir": "/var/tmp/climb/out/plane",
  "trunk": {
   "2023-01-09_5_1_37_000157": 0.354945581,
@@ -253,5 +253,47 @@
   "leaf over ground": 2.1,
   "leaf in a cubic metre": 0.11
  },
- "leaf source": "Cailliau 2016, table 8, Platanus x acerifolia, 60 to 80 years, 6 street trees, Bayreuth, hemispheric photographs; the second is leaf over ground x crown shade / crown volume, from the means"
+ "leaf source": "Cailliau 2016, table 8, Platanus x acerifolia, 60 to 80 years, 6 street trees, Bayreuth, hemispheric photographs; the second is leaf over ground x crown shade / crown volume, from the means",
+ "more": [
+  [
+   [
+    "angle at the trunk",
+    "angle, middle third",
+    "angle, last third"
+   ],
+   2
+  ],
+  [
+   [
+    "crown half width 0.2-0.3",
+    "crown half width 0.3-0.4",
+    "crown half width 0.4-0.5",
+    "crown half width 0.5-0.6",
+    "crown half width 0.6-0.7",
+    "crown half width 0.7-0.8",
+    "crown half width 0.8-0.9"
+   ],
+   2
+  ],
+  [
+   [
+    "height"
+   ],
+   1
+  ],
+  [
+   [
+    "strongest stem at 0.4",
+    "strongest stem at 0.6"
+   ],
+   2
+  ],
+  [
+   [
+    "side view filled",
+    "steps in the outline"
+   ],
+   2
+  ]
+ ]
 }
