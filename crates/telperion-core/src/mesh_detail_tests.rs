@@ -173,6 +173,7 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
         for year in [6u16, 10, 14, 19] {
             let summer = f64::from(year);
             let stations = |key: u64| [key.wrapping_add(1), key.wrapping_add(2)];
+            let mut wintering = std::collections::HashSet::new();
             for age in [summer - 0.5, summer] {
                 session.grow_to(age).unwrap();
                 let segs = &session.inner.arena().segs;
@@ -182,6 +183,19 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
                     .filter(|s| s.alive() && s.terminal_alive())
                     .flat_map(|s| stations(s.key))
                     .collect();
+                // The tips of the winter that grow on this summer.
+                let extending = segs.iter().filter(|s| {
+                    let bearer = segs.get(s.parent as usize);
+                    s.alive()
+                        && s.birth_year == year
+                        && bearer.is_some_and(|b| {
+                            s.key == crate::pipeline::grow::convert::continuation_key(b.key, year)
+                        })
+                });
+                carried += extending
+                    .flat_map(|s| stations(segs[s.parent as usize].key))
+                    .filter(|key| wintering.contains(key))
+                    .count();
                 let (_, tree) = session
                     .tree_at_season(session.season_at(age).unwrap(), Detail::FULL, None)
                     .unwrap();
@@ -190,7 +204,7 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
                     assert!(arms.insert(first), "two heads share a bearing arm");
                     let key = tree.nodes[tip as usize].identity.birth_order();
                     assert!(live.contains(&key), "crown on an internal or dead tip");
-                    carried += u32::from(age < summer);
+                    wintering.insert(key);
                 }
             }
         }
@@ -219,7 +233,10 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
         tree.branch_crowns.clear();
         supported += active - count(&mut tree);
     }
-    assert!(carried > 0, "branch tips lost their crowns before budburst");
+    assert!(
+        carried > 0,
+        "extending branch tips lost their crowns before budburst"
+    );
     assert!(
         supported > 0,
         "the detail floor removed the arms below the crowns"

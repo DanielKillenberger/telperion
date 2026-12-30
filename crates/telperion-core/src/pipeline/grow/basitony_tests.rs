@@ -1373,9 +1373,9 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
         "mature basal clump must ground the low codominant fork cleanly to y=0: {prev:?}"
     );
 
-    // 3. C-S10: real spring conversion across `shoot_elong = 0.011 -> 0.02` at the first basal
+    // 3. C-S10: real bud burst, last winter's tree -> `shoot_elong = 0.011`, at the first basal
     //    birth year on both 1x and 20x supernatural scaling: `basal_maturity` stays strictly 0.0
-    //    as the sprout leaves its bud and pre-existing trunk runs do not jump.
+    //    as the sprout first shows and pre-existing trunk runs do not jump.
     let mc = ModelConstants::default();
     for sup_scale in [1.0_f64, 20.0_f64] {
         let mut fam = common_hazel_family(13, 0.95);
@@ -1388,7 +1388,18 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
         let mut found_emergence = false;
         for yr in 1..=6u32 {
             let g = grow_closed_loop(&traits, &mc, 13, yr);
+            let w = grow_closed_loop(&traits, &mc, 13, yr - 1);
             let t_lo = super::convert::tree_from_parts(
+                &w.arena,
+                &w.light,
+                &w.sagged,
+                yr - 1,
+                &traits,
+                &input,
+                super::convert::SeasonPose::summer(),
+            )
+            .expect("winter");
+            let t_hi = super::convert::tree_from_parts(
                 &g.arena,
                 &g.light,
                 &g.sagged,
@@ -1401,23 +1412,10 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                 },
             )
             .expect("spring 0.011");
-            let t_hi = super::convert::tree_from_parts(
-                &g.arena,
-                &g.light,
-                &g.sagged,
-                yr,
-                &traits,
-                &input,
-                super::convert::SeasonPose {
-                    shoot_elong: 0.02,
-                    ..super::convert::SeasonPose::summer()
-                },
-            )
-            .expect("spring 0.02");
-            if !t_lo.basal_reiters.is_empty() {
+            if t_lo.basal_reiters.is_empty() && !t_hi.basal_reiters.is_empty() {
                 found_emergence = true;
                 assert_eq!(
-                    t_lo.basal_maturity,
+                    t_hi.basal_maturity,
                     Some(0.0),
                     "scale={sup_scale} yr={yr}: spring sprout at shoot_elong=0.011 must have zero basal_maturity"
                 );
@@ -1437,18 +1435,25 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                     0.0,
                 )
                 .expect("hi curve");
-                // Trunk centerline itself stays continuous (no smooth_thick_centerline step jump).
-                let trunk_lo = &tr_lo.curve.runs[0];
-                let trunk_hi = &tr_hi.curve.runs[0];
-                let n_trunk = trunk_lo.count.min(trunk_hi.count) as usize;
-                for k in 0..n_trunk {
-                    let pt_lo = tr_lo.curve.points[trunk_lo.first as usize + k];
-                    let pt_hi = tr_hi.curve.points[trunk_hi.first as usize + k];
+                // The trunk stays where it was. It is one shoot longer and cut anew into
+                // samples, so each old one is held to the new axis.
+                let trunk = |curve: &surface::Curve| {
+                    let run = &curve.runs[0];
+                    curve.points[run.first as usize..][..run.count as usize].to_vec()
+                };
+                let (trunk_lo, trunk_hi) = (trunk(&tr_lo.curve), trunk(&tr_hi.curve));
+                assert!((trunk_lo[0].radius - trunk_hi[0].radius).abs() < 1e-3 * sup_scale);
+                for pt in trunk_lo {
+                    let off = trunk_hi.windows(2).map(|w| {
+                        let (from, along) = (w[0].centre, w[1].centre - w[0].centre);
+                        let t = (pt.centre - from).dot(along) / along.dot(along);
+                        pt.centre.distance(from + along * t.clamp(0., 1.))
+                    });
+                    let off = off.fold(f64::INFINITY, f64::min);
                     assert!(
-                        pt_lo.centre.distance(pt_hi.centre) < 1e-3 * sup_scale,
-                        "scale={sup_scale} year {yr} spring emergence jumped trunk sample {k}: {:?} -> {:?}",
-                        pt_lo.centre,
-                        pt_hi.centre
+                        off < 1e-3 * sup_scale,
+                        "scale={sup_scale} year {yr} bud burst moved the trunk {off} at {:?}",
+                        pt.centre
                     );
                 }
                 for run_lo in tr_lo.curve.runs.iter().skip(1) {
@@ -1468,7 +1473,7 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                     });
                     assert!(
                         matched,
-                        "scale={sup_scale} year {yr} spring emergence (0.011->0.02) jumped existing trunk fork at {:?}",
+                        "scale={sup_scale} year {yr} spring emergence (winter->0.011) jumped existing trunk fork at {:?}",
                         p0_lo.centre
                     );
                 }
