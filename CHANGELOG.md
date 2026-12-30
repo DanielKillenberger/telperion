@@ -37,7 +37,7 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 
 #### The steps of a tree give each leaf a key
 
-**If you read `TreeOutput.steps` yourself, rename one field**: `foliage.placements` of a step is now `foliage.keys`. `buildThreeSteps` and `ThreeForest` read it for you. [What to change](docs/migration-0.8.0.md#if-you-read-the-steps-of-a-tree-yourself).
+**If you read `TreeOutput.steps` yourself, rename one field**: `foliage.placements` of a step is now `foliage.keys`. `buildThreeSteps` and `ThreeForest` read it for you, but not from steps you stored with 0.7.0: build those again. [What to change](docs/migration-0.8.0.md#if-you-read-or-store-the-steps-of-a-tree-yourself).
 
 - **For a leaf it now holds a lasting key**, by which its colour stays the same as the tree grows. [Why](#a-leaf-keeps-its-colour-for-life).
 - **New: `leafKey(leafWords(leaves, i))`** is that key, one of 1,024. Many leaves share one, so never look a leaf up by it.
@@ -305,7 +305,7 @@ This is Tree Studio, the landscape page and the renderer they share.
 - **The face lies as the saw went**, however the limb leans, on every limb from a centimetre across. It has even rings; the marks of the saw and the true width of each year show in Tree Studio alone.
 - **Wood and rim have the species' own colours**, the ones Tree Studio shows, on a tree the forest fells as well.
 - **A limb the wind broke keeps the end it had.**
-- **The simpler models for far views end on the saw's plane too**, here and in the steps the npm package gives other engines. They ended square to the limb.
+- **The simpler models for far views end on the saw's plane too**, here and in the ones other engines get. They ended square to the limb.
 
 #### Trees fill in as you walk to them in the landscape page
 
