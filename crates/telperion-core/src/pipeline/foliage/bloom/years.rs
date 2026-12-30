@@ -14,18 +14,24 @@ use std::f64::consts::TAU;
 const LIFT: f64 = 0.6;
 
 /// Adds a seat for every fruit still on a limb's end, as it stands at the
-/// `season` and the `age` a request draws.
+/// `season` and the `age` a request draws, or `all` in flower at once.
 pub(crate) fn place(
     tree: &mut Tree,
     p: &BloomParams,
     (season, age): (Option<f64>, Option<f64>),
+    all: bool,
 ) -> Result<()> {
     tree.wood_blooms.retain(|b| b.stay.is_none());
     let Some(year) = tree.year.filter(|_| !tree.limb_ends.is_empty()) else {
         return Ok(());
     };
-    let since = since(p, super::now(p, season));
-    let year = flowered(p, age.unwrap_or(year.age), since);
+    let now = super::now(p, season);
+    let since = (now - p.opens).rem_euclid(1.);
+    let springs = age.map_or(year.age as u32, |at| grow::springs(at, p));
+    let year = match all {
+        true => year.age as i64,
+        false => grow::flowered(springs, p, now),
+    };
     for i in 0..tree.limb_ends.len() {
         let end = tree.limb_ends[i];
         let Some(stay) = stay(p, &end, year, since) else {
@@ -57,19 +63,6 @@ pub(crate) fn place(
         });
     }
     Ok(())
-}
-
-/// The share of a year since the tree last began to flower.
-fn since(p: &BloomParams, now: f64) -> f64 {
-    (now - p.opens).rem_euclid(1.)
-}
-
-/// The year of the tree's life it last flowered in, at the age `at`: a tree
-/// of whole years has flowered in its last, one within a year not yet.
-fn flowered(p: &BloomParams, at: f64, since_then: f64) -> i64 {
-    let year = at.ceil() as i64;
-    let before = at < year as f64 && since_then > since(p, p.phase(0.));
-    year - i64::from(before)
 }
 
 /// The fruit on `end` where the tree last flowered in `year`, a share `since`

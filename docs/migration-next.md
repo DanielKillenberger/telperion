@@ -45,3 +45,10 @@ else { Tree->OnTreeReady.AddDynamic(this, &AMyGame::OnTree); }   // void OnTree(
 - Calling `StepGrowthYearAsync` to get a level going while its trees grow, as the notes to 0.7.0 advised, is no longer needed. It still works.
 - The very first start on a computer can still hang for some seconds (15.6 s on our test computer, in a level without a tree) while the graphics driver compiles the shaders. That happens once per computer and driver, with 0.7.0 too.
 - Four C++ functions of `FTelperionDefaultMaterials` give or take the new `FTelperionAtlasMaps` in place of `FTelperionBakedMaps`: `BakeBarkMapsOnce`, `BakeLeafMapsOnce`, `BarkAtlasesFrom` and `LeafAtlasesFrom`. Pass on what the first two return, as before.
+
+## If you draw a tree's autumn or winter through C
+
+A year's shoots now grow when its buds open, not on 1 January or after midsummer. `telperion_session_build_mesh` shows a tree as it stands at an age, so **it refuses an autumn or winter day whose next spring the session has already grown**, which `telperion_session_step_year` does.
+
+- For the seasons of the year a session has just grown, call `telperion_session_build_seasonal_mesh`. It takes any time of that year, as before. The Unreal plugin already does.
+- An age of `0` still means the tree as it stands now.

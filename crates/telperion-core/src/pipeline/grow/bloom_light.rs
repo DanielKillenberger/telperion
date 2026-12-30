@@ -25,26 +25,53 @@ pub(super) fn response(
     tree: &Tree,
     arena: &Arena,
     light: &LightField,
-    first: &[u32],
-    tip: &[u32],
+    nodes: [&[u32]; 2],
+) -> Result<Vec<f64>> {
+    let lit = Lit::of(arena, light)?;
+    on_nodes(tree, arena, nodes, |i| lit.share(i))
+}
+
+/// The light on each limb of a tree, and on its well-lit ones.
+pub(super) struct Lit {
+    limbs: Vec<f64>,
+    mark: f64,
+}
+
+impl Lit {
+    pub(super) fn of(arena: &Arena, light: &LightField) -> Result<Self> {
+        let count = arena.segs.len();
+        let (mut limbs, mut leaves) = (store(count)?, store(count)?);
+        limbs.resize(count, 0.0);
+        for (i, s) in arena.segs.iter().enumerate().filter(|(_, s)| s.alive()) {
+            limbs[i] = light.sample(s.midpoint_v3());
+            leaves.push((limbs[i], arena.seg_leaf_area(i)));
+        }
+        let mark = well_lit(&mut leaves);
+        Ok(Self { limbs, mark })
+    }
+
+    pub(super) fn share(&self, limb: usize) -> f64 {
+        smoothstep(NONE * self.mark, FULL * self.mark, self.limbs[limb])
+    }
+}
+
+/// The `share` of each living limb on its nodes, and on its twigs'.
+pub(super) fn on_nodes(
+    tree: &Tree,
+    arena: &Arena,
+    [first, tip]: [&[u32]; 2],
+    share: impl Fn(usize) -> f64,
 ) -> Result<Vec<f64>> {
     let nodes = tree.nodes.len();
     let mut lit = store(nodes)?;
     lit.resize(nodes, 0.0);
-    let mut leaves = store(arena.segs.len())?;
-    for (i, s) in arena.segs.iter().enumerate().filter(|(_, s)| s.alive()) {
-        let l = light.sample(s.midpoint_v3());
-        leaves.push((l, arena.seg_leaf_area(i)));
+    for (i, _) in arena.segs.iter().enumerate().filter(|(_, s)| s.alive()) {
         if first[i] != u32::MAX && tip[i] != u32::MAX && first[i] <= tip[i] {
-            lit[first[i] as usize..=tip[i] as usize].fill(l);
+            lit[first[i] as usize..=tip[i] as usize].fill(share(i));
         }
     }
     for i in tree.crossover..nodes {
         lit[i] = tree.nodes[i].parent.map_or(0.0, |p| lit[p as usize]);
-    }
-    let mark = well_lit(&mut leaves);
-    for l in &mut lit {
-        *l = smoothstep(NONE * mark, FULL * mark, *l);
     }
     Ok(lit)
 }

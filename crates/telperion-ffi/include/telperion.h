@@ -528,6 +528,10 @@ TelperionStatus telperion_session_crown_summary(
     const TelperionSession* session,
     TelperionCrownSummary* out_summary
 );
+/* The tree as it stands at `season_age`, or at the session's own age for zero.
+ * A year's shoots grow when its buds open: until then, through autumn and
+ * winter, the tree of the summer before stands. A session that has grown past
+ * that tree refuses the age; the seasonal mesh takes any time of its year. */
 TelperionStatus telperion_session_build_mesh(
     const TelperionSession* session,
     double season_age,

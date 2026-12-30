@@ -121,6 +121,18 @@
   },
   {
     "path": "crates/telperion-core/src/mesh.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Dead wood of a spring that is grown and not shown yet has not begun to wear; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh.rs",
+    "site": "if ! ( at > 0 . & & at . is_finite ( ) ) | | ! ( unfolds | | self . stands ( at ) ) {",
+    "classification": "algorithm",
+    "reason": "Refuses a time at which the session's tree does not stand; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh.rs",
     "site": "if ! age . is_finite ( ) | | age . fract ( ) ! = 0 . 0 | | age < 1 . 0 | | age > f64 : : from ( u32 : : MAX ) {",
     "classification": "parameter",
     "reason": "Explicit input validation rejecting invalid horizon age by name in GrowthSession::begin (fn-387)."
@@ -130,12 +142,6 @@
     "site": "if ! age . is_finite ( ) | | age < = 0 . 0 | | age < floor | | age > f64 : : from ( self . horizon ) {",
     "classification": "parameter",
     "reason": "Explicit input validation rejecting out-of-range age by name in GrowthSession::grow_to (fn-387)."
-  },
-  {
-    "path": "crates/telperion-core/src/mesh.rs",
-    "site": "if committed = = 0 | | ! at . is_finite ( ) | | at < = f64 : : from ( committed - 1 ) | | at > f64 : : from ( committed ) {",
-    "classification": "parameter",
-    "reason": "Explicit input validation rejecting out-of-year clock by name in GrowthSession::season_at (fn-387)."
   },
   {
     "path": "crates/telperion-core/src/mesh_pick.rs",
@@ -1177,6 +1183,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". clamp ( 0 . 05 , 0 . 95 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
@@ -1381,12 +1393,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
-    "site": ". max ( 10 . 0 * v [ 11 ] )",
-    "classification": "algorithm",
-    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". min ( 0 . 35 )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
@@ -1400,6 +1406,12 @@
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
@@ -1442,6 +1454,54 @@
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". min ( stalk ( v ) + 0 . 047 - s )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 10 . 0 * v [ 11 ] . max ( v [ 12 ] ) )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( v [ 12 ] )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( widest + 0 . 25 * ( 1 . 0 - widest ) )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 12 / long )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 2 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 2 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 1 . 5 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": "if v [ 12 ] > LEAST_TIP {",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
@@ -1513,7 +1573,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
-    "site": ". max ( 10 . * basal ( p ) )",
+    "site": ". max ( 10 . * basal ( p ) . max ( drip ( p ) ) )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
@@ -10096,6 +10156,12 @@
     "site": ". min ( ( 1 . - s ) / ( 1 . - row ) )",
     "classification": "algorithm",
     "reason": "Finds where on one leaf a far mesh's first and last strip lie, to choose the section it keeps. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/budburst.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of their length a year's shoots have between bud burst and full length; it limits no population."
   },
   {
     "path": "crates/telperion-wasm/src/cut.rs",

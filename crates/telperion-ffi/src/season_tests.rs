@@ -198,7 +198,13 @@ fn leaves_fall_when_the_core_drops_them() {
         for (season, at) in year {
             let clock = season.leaf_phase[0];
             let standing = clocks.iter().filter(|&&falls| falls > clock).count();
-            assert_eq!(standing, grown.standing(at), "{species} at clock {clock}");
+            // The tree of a summer stands through the autumn after it.
+            let after = if at.fract() == 0. { at } else { at + 1. };
+            assert_eq!(
+                standing,
+                grown.standing(after),
+                "{species} at clock {clock}"
+            );
             shares.push(standing as f32 / clocks.len() as f32);
         }
         let last = *shares.last().unwrap();
