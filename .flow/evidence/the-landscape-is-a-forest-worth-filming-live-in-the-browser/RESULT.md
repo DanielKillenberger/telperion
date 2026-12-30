@@ -1038,3 +1038,17 @@ The 10 fps test reproduced release on the 13th draw. Start the 0.6 s clock
 only after spawn completion. The same test now holds through 1.7 s and
 enters at 1.8 s when the first draw is at zero. TypeScript, the browser
 build and all four entry checks passed after the change.
+
+### Delivery comparison only
+
+The separate current packet trial kept eleven close individuals and used
+sixteen others for the remaining positions. It is absent from the product.
+On three shared cores at load 17.21–18.37, 28,994,593 bytes were delivered
+by 4.87 s, the first nine close positions filled by 7.94, all 153 by
+12.73 and walking began at 13.96. Placement took 0.739 s across frames,
+while ten close requests ran from 7.12 to 11.26 s. Driver peak 2,226 MB.
+The camera moved in both trials. In the two opening stills the repeated
+stand had a brighter veil across the bank and a conspicuous red branch at
+the upper right. The core counts, delivery and machine load differ. Neither
+the speed difference nor the brightness change can be assigned to reuse
+alone. Do not switch the planting on this evidence.

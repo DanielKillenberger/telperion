@@ -152,3 +152,8 @@ unit, since a cold run inside the reduced builder share measures the throttle.
 launching shell, holding the lock for about 33 seconds after the visit
 ended. Stopped it within the original turn. The wrapper now starts the
 monitor with the shell's explicit process id and stops it on exit.
+
+30 Dec 2026. A separate run to time the complete 153-packet download
+received SIGTERM after one minute waiting for the shared graphics lock,
+before a browser started. No time was inferred from the partial log.
+The compressed payload and link rate alone rule out this delivery method.

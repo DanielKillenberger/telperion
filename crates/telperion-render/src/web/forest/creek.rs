@@ -41,7 +41,11 @@ impl WebForestRenderer {
         let centre = [29.12, 54.0];
         for rock in &mut floor.stones {
             let [x, y, z, size] = rock.pos_scale;
-            if (x - centre[0] as f32).hypot(z - centre[1] as f32) < 4.5 && z > 49.5 && size > 0.28 && y > 0.5 {
+            if (x - centre[0] as f32).hypot(z - centre[1] as f32) < 4.5
+                && z > 49.5
+                && size > 0.28
+                && y > 0.5
+            {
                 let radius = size * 0.62;
                 rock.pos_scale[3] = radius;
                 rock.pos_scale[1] = creek::height(x.into(), z.into()) as f32 - 0.61 * radius;
