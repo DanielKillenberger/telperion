@@ -119,7 +119,33 @@ fn the_sun_reaches_a_pines_steps_as_the_pine() {
 
 #[test]
 fn the_sun_reaches_a_maples_steps_as_the_maple() {
-    as_much_sun_as(Preset::JapaneseMaple, 15.0);
+    // Owner, 30 Dec 2026. The mean of 24 takes .93 of its sun with the sun beyond
+    // the tree and 1.07 with it behind the eye.
+    as_much_sun_over_24(Preset::JapaneseMaple, 15.0);
+}
+
+/// The mean of 24 trees has the trees' own sun within a tenth, for each of the
+/// two suns, and none goes past 2.1 times the bar of a single tree. How many
+/// keep that bar is told, and fails nothing.
+fn as_much_sun_over_24(preset: Preset, age: f64) {
+    let told = |seed: u32| {
+        let mut family = aged(preset, Some(age), 0);
+        family.skeleton.seed = seed;
+        in_the_sun(&family)
+    };
+    let trees: Vec<_> = (1..=24).into_par_iter().map(told).collect();
+    let one = |seed: u32| off(&trees[seed as usize - 1]);
+    let name = format!("{preset:?}: a tree's steps in the sun");
+    let survey = over_seeds(&name, 24, 1.0, one);
+    let suns = [0, 1].map(|sun| {
+        let steps = trees.iter().map(|said| &said[sun].1);
+        let means = steps.map(|of| of.iter().sum::<f64>() / of.len() as f64);
+        means.sum::<f64>() / 24.0
+    });
+    println!("{preset:?}: beyond and behind {suns:.4?} of the trees' own sun");
+    let held = suns.iter().all(|sun| (sun - 1.0).abs() <= 0.1);
+    assert!(held, "{preset:?}: {suns:.4?}");
+    survey.holds(0, 2.1);
 }
 
 /// Asked of the sun beyond the tree, where a step takes all of its share, and

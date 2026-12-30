@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod cut;
+mod joints;
 mod relief;
 mod standing;
 
@@ -770,6 +771,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         bark_relief: [0.0; 7],
         flute_seed: 42,
         stood_crown: 0.0,
+        joints: Default::default(),
         height: 4.0,
     };
     let (pts, segs) = pack_detail_tree_curve(&curve, &[0, 3]);

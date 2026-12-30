@@ -10,6 +10,27 @@ struct ShootPlan {
     len:f32,
     reverse:bool,
     stop:f32,
+    // The shoot's joints, those on this span, and whether its two ends show
+    // them: the run's own do not.
+    whole:Joints,
+    joints:Joints,
+    ends:vec2<bool>,
+    rho:vec2f,
+}
+
+// The joints of the run that holds segment `local`, whose segments follow one
+// another point by point.
+fn run_joints(job:CurveJob,local:u32,tail:u32,law:JointLaw) -> Joints {
+    var head=local;
+    while (head>0u && job_segment(job,head-1u).p0+1u==job_segment(job,head).p0) {head--;}
+    var to=local+1u;
+    while (to<job.seg_count && job_segment(job,to-1u).p0+1u==job_segment(job,to).p0) {to++;}
+    let foot=job_segment(job,head).p0;
+    let end=job_segment(job,to-1u).p0+1u;
+    let links=tail+points[tail+2u]*POINT_WORDS;
+    let link=points[links+(foot-job_segment(job,0u).p0-head)];
+    return joints_of(law,bitcast<f32>(points[foot*POINT_WORDS+4u]),
+        bitcast<f32>(points[end*POINT_WORDS+4u]),link>>30u!=3u);
 }
 
 fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
@@ -50,11 +71,27 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         let ppm=max(rho0/max(a.radius,1e-9),rho1/max(b.radius,1e-9));
         if ((seg.flags&FLAG_TRUNK)==0u) {
             plan.amp=shoot_strength(a,b,min(rho0,rho1));
+            let tail=(job_segment(job,job.seg_count-1u).p0+2u)*POINT_WORDS;
+            let law=JointLaw(bitcast<f32>(points[tail+3u]),bitcast<f32>(points[tail+4u]),
+                bitcast<f32>(points[tail+5u]),bitcast<f32>(points[tail+6u]),
+                bitcast<f32>(points[tail+7u]));
+            if (law.high>0.0 && min(a.radius,b.radius)<0.018) {
+                plan.whole=run_joints(job,local,tail,law);
+                plan.joints=joints_on(plan.whole,a,b,contact_end(plan.socket),plan.stop,max(rho0,rho1));
+                plan.ends=vec2(!first,!last);
+            }
+            plan.rho=vec2f(rho0,rho1);
         }
         let sag=bend+3.0*abs(a.radius-b.radius)+0.5*shoot_sag(a,b,plan.amp);
         plan.pieces=clamp(u32(ceil(sqrt(sag*ppm))),1u,256u);
     }
     plan.extra=plan.pieces-1u;
+    let start=contact_end(plan.socket);
+    var node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,0u);
+    while (node.x<1.0) {
+        plan.extra++;
+        node=joint_mark(plan.joints,a,b,max(start,node.x),plan.pieces,plan.stop,u32(node.y));
+    }
     if (plan.socket.weight>0.0) {
         var mark=next_mark(plan.socket,0u,plan.pieces,plan.stop);
         while (mark.x<1.0) {
@@ -67,7 +104,7 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
 
 // Smooth shoots have no relief sites, fluting, buttress or root load.
 // Preserve the same gravity oval and surface derivatives as the mature path.
-fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:ForestTreeGpu,
+fn shoot_ring(p:Point, slope:f32, lean:vec2f, form:vec2f, sides:u32, socket:Socket, tree:ForestTreeGpu,
               start:u32, id:u32, limb:u32, clear:bool) {
     let match_r=tube_radius_match(sides);
     let rate=TAU*MAX_SPIRAL_TURNS*tree.curve_shape.y*tree.curve_shape.w;
@@ -84,7 +121,7 @@ fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:For
         if(form.x>0.0) {f=shoot_section(p.radius,p.along,slope,angle,form);}
         let r=f.x*match_r;
         let turn=load*around.y*rad.y*oval*oval+f.y;
-        let n=normalize(rad-around*turn-frame[2]*(f.z*oval));
+        let n=normalize(rad-around*turn-frame[2]*(f.z*oval+joint_leaning(lean,angle,turn)));
         let pos=p.centre+rad*(r*oval);
         var chart=vec3f(p.along,angle+rate*p.along,r*oval);
         var v=array(pos,n);
@@ -102,6 +139,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
     var j=0u;
     var mark=next_mark(plan.socket,0u,plan.pieces,plan.stop);
     let start=contact_end(plan.socket);
+    var node=joint_mark(plan.joints,a,b,start,plan.pieces,plan.stop,0u);
     let end=1u+plan.extra;
     for(var i=0u;i<end+plan.bands;i++) {
         var socket:Socket;
@@ -109,11 +147,15 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         var sides=s1;
         var p=b;
         var slope=sb;
+        var up=vec3f(0.0);
         if (i<end) {
             var t=plan.stop*f32(j)/f32(plan.pieces);
             if (mark.x<t) {
                 t=mark.x;
                 mark=next_mark(plan.socket,u32(mark.y),plan.pieces,plan.stop);
+            } else if (node.x<t) {
+                t=node.x;
+                node=joint_mark(plan.joints,a,b,max(start,node.x),plan.pieces,plan.stop,u32(node.y));
             } else {j++;}
             sides=select(max(s0,s1),s0,i==0u);
             p=hermite(a,b,t);
@@ -124,16 +166,29 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
                 slope=m.y;
                 if(t<=start) {socket=plan.socket;}
                 else if(plan.amp>0.0) {form=shoot_shape(a,b,t,start,plan.stop,plan.amp,&p,&slope);}
+                if(t>start) {
+                    up=joint_raise(plan.joints,mix(plan.rho.x,plan.rho.y,t),scale,&p);
+                    slope+=up.x;
+                }
                 slope*=scale;
+            } else if (plan.ends.x) {
+                // A point between two spans is shaped the same from both.
+                up=joint_raise(plan.whole,plan.rho.x,scale,&p);
+                slope+=scale*up.x;
             }
-        } else if(plan.bands>1u) {
+        } else if(plan.bands==1u) {
+            if (plan.ends.y) {
+                up=joint_raise(plan.whole,plan.rho.y,scale,&p);
+                slope+=scale*up.x;
+            }
+        } else {
             var pole=0.0;
             p=tip_point(a,b,sa/scale,sb/scale,true,plan.len,i-end,plan.bands,plan.reverse,&slope,&pole);
             slope*=scale;
         }
         p.radius*=scale;
         if (i>0u || a.radius<=0.025) {
-            shoot_ring(p,slope,form*scale,sides,socket,tree,v,id,limb,clear);
+            shoot_ring(p,slope,up.yz,form*scale,sides,socket,tree,v,id,limb,clear);
         }
         if (prev!=0u) {
             emit_zipper(idx,v-prev,prev,v,sides);

@@ -54,7 +54,7 @@ fn vertices(gpu: &Gpu, curve: &Curve) -> Vec<u8> {
     surfaced(gpu, curve, false)
 }
 
-fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
+pub(super) fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
     let mut arena = ForestCurveArena::new(gpu);
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(

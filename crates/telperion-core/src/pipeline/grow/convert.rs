@@ -21,7 +21,7 @@ use crate::pipeline::foliage::{burial, establishment, waited, CanopyParams};
 use crate::pipeline::{GrowInput, SLIVER_M};
 use crate::supernatural::Supernatural;
 use crate::tree::{
-    Before, BudFate, Drawn, Node, NodeIdentity, NodeKind, ShootState, Stood, Tree, Year,
+    Before, BudFate, Drawn, Node, NodeIdentity, NodeKind, Onward, ShootState, Stood, Tree, Year,
 };
 use crate::{Error, Result};
 use std::sync::Arc;
@@ -174,6 +174,9 @@ fn apply_scale(tree: &mut Tree, scale: f64) {
     }
     for (_, past) in &mut tree.past {
         *past = past.map(|metres| metres * scale);
+    }
+    for joint in tree.onward.iter_mut().flat_map(|o| &mut o.joints) {
+        *joint = *joint * scale;
     }
 }
 
@@ -856,7 +859,7 @@ pub(super) fn limb_wood(
     let mut seg_spans: Vec<Option<SegSpan>> = try_vec(n, None, "skeleton")?;
     let mut seg_elong = try_vec(n, 0.0_f64, "skeleton")?;
     let mut opening = Opening::new();
-    let mut past = Vec::new();
+    let (mut past, mut onward) = (Vec::new(), Vec::new());
     let mut seg_p0 = try_vec(n, Vec3::ZERO, "skeleton")?;
     let mut ended = Vec::new();
     let mut branch_crowns = Vec::new();
@@ -1257,6 +1260,19 @@ pub(super) fn limb_wood(
                 let sf = smoothstep(0.01, 0.25, elong);
                 max_basal_eff_r = max_basal_eff_r.max(r_st * sf);
             }
+            if node.cut {
+                let was = arena.uncut().and_then(|before| before.limb(s.key));
+                onward.extend(was.map(|was| {
+                    let [foot, end] = [was.span.p0, was.span.p1].map(to_yup);
+                    let moved = pos - (foot + (end - foot).normalized() * pos.distance(p0));
+                    let joints = was.joints[1..].iter().chain(&was.onward);
+                    Onward {
+                        node: idx,
+                        from: first_emitted.min(idx),
+                        joints: joints.map(|&p| to_yup(p) + moved).collect(),
+                    }
+                }));
+            }
             nodes.push(node);
             // A ring the cut gave it lies between two the whole shoot had.
             let added = whole_shoot.filter(|_| {
@@ -1368,6 +1384,7 @@ pub(super) fn limb_wood(
         frames,
         keys,
         past,
+        onward,
         grown: lengths,
         ended,
         branch_crowns,

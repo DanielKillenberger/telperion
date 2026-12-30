@@ -344,7 +344,7 @@ fn cap(lane:u32,at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
 
 fn read_point(d: RingRecord) -> Point {
     return Point(d.centre_radius.xyz, d.centre_radius.w, d.along_normal.x,
-        d.along_normal.yzw, d.binormal_slope.xyz, bitcast<f32>(d.tail.w));
+        d.along_normal.yzw, d.binormal_slope.xyz, f32(d.tail.w & 0xFFu) / 255.0);
 }
 
 fn emit_ring(r: u32,lane:u32) {
@@ -361,6 +361,7 @@ fn emit_ring(r: u32,lane:u32) {
     let sky_u8 = u32(round(clamp(p.sky_vis, 0.0, 1.0) * 255.0)) & 0xFFu;
     ring_run = (d.tail.z & 0x00FFFFFFu) | (sky_u8 << 24u);
     let slope = d.binormal_slope.w;
+    let lean = vec2f(vec2i(d.tail.ww << vec2u(12u, 0u)) >> vec2u(20u)) / 4096.0;
     let sides = d.shape.x & ~DEAD;
     let tag = d.shape.z;
     let section = select(tag, 0xFFFFFFFFu, (tag & 0x80000000u) != 0u);
@@ -420,9 +421,9 @@ fn emit_ring(r: u32,lane:u32) {
                 let load=oval_load(p.radius);
                 let oval=inverseSqrt(1.0+load*around.y*around.y);
                 let turn=load*around.y*rad.y*oval*oval+f.y;
-                at=array(p.centre+rad*(oval*f.x),normalize(rad-around*turn-tangent(p)*(f.z*oval)));
+                at=array(p.centre+rad*(oval*f.x),normalize(rad-around*turn-tangent(p)*(f.z*oval+joint_leaning(lean,angle,turn))));
             } else {
-                at = tube_vertex(p, angle, slope, is_trunk, is_root, (flags & 256u) != 0u, (flags & RELIEF_ELIGIBLE) != 0u, sites, fillet, &chart);
+                at = tube_vertex(p, angle, slope + joint_leaning(lean, angle, 0.0), is_trunk, is_root, (flags & 256u) != 0u, (flags & RELIEF_ELIGIBLE) != 0u, sites, fillet, &chart);
             }
             if (socket.weight>0.0) {
                 let rate=TAU*MAX_SPIRAL_TURNS*cfg.spiral_grain/max(cfg.height,1e-6);

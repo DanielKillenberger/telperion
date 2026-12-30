@@ -511,7 +511,9 @@ Branches and fine shoots share their response to light, gravity and bud
 release. Set `/traits/form/shootMaxM` for potential extension and
 `branchReadiness` for lateral buds. A slender shoot bends more under the
 same load than a thick bough. The shoots of one branch differ in strength:
-a few are long and stout, most short and thin. `twigDroopLo` and
+a few are long and stout, most short and thin. On a broad-leaved tree leaves
+stand at the joints of their shoot, and up close each joint is a leaf scar;
+`/skeleton/twigs/twig/internodeLength` sets how far apart they lie. `twigDroopLo` and
 `twigDroopHi` set the signed response as the shoot ages. Existing recipes keep their four
 [fine-shoot modifiers](https://github.com/DanielKillenberger/telperion/blob/master/docs/parameters.md#traitsformtwigreachm).
 

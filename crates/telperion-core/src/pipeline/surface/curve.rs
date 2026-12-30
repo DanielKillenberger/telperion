@@ -152,6 +152,14 @@ pub struct Curve {
     /// Half the breadth of the crown a cut took, `Stood::crown`: the soil at
     /// the foot stays as it lay under it. Zero on a tree never cut.
     pub stood_crown: f64,
+    /// Where the joints of its shoots stand, `Tree::joints`.
+    pub joints: super::twig_joint::Joints,
+}
+
+/// The middle of the wood drawn between two points of a run, `t` of the way.
+#[cfg(test)]
+pub(crate) fn middle(a: &CurvePoint, b: &CurvePoint, t: f64) -> crate::math::Vec3 {
+    tessellate::plan::hermite(a, b, t).centre
 }
 
 /// The curve of a solved tree: the sweep's samples and frames, run by run in
@@ -234,6 +242,7 @@ pub(crate) fn traced_with_extra(
     tree.validate()?;
     let mut out = rows(height, params, extra)?;
     out.stood_crown = tree.stood.crown;
+    out.joints = tree.joints;
     let height = out.height;
     let has_aerial = tree.roots.iter().any(|r| r.bearer.is_some());
     // Retain every direct foliage support below the wood floor. Only

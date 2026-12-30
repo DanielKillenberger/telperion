@@ -286,24 +286,24 @@ fn rotation_word(columns: &[Vec3; 3]) -> u32 {
     // falls in has eight corners, so all eight are tried and the one whose
     // rotation is actually nearest is stored. The decoder is untouched: this
     // is a better choice of code, not a different code.
-    let mut best = (f64::NEG_INFINITY, 0u32);
-    for corner in 0..8u32 {
-        let mut word = (largest as u32) << 30;
-        let mut codes = [0.0; 3];
-        for slot in 0..3 {
-            let up = f64::from((corner >> slot) & 1);
+    let ways: [[(u32, f64, f64); 2]; 3] = std::array::from_fn(|slot| {
+        [0., 1.].map(|up| {
             let code = (exact[slot].floor() + up).clamp(0.0, CODES);
-            codes[slot] = code;
-            word |= (code as u32) << (slot * 10);
-        }
-        let v = codes.map(|c| c / CODES * (2.0 * RANGE) - RANGE);
-        let dropped = (1.0 - v[0] * v[0] - v[1] * v[1] - v[2] * v[2])
-            .max(0.0)
-            .sqrt();
-        let exact_dropped = q[largest] * sign;
-        let alignment = v[0] * kept[0] + v[1] * kept[1] + v[2] * kept[2] + dropped * exact_dropped;
-        if alignment > best.0 {
-            best = (alignment, word);
+            let v = code / CODES * (2.0 * RANGE) - RANGE;
+            ((code as u32) << (slot * 10), v * v, v * kept[slot])
+        })
+    });
+    let exact_dropped = q[largest] * sign;
+    let mut best = (f64::NEG_INFINITY, 0u32);
+    for c in ways[2] {
+        for b in ways[1] {
+            for a in ways[0] {
+                let dropped = (1.0 - a.1 - b.1 - c.1).max(0.0).sqrt();
+                let alignment = a.2 + b.2 + c.2 + dropped * exact_dropped;
+                if alignment > best.0 {
+                    best = (alignment, (largest as u32) << 30 | a.0 | b.0 | c.0);
+                }
+            }
         }
     }
     best.1

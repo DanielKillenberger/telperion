@@ -39,7 +39,8 @@ struct Config {
     collar_rise: array<vec4<f32>, 16>, // (rise, 0, 0, 0)
     flute_extra: vec4<f32>,            // (furrow_depth, carving bottom, top, half-angle)
     bark_relief_a: vec4<f32>,          // (young_furrow*papery, mature_furrow*papery, mature_r, mature_span)
-    bark_relief_b: vec4<f32>,          // (upper_bark_height, upper_bark_span, ridge scale, 0)
+    bark_relief_b: vec4<f32>,          // (upper_bark_height, upper_bark_span, ridge scale, joints high)
+    joints: vec4<f32>,                 // (apart, year, turn, paired)
 };
 
 @group(0) @binding(0) var<uniform> cfg: Config;

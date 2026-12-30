@@ -1,5 +1,6 @@
 use super::*;
 use crate::pipeline::surface::curve::CurveRun;
+use crate::pipeline::surface::twig_joint::{Joints, Shoot};
 
 /// Pixels a metre spans at one metre for the stills: 720 rows under 38°.
 const PIXELS: f64 = 360.0 / 0.344_327_613_289_665_3;
@@ -515,6 +516,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
     let ring = Ring {
         pole: 0.,
         form: [0.; 2],
+        lean: [0.; 2],
         socket: None,
         point: CurvePoint {
             centre: Vec3::new(0.7, 0.02, 0.0),
@@ -736,6 +738,7 @@ fn structural_exit_meets_parent_with_its_normal() {
         &Ring {
             pole: 0.,
             form: [0.; 2],
+            lean: [0.; 2],
             socket: None,
             point: curve.points[52],
             slope: 0.,
@@ -1033,7 +1036,7 @@ fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
 }
 
 #[test]
-fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() {
+fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts() {
     let a = CurvePoint {
         centre: Vec3::ZERO,
         radius: 0.003,
@@ -1048,7 +1051,23 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
         ..a
     };
     let amp = shoot::strength(&a, &b, 32.);
-    let sample = |t| {
+    let joints = shoot::Marked {
+        law: Joints {
+            apart: 0.032,
+            year: 1.,
+            turn: 2.4,
+            paired: 1.,
+            high: 1.,
+        },
+        shoot: Shoot {
+            foot: 0.,
+            end: b.along,
+            whole: true,
+        },
+        from: 0.1 * b.along,
+        to: b.along,
+    };
+    let shaped = |t, joints: Option<shoot::Marked>| {
         let mut ring = Ring {
             point: plan::hermite(&a, &b, t),
             slope: 0.,
@@ -1058,10 +1077,15 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
             socket: None,
             pole: 0.,
             form: [0.; 2],
+            lean: [0.; 2],
         };
         shoot::shape(&a, &b, t, 0.1, 1., amp, &mut ring);
+        if let Some(joints) = joints {
+            joints.raise(&mut ring, 32.);
+        }
         ring
     };
+    let sample = |t| shaped(t, Some(joints));
     assert_eq!(shoot::strength(&a, &b, 2.), 0.);
     assert_eq!(
         shoot::strength(&a, &CurvePoint { radius: 0.018, ..b }, 32.),
@@ -1072,33 +1096,133 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
         assert_eq!(r.point.centre, plan::hermite(&a, &b, t).centre);
         assert_eq!(r.form, [0.; 2]);
     }
-    let peak = (10..=100)
-        .map(|i| sample(f64::from(i) / 100.).point.radius)
-        .fold(0., f64::max);
-    assert!((1.06..1.12).contains(&(peak / a.radius)));
+    // The near mesh has a ring on each joint, and one at each foot of it.
+    let marks: Vec<f64> = joints
+        .marks(&a, &b, 32.)
+        .into_iter()
+        .filter(|t| *t > 0.1 && *t < 1.)
+        .collect();
+    let stands = |t: &f64| sample(*t).point.radius / a.radius;
+    let peaks = marks
+        .iter()
+        .filter(|t| (stands(t) - 1.25).abs() < 1e-9)
+        .count();
+    assert_eq!((marks.len(), peaks), (36, 4));
     let r = sample(0.55);
     let drift = r.point.centre.distance(plan::hermite(&a, &b, 0.55).centre);
     assert!((0.15..0.28).contains(&(drift / a.radius)));
     // Bound the midpoint chord error of the displaced surface in pixels.
     let ppm = 32. / a.radius;
     let pieces = (shoot::sag(&a, &b, 32.) * ppm / (8. * 0.25)).sqrt().ceil();
-    for i in 0..pieces as usize {
-        for theta in [0., 1., 2.] {
-            let at = |u| shoot::vertex(&sample((i as f64 + u) / pieces), theta, 0.).0;
-            let mid = (at(0.) + at(1.)) * 0.5;
-            assert!(mid.distance(at(0.5)) * ppm <= 0.25);
+    let mut drawn: Vec<f64> = (0..=pieces as usize).map(|i| i as f64 / pieces).collect();
+    drawn.extend(&marks);
+    drawn.sort_by(f64::total_cmp);
+    let mut one = joints;
+    one.law.paired = 0.;
+    for marked in [joints, one] {
+        for ring in drawn.windows(2) {
+            let [from, to] = [ring[0], ring[1]];
+            let round = |t| {
+                let r = shaped(t, Some(marked));
+                let turn = std::f64::consts::TAU / 48.;
+                std::array::from_fn::<_, 49, _>(|k| shoot::vertex(&r, k as f64 * turn, 0.))
+            };
+            let [a, mid, b] = [from, 0.5 * (from + to), to].map(round);
+            for k in 0..48 {
+                let off = ((a[k].0 + b[k].0) * 0.5).distance(mid[k].0) * ppm;
+                assert!(off <= 0.25, "{off} pixels at {ring:?}, side {k}");
+                // The strip's triangles face out, as `zipper` turns them.
+                for [p, q, r] in [[a[k], a[k + 1], b[k]], [a[k + 1], b[k + 1], b[k]]] {
+                    let faces = (q.0 - p.0).cross(r.0 - p.0).normalized();
+                    let least = [p, q, r]
+                        .map(|v| faces.dot(v.1))
+                        .into_iter()
+                        .fold(1., f64::min);
+                    assert!(least > 0., "{least} at {ring:?}, side {k}");
+                }
+            }
         }
     }
     let radius = |theta| shoot::vertex(&r, theta, 0.).0.distance(r.point.centre);
     assert!((radius(0.) - radius(1.57)).abs() > 0.01 * a.radius);
     let h = 1e-5;
-    for t in [0.22, 0.47, 0.55, 0.79] {
+    for t in [0.22, 0.47, 0.55, 0.79, marks[1], marks[14]] {
         let r = sample(t);
         let slope = (sample(t + h).point.radius - sample(t - h).point.radius) / (2. * h * b.along);
         assert!((slope - r.slope).abs() < 1e-6);
         let at = |theta| shoot::vertex(&r, theta, 0.);
         let direction = (at(1. + h).0 - at(1. - h).0).normalized();
         assert!(direction.dot(at(1.).1).abs() < 1e-6);
+    }
+    // One leaf's scar stands on its own side, and its bark still faces out.
+    let peak = *marks
+        .iter()
+        .find(|t| (stands(t) - 1.25).abs() < 1e-9)
+        .unwrap();
+    let scar = |t| shaped(t, Some(one));
+    let across = |t| scar(t).point.centre - shaped(t, None).point.centre;
+    assert!((across(peak).length() - 0.125 * a.radius).abs() < 1e-9);
+    for theta in [0., 1., 2.5, 4.] {
+        for t in [peak - 0.008, peak, peak + 0.005] {
+            let at = |t| shoot::vertex(&scar(t), theta, 0.);
+            let along = (at(t + h).0 - at(t - h).0).normalized();
+            assert!(along.dot(at(t).1).abs() < 5e-3);
+        }
+    }
+}
+
+/// A year's last scars reach over the rings of the winter after it, and every
+/// ring of the mesh stands past the one before, on a long shoot too.
+#[test]
+fn the_rings_of_marks_that_overlap_stand_in_their_order() {
+    let tenths = |from: i32, to: i32| (from..=to).map(|i| 0.1 * f64::from(i));
+    let long = tenths(10, 33).chain([3.39, 3.41, 3.5]).collect();
+    for own in [tenths(10, 22).collect(), tenths(30, 42).collect(), long] {
+        let own: Vec<f64> = own;
+        let points = tenths(0, 1).chain(own.iter().copied());
+        let points = points.map(|along| CurvePoint {
+            centre: Vec3::Y * along,
+            radius: 0.004,
+            along,
+            normal: Vec3::Z,
+            binormal: Vec3::X,
+            sky_visibility: 1.,
+        });
+        let stem = CurveRun {
+            count: 2,
+            trunk: true,
+            largest_radius: 0.004,
+            ..twig().0.runs[0]
+        };
+        let own = CurveRun {
+            first: 2,
+            count: own.len() as u32,
+            trunk: false,
+            ..stem
+        };
+        let mut curve = Curve::of_runs(points.collect(), vec![stem, own]);
+        curve.joints = Joints {
+            apart: 0.02,
+            year: 0.6,
+            turn: 2.4,
+            paired: 0.,
+            high: 1.,
+        };
+        let view = Viewer {
+            pixels_per_metre: 8000.,
+            orthographic: true,
+            ..viewer(0.1)
+        };
+        let mut rings = 0;
+        for i in 0..curve.clusters.len() {
+            let plan = curve.plan(i, &view, 0.5).unwrap();
+            rings += plan.rings.len();
+            for pair in plan.rings.windows(2) {
+                let [a, b] = [pair[0].point.along, pair[1].point.along];
+                assert!(b > a + 1e-7, "{b} after {a}");
+            }
+        }
+        assert!(rings > 400, "{rings}");
     }
 }
 

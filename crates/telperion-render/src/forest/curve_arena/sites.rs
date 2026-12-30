@@ -29,6 +29,9 @@ pub(super) fn append_links(
     }
     let base = points.len();
     points[tail][2] = (base - tail) as u32;
+    let j = curve.joints;
+    let law = [j.apart, j.year, j.turn, j.paired, j.high];
+    points[tail][3..].copy_from_slice(&law.map(|v| (v as f32).to_bits()));
     let first = segments[0].p0;
     for (k, (i, range)) in ranges
         .iter()

@@ -465,6 +465,8 @@ pub(super) fn trim(
         tree.frames.truncate(bare);
         tree.keys.truncate(bare);
         tree.grown.truncate(bare);
+        tree.past.retain(|p| (p.0 as usize) < bare);
+        tree.onward.retain(|o| (o.node as usize) < bare);
         let crown = append_carried_twigs(
             arena,
             pose,
