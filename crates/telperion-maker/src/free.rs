@@ -95,9 +95,16 @@ pub fn texture(path: &str) -> bool {
     path.starts_with("/traits/form/twig") || [*SHOOT, *LEAFED].contains(&path)
 }
 
+/// Whether the row stays where a start's twigs are kept: its texture, and the
+/// shoot its twigs are a share of.
+pub fn twigs(path: &str) -> bool {
+    texture(path) || path == *YEARS
+}
+
+/// The longest shoot of one year, which a twig's reach is a share of.
+static YEARS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.shoot_max_m *= 2.0));
 /// One leafy shoot's length, and the leaf on it.
-static SHOOT: LazyLock<&str> =
-    LazyLock::new(|| row_of(|f| f.traits.form.fine_shoot_len_m *= 2.0));
+static SHOOT: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.fine_shoot_len_m *= 2.0));
 static LEAFED: LazyLock<&str> =
     LazyLock::new(|| row_of(|f| f.traits.form.fine_shoot_leaf_m2 *= 2.0));
 
@@ -144,7 +151,8 @@ mod tests {
         assert_eq!(*SHOOT, "/traits/form/fineShootLenM");
         assert_eq!(*LEAFED, "/traits/form/fineShootLeafM2");
         assert!(texture(*SHOOT) && texture(*LEAFED) && texture("/traits/form/twigReachM"));
-        assert!(!texture("/traits/form/branchReadiness") && !texture(""));
+        assert!(!texture("/traits/form/branchReadiness") && !texture(*YEARS));
+        assert!(twigs(*YEARS) && twigs(*SHOOT) && !twigs("/traits/form/branchReadiness"));
     }
 
     #[test]

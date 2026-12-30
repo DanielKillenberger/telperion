@@ -183,6 +183,7 @@ mod tests {
                     leaves: None,
                 },
                 bark_kept: true,
+                twigs_kept: true,
                 age,
                 heavy: false,
                 barren: false,

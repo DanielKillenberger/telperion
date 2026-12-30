@@ -130,6 +130,10 @@ seen by somebody before it is published.
   the agent names, as they come out in the drawn picture. A bark told to be kept
   (`keep_bark`) stays as its start has it: neither its colour nor its size is
   fitted, and no bark row can be moved.
+- **Twigs told to be kept** (`keep_twigs`) stay as their start has them: how long
+  they are, how they hang, and the leafy shoots on them. It is for a start whose
+  foliage was fitted close up. A solver asked for a closed crown draws twigs and
+  shoots out to close it, which looks right from afar and like strings close by.
 - **Physiology** (`/traits/wood`) is never moved, since the maker holds no
   source for it. It comes whole from the start the agent names as the nearest
   timber (`wood`), and `start` without one is refused; a leaf's own rows among
