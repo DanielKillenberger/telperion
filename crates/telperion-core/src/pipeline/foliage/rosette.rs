@@ -697,6 +697,9 @@ fn key(seed: u32, birth: u64, frond: u32) -> u32 {
     (z ^ (z >> 31)) as u32
 }
 
+#[cfg(all(test, feature = "geometry"))]
+mod year_tests;
+
 #[cfg(test)]
 #[test]
 fn short_bent_branch_keeps_its_skirt_rachises_and_boots_above_the_fork() {
