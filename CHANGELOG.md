@@ -57,6 +57,15 @@ You change no code, unless you draw autumn through the C interface. Every named 
 - **Play Year in the Studio grows the tree again from its seed**, in under a second for every named tree. The one you see stays until then.
 - **In C, `telperion_session_build_mesh` refuses an autumn or winter day** once the session has grown the spring after it. `telperion_session_build_seasonal_mesh` still draws it. [What to change](docs/migration-next.md).
 
+### Leaves keep their size
+
+**A tree no longer carries many small leaves among its large ones.** A branch with leaf for two and a half used to bear three small ones. Now it bears two or three of the full size, by chance. You change no code.
+
+- **Trees have fewer and larger leaves, and as much leaf as before:** a fifth fewer on a teak, an eighth fewer on a Japanese maple, a rubber tree or a lime, about a twentieth fewer on an oak, a beech or a spruce.
+- **A branch with very little leaf may stand bare.**
+- **An evergreen's leaves no longer all change size at once when its buds open.** New ones grow in and old ones go bit by bit.
+- **A tree with flowers or fruit in the axils of its leaves has a few less of them,** as it has fewer leaves.
+
 ### Twigs of one branch differ in strength
 
 You change no code. The same seed grows a slightly different tree, a saved one too.
