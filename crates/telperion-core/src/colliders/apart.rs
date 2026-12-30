@@ -3,7 +3,10 @@
 //! that pass close by each other can meet where the wood does not. Within one
 //! body that does nothing, but a solver throws two bodies apart.
 use super::{covering, off_segment, Capsule, Fit};
-use crate::{math::Vec3, surface::Curve};
+use crate::{
+    math::Vec3,
+    surface::{Curve, CurvePoint},
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// How far two capsules may reach into each other, in metres.
@@ -23,6 +26,8 @@ struct Piece {
     is: Capsule,
     from: usize,
     to: usize,
+    /// Which of its ends a cut pulled in from its ring.
+    cut: [bool; 2],
 }
 
 /// What stands for those of `capsules`, by their place, that reach into one of
@@ -110,37 +115,52 @@ fn piece(curve: &Curve, c: &Capsule) -> Piece {
     let [a, b] = [c.a, c.b].map(|end| curve.seat(c.run, end));
     let from = points.partition_point(|p| p.along <= a + AT_END);
     let from = from.saturating_sub(1);
-    let to = points[from..].partition_point(|p| p.along < b - AT_END);
+    let to = from + points[from..].partition_point(|p| p.along < b - AT_END);
+    let pulled = |end: Vec3, ring: usize| points[ring].centre.distance(end) > ROUNDED;
     Piece {
         is: *c,
         from,
-        to: from + to,
+        to,
+        cut: [pulled(c.a, from), pulled(c.b, to)],
     }
 }
 
-/// `p` in two that meet at `ring`, each as wide as the wood it covers asks. One
-/// that ends at a cut stays as wide as it is: there its round was pulled in to
-/// the cut, and a narrower one would leave wood bare.
+/// `p` in two at `ring`. One between two rings is as wide as the wood it covers
+/// asks. One that ends at a cut is `p` itself, as far as its own rings go: so it
+/// stands out nowhere `p` did not, over the cut or beside, and holds what `p` did.
 fn halves(curve: &Curve, p: &Piece, ring: usize) -> [Piece; 2] {
     let points = curve.run_points(&curve.runs[p.is.run as usize]);
-    let half = |[a, b]: [Vec3; 2], [from, to]: [usize; 2]| {
-        let is_ring = |end: Vec3, k: usize| points[k].centre.distance(end) <= ROUNDED;
-        let radius = match is_ring(a, from) && is_ring(b, to) {
-            true => covering(&points[from..=to]),
-            false => p.is.radius,
+    let half = |[from, to]: [usize; 2], cut: [bool; 2]| {
+        let rings = &points[from..=to];
+        let (ends, radius) = match cut {
+            [false, false] => ([from, to].map(|k| points[k].centre), covering(rings)),
+            _ => (stretch(&p.is, rings, cut), p.is.radius),
         };
+        let [a, b] = ends;
         let is = Capsule {
             a,
             b,
             radius,
             ..p.is
         };
-        Piece { is, from, to }
+        Piece { is, from, to, cut }
     };
-    let middle = points[ring].centre;
     [
-        half([p.is.a, middle], [p.from, ring]),
-        half([middle, p.is.b], [ring, p.to]),
+        half([p.from, ring], [p.cut[0], false]),
+        half([ring, p.to], [false, p.cut[1]]),
+    ]
+}
+
+/// The ends of the stretch of `c` that `rings` lie beside, from or to its end
+/// where that is a cut's.
+fn stretch(c: &Capsule, rings: &[CurvePoint], cut: [bool; 2]) -> [Vec3; 2] {
+    let way = c.b - c.a;
+    let beside = |p: &CurvePoint| ((p.centre - c.a).dot(way) / way.dot(way)).clamp(0.0, 1.0);
+    let first = rings.iter().map(beside).fold(1.0, f64::min);
+    let last = rings.iter().map(beside).fold(0.0, f64::max);
+    [
+        if cut[0] { c.a } else { c.a + way * first },
+        if cut[1] { c.b } else { c.a + way * last },
     ]
 }
 

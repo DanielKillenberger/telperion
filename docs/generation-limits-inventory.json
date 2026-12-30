@@ -49,6 +49,12 @@
   },
   {
     "path": "crates/telperion-core/src/colliders/apart.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A ring's projection onto a capsule's segment stays between its two ends; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/colliders/apart.rs",
     "site": "const CLOSE : f64 = 0 . 005 ;",
     "classification": "numeric",
     "reason": "How far two capsules of two bodies may reach into each other before they are halved; it changes colliders alone and limits no population."

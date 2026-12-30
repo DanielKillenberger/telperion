@@ -56,6 +56,27 @@ fn up(x: [f64; 5]) -> Vec<CurvePoint> {
     rings.map(|(x, along)| ring(x, along, 0.04)).collect()
 }
 
+/// Rings of 4 cm at these places aside and up, in metres.
+fn through(places: &[[f64; 2]]) -> Vec<CurvePoint> {
+    let mut along = 0.0;
+    let mut last = places[0];
+    let each = places.iter().map(|&[x, y]| {
+        along += (x - last[0]).hypot(y - last[1]);
+        last = [x, y];
+        CurvePoint {
+            centre: Vec3::new(x, y, 0.0),
+            ..ring(x, along, 0.04)
+        }
+    });
+    each.collect()
+}
+
+/// Whether one of `pieces` holds the ring `p`.
+fn holds(pieces: &[Capsule], p: &CurvePoint) -> bool {
+    let within = |c: &Capsule| off_segment(p.centre, c.a, c.b) + p.radius <= c.radius + 1e-12;
+    pieces.iter().any(within)
+}
+
 const BENT: [f64; 5] = [0.0, 0.0, 0.018, 0.0, 0.0];
 
 /// How far any two of the pieces two capsules have by now reach into each other.
@@ -77,9 +98,7 @@ fn boughs_of_two_bodies_that_pass_close_by_do_not_meet() {
     for (i, pieces) in &parts {
         assert!(pieces.windows(2).all(|two| two[0].b == two[1].a));
         for p in curve.run_points(&curve.runs[*i]) {
-            let holds =
-                |c: &Capsule| off_segment(p.centre, c.a, c.b) + p.radius <= c.radius + 1e-12;
-            assert!(pieces.iter().any(holds), "bare at {} m", p.along);
+            assert!(holds(pieces, p), "bare at {} m", p.along);
         }
     }
     // Within one body they may meet.
@@ -138,6 +157,35 @@ fn a_piece_reaches_the_cut_as_the_whole_did() {
     assert!(first.radius < 0.85 * all[0].radius);
 }
 
+/// The piece at a cut lies within the whole one, so it leaves no wood bare past
+/// a second bend and comes no closer to a third bough.
+#[test]
+fn a_piece_at_a_cut_lies_within_the_whole() {
+    let twice = [
+        [0.0, 0.0],
+        [0.0, 0.1],
+        [0.011, 0.2],
+        [-0.011, 0.3],
+        [0.0, 0.5],
+    ];
+    let beside = through(&[[-0.084, 0.0], [-0.084, 0.1]]);
+    let (curve, mut all) = bodies(&[through(&twice), beside]);
+    all[0].b.y = 0.461;
+    let parts = apart(&curve, &all, &[0, 1]);
+    for p in &curve.run_points(&curve.runs[0])[..4] {
+        assert!(holds(&parts[&0], p), "bare at {} m", p.along);
+    }
+
+    let once = through(&[[0.0, 0.0], [0.011, 0.1], [0.0, 0.3]]);
+    let beside = through(&[[-0.084, 0.0], [-0.084, 0.05]]);
+    let third = through(&[[0.093, 0.1], [0.093, 0.15]]);
+    let (curve, mut all) = bodies(&[once, beside, third]);
+    all[0].b.y = 0.261;
+    let parts = apart(&curve, &all, &[0, 1, 2]);
+    assert!(deepest(&all, &parts, [0, 1]) <= CLOSE);
+    assert!(deepest(&all, &parts, [0, 2]) < 0.0);
+}
+
 /// A bough that comes back through a place it was at is halved by its rings, so
 /// the halving ends.
 #[test]
@@ -149,23 +197,15 @@ fn a_bough_that_comes_back_on_itself_is_halved_to_its_rings() {
         [0.018, 0.1],
         [0.0, 0.2],
     ];
-    let along = [0.0, 0.008, 0.016, 0.1176, 0.2192];
-    let back = places
-        .into_iter()
-        .zip(along)
-        .map(|([x, y], along)| CurvePoint {
-            centre: Vec3::new(x, y, 0.0),
-            ..ring(x, along, 0.04)
-        });
-    let (curve, all) = bodies(&[back.collect(), up([-0.09; 5])]);
+    let (curve, all) = bodies(&[through(&places), up([-0.09; 5])]);
     let parts = apart(&curve, &all, &[0, 1]);
     assert!(parts.get(&0).is_none_or(|pieces| pieces.len() <= 4));
 }
 
 #[test]
 fn boughs_grown_through_each_other_keep_their_capsules() {
-    let through = bough(|along| 0.1 * (along - 1.0));
-    let (curve, all) = bodies(&[bough(|_| 0.0), through]);
+    let across = bough(|along| 0.1 * (along - 1.0));
+    let (curve, all) = bodies(&[bough(|_| 0.0), across]);
     assert!(deepest(&all, &BTreeMap::new(), [0, 1]) > CLOSE);
     assert!(apart(&curve, &all, &[0, 1]).is_empty());
 }

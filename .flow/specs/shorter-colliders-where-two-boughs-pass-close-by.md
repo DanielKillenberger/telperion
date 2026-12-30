@@ -22,7 +22,7 @@ A collider is a straight capsule with a radius that covers the bend of its limb.
 
 No pair got worse. Each third stump was sawn again at 0.6 of its height: there too no two limbs meet that are clear in the wood.
 
-Over all 437 cuts stump and piece have 160,282 colliders, 160,177 before.
+Over all 437 cuts stump and piece have 160,281 colliders, 160,177 before.
 
 **What a game body can carry.** The Unreal plugin gives a body 64 capsules at most, the thickest first. The metres of wood these cover, where there are more to choose from, the mean of such bodies:
 
@@ -47,7 +47,7 @@ At a cut, each collider of one body is asked against those of the others the sam
 
 The shortest piece runs from one ring of its limb to the next. The wood is straight in between, so nothing shorter follows it closer. Two that still meet at that size have wood that meets, and both stay whole.
 
-A collider that ends at a cut was pulled in by its radius, so that its round reaches the cut. The piece that keeps this end keeps the width too: a narrower one would leave wood bare there. A stem of thin wood still takes its colliders by the width they were fitted with, not by the piece's.
+A collider that ends at a cut was pulled in by its radius, so that its round reaches the cut. The piece that keeps this end is the same collider made shorter, with its line and its width. So it reaches the cut as before, covers what it covered, and stands out nowhere the whole one did not. A stem of thin wood still takes its colliders by the width they were fitted with, not by the piece's.
 
 All other colliders stay as they were fitted.
 
