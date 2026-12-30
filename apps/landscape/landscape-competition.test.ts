@@ -356,6 +356,7 @@ test("felling a dominant tree gives its neighbour more leaf and a crown leaning 
 }, 120_000);
 
 test("a skipped draw cannot hide a shown year, even for the last tree", async () => {
+  await loadModule();
   const tree = { stand: "glade", age: 2, seed: 7, x: 0, y: 0, z: 0, yaw: 0 };
   vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify([tree]));
   vi.spyOn(WebForestRenderer, "landscapeNeighborsJson").mockReturnValue("[[]]");
@@ -378,6 +379,7 @@ test("a skipped draw cannot hide a shown year, even for the last tree", async ()
   const pool = fakePool(0, age => age === 2 && sprouted.promise) as unknown as LandscapeWorkerPool;
   const updates: number[] = [];
   const renderer = {
+    reserveMaterials(families: string[]) { expect(families).toHaveLength(1); },
     loadLandscapeTerrain() {}, clearUndergrowth() {}, setCinemaGrade() {}, setLandscapeFloorBytes() {},
     needsHeroRefresh: () => false, viewScales: () => new Float32Array(1),
     addPackedTree: () => (sprouted.resolve(), 0),
@@ -419,6 +421,7 @@ test("the retained worker refines the current year, including before maturity", 
 });
 
 test("resident updates wait for their year's Hero to be on the card, and retire sapling packing at maturity", async () => {
+  await loadModule();
   const specs = [12, 13].map((age, seed) => ({ stand: "glade", age, seed, x: seed, y: 0, z: 0, yaw: 0 }));
   vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify(specs));
   vi.spyOn(WebForestRenderer, "landscapeNeighborsJson").mockReturnValue("[[],[]]");
@@ -436,6 +439,7 @@ test("resident updates wait for their year's Hero to be on the card, and retire 
   const asked = new Map<Uint8Array, number>();
   let staged: Uint8Array | undefined;
   const renderer = {
+    reserveMaterials(families: string[]) { expect(families).toHaveLength(1); },
     loadLandscapeTerrain() {}, clearUndergrowth() {}, setCinemaGrade() {}, setLandscapeFloorBytes() {},
     needsHeroRefresh: () => true, viewScales: () => Float32Array.of(20, 20),
     addPackedTree: (_bytes: Uint8Array, _family: string, index: number) => index,

@@ -1,4 +1,5 @@
-//! What a crown carries of leaf is what is drawn of it.
+//! What a crown carries of leaf is what the leaf drawn of it covers: as much,
+//! where its leaves lie apart, and more where they lie over one another.
 //!
 //! The grower counts a tree's leaf, shades the crown with it and pays for it.
 //! Until 28 Dec 2026 the needles that found no twig were dropped in silence:
@@ -36,7 +37,7 @@ fn share(id: &str, (age, trees): (f64, u32)) -> Option<f64> {
         family.skeleton.seed = own + more;
         let tree = executor::grow(&family).unwrap().expansion().unwrap();
         let leaf = tree.leaf_area().unwrap()?;
-        drawn += leaf.drawn;
+        drawn += leaf.drawn * leaf.cover;
         carried += leaf.carried * leaf.share;
     }
     Some(drawn / carried)
@@ -144,7 +145,7 @@ fn a_leaflet_that_begins_adds_its_own_leaf_and_no_more() {
         ) = (1., 0.1);
         let tree = executor::grow(&family).unwrap().expansion().unwrap();
         let leaf = tree.leaf_area().unwrap().unwrap();
-        let share = leaf.drawn / (leaf.carried * leaf.share);
+        let share = leaf.drawn * leaf.cover / (leaf.carried * leaf.share);
         assert!((LEAST..=MOST).contains(&share), "{leaflets}: {share:.3}");
         leaf.placed as f64
     };
