@@ -577,7 +577,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let subpixel = leaf_filter(width, surface.w);
     // The coordinates of a stalk and a fruit do not tell its size.
     let ss = leaf_occlusion(in.clip.xy, world, select(subpixel, 0.0, flower));
-    let incident = u.sun.rgb * min(sunlight_at(world, receiver, in.clip.xy), ss.y);
+    let visible = min(sunlight_at(world, receiver, in.clip.xy), ss.y);
+    let incident = u.sun.rgb * visible;
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);
     let dpdx_m = dpdx(in.mesh_pos);
@@ -660,21 +661,27 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         chroma_active,
         unit.withered,
     );
+    let strength = select(0.0, u.crown_shade.x, u.crown_shade.w > 0.5 && u.crown_centre.w > 0.5);
+    let fill = crown_fill(unit.crown_depth, select(strength, 0.0, flower || unit.stalk > 0.5),
+        visible, chroma_active * (1.0 - unit.withered));
     let colour = leaf_colour(varied, modulation, margin * u.margin.rgb);
+    let shade_colour = leaf_colour(varied * fill.pigment, modulation, margin * u.margin.rgb);
+    let outward = crown_outward(world, u.crown_centre.xyz, u.crown_radii.xyz);
     var lit = n;
     if (u.canopy.x > 0.0 && u.crown_centre.w > 0.5) {
         lit = canopy_normal(
             n,
-            crown_outward(world, u.crown_centre.xyz, u.crown_radii.xyz),
+            outward,
             canopy_normal_weight(u.canopy.x, subpixel),
         );
     }
     // At the canopy surface, partial overhead cover admits oblique sky.
     // The full depth of the local mass applies the authored attenuation.
     let own = 1.0 - u.crown_shade.y * unit.mass * unit.mass;
-    let shade = leaf_shade(1.0 - unit.crown_depth, crown_sky(world, unit.crown_depth)*own,
-        vec2f(u.bark_colour_detail.w, u.leaf_front.w),
-        select(0.0, u.crown_shade.x, u.crown_shade.w > 0.5 && u.crown_centre.w > 0.5));
+    let overhead = crown_sky(world, unit.crown_depth);
+    let opening = crown_opening(1.0 - unit.crown_depth, overhead, fill.shade, dot(outward, sun));
+    let shade = leaf_shade(1.0 - unit.crown_depth, overhead * own,
+        vec2f(u.bark_colour_detail.w, u.leaf_front.w), strength);
     let exposed = shade.exposed;
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb) * shade.ambient;
@@ -685,12 +692,13 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y,
         select(LEAF_TISSUE, u.leaf_front.rgb, petal_tissue));
     let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
-    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, u.canopy.y, shape.w) * ss.x
-        + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x)
-        + bloom_light(world,lit);
+    let ambient = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, u.canopy.y, shape.w) * ss.x
+        + leaf_neighbours(shade, sky_mean * fill.neighbours, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
+    let local = bloom_light(world,lit);
+    let shaded = ambient + local;
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, flower, unit.withered) * (1.0 - 0.72 * dry) * surf_var.y;
-    let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,u.canopy.z);
+    let through = leaf_scatter(n,eye,sun,incident,behind * opening * fill.through,transmittance,u.canopy.z);
 
     let rough = coat.y;
     let polish = u.reflectance.w;
@@ -708,9 +716,10 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
-    let diffuse = leaf_fill(sky_mean, own, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
-        environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
+    let diffuse = opening * leaf_fill(sky_mean, own * fill.open, sun_ground * fill.open,
+        u.ground_colour.rgb, bounce_tint, exposed, shade_colour, coat.x);
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shade_colour,ambient * opening,local,through,
+        environment * opening,underside * opening,mirrors,front,margin,rough,refl_filter) + diffuse;
     // A flower's stalk and its cup: their colour under the light the face
     // reads, with nothing passed through or mirrored. The organ's block
     // carries both in the wood's rows (`frame.rs`).

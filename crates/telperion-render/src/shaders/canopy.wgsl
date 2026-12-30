@@ -106,7 +106,8 @@ struct LeafMirrors {
 }
 
 fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,
-    colour: vec3f, ambient_light: vec3f, through: vec3f, environment: vec3f,
+    colour: vec3f, shade_colour: vec3f, ambient_light: vec3f, local_light: vec3f,
+    through: vec3f, environment: vec3f,
     underside: vec3f, m: LeafMirrors, front: bool, margin: f32, rough: f32, subpixel: f32) -> vec3f {
     let back = select(m.back.w,0.0,front);
     let cosine = max(dot(n,sun),0.0);
@@ -137,8 +138,47 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     let sky_given = back + (1.0-back)*rise*smoothstep(0.0,0.04,back);
     let sheen_share = select(0.0, m.sheen + (1.0-m.sheen)*rise, m.sheen > 0.0);
     let cuticle = sheen_share*(1.0-sky_given);
-    let indirect = (colour*ambient_light + through)*(1.0-sky_given-cuticle)
+    let diffuse = shade_colour * ambient_light + colour * local_light;
+    let indirect = (diffuse + through)*(1.0-sky_given-cuticle)
         + environment*cuticle + underside*m.back.rgb*sky_given;
     return indirect + direct*colour*(1.0-glint.x-added*share)
         + incident*cosine*(metal + glint.y);
+}
+
+// Sky from outside the crown is screened more than the diffuse light
+// returned by neighbouring leaves. Sun reaching the leaf opens the gap.
+struct CrownFill {
+    shade: f32,
+    open: f32,
+    neighbours: f32,
+    through: f32,
+    pigment: vec3f,
+}
+
+fn crown_fill(depth: f32, strength: f32, sun: f32, chroma: f32) -> CrownFill {
+    let shade = saturate(2.4 * strength) * (1.0 - smoothstep(0.0, 0.58, sun));
+    let inside = shade * smoothstep(0.25, 0.98, depth);
+    let lost = 0.60 * inside;
+    let pigment = vec3f(1.0) - inside * chroma * vec3f(0.36, 0.18, 0.15);
+    return CrownFill(shade, 1.0 - lost, 1.0 - 0.65 * lost, 1.0 - 0.70 * lost, pigment);
+}
+
+// In sunlight preserve the original warmth. In shade let the hue span
+// govern tint even on a material with constant brightness. The default
+// six hundredths of a turn keeps the shift a small part of the palette.
+fn tree_vitality(phase: f32, variation: vec4f, shade: f32) -> vec3f {
+    let warmth = phase * min(0.32, variation.w - variation.z);
+    let tint = phase * min(0.06, variation.y - variation.x);
+    let sunlight = vec3f(1.0) + vec3f(1.55, 0.42, -0.85) * warmth;
+    let indirect = vec3f(1.0 + 0.42 * warmth) + vec3f(1.13, 0.0, -1.27) * tint;
+    return mix(sunlight, indirect, shade);
+}
+
+// A lightly shaded crown can admit more overhead light than the sky
+// recorded at a leaf. Screen that excess once, before local cluster shade.
+// The bright part of the sky around the sun reaches the facing side.
+fn crown_opening(sky: f32, overhead: f32, shade: f32, toward_sun: f32) -> f32 {
+    let minimum = crown_sky_occlusion(0.0, 1.0);
+    let excess = max(0.0, overhead - max(sky, minimum)) / max(overhead, minimum);
+    return 1.0 - shade * excess * (1.0 - 0.45 * saturate(toward_sun));
 }
