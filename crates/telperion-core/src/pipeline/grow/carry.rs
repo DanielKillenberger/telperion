@@ -3,6 +3,7 @@
 
 use super::arena::{Arena, ArenaStocks};
 use super::autumn::{Autumn, Bore, Flowered};
+use super::bark::Rod;
 use super::competition::{CrownSummary, ExternalCanopy};
 use super::dead::DeadPiece;
 use super::engine::GrowthSession;
@@ -99,6 +100,7 @@ plain! {
     Coat { stem, run, girth, axis }
     Limb { key, pa, order, birth_year, length, radius, middle, shoots, leaf, ends, bare }
     SegSpan { p0, pm, p1, end }
+    Rod { from, to, radius, on, key }
     Flowered { key, lit, radius, buds, ended }
     Shared { radius, gradient, level, pipe }
     Side { way, turned }
@@ -238,6 +240,7 @@ fn put_unfolded(out: &mut Vec<u8>, leaves: Option<&Unfolded>) -> Result<()> {
         spread,
         spread_whole,
         all,
+        wood,
         limbs,
         hung,
     }) = leaves
@@ -245,6 +248,7 @@ fn put_unfolded(out: &mut Vec<u8>, leaves: Option<&Unfolded>) -> Result<()> {
         return Ok(());
     };
     put_all(out, leaf)?;
+    put_all(out, wood)?;
     put_all(out, hung)?;
     put_one(out, &[*reach, *spread, *spread_whole])?;
     put_one(out, all)?;
@@ -280,6 +284,7 @@ fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
         return Ok(None);
     }
     let leaf = get_all(from)?;
+    let wood = get_all(from)?;
     let hung = get_all(from)?;
     let [reach, spread, spread_whole] = Plain::get(from);
     let all = Plain::get(from);
@@ -310,6 +315,7 @@ fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
         spread,
         spread_whole,
         all,
+        wood,
         limbs,
         hung,
     }))

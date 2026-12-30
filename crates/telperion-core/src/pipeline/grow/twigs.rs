@@ -6,6 +6,7 @@
 
 use super::arena::{try_mark_main_stem, Arena, Segment};
 use super::autumn::{slots, Autumn};
+use super::bark::{rods, whole as whole_wood, Bark};
 use super::convert::{LimbWood, BEHIND_FACE};
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan, Length, Whole};
 use super::light::LightField;
@@ -779,6 +780,8 @@ struct Bearing<'a> {
     floor: f64,
     /// Where on the tree its forks stand.
     fork_pa: f64,
+    /// The wood its shoots end at.
+    bark: &'a Bark,
 }
 
 /// How far a shoot rises half way along its length `len`, launched along
@@ -1197,7 +1200,8 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
 }
 
 /// Lay `sh` on `parent` and, from the joints that fork, the shoots that
-/// leave it, each in the next of `laid`.
+/// leave it, each in the next of `laid`. How much of its leaf the wood of
+/// the tree lets grow, as a share.
 fn grow_shoot(
     b: &Bearing,
     sh: &Shoot,
@@ -1206,11 +1210,16 @@ fn grow_shoot(
     spans: &mut Vec<CarriedSpan>,
     laid: &mut [Laid],
     stops: &mut Stops,
-) -> Result<()> {
+) -> Result<f64> {
     let Some((mine, rest)) = laid.split_first_mut() else {
-        return Ok(());
+        return Ok(0.0);
     };
     lay_shoot(b, sh, &mut mine.chain);
+    let out = usize::from(sh.collar > 0.0);
+    let grown = b.bark.end(&mut mine.chain, out, |p| stops.at(p));
+    if mine.chain.is_empty() {
+        return Ok(0.0);
+    }
     push_twig_chain(
         tree,
         parent,
@@ -1258,7 +1267,7 @@ fn grow_shoot(
             stops.hidden = limb;
         }
     }
-    Ok(())
+    Ok(grown)
 }
 
 /// The joint a twig nearest to `joint` stands on: that one, or where a cut face
@@ -1368,6 +1377,8 @@ struct Crown<'a> {
     floor: f64,
     /// Half its width, in metres.
     reach: f64,
+    /// Its limbs.
+    bark: &'a Bark,
 }
 
 /// Where on a limb a twig stands: the node, and the way the limb runs there.
@@ -1424,7 +1435,7 @@ impl Crown<'_> {
         tree: &mut Tree,
         laid: &mut [Laid; 3],
         mut stops: Stops,
-    ) -> Result<Vec<CarriedSpan>> {
+    ) -> Result<(Vec<CarriedSpan>, f64)> {
         let Self {
             traits,
             light,
@@ -1433,6 +1444,7 @@ impl Crown<'_> {
             flowering_share,
             floor,
             reach: r_h_max,
+            bark,
         } = *self;
         let LaidBy {
             limb,
@@ -1479,6 +1491,8 @@ impl Crown<'_> {
         let r_least = r_floor.max(0.0010);
         let r0 = pipe.clamp(r_least, limb.radius.min(WIDEST).max(r_least));
         let mut leaf_spans = Vec::with_capacity(16);
+        // The metres of its shoots, and those the wood of the tree lets grow.
+        let (mut metres, mut grown_metres) = (0.0, 0.0);
         let direct = if stem_share > 0. && young > 0. {
             let years = age.saturating_sub(u32::from(limb.birth_year));
             let retention = (traits.leaf_years - f64::from(years)).clamp(0., 1.);
@@ -1502,6 +1516,7 @@ impl Crown<'_> {
             r_floor,
             floor,
             fork_pa,
+            bark,
         };
         let shoot_planarity = traits.fine_planarity(limb.pa);
         let wander_s = traits.wander_at(limb.pa);
@@ -1732,7 +1747,9 @@ impl Crown<'_> {
                     mean: traits.stopped(strength::mean_primary(reach) * fade),
                 };
                 let spans = &mut leaf_spans;
-                grow_shoot(&bearing, &shoot, par_node, tree, spans, laid, &mut stops)
+                let share = grow_shoot(&bearing, &shoot, par_node, tree, spans, laid, &mut stops)?;
+                (metres, grown_metres) = (metres + len, grown_metres + share * len);
+                Ok(())
             };
             if !noted && (direct == 0. || len * fade > SLIVER_M) {
                 primary(k, d, [len * fade, fade, broad])?;
@@ -1785,7 +1802,12 @@ impl Crown<'_> {
                 bloom_tip(tree, par_node, flowering_share * direct)?;
             }
         }
-        Ok(leaf_spans)
+        let share = if metres > 0.0 {
+            grown_metres / metres
+        } else {
+            1.0
+        };
+        Ok((leaf_spans, direct + (1.0 - direct) * share))
     }
 
     /// The lengths of twig that bore leaf on a limb while it was whole, laid on
@@ -1799,7 +1821,7 @@ impl Crown<'_> {
         mut tree: Tree,
         (left, foot, drawn): (&[CarriedSpan], u32, &Tree),
         laid: &mut [Laid; 3],
-    ) -> Result<Whole> {
+    ) -> Result<(Whole, f64)> {
         let stops = Stops {
             traits: self.traits,
             seg: 0,
@@ -1810,7 +1832,7 @@ impl Crown<'_> {
             ended: &mut Vec::new(),
             turn: None,
         };
-        let spans = self.lay(by, shots.into(), false, on, None, &mut tree, laid, stops)?;
+        let (spans, share) = self.lay(by, shots.into(), false, on, None, &mut tree, laid, stops)?;
         let twig = |tree: &Tree, s: &CarriedSpan| {
             let node = &tree.nodes[s.node as usize];
             (node.kind == NodeKind::Twig).then_some(node.identity)
@@ -1864,11 +1886,12 @@ impl Crown<'_> {
         let twigs = spans.iter().filter(|s| twig(&tree, s).is_some()).count();
         // The saw moves the first joint where it goes through the length below it.
         let foot = drawn.nodes[foot as usize].parent.unwrap_or(foot);
-        Ok(Whole {
+        let whole = Whole {
             lengths,
             twigs,
             foot,
-        })
+        };
+        Ok((whole, share))
     }
 }
 
@@ -1901,6 +1924,7 @@ pub(super) fn shots(
         flowering_share: 0.0,
         floor: 0.0,
         reach,
+        bark: &Bark::default(),
     };
     let mut all = Vec::new();
     let mut chains = [Laid::default(), Laid::default(), Laid::default()];
@@ -1981,6 +2005,11 @@ pub(super) fn append_carried_twigs(
         return Ok(None);
     }
     let mut shears = shears.filter(|_| CUTS);
+    let wood = match before {
+        Some(before) => whole_wood(tree, &before.wood),
+        None => rods(tree)?,
+    };
+    let bark = Bark::new(wood)?;
     let crown = Crown {
         traits,
         light,
@@ -1994,6 +2023,7 @@ pub(super) fn append_carried_twigs(
             0.0
         },
         reach: before.map_or_else(|| crown_reach(&arena.segs, pose), |before| before.reach),
+        bark: &bark,
     };
     let new = arena.sawn.iter().filter(|face| face.year == age);
     let new: Vec<u32> = new.map(|face| seg_nodes[face.seg as usize]).collect();
@@ -2054,7 +2084,8 @@ pub(super) fn append_carried_twigs(
             Some(then) => then.flowered(limb.key).is_some_and(|then| then.ended),
             None => limb.ends,
         };
-        let spans = crown.lay(&by, shots.into(), flowers, &on, was, tree, &mut laid, stops)?;
+        let (spans, share) =
+            crown.lay(&by, shots.into(), flowers, &on, was, tree, &mut laid, stops)?;
         let whole = match was {
             Some(was) if drawn => {
                 let (whole, last) = was.tree();
@@ -2078,11 +2109,14 @@ pub(super) fn append_carried_twigs(
             }
             _ => None,
         };
+        let share = whole.as_ref().map_or(share, |(_, share)| *share);
+        let whole = whole.map(|(whole, _)| whole);
         carried_bearers.push(CarriedBearer {
             seg_key: limb.key,
             node_idx: on.last as usize,
             pa: limb.pa,
-            eff_leaf: bearer.leaf * spread,
+            // A shoot that ends at wood has no leaf past it.
+            eff_leaf: bearer.leaf * spread * share,
             sd: on.side,
             spans,
             whole,
@@ -2219,6 +2253,7 @@ mod opposite_fork_threshold_tests {
                 r_floor: 0.0005,
                 floor: 0.0,
                 fork_pa: 0.6,
+                bark: &Bark::default(),
             };
             let mut chain = Vec::new();
             lay_shoot(&b, &sh, &mut chain);

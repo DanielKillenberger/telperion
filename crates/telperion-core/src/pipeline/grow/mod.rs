@@ -7,6 +7,9 @@ pub(crate) const CUTS: bool = cfg!(any(test, feature = "cuts"));
 
 pub(crate) mod arena;
 pub(crate) mod autumn;
+pub(crate) mod bark;
+#[cfg(test)]
+mod bark_tests;
 mod bloom_light;
 mod bough;
 mod budburst;

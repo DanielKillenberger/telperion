@@ -383,20 +383,23 @@ fn grown_through(preset: Preset, age: f64, height: f64, seed: u32) -> usize {
     inside.count()
 }
 
-/// Through the stumps of `known` seeds a shoot of the tree's own grows, as
-/// through any older wood (`a-shoot-does-not-grow-through-its-tree-s-older-wood`).
+/// Over the stump of the one birch a twig from beside it hangs. Through that of
+/// the oak a limb grew that broke low in the stem: the grower still lets one
+/// limb grow through another (`a-shoot-does-not-grow-through-its-tree-s-older-wood`).
 /// One of them that no longer does is taken off the list.
 #[test]
 fn a_stump_grows_on_from_below_its_face() {
     for (preset, age, height, known) in [
-        (Preset::SilverBirch, 6.0, 1.0, &[1, 4, 15, 18][..]),
-        (Preset::OregonWhiteOak, 20.0, 3.0, &[2, 20, 22]),
+        (Preset::SilverBirch, 6.0, 1.0, 1),
+        (Preset::OregonWhiteOak, 20.0, 3.0, 22),
     ] {
         let stump = |seed| {
             let leaves = grown_through(preset, age, height, seed);
-            let known = known.contains(&seed);
-            assert!(!known || leaves > 0, "{preset:?}: seed {seed} holds now");
-            if known {
+            assert!(
+                seed != known || leaves > 0,
+                "{preset:?}: seed {seed} holds now"
+            );
+            if seed == known {
                 0.0
             } else {
                 leaves as f64

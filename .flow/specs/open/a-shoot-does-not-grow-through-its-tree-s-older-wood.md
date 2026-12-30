@@ -28,18 +28,39 @@ In the picture of the birch a pencil-thin, leafy shoot stands upright near the m
 
 On a whole tree it reads as a twig that leaves a limb where none was borne. In a full crown it is hard to find; close by and in winter it shows.
 
-## Cause, as far as it is known
+## Cause
 
-The grower steers a shoot by light, by its bearer and by its neighbours' shade. It never asks whether wood stands in the way.
+Counted on 30 Dec 2026 in the drawn wood of 24 seeds each of the four trees: of 920 shoots of 96 trees that run through older wood, 907 are **twigs laid when the tree is drawn**. The other 13 are limbs the grower grew. The ground turns a twig as it is laid; nothing asked whether wood stands in its way.
 
-## Cure to try, not settled
+The first cause written here, the grower's year, holds only for the 13.
 
-In a living tree the cause is contact: a bud or a young shoot that meets wood turns aside along it, or dies there. So the thing to try is contact as a cause in the grower's year, with no count and no shape set beforehand:
+## Cure tried on 30 Dec 2026: right on a standing tree, not finished
 
-- before a year's shoot is laid, its way is asked against the older wood near it;
-- where it would go in, it turns along the bark; where it cannot, the bud dies.
+A twig ends at its last joint before it meets a limb of its own tree more than twice as thick as itself (`grow/bark.rs`). Its bud died there. A bud that opens into other wood never breaks. Where the wood a twig began in hides more of it than its collar, it is bare as far as the bark. A twig asks only the grown limbs, never another twig, through a grid of the limbs. Growth does not change: the grower's tree is the same to the bit.
 
-What this costs a year of growth is not known. The question is asked of every new shoot, so it needs the grid the grower already sorts its shoots by, or it is too slow.
+| 24 seeds each | Twigs through older wood, before | with it | Limbs through limbs |
+|---|---|---|---|
+| Silver birch, 9 years | 55 | 0 | 0 |
+| Oregon white oak, 23 years | 171 | 6 | 1 |
+| European beech, 25 years | 649 | 3 | 12 |
+| Scots pine, 25 years | 32 | 0 | 0 |
+
+It costs next to nothing: growing and drawing the oak of 60 years takes 0.2 % fewer instructions, the beech 0.3 % and the birch 3.3 % fewer, for they draw less, and the pine 0.6 % more (release build, `scripts/count_instructions.py`).
+
+It breaks older promises, so it is not merged. Of 326 tests about cuts and some hundred about twigs and leaves, 17 or so turn red, for three reasons:
+
+1. **A twig does not keep its way.** Whether it still has its last joint turns on millimetres, and wood hangs a little differently in winter, in spring and after a cut. So a twig may gain or lose an internode between autumn and spring, or when a saw goes through the tree elsewhere. Asking the limbs that stood before the cut, as thick as they were, helped a little only.
+2. **Leaf is lost.** The leaf past the end is not drawn, and on a young tree up to a tenth of the crown goes with it. A limb must not crowd it on its other twigs either: one birch then packed 57,096 leaves on a stub of 3 mm.
+3. **A few tests name a tree** that is another one now.
+
+**Proposed next:** decide once a year and remember it. In summer it is noted for each twig that wood ends after how many joints it does, by the twig's key, as `TwigEnd` notes where a cut ended one. The note goes with last summer's memory (`Autumn`), which is made once for a drawing and not every year, and with the record of a cut (`Unfolded`). Winter, spring and a cut tree then read the note and ask nothing. The leaf past the ends is shared by all limbs, so that the crown carries what it grew. A tree drawn out of full leaf with no memory of a summer has no note, and is still open.
+
+**Left in any case:** limbs that grew or thickened into one another, 13 on 96 trees. That needs contact in the grower's year, and changes every tree.
+
+**On the stumps** 46 of 48 trees held with it, where 39 do. Two did not:
+
+- *Oak 22.* A shoot wakes on a side limb close to the stem, grows straight up into the leaning stem and comes out through the face. It is a limb of the grower's own. Letting the bud break only where its bearer comes out of the bark did not cure it.
+- *Birch 1.* A twig that begins 28 cm beside the stump passes 8 cm over the face, through the open air. It goes through no wood; the test counts every leaf up to 10 cm over the face.
 
 ## Decision Context
 

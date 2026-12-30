@@ -3,6 +3,7 @@
 //! where it stood, as large as it was. The next year's leaves unfold on what is
 //! left, and this is forgotten.
 use super::arena::Arena;
+use super::bark::{rods, Rod};
 use super::convert::{LimbWood, BEHIND_FACE};
 use super::light::LightField;
 use super::pass2::collect_sagged_light_deposits;
@@ -28,6 +29,8 @@ pub struct Unfolded {
     pub spread: f64,
     pub spread_whole: f64,
     pub all: bool,
+    /// The wood that stood, which ends the twigs that met it.
+    pub wood: Vec<Rod>,
     /// The limbs a cut met, by key.
     pub limbs: Vec<Uncut>,
     /// What the leaf each limb of the tree held up bends it by, by key.
@@ -150,6 +153,7 @@ impl Unfolded {
             spread: bearers.spread,
             spread_whole: bearers.spread_whole,
             all: bearers.all,
+            wood: rods(&limbs.tree)?,
             limbs: Vec::new(),
             hung: hung(arena, traits)?,
         })
@@ -169,7 +173,7 @@ impl Unfolded {
     pub(super) fn held(&self) -> usize {
         let limb = |l: &Uncut| size_of_val(&*l.joints) + size_of_val(&*l.held);
         let limbs = self.limbs.iter().map(limb).sum::<usize>();
-        let whole = size_of_val(&*self.leaf) + size_of_val(&*self.hung);
+        let whole = size_of_val(&*self.leaf) + size_of_val(&*self.wood) + size_of_val(&*self.hung);
         whole + size_of_val(&*self.limbs) + limbs
     }
 }
