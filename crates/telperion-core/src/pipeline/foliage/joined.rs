@@ -14,7 +14,7 @@
 use super::{
     build_element,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
-    margin::{blade_envelope, outline, Cut, Outline},
+    margin::{blade_envelope, cuts, margin, outline, ray_frame, Cut, Outline},
     organs, pinna,
     rosette::frame,
     CanopyParams, Element, ElementParams, LeafShare,
@@ -237,6 +237,30 @@ pub(super) fn past(base: &Element, p: &CanopyParams) -> f64 {
     (sheeted(p) - f64::from(base.basal())).max(0.)
 }
 
+/// How far across a blade cut to `leaf` a seam lies at `t`, as far within the
+/// outline that is left. A whole blade is one wide.
+fn seam_at(t: f64, leaf: &Outline) -> f64 {
+    let [.., cut] = cuts(leaf).map(f64::from);
+    if cut == 0. {
+        return SEAM;
+    }
+    let drawn = f64::from(blade_envelope(t as f32, leaf));
+    let within = |across: f64| {
+        let (s, side) = (t as f32, across as f32);
+        margin(s, side, &ray_frame(s, side, leaf), leaf)[1] >= 0.
+    };
+    // Lobes and teeth cut deeper than the blade narrows.
+    let (mut held, mut past) = (0., drawn);
+    for _ in 0..12 {
+        let middle = 0.5 * (held + past);
+        match within(middle) && within(-middle) {
+            true => held = middle,
+            false => past = middle,
+        }
+    }
+    SEAM + ((SEAM * drawn).min(0.9 * held) - SEAM) * cut
+}
+
 /// The segments in order across the leaf, left to right, then its spines.
 struct Fan {
     segments: Vec<Segment>,
@@ -252,7 +276,8 @@ struct Fan {
     /// The row the segments come apart at, never behind the stalk.
     fork: usize,
     join: f64,
-    outline: Outline,
+    /// How far across its blade each row's seam lies.
+    seams: Vec<f64>,
     scatter: f64,
     variation: f64,
 }
@@ -314,20 +339,29 @@ impl Fan {
             notch,
             fork,
             join,
-            outline: outline(base.section_roundness, anatomy.outline),
+            seams: vec![],
             scatter: p.scatter.to_radians(),
             variation: p.size_variation,
         };
-        // The tip fades with the join, as `sheet` draws it.
-        fan.outline[12] *= fan.free() as f32;
+        // The margin fades with the join, as `sheet` draws it.
+        let mut leaf = outline(base.section_roundness, anatomy.outline);
+        for cut in [5, 6, 7, 12] {
+            leaf[cut] *= fan.free() as f32;
+        }
+        fan.seams = fan.rows.iter().map(|row| seam_at(row.t, &leaf)).collect();
         fan
     }
 
-    /// How wide the blade is drawn at `t` where a notch has its margin cut, one
-    /// at its widest: a seam lies as far within that. A whole blade is one.
-    fn wide(&self, t: f64) -> f64 {
-        let drawn = f64::from(blade_envelope(t as f32, &self.outline));
-        1. + (drawn - 1.) * (100. * self.notch).min(1.)
+    /// How much of the way from its own margin to the seam at the fork row `r`
+    /// of segment `i` takes: never farther than it is wide there itself, or a
+    /// narrow tip would be drawn in past its rib.
+    fn follows(&self, i: usize, r: usize, off: f64) -> f64 {
+        let half = |r: usize| {
+            let across = &self.rows[r].across;
+            let ends = across[across.len() - 1].0 - across[0].0;
+            0.5 * ends.length() * self.segments[i].share
+        };
+        (half(r) / off.min(half(self.fork)).max(1e-12)).min(1.)
     }
 
     fn rib(&self, i: usize, r: usize) -> Vec3 {
@@ -391,9 +425,14 @@ impl Fan {
             held = self.closed(r) * (1. - (row.t - self.join).max(0.) / reach).max(0.);
             let far = if across > 0. { row.across.len() - 1 } else { 0 };
             let own = self.segments[i].point(self.rows[shared].across[far].0);
-            at += (edge - own) * (held * across.abs());
+            let off = edge - own;
+            let follows = match r > self.fork {
+                true => self.follows(i, r, off.length()),
+                false => 1.,
+            };
+            at += off * (held * follows * across.abs());
         }
-        let seam = SEAM * across * self.wide(row.t);
+        let seam = across * self.seams[r];
         (finger.turn(at, row.t), u + (seam - u) * held)
     }
 
@@ -506,6 +545,8 @@ impl Finger {
 
 #[cfg(all(test, feature = "geometry"))]
 mod level_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod margin_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod notch_tests;
 #[cfg(all(test, feature = "geometry"))]

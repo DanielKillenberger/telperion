@@ -1,0 +1,56 @@
+---
+id: joined-leaflets-keep-their-cut-margins-whole
+title: Joined leaflets keep their cut margins whole
+after: [joined-leaflets-stand-on-their-notch]
+---
+
+## Goal
+
+Leaflets that are joined at their bases (`leafletJoin` above 0) go wrong in two ways where their margin is not a plain one. Joined by less than a tenth, holes open between them close to the stalk. Joined by about 0.4 or more, each leaflet pinches to a point past the join, crosses over itself and widens again. A joined leaf shall be whole up to the join and run out in plain tips.
+
+Who asked: the host, 30 Dec 2026, after the heart-shaped base of joined leaflets showed both.
+
+## Acceptance Criteria
+
+- **R1:** Leaflets joined by 0.01 to 0.09 with a drip tip, teeth, lobes or rays (`palmate`) lose less than 1 % of the joined part to their margin. The test is `a_cut_margin_leaves_the_joined_part_whole` in `crates/telperion-core/src/pipeline/foliage/joined/margin_tests.rs`.
+- **R2:** Past the join neither margin of a leaflet crosses its own rib, with drip tips of 0, 0.1 and 0.3, leaflets 5, 15 and 50 degrees apart, joined by 0.1 to 0.7. The test is `a_narrow_tip_is_never_drawn_past_its_rib` there.
+- **R3:** The Chinese windmill palm, the only shipped tree with joined leaves, keeps every corner. Leaves are shown before and after.
+
+## Boundaries
+
+- The core's joined sheet only (`joined.rs`). No new parameter, no renderer change.
+
+## Decision Context
+
+- **What was measured** on master 57e3aea4b, 30 Dec 2026. Share of the joined part that the margin cut away:
+
+  | Joined by | 0.01 | 0.03 | 0.05 | 0.07 | 0.09 |
+  | --- | --- | --- | --- | --- | --- |
+  | Drip tip | 97 % | 91 % | 84 % | 78 % | 70 % |
+  | Teeth | 97 % | 91 % | 85 % | 78 % | 31 % |
+  | Lobes | 99 % | 95 % | 89 % | 81 % | 31 % |
+  | Rays | 97 % | 95 % | 91 % | 87 % | 80 % |
+
+  It is 0 % everywhere with the change.
+
+  With a drip tip of 0.3 and a join of 0.4 to 0.5, a margin stood up to 1.4 % of a leaflet's length past its rib in a fan of 200 degrees and 8 % in one of 60. Without a tip it was 0.2 % in a narrow fan.
+- **The holes come from where the seam is said to lie.** The renderer cuts a leaflet's margin by a place across its blade. The seam was always put three quarters of the way out to the widest point, also where the blade is narrower than that, so the margin was cut inside the seam. The seam now lies within the outline that is left, wherever the margin is cut (host's rule).
+- **Following only the blade's width was not enough:** lobes, which cut deeper than the blade narrows, still took 21 % of the joined part. So the seam is looked for in the margin itself.
+- **The pinch comes from carrying the join too far.** Past the join a leaflet eases from the seam back to its own margin, and the way it still had to go was that of the join, where the blade is wide. On a narrow tip that is more than its half width. It is now never more than that half width (host's rule).
+
+## Result
+
+Built 30 Dec 2026, on 57e3aea4b.
+
+- **R1, R2:** both tests fail on master (the tip joined by 0.01 loses 97 %) and pass now.
+- **R3:** the windmill palm keeps every corner. `holes.jpg` and `tips.jpg` in `.flow/evidence/joined-leaflets-keep-their-cut-margins-whole/` show master above and this below. Holes: a drip tip joined by 0.03 and 0.07, teeth and lobes by 0.05. Tips: in a fan of 60 degrees no tip joined by 0.5 and a tip joined by 0.4; in 200 degrees a tip joined by 0.5; with a heart-shaped base in 100 degrees joined by 0.45.
+- **What else moves.** Of 500 random joined leaves without teeth, lobes or tip, 101 change. All 64 joined by 0.42 or more do, and 37 of the 436 below that, there by at most 4.3 mm on a leaflet of 100 mm. Above it a corner moves by up to 26 mm and a leaf's area by up to 21 %: these leaves had narrow ends drawn too wide or too narrow.
+
+## Weak spots
+
+- One leaf of the 500 (heart-shaped base, joined by 0.545) gets 14 corners more. Its far levels are chosen from its shape, which is the likely reason; it was not traced.
+- `joined.rs` has 553 lines. It is to be split by a change that only moves code (host).
+
+## Open Questions
+
+- None.

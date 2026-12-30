@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Joined leaflets with teeth, lobes or a drip tip are whole
+
+This is for a leaf you make with `leafletJoin` above 0. You change no code, and every named tree is the same as before.
+
+- **No gaps open between the leaflets close to the stalk.** They did where leaflets joined by less than a tenth had teeth, lobes, rays or a drip tip.
+- **A leaflet no longer pinches to a point halfway up its tip.** It did where leaflets were joined by about 0.4 or more. Such leaves run out a little wider or narrower than before, also without a drip tip.
+
 ### Leaves in Unreal keep their outline
 
 **A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.

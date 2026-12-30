@@ -8329,6 +8329,24 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: guards a division where a margin already stands on its seam; not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( 0 . 9 * held )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: a seam lies within what the margin leaves of the blade; a place across it, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": "for _ in 0 . . 12 {",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: halves the blade's width twelve times to find its drawn margin; a tolerance of a four-thousandth, not a count of anything grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
     "reason": "joined-leaflets-stand-on-their-notch: the seam between two leaflets is open at their stalks and wholly closed a little past them; a share, not a count."
@@ -8343,7 +8361,7 @@
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
-    "reason": "joined-leaflets-stand-on-their-notch: a seam lies within the drawn margin as far as a notch has it cut, wholly from a hundredth on; a share, not a count."
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: a margin takes the whole way to its seam at most, and less where the leaflet is narrower than that; a share, not a count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
