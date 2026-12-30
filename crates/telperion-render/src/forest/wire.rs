@@ -20,17 +20,21 @@ use crate::{
     forest::{
         curve_arena::WOOD_CURVE_MIN_RADIUS,
         hero_pool::HeroMesh,
-        tree::{Crowns, PackedTree},
+        tree::{Crowns, GroupWidths, PackedTree},
     },
     material_atlas::{anatomy, Anatomy},
 };
 
 /// The committed summer's full detail (`detail`), even while the session is
-/// still growing.
-pub(crate) fn refine_hero(session: &GrowthSession) -> Result<Vec<u8>> {
-    let age = session.committed().clamp(1, session.horizon());
+/// still growing. `kept` are the widths `pack_session` found, if any.
+pub(crate) fn refine_hero(session: &GrowthSession, kept: Option<&[f64]>) -> Result<Vec<u8>> {
+    let age = session.age().clamp(1, session.horizon());
     let full = session.drawn_to_pack(f64::from(age), Detail::FULL, WOOD_CURVE_MIN_RADIUS)?;
-    encode_detail(&HeroMesh::packed(Arc::new(full))?)
+    let widths = kept.map(|kept| GroupWidths::of(kept, age)).transpose()?;
+    encode_detail(&HeroMesh::packed_with(
+        Arc::new(full),
+        &widths.unwrap_or_default(),
+    )?)
 }
 
 mod cuts;
@@ -54,11 +58,9 @@ pub(crate) struct PackedAs {
 /// The committed summer packed for the forest's arenas: what a worker sends
 /// in place of the mesh. It is drawn with every leaf and twig, for the groups
 /// its far crown is drawn in stand for them all.
-pub(crate) fn pack_session(
-    session: &GrowthSession,
-    how: PackedAs,
-) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
-    let age = f64::from(session.committed().clamp(1, session.horizon()));
+pub(crate) fn pack_session(session: &GrowthSession, how: PackedAs) -> Result<PackedYear> {
+    let year = session.age().clamp(1, session.horizon());
+    let age = f64::from(year);
     let detail = match how.passing && !how.full_wood && !how.hero {
         true => PASSING,
         false => Detail::FULL,
@@ -70,17 +72,32 @@ pub(crate) fn pack_session(
     };
     let mesh = Arc::new(session.drawn_to_pack(age, detail, clustered)?);
     let blade = anatomy(&mesh.foliage.element)?;
-    let crowns = Crowns::of(&mesh, how.passing)?;
+    let crowns = Crowns::of(&mesh, how.passing, &GroupWidths::default())?;
     let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &crowns)?;
     let packed = encode_packed_tree(&packed, &mesh.foliage.element)?;
     let hero = match (how.hero, how.full_wood) {
         (false, _) => None,
         (true, false) => Some(HeroMesh::grouped(mesh, &crowns)),
         // A near tree fades its twigs in, however young it is.
-        (true, true) => Some(HeroMesh::packed(mesh)?),
+        (true, true) => Some(HeroMesh::packed_with(
+            mesh,
+            &crowns.widths().unwrap_or_default(),
+        )?),
     };
     let hero = hero.map(|hero| encode_detail(&hero)).transpose()?;
-    Ok((packed, hero))
+    Ok(PackedYear {
+        packed,
+        hero,
+        widths: crowns.widths().map(|widths| widths.kept(year)),
+    })
+}
+
+/// A packed summer, what `refine_hero` makes of it where that was asked for,
+/// and what spares it a search later on; a passing summer has none.
+pub(crate) struct PackedYear {
+    pub(crate) packed: Vec<u8>,
+    pub(crate) hero: Option<Vec<u8>>,
+    pub(crate) widths: Option<Vec<f64>>,
 }
 
 /// What a passing summer is drawn with.
@@ -94,7 +111,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 19;
+const VERSION: u32 = 23;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -203,6 +220,7 @@ fn write_element(w: &mut Writer, element: &Element) -> Result<()> {
         level_indices,
         levels,
         stalk,
+        hinges,
     } = element;
     w.f64(*section_roundness);
     w.f64(*stalk);
@@ -228,6 +246,8 @@ fn write_element(w: &mut Writer, element: &Element) -> Result<()> {
         w.u32(indices.end);
         w.f64(*deviation);
     }
+    w.len(hinges.len())?;
+    w.put(bytemuck::cast_slice(hinges));
     write_anatomy(w, anatomy.as_ref())
 }
 
@@ -272,7 +292,7 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
             ))
         }
     };
-    let mut outline = [0.0; 10];
+    let mut outline = [0.0; 12];
     for value in &mut outline {
         *value = r.f32()?;
     }
@@ -424,6 +444,12 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
             deviation,
         });
     }
+    let n_hinges = r.count(24)?;
+    if n_hinges != 0 && n_hinges != n_pos {
+        return Err(RenderError::InvalidInput(
+            "element hinges out of step with its vertices".into(),
+        ));
+    }
     let mut element = Element {
         section_roundness,
         positions,
@@ -433,6 +459,7 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
         level_indices,
         levels,
         stalk,
+        hinges: r.items(n_hinges)?,
     };
     element.anatomy = read_anatomy(r, &element)?;
     Ok(element)
@@ -578,7 +605,8 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
     }
     cuts::write(w, &c.faces, &c.saws)?;
     write_foliage(w, &mesh.foliage)?;
-    match &mesh.organ {
+    // What reads a tree here draws it, prickles among the flowers.
+    match crate::thorn::borne(mesh).as_deref() {
         Some(organ) => {
             let data = &organ.instances.development;
             if !data.is_empty() && data.len() != organ.instances.len() {
@@ -586,9 +614,20 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
                     "organ development length mismatch".into(),
                 ));
             }
-            w.u8(if data.is_empty() { 1 } else { 2 });
+            let scales = &organ.instances.scales;
+            if !scales.is_empty() && scales.len() != data.len() {
+                return Err(RenderError::InvalidInput(
+                    "organ scales length mismatch".into(),
+                ));
+            }
+            w.u8(match (data.is_empty(), scales.is_empty()) {
+                (true, _) => 1,
+                (_, true) => 2,
+                _ => 3,
+            });
             write_foliage(w, organ)?;
             w.put(bytemuck::cast_slice(data));
+            w.put(bytemuck::cast_slice(scales));
         }
         None => w.u8(0),
     }
@@ -619,6 +658,8 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     let blade = Anatomy {
         span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
         outline: [
+            r.f32()?,
+            r.f32()?,
             r.f32()?,
             r.f32()?,
             r.f32()?,
@@ -867,9 +908,12 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     let organ = match r.u8()? {
         0 => None,
         1 => Some(read_foliage(r)?),
-        2 => {
+        flag @ (2 | 3) => {
             let mut organ = read_foliage(r)?;
             organ.instances.development = r.items(organ.instances.len())?;
+            if flag == 3 {
+                organ.instances.scales = r.items(organ.instances.len())?;
+            }
             Some(organ)
         }
         flag => {
@@ -890,6 +934,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
             curve,
             foliage,
             organ,
+            thorns: None,
             bounds,
             motion,
         },
@@ -915,7 +960,7 @@ mod tests {
             .iter()
             .any(|run| !run.trunk && run.count >= 2 && run.largest_radius < 0.014));
         let packed = HeroMesh::packed(Arc::new(full)).unwrap();
-        let sent = refine_hero(&session).unwrap();
+        let sent = refine_hero(&session, None).unwrap();
         assert_eq!(sent, encode_detail(&packed).unwrap());
         // A pack that brings its detail along brings the very same.
         for full_wood in [false, true] {
@@ -924,8 +969,10 @@ mod tests {
                 hero: true,
                 ..PackedAs::default()
             };
-            let (_, hero) = pack_session(&session, how).unwrap();
-            assert!(hero.is_some_and(|hero| hero == sent), "{full_wood}");
+            let year = pack_session(&session, how).unwrap();
+            assert!(year.hero.is_some_and(|hero| hero == sent), "{full_wood}");
+            let again = refine_hero(&session, year.widths.as_deref());
+            assert!(again.unwrap() == sent, "{full_wood}, with what it kept");
         }
     }
 
@@ -941,7 +988,7 @@ mod tests {
                 let packed = |clustered| {
                     let mesh = session.drawn_to_pack(age, Detail::FULL, clustered).unwrap();
                     let blade = anatomy(&mesh.foliage.element).unwrap();
-                    let crowns = Crowns::of(&mesh, false).unwrap();
+                    let crowns = Crowns::of(&mesh, false, &GroupWidths::default()).unwrap();
                     let tree = PackedTree::grouped(&mesh, blade, false, &crowns).unwrap();
                     let bytes = encode_packed_tree(&tree, &mesh.foliage.element).unwrap();
                     (mesh.curve.runs, bytes)

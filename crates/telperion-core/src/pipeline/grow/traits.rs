@@ -81,6 +81,7 @@ impl GrowthTraits {
             upturn_half_m: f.upturn_half_m,
             twig_radial_scale: f.twig_radial_scale,
             neighbour_closeness: f.neighbour_closeness,
+            neighbour_height: f.neighbour_height,
             primary_radius_m: f.primary_radius_m,
             secondary_growth: f.secondary_growth,
             cauline_frac: f.cauline_frac,
@@ -107,6 +108,11 @@ impl GrowthTraits {
             twig_slenderness: f.twig_slenderness,
             shoot_hardening: f.shoot_hardening,
             thorn_length: f.thorn_length,
+            prickle_density: f.prickle_density,
+            prickle_length: f.prickle_length,
+            prickle_hook: f.prickle_hook,
+            prickle_life: f.prickle_life,
+            prickle_early: f.prickle_early,
             dead_wood_years_per_cm: f.dead_wood_years_per_cm,
             limb_moe_share: w.limb_moe_share,
             creep_ratio: w.creep_ratio,
@@ -178,6 +184,7 @@ pub struct ModelConstants {
 }
 
 impl Default for ModelConstants {
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     fn default() -> Self {
         Self {
             alpha_p: 2.0,
@@ -285,6 +292,7 @@ pub struct Traits {
     pub upturn_half_m: f64,
     pub twig_radial_scale: f64,
     pub neighbour_closeness: f64,
+    pub neighbour_height: f64,
     pub primary_radius_m: f64,
     pub secondary_growth: f64,
     pub cauline_frac: f64,
@@ -311,6 +319,11 @@ pub struct Traits {
     pub twig_slenderness: f64,
     pub shoot_hardening: f64,
     pub thorn_length: f64,
+    pub prickle_density: f64,
+    pub prickle_length: f64,
+    pub prickle_hook: f64,
+    pub prickle_life: f64,
+    pub prickle_early: f64,
     pub dead_wood_years_per_cm: f64,
     pub limb_moe_share: f64,
     pub creep_ratio: f64,
@@ -320,6 +333,12 @@ pub struct Traits {
 }
 
 impl Traits {
+    /// How closely the neighbours stood it grew up among, and how tall they
+    /// are as a share of its own height.
+    pub(super) fn neighbours(&self) -> [f64; 2] {
+        [self.neighbour_closeness, self.neighbour_height]
+    }
+
     pub(super) fn clearance_scale(&self) -> f64 {
         (self.height_scale / 2.).min(1.)
     }

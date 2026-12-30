@@ -913,6 +913,17 @@ Flattens shoot foliage orientation and placement from 3D radial scatter (0, dorm
 - dormant: `cauline` zero, or every shoot ends in fronds
 - blend: linear; tuning: `canopy_spray_flatten` (flattens shoot foliage from 3D radial scatter into planar, overlapping, forward-imbricated conifer branchlet sprays), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/canopy/sideBudBreak`
+
+How readily the side buds of a forked shoot open, as the share of them that do. Those near the tip open first, and those on the shoot itself before those on its branches, so with fewer open a shoot is a few long cords with air between them. A bud that opens grows its branch out by degree. Every bud opens at one, and at zero the shoot is a single cord.
+
+- real, share, [0, 1], default 1
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 22, as invalid input `side bud break`
+- dormant: `cauline` zero, or every shoot ends in fronds, or broad leaves, or no leaf pressed to its shoot (`scaleAppress` zero), or a card
+- note: Leaves too long for a branch of the shoot keep its buds closed at any value.
+- blend: linear; tuning: `canopy_side_bud_break` (how readily the side buds of a shoot of scales or awls open, from a single cord at zero to every branch at one), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/canopy/oppositeLeaves`
 
 Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spiral, 1 opposite 180-degree pairs rotating 90 degrees at each successive station while conserving modeled optical leaf area); dormant at zero.
@@ -1105,6 +1116,26 @@ How blunt the lobes end, the rays of a palmate leaf and the lobes along a midrib
 - dormant: `lobeCount` or `lobeDepth` zero, and `palmate` zero
 - blend: linear; tuning: `leaf_lobe_bluntness` (how blunt lobes and rays end, pointed at zero and round at one), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/element/cordation`
+
+How much of the blade's length lies behind the end of its stalk, in two lobes with a notch between them, as a lime's or a redbud's: its margin went on growing back past the stalk. At zero the blade begins where the stalk ends.
+
+- real, share, [0, 0.3], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 16, as invalid input `leaf cordation`
+- dormant: `card` or needle
+- blend: linear; tuning: `leaf_cordation` (how far the blade grows back past the end of its stalk, in two lobes with a notch between them; zero is no notch), window its bounds (validated bound), steps 0.03 and 0.06
+
+### `/element/acumination`
+
+How much of the blade's length its tip runs out in a narrow point, as a sacred fig's or a lime's: the tip went on growing after the blade beside it had stopped. It has no teeth. At zero the blade closes as `tipSharpness` says.
+
+- real, share, [0, 0.35], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 17, as invalid input `leaf acumination`
+- dormant: `card`, needle or `palmate` one
+- blend: linear; tuning: `leaf_acumination` (how much of the blade's length its tip runs out in a narrow point; zero is no such point), window its bounds (validated bound), steps 0.04 and 0.08
+
 ### `/element/palmate`
 
 How far the blade is laid out about main veins that leave the stalk together, instead of along one midrib. `mainVeins` counts them and `lobeDepth` cuts between them.
@@ -1157,7 +1188,7 @@ Flat blade at 0, four-sided shaft at 1, or its open lower half on a blade of two
 
 ### `/element/scaleAppress`
 
-Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap). A shoot whose leaves close on it forks, fully from 0.25, where they are short enough to clothe a branch of it.
+Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap). A shoot whose leaves close on it forks, fully from 0.25, where they are short enough to clothe a branch of it and its side buds open (`sideBudBreak`).
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
@@ -3189,7 +3220,7 @@ A stamen's length in metres, from the floret's centre.
 
 A stamen's width in metres.
 
-- real, m, [0.00001, 0.01], default 0.0004
+- real, m, [0.00001, 0.05], default 0.0004
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 19, as invalid input `bloom stamen width`
 - dormant: no flowering, or `stamens` zero
@@ -3203,6 +3234,26 @@ The share of a flower's stamens that have grown into petals, as in the double fl
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 53, as invalid input `bloom petalody`
 - dormant: no flowering, or `stamens` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/axisGrowth`
+
+Share of its fruit's length a flower's inner petals stand along, in one spiral up its axis. At nought they all stand in one place. A cone's fruit is its thin core. Its radius is `petalLength` times `ovaryExpansion`: more than about half of `stamenLength`, and the core hides the scales.
+
+- real, share of the fruit's length, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 54, as invalid input `bloom axis growth`
+- dormant: no fruit set, or `stamens` or `petalody` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/persistence`
+
+How long a flower's inner petals stay: up to one, for that share of the fruit's time, growing with it as a cone's scales do. They are then as large as `stamenLength` and `stamenWidth` say. Past one, the fruit itself stays that many years: it stands on the limbs' ends, for twigs are shed, on all of them from two years on.
+
+- real, years, [0, 30], default 0
+- read by plan, grow, expand; removed growth path: as the direct build
+- checked: Bloom site, rank 55, as invalid input `bloom persistence`
+- dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/scatter`
@@ -3729,7 +3780,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/stamenWidth` while the group is on; unset, the natural row.
 
-- optional real, m, [0.00001, 0.01], default unset
+- optional real, m, [0.00001, 0.05], default unset
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 19, as invalid input `supernatural bloom stamenWidth`
 - dormant: `/supernatural/enabled` off
@@ -4742,6 +4793,16 @@ How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood.
 - checked: Traits site, rank 23, as invalid value `neighbourCloseness`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/neighbourHeight`
+
+How tall the neighbours stand that `neighbourCloseness` sets round the tree, as a share of its own height, every year of its life. It describes the place and not the species: at 1 they reach the tree's own top, and a tree alone has none. The taller they are, the higher the light begins, so the higher the crown and the shorter the limbs under it.
+
+- real, share, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 56, as invalid value `neighbourHeight`
+- dormant: `neighbourCloseness` zero
+- blend: linear; tuning: none: The place a tree grew up in, set by eye and not a species' trait.
+
 ### `/traits/form/primaryRadiusM`
 
 Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
@@ -4807,7 +4868,7 @@ Representative fine-shoot twig length.
 
 ### `/traits/form/fineShootLeafM2`
 
-Leaf area carried by one fine shoot or rosette frond.
+What the leaves of one fine shoot cover: their area, one side, without what lies behind other leaves of the shoot. The crown is counted, shaded, fed and paid by it, and as many leaves are drawn as cover it. Of a palm it is one frond's whole leaf.
 
 - real, m2, [0.001, 10], default 0.04
 - read by grow, expand; removed growth path: as the direct build
@@ -4985,13 +5046,58 @@ The length of a grown thorn, from its foot to its point. Read where `shootHarden
 - checked: Traits site, rank 50, as invalid value `thornLength`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/prickleDensity`
+
+How many prickles young bark bears, each a cone of cork that stands on the bark alone, as on a kapok's trunk. A trunk's bark widens as it thickens, and only the bark a year adds brings prickles of its own, so those that stand there move apart: a slow old trunk ends up nearly bare. Dormant at zero.
+
+- real, /m², [0, ∞], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 51, as invalid value `prickleDensity`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/prickleLength`
+
+How far a prickle that grows fast stands out of the bark at the age of `prickleLife`. Each adds cork every year at a pace of its own, so the young stand small among the old. On wood thinner than its foot it is as narrow as the wood; one more than three limb radii long stays shorter. Read where `prickleDensity` is above zero.
+
+- real, m, [0.0001, ∞], default 0.04
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 52, as invalid value `prickleLength`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/prickleHook`
+
+How far a prickle's point bends back toward the foot of its limb: at 0 it stands straight out, at 1 it is a rose's hook. Read where `prickleDensity` is above zero.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 53, as invalid value `prickleHook`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/prickleLife`
+
+How long a prickle lasts in the mean before the bark sheds it, wearing down over its last years. Each has its own span, from half of this to one and a half times it. Read where `prickleDensity` is above zero.
+
+- real, yr, [0, ∞], default 25
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 54, as invalid value `prickleLife`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/prickleEarly`
+
+How much of a prickle is a young shoot's own skin, which comes with the shoot and is full grown in its first season, as on a rose's cane; the rest is cork that each year adds, as on a kapok's trunk. At 1 the leafy shoots bear as many as `prickleDensity` says and later rings bring none, so those of a cane stay as they came; at 0 only limbs bear them. Read where `prickleDensity` is above zero.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Traits site, rank 57, as invalid value `prickleEarly`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
 ### `/traits/form/deadWoodYearsPerCm`
 
 How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
 
 - real, yr/cm, [0, ∞], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 51, as invalid value `deadWoodYearsPerCm`
+- checked: Traits site, rank 55, as invalid value `deadWoodYearsPerCm`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

@@ -35,9 +35,9 @@ use cover::Cover;
 pub use crown::cuts_steps;
 use crown::{balance, Choice, Crown, Pieces};
 pub use facing::blade_normals;
-pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
+pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest, CrownWidths};
 use solve::{solved, Widths};
-pub use twigs::{leaf_area, twig_levels, TwigLevel, TwigStick, LEVELS as TWIG_LEVELS};
+pub use twigs::{leaf_area, twig_levels, TwigLevel, TwigStick, TwigWidths, LEVELS as TWIG_LEVELS};
 use wood::{Gather, Wood};
 
 /// The finest groups wanted, in metres; zero for all the steps there are.
@@ -76,8 +76,10 @@ pub struct StepFoliage {
     /// Two floats a vertex, its place on the leaf or the flower
     /// (`Element::coords`).
     pub coords: Vec<f32>,
-    /// The leaf, or the flower, each vertex stands for.
-    pub placements: Vec<u32>,
+    /// What each vertex is varied by: the key of the leaf it stands for
+    /// (`foliage::key`), or its flower's place in the list. Leaves share keys,
+    /// so none finds a leaf again.
+    pub keys: Vec<u32>,
     pub sky_visibility: Vec<u8>,
     /// The first vertex that is a flower's.
     pub flowers: usize,
@@ -341,10 +343,12 @@ impl<'a> Tree<'a> {
         };
         let (wood, tubes) = self.wood(size * (1.0 + leafy), gather);
         let crowns = self.crowns.each_ref();
+        // A tree of so few pieces has none to spare for less than a pixel.
+        let least = if parted { 0.0 } else { (size / 6.0).powi(2) };
         Groups {
             wood,
             tubes,
-            crowns: crowns.map(|c| c.as_ref().map(|c| (c, c.pieces(size * by[0])))),
+            crowns: crowns.map(|c| c.as_ref().map(|c| (c, c.pieces(size * by[0], least)))),
         }
     }
 
@@ -384,7 +388,7 @@ impl<'a> Tree<'a> {
         let lit = self.lit(groups, [twigs, wide]);
         let mut foliage = StepFoliage::default();
         for crown in &groups.crowns {
-            foliage.flowers = foliage.placements.len();
+            foliage.flowers = foliage.keys.len();
             if let Some((c, pieces)) = crown {
                 c.write(pieces, wide, &lit, &mut foliage);
             }

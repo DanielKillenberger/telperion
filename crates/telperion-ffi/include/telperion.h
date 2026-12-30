@@ -528,6 +528,10 @@ TelperionStatus telperion_session_crown_summary(
     const TelperionSession* session,
     TelperionCrownSummary* out_summary
 );
+/* The tree as it stands at `season_age`, or at the session's own age for zero.
+ * A year's shoots grow when its buds open: until then, through autumn and
+ * winter, the tree of the summer before stands. A session that has grown past
+ * that tree refuses the age; the seasonal mesh takes any time of its year. */
 TelperionStatus telperion_session_build_mesh(
     const TelperionSession* session,
     double season_age,
@@ -649,11 +653,86 @@ TelperionStatus telperion_mesh_leaf_element(const TelperionMesh* mesh, Telperion
 TelperionStatus telperion_mesh_leaf_element_lods(const TelperionMesh* mesh, TelperionElementLodView* out_lods);
 TelperionStatus telperion_mesh_organ_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
 TelperionStatus telperion_mesh_organ_element_lods(const TelperionMesh* mesh, TelperionElementLodView* out_lods);
+/* Six floats a vertex of the organ element on a flower whose petals are a cone's scales, else null:
+ * a scale's foot, and the turn about it that shuts the scale (axis times radians). Borrowed like the element. */
+const float* telperion_mesh_organ_hinges(const TelperionMesh* mesh);
 /* Borrowed per-organ opening draws in [0, 1) (-1.0 for rachis, up to 2 in the axil of a frond that flowers all year) for seasonal meshes; count is 0 on single-phase builds. */
 TelperionStatus telperion_mesh_organ_opening_draws(
     const TelperionMesh* mesh,
     const float** out_draws,
     uint32_t* out_count
+);
+typedef struct TelperionFruit TelperionFruit;
+/* What a flowering tree's flowers and fruit are drawn from through the year (docs/unreal-plugin.md),
+ * on its own: it outlives the mesh, and a worker may lay it while the tree is cut or freed.
+ * telperion_mesh_fruit gives null without flowers and on a single-phase build; free it
+ * with telperion_fruit_free. Times are in years. On a tree that bears no fruit organ_count is 0,
+ * for its flowers stay where they were built. A flower's or rachis's year, in the order of the
+ * organs of telperion_mesh_foliage:
+ *   opening   where in the spread of openings it opens (-1 on a rachis)
+ *   along     where on its rachis its stalk leaves it, 0 to 1
+ *   axis      the organ that is its rachis, UINT32_MAX without one
+ *   sets      the size its fruit comes to, as a share of its flower's
+ *   comes, gone  while anything stands on its stalk, since the tree began to flower
+ *   age       how old its fruit is when the tree begins to flower
+ *   table     the table that fruit is read in; 0 is one gone within its year
+ *   before_years, before_table  how much older the fruit before it is, and its table
+ *             (-1 without one): it hangs until this one's flower opens */
+typedef struct TelperionOrganYear {
+    float opening;
+    float along;
+    uint32_t axis;
+    float sets;
+    float comes;
+    float gone;
+    float age;
+    int32_t table;
+    float before_years;
+    int32_t before_table;
+} TelperionOrganYear;
+/* `stages`: table_count tables of `stretches` rows of `samples` pairs of float4: petals,
+ * fruit, ripeness, standing scales; how far those are open, the age the row begins at, how
+ * long it lasts, 0. Between two samples it is linear. `scales_kept` is how far the inner
+ * petals are scales of the fruit, `load` what a fruit of size one weighs,
+ * `spread` how far apart the first and the last flower open, `lasts` how long all of them
+ * flower: a flower's age is out_aged[0] less its opening times the spread, as a share of a year. */
+typedef struct TelperionFruitView {
+    uint32_t organ_count;
+    const TelperionOrganYear* organs;
+    const float* stages;
+    uint32_t table_count;
+    uint32_t stretches;
+    uint32_t samples;
+    float scales_kept;
+    float load;
+    float spread;
+    float lasts;
+    float skin_rgb[3];
+    float skin_roughness;
+} TelperionFruitView;
+/* Where an organ stands on a day, in tree space (metres, Y up): the way its stalk runs, how
+ * much of it has emerged, and its foot, which on a rachis is told from the point `along` it
+ * as it is drawn. A rachis's own foot is its seat and its axis the way it sets out. */
+typedef struct TelperionOrganPlace {
+    float foot[3];
+    float axis[3];
+    float share;
+} TelperionOrganPlace;
+TelperionStatus telperion_mesh_fruit(const TelperionMesh* mesh, TelperionFruit** out_fruit);
+void telperion_fruit_free(TelperionFruit* fruit);
+/* Borrowed for the lifetime of `fruit`. */
+TelperionStatus telperion_fruit_view(const TelperionFruit* fruit, TelperionFruitView* out_view);
+/* out_aged[0]: the years since such a tree last began to flower, at season_now of the
+ * calendar year. out_aged[1]: the same for this tree, under nothing between its buds'
+ * opening and its flowers'; a fruit's age is that plus its organ's own. */
+TelperionStatus telperion_fruit_age(const TelperionFruit* fruit, double season_now, float out_aged[2]);
+/* Lays every organ as it stands at season_now into out_places, which holds `capacity`, the
+ * organ_count. Any thread may ask. */
+TelperionStatus telperion_fruit_places(
+    const TelperionFruit* fruit,
+    double season_now,
+    TelperionOrganPlace* out_places,
+    uint32_t capacity
 );
 /* What a renderer lays the flowers' stalks from (docs/unreal-plugin.md): lengths in
  * metres, a droop in [-1, 1] (above 0 hangs, below 0 stands) and the linear colours of the
@@ -753,6 +832,12 @@ TelperionStatus telperion_mesh_material_params(
     const TelperionMesh* mesh,
     TelperionUnifiedMaterialParams* out_params
 );
+
+/* Baking and cutting share threads. Without this call the first of either starts one for each
+ * logical core, which leaves none free for a game that runs meanwhile. Call it once, before
+ * them; a later call is refused with TELPERION_ERR_INVALID_ARG. On Linux the threads take the
+ * priority of the thread that calls. */
+TelperionStatus telperion_start_threads(uint32_t count);
 
 /* ---- Runtime Path B Procedural PBR Map Synthesis (zero static bitmaps) ---- */
 /*

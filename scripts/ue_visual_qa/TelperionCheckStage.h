@@ -31,17 +31,21 @@ public:
     FTelperionCheckStage();
     ~FTelperionCheckStage();
 
+    /** A tree that stands. What Setup itself began to build is left running. */
     UTelperionTreeComponent* Plant(const FTelperionSpecimen& Specimen, TFunctionRef<void(UTelperionTreeComponent&)> Setup);
     UTelperionTreeComponent* Plant(const FTelperionSpecimen& Specimen)
     {
         return Plant(Specimen, [](UTelperionTreeComponent&) {});
     }
+    /** A tree as BeginPlay leaves it, still to be made. */
+    UTelperionTreeComponent* Sow(const FTelperionSpecimen& Specimen, TFunctionRef<void(UTelperionTreeComponent&)> Setup);
     /** One frame of the game: the world's tick, or `Instead` of it. */
     FTelperionFrameTime Frame();
     FTelperionFrameTime Frame(TFunctionRef<void()> Instead);
     /** Destroys every tree and collects what they leave. */
     void Clear();
     int32 TreeCount() const;
+    UWorld& GetWorld() const { return *World; }
 
     /** Logs and tallies one check. */
     bool Check(bool bPassed, const FString& What);
@@ -56,10 +60,17 @@ private:
     int32 Skipped = 0;
 };
 
+/** Everything drawn of a tree that the processor keeps, its season included. */
+uint32 DrawnCrc(const UTelperionTreeComponent& Tree);
+
+/** The trees BeginPlay plants: made off the game thread, one after the other, and the same as those made at once. */
+void CheckStart(FTelperionCheckStage& Stage);
 /** The default foliage material's autumn, in pictures. */
 void CheckShedPicture(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
 /** The one box every flower of a tree is culled and given its detail by. */
 void CheckFlowerBounds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry);
+/** Fruit that glides with the season and stays on a cut tree's halves. */
+void CheckFruit(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry);
 /** Where a conifer's shoots change their detail. */
 void CheckShootLevels(FTelperionCheckStage& Stage);
 /** The wood's coarser levels: none too near, and on a felled piece none short of the cut. */

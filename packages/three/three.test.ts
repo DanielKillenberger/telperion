@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Box3, DoubleSide, InstancedMesh, Mesh, Scene, ShaderLib, type BufferGeometry, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
-import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
-import { vary, woodColours } from "./colour";
+import { LEAF_WORDS, leafKey, leafWords, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
+import { counted, vary, woodColours } from "./colour";
 import { bladed } from "./leaf";
 import { KIND } from "./light";
 import { buildThreeTree, outline, TelperionThreeTree } from "./three";
@@ -96,7 +96,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect(foliage).toBeDefined();
     expect(foliage!.count).toBe(output.foliage!.leaves.length / LEAF_WORDS);
     expect(foliage!.count).toBeGreaterThan(0);
-    checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility);
+    checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility, i => leafKey(leafWords(output.foliage!.leaves, i)));
     checkOutline(foliage!, output.foliage!, CUT.has(id));
     same(foliage!.geometry.getAttribute("aAlong").array, bladed(output.foliage!.coords, output.foliage!.indices, output.foliage!.blades));
 
@@ -146,10 +146,10 @@ function checkOutline(mesh: InstancedMesh, foliage: NonNullable<TreeOutput["foli
   expect(kept).toBeLessThan(0.95);
 }
 
-function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, sky: Uint8Array): void {
+function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, sky: Uint8Array, seed = counted): void {
   const shade = mesh.geometry.getAttribute("aShade");
   expect(shade).toMatchObject({ count: mesh.count, itemSize: 4, normalized: true, isInstancedBufferAttribute: true });
-  const drawn = (i: number) => vary(i).map(draw => Math.round(255 * draw));
+  const drawn = (i: number) => vary(seed(i)).map(draw => Math.round(255 * draw));
   expect([...shade.array.slice(0, 8)]).toEqual([255 - sky[0], kind, ...drawn(0), 255 - sky[1], kind, ...drawn(1)]);
   const material = mesh.material as MeshStandardMaterial;
   expect(material.side).toBe(2); // THREE.DoubleSide
@@ -392,6 +392,51 @@ it("lays the stalks of flowers once their file has come, on every flower but a m
     expect(hangs.map((_, i) => array[16 * i] ** 2 + array[16 * i + 1] ** 2 + array[16 * i + 2] ** 2 > 0)).toEqual(hangs.map(own => !own));
     other.dispose();
   }
+});
+
+/** A pine whose every flower has become a cone. */
+function coned(year: number): Family {
+  const family = structuredClone(PRESETS.find(p => p.id === "scots-pine")!);
+  family.age = 12;
+  const bloom = Object.assign(family.bloom, {
+    flowering: 1, florets: 1, rachis: 0, pedicel: 0.006, pedicelWidth: 0.001, lasts: 0.05, stagger: 0, fruitSet: 1, ovaryExpansion: 1, petals: 1,
+    stamens: 64, petalody: 1, axisGrowth: 1, persistence: 1, fruitRipening: 0.6, fruitHang: 0.4, stamenLength: 0.018, stamenWidth: 0.017, open: 88,
+  });
+  bloom.displayPhase = (bloom.opens + year) % 1;
+  return family;
+}
+
+it("turns a cone's scales about their feet, within the sixteen attributes a mesh may have", async () => {
+  const family = coned(0.8), output = engine.build(family, { foliage: true, motion: true });
+  const { hinges, scales, positions, development } = output.organ!;
+  expect(hinges!.length).toBe(2 * positions.length);
+  expect(scales!.length).toBe(2 * development!.length);
+  const tree = buildThreeTree(output, family), flowers = parts(tree).flowers!, { aFoot, aTurn, aPetal } = flowers.geometry.attributes;
+  await tree.ready;
+  const turning = Array.from({ length: aTurn.count }, (_, i) => Math.hypot(aTurn.getX(i), aTurn.getY(i), aTurn.getZ(i)));
+  expect(turning.some(angle => angle > 0.5)).toBe(true);
+  // A vertex is the body's or a scale's, never both.
+  expect(turning.some((angle, i) => angle > 0 && aFoot.getW(i))).toBe(false);
+  expect([aPetal.getW(0) % 256, Math.floor(aPetal.getW(0) / 256)]).toEqual([...scales!.subarray(0, 2)]);
+  for (const material of [flowers.material as Material, flowers.customDepthMaterial!, flowers.customDistanceMaterial!]) {
+    const { vertexShader } = compiled(material);
+    expect(vertexShader).toContain("tree_shut(position - aFoot.xyz");
+    const asked = new Map([...vertexShader.matchAll(/^\s*attribute \w+ ([^;]+);/gm)].flatMap(([, names]) => names.split(/,\s*/).map(name => [name, 1] as const)));
+    // Position, normal and the four columns of the instance come from Three.js.
+    expect(asked.size + 6).toBeLessThanOrEqual(16);
+  }
+  const { vertexShader, fragmentShader } = compiled(flowers.material as Material);
+  expect(vertexShader).toContain("tree_cone_stalk(aAlong.xy, instanceMatrix, aStage.w, stalkRows)");
+  expect(fragmentShader).toContain("tree_scale(fruitColour, fruitRgb,");
+  tree.dispose();
+});
+
+it("gives every file of shader text names of its own, since one shader may hold several", async () => {
+  const files = await Promise.all([import("./light.generated"), import("./bark-wgsl.generated"), import("./stalk.generated"), import("./cone.generated"), import("./cut-wgsl.generated")]);
+  const texts = files.flatMap(file => Object.values(file).filter(text => /\bfn /.test(text)));
+  expect(texts.length).toBe(files.length);
+  const names = texts.flatMap(text => [...new Set([...text.matchAll(/\b(?:fn |struct |const |var<private> ?)(\w+)/g)].map(([, name]) => name))]);
+  expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
 });
 
 it("develops ripe skin in the same Three.js instanced flower and shadow draw", async () => {

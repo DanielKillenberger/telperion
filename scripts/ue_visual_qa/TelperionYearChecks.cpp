@@ -50,22 +50,24 @@ namespace
         Component->GetMaterial(0)->GetVectorParameterValue(FMaterialParameterInfo(Name), Out);
         return Out;
     }
+}
 
-    /** Everything drawn of the tree, its season included. */
-    uint32 DrawnCrc(const UTelperionTreeComponent& Tree)
+uint32 DrawnCrc(const UTelperionTreeComponent& Tree)
+{
+    const UStaticMeshComponent* Wood = Tree.GetWoodStaticMeshComponent();
+    const UInstancedStaticMeshComponent* Leaves = Tree.GetLeafInstancesComponent();
+    uint32 Crc = CrcOf(Leaves, CrcOf(Wood->GetStaticMesh(), 0u));
+    Crc = CrcOf(Tree.GetRachisInstancesComponent(), CrcOf(Tree.GetFlowerInstancesComponent(), Crc));
+    for (const UStaticMeshComponent* Piece : Tree.GetLeafShadowPieces())
     {
-        const UStaticMeshComponent* Wood = Tree.GetWoodStaticMeshComponent();
-        const UInstancedStaticMeshComponent* Leaves = Tree.GetLeafInstancesComponent();
-        uint32 Crc = CrcOf(Leaves, CrcOf(Wood->GetStaticMesh(), 0u));
-        Crc = CrcOf(Tree.GetRachisInstancesComponent(), CrcOf(Tree.GetFlowerInstancesComponent(), Crc));
-        for (const UStaticMeshComponent* Piece : Tree.GetLeafShadowPieces())
-        {
-            Crc = CrcOf(Piece->GetStaticMesh(), FCrc::TypeCrc32(Piece->ShouldComponentAddToScene(), Crc));
-        }
-        Crc = FCrc::TypeCrc32(VectorOf(Leaves, TEXT("LeafPhase")), Crc);
-        return FCrc::TypeCrc32(VectorOf(Leaves, TEXT("SeasonLeafParams")), Crc);
+        Crc = CrcOf(Piece->GetStaticMesh(), FCrc::TypeCrc32(Piece->ShouldComponentAddToScene(), Crc));
     }
+    Crc = FCrc::TypeCrc32(VectorOf(Leaves, TEXT("LeafPhase")), Crc);
+    return FCrc::TypeCrc32(VectorOf(Leaves, TEXT("SeasonLeafParams")), Crc);
+}
 
+namespace
+{
     uint32 PoseCrc(const UTelperionTreeComponent& Tree)
     {
         const TelperionLimbPose* Poses = nullptr;
@@ -392,7 +394,7 @@ namespace
             const TStrongObjectPtr<UStaticMesh> Cube(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
             const TStrongObjectPtr<UStaticMesh> Cone(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")));
             const TPair<const TCHAR*, TFunction<void(UTelperionTreeComponent&)>> Changes[] = {
-                { TEXT("coarser far leaves are asked for"), [](UTelperionTreeComponent& T) { T.FoliageLodPixelError = 1.0f; } },
+                { TEXT("coarser far leaves are asked for"), [](UTelperionTreeComponent& T) { T.FoliageLodPixelError = 6.4f; } },
                 { TEXT("the merged shadow is turned off"), [](UTelperionTreeComponent& T) { T.bUseMergedFoliageRayTracingProxy = false; } },
                 { TEXT("the wood's far levels are turned off"), [](UTelperionTreeComponent& T) { T.bEnableMultiLodWood = false; } },
                 { TEXT("the thin wood is left out"), [](UTelperionTreeComponent& T) { T.MinWoodRadiusMeters = 0.02f; } },

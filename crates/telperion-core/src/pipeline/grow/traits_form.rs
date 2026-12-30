@@ -128,6 +128,14 @@ crate::catalogue::rows! {
             wire: 498, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// How tall the neighbours stand that `neighbourCloseness` sets round the tree, as a share of its own height, every year of its life. It describes the place and not the species: at 1 they reach the tree's own top, and a tree alone has none. The taller they are, the higher the light begins, so the higher the crown and the shorter the limbs under it.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_neighbour_height"))]
+        pub neighbour_height: f64 = "neighbourHeight" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 534, check: value(Site::Traits, 56, "neighbourHeight"), growth: Growth::Same,
+            applies: "`neighbourCloseness` zero",
+            blend: Blend::Linear,
+            dial: Dial::Excluded("The place a tree grew up in, set by eye and not a species' trait."),
+        },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
         pub primary_radius_m: f64 = "primaryRadiusM" "m" Bounds::closed(0.001, 1.0) => [Grow] {
             wire: 344, check: value(Site::Traits, 24, "primaryRadiusM"), growth: Growth::Same,
@@ -163,7 +171,9 @@ crate::catalogue::rows! {
             wire: 350, check: value(Site::Traits, 30, "fineShootLenM"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Leaf area carried by one fine shoot or rosette frond.
+        /// What the leaves of one fine shoot cover: their area, one side, without what lies behind
+        /// other leaves of the shoot. The crown is counted, shaded, fed and paid by it, and as many
+        /// leaves are drawn as cover it. Of a palm it is one frond's whole leaf.
         pub fine_shoot_leaf_m2: f64 = "fineShootLeafM2" "m2" Bounds::closed(0.001, 10.0) => [Grow, Expand] {
             wire: 351, check: value(Site::Traits, 31, "fineShootLeafM2"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
@@ -283,10 +293,40 @@ crate::catalogue::rows! {
             wire: 516, check: value(Site::Traits, 50, "thornLength"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// How many prickles young bark bears, each a cone of cork that stands on the bark alone, as on a kapok's trunk. A trunk's bark widens as it thickens, and only the bark a year adds brings prickles of its own, so those that stand there move apart: a slow old trunk ends up nearly bare. Dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub prickle_density: f64 = "prickleDensity" "/m²" Bounds::at_least(0.0) => [Expand] {
+            wire: 517, check: value(Site::Traits, 51, "prickleDensity"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How far a prickle that grows fast stands out of the bark at the age of `prickleLife`. Each adds cork every year at a pace of its own, so the young stand small among the old. On wood thinner than its foot it is as narrow as the wood; one more than three limb radii long stays shorter. Read where `prickleDensity` is above zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_prickle_length"))]
+        pub prickle_length: f64 = "prickleLength" "m" Bounds::at_least(crate::ranges::LEAST_THORN) => [Expand] {
+            wire: 518, check: value(Site::Traits, 52, "prickleLength"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How far a prickle's point bends back toward the foot of its limb: at 0 it stands straight out, at 1 it is a rose's hook. Read where `prickleDensity` is above zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub prickle_hook: f64 = "prickleHook" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 519, check: value(Site::Traits, 53, "prickleHook"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How long a prickle lasts in the mean before the bark sheds it, wearing down over its last years. Each has its own span, from half of this to one and a half times it. Read where `prickleDensity` is above zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_prickle_life"))]
+        pub prickle_life: f64 = "prickleLife" "yr" Bounds::at_least(0.0) => [Expand] {
+            wire: 520, check: value(Site::Traits, 54, "prickleLife"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How much of a prickle is a young shoot's own skin, which comes with the shoot and is full grown in its first season, as on a rose's cane; the rest is cork that each year adds, as on a kapok's trunk. At 1 the leafy shoots bear as many as `prickleDensity` says and later rings bring none, so those of a cane stay as they came; at 0 only limbs bear them. Read where `prickleDensity` is above zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub prickle_early: f64 = "prickleEarly" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 536, check: value(Site::Traits, 57, "prickleEarly"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
         /// How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
         #[cfg_attr(feature = "json", serde(default))]
         pub dead_wood_years_per_cm: f64 = "deadWoodYearsPerCm" "yr/cm" Bounds::at_least(0.0) => [Grow] {
-            wire: 521, check: value(Site::Traits, 51, "deadWoodYearsPerCm"), growth: Growth::Same,
+            wire: 521, check: value(Site::Traits, 55, "deadWoodYearsPerCm"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
     }
@@ -320,6 +360,7 @@ impl Default for FormTraits {
             upturn_half_m: 1.0,
             twig_radial_scale: 0.0,
             neighbour_closeness: 0.1,
+            neighbour_height: crate::ranges::default_neighbour_height(),
             primary_radius_m: 0.006,
             secondary_growth: 1.0,
             cauline_frac: 1.0,
@@ -346,6 +387,11 @@ impl Default for FormTraits {
             twig_slenderness: crate::ranges::default_twig_slenderness(),
             shoot_hardening: 0.0,
             thorn_length: crate::ranges::default_thorn_length(),
+            prickle_density: 0.0,
+            prickle_length: crate::ranges::default_prickle_length(),
+            prickle_hook: 0.0,
+            prickle_life: crate::ranges::default_prickle_life(),
+            prickle_early: 0.0,
             dead_wood_years_per_cm: 0.0,
             crown_arrest: 0.0,
         }

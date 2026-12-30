@@ -1,6 +1,7 @@
 //! Leaf prefix state and resolution (fn-389): slices the crown's
 //! golden-ratio-ordered placements to a whole-crown prefix while preserving
 //! projected area.
+use telperion_core::foliage::Develops;
 use telperion_core::math::Vec3;
 
 use super::{frame, CrownHead};
@@ -57,7 +58,7 @@ impl Prefix {
 
     /// Updates crown bounds and peak leaf scale from a newly submitted crown.
     pub(crate) fn submit(&mut self, crown: &CrownHead) {
-        self.developing = crown.developing;
+        self.developing = crown.develops != Develops::Not;
         self.overlap = crown.overlap;
         self.max_leaf_scale = crown.max_leaf_scale;
         let reference = crown.reference;

@@ -46,11 +46,11 @@ fn dark_ends(seed: u32, sunny: &mut [usize; 2]) -> f64 {
         tree_with_owners(&g.arena, &g.light, &g.sagged, 12, s.traits(), &input).unwrap();
 
     let light = |i: usize| g.light.sample(g.arena.segs[i].midpoint_v3());
-    let mut leaves: Vec<_> = (0..g.arena.segs.len())
+    let leaves: Vec<_> = (0..g.arena.segs.len())
         .filter(|&i| g.arena.segs[i].alive())
         .map(|i| (light(i), g.arena.seg_leaf_area(i)))
         .collect();
-    let mark = well_lit(&mut leaves);
+    let mark = well_lit(&leaves).unwrap();
     let of = |node: u32| {
         let mut n = node as usize;
         while n >= tree.crossover {
@@ -86,12 +86,14 @@ fn old_wood_flowers_without_light_of_its_own() {
     let old = Buds {
         lateral: 0.,
         old: 0.8,
+        ..Buds::default()
     };
     assert_eq!(old.share(0.1, 20., 0.), old.share(0.1, 20., 1.));
     assert!(old.share(0.1, 20., 0.) > 0.5);
     let young = Buds {
         lateral: 0.8,
         old: 0.,
+        ..Buds::default()
     };
     assert_eq!(young.share(0.002, 1., 0.), 0.);
     assert!(young.share(0.002, 1., 0.5) < young.share(0.002, 1., 1.));
@@ -99,6 +101,6 @@ fn old_wood_flowers_without_light_of_its_own() {
 
 #[test]
 fn one_leader_above_the_crown_does_not_set_the_mark() {
-    let mut leaves = [(0.98, 0.1), (0.4, 1.0), (0.38, 1.0), (0.1, 5.0)];
-    assert_eq!(well_lit(&mut leaves), 0.4);
+    let leaves = [(0.98, 0.1), (0.4, 1.0), (0.38, 1.0), (0.1, 5.0)];
+    assert_eq!(well_lit(&leaves).unwrap(), 0.4);
 }

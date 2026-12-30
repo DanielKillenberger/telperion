@@ -140,6 +140,7 @@ const sculpt: Record<string, SculptRow[]> = {
   ],
   Trunk: [
     ["Grown among neighbours", "/traits/form/neighbourCloseness", [0, 1], undefined, ["in the open", "in a dense wood"]],
+    ["Height of the neighbours", "/traits/form/neighbourHeight", [0, 1], undefined, ["far below it", "as tall as the tree"]],
     ["New shoot radius", "/traits/form/primaryRadiusM", [0.001, 0.03]],
     ["Shoot bend", "/traits/form/wanderRadPerM", [0, 1]],
     ["Width at the roots", "/surface/flareRadius"],

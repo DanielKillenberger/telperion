@@ -102,10 +102,11 @@ impl Grown {
         let (raw_element, twig) = planned(&inputs)?;
         let (element, axis, _) = super::stage::leaf_element(&tree, &inputs.plan, raw_element)?;
         let reference = Reference::grown(&tree, inputs.plan.reach.clone()?);
+        let sheet = inputs.plan.canopy.leaflet_join > 0.;
         Ok(Expansion {
             tree,
             inputs,
-            element: super::foliage::complete(element, axis.mates()),
+            element: super::foliage::complete(element, axis.mates(), sheet),
             twig,
             reference,
         })
@@ -126,7 +127,8 @@ pub struct Expansion {
 #[cfg(feature = "geometry")]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LeafArea {
-    /// What the grower counted, and shaded the crown with.
+    /// What the grower counted, and shaded the crown with: what its leaves
+    /// cover.
     pub carried: f64,
     /// Each placement by the leaf that is placed. The smaller blades that
     /// `axillaryFlush` adds beside it are neither counted by the grower nor
@@ -134,6 +136,8 @@ pub struct LeafArea {
     pub drawn: f64,
     /// The share of a whole shoot the species' twigs have room for.
     pub share: f64,
+    /// What a leaf or a needle shoot covers of its own leaf.
+    pub cover: f64,
     /// Placements: one a needle shoot, one a broad leaf.
     pub placed: usize,
 }
@@ -205,7 +209,7 @@ impl Expansion {
         let raw = foliage::build_element(plan.element)?;
         let (drawn, axis, whole) = super::stage::leaf_element(&self.tree, plan, raw)?;
         let one = super::grow::spray::element_optical_area(whole.as_ref().unwrap_or(&drawn));
-        let share = axis.share;
+        let (share, cover) = (axis.share, axis.cover);
         let prepared = super::stage::Prepared {
             axis,
             element: Some(drawn),
@@ -216,7 +220,7 @@ impl Expansion {
             ms: 0.,
         };
         let placed = super::drawn::carried_sprays(
-            &self.tree, &crown, plan, &prepared, 1., None, None, None, None,
+            &self.tree, &crown, plan, &prepared, 1., None, None, None, None, None,
         )?;
         let size = |leaf: &foliage::Leaf| placed.reference.scale(*leaf) / crown.scale;
         let sizes = placed.leaves.iter().map(|leaf| size(leaf).powi(2));
@@ -224,6 +228,7 @@ impl Expansion {
             carried: crown.total_leaf,
             drawn: sizes.sum::<f64>() * one,
             share,
+            cover,
             placed: placed.leaves.len(),
         }))
     }

@@ -274,7 +274,7 @@ fn fronds<'t>(
     let (fronds, steps) = (p.rosette_fronds, spacing(p));
     let oldest = (fronds - 1.).max(0.);
     let total = fronds + skirt(p);
-    let (normal, binormal) = frame(rosette.axis);
+    let (normal, binormal) = spiral(rosette.axis);
     let (rosette, p) = (*rosette, *p);
     let stem = stem_node(tree, &rosette);
     let mut above = 0.0;
@@ -473,10 +473,12 @@ pub(super) fn clothe(
         let from = out.leaves.len();
         let mut rng = stream(seed, stem, &frond);
         let (at, heading, radial) = (frond.at, frond.heading, frond.radial);
+        let key = frond_key(stem_node(tree, &rosette), frond.serial);
         if super::joined::sheeted(p) > 0. {
             reserve(out, 1, apex)?;
             let leaf = (table, count, frond.split, stalk);
             joined(at, heading, leaf, sheet, &mut rng, (wedge, out))?;
+            out.key(from, key);
         } else {
             reserve(out, count, apex)?;
             fan(
@@ -488,10 +490,10 @@ pub(super) fn clothe(
                 (&mut rng, None),
                 (wedge, out),
             )?;
+            out.key(from, key);
             // The leaflets it has lost, those at its foot first. A lone blade
             // is no leaflet.
             let grouped = count > 1 && apex.rachis_length > 0.;
-            let key = frond_key(stem_node(tree, &rosette), frond.serial);
             // Nothing renews a dead one's: they go on falling, all alike.
             let whole = (-DEAD_LOSS * p.leaflet_loss * frond.past).exp_fixed();
             for leaf in (0..count).filter(|_| grouped) {
@@ -641,10 +643,8 @@ pub(super) fn lone(split: &Split, p: &CanopyParams) -> f64 {
     split.segment(0, 1, p.rachis_length, p.size * split.unit).1
 }
 
-/// Two unit vectors square to `axis` and to each other: the frame a spiral is
-/// turned in and a rachis is arched out of. One frame a stem, taken on the
-/// apex's own axis: the reference is a vanishing vector on a near-vertical
-/// trunk, so a frame per node would scatter a lattice's phase.
+/// Two unit vectors square to `axis` and to each other: the frame a rachis is
+/// arched out of. The reference is a vanishing vector on a near-vertical axis.
 pub fn frame(axis: Vec3) -> (Vec3, Vec3) {
     let up = Vec3::Y - axis * axis.y;
     let normal = if up.length_squared() > 1e-12 {
@@ -652,6 +652,18 @@ pub fn frame(axis: Vec3) -> (Vec3, Vec3) {
     } else {
         axis.perpendicular()
     };
+    (normal, axis.cross(normal))
+}
+
+/// The frame a crown's spiral is turned in: the world's own sides, tilted as
+/// the axis is, so an upright stem that leans another way turns no crown. One
+/// frame a stem, taken on the apex's own axis.
+pub fn spiral(axis: Vec3) -> (Vec3, Vec3) {
+    let up = 1. + axis.y;
+    if up < 1e-9 {
+        return frame(axis);
+    }
+    let normal = (Vec3::X - (axis + Vec3::Y) * (axis.x / up)).normalized();
     (normal, axis.cross(normal))
 }
 
@@ -696,6 +708,9 @@ fn key(seed: u32, birth: u64, frond: u32) -> u32 {
     z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
     (z ^ (z >> 31)) as u32
 }
+
+#[cfg(all(test, feature = "geometry"))]
+mod year_tests;
 
 #[cfg(test)]
 #[test]

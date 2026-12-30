@@ -43,6 +43,7 @@ fn budding(
         None,
         buds,
         None,
+        None,
     )
     .unwrap();
     (tree, plan, placed, owners)
@@ -128,7 +129,7 @@ fn a_crown_keeps_its_leaves_in_winter_however_they_sit() {
 /// The most a turn of the leaves shifts the share of them that stays.
 fn most_shifted(seed: u32) -> f64 {
     let mut f = Preset::SilverBirch.parameters();
-    (f.skeleton.seed, f.age) = (seed, 12.);
+    (f.skeleton.seed, f.age) = (seed, 13.);
     f.traits.wood.leaf_years = 1.25;
     f.canopy.scatter = 0.;
     let winter = |[upward, outward, forward_lean, lean_rise]: [f64; 4]| {
@@ -141,7 +142,7 @@ fn most_shifted(seed: u32) -> f64 {
             let mut session = crate::mesh::GrowthSession::begin(f.clone()).unwrap();
             session.grow_to(12.).unwrap();
             let count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
-            count(11.5) / count(12.)
+            count(12.5) / count(12.)
         };
         (1..=4).map(share).sum::<f64>() / 4.
     };
@@ -171,14 +172,14 @@ fn the_pose_rows_leave_every_petiole_on_its_twig() {
     let seats = |upward: f64, outward: f64| {
         let mut f = f.clone();
         (f.canopy.upward, f.canopy.outward) = (upward, outward);
-        let (tree, _, placed, owners) = leaves(&f, &tree);
+        let (tree, _, placed, owners) = crate::foliage::recorded(|| leaves(&f, &tree));
         let step = placed.reference.step().length();
         let mut off = 0_f64;
-        for (&leaf, &node) in placed.leaves.iter().zip(&owners) {
+        for (i, &node) in owners.iter().enumerate() {
             let tip = &tree.nodes[node as usize];
             let foot = tree.nodes[tip.parent.unwrap() as usize].position;
             let along = tip.position - foot;
-            let at = placed.reference.position(leaf) - foot;
+            let at = placed.laid(i) - foot;
             let share = (at.dot(along) / along.length_squared()).clamp(0., 1.);
             off = off.max((at - along * share).length());
         }

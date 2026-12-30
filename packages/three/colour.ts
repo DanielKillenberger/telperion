@@ -3,14 +3,15 @@
  * `vary` and `hueShift` are `crates/telperion-render/src/shaders/common.wgsl`'s
  * `vary` and `hue_shift`, and `instanceColours` is the hue and brightness line
  * of `foliage.wgsl`'s fragment: each placement draws two numbers from its own
- * index, turns the base colour about the grey axis by a hue offset between the
- * family's low and high, and scales it by one plus a brightness offset. */
+ * seed, a leaf's key or a flower's index, turns the base colour about the
+ * grey axis by a hue offset between the family's low and high, and scales it
+ * by one plus a brightness offset. */
 
 export type Rgb = readonly [number, number, number];
 /** The family's variation rows: hue offsets in turns, brightness offsets about one. */
 export interface Variation { hueLow: number; hueHigh: number; brightnessLow: number; brightnessHigh: number }
 
-/** Two numbers in [0, 1) a placement draws from its index, as `vary(id)`. */
+/** Two numbers in [0, 1) a placement draws from its seed, as `vary(id)`. */
 export function vary(id: number): [number, number] {
   let h = (Math.imul(id, 747796405) + 2891336453) >>> 0;
   h = Math.imul((h >>> ((h >>> 28) + 4)) ^ h, 277803737) >>> 0;
@@ -31,9 +32,9 @@ export function hueShift([r, g, b]: Rgb, turns: number): [number, number, number
 const mix = (low: number, high: number, t: number) => low + (high - low) * t;
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 
-/** The linear colour of one placement: `base` varied by its index. */
-export function placementColour(index: number, base: Rgb, v: Variation): [number, number, number] {
-  const [h, l] = vary(index);
+/** The linear colour of one placement: `base` varied by its seed. */
+export function placementColour(seed: number, base: Rgb, v: Variation): [number, number, number] {
+  const [h, l] = vary(seed);
   const brightness = 1 + mix(v.brightnessLow, v.brightnessHigh, l);
   const [r, g, b] = hueShift(base, mix(v.hueLow, v.hueHigh, h));
   return [unit(r * brightness), unit(g * brightness), unit(b * brightness)];
@@ -50,9 +51,28 @@ export function woodColours(ages: Uint8Array, bark: Rgb, mature: Rgb, shoot: Rgb
   return out;
 }
 
+/** A prickle's cork above its foot, `THORN_CORK` of `thorn.wgsl`. */
+const CORK: Rgb = [0.29, 0.255, 0.22];
+
+/** Three linear floats a vertex of a prickle, from the bark's own colour at its
+ * foot to cork a third of the way up, as `foliage.wgsl` colours one. */
+export function corkColours(up: Float32Array, bark: Rgb): Float32Array {
+  const out = new Float32Array(up.length * 3);
+  for (let i = 0; i < out.length; i++) {
+    const c = i % 3, t = unit(up[(i - c) / 3] / 0.35);
+    out[i] = mix(bark[c], CORK[c], t * t * (3 - 2 * t));
+  }
+  return out;
+}
+
+/** What placement `i` is varied by. */
+export type Seed = (i: number) => number;
+/** A flower's: its place in the list. */
+export const counted: Seed = i => i;
+
 /** Three linear floats a placement, `placementColour`'s. */
-export function instanceColours(count: number, base: Rgb, v: Variation): Float32Array {
+export function instanceColours(count: number, base: Rgb, v: Variation, seed = counted): Float32Array {
   const out = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) out.set(placementColour(i, base, v), i * 3);
+  for (let i = 0; i < count; i++) out.set(placementColour(seed(i), base, v), i * 3);
   return out;
 }

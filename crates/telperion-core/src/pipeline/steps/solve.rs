@@ -1,7 +1,14 @@
 //! How wide the pieces of a step are to be drawn for it to show what the tree
 //! does: solved by trying, since they hide one another.
-use super::cover::Cover;
+use super::cover::{Cover, BANDS};
 use crate::math::Transcendental;
+
+/// The most tries for the widths of a crown, and the share of its samples that
+/// may still be off: height by height, and in all.
+const TRIES: usize = 5;
+const CLOSE_ENOUGH: [f64; 2] = [0.03, 0.003];
+/// What a crown's cover gains by a width, as a power of it.
+const GAIN: f64 = 0.75;
 
 /// The width at which `draw` over `under` covers `area` samples. Wider pieces
 /// cover more, though ever less than in step, so each try leads to the next,
@@ -26,6 +33,61 @@ pub(super) fn solved(area: f64, under: &Cover, from: f64, draw: &dyn Fn(f64, &mu
         wide = (wide + (wanted - added) / gain).clamp(-3.0, 3.0);
     }
     wide.exp_fixed()
+}
+
+/// A width at each height of a crown, from one to the next without a step.
+#[derive(Clone, Copy)]
+pub(super) struct Tapered(pub(super) [f64; BANDS]);
+
+impl Tapered {
+    /// The same width all the way up.
+    pub(super) fn even(wide: f64) -> Self {
+        Self([wide.ln_fixed(); BANDS])
+    }
+
+    /// The width at so many bands from the middle of the lowest.
+    pub(super) fn at(&self, band: f64) -> f64 {
+        let band = band.clamp(0.0, (BANDS - 1) as f64);
+        let low = (band as usize).min(BANDS - 2);
+        let [a, b] = [self.0[low], self.0[low + 1]];
+        (a + (b - a) * (band - low as f64)).exp_fixed()
+    }
+}
+
+/// The widths at which what `draw` draws covers the samples `wanted` at every
+/// height: one for the whole crown would leave a slim middle bare and make up
+/// for it at the tip. The search begins at `from`.
+pub(super) fn tapered(
+    wanted: [f64; BANDS],
+    empty: &Cover,
+    from: Tapered,
+    draw: &dyn Fn(&Tapered, &mut Cover),
+) -> Tapered {
+    let mut wide = from;
+    let whole = wanted.iter().sum::<f64>().max(1.0);
+    // A band of few samples hardly pulls.
+    let few = 0.05 * whole / BANDS as f64;
+    for _ in 0..TRIES {
+        let mut cover = empty.clone();
+        draw(&wide, &mut cover);
+        let got = cover.bands();
+        let off: f64 = wanted.iter().zip(&got).map(|(w, g)| (w - g).abs()).sum();
+        let all = got.iter().sum::<f64>().max(1.0);
+        if off < CLOSE_ENOUGH[0] * whole {
+            if (all - whole).abs() < CLOSE_ENOUGH[1] * whole {
+                break;
+            }
+            let short = (whole / all).ln_fixed() / GAIN;
+            wide.0.iter_mut().for_each(|wide| *wide += short);
+            continue;
+        }
+        for (wide, (w, g)) in wide.0.iter_mut().zip(wanted.iter().zip(&got)) {
+            let short = ((w + few) / (g + few)).ln_fixed() / GAIN;
+            // Where nothing is missing the pieces shrink, but never to nothing.
+            *wide = (*wide + short).clamp(-3.0, 3.0);
+        }
+    }
+    wide
 }
 
 /// The widths of the twigs and of the leaves, and what is known of them.

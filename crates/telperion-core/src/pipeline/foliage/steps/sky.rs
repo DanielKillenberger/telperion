@@ -1,6 +1,12 @@
 //! What an element hides of the sky behind it, seen from all around.
 use super::{part::Part, Element, Vec3};
-use crate::pipeline::foliage::margin::{between, Cut};
+use crate::{
+    math::Transcendental,
+    pipeline::foliage::{
+        canopy::GOLDEN_TURN,
+        margin::{between, Cut},
+    },
+};
 
 /// The sky an element hides, seen from the six axes of an icosahedron.
 pub(in super::super) struct Sky {
@@ -8,12 +14,101 @@ pub(in super::super) struct Sky {
     high: Vec3,
 }
 
+/// How much of the sky an element hides, against what its leaves would hide
+/// lying apart: 1 for a flat leaf, and less the more of it lies behind itself.
+/// Leaves on needles thick enough to stand out all round reach 1 as well. The
+/// coarser levels hide another share, so the finest is looked at, from the
+/// fewer sides the more triangles it has.
+pub(in crate::pipeline) fn cover(e: &Element) -> f64 {
+    let triangles = (e.indices.len() / 3).max(1);
+    seen_from(e, (LOOKS / triangles).clamp(3, 24))
+}
+
+/// One side of the leaf over the surface that draws it.
+fn side(e: &Element) -> f64 {
+    e.anatomy.as_ref().map_or(1., |a| a.share.side)
+}
+
+/// The triangles `cover` looks at, all sides together. A shoot of so many that
+/// only three sides are left is bushy, and hides nearly the same from each.
+const LOOKS: usize = 300_000;
+
+/// `cover` from so `many` directions. The leaves lying apart are counted by the
+/// same cells as the sky they hide, so a leaf narrower than a cell is missed by
+/// both alike, and one that lies in front of nothing gives 1 at any width.
+fn seen_from(e: &Element, many: usize) -> f64 {
+    let (points, triangles) = (e.finest(), e.indices.as_chunks::<3>().0);
+    let sky = Sky::about(points.iter().copied());
+    let cut = Cut::of(e);
+    let on = e.coords.as_chunks::<2>().0;
+    let mut placed = Vec::with_capacity(points.len());
+    let (mut hidden, mut apart) = (0, 0);
+    for view in around(many) {
+        let screen = sky.screen(view);
+        placed.clear();
+        placed.extend(points.iter().map(|&p| screen.place(p)));
+        let mut hit = [0_u128; GRID];
+        for t in triangles {
+            let [a, b, c] = t.map(|i| placed[i as usize]);
+            let on = cut.as_ref().map(|cut| (cut, t.map(|i| on[i as usize])));
+            let holds = on.map(|(cut, on)| {
+                move |row, column| cut.holds(between(&on, nearest(&[a, b, c], row, column)))
+            });
+            scan([a, b, c], |row, from, to| {
+                let cells = held(&holds, row, from, to);
+                apart += u64::from(cells.count_ones());
+                hit[row] |= cells;
+            });
+        }
+        hidden += u64::from(cells(&hit));
+    }
+    match apart {
+        0 => 1.,
+        _ => hidden as f64 / (apart as f64 * side(e)),
+    }
+}
+
+/// The cells hit.
+fn cells(hit: &[u128; GRID]) -> u32 {
+    hit.iter().map(|row| row.count_ones()).sum()
+}
+
+/// Directions spread evenly over the sphere. A flat shoot hides very little
+/// seen from its edge, and six views miss that.
+fn around(many: usize) -> impl Iterator<Item = [f64; 3]> {
+    (0..many).map(move |k| {
+        let y = 1. - (2 * k + 1) as f64 / many as f64;
+        let level = (1. - y * y).sqrt();
+        let (sin, cos) = (k as f64 * GOLDEN_TURN).sin_cos_fixed();
+        [level * cos, y, level * sin]
+    })
+}
+
+/// A row's cells from one column up to another.
+fn run(from: usize, to: usize) -> u128 {
+    (u128::MAX >> (GRID - (to - from))) << from
+}
+
+/// The cells of that run which `holds` keeps; all of it where nothing is cut.
+fn held(holds: &Option<impl Fn(usize, usize) -> bool>, row: usize, from: usize, to: usize) -> u128 {
+    match holds {
+        None => run(from, to),
+        Some(holds) => (from..to)
+            .filter(|&column| holds(row, column))
+            .fold(0, |hit, column| hit | 1 << column),
+    }
+}
+
 /// Samples across the box, a side.
 const GRID: usize = 128;
 
 impl Sky {
     pub(in super::super) fn over(positions: &[Vec3], indices: &[u32]) -> Self {
-        let mut own = indices.iter().map(|&i| positions[i as usize]);
+        Self::about(indices.iter().map(|&i| positions[i as usize]))
+    }
+
+    /// The box about the places given.
+    fn about(mut own: impl Iterator<Item = Vec3>) -> Self {
         let first = own.next().unwrap_or(Vec3::ZERO);
         let (low, high) = own.fold((first, first), |(l, h), p| {
             (
@@ -37,6 +132,13 @@ impl Sky {
     pub(in super::super) fn hidden(&self, positions: &[Vec3], indices: &[u32]) -> f64 {
         let each = self.hidden_from_each(positions, indices);
         each.iter().sum::<f64>() / each.len() as f64
+    }
+
+    /// The same of the four views nearest to level: a cone hangs or stands, and
+    /// is seen from the side.
+    pub(in super::super) fn hidden_aside(&self, positions: &[Vec3], indices: &[u32]) -> f64 {
+        let each = self.hidden_from_each(positions, indices);
+        [0, 1, 4, 5].iter().map(|&view| each[view]).sum::<f64>() / 4.
     }
 
     /// Square metres hidden from each of the six views.
@@ -80,16 +182,10 @@ impl Sky {
                 let corners = t.map(|i| placed[i as usize]);
                 let holds = inside(t, corners);
                 scan(corners, |row, from, to| {
-                    hit[row] |= match &holds {
-                        None => (u128::MAX >> (GRID - (to - from))) << from,
-                        Some(holds) => (from..to)
-                            .filter(|&column| holds(row, column))
-                            .fold(0, |hit, column| hit | 1 << column),
-                    };
+                    hit[row] |= held(&holds, row, from, to)
                 });
             }
-            let cells: u32 = hit.iter().map(|row| row.count_ones()).sum();
-            f64::from(cells) * self.cell().powi(2)
+            f64::from(cells(&hit)) * self.cell().powi(2)
         })
     }
 
@@ -197,3 +293,7 @@ fn scan(p: [(f64, f64); 3], mut row_of: impl FnMut(usize, usize, usize)) {
         }
     }
 }
+
+#[cfg(all(test, feature = "geometry"))]
+#[path = "sky_tests.rs"]
+mod tests;

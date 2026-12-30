@@ -68,11 +68,13 @@ pub(super) fn nested(e: &Element) -> bool {
 /// Returns the shared index buffer and the levels addressing it, coarsest
 /// first, each at least twice the triangles of the one above it. The last
 /// level is always the element's own index list, copied byte for byte, at
-/// deviation zero.
+/// deviation zero. `lean` speaks for a section beside its width (`anchors`);
+/// it may be empty.
 pub(super) fn build(
     positions: &[Vec3],
     indices: &[u32],
     sections: &[Range<usize>],
+    lean: &[f64],
 ) -> (Vec<u32>, Vec<Level>) {
     let mut buffer = Vec::new();
     let mut levels = Vec::new();
@@ -82,7 +84,7 @@ pub(super) fn build(
     // Fewer than three sections leaves nothing to drop between base and tip.
     if sections.len() >= 3 {
         let home = homes(positions, sections);
-        let mut kept = anchors(positions, sections);
+        let mut kept = anchors(positions, sections, lean);
         let mut order = Vec::new();
         let mut errors = Vec::new();
         loop {
@@ -112,7 +114,7 @@ pub(super) fn build(
             }
             if step != built {
                 built = step;
-                let mut kept = anchors(positions, sections);
+                let mut kept = anchors(positions, sections, lean);
                 for &section in &order[..step] {
                     kept.insert(kept.partition_point(|&k| k < section), section);
                 }
@@ -171,15 +173,18 @@ fn homes(positions: &[Vec3], sections: &[Range<usize>]) -> Vec<(usize, usize)> {
 }
 
 /// The sections no level may drop: base, tip, and the greatest lateral extent.
-fn anchors(positions: &[Vec3], sections: &[Range<usize>]) -> Vec<usize> {
+/// Many sections of a cut blade are as wide as each other: `lean`, in square
+/// metres, then says which.
+fn anchors(positions: &[Vec3], sections: &[Range<usize>], lean: &[f64]) -> Vec<usize> {
     let extent = |section: &Range<usize>| {
         let row = &positions[section.clone()];
         row.iter()
             .flat_map(|a| row.iter().map(move |b| a.distance_squared(*b)))
             .fold(0.0_f64, f64::max)
     };
+    let worth = |s: usize| extent(&sections[s]) + lean.get(s).unwrap_or(&0.);
     let widest = (0..sections.len())
-        .max_by(|a, b| extent(&sections[*a]).total_cmp(&extent(&sections[*b])))
+        .max_by(|a, b| worth(*a).total_cmp(&worth(*b)))
         .expect("at least one section");
     let mut kept = vec![0, widest, sections.len() - 1];
     sort_by(&mut kept, usize::cmp);
@@ -268,6 +273,29 @@ fn simplify(
         }
     }
     triangles
+}
+
+/// How far the farthest of `corners` stands off the nearest of `triangles`.
+pub(super) fn farthest<'a>(
+    positions: &[Vec3],
+    corners: impl Iterator<Item = &'a u32>,
+    triangles: impl Iterator<Item = &'a [u32; 3]> + Clone,
+) -> f64 {
+    let at = |i: u32| positions[i as usize];
+    let mut far = 0.;
+    for v in corners {
+        let mut near = f64::INFINITY;
+        for t in triangles.clone() {
+            let [a, b, c] = t.map(at);
+            near = near.min(distance_to_triangle(at(*v), a, b, c));
+            // No nearer triangle makes this corner the farthest.
+            if near <= far {
+                break;
+            }
+        }
+        far = near.max(far);
+    }
+    far
 }
 
 /// Distance from a point to the nearest point of one triangle.

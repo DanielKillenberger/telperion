@@ -3,6 +3,7 @@
 //! source. WGSL has no include of its own: a lit shader is the prelude, the
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
+use telperion_core::foliage::Develops;
 use telperion_materials::wgsl;
 use telperion_materials::wgsl::{
     BARK, CUT_LOOK, CUT_TOOL, LENTICEL, LIMB_LAYERED, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK,
@@ -25,6 +26,8 @@ const CROWN_LEAF: &str = wgsl!("shaders/crown_leaf.wgsl");
 /// An organ's inflorescence as one unit (fn-253), which selection and the
 /// organ's draw both read, over its rachis's axis.
 const UNIT: &str = wgsl!("shaders/unit.wgsl");
+/// A prickle among the flowers, which both read too.
+const THORN: &str = wgsl!("shaders/thorn.wgsl");
 /// A felled tree's hinge, which every forest pass placing a tree reads.
 const FELL: &str = wgsl!("shaders/forest_fell.wgsl");
 
@@ -128,28 +131,28 @@ pub(crate) fn sky() -> String {
 /// then the organ's unit and its stalks (fn-253).
 #[cfg(test)]
 pub(crate) fn foliage() -> String {
-    foliage_variant(false)
+    foliage_variant(Develops::Not)
 }
 
-pub(crate) fn foliage_variant(developing: bool) -> String {
+pub(crate) fn foliage_variant(develops: Develops) -> String {
     let source = lit(&format!(
-        "{LEAF}\n{RACHIS}\n{UNIT}\n{STALK}\n{ORGAN}\n{LIMBS}\n{}",
+        "{LEAF}\n{RACHIS}\n{UNIT}\n{THORN}\n{STALK}\n{ORGAN}\n{LIMBS}\n{}",
         wgsl!(
             "shaders/ribbon.wgsl",
             "shaders/forest_wind.wgsl",
             "shaders/foliage.wgsl"
         )
     ));
-    if developing {
-        // Shorten the hanging stalk before the ground clamp. The ordinary
-        // variant keeps its existing full-length clamp in rachis_vertex.
-        source.replace("vertex.y = max(vertex.y, 0.0);", "")
-    } else {
-        source
-            .split_inclusive('\n')
-            .filter(|line| !line.trim_end().ends_with("// FRUIT"))
-            .collect()
+    let source = match develops {
+        Develops::Cone => source,
+        _ => without(&source, "// CONE"),
+    };
+    if develops == Develops::Not {
+        return without(&source, "// FRUIT");
     }
+    // Shorten the hanging stalk before the ground clamp. The ordinary
+    // variant keeps its existing full-length clamp in rachis_vertex.
+    source.replace("vertex.y = max(vertex.y, 0.0);", "")
 }
 
 // Strip the additional varying and every use at source, so even a
@@ -257,7 +260,10 @@ pub(crate) fn shadow() -> String {
 }
 
 pub(crate) fn select() -> String {
-    format!("{LEAF}\n{RACHIS}\n{UNIT}\n{}", wgsl!("shaders/select.wgsl"))
+    format!(
+        "{LEAF}\n{RACHIS}\n{UNIT}\n{THORN}\n{}",
+        wgsl!("shaders/select.wgsl")
+    )
 }
 
 /// The curve's passes; `cut` where a saw's planes end its limbs.
@@ -462,7 +468,14 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
             inspection(peeling_wood(true), true),
         ),
         ("inspect foliage", inspection(foliage(), true)),
-        ("inspect fruit", inspection(foliage_variant(true), true)),
+        (
+            "inspect fruit",
+            inspection(foliage_variant(Develops::Stage), true),
+        ),
+        (
+            "inspect cones",
+            inspection(foliage_variant(Develops::Cone), true),
+        ),
         ("inspect forest foliage", inspection(forest_foliage(), true)),
         ("inspect forest flower", inspection(forest_flower(), true)),
         ("inspect forest wood", inspection(forest_wood(), true)),
@@ -470,11 +483,16 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest scene", forest_scene()),
         ("sky", sky()),
         ("foliage", foliage()),
-        ("developing_organ", foliage_variant(true)),
+        ("developing_organ", foliage_variant(Develops::Stage)),
+        ("cones", foliage_variant(Develops::Cone)),
         ("forest organ", without_close_search(foliage())),
         (
             "forest developing organ",
-            without_close_search(foliage_variant(true)),
+            without_close_search(foliage_variant(Develops::Stage)),
+        ),
+        (
+            "forest cones",
+            without_close_search(foliage_variant(Develops::Cone)),
         ),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),

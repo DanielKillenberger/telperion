@@ -31,6 +31,9 @@ interface Kept {
   standing: boolean;
   /** Bytes of its latest pack. */
   packed: number;
+  /** Some fifty numbers that pack left for the tree's full mesh; they name
+   * their year, and serve no other. */
+  widths?: Float64Array;
 }
 
 /** Most workers a pool starts. Each is a whole Wasm instance holding its
@@ -121,18 +124,14 @@ export class LandscapeWorkerPool {
   /** Grows tree `specId` whole, without neighbours, and lets it stand. */
   growPacked(specId: number, familyJson: string): Promise<Uint8Array> {
     const horizon = 0xffff_ffff; // the worker stops at the family's own age
-    this.trees.set(specId, { family: familyJson, years: [[horizon]], standing: false, packed: 0 });
+    const tree: Kept = { family: familyJson, years: [[horizon]], standing: false, packed: 0 };
+    this.trees.set(specId, tree);
     const mesh = this.request<"mesh">({ type: "grow", specId, familyJson });
     this.rest(specId);
-    return mesh.then(({ buffer }) => {
-      this.weigh(specId, buffer);
+    return mesh.then(({ buffer, widths }) => {
+      [tree.packed, tree.widths] = [buffer.byteLength, widths];
       return new Uint8Array(buffer);
     });
-  }
-
-  private weigh(specId: number, { byteLength }: ArrayBuffer): void {
-    const tree = this.trees.get(specId);
-    if (tree) tree.packed = byteLength;
   }
 
   /** Tree `specId` stands at the age it was asked for: the worker lets its
@@ -189,10 +188,12 @@ export class LandscapeWorkerPool {
   /** Packs the year tree `specId` stands at once the steps already asked of
    * it are done. A step asked later waits for the pack. */
   async packYear(specId: number, pack: PackRequest): Promise<PackedYear> {
-    const { age, packed, hero } = await this.request<"packed">({
+    // The tree it was asked of: another may have its number by the answer.
+    const tree = this.trees.get(specId);
+    const { age, packed, hero, widths } = await this.request<"packed">({
       type: "pack", specId, pack, again: this.again(specId),
     });
-    this.weigh(specId, packed);
+    if (tree) [tree.packed, tree.widths] = [packed.byteLength, widths];
     return { age, packed: new Uint8Array(packed), hero: hero && new Uint8Array(hero) };
   }
 
@@ -226,7 +227,9 @@ export class LandscapeWorkerPool {
   /** The full mesh of the last year tree `specId` took, once it fits. */
   async refineNow(specId: number): Promise<HeroMesh> {
     const { buffer, age } = await new Promise<ReplyTo<"mesh">>((resolve, reject) => {
-      const go = () => resolve(this.request<"mesh">({ type: "refine", specId, again: this.again(specId) }));
+      const go = () => resolve(this.request<"mesh">({
+        type: "refine", specId, again: this.again(specId), widths: this.trees.get(specId)?.widths,
+      }));
       if (this.admits(specId)) go();
       else this.turns.push({ specId, go, reject });
     });

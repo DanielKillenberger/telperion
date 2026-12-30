@@ -39,6 +39,7 @@ struct Slot<const N: usize> {
 
 struct Cache<const N: usize = 16> {
     slots: Vec<Slot<N>>,
+    reserved: u32,
     /// The layers whose texels are not their inputs' yet, with those inputs.
     stale: Vec<(u32, [f32; N])>,
     pair: Pair,
@@ -101,6 +102,7 @@ impl<const N: usize> Cache<N> {
         });
         Self {
             slots: Vec::new(),
+            reserved: 0,
             stale: Vec::new(),
             pair,
             pipeline,
@@ -120,6 +122,12 @@ impl<const N: usize> Cache<N> {
         self.stale.clear();
     }
 
+    fn reserve(&mut self, gpu: &Gpu, count: usize) -> bool {
+        let limit = gpu.device.limits().max_texture_array_layers as usize;
+        self.reserved = self.reserved.max(count.min(limit) as u32);
+        self.refit(gpu, self.reserved.max(self.pair.layers()))
+    }
+
     fn refit(&mut self, gpu: &Gpu, count: u32) -> bool {
         if self.pair.layers() == count {
             return false;
@@ -131,13 +139,17 @@ impl<const N: usize> Cache<N> {
     }
 
     fn bake(&mut self, gpu: &Gpu) {
-        for (layer, inputs) in std::mem::take(&mut self.stale) {
-            if let Some(graph) = &self.bark_graph {
-                graph.bake(gpu, &self.pipeline, &self.pair, layer, &inputs);
-            } else {
-                self.pair.bake(gpu, &self.pipeline, layer, &inputs);
+        if self.stale.is_empty() {
+            return;
+        }
+        if let Some(graph) = &self.bark_graph {
+            graph.bake(gpu, &self.pipeline, &self.pair, &self.stale);
+        } else {
+            for (layer, inputs) in &self.stale {
+                self.pair.bake(gpu, &self.pipeline, *layer, inputs);
             }
         }
+        self.stale.clear();
     }
 
     // Resolve both indices before packing a tree. Commit only after the
@@ -170,9 +182,13 @@ impl<const N: usize> Cache<N> {
             self.slots.pop();
         }
         // Amortize reallocations while retaining the actual device ceiling.
-        let count = (self.slots.len() as u32)
-            .next_power_of_two()
-            .min(gpu.device.limits().max_texture_array_layers);
+        let used = self.slots.len() as u32;
+        let count = if used <= self.reserved {
+            self.reserved
+        } else {
+            used.next_power_of_two()
+                .min(gpu.device.limits().max_texture_array_layers)
+        };
         if self.refit(gpu, count) {
             return true;
         }
@@ -290,8 +306,41 @@ impl MaterialAtlas {
     /// After a stand has grown, return the unused tail of each array.
     /// Keep the indices of the live layers, including any holes among them.
     pub fn trim(&mut self, gpu: &Gpu) -> bool {
+        self.bark.reserved = 0;
+        self.leaf.reserved = 0;
         let bark = self.bark.refit(gpu, self.bark.slots.len().max(1) as u32);
         let leaf = self.leaf.refit(gpu, self.leaf.slots.len().max(1) as u32);
+        if leaf {
+            self.cutout = Self::cutout_group(gpu, &self.leaf);
+        }
+        bark || leaf
+    }
+
+    /// Count potential surfaces without claiming slots. The shoot can turn
+    /// a single blade into a compound leaf or a spray, so compare its plan
+    /// inputs here. Assignment still uses the actual grown anatomy.
+    pub fn reserve(&mut self, gpu: &Gpu, families: &[telperion_core::Family]) -> bool {
+        let mut bark = Vec::new();
+        let mut leaf = Vec::new();
+        for family in families {
+            let material = family.drawn_material();
+            let b = bark::inputs(&material);
+            if !bark.contains(&b) {
+                bark.push(b);
+            }
+            let plan = family.applied();
+            let l = (
+                leaf::inputs(&material, Anatomy::default()),
+                plan.element,
+                plan.canopy,
+                plan.traits.to_traits(),
+            );
+            if !leaf.contains(&l) {
+                leaf.push(l);
+            }
+        }
+        let bark = self.bark.reserve(gpu, bark.len());
+        let leaf = self.leaf.reserve(gpu, leaf.len());
         if leaf {
             self.cutout = Self::cutout_group(gpu, &self.leaf);
         }
@@ -308,6 +357,7 @@ impl MaterialAtlas {
     pub fn clear(&mut self, gpu: &Gpu) {
         fn reset<const N: usize>(cache: &mut Cache<N>, gpu: &Gpu) {
             cache.slots.clear();
+            cache.reserved = 0;
             cache.resize(gpu, 1);
             cache.restate(0, [0.; N]);
         }

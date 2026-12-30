@@ -3,6 +3,7 @@
 //! through are divided along the very edge its tool left.
 use super::{Curve, CurvePoint, CutShape, Saw, SurfaceMesh, Vec3};
 use crate::math::sort_by;
+use crate::pipeline::SLIVER_M;
 use crate::tree::{CutFace, SawPlane};
 use crate::Solid;
 
@@ -12,6 +13,9 @@ pub struct LimbEnd {
     pub run: u32,
     /// Metres along the wood from the root.
     pub along: f64,
+    /// Where the cut came in: nearer the foot where so short a stub is drawn
+    /// longer than it stands.
+    pub met: f64,
     /// The place on the limb's middle, and its radius there.
     pub centre: Vec3,
     pub radius: f64,
@@ -174,17 +178,36 @@ impl Curve {
         let limb = &self.runs[run];
         let points = &self.points[limb.first as usize..][..limb.count as usize];
         let limb_start = points[0].along;
+        let last = points[points.len() - 1].along;
+        let line = points.iter().map(|p| (p.centre, p.along));
+        // What stands on no other limb goes with its foot.
+        let out = match self.runs.get(limb.parent as usize) {
+            None => limb_start,
+            Some(bearer) => {
+                let on = self.run_points(bearer);
+                let at = on.partition_point(|p| p.along < limb_start);
+                region.past_foot(line, on[at.min(on.len() - 1)].radius)
+            }
+        };
         points.windows(2).find_map(|pair| {
             let [a, b] = [&pair[0], &pair[1]];
+            if a.along < out {
+                return None;
+            }
             let (share, plane) = region.entered(a.centre, b.centre)?;
             let least = (limb_start + HAIR - a.along) / (b.along - a.along);
             if b.along <= limb_start + HAIR {
                 return None;
             }
             let at = between(a, b, share.max(least));
+            // The end of a limb that only touches the region stays.
+            if last - at.along < SLIVER_M {
+                return None;
+            }
             Some(LimbEnd {
                 run: run as u32,
                 along: at.along,
+                met: between(a, b, share).along,
                 centre: at.centre,
                 radius: at.radius,
                 plane,
@@ -212,13 +235,14 @@ impl Curve {
             let run = &self.runs[end.run as usize];
             let points = &self.points[run.first as usize..][..run.count as usize];
             let first = out.points.len() as u32;
-            // A ring in the very place of the end would leave it no direction.
+            // A ring hardly before the end would give it the way of a crumb.
             let whole = points
-                .partition_point(|p| p.along < end.along - 1e-6)
+                .partition_point(|p| p.along < end.along - SLIVER_M)
                 .max(1);
             out.points.extend(&points[..whole]);
-            if let Some(next) = points.get(whole) {
-                let last = &points[whole - 1];
+            let next = points.partition_point(|p| p.along < end.along);
+            if let Some(next) = points.get(next.max(1)) {
+                let last = &points[points.partition_point(|p| p.along < next.along) - 1];
                 let share = (end.along - last.along) / (next.along - last.along);
                 out.points.push(between(last, next, share));
             }
@@ -310,22 +334,48 @@ impl Parting {
 
     /// Whether what hangs on run `limb` at `at` falls.
     pub fn takes(&self, curve: &Curve, limb: u32, at: Vec3) -> bool {
+        self.falls(limb, curve.seat(limb, at))
+    }
+
+    /// Whether what hangs on run `limb`, `along` the wood, falls: what stands
+    /// past where the cut came in, though the stub is drawn longer.
+    pub(crate) fn falls(&self, limb: u32, along: f64) -> bool {
         let kept = self.kept[limb as usize];
-        if kept.is_infinite() {
-            return kept < 0.0;
+        let end = self.ends.binary_search_by_key(&limb, |end| end.run);
+        let kept = end.map_or(kept, |end| self.ends[end].met);
+        kept == f64::NEG_INFINITY || along > kept
+    }
+
+    /// Whether what stands on the bark of run `limb` at `at` falls: with the
+    /// bark under it, on whichever side of the cut's own face that is.
+    pub fn bares(&self, curve: &Curve, ends: &[CutEnd], limb: u32, at: Vec3) -> bool {
+        match ends.binary_search_by_key(&limb, |end| end.run) {
+            Ok(end) => (curve.foot(limb, at))
+                .is_some_and(|foot| ends[end].beyond(at, foot.along, ends[end].near()) > 0.0),
+            Err(_) => self.kept[limb as usize] == f64::NEG_INFINITY,
         }
-        let run = &curve.runs[limb as usize];
-        let points = &curve.points[run.first as usize..][..run.count as usize];
-        // The foot of the way from `at` to the run's middle, and how far it is.
+    }
+}
+
+impl Curve {
+    /// How far along the wood what hangs on run `limb` at `at` is; nowhere on a
+    /// run of no length.
+    pub(crate) fn seat(&self, limb: u32, at: Vec3) -> f64 {
+        self.foot(limb, at).map_or(f64::NAN, |foot| foot.along)
+    }
+
+    /// The place on the middle of run `limb` nearest to `at`.
+    fn foot(&self, limb: u32, at: Vec3) -> Option<CurvePoint> {
+        let run = &self.runs[limb as usize];
+        let points = &self.points[run.first as usize..][..run.count as usize];
         let feet = points.windows(2).map(|pair| {
             let [a, b] = [&pair[0], &pair[1]];
             let way = b.centre - a.centre;
             let share = (at - a.centre).dot(way) / way.dot(way).max(f64::MIN_POSITIVE);
-            let foot = between(a, b, share.clamp(0.0, 1.0));
-            (foot.centre.distance(at), foot.along)
+            between(a, b, share.clamp(0.0, 1.0))
         });
-        let nearest = feet.min_by(|a, b| a.0.total_cmp(&b.0));
-        nearest.is_some_and(|(_, along)| along > kept)
+        let far = |foot: &CurvePoint| foot.centre.distance(at);
+        feet.min_by(|a, b| far(a).total_cmp(&far(b)))
     }
 }
 

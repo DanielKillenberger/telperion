@@ -1,7 +1,9 @@
 #pragma once
 
 #include "ProceduralMeshComponent.h"
+#include "TelperionDefaultMaterials.h"
 #include "TelperionElementDraft.h"
+#include "TelperionFruit.h"
 #include "TelperionGrowthTransition.h"
 
 /** The coarsest leaf level, as the merged shadow pieces repeat it. */
@@ -21,6 +23,8 @@ struct FTelperionDraftSettings
 {
     int32 Seed = 0;
     float LodPixelError = 1.0f;
+    /** The time of year the fruit is first laid for. */
+    double SeasonNow = 0.0;
     bool bStaticWood = true;
     bool bCoarseWood = true;
     bool bShadowPieces = false;
@@ -139,9 +143,9 @@ struct FTelperionShadowPiece
  */
 struct FTelperionTreeDraft
 {
-    /** What the atlases are made from, empty where another tree already made them. */
-    FTelperionBakedMaps BarkMaps;
-    FTelperionBakedMaps LeafMaps;
+    /** What the atlases are made from, or those another tree already made. */
+    FTelperionAtlasMaps BarkMaps;
+    FTelperionAtlasMaps LeafMaps;
     float LeafAlphaCoverage = 1.0f;
 
     FTelperionMeshDraft Wood;
@@ -163,6 +167,7 @@ struct FTelperionTreeDraft
     FTelperionInstances Leaves;
     FTelperionInstances Flowers;
     FTelperionInstances Rachises;
+    FTelperionFruitDraft Fruit;
     TArray<FTelperionShadowPiece> ShadowPieces;
     TArray<FTelperionFoliageItem> RestLeaves;
     TArray<FTelperionFoliageItem> RestFlowers;

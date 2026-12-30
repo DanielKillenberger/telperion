@@ -20,7 +20,7 @@ pub fn vertical_trunk(radius: f64) -> TreeMesh {
                 radius,
                 along: y,
                 normal: Vec3::new(1.0, 0.0, 0.0),
-                binormal: Vec3::new(0.0, 0.0, 1.0),
+                binormal: Vec3::new(0.0, 0.0, -1.0),
                 sky_visibility: 1.0,
             }
         })
@@ -46,6 +46,7 @@ pub fn vertical_trunk(radius: f64) -> TreeMesh {
             instances: Instances::default(),
         },
         organ: None,
+        thorns: None,
         bounds: Bounds {
             min: Vec3::new(-radius, 0.0, -radius),
             max: Vec3::new(radius, TRUNK_HEIGHT, radius),

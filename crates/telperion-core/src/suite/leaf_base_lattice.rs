@@ -162,7 +162,7 @@ fn lattice(count: u32, width: f64) -> (f64, f64, f64, usize) {
     let wood = built.outputs.wood.expect("build makes the wood");
     let rosette = &foliage::rosettes(tree)[0];
     let axis = rosette.axis;
-    let (normal, binormal) = foliage::frame(axis);
+    let (normal, binormal) = foliage::spiral(axis);
     let origin = tree.nodes[0].position;
     let unroll = |v: Vec3| {
         let r = v - origin;

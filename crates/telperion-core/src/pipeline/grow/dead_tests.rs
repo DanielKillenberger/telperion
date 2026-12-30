@@ -299,7 +299,10 @@ fn a_tree_handed_over_keeps_its_dead_wood() {
         ModelConstants::default(),
         family.skeleton.seed.into(),
     );
-    read(&mut taken, &bytes).unwrap().give(&mut taken).unwrap();
+    read(&mut taken, &mut bytes.as_slice())
+        .unwrap()
+        .give(&mut taken)
+        .unwrap();
     for years in [0, 3] {
         for tree in [&mut stays, &mut taken] {
             tree.grow_to(age as u32 + years);
@@ -371,8 +374,12 @@ fn a_dead_limb_cut_at_a_joint_shows_the_face_there() {
     });
     tree.arena.dead.clone_from(&dead);
     let plane = ([0., 0., 1.], 0.);
-    let past = |p: &DeadPiece| (p.on_dead && p.on == k && p.at == 1.).then_some((0., plane));
-    let met: Vec<_> = dead.iter().map(past).collect();
+    let past = |p: &&DeadPiece| p.on_dead && p.on == k && p.at == 1.;
+    let met = dead
+        .iter()
+        .filter(past)
+        .map(|p| (p.key, (0., plane, Default::default())));
+    let met = met.collect();
     let made = (tree.age, &CutTool::CHAINSAW, Default::default());
     assert!(tree.arena.dead_cut(&met, made) > 0);
     let kept = tree.arena.dead.iter().find(|p| p.key == key).unwrap();

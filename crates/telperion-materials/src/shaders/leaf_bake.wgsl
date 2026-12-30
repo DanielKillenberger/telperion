@@ -35,11 +35,21 @@ struct Ray {
 }
 
 fn stalk(p: BakeInputs) -> f32 {
-    return 0.085 + 0.15*(1.0-p.margin.x);
+    return 0.085 + below(p);
+}
+
+fn below(p: BakeInputs) -> f32 {
+    return mix(0.15*(1.0-p.margin.x),p.veins.z-0.085,min(1.0,10.0*p.veins.z));
+}
+
+// How far a palmate base has turned from the knob at the stalk into lobes
+// behind it.
+fn turned(p: BakeInputs) -> f32 {
+    return min(1.0,p.veins.z/0.03);
 }
 
 fn reach(i: f32, p: BakeInputs) -> f32 {
-    return (0.91 - 0.038*abs(i) - 0.033*i*i + 0.008*i) * ((0.915-0.15*(1.0-p.margin.x))/0.915);
+    return (0.91 - 0.038*abs(i) - 0.033*i*i + 0.008*i) * ((0.915-below(p))/0.915);
 }
 
 // Along and across a vein that runs along `axis` and reaches `end`.
@@ -51,7 +61,9 @@ fn from_vein(q: vec2f, axis: vec2f, end: f32) -> vec2f {
 // teeth aligned on each of the rays.
 fn ray_frame(s: f32, side: f32, p: BakeInputs) -> Ray {
     let x = s-stalk(p);
-    let y = side*0.61+0.011*sin(7.5*x)+0.004*sin(17.0*x+side);
+    let sway = mix(x,max(x,0.0),turned(p));
+    let held = (0.915-below(p))/(0.915-0.15*(1.0-p.margin.x));
+    let y = side*0.61*held+0.011*sin(7.5*sway)+0.004*sin(17.0*sway+side);
     let pairs = 0.5*(p.veins.x-1.0);
     let last = ceil(pairs);
     let spread = min(3.0/max(pairs,0.01),1.67);
@@ -74,16 +86,23 @@ fn web(side: f32, ray: Ray, teeth: f32, p: BakeInputs) -> f32 {
     let turn = abs(ray.turn);
     let end = reach(min(turn/0.47,3.0)*sign(ray.turn),p);
     let foot = stalk(p);
-    let rim = mix(foot,end,exp(-0.42*max(turn-1.41,0.0)/max(end-foot,0.05)));
+    let lobes = turned(p);
+    let rest = mix(foot,max(foot,0.31),lobes);
+    let rim = mix(rest,end,exp(-0.42*max(turn-1.41,0.0)/max(end-rest,0.05)));
+    let behind = lobes*smoothstep(1.41,1.61,turn);
     let whole = 1.0-p.margin.x;
     let near = clamp(2.0*abs(ray.place-ray.vein)/clamp(4.0*whole,0.001,1.0),0.0,1.0);
     let x = mix(1.0,near,ray.grown);
     let point = pow(1.0-x,0.8);
     let rounded = sqrt(max(1.0-pow(x,2.6),0.0));
-    let lobe = mix(point,rounded,p.veins.y);
+    let lobe = max(mix(point,rounded,p.veins.y),0.6*behind);
     let q = fract((0.57*ray.apart*p.margin.w+0.15*side)*(x-1.0)+0.7);
     let saw = min(q/0.7,(1.0-q)/0.3)*smoothstep(0.1,0.6,x);
-    return rim*mix(whole,1.0,lobe)*(1.0-0.13*teeth*saw)-ray.out;
+    let edge = rim*mix(whole,1.0,lobe)*(1.0-0.13*teeth*saw);
+    let bottom = 1.15*foot/max(-cos(turn),0.05);
+    let low = edge*bottom/sqrt(edge*edge+bottom*bottom);
+    let gap = sqrt(smoothstep(0.0,0.75,3.14159265-turn));
+    return mix(edge,mix(foot-p.veins.z,low,gap),behind)-ray.out;
 }
 
 fn tooth(along: f32, across: f32, count: f32) -> f32 {
@@ -95,14 +114,63 @@ fn tooth(along: f32, across: f32, count: f32) -> f32 {
 fn cut_blade(p: BakeInputs) -> f32 {
     let lobes = p.margin.x * min(1.0,p.profile.w);
     let teeth = p.margin.z * min(1.0,p.margin.w);
-    return min(1.0,10.0*max(p.margin.y,max(lobes,teeth)))*max(0.0,1.0-2.0*p.z.w);
+    return min(1.0,10.0*max(max(p.margin.y,max(lobes,teeth)),10.0*max(p.veins.z,p.veins.w)))*max(0.0,1.0-2.0*p.z.w);
 }
 
 // The blade's width at `s` before lobes and teeth, one at its widest.
 fn blade_envelope(s: f32, p: BakeInputs) -> f32 {
+    let width = profile(s,p);
+    if (s >= p.veins.z) { return width; }
+    let basal = basal_lobes(s,p);
+    let left = max(0.0,1.0-width/basal.z);
+    return mix(basal.x,width+basal.x*left*left,basal.y);
+}
+
+// Behind the stalk's end: how far from the midrib the two lobes hang lowest,
+// how far up their round at `s` is, and the blade's width at the stalk's end.
+fn basal_lobes(s: f32, p: BakeInputs) -> vec3f {
+    let down = 1.0-s/p.veins.z;
+    let top = profile(p.veins.z,p);
+    return vec3f(min(0.35,0.5*top),sqrt(max(0.0,1.0-down*down)),top);
+}
+
+// How far out the notch between them reaches, behind the stalk's end.
+fn notch(s: f32, p: BakeInputs) -> f32 {
+    let basal = basal_lobes(s,p);
+    return basal.x*mix(1.0-s/p.veins.z,1.0-basal.y,0.5);
+}
+
+fn profile(s: f32, p: BakeInputs) -> f32 {
     let widest = clamp(p.profile.x,0.05,0.95);
-    let t = min(s/widest,(1.0-s)/(1.0-widest));
-    return pow(max(0.0,sin(1.5707963*t)),select(p.profile.z,p.profile.y,s<widest));
+    let rise = max(0.0,sin(1.5707963*min(s/widest,(1.0-s)/(1.0-widest))));
+    if (s >= widest && p.veins.w > LEAST_TIP) { return drawn_out(s,widest,p); }
+    let width = pow(rise,select(p.profile.z,p.profile.y,s<widest));
+    if (s >= widest || p.veins.z == 0.0) { return width; }
+    // A base that grows back past the stalk grows broad with it, later the more
+    // its leaf gains by it.
+    let mean = 1.0/sqrt(1.0+1.5707963*vec3f(p.profile.yz,min(p.profile.y,0.5)));
+    let gain = widest*(mean.z-mean.x)/mix(mean.y,mean.x,widest);
+    return mix(width,pow(rise,min(p.profile.y,0.5)),min(1.0,p.veins.z/max(0.06,0.14*gain)));
+}
+
+// A shorter drip tip than this is none, as in the core.
+const LEAST_TIP: f32 = 1e-6;
+
+// The upper blade's width where its tip runs out: `drawn_out` in the core.
+fn drawn_out(s: f32, widest: f32, p: BakeInputs) -> f32 {
+    let closes = drip(p);
+    let long = 1.0-closes;
+    let left = max(0.0,1.0-(s-widest)/(closes-widest));
+    let hollow = min(0.2,1.5*long);
+    let blade = pow(max(0.0,sin(1.5707963*left)),p.profile.z)*left*(1.0+hollow)/(left+hollow);
+    let point = min(0.2,min(min(30.0*long,1.5),0.12/long)*(1.0-s));
+    return sqrt(blade*blade+point*point*(1.0-blade*blade));
+}
+
+// Where along the blade a drip tip begins.
+fn drip(p: BakeInputs) -> f32 {
+    let widest = clamp(p.profile.x,0.05,0.95);
+    return max(1.0-p.veins.w,widest+0.25*(1.0-widest));
 }
 
 // How far out the mesh under a cut blade reaches: `half_width` in the
@@ -147,14 +215,26 @@ fn boundary(s: f32, side: f32, ray: Ray, p: BakeInputs) -> f32 {
     let bulb = sqrt(max(0.0,1.0-pow(abs(2.0*s-1.0),2.0)));
     let contour = mix(envelope,bulb,0.72*lobes*p.veins.y);
     let width = contour*(1.0 - lobes*mix(0.15,0.84-0.88*crest,tip));
-    let axial = width*(1.0-0.115*teeth*tooth(s,r,p.margin.w)) - r;
+    // A drip tip has no teeth.
+    var toothed = teeth;
+    if (p.veins.w > LEAST_TIP) {
+        let begins = drip(p);
+        toothed *= 1.0-smoothstep(1.5*begins-0.5,begins,s);
+    }
+    var axial = width*(1.0-0.115*toothed*tooth(s,r,p.margin.w)) - r;
+    if (s < p.veins.z) { axial = min(axial,r-notch(s,p)); }
     let whole = 1.0-p.margin.x;
     let own = teeth*max(0.0,1.0-5.0*whole);
     var finger = ray_edge(vec2f(ray.along,ray.across),own,p);
     if (ray.grown < 1.0) { finger = mix(ray_edge(ray.inner,own,p),finger,ray.grown); }
     finger -= 0.02*whole;
-    let base = 0.102-length(vec2f(s-0.102,0.55*side));
-    let fingers = max(base,min(finger,s-0.055+0.012*sin(side*6.0)));
+    let base = 0.102*(1.0-turned(p))-length(vec2f(s-0.102,0.55*side));
+    var fingers = max(base,min(finger,s-0.055+0.012*sin(side*6.0)));
+    // A neck no wider than a vein holds them on the stalk, whatever is cut.
+    if (p.veins.z > 0.0) {
+        let neck = min(s-p.veins.z,0.047)-0.61*r;
+        fingers = max(fingers,min(neck,stalk(p)+0.047-s));
+    }
     let palm = fingers + max(web(side,ray,teeth,p)-fingers,0.0)*min(1.0,50.0*whole);
     return mix(1.0-max(s,r),mix(axial, 3.0*palm,fan),carrier);
 }

@@ -140,6 +140,17 @@ function valleyGiftTree({ family, placement, gift }: PlacedGift) {
   return { familyJson: family, age: gift.age, label: "Valley tree", placement };
 }
 
+/** Native seeds, root retraction and ages share the stand's surfaces. */
+export function reserveValleyMaterials(
+  renderer: WebForestRenderer, specs: LandscapeTreeSpec[], planted: readonly PlacedGift[],
+): void {
+  const stands = new Map(specs.map(spec => [spec.stand, spec]));
+  renderer.reserveMaterials([
+    ...Array.from(stands.values(), spec => nativeTree(spec).familyJson),
+    ...planted.map(tree => tree.family),
+  ]);
+}
+
 export async function loadValleyForest(
   renderer: WebForestRenderer,
   pool: LandscapeWorkerPool,
@@ -163,6 +174,7 @@ export async function loadValleyForest(
   await nextFrame();
   if (!isCurrent()) return false;
 
+  reserveValleyMaterials(renderer, specs, planted);
   let nextIdx = 0;
   let completed = 0;
   let failed: unknown = null;

@@ -307,9 +307,17 @@ pub struct Arena {
     pub stood: crate::tree::Before,
     /// What this year's leaves were laid by, where a cut came after them.
     pub unfolded: Option<std::sync::Arc<super::unfolded::Unfolded>>,
+    /// Last summer's wood, by which its twigs stand until spring is over.
+    pub autumn: Option<std::sync::Arc<super::autumn::Autumn>>,
 }
 
 impl Arena {
+    /// Last summer's wood, on a tree that `keeps` its twigs as they were then.
+    pub(crate) fn last_summer(&self, keeps: bool) -> Option<&super::autumn::Autumn> {
+        let last = self.autumn.as_deref();
+        last.filter(|last| last.cut.unwrap_or(keeps))
+    }
+
     #[inline]
     pub fn seg_cohorts(&self, idx: usize) -> &[Cohort] {
         let s = &self.segs[idx];
@@ -365,7 +373,8 @@ impl Arena {
         }
     }
 
-    #[inline]
+    #[cfg_attr(not(target_arch = "wasm32"), inline)]
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn seg_shoots(&self, idx: usize) -> u32 {
         self.seg_cohorts(idx).iter().map(|c| c.shoot_count).sum()
     }
@@ -490,6 +499,9 @@ impl Arena {
             face.seg != u32::MAX
         });
         self.rings.retain(|i| remap[i] != u32::MAX);
+        if let Some(autumn) = &mut self.autumn {
+            std::sync::Arc::make_mut(autumn).follow(&remap);
+        }
         self.twig_ends.retain_mut(|end| {
             end.seg = remap[end.seg as usize];
             end.seg != u32::MAX

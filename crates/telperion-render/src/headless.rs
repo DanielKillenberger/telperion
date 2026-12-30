@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::{
     device::{Gpu, RenderError, Result},
     offscreen::{copied, tight, Frame, CHANNELS, STILL_FORMAT},
-    Camera, FrameStats, Renderer,
+    Camera, CurveReport, FrameStats, Renderer,
 };
 
 /// One rendered frame on the host, tightly packed, top row first.
@@ -29,44 +29,63 @@ impl Still {
     }
 }
 
-/// Bring back a settled still, allowing the camera's wood to grow after
-/// a jump in demand. Reuse the same target and keep the final draw's stats.
+/// The most times a still is drawn: once, once more with the room its wood
+/// asked for, and twice where that reading had to wait for an older one.
+const MOST_DRAWS: u32 = 4;
+
+/// Bring back a settled still: it is drawn again for as long as its wood is
+/// coarser than asked, or lacks some, only because the pictures before it
+/// asked for less. Reuse the same target and keep the final draw's stats.
 pub fn render(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32) -> Result<Still> {
+    let frame = Frame::new(renderer, "still", (width, height));
     renderer.wood.whole_faces(true);
-    let still = settled(renderer, camera, width, height);
+    let stats = settled(|| {
+        let mut stats = renderer.draw(camera, (width, height), frame.target());
+        let (triangles, short) = wood(renderer, "the frame")?;
+        stats.triangles += triangles;
+        Ok((stats, short))
+    });
     renderer.wood.whole_faces(false);
-    still
+    readback(renderer.gpu(), &frame, width, height, stats?)
 }
 
-fn settled(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32) -> Result<Still> {
-    let frame = Frame::new(renderer, "still", (width, height));
-    let mut draw = || {
-        let mut stats = renderer.draw(camera, (width, height), frame.target());
-        // A frame's device error is the still's: it is reported, never drawn,
-        // and a lost device is named as the cause of what it failed (fn-235).
-        if let Some(detail) = renderer.frame_error() {
-            let requirement = "the frame".into();
-            return Err(renderer.gpu().lost().unwrap_or(RenderError::DeviceRefused {
-                requirement,
-                detail,
-            }));
-        }
-        // The wood's triangles are the device's own count: a still reads them
-        // back, where a frame never waits for them (fn-208).
-        let mut grew = false;
-        if renderer.view() != crate::View::Leaf {
-            if let Some(wood) = renderer.curve_report() {
-                stats.triangles += wood.tube_triangles + wood.ribbon_triangles;
-                grew = wood.overrun != 0 && renderer.wood.camera_grew();
+/// What `draw` drew once no wood was short of room.
+fn settled<T>(mut draw: impl FnMut() -> Result<(T, Option<CurveReport>)>) -> Result<T> {
+    let mut draws = 1;
+    loop {
+        match draw()? {
+            (drawn, None) => return Ok(drawn),
+            (_, Some(wood)) if draws == MOST_DRAWS => {
+                return Err(RenderError::Unsettled {
+                    draws,
+                    demand: wood.demand,
+                    budget: wood.budget,
+                })
             }
+            _ => draws += 1,
         }
-        Ok((stats, grew))
-    };
-    let (mut stats, grew) = draw()?;
-    if grew {
-        stats = draw()?.0;
     }
-    readback(renderer.gpu(), &frame, width, height, stats)
+}
+
+/// The wood's triangles in the frame just drawn, the device's own count: a
+/// still reads them back, where a frame never waits for them (fn-208). And
+/// the wood that was short of room.
+fn wood(renderer: &mut Renderer, frame: &str) -> Result<(u32, Option<CurveReport>)> {
+    // A frame's device error is the still's: it is reported, never drawn,
+    // and a lost device is named as the cause of what it failed (fn-235).
+    if let Some(detail) = renderer.frame_error() {
+        let requirement = frame.into();
+        return Err(renderer.gpu().lost().unwrap_or(RenderError::DeviceRefused {
+            requirement,
+            detail,
+        }));
+    }
+    if renderer.view() == crate::View::Leaf {
+        return Ok((0, None));
+    }
+    let drawn = [renderer.curve_report(), renderer.curve_sun_report()];
+    let triangles = drawn[0].map_or(0, |wood| wood.tube_triangles + wood.ribbon_triangles);
+    Ok((triangles, renderer.wood.short(drawn)))
 }
 
 /// Copies `frame`'s resolved picture back to the host as a tightly packed `Still`.
@@ -153,6 +172,24 @@ mod tests {
     }
 
     #[test]
+    fn a_still_is_drawn_until_its_wood_has_room_and_no_longer_than_that() {
+        let short = CurveReport::default();
+        let drawn_until = |last: u32| {
+            let mut draws = 0;
+            let still = settled(|| {
+                draws += 1;
+                Ok((draws, (draws < last).then_some(short)))
+            });
+            (still.map_err(|error| error.to_string()), draws)
+        };
+        assert_eq!(drawn_until(1), (Ok(1), 1));
+        assert_eq!(drawn_until(MOST_DRAWS), (Ok(MOST_DRAWS), MOST_DRAWS));
+        let (never, draws) = drawn_until(u32::MAX);
+        assert_eq!(draws, MOST_DRAWS);
+        assert!(never.unwrap_err().contains("did not settle in 4 draws"));
+    }
+
+    #[test]
     fn a_still_of_one_colour_has_no_subject() {
         assert!(!still(vec![9, 8, 7, 255, 9, 8, 7, 255]).has_subject());
         assert!(still(vec![9, 8, 7, 255, 1, 2, 3, 255]).has_subject());
@@ -188,20 +225,17 @@ pub fn render_pair(
     let frame = Frame::new(first, "pair", size);
     first.wood.whole_faces(true);
     second.wood.whole_faces(true);
-    let drawn = crate::pair::draw(first, second, delta, camera, size, frame.target());
+    let stats = settled(|| {
+        let mut stats = crate::pair::draw(first, second, delta, camera, size, frame.target())?;
+        let mut short = None;
+        for tree in [&mut *first, &mut *second] {
+            let (triangles, wood) = wood(tree, "paired frame")?;
+            stats.triangles += triangles;
+            short = short.or(wood);
+        }
+        Ok((stats, short))
+    });
     first.wood.whole_faces(false);
     second.wood.whole_faces(false);
-    let mut stats = drawn?;
-    for tree in [&*first, &*second] {
-        if let Some(detail) = tree.frame_error() {
-            return Err(tree.gpu().lost().unwrap_or(RenderError::DeviceRefused {
-                requirement: "paired frame".into(),
-                detail,
-            }));
-        }
-        if let Some(wood) = tree.curve_report() {
-            stats.triangles += wood.tube_triangles + wood.ribbon_triangles;
-        }
-    }
-    readback(first.gpu(), &frame, size.0, size.1, stats)
+    readback(first.gpu(), &frame, size.0, size.1, stats?)
 }

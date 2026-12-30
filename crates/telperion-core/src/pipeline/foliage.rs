@@ -47,9 +47,13 @@ mod station;
 #[cfg(all(test, feature = "geometry"))]
 mod stem_end_tests;
 mod steps;
+#[cfg(feature = "geometry")]
+mod thorn;
 #[cfg(test)]
 use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
+#[cfg(feature = "geometry")]
+pub(crate) use bloom::place_stays;
 #[cfg(feature = "geometry")]
 pub(super) use bloom::RACHIS;
 #[cfg(feature = "geometry")]
@@ -60,17 +64,18 @@ pub(crate) use bloom::{
 };
 #[cfg(feature = "geometry")]
 pub use bloom::{
-    packing_box as bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
+    packing_box as bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Clusters,
+    Develops, OrganPlace, OrganYear, Section, Stage, Stages, Stretch, STAGE_SAMPLES,
 };
-pub(crate) use bloom_params::recruited;
 pub use bloom_params::BloomParams;
+pub(crate) use bloom_params::{limb_share, recruited};
 /// Every canopy rail `place` judges, with no tree to place against.
 pub(crate) use canopy::rows as canopy_rows;
 pub use canopy::{CanopyParams, TwigPlacement};
 #[cfg(feature = "geometry")]
 pub(crate) use compound::{compound, hand};
 pub use crown::{blade, establishment, waited, Crown};
-pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
+pub use element::{build_element, stalk_end, AnatomyGeometry, Element, ElementParams, FoliageUnit};
 pub use lamina::LeafShare;
 #[cfg(feature = "geometry")]
 pub(crate) use leaflet::drawn;
@@ -86,16 +91,18 @@ pub(crate) use organs::flush;
 pub(crate) use organs::{apex, by_shoot};
 #[cfg(feature = "geometry")]
 pub use overlap::enlarged;
-pub use packed::{withered, Leaf, Reference, WITHERED, WORDS};
+pub use packed::{key, keyed, withered, Leaf, Reference, WITHERED, WORDS};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use placement::leaf_count;
 #[cfg(feature = "geometry")]
+pub(crate) use placement::place_laid;
+#[cfg(all(test, feature = "geometry"))]
 pub(crate) use placement::place_on_tracked;
 #[cfg(feature = "geometry")]
 #[cfg(test)]
 pub use placement::{place, place_on_surface};
 #[cfg(feature = "geometry")]
-pub(crate) use prefix::{order_prefix, order_with_keys, truncate_prefix};
+pub(crate) use prefix::{order_with_keys, truncate_prefix};
 pub(crate) use rachis::{draws as draws_rachis, hang as hang_rachises, rachises, Rachis};
 #[cfg(feature = "geometry")]
 pub(crate) use reference::Reach;
@@ -104,10 +111,14 @@ pub use rest::Wedge;
 /// placing a leaf: a bad row is refused by the name `place` refuses it by.
 pub(crate) use rosette::validate as validate_canopy;
 pub(crate) use rosette::{branch_fit, burial, stem_node};
-pub use rosette::{frame, rosettes, Rosette, MAX_FRONDS, MAX_LEAFLETS};
+pub use rosette::{frame, rosettes, spiral, Rosette, MAX_FRONDS, MAX_LEAFLETS};
 #[cfg(feature = "geometry")]
 pub(crate) use station::axis;
 pub(crate) use steps::complete;
+#[cfg(feature = "geometry")]
+pub(in crate::pipeline) use steps::sky::cover;
+#[cfg(feature = "geometry")]
+pub(crate) use thorn::thorns;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {
@@ -188,6 +199,9 @@ pub struct Instances {
     /// UNORM8 petal scale, skin scale, ripeness and emerging stalk share.
     /// Empty for ordinary foliage and unmodified flowers.
     pub development: Vec<[u8; 4]>,
+    /// UNORM8 size of a cone's scales and how far they stand open. Empty
+    /// where the organ has none (`Element::hinges`).
+    pub scales: Vec<[u8; 2]>,
     /// Every transform handed to `push`, kept only in test builds and only
     /// while a test records them, so a round trip can be measured against
     /// what the constructor actually produced rather than against a
@@ -199,10 +213,22 @@ pub struct Instances {
 thread_local!(pub(crate) static RECORD_UNQUANTISED: std::cell::Cell<bool> = const {
     std::cell::Cell::new(false)
 });
+/// What `place` places, with every transform as it was before its rounding.
+#[cfg(test)]
+pub(crate) fn recorded<T>(place: impl FnOnce() -> T) -> T {
+    RECORD_UNQUANTISED.with(|r| r.set(true));
+    let placed = place();
+    RECORD_UNQUANTISED.with(|r| r.set(false));
+    placed
+}
 impl Default for Instances {
     fn default() -> Self {
         Self::new(Reference::default())
     }
+}
+/// A place as a leaf's transform holds it.
+pub(crate) fn laid_at(at: Vec3) -> [f32; 3] {
+    [at.x, at.y, at.z].map(|v| v as f32)
 }
 /// The point a column-major affine transform carries `p` to. Arithmetic in
 /// f64, as everything before storage is.
@@ -224,6 +250,7 @@ impl Instances {
             overlap: 0.0,
             sky_visibility: Vec::new(),
             development: Vec::new(),
+            scales: Vec::new(),
             #[cfg(test)]
             unquantised: Vec::new(),
         }
@@ -265,6 +292,18 @@ impl Instances {
         self.sky_visibility
             .get(index)
             .map_or(1.0, |&v| f32::from(v) * (1.0 / 255.0))
+    }
+    /// Where leaf `i` was laid, before it was stored (`recorded`).
+    #[cfg(test)]
+    pub(crate) fn laid(&self, i: usize) -> Vec3 {
+        transform_point(&self.unquantised[i], Vec3::ZERO)
+    }
+    /// Gives every leaf stored from `from` on its `key`, by its number among
+    /// those the seat keyed `seat` bears.
+    pub(crate) fn key(&mut self, from: usize, seat: u32) {
+        for (i, leaf) in self.leaves[from..].iter_mut().enumerate() {
+            *leaf = keyed(*leaf, crate::support::placement_key(seat, i as u32));
+        }
     }
     /// Marks every leaf stored from `from` on as withered: the same transform,
     /// drawn in the dead colour.
@@ -309,6 +348,9 @@ impl Instances {
         if !self.development.is_empty() && self.development.len() != self.len() {
             return Err(Error::InvalidInput("organ development out of step"));
         }
+        if !self.scales.is_empty() && self.scales.len() != self.development.len() {
+            return Err(Error::InvalidInput("organ scales out of step"));
+        }
         if !self.sky_visibility.is_empty() && self.sky_visibility.len() != self.leaves.len() {
             return Err(Error::InvalidInput("foliage sky visibility out of step"));
         }
@@ -317,11 +359,20 @@ impl Instances {
     /// CPU reference for a petal or skin vertex in the organ element.
     /// Stalks have their own procedural vertex contract.
     pub fn organ_vertex(&self, element: &Element, instance: usize, vertex: usize) -> Vec3 {
-        let factor = self.development.get(instance).map_or(1., |value| {
-            let skin = element.coords[2 * vertex] == 2.;
-            f64::from(value[usize::from(skin)]) / 255.
-        });
-        transform_point(&self.matrix(instance), element.positions[vertex] * factor)
+        let hinge = element.hinges.get(vertex);
+        let scale = self.scales.get(instance);
+        let scale = scale.filter(|_| hinge.is_some_and(|h| h[1] != [0.; 3]));
+        let share = |byte: u8| f64::from(byte) / 255.;
+        let (factor, open) = match (scale, self.development.get(instance)) {
+            (Some(&[size, open]), _) => (share(size), share(open)),
+            (_, Some(value)) => {
+                let skin = element.coords[2 * vertex] == 2.;
+                (share(value[usize::from(skin)]), 1.)
+            }
+            _ => (1., 1.),
+        };
+        let at = element.posed(vertex, open) * factor;
+        transform_point(&self.matrix(instance), at)
     }
 
     /// Exact bounds of transformed leaf vertices. For developing organs use

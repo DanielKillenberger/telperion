@@ -88,7 +88,7 @@ use rings::Resweep;
 #[cfg(all(feature = "geometry", target_os = "linux", target_arch = "x86_64"))]
 use rings::Swept;
 #[cfg(feature = "geometry")]
-pub(crate) use rings::{drawn_from_with_extra, rings_with_extra, Rings, Sweep};
+pub(crate) use rings::{distances, drawn_from_with_extra, rings_with_extra, Rings, Sweep};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use section::root_oval_load;
 #[cfg(feature = "geometry")]
@@ -304,6 +304,7 @@ pub struct Bounds {
 }
 impl Bounds {
     /// The box round this one and `other`.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub(crate) fn with(self, other: Self) -> Self {
         let (a, b) = (self, other);
         Self {
@@ -413,7 +414,7 @@ mod fluting_dormancy_tests;
 mod fluting_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod fork_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 mod past_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod section_tests;

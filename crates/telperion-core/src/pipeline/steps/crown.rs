@@ -8,22 +8,24 @@ use super::{
     facing::{normals, Facing},
     fit::{Fit, Own},
     levels::{CrownPiece, Stamp},
-    parts::{skin, Mesh},
+    parts::{tissue, Mesh, Stage},
     solid::Solid,
     spread::Spread,
     StepFoliage,
 };
 use crate::{
-    foliage::{enlarged, transform_point, Element, Instances, Level},
+    foliage::{enlarged, key, transform_point, Element, Instances, Level},
     math::Vec3,
     pipeline::foliage::margin::{Cut, Cutout},
 };
 use std::ops::Range;
 
 mod balance;
+mod join;
 mod lie;
 
 pub(super) use balance::{balance, Choice};
+use join::{join, Held};
 pub(super) use lie::Lie;
 
 /// The share whose multiples lie evenly between nought and one.
@@ -56,6 +58,8 @@ pub fn cuts_steps(element: &Element) -> bool {
 pub(super) struct Crown<'a> {
     pub(super) element: &'a Element,
     instances: &'a Instances,
+    /// Whether it is leaves, which are varied by their keys, or flowers.
+    leaves: bool,
     /// A share of a crown stands for all of it, each leaf this much larger.
     grown: f32,
     /// Where its outline cuts the element's mesh.
@@ -71,7 +75,7 @@ pub(super) struct Crown<'a> {
     held: (Vec3, Vec3),
     /// Where the coarsest mesh lies at each stage of growth there is, before
     /// it is placed; one stage where none is told.
-    stages: Vec<([u8; 2], Spread)>,
+    stages: Vec<(Stage, Spread)>,
     /// What the faces of its leaf look at, for `balance`.
     looks: Vec<Vec3>,
 }
@@ -89,6 +93,14 @@ impl Pieces {
     }
 }
 
+/// The first leaf of a group as large as its largest but for a key, and how
+/// large that is.
+#[derive(Clone, Copy)]
+pub(super) struct Largest {
+    pub(super) leaf: u32,
+    most: f64,
+}
+
 impl<'a> Crown<'a> {
     /// `bare` marks, in a placement's third word, those that do not draw it.
     pub(super) fn new(element: &'a Element, instances: &'a Instances, bare: u32) -> Option<Self> {
@@ -102,12 +114,16 @@ impl<'a> Crown<'a> {
         if drawn.is_empty() {
             return None;
         }
-        let fruit = element.level_indices.iter().any(|&v| skin(element, v));
+        let fruit = element
+            .level_indices
+            .iter()
+            .any(|&v| tissue(element, v) > 0);
         let orders = if fruit { &[false, true][..] } else { &[false] };
         let mesh = |&ripe: &bool| Mesh::of(element, coarsest, ripe);
         let mut crown = Self {
             element,
             instances,
+            leaves: bare == 0,
             grown: enlarged(instances.source_prefix, instances.overlap),
             cut: (bare == 0).then(|| Cut::of(element)).flatten(),
             drawn,
@@ -117,16 +133,18 @@ impl<'a> Crown<'a> {
             stages: Vec::new(),
             looks: Vec::new(),
         };
-        // Each stage there is, once and in order.
-        let mut met = vec![false; 1 << 16];
+        // Each stage there is, once and in order: they are few.
+        let mut stages = Vec::new();
         for &i in &crown.drawn {
-            met[usize::from(u16::from_be_bytes(crown.stage(i as usize)))] = true;
+            let stage = crown.stage(i as usize);
+            if let Err(at) = stages.binary_search(&stage) {
+                stages.insert(at, stage);
+            }
         }
-        let stages = (0..=u16::MAX).filter(|&k| met[usize::from(k)]);
         let all = crown.meshes[0].len();
         let lies = |stage| (stage, Spread::of(&crown.piece(stage, all)));
-        crown.stages = stages.map(u16::to_be_bytes).map(lies).collect();
-        let whole = crown.piece([255, 255], all);
+        crown.stages = stages.into_iter().map(lies).collect();
+        let whole = crown.piece([255; 4], all);
         crown.looks = crown.meshes[0].faces(&whole).collect();
         if bare == 0 {
             crown.facing = crown.faced();
@@ -166,7 +184,7 @@ impl<'a> Crown<'a> {
 
     /// How the blades of its coarsest mesh lean.
     fn faced(&self) -> Option<Facing> {
-        let whole = self.piece([255, 255], self.meshes[0].len());
+        let whole = self.piece([255; 4], self.meshes[0].len());
         let along = Spread::of(&whole).axes(Vec3::Y, Vec3::Z).0[0];
         Facing::of(self.element, along, &self.meshes[0], &whole)
     }
@@ -187,27 +205,28 @@ impl<'a> Crown<'a> {
         self.drawn.iter().map(middle)
     }
 
-    /// How far a flower's petals and its fruit's skin have grown.
-    fn stage(&self, i: usize) -> [u8; 2] {
+    /// How far the organ `i` has grown.
+    fn stage(&self, i: usize) -> Stage {
         let stage = self.instances.development.get(i);
-        stage.map_or([255, 255], |s| [s[0], s[1]])
+        let [scales, open] = self.instances.scales.get(i).copied().unwrap_or_default();
+        stage.map_or([255; 4], |s| [s[0], s[1], scales, open])
     }
 
-    fn grown(&self, vertex: u32, stage: [u8; 2]) -> Vec3 {
+    fn grown(&self, vertex: u32, stage: Stage) -> Vec3 {
         let (v, e) = (vertex as usize, self.element);
-        let skin = stage[0] != stage[1] && skin(e, vertex);
-        e.positions[v] * (f64::from(stage[usize::from(skin)]) / 255.0)
+        let of = |byte: u8| f64::from(byte) / 255.0;
+        e.posed(v, of(stage[3])) * of(stage[tissue(e, vertex)])
     }
 
     /// The coarsest mesh, led by what has grown the larger at `stage`: petals
     /// or skin. One yet to grow, or fallen, would leave a piece with nothing.
-    fn mesh(&self, stage: [u8; 2]) -> &Mesh {
+    fn mesh(&self, stage: Stage) -> &Mesh {
         let leads = |ripe: &&Mesh| ripe.share(stage, 1) > self.meshes[0].share(stage, 1);
         self.meshes.get(1).filter(leads).unwrap_or(&self.meshes[0])
     }
 
     /// The vertices of the coarsest mesh's first `parts` at a stage of growth.
-    fn piece(&self, stage: [u8; 2], parts: usize) -> Vec<Vec3> {
+    fn piece(&self, stage: Stage, parts: usize) -> Vec<Vec3> {
         let of = |&v: &u32| self.grown(v, stage);
         self.mesh(stage).first(parts).0.iter().map(of).collect()
     }
@@ -223,7 +242,7 @@ impl<'a> Crown<'a> {
     }
 
     fn cover_each(&self, covers: &mut [Cover], cut: Option<Cutout>) {
-        let mut solids: Vec<([u8; 2], Solid)> = Vec::new();
+        let mut solids: Vec<(Stage, Solid)> = Vec::new();
         for &i in &self.drawn {
             let m = &self.matrix(i);
             let stage = self.stage(i as usize);
@@ -268,12 +287,18 @@ impl<'a> Crown<'a> {
         boxes
     }
 
-    /// Its groups at most `size` metres across.
-    pub(super) fn pieces(&self, size: f64) -> Pieces {
+    /// Its groups at most `size` metres across, but for those that join one with
+    /// less than `least` square metres.
+    pub(super) fn pieces(&self, size: f64, least: f64) -> Pieces {
         let boxes = self.boxes(self.middles().collect(), size);
+        let mut groups = boxes.groups(size);
+        let mut order = boxes.order;
+        if least > 0.0 {
+            (order, groups) = self.joined(&order, &groups, least);
+        }
         let mut pieces = Pieces {
-            groups: boxes.groups(size),
-            order: boxes.order,
+            groups,
+            order,
             lies: Vec::new(),
         };
         let mut lies = Vec::with_capacity(pieces.len());
@@ -287,20 +312,59 @@ impl<'a> Crown<'a> {
         pieces
     }
 
-    /// The largest of a group, which the piece takes its colour from.
-    fn largest(&self, group: &[u32]) -> u32 {
-        let most = |a: &u32, b: &u32| {
-            if self.amount(*b) > self.amount(*a) {
-                *b
-            } else {
-                *a
+    /// `groups` of `order` once those of less than `least` square metres have
+    /// joined another, and the order they lie in then.
+    fn joined(
+        &self,
+        order: &[u32],
+        groups: &[Range<usize>],
+        least: f64,
+    ) -> (Vec<u32>, Vec<Range<usize>>) {
+        let own = self.looks.iter().map(|l| l.length()).sum::<f64>() / 2.0;
+        let of = |group: &Range<usize>| {
+            let mut held = Held::default();
+            for &i in &order[group.clone()] {
+                let leaf = self.amount(i) * own;
+                held.leaves.push(i);
+                held.area += leaf;
+                held.at += transform_point(&self.matrix(i), self.own(i).middle) * leaf;
             }
+            held
         };
-        group
-            .iter()
-            .copied()
-            .reduce(|a, b| most(&a, &b))
-            .unwrap_or(0)
+        let mut held: Vec<Held> = groups.iter().map(of).collect();
+        join(&mut held, least);
+        let (mut order, mut groups) = (Vec::with_capacity(order.len()), Vec::new());
+        for one in held.iter().filter(|h| !h.leaves.is_empty()) {
+            let start = order.len();
+            order.extend_from_slice(&one.leaves);
+            groups.push(start..order.len());
+        }
+        (order, groups)
+    }
+
+    /// The largest of a group, which the piece takes its colour from.
+    pub(super) fn largest(&self, group: &[u32]) -> u32 {
+        let all = group.iter().map(|&i| self.alone(i));
+        all.reduce(|a, b| self.larger(a, b)).map_or(0, |l| l.leaf)
+    }
+
+    pub(super) fn alone(&self, leaf: u32) -> Largest {
+        let most = self.amount(leaf);
+        Largest { leaf, most }
+    }
+
+    /// The larger of two, the first of two alike. A leaf is stored up to 1/128
+    /// larger or smaller for its key, which shall not choose: of a crown of
+    /// equal leaves the same few keys would lend every piece its colour and face.
+    pub(super) fn larger(&self, a: Largest, b: Largest) -> Largest {
+        const KEYED: f64 = (129.0 / 127.0) * (129.0 / 127.0);
+        let more = if self.leaves { KEYED } else { 1.0 };
+        let most = a.most.max(b.most);
+        let leaf = match more * self.amount(a.leaf) < most {
+            true => b.leaf,
+            false => a.leaf,
+        };
+        Largest { leaf, most }
     }
 
     /// Calls `each` with every piece's number, its group, whose `largest` is
@@ -312,7 +376,7 @@ impl<'a> Crown<'a> {
         largest: impl Iterator<Item = u32>,
         mut each: impl FnMut(usize, &[u32], (&Mesh, usize), f64, &Own),
     ) {
-        let whole = |parts| Own::of(self.piece([255, 255], parts));
+        let whole = |parts| Own::of(self.piece([255; 4], parts));
         let grown: Vec<Own> = (1..=self.meshes[0].len()).map(whole).collect();
         for (k, (group, largest)) in pieces.groups.iter().zip(largest).enumerate() {
             let group = &pieces.order[group.clone()];
@@ -337,7 +401,7 @@ impl<'a> Crown<'a> {
         wide: f64,
         each: &mut dyn FnMut(&[u32], (&[u32], &[u32]), &[Vec3], &Fit),
     ) {
-        let largest = pieces.lies.iter().map(|l| l.sum.largest);
+        let largest = pieces.lies.iter().map(|l| l.sum.largest.leaf);
         self.each(pieces, largest, |k, group, (mesh, parts), share, own| {
             let fit = self.fit(&pieces.lies[k], own, share, wide);
             each(group, mesh.first(parts), &own.points, &fit);
@@ -410,7 +474,7 @@ impl<'a> Crown<'a> {
         let count = group.len().max(1);
         CrownPiece {
             leaves: leaves.clone(),
-            largest: lie.sum.largest,
+            largest: lie.sum.largest.leaf,
             at: fit.point(Vec3::ZERO),
             turn: own.map(|v| fit.face(v)),
             by: own.map(by),
@@ -456,8 +520,12 @@ impl<'a> Crown<'a> {
         let sky = &self.instances.sky_visibility;
         let mut blades = 0u32;
         self.fitted(pieces, wide, &mut |group, (sources, indices), own, fit| {
-            let first = out.placements.len() as u32;
+            let first = out.keys.len() as u32;
             let largest = self.largest(group);
+            let varied = match self.leaves {
+                true => key(self.instances.leaves[largest as usize]),
+                false => largest,
+            };
             let seen: u32 = group
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
@@ -485,7 +553,7 @@ impl<'a> Crown<'a> {
                 let coords = self.element.coords.get(at..at + 2);
                 out.coords.extend(coords.unwrap_or(&[0.0; 2]));
             }
-            out.placements.extend(sources.iter().map(|_| largest));
+            out.keys.extend(sources.iter().map(|_| varied));
             let seen = (f64::from(seen) / group.len() as f64).round() as u8;
             out.sky_visibility.extend(sources.iter().map(|_| seen));
             out.indices.extend(indices.iter().map(|i| first + i));

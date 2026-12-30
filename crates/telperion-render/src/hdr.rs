@@ -73,6 +73,7 @@ pub(crate) struct Hdr {
     /// own samples, so an edge is the mean of what it shows, toned, and any
     /// overlay or caller draw after it meets at each sample what stands there.
     composite: Later<wgpu::RenderPipeline>,
+    colour_only: Later<wgpu::RenderPipeline>,
     /// What that pass reads through at more than one sample.
     layered: Option<wgpu::BindGroupLayout>,
     /// The sunlit air's programs, stated by the first scene with fog.
@@ -83,6 +84,25 @@ pub(crate) struct Hdr {
     targets: Option<Targets>,
     depth_generation: u64,
     pub(super) resolved_for_glow: std::sync::atomic::AtomicBool,
+}
+
+/// The last pass needs depth only for an overlay or for a caller that
+/// will keep drawing into its own target. A browser canvas only takes colour.
+#[derive(Clone, Copy)]
+pub(crate) struct Output<'a> {
+    pub colour: &'a wgpu::TextureView,
+    pub resolve: Option<&'a wgpu::TextureView>,
+    pub depth: Option<&'a wgpu::TextureView>,
+}
+
+impl<'a> From<Target<'a>> for Output<'a> {
+    fn from(t: Target<'a>) -> Self {
+        Self {
+            colour: t.colour,
+            resolve: t.resolve,
+            depth: Some(t.depth),
+        }
+    }
 }
 
 impl Hdr {
@@ -245,6 +265,10 @@ impl Hdr {
             extract: make(&layout, "extract", glow, false, "hdr glow extract"),
             down: make(&layout, "downsample", glow, false, "hdr glow down"),
             up: make(&layout, "upsample", glow, false, "hdr glow up"),
+            colour_only: match &layered {
+                Some(group) => make(group, "colour_samples", output, false, "hdr colour"),
+                None => make(&composite_layout, "colour", output, false, "hdr colour"),
+            },
             composite: match &layered {
                 Some(group) => make(group, "composite_samples", output, true, "hdr composite"),
                 None => make(
@@ -376,10 +400,10 @@ impl Hdr {
     /// `overlay` the composite resolves nothing: a pass after it draws over
     /// the samples and resolves them. `end` closes a timed frame's
     /// vegetation pair on the composite.
-    pub(crate) fn present(
+    pub(crate) fn present<'a>(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        target: Target<'_>,
+        target: impl Into<Output<'a>>,
         overlay: bool,
         end: Option<wgpu::RenderPassTimestampWrites<'_>>,
     ) {
@@ -436,6 +460,8 @@ impl Hdr {
         }
         // The frame's last pass resolves and drops its samples, unless an
         // overlay is still to be drawn over them.
+        let target = target.into();
+        debug_assert!(!overlay || target.depth.is_some());
         let canvas = target.resolve.unwrap_or(target.colour);
         let target = self.backing.as_ref().map_or(target, |p| p.target(target));
         let picture = target.resolve.filter(|_| !overlay);
@@ -448,13 +474,17 @@ impl Hdr {
             encoder,
             label,
             target.colour,
-            Some(target.depth),
+            target.depth,
             clear,
             picture,
             store,
             end,
         );
-        pass.set_pipeline(&self.composite);
+        pass.set_pipeline(if target.depth.is_some() {
+            &self.composite
+        } else {
+            &self.colour_only
+        });
         pass.set_bind_group(
             0,
             targets.layered.as_ref().unwrap_or(&targets.composite),

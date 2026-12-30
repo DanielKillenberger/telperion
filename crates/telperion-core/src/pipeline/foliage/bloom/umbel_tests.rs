@@ -5,7 +5,7 @@ use crate::tree::{Node, NodeIdentity, WoodBloom};
 
 /// Sixty sessile umbels on the side of a level shoot, one a node.
 pub(super) fn umbels(p: &BloomParams) -> Vec<Vec<(Matrix, f64)>> {
-    let share = |(m, s): (Matrix, [u8; 4])| (m, f64::from(s[3]) / 255.);
+    let share = |(m, s): (Matrix, [u8; 6])| (m, f64::from(s[3]) / 255.);
     let clusters = staged(p).into_iter();
     clusters
         .map(|c| c.into_iter().map(share).collect())
@@ -13,7 +13,7 @@ pub(super) fn umbels(p: &BloomParams) -> Vec<Vec<(Matrix, f64)>> {
 }
 
 /// The same clusters with each floret's stage of growth.
-pub(super) fn staged(p: &BloomParams) -> Vec<Vec<(Matrix, [u8; 4])>> {
+pub(super) fn staged(p: &BloomParams) -> Vec<Vec<(Matrix, [u8; 6])>> {
     let mut shoot = Node::root();
     shoot.position = Vec3::new(1., 3., 0.);
     shoot.parent = Some(0);
@@ -37,6 +37,7 @@ pub(super) fn staged(p: &BloomParams) -> Vec<Vec<(Matrix, [u8; 4])>> {
                 radius: 0.002,
                 heading: outward,
                 opening: None,
+                stay: None,
             }];
             let (m, state) = matrices(&tree, p, None, None, &[]).unwrap();
             m.into_iter().zip(state).collect()
@@ -164,4 +165,22 @@ fn a_floret_grows_in_without_moving_the_others() {
             }
         }
     }
+}
+
+/// A list of every pair of fruits that share one point would outgrow memory.
+#[test]
+fn crowded_fruits_are_not_listed() {
+    let fruit = |_| {
+        std::array::from_fn(|k| umbel::Fruit {
+            at: Vec3::ZERO,
+            rim: 0.02,
+            radius: 0.001 * (k + 1) as f64,
+        })
+    };
+    let fruits: Vec<_> = (0..200).map(fruit).collect();
+    let mut ways = vec![Vec3::Y; fruits.len()];
+    let middles = vec![[Vec3::ZERO; umbel::SIZES]; fruits.len()];
+    assert!(umbel::neighbours(&fruits, &middles).is_none());
+    umbel::swell(&mut ways, &fruits);
+    assert!(ways.iter().any(|way| *way != Vec3::Y));
 }

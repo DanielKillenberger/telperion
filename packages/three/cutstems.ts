@@ -2,7 +2,7 @@
  * faces and one of leaves, whose every vertex or placement names its stem
  * (`aStem`), and the vertex stage puts it where that stem is by then. No vertex
  * is written again while they fall. */
-import { DataTexture, FloatType, MeshDepthMaterial, MeshDistanceMaterial, Quaternion, RGBADepthPacking, RGBAFormat, Vector3, type BufferGeometry, type Material, type Mesh, type MeshStandardMaterial } from "three";
+import { DataTexture, FloatType, MeshDepthMaterial, MeshDistanceMaterial, Quaternion, RGBADepthPacking, RGBAFormat, Vector3, type BufferGeometry, type InstancedMesh, type Material, type Mesh, type MeshStandardMaterial } from "three";
 import type * as TSL from "three/tsl";
 import { at, chunk } from "./light";
 
@@ -33,19 +33,19 @@ const FOUND = /* glsl */ `
 	stemWay = texelFetch(stemRows, ivec2(stem % ${WIDE} * 2 + 1, stem / ${WIDE}), 0).xyz;
 	#ifdef USE_INSTANCING
 		mat3 stemPlaced = mat3(instanceMatrix);
-		mat3 stemBack = transpose(stemPlaced) / max(dot(stemPlaced[0], stemPlaced[0]), 1e-20);
+		vec3 stemScales = max(vec3(dot(stemPlaced[0], stemPlaced[0]), dot(stemPlaced[1], stemPlaced[1]), dot(stemPlaced[2], stemPlaced[2])), 1e-20);
 	#endif
 `;
 const NORMAL = /* glsl */ `
 	#ifdef USE_INSTANCING
-		objectNormal = stemBack * stemTurned(stemPlaced * objectNormal);
+		objectNormal = stemTurned(stemPlaced * (objectNormal / stemScales)) * stemPlaced;
 	#else
 		objectNormal = stemTurned(objectNormal);
 	#endif
 `;
 const POSITION = /* glsl */ `
 	#ifdef USE_INSTANCING
-		transformed = stemBack * (stemTurned(stemPlaced * transformed) + (stemTurned(instanceMatrix[3].xyz) + stemWay - instanceMatrix[3].xyz));
+		transformed = (stemTurned(stemPlaced * transformed) + (stemTurned(instanceMatrix[3].xyz) + stemWay - instanceMatrix[3].xyz)) * stemPlaced / stemScales;
 	#else
 		transformed = stemTurned(transformed) + stemWay;
 	#endif
@@ -72,13 +72,17 @@ function nodes(tsl: typeof TSL, moved?: Node): Node {
   const had = NODES.get(prior);
   if (had) return had;
   const rows = t.texture(new DataTexture()).setName("stem_rows").onObjectUpdate(({ object }: { object: Mesh }) => (object.material as Drawn).stemRows);
-  const made = t.Fn(({ geometry }: { geometry: BufferGeometry }) => {
+  const made = t.Fn(({ geometry, object }: { geometry: BufferGeometry; object: Mesh }) => {
     const name = geometry.hasAttribute("aOrigin") ? t.attribute("aOrigin", "vec4").w : t.attribute("aStem", "vec4").xyz.dot(t.vec3(255, 65280, 16711680));
     const at = t.vec3(prior).toVar(), stem = name.add(0.5).toInt().toVar();
     const of = (k: number) => rows.load(t.ivec2(stem.mod(t.int(WIDE)).mul(2).add(k), stem.div(t.int(WIDE)))).toVar();
     const turn = of(0), way = of(1).xyz;
-    t.varyingProperty("vec4", "vStemTurn").assign(turn);
-    t.varyingProperty("vec3", "vStemWay").assign(way);
+    // Only wood and its faces read these, and a cone has no room for them:
+    // WebGPU hands a fragment sixteen values at most.
+    if (!(object as Partial<InstancedMesh>).isInstancedMesh) {
+      t.varyingProperty("vec4", "vStemTurn").assign(turn);
+      t.varyingProperty("vec3", "vStemWay").assign(way);
+    }
     t.normalLocal.assign(stemTurned(t, turn, t.normalLocal));
     return stemTurned(t, turn, at).add(way);
   })();

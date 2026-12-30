@@ -58,25 +58,25 @@ struct Point {
     sky_vis: f32,
 };
 
-@group(0) @binding(0) var<uniform> cfg: CurveFrameConfig;
-@group(0) @binding(1) var<storage, read> points: array<u32>;
-@group(0) @binding(2) var<storage, read> segments: array<CurveSegment>;
-@group(0) @binding(3) var<storage, read> trees: array<ForestTreeGpu>;
-@group(0) @binding(4) var<storage, read> jobs: array<CurveJob>;
+@group(1) @binding(0) var<uniform> cfg: CurveFrameConfig;
+@group(1) @binding(1) var<storage, read> points: array<u32>;
+@group(1) @binding(2) var<storage, read> segments: array<CurveSegment>;
+@group(1) @binding(3) var<storage, read> trees: array<ForestTreeGpu>;
+@group(1) @binding(4) var<storage, read> jobs: array<CurveJob>;
 // One binding keeps emission at WebGPU's eight storage buffers.
 struct SegmentWork {
     counts_job: vec2<u32>,
     offsets: vec2<u32>,
 };
 // Past the segments' own, the slices of dense segments.
-@group(0) @binding(5) var<storage, read_write> work: array<SegmentWork>;
+@group(0) @binding(0) var<storage, read_write> work: array<SegmentWork>;
 // The slices counted, as an indirect dispatch.
-@group(0) @binding(6) var<storage, read_write> dense: array<atomic<u32>, 3>;
-@group(0) @binding(7) var<storage, read_write> scan_blocks: array<vec2<u32>>;
-@group(0) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
-@group(0) @binding(9) var<storage, read_write> out_vertices: array<f32>;
-@group(0) @binding(10) var<storage, read_write> out_indices: array<u32>;
-@group(0) @binding(11) var<storage, read_write> shared_cursor: array<atomic<u32>>;
+@group(1) @binding(6) var<storage, read_write> dense: array<atomic<u32>, 3>;
+@group(1) @binding(7) var<storage, read_write> scan_blocks: array<vec2<u32>>;
+@group(1) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
+@group(1) @binding(9) var<storage, read_write> out_vertices: array<f32>;
+@group(1) @binding(10) var<storage, read_write> out_indices: array<u32>;
+@group(1) @binding(11) var<storage, read_write> shared_cursor: array<atomic<u32>>;
 
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
@@ -128,6 +128,10 @@ const FLAG_DEAD: u32 = 0x40000000u;
 // A strand of loose fibre, which no view asks to be round.
 const FLAG_FIBRE: u32 = 0x20000000u;
 const FIBRE_SIDES: u32 = 4u;
+// A blade cut this end (`pack.rs`): the face lies across the first ring.
+const FLAG_SAWN: u32 = 0x10000000u;
+// A span near such an end, itself among them.
+const FLAG_BY_SAW: u32 = 0x08000000u;
 // Whether the wood in hand is dead (`Tree::dead`).
 var<private> dead: bool;
 fn portrait_sides(p: Point, pixels: f32, band: vec4f) -> u32 {
@@ -547,7 +551,10 @@ fn count_segments(
     var verts = 0u;
     var indices = 0u;
     var job_word = job_id;
-    if (!is_root && r_px < RIBBON_CULL_PX &&
+    let sawn = (seg.flags & FLAG_SAWN) != 0u;
+    if (sawn && r_px < TUBE_START_PX) {
+        verts = 0u;
+    } else if (!is_root && r_px < RIBBON_CULL_PX &&
         ribbon_weight(max_r, max(ribbon_pixels(wp0), ribbon_pixels(wp1)), is_fine) == 0.0) {
         verts = 0u;
         indices = 0u;
@@ -598,12 +605,16 @@ fn count_segments(
         extra_rings = min(extra_rings, (SEGMENT_TRIANGLES - s0 - s1) / (2u * mid_sides));
         job_word |= pack_sides(s0);
         verts = s0 + s1 + extra_rings*mid_sides;
-        if (!faced && verts >= DENSE_VERTICES && slice_segment(tid, extra_rings + 2u)) {
+        if (!faced && !sawn && verts >= DENSE_VERTICES && slice_segment(tid, extra_rings + 2u)) {
             job_word |= JOB_SLICED_BIT;
         }
         indices = 3u * (s0 + s1) + 6u*extra_rings*mid_sides;
-        // A cut's face is its end ring again, closed by a fan.
-        if (faced) {
+        // A cut's face is its end ring again, closed by a fan; a sawn end's
+        // span is nothing else.
+        if (sawn) {
+            verts = s0;
+            indices = 3u * (s0 - 2u);
+        } else if (faced) {
             let face = select(s1, s0, (fs.kind & FELL_CAP_P0) != 0u);
             verts += face;
             indices += 3u * (face - 2u);
@@ -712,13 +723,44 @@ fn scan_add(
 // The felling state of the segment being emitted: the heights its wood is
 // held between (a stump's under the cut, the butt of the fallen tree over
 // it), the bit that turns a fallen tree's wood, and the way a cut's face
-// looks (`0` off a face).
+// looks (zero off a face).
 var<private> fell_floor: f32 = -1e30;
 var<private> fell_ceiling: f32 = 1e30;
 var<private> ring_maturity: f32;
 var<private> ring_valley: f32 = 0.0;
 var<private> fell_hinged: u32 = 0u;
-var<private> fell_face: f32 = 0.0;
+var<private> fell_face: vec3<f32> = vec3<f32>(0.0);
+// The plane of the saw that ended the limb in hand: its normal (zero where none
+// did), the limb's middle on it and the way it ran there. No wood stands past
+// it, and the ring that is the limb's end slides along the limb onto it.
+var<private> saw_normal: vec3<f32> = vec3<f32>(0.0);
+var<private> saw_at: vec3<f32>;
+var<private> saw_way: vec3<f32>;
+var<private> saw_end: bool = false;
+// `SAWN_FLUSH` in `chart.wgsl`.
+const SAWN_FLUSH: f32 = 126.0 / 127.0;
+
+// Finds the saw's plane from the limb's last span, a few after this one. Where
+// two limbs share a cut the thinner lies up to 4 mm deeper, so that the stouter
+// hides it where they meet, and neither flickers.
+fn find_saw(job: CurveJob, segment: u32) {
+    var k = segment;
+    var span = job_segment(job, k);
+    while ((span.flags & FLAG_SAWN) == 0u) {
+        let at = span.p0;
+        k++;
+        if (k >= job.seg_count) { return; }
+        span = job_segment(job, k);
+        // The spans of a limb share their points: this one is another limb's.
+        if (span.p0 != at + 1u) { return; }
+    }
+    let at = span.p0;
+    let end = load_point(at);
+    let past = load_point(at + 1u);
+    saw_normal = past.normal;
+    saw_way = normalize(past.centre - end.centre);
+    saw_at = end.centre - saw_normal * (0.004 * 0.05 / (0.05 + end.radius));
+}
 // The ring being emitted, where it is a cut's: each vertex slides along the
 // trunk by `fell_slide` a metre of height to the height `fell_plane`, so a
 // saw's level cut ends a leaning trunk too. Zero off a cut.
@@ -747,20 +789,31 @@ fn write_vertex(
     sky_vis: f32,
 ) {
     let b = at * VERTEX_FLOATS;
-    let on = pos + fell_slide * (fell_plane - pos.y);
+    var past = 0.0;
+    var under = 1e30;
+    if (any(saw_normal != vec3<f32>(0.0))) {
+        let over = dot(pos - saw_at, saw_normal);
+        // Bark that would rise past the saw stops under the face, not in it.
+        past = select(max(over + 0.004, 0.0), over, saw_end) / dot(saw_way, saw_normal);
+        under = select(max(-over, 0.0), 0.0, saw_end);
+    }
+    let on = pos - saw_way * past + fell_slide * (fell_plane - pos.y);
     let y = clamp(select(on.y, 0.0, clear && on.y < 0.0), fell_floor, fell_ceiling);
-    let face = fell_face != 0.0;
-    // A felled tree's bark meets its cut's face flush: there the mesh leaves
-    // its relief to the ray.
-    let held = select(0.0, 1.0 - smoothstep(0.005, 0.08, abs(y - cut_height)), cut_height > 0.0);
-    let n = select(nrm, vec3<f32>(0.0, fell_face, 0.0), face);
+    let face = any(fell_face != vec3<f32>(0.0));
+    let near = min(under, select(1e30, abs(y - cut_height), cut_height > 0.0));
+    // Bark meets a cut's face flush: there the mesh leaves its relief to the ray.
+    var held = 1.0 - smoothstep(0.005, 0.08, near);
+    held = select(held, 1.0, held > 0.98);
+    if (saw_end) { held = SAWN_FLUSH; }
+    let n = select(nrm, fell_face, face);
     out_vertices[b + 0u] = on.x;
     out_vertices[b + 1u] = y;
     out_vertices[b + 2u] = on.z;
     out_vertices[b + 3u] = n.x;
     out_vertices[b + 4u] = pack_low(n.y, held);
     out_vertices[b + 5u] = pack_low(n.z, ring_valley);
-    out_vertices[b + 6u] = along;
+    // At a fork `along` may hold two packed coordinates (`contact_charts`).
+    out_vertices[b + 6u] = select(along - past, along, radius >= 8589934592.0);
     out_vertices[b + 7u] = angle;
     // A cut's face carries its radius negated (`forest_wood.wgsl`).
     out_vertices[b + 8u] = select(select(radius, dead_wood(radius), dead), -radius, face);
@@ -1013,7 +1066,8 @@ fn emit_ring_vertices(
             uv_angle = eu.x;
             root_perim = eu.y;
         }
-        let r_eff = r + (buttress.x + relief.x) * r_match;
+        // The point that closes an end stays one under every relief.
+        let r_eff = select(r + (buttress.x + relief.x) * r_match, 0.0, base_r == 0.0);
         let nr_eff = max(r_eff, 1e-5);
         let w = r_eff * prof;
         let nw = nr_eff * prof;
@@ -1026,8 +1080,8 @@ fn emit_ring_vertices(
         let pos = p.centre + rad * w;
         var vertex = array(pos, nrm);
         var chart = vec3f(p.along, uv_angle, uv_radius);
-        if (fillet != 0u) {
-            if (fell_face == 0.0) { chart = contact_charts(chart, contact); }
+        if (fillet != 0u && base_r > 0.0) {
+            if (all(fell_face == vec3<f32>(0.0))) { chart = contact_charts(chart, contact); }
             vertex = weld(pos, p.centre, nrm, contact);
         }
         write_vertex(v_start + k, vertex[0], vertex[1], chart.x, chart.y, chart.z, clear, tree_id, local_limb, p.sky_vis);
@@ -1124,6 +1178,9 @@ fn emit_segment(tid: u32) {
     let fs = fell_segment(seg, tree.fell);
     let p0 = fs.p0;
     let p1 = fs.p1;
+    // A sawn end's span is the face alone, across its first ring.
+    let sawn = (seg.flags & FLAG_SAWN) != 0u;
+    if ((seg.flags & FLAG_BY_SAW) != 0u) { find_saw(job, tid - job.out_offset); }
     let upper = (fs.kind & FELL_UPPER) != 0u;
     let face_p0 = (fs.kind & FELL_CAP_P0) != 0u;
     let faced = (fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) != 0u;
@@ -1191,17 +1248,17 @@ fn emit_segment(tid: u32) {
             tg,local_eye,local_forward,v_dst+3u*emit_lane,clear,job.tree_id,local_limb);
         if (emit_lane!=0u) {return;}
         out_indices[i_dst + 0u] = v_dst + 0u;
-        out_indices[i_dst + 1u] = v_dst + 1u;
-        out_indices[i_dst + 2u] = v_dst + 3u;
+        out_indices[i_dst + 1u] = v_dst + 3u;
+        out_indices[i_dst + 2u] = v_dst + 1u;
         out_indices[i_dst + 3u] = v_dst + 3u;
-        out_indices[i_dst + 4u] = v_dst + 1u;
-        out_indices[i_dst + 5u] = v_dst + 4u;
+        out_indices[i_dst + 4u] = v_dst + 4u;
+        out_indices[i_dst + 5u] = v_dst + 1u;
         out_indices[i_dst + 6u] = v_dst + 1u;
-        out_indices[i_dst + 7u] = v_dst + 2u;
-        out_indices[i_dst + 8u] = v_dst + 4u;
+        out_indices[i_dst + 7u] = v_dst + 4u;
+        out_indices[i_dst + 8u] = v_dst + 2u;
         out_indices[i_dst + 9u] = v_dst + 4u;
-        out_indices[i_dst + 10u] = v_dst + 2u;
-        out_indices[i_dst + 11u] = v_dst + 5u;
+        out_indices[i_dst + 10u] = v_dst + 5u;
+        out_indices[i_dst + 11u] = v_dst + 2u;
         return;
     }
 
@@ -1286,9 +1343,12 @@ fn emit_segment(tid: u32) {
             }
         }
     }
+    // The next span is the face, and this one's last ring the limb's.
+    var saw_ends = false;
     if (!cap_p1 && local_seg + 1u < job.seg_count) {
         let next_seg = job_segment(job, local_seg + 1u);
-        if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0x3Fu) == (seg.flags & 0x3Fu)) {
+        saw_ends = next_seg.p0 == seg.p0 + 1u && (next_seg.flags & FLAG_SAWN) != 0u;
+        if (!saw_ends && next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0x3Fu) == (seg.flags & 0x3Fu)) {
             let next_fs = fell_segment(next_seg, tree.fell);
             if ((next_fs.kind & FELL_CAP_P0) == 0u && (next_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
                 let next_r1 = next_fs.p1.radius * detail_scale;
@@ -1316,6 +1376,13 @@ fn emit_segment(tid: u32) {
     fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
     let rg0 = select(0.0, forest_relief_gate(r0, p0.centre.y, tree), relief_run);
     let rg1 = select(0.0, forest_relief_gate(r1, p1.centre.y, tree), relief_run);
+    if (sawn) {
+        saw_end = true;
+        fell_face = saw_normal;
+        emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br0, sites, fillet, job.tree_id, local_limb, rg0);
+        emit_fan(i_dst, v_dst, s0, false);
+        return;
+    }
     // Keep the profiled side of a wide-to-fine transition identical
     // to the preceding segment, even if the leader ends in a single span.
     if (emits(0u) && (!shoot || p0.radius>0.025)) {
@@ -1329,7 +1396,9 @@ fn emit_segment(tid: u32) {
     }
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
     let ends_here = emits(extra_rings + 1u);
+    saw_end = saw_ends;
     if (ends_here) { emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br1, sites, fillet, job.tree_id, local_limb, rg1); }
+    saw_end = false;
     var prev = v_dst;
     var sides_before = s0;
     var strip = i_dst;
@@ -1361,7 +1430,7 @@ fn emit_segment(tid: u32) {
     // the saw left it. A stump's looks up, the fallen tree's butt down.
     let face = ring1 + s1;
     fell_slide = slide;
-    fell_face = select(1.0, -1.0, upper);
+    fell_face = vec3<f32>(0.0, select(1.0, -1.0, upper), 0.0);
     var sides = s1;
     if (face_p0) {
         sides = s0;
@@ -1369,10 +1438,14 @@ fn emit_segment(tid: u32) {
     } else {
         emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br1, sites, fillet, job.tree_id, local_limb, rg1);
     }
-    let fan = i_dst + 3u * (s0 + s1);
+    emit_fan(i_dst + 3u * (s0 + s1), face, sides, upper);
+}
+
+// A face across the ring of `sides` corners from vertex `face`.
+fn emit_fan(at: u32, face: u32, sides: u32, down: bool) {
     for (var k = 1u+emit_lane; k + 1u < sides; k+=emit_lanes) {
-        out_indices[fan + 3u * (k - 1u)] = face;
-        out_indices[fan + 3u * (k - 1u) + 1u] = face + k;
-        out_indices[fan + 3u * (k - 1u) + 2u] = face + k + 1u;
+        out_indices[at + 3u * (k - 1u)] = face;
+        out_indices[at + 3u * (k - 1u) + 1u] = face + k + select(0u, 1u, down);
+        out_indices[at + 3u * (k - 1u) + 2u] = face + k + select(1u, 0u, down);
     }
 }

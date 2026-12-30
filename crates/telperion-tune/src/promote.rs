@@ -142,7 +142,8 @@ fn pins(root: &Path, id: &str) -> Vec<Value> {
             .strip_prefix(root)
             .unwrap_or(&test)
             .display()
-            .to_string();
+            .to_string()
+            .replace('\\', "/");
         if named.iter().any(|name| text.contains(name)) {
             out.push(json!({"path": path, "why": "a test that names the preset"}));
         }

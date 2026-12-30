@@ -513,7 +513,12 @@ pub(super) fn sever<'a>(
             }
             // The piece an heir went on from ends open, as that of any axis.
             let goes_on = s.key == continuation_key(on.key, s.birth_year);
-            if (s.order == on.order || (led && goes_on)) && !ends.contains(&p) {
+            // So does one that was drawn on into this limb, the stoutest there.
+            let beside = |k: &Segment| k.parent == s.parent && k.base == on.tip;
+            let stouter = |k: &Segment| beside(k) && k.section > s.section;
+            let drawn_on = s.base == on.tip && !arena.segs[p + 1..].iter().any(stouter);
+            let ends_here = s.order == on.order || (led && goes_on) || drawn_on;
+            if ends_here && !ends.contains(&p) {
                 tapers.push(taper(arena, limbs, p));
                 ends.push(p);
             }

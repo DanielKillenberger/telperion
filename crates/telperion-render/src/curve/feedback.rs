@@ -94,6 +94,13 @@ impl Feedback {
             });
     }
 
+    /// Takes a reading where one arrived; whether the capacity grew to it.
+    pub(super) fn grew(&mut self) -> bool {
+        let old = self.capacity();
+        self.read();
+        self.capacity().iter().zip(old).any(|(&new, old)| new > old)
+    }
+
     /// Takes a reading where one arrived, growing the capacity to it.
     pub(super) fn read(&mut self) {
         let done = self.mapped.lock().unwrap_or_else(|e| e.into_inner()).take();

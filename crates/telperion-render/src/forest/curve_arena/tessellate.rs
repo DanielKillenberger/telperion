@@ -267,7 +267,6 @@ impl SharedCurveOutput {
 pub(crate) struct TessellateSlot {
     config: Owned,
     jobs: Option<Held>,
-    segment_work: Option<Held>,
     scan_blocks: Option<Held>,
     dense: Owned,
     draw_args: Owned,
@@ -320,7 +319,6 @@ impl TessellateSlot {
             config,
             dense,
             jobs: None,
-            segment_work: None,
             scan_blocks: None,
             draw_args,
             feedback: CurveFeedback::new(gpu),
@@ -402,7 +400,6 @@ impl TessellateSlot {
         let held = |h: &Option<Held>| h.as_ref().map_or(0, |b| b.buffer().size());
         self.config.size()
             + held(&self.jobs)
-            + held(&self.segment_work)
             + held(&self.scan_blocks)
             + self.dense.size()
             + self.draw_args.size()
@@ -417,7 +414,7 @@ impl TessellateSlot {
     pub(super) fn prepare(
         &mut self,
         gpu: &Gpu,
-        pipelines: &CurvePipelines,
+        pipelines: &mut CurvePipelines,
         page: &CurvePage,
         trees_buf: &wgpu::Buffer,
         trees_gen: u64,
@@ -478,7 +475,7 @@ impl TessellateSlot {
             self.jobs_gen = self.jobs_gen.wrapping_add(1);
         }
         let c1 = reserve_or_write(
-            &mut self.segment_work,
+            &mut pipelines.workspace,
             "forest curve segment_work",
             ((segs_u64 + DENSE_SLICES) * SEGMENT_WORK_BYTES)
                 .min(storage_hard_limit.max(segs_u64 * SEGMENT_WORK_BYTES)),
@@ -490,7 +487,27 @@ impl TessellateSlot {
             u64::from(block_count) * BLOCK_BYTES,
             None,
         )?;
-        if c1 || c2 {
+        // Each slot emits its last slice before the next slot counts. Bind
+        // the largest workspace once at dispatch, so growing it while preparing
+        // a later slot cannot leave earlier slots with an obsolete binding.
+        if c1 {
+            pipelines.workspace_group = Some(
+                gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("forest curve workspace"),
+                    layout: &pipelines.workspace_layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: pipelines
+                            .workspace
+                            .as_ref()
+                            .unwrap()
+                            .buffer()
+                            .as_entire_binding(),
+                    }],
+                }),
+            );
+        }
+        if c2 {
             self.scan_gen = self.scan_gen.wrapping_add(1);
         }
 
@@ -529,7 +546,6 @@ impl TessellateSlot {
                 segs_buf,
                 trees_buf,
                 self.jobs.as_ref().unwrap().buffer(),
-                self.segment_work.as_ref().unwrap().buffer(),
                 &self.dense,
                 self.scan_blocks.as_ref().unwrap().buffer(),
                 &self.draw_args,
@@ -563,7 +579,7 @@ impl TessellateSlot {
             (&pipelines.emit, &groups.emit, rx, ry * 8),
         ] {
             pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, group, &[]);
+            pass.set_bind_group(1, group, &[]);
             pass.dispatch_workgroups(x, y, 1);
         }
         pass.set_pipeline(&pipelines.emit_slices);

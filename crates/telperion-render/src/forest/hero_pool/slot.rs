@@ -2,6 +2,8 @@
 //! way to the card, and the slot it draws from once it is there.
 
 use std::sync::Arc;
+#[cfg(any(test, target_arch = "wasm32"))]
+use telperion_core::foliage::Develops;
 
 use telperion_core::{
     foliage::{Element, Reference},
@@ -18,7 +20,7 @@ use crate::{
         arena::{FoliageSpan, PackedFoliage},
         curve_arena::CurveSpan,
         near_wind::SlotWind,
-        tree::Crowns,
+        tree::{Crowns, GroupWidths},
         wire::{encode_detail, DetailOrgan, DetailPacket, PacketBytes},
     },
     scene::Scene,
@@ -36,7 +38,7 @@ pub(crate) enum HeroSource {
     Prepared {
         bytes: Arc<[u8]>,
         element: Box<Element>,
-        flowers: Option<bool>,
+        flowers: Option<Develops>,
     },
     Recipe(Box<Family>),
     Streaming {
@@ -50,10 +52,7 @@ impl HeroSource {
     #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn prepared(mesh: Arc<TreeMesh>, limits: &wgpu::Limits) -> Result<Self> {
         crate::submit::fits(limits, &mesh)?;
-        let flowers = mesh
-            .organ
-            .as_ref()
-            .map(|organ| crate::select::CrownHead::of(&organ.instances).developing);
+        let flowers = Self::Mesh(Arc::clone(&mesh)).flowers();
         Ok(Self::Prepared {
             element: Box::new(mesh.foliage.element.clone()),
             bytes: encode_detail(&mesh.into())?.into(),
@@ -79,17 +78,21 @@ impl HeroSource {
         NearDetail::of(tree_id, &mesh.into())
     }
 
-    /// Whether the detail bears flowers or fruit, and then whether they carry
-    /// their own state. A streamed tree's says so itself, once handed in.
+    /// Whether the detail bears flowers, fruit or prickles, and then what they
+    /// carry of their own. A streamed tree's says so itself, once handed in.
     #[cfg(any(test, target_arch = "wasm32"))]
-    pub(crate) fn flowers(&self) -> Option<bool> {
+    pub(crate) fn flowers(&self) -> Option<Develops> {
         match self {
-            Self::Mesh(mesh) => {
-                let organ = mesh.organ.as_ref()?;
-                Some(crate::select::CrownHead::of(&organ.instances).developing)
+            Self::Mesh(mesh) => match &mesh.organ {
+                Some(organ) => Some(crate::select::CrownHead::of(&organ.instances).develops),
+                None => mesh.thorns.as_ref().map(|_| Develops::Not),
+            },
+            Self::Recipe(family) => {
+                let family = family.applied();
+                let prickly = family.traits.form.prickle_density > 0.0;
+                family.bloom.flowers().or(prickly.then_some(Develops::Not))
             }
             Self::Prepared { flowers, .. } => *flowers,
-            Self::Recipe(family) => family.applied().bloom.flowers(),
             Self::Streaming { .. } => None,
         }
     }
@@ -115,7 +118,12 @@ pub struct HeroMesh {
 
 impl HeroMesh {
     pub fn packed(mesh: Arc<TreeMesh>) -> Result<Self> {
-        let crowns = Crowns::of(&mesh, false)?;
+        Self::packed_with(mesh, &GroupWidths::default())
+    }
+
+    /// The same, where `widths` were found when its far crown was packed.
+    pub(crate) fn packed_with(mesh: Arc<TreeMesh>, widths: &GroupWidths) -> Result<Self> {
+        let crowns = Crowns::of(&mesh, false, widths)?;
         Ok(Self::grouped(mesh, &crowns))
     }
 

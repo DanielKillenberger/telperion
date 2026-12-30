@@ -6,7 +6,7 @@
 //! those in it, part by part of the view, without drawing any of them twice.
 use bytemuck::{Pod, Zeroable};
 use telperion_core::{
-    foliage::{enlarged, Instances, Leaf, Reference, WITHERED},
+    foliage::{enlarged, key, keyed, Instances, Leaf, Reference, WITHERED},
     math::Vec3,
     steps::{CrownLevels, CrownPiece},
 };
@@ -166,7 +166,9 @@ pub(super) fn pack(
             [p.at.x, p.at.y, p.at.z, 1.0],
         ];
         let m = std::array::from_fn(|i| m[i / 4][i % 4] as f32);
-        withering(reference.pack(&m), withered)
+        // It looks as the largest of the leaves it stands for.
+        let own = instances.leaves[p.largest as usize];
+        withering(keyed(reference.pack(&m), key(own)), withered)
     };
     let shape = |p: &CrownPiece| limb(p.largest) | stretch(p.by, p.leaf) << 16;
 
@@ -189,7 +191,7 @@ pub(super) fn pack(
     let grown = enlarged(instances.source_prefix, instances.overlap).into();
     let alone = |i: u32| {
         let own = instances.leaves[i as usize];
-        instances.reference.moved(own, &reference, grown)
+        keyed(instances.reference.moved(own, &reference, grown), key(own))
     };
     let turned = |i: u32| u32::from(mirrored(alone(i))) * LEAF_CHIRALITY_BIT;
     let mut leaves: Vec<CrownLeaf> = match own {
@@ -282,11 +284,11 @@ fn withering(words: Leaf, withered: u32) -> Leaf {
 
 /// Whether a leaf with these words is drawn mirrored (`leaf_chirality`).
 fn mirrored(words: Leaf) -> bool {
-    telperion_materials::inputs::leaf_chirality_flip(words[0] ^ words[1] ^ words[2])
+    telperion_materials::inputs::leaf_chirality_flip(key(words))
 }
 
 /// The box round the leaves and every group's own origin, the leaves' own
-/// where it holds them all: a leaf's colour hangs on its words in it.
+/// where it holds them all.
 fn around(leaves: Reference, crown: &CrownLevels) -> Reference {
     let (low, high) = (leaves.min, leaves.max());
     let (mut min, mut max) = (low, high);
@@ -314,7 +316,12 @@ mod tests {
         let mut family = Preset::NorwaySpruce.parameters();
         family.age = 18.0;
         let mesh::TreeMesh { foliage, .. } = mesh::drawn(&family).unwrap();
-        let packed = PackedFoliage::of(&foliage, &Groups::of(&foliage, false).unwrap(), whole, &[]);
+        let packed = PackedFoliage::of(
+            &foliage,
+            &Groups::of(&foliage, false, &[]).unwrap(),
+            whole,
+            &[],
+        );
         (foliage, packed)
     }
 

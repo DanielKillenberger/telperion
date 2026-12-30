@@ -21,6 +21,7 @@ pub struct CambialSite {
     pub fold: f32,
 }
 impl CambialSite {
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn on(sites: &[Self], first: u32) -> &[Self] {
         let tail = &sites[sites.partition_point(|s| s.first < first)..];
         &tail[..tail.partition_point(|s| s.first == first)]
@@ -275,16 +276,11 @@ pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
 /// ahead still leaves a level edge to see: it bends less (host, 28 Dec 2026).
 const SHARPEST: [f64; 2] = [0.2, 0.78];
 
-/// The turn at `s` between pieces `h` and `k` long, and the share of it to take
-/// out, 2 % more than the limit asks. None where it bends no sharper than wood
-/// so stout may: the limit is `sharpest` from 55 mm on and gone at 35 mm.
-fn too_sharp(
-    sharpest: f64,
-    [before, s, after]: [Vec3; 3],
-    r: f64,
-    reach: f64,
-    [h, k]: [f64; 2],
-) -> Option<(Vec3, f64)> {
+/// The share of the turn at `s` to take out, 2 % more than the limit asks. None
+/// where it bends no sharper than wood so stout may: the limit is `sharpest`
+/// from 55 mm on and gone at 35 mm.
+fn too_sharp(sharpest: f64, [before, s, after]: [Vec3; 3], r: f64, reach: f64) -> Option<f64> {
+    let (h, k) = (s.distance(before), after.distance(s));
     // Shorter pieces hold no direction a float can tell.
     if h.min(k) < 1e-6 * reach {
         return None;
@@ -296,20 +292,20 @@ fn too_sharp(
     let angle = 2. * turn.length() / (out + into).length();
     let bend = 2. * angle * reach / (h + k);
     let limit = sharpest / smoothstep(0.035, 0.055, r);
-    (bend > limit).then(|| (turn, 1. - 0.98 * limit / bend))
+    (bend > limit).then(|| 1. - 0.98 * limit / bend)
 }
 
 /// Spreads every bend that is too sharp over the rings beside it, until none
 /// is. Leaf bases and fronds keep the line they were laid on.
 ///
-/// It ends. A round measures the pieces, `h`, and moves rings one by one. Let
-/// `E = sum |p[i+1] - p[i]|^2 / h[i]`, which is the run's length `L` as the
-/// round opens. A move takes ring `i` the share `s` of the way to where `E` is
-/// least for it, and lowers `E` by `s (2 - s) |turn|^2 h k / (h + k)`. A move
-/// that counts is longer than a fixed step, `s |turn| h k / (h + k)`, so that
-/// is at least some fixed `e`. The run's new length is at most `sqrt(E L)`,
-/// which is under `L - e / 2`: every round that counts shortens the run by a
-/// fixed amount, and its ends hold it apart.
+/// A ring goes the way to where it would lie between its neighbours as it grew
+/// between them. Were it to go by how near they have come since, a tight bend
+/// would draw its rings together until none could tell its corner.
+///
+/// It ends. Let `E = sum |p[i+1] - p[i]|^2 / h[i]` with `h` the pieces as they
+/// grew. A move takes ring `i` the share `s` of the way, `w` long, to where `E`
+/// is least for it, and lowers `E` by `s (2 - s) w^2 (1 / h + 1 / k)`. A move
+/// that counts is longer than a fixed step, so that is at least some fixed `e`.
 pub(super) fn relax(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample]) {
     let path = &paths.nodes[run.start..run.end];
     let offset = samples.len() - path.len();
@@ -321,22 +317,20 @@ pub(super) fn relax(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
     let relief = CambialSite::on(&paths.relief, id as u32);
     let sharpest = SHARPEST[usize::from(!run.trunk)];
     let held = |i: usize| paths.pinned.get(path[i]) == Some(&true) || tree.in_clothing(path[i]);
-    let mut pieces = Vec::with_capacity(rings.len() - 1);
+    let grown: Vec<f64> = rings.windows(2).map(|w| w[1].d - w[0].d).collect();
     let mut moved = true;
     while moved {
         moved = false;
-        pieces.clear();
-        pieces.extend(rings.windows(2).map(|w| w[0].p.distance(w[1].p)));
         for i in 1..rings.len() - 1 {
             let s = rings[i];
             if s.r <= 0.035 || held(i) {
                 continue;
             }
-            let (h, k) = (pieces[i - 1], pieces[i]);
             let reach = s.r + CambialSite::bound(relief, s.d);
-            let line = [rings[i - 1].p, s.p, rings[i + 1].p];
-            if let Some((turn, share)) = too_sharp(sharpest, line, s.r, reach, [h, k]) {
-                rings[i].p += turn * (share * h * k / (h + k));
+            let [before, after] = [rings[i - 1].p, rings[i + 1].p];
+            if let Some(share) = too_sharp(sharpest, [before, s.p, after], s.r, reach) {
+                let between = before.lerp(after, grown[i - 1] / (grown[i - 1] + grown[i]));
+                rings[i].p += (between - s.p) * share;
                 // As stored: a step may be lost in a float's own rounding.
                 moved |= rings[i].p.distance(s.p) > 1e-12 * reach;
             }
@@ -361,7 +355,7 @@ fn seat(stores: f64, buried: &mut Sample, foot: &Sample, next: &Sample) {
     buried.p = buried.p.lerp(aligned, upright);
     let (h, k) = (foot.p.distance(buried.p), axis.length());
     let line = [buried.p, foot.p, next.p];
-    if let Some((_, share)) = too_sharp(SHARPEST[1], line, foot.r, foot.r, [h, k]) {
+    if let Some(share) = too_sharp(SHARPEST[1], line, foot.r, foot.r) {
         let up = (foot.p - buried.p) * (1. / h);
         buried.p = foot.p - up.lerp(axis * (1. / k), share).normalized() * h;
     }

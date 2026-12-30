@@ -3,8 +3,9 @@
 //! A worker packs each year of a tree (`pack_tree`) and the render thread
 //! only copies the bytes into the arenas (`add_packed_tree`,
 //! `update_packed_tree`). The spans a replaced year leaves are holes the
-//! next placement refills, so growth never repacks an arena; a pause in
-//! growth may settle them once (`compact_if_fragmented`).
+//! next placement refills, so growth repacks no arena but the far wood
+//! (`settle_wood`); a pause in growth may settle them once
+//! (`compact_if_fragmented`).
 use std::sync::Arc;
 
 use telperion_core::{mesh::TreeMesh, Family};
@@ -23,7 +24,8 @@ use crate::{
 };
 
 impl ForestRenderer {
-    /// Replace one tree by a new growth state. Only that tree changes spans and GPU row.
+    /// Replace one tree by a new growth state. Only that tree changes its GPU row,
+    /// and its spans but for a repack of the far wood (`settle_wood`).
     pub fn update_tree_streaming(
         &mut self,
         tree_id: usize,
@@ -180,7 +182,8 @@ impl ForestRenderer {
     }
 
     /// Puts a packed state in tree `tree_id`'s place. Only that tree changes
-    /// spans and GPU row; the spans it leaves are free for the next tree.
+    /// spans and GPU row; the spans it leaves are free for the next tree, or
+    /// closed at once where the far wood is mostly spare (`settle_wood`).
     #[allow(clippy::too_many_arguments)]
     fn replace(
         &mut self,
@@ -245,6 +248,7 @@ impl ForestRenderer {
         let prev = old.world_bounds;
         self.trees[tree_id].release(arenas!(self));
         self.trees[tree_id] = tree;
+        self.settle_wood();
         self.forget_detail(tree_id);
         self.wind_pool.forget_mid(tree_id);
         // A carving stays on the trunk as it grows: its axis is the new state's.
@@ -274,6 +278,21 @@ impl ForestRenderer {
         Ok(())
     }
 
+    /// A sapling keeps its every twig in its far wood, and what it outgrows
+    /// leaves more room than later trees fill. Repacks that wood once more
+    /// than half of what it holds is spare.
+    fn settle_wood(&mut self) {
+        if self.wood_arena.is_mostly_spare() {
+            let wood = self.trees.iter_mut().filter_map(|t| t.wood_far.as_mut());
+            self.wood_arena.compact(Some(&self.gpu), wood);
+            self.shadow_state.clear();
+            self.near_shadow_state.clear();
+            if let Some(mirror) = self.reflection.as_mut() {
+                mirror.clear_packs();
+            }
+        }
+    }
+
     pub(in crate::forest) fn invalidate_growth(&mut self) {
         self.revision = self.revision.wrapping_add(1);
         self.shadow_state.invalidate();
@@ -292,7 +311,8 @@ impl ForestRenderer {
 
     /// The settle hook for a pause in growth: repacks the arenas when their
     /// holes hold more than a quarter of what the trees do, and says whether
-    /// it did. Growth itself never repacks; it refills holes.
+    /// it did. Growth itself refills holes and repacks only the far wood
+    /// (`settle_wood`).
     pub fn compact_if_fragmented(&mut self) -> bool {
         let fragmented = self.growth_spare_bytes().saturating_mul(4) > self.live_bytes;
         if fragmented {
@@ -301,8 +321,8 @@ impl ForestRenderer {
         fragmented
     }
 
-    /// Repack only currently referenced spans, into the order a fresh forest
-    /// holds them, holes or none. Keep the pipelines, material and element
+    /// Repack only currently referenced spans, each page's in the order a fresh
+    /// forest holds them, holes or none. Keep the pipelines, material and element
     /// tables, wind states, and tree identities intact.
     pub fn compact_growth_arenas(&mut self) {
         if self.scene.bank_side != 0. && self.atlas.trim(&self.gpu) {

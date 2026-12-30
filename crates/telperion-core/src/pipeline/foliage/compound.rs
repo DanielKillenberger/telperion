@@ -97,11 +97,12 @@ pub(crate) fn compound(
         Some(a) => (a.vertices.end, base.positions[a.vertices.end + 9]),
         None => (whole, Vec3::ZERO),
     };
-    // The blade's own base, which an appressed scale draws back down its
-    // connector (`element::build_element`): that is what stands on a station.
+    // Where the blade meets its stalk, which an appressed scale draws back
+    // down its connector (`element::build_element`): that is what stands on a
+    // station.
     let seat = match &base.anatomy {
-        Some(a) => base.positions[a.vertices.start].y,
-        None => hastula.y,
+        Some(_) => base.stalk_end(base.basal()),
+        None => hastula,
     };
     // The connector's vertices, and whether the rachis is drawn with them:
     // only where its end is a point of its own.
@@ -136,14 +137,9 @@ pub(crate) fn compound(
         reserve(&mut texture, drawn_vertices.saturating_mul(2), STORE)?;
     }
     for (i, segment) in stood(p, count, hastula, rachis).enumerate() {
-        let stood = |v: Vec3| segment.point(Vec3::new(v.x, v.y - seat, v.z));
+        let stood = |v: Vec3| segment.point(v - seat);
         if let Some(stem) = stem {
-            stemmed.extend(petiolule(
-                &base.positions[blade..],
-                &segment,
-                hastula.y,
-                stem,
-            ));
+            stemmed.extend(petiolule(&base.positions[blade..], &segment, hastula, stem));
         }
         if i == 0 {
             for v in &mut positions[..blade] {
@@ -157,13 +153,7 @@ pub(crate) fn compound(
         }
     }
     if stalk > 0 {
-        // The connector's near ring at its own end, its far at the rachis's.
-        let lifted = Vec3::Y * p.rachis_length;
-        let moved = |v: &Vec3| match v.y > 0.5 * hastula.y {
-            true => *v + lifted,
-            false => Vec3::new(v.x, hastula.y, v.z),
-        };
-        positions.extend(base.positions[blade..].iter().map(moved));
+        positions.extend(costa(&base.positions[blade..], hastula, p.rachis_length));
         if coords {
             texture.extend_from_slice(&base.coords[2 * blade..]);
         }
@@ -274,7 +264,8 @@ fn counted(
         all *= shares;
         within *= shares;
     }
-    let rods = stalk + 2. * radius * p.rachis_length + shares * bare(&fine, radius, join);
+    let rods =
+        stalk + 2. * radius * p.rachis_length + shares * bare(&fine, radius, joined::past(base, p));
     let side = (all + rods) / e.surface();
     if let Some(a) = &mut e.anatomy {
         a.share = LeafShare {
@@ -321,17 +312,29 @@ fn stood(
     })
 }
 
+/// The rachis, the `connector`'s vertices drawn `length` on from its `end`: the
+/// near ring about that end, which a curled blade's notch lifts out of the
+/// connector's plane, and the far as high.
+fn costa(connector: &[Vec3], end: Vec3, length: f64) -> impl Iterator<Item = Vec3> + '_ {
+    connector.iter().map(move |v| match v.y > 0.5 * end.y {
+        true => *v + Vec3::Y * length,
+        false => Vec3::new(v.x, end.y, v.z + end.z),
+    })
+}
+
 /// A leaflet's own stalk, the `connector`'s vertices drawn from its station
 /// `length` into its blade: the near ring on the station, the far in the blade.
 fn petiolule<'a>(
     connector: &'a [Vec3],
     segment: &'a Segment,
-    end: f64,
+    end: Vec3,
     length: f64,
 ) -> impl Iterator<Item = Vec3> + 'a {
     connector.iter().map(move |v| {
-        let up = if v.y > 0.5 * end { end + length } else { end };
-        segment.point(Vec3::new(v.x, up - end, v.z))
+        segment.point(match v.y > 0.5 * end.y {
+            true => Vec3::new(v.x, end.y + length - end.y, v.z - end.z),
+            false => Vec3::new(v.x, 0., v.z),
+        })
     })
 }
 
@@ -351,21 +354,12 @@ fn webbed(
     let (blade, face) = (anatomy.vertices.end, anatomy.indices.end);
     let connector = &base.positions[blade..];
     let mut e = joined::sheet(base, p, segments)?;
-    let far = |v: &Vec3| v.y > 0.5 * hastula.y;
     let mut rods = vec![connector.to_vec()];
-    rods.push(
-        connector
-            .iter()
-            .map(|v| match far(v) {
-                true => *v + Vec3::Y * p.rachis_length,
-                false => Vec3::new(v.x, hastula.y, v.z),
-            })
-            .collect(),
-    );
-    let bare = |reach: &f64| p.leaflet_join * leaf.length < *reach;
+    rods.push(costa(connector, hastula, p.rachis_length).collect());
+    let bare = |reach: &f64| joined::past(base, p) * leaf.length < *reach;
     if let Some(reach) = reach(leaf, connector[0].x).filter(bare) {
         let each = segments.iter();
-        rods.extend(each.map(|s| petiolule(connector, s, hastula.y, reach).collect()));
+        rods.extend(each.map(|s| petiolule(connector, s, hastula, reach).collect()));
     }
     let whole = &base.indices[face..];
     let start = |k: usize| (e.positions.len() + k * connector.len() - blade) as u32;

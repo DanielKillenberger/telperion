@@ -911,6 +911,24 @@ crate::catalogue::rows! {
                 scatter into planar, overlapping, forward-imbricated conifer branchlet sprays",
                 [0.15, 0.3]),
         },
+        /// How readily the side buds of a forked shoot open, as the share of
+        /// them that do. Those near the tip open first, and those on the
+        /// shoot itself before those on its branches, so with fewer open a
+        /// shoot is a few long cords with air between them. A bud that opens
+        /// grows its branch out by degree. Every bud opens at one, and at zero
+        /// the shoot is a single cord.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_share"))]
+        pub side_bud_break: f64 = "sideBudBreak" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 527,
+            check: input(Site::Canopy, 22, "side bud break"),
+            applies: "`cauline` zero, or every shoot ends in fronds, or broad leaves, or no leaf \
+                pressed to its shoot (`scaleAppress` zero), or a card",
+            note: "Leaves too long for a branch of the shoot keep its buds closed at any value.",
+            dial: bounded("canopy_side_bud_break", "how readily the side buds of a shoot of \
+                scales or awls open, from a single cord at zero to every branch at one",
+                [0.15, 0.3]),
+        },
         /// Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spiral,
         /// 1 opposite 180-degree pairs rotating 90 degrees at each successive station while
         /// conserving modeled optical leaf area); dormant at zero.
@@ -1065,6 +1083,7 @@ impl Default for CanopyParams {
             petiole_share: 0.0,
             leaflet_loss: 0.0,
             spray_flatten: 0.0,
+            side_bud_break: 1.0,
             opposite_leaves: 0.0,
             axillary_flush: 0.0,
             apical_tuft: 0.,

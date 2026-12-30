@@ -144,16 +144,17 @@ function countDevice(step: 1 | -1): void {
  *  before it returns; the tree on the canvas stays until a draw replaces
  *  it. */
 export interface Growth {
-  /** The whole years grown. */
+  /** The whole age the tree is seen at as it stands. */
   committed(): number;
   /** The most years it grows: the family's age. */
   horizon(): number;
-  /** Grows on to `age` years and returns the whole years grown. An age
-   *  past the horizon, a year or more back, or not finite throws by name
+  /** Grows on to the tree that stands at `age` and returns its whole age.
+   *  A year is grown when its buds open: until then last summer's tree
+   *  stands. An age past the horizon, a year or more back, or not finite throws by name
    *  before anything moves; a failure spends the tree. */
   growTo(age: number): number;
-  /** Puts the tree drawn at `at`, within its last year (full four-season
-   *  phenology), on the canvas in place of the tree there. Over a pair it
+  /** Puts the tree as it stands at `at` (full four-season phenology), which
+   *  it has not grown past, on the canvas in place of the tree there. Over a pair it
    *  is the way back, as `setTree` is. */
   draw(at: number): Submitted;
   /** Puts the tree drawn at `at` for continuous multi-year `grow in`

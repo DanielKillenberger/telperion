@@ -315,6 +315,8 @@ fn filled(
 enum Leaving {
     /// Resolved by the composite into the caller's picture.
     Resolved,
+    /// Final colour only, as on the forest canvas.
+    Canvas,
     /// Under an overlay of this value over those same two samples, or of
     /// nothing, which then resolves.
     Overlaid(Option<f64>),
@@ -342,11 +344,15 @@ fn half_white(grade: Grade, leaving: Leaving) -> Option<Vec<u8>> {
     let picture = hdr.scene().colour;
     filled(&mut encoder, &scene, picture, None, black, Some(1.0));
     let (target, overlay, last) = match leaving {
-        Leaving::Resolved => (whole, false, None),
+        Leaving::Resolved | Leaving::Canvas => (whole, false, None),
         Leaving::Overlaid(value) => (whole, true, Some(value)),
         Leaving::Unresolved => (whole.kept(), false, Some(None)),
     };
-    hdr.present(&mut encoder, target, overlay, None);
+    let out = Output {
+        depth: (!matches!(leaving, Leaving::Canvas)).then_some(target.depth),
+        ..target.into()
+    };
+    hdr.present(&mut encoder, out, overlay, None);
     if let Some(value) = last {
         let load = wgpu::LoadOp::Load;
         filled(
@@ -391,6 +397,7 @@ fn a_frame_of_samples_is_toned_a_sample_at_a_time_however_it_leaves() {
             plain[0]
         );
         let get = |leaving| half_white(grade, leaving).expect("the same adapter");
+        assert_eq!(get(Leaving::Canvas), plain, "the forest canvas");
         assert_eq!(get(Leaving::Overlaid(None)), plain, "an empty overlay");
         assert_eq!(get(Leaving::Unresolved), plain, "the caller's own resolve");
         let covered = get(Leaving::Overlaid(Some(0.0)));

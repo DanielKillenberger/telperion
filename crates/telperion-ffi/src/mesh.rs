@@ -157,6 +157,8 @@ pub(crate) struct OwnedElement {
     pub(crate) normals: Vec<f32>,
     uvs: Vec<f32>,
     indices: Vec<u32>,
+    /// What a cone's scales turn about (`Element::hinges`).
+    hinges: Vec<f32>,
     levels: Vec<TelperionElementLod>,
     level_indices: Vec<u32>,
 }
@@ -267,6 +269,7 @@ impl OwnedElement {
             normals,
             uvs,
             indices: elem.indices.clone(),
+            hinges: elem.hinges.as_flattened().as_flattened().to_vec(),
             levels,
             level_indices,
         }
@@ -278,6 +281,7 @@ impl OwnedElement {
             normals: Vec::new(),
             uvs: Vec::new(),
             indices: Vec::new(),
+            hinges: Vec::new(),
             levels: Vec::new(),
             level_indices: Vec::new(),
         }
@@ -323,6 +327,7 @@ pub struct TelperionMesh {
     has_foliage_volumetric_sky: bool,
     pub(crate) organ_opening_draws: Vec<f32>,
     pub(crate) stalks: Stalks,
+    pub(crate) fruit: Option<Arc<crate::fruit::Fruit>>,
     pub(crate) leaf_fall_clocks: Vec<f32>,
     pub(crate) leaf_count: u32,
     organ_count: u32,
@@ -354,7 +359,7 @@ impl TelperionMesh {
         bark_seed: u32,
         leaf_phase: [f32; 4],
         leaf_pose_params: [f32; 4],
-        organ_opening_draws: &[f32],
+        clusters: Option<telperion_core::foliage::Clusters>,
         growth: Option<telperion_core::mesh::GrowthMetadata>,
     ) -> FfiResult<Self> {
         let autumn_progress = leaf_phase[0];
@@ -446,13 +451,11 @@ impl TelperionMesh {
         };
 
         let element = &built.foliage.element;
-        let sheets = telperion_materials::frame::sheets(
-            &element.positions,
-            &element.coords,
-            &element.indices,
-            &element.level_indices,
-        );
-        let leaf_element = OwnedElement::from_element(element);
+        let (coords, sheets) = telperion_materials::frame::template(element);
+        let mut leaf_element = OwnedElement::from_element(element);
+        if element.basal() > 0. {
+            leaf_element.uvs = coords;
+        }
         let organ_element = built.organ.as_ref().map_or_else(OwnedElement::empty, |o| {
             OwnedElement::from_element(&o.element)
         });
@@ -506,6 +509,8 @@ impl TelperionMesh {
             );
         }
 
+        let years = clusters.iter().flat_map(|c| &c.years);
+        let organ_opening_draws = years.map(|y| y.opening.map_or(-1., |v| v as f32)).collect();
         let stalks = Stalks::of(
             built.organ.as_ref().map(|o| &o.instances),
             bloom,
@@ -638,8 +643,9 @@ impl TelperionMesh {
             foliage_instances,
             foliage_sky_visibility,
             has_foliage_volumetric_sky,
-            organ_opening_draws: organ_opening_draws.to_vec(),
+            organ_opening_draws,
             stalks,
+            fruit: crate::fruit::Fruit::of(clusters, bloom, mat).map(Arc::new),
             leaf_fall_clocks,
             leaf_count,
             organ_count,
@@ -762,6 +768,8 @@ impl TelperionMesh {
             has_foliage_volumetric_sky: self.has_foliage_volumetric_sky,
             organ_opening_draws: picked(&self.organ_opening_draws, organs.iter().copied()),
             stalks: self.stalks.sharing(organs),
+            fruit: (self.fruit.as_ref().filter(|_| !organs.is_empty()))
+                .map(|f| Arc::new(f.sharing(organs))),
             leaf_fall_clocks: picked(&self.leaf_fall_clocks, leaves.iter().copied()),
             leaf_count: leaves.len() as u32,
             organ_count: organs.len() as u32,
@@ -1177,6 +1185,16 @@ pub unsafe extern "C" fn telperion_mesh_organ_element(
         }
         Ok(())
     })
+}
+
+/// Borrows six floats a vertex on a flower whose petals are a cone's scales,
+/// else null.
+///
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_organ_hinges(mesh: *const TelperionMesh) -> *const f32 {
+    unsafe { mesh.as_ref() }.map_or(std::ptr::null(), |m| ptr_or_null(&m.organ_element.hinges))
 }
 
 /// # Safety

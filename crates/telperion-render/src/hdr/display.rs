@@ -1,5 +1,5 @@
 //! The graded picture between a supersampled forest and its canvas.
-use super::{open, Hdr, Target};
+use super::{open, Hdr, Output};
 use crate::{device::Gpu, later::Later};
 
 pub(super) struct Picture {
@@ -55,7 +55,7 @@ impl Hdr {
 impl Picture {
     /// Keep the sample count unchanged. Only the final, single-sample
     /// destination changes from the canvas to our larger sRGB texture.
-    pub(super) fn target<'a>(&'a self, mut target: Target<'a>) -> Target<'a> {
+    pub(super) fn target<'a>(&'a self, mut target: Output<'a>) -> Output<'a> {
         *target.resolve.as_mut().unwrap_or(&mut target.colour) = &self.view;
         target
     }

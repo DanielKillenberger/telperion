@@ -78,7 +78,8 @@ struct Unit {
     mass: f32,
     // One where the placement is a withered leaf, drawn in the dead colour.
     withered: f32,
-    // One on a flower's stalk and two on its cup, each in its own colour.
+    // One on a flower's stalk, two on its cup and three on a prickle, each in
+    // its own colour.
     // A triangle takes its first corner's, which stands on its lower ring.
     stalk: f32,
     // Minus one where the leaf is mirrored.
@@ -110,17 +111,18 @@ fn unit_of(id: u32, vertex: u32) -> Unit {
         cohort = leaf_cohort_shift(select(0u, at_rest, has_limb), has_limb, at, var_span, u.lichen_detail.w);
     }
     var mass = 0.0;
-    if (u.crown_shade.y > 0.0) {
+    let thorn = thorn_up(kind) >= 0.0;
+    if (u.crown_shade.y > 0.0 && !thorn) {
         mass = mass_depth(at);
     }
     return Unit(
-        select(own, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf),
-        select(own, blade_seed(sheet, pivot, vary_ch(id, 3u), 3u), is_leaf),
-        select(own, blade_seed(sheet, pivot, vary_ch(id, 4u), 4u), is_leaf),
+        select(own, blade_seed(sheet, pivot, vary_ch(leaf_key(words), 0u), 0u), is_leaf),
+        select(own, blade_seed(sheet, pivot, vary_ch(leaf_key(words), 3u), 3u), is_leaf),
+        select(own, blade_seed(sheet, pivot, vary_ch(leaf_key(words), 4u), 4u), is_leaf),
         cohort, placement_depth(id, at), placement_scale(words, at), placement_tint(id, words),
         pivot.w, length(sheet.xyz), mass, select(0.0, 1.0, leaf_withered(words) && !organ),
-        select(0.0, select(1.0, 2.0, sheets[row + 1u] >= 9.0 * f32(STALK_SIDES)), kind < -0.5),
-        placement_chirality(id, is_leaf),
+        select(select(0.0, select(1.0, 2.0, sheets[row + 1u] >= 9.0 * f32(STALK_SIDES)), kind < -0.5), 3.0, thorn),
+        placement_chirality(words, is_leaf),
         select(0.0, u.lichen_detail.z, formed && sheet.w < 1024.0), sheet.w);
 }
 
@@ -170,14 +172,14 @@ fn placement_tint(id: u32, words: vec3<u32>) -> f32 {
 fn placement_depth(id: u32, at: vec3f) -> f32 {
     if (u.crown_shade.w > 0.5) {
         var sky = leaf_sky_visibility(id);
-        sky = f32(sky_vis_buf[id * 2u + 1u]) / 255.0; // FRUIT
+        sky = unpack4x8unorm(sky_vis_buf[id * 2u + 1u]).x; // FRUIT
         return 1.0 - sky;
     }
     return depth_in_crown(at);
 }
 
-fn placement_chirality(id: u32, is_leaf: bool) -> f32 {
-    return select(1.0, leaf_chirality(vary_ch(id, 5u).x, u.lichen_detail.z), is_leaf && u.crown_centre.w > 0.5);
+fn placement_chirality(words: vec3<u32>, is_leaf: bool) -> f32 {
+    return select(1.0, leaf_chirality(vary_ch(leaf_key(words), 5u).x, u.lichen_detail.z), is_leaf && u.crown_centre.w > 0.5);
 }
 
 /// The half width a flower's stalk of half width `thick` is drawn at from
@@ -218,6 +220,9 @@ fn foliage_pose(id: u32, seat: vec3f) -> LimbTransform {
         u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
 }
 
+/// The sky a flower sees, how large its cone's scales are, how far they stand
+/// open, and one where it has any.
+fn cone_state(id: u32) -> vec4f { return unpack4x8unorm(sky_vis_buf[id * 2u + 1u]); } // CONE
 struct FruitSun { projection: mat4x4f, at_rest: f32 } // FRUIT
 @group(2) @binding(0) var<uniform> fruit_sun: FruitSun; // FRUIT
 @vertex // FRUIT
@@ -278,13 +283,14 @@ fn vertex(
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(template_uv, sheet, select(u.lichen_detail.z, 0.0, organ || flower));
     let kind = coord.x;
-    let stalk = kind < -0.5;
+    let thorn = thorn_up(kind) >= 0.0;
+    let stalk = kind < -0.5 && !thorn;
     let skin = template_uv.x == 2.0; // FRUIT
     let is_leaf = leaf_tissue(template_uv.x);
     let frame = leaf_rotation(words.x);
     let sky = 1.0 - placement_depth(id, at);
-    let chir = placement_chirality(id, is_leaf);
-    let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf);
+    let chir = placement_chirality(words, is_leaf);
+    let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(leaf_key(words), 0u), 0u), is_leaf);
     var expanded = position;
     var leaf_pos = position;
     var leaf_nrm = normal;
@@ -299,8 +305,8 @@ fn vertex(
             let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
             let q = leaf_blade_pose(
                 sheet,
-                blade_seed(sheet, pivot, vary_ch(id, 1u), 1u),
-                blade_seed(sheet, pivot, vary_ch(id, 2u), 2u),
+                blade_seed(sheet, pivot, vary_ch(leaf_key(words), 1u), 1u),
+                blade_seed(sheet, pivot, vary_ch(leaf_key(words), 2u), 2u),
                 sky,
                 u.leaf_detail.w,
                 u.lichen_detail.z,
@@ -318,13 +324,22 @@ fn vertex(
     expanded.x *= chir;
     leaf_nrm.x *= chir;
     let organ_state = unpack4x8unorm(sky_vis_buf[id * 2u]); // FRUIT
+    let cone = cone_state(id); // CONE
+    let angle = select(0.0, length(face), cone.w > 0.0 && !stalk); // CONE
+    if (angle > 0.0) { // CONE
+        // A scale's hinge: `pivot` is its foot and `face` turns it shut.
+        let turn = 0.5 * angle * (1.0 - cone.z); // CONE
+        let q = vec4f(face * (sin(turn) / angle), cos(turn)); // CONE
+        leaf_pos = (pivot.xyz + qrot(q, leaf_pos - pivot.xyz)) * cone.y; // CONE
+        leaf_nrm = qrot(q, leaf_nrm); // CONE
+    } else // CONE
     if (!stalk) { // FRUIT
         leaf_pos *= select(organ_state.x,organ_state.y,skin); // FRUIT
     } // FRUIT
     var world = placement * vec4<f32>(leaf_pos * leaf_draw_scale, 1.0);
     var facing = (placement * vec4<f32>(leaf_nrm, 0.0)).xyz;
     let rachis = u.stalk.x > 0.0 && leaf_withered(words);
-    let folded = rachis != (kind < -1.5);
+    let folded = !thorn && rachis != (kind < -1.5);
     var share = 1.0;
     share = organ_state.w; // FRUIT
     if (stalk) {
@@ -333,6 +348,11 @@ fn vertex(
         let s = stalk_vertex(coord, placement[3].xyz, frame, leaf_scale(words), share, fruit, u.leaf_back.w);
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
+        if (cone.w > 0.0 && kind > -1.5) { // CONE
+            let code = u32(max(coord.y, 0.0) + 0.5); // CONE
+            let woody = 1.0 - saturate(organ_state.x / max(cone.y, 1e-3)); // CONE
+            world += vec4f(cone_stalk(frame, code / STALK_SIDES, code % STALK_SIDES, share) * woody, 0.0); // CONE
+        } // CONE
     }
     if (stalk) { // FRUIT
         expanded = world.xyz - placement[3].xyz; // FRUIT
@@ -346,13 +366,21 @@ fn vertex(
         let stroke = stalk_stroke(world.xyz, frame[1], thick, lod_eye(), lod_forward());
         world += vec4f(facing * ((stroke - thick) * grown), 0.0);
     }
+    if (thorn) {
+        let pixels = lod_eye().w / max(dot(at - lod_eye().xyz, lod_forward()), 1e-4);
+        let size = thorn_length(words) * thorn_shown(words, pixels) * grown;
+        let across = vec3f(thorn_across(words), 1.0, 1.0);
+        world = vec4f(at + frame * (position * across * size), 1.0);
+        facing = frame * normalize(normal / across);
+        expanded = position;
+    }
     // INSPECT let rest = world.xyz;
     if (foliage_moving()) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
         // and add base-hinged flutter (pure rotation, zero mesh stretch).
-        let seat = select(placement[3].xyz, centre, organ);
+        let seat = select(placement[3].xyz, centre, organ && !thorn);
         let xform = foliage_pose(id, seat);
-        if (!organ && !stalk
+        if (!organ && !stalk && !thorn
             && !skin // FRUIT
         ) {
             let q_hinge = leaf_hinge_quat(seat, id, u.wind.w, xform.gust, u.motion_branch.z);
@@ -387,7 +415,9 @@ fn vertex(
     return out;
 }
 
-fn leaf_of(in: Varying) -> u32 { return in.unit.x * 31u + in.unit.y; }
+/// What a leaf's edge draws its samples by: its key, and which of its shoot's
+/// leaves it is.
+fn leaf_of(in: Varying) -> u32 { return leaf_key(unit_words(in.unit.x)) * 31u + in.unit.y; }
 
 /// Where a pixel's four samples lie, from its middle.
 const SAMPLES_AT = array<vec2f, 4>(
@@ -417,7 +447,7 @@ fn cut_samples(in: Varying, alpha: f32) -> u32 {
         let raw = textureSampleGrad(leaf_atlas_b, leaf_clamp, vec2f(at.x, 0.5 + 0.5 * at.y),
             i32(u.atlas_layers.y), across[0] * half, across[1] * half).z;
         let field = leaf_edge_cut(at, raw, unit.seed_edge, unit.ragged, u.phenology.x);
-        let share = leaf_alpha_eval(field, 0.0, at, width, false);
+        let share = leaf_alpha_eval(field, 0.0, at, vec2f(0.0), false);
         let bar = 0.25 * (f32((k + (own >> 30u)) & 3u) + rest);
         held |= select(0u, 1u << k, share > bar);
     }
@@ -495,6 +525,19 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // from their base up the row's share of their length, and the stamens,
     // which stand at the base, take it whole. None on a leaf.
     let petal = flower && unit.stalk < 0.5 && in.coord.x > 0.0;
+    let cone = cone_state(in.unit.x); // CONE
+    // How much of a petal is a cone's scale: all of one whose petals fell.
+    var wooden = 0.0; // CONE
+    // Its corner tells, for the coordinate of a triangle smaller than a pixel
+    // runs on past either end.
+    if (flower && unit.stalk < 0.5 && cone.w > 0.0) { // CONE
+        let row = in.unit.y * 13u + 10u; // CONE
+        if (any(vec3f(sheets[row], sheets[row + 1u], sheets[row + 2u]) != vec3f(0.0))) { // CONE
+            let grown = unpack4x8unorm(sky_vis_buf[in.unit.x * 2u]); // CONE
+            wooden = 1.0 - saturate(grown.x / max(cone.y, 1e-3)); // CONE
+            face = scale_colour(face, u.leaf_dead.rgb, 1.0 - wooden, grown.z); // CONE
+        } // CONE
+    } // CONE
     if (u.bloom_eye.w > 0.0) {
         face = mix(face, u.bloom_eye.rgb, eye_share(in.coord.x, u.bloom_eye.w, select(0.0, 1.0, petal), pixel.x));
     }
@@ -682,6 +725,16 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         let bounce = sky_mean * 0.56 + sun_ground * (0.055 * shade.ambient); // FRUIT
         radiance = wood * (max(shaded, bounce) + direct); // FRUIT
     }
+    // A prickle: cork, but for its foot, which is the bark it stands on. The
+    // bark's own colours stand in rows no flower reads (`frame.rs`).
+    if (unit.stalk > 2.5) {
+        let limb = thorn_limb(unit_words(in.unit.x));
+        let ages = u.mature_radius;
+        let age = bark_age_eval(limb, max(world.y, 0.0), ages.x, ages.y, ages.z, ages.w);
+        let old = mix(u.fissure.rgb, u.mature.rgb, age);
+        let bark = mix(old, u.crest.rgb, bark_youth(limb, u.crest.w));
+        radiance = mix(bark, THORN_CORK, smoothstep(0.0, 0.35, thorn_up(in.coord.x))) * (shaded + direct);
+    }
     if (flower && unit.stalk < 0.5) {
         let silk = pow(1.0-saturate(abs(dot(n,eye))),3.0);
         radiance += (0.06 + 0.095*nap)*silk*light.above;
@@ -695,6 +748,14 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         radiance += u.sources[0].colour.rgb * (u.sources[0].haze.y * coating * (0.25 + 0.75 * glint));
     }
     let fruit_width = max(length(dpdx_m), length(dpdy_m)); // FRUIT
+    if (wooden > 0.0) { // CONE
+        // Wood has no petal's sheen and lets no light through.
+        let tone = scale_shade(in.coord, pixel.x, cone.z, toward); // CONE
+        let grain = fruit_noise(in.mesh_pos * 900.0, fruit_width * 900.0); // CONE
+        let bounce = sky_mean * 0.56 + sun_ground * (0.055 * shade.ambient); // CONE
+        let wood = face * (1.0 + 0.5 * grain) * tone; // CONE
+        radiance = mix(radiance, wood * (max(shaded, bounce) + direct), wooden); // CONE
+    } else // CONE
     if (in.coord.x > 1.5) { // FRUIT
         let to_light = 0.65 * sun_dot + 0.35 * geometric.y; // FRUIT
         let p = normalize(in.mesh_pos); // FRUIT
@@ -758,7 +819,7 @@ fn dew_vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) ->
     let count = u32(u.emission.w);
     let words = unit_words(min(u32(random.x * f32(count)),count-1u));
     let seat = leaf_position(words,u.leaf_box_min.xyz,u.leaf_box_extent.xyz);
-    if ((words.z & LEAF_WITHERED) != 0u || seat.y <= 0.0) {
+    if ((words.z & LEAF_WITHERED) != 0u || is_thorn(words) || seat.y <= 0.0) {
         return Drop(vec4f(0,0,-1,1),uv,0.0);
     }
     let phase = fract(random.y + u.dew.x * u.dew.y / seat.y);
