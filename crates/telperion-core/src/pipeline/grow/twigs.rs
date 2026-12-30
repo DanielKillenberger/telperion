@@ -213,6 +213,8 @@ pub(super) struct Bearer {
     pub limb: Limb,
     /// The leaf it has now, or had before a cut of this year.
     pub leaf: f64,
+    /// The leaf it has now, after any cut.
+    pub left: f64,
     pub level: f64,
 }
 
@@ -330,6 +332,7 @@ pub(super) fn bearing(arena: &Arena, light: &LightField, traits: &Traits) -> Res
                 seg: i,
                 limb: Limb { bare, ..limb },
                 leaf: held.map_or(leaf, |held| held.leaf),
+                left: leaf,
                 level,
             });
         }

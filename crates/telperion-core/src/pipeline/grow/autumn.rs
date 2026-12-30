@@ -69,10 +69,10 @@ impl Bore {
     }
 
     /// What a limb the saw left some of still bears.
-    fn cut(b: &Bearer, share: f64, spread: f64) -> Self {
+    fn cut(b: &Bearer, spread: f64) -> Self {
         Self {
             seg: b.seg as u32,
-            leaf: (b.limb.leaf * share * spread) as f32,
+            leaf: (b.left * spread) as f32,
             level: packed(b.level),
             ..Self::default()
         }
@@ -187,7 +187,7 @@ impl Autumn {
         let mut bore = room(twigs().count())?;
         let limbs = twigs().filter_map(|b| {
             if !whole(b) {
-                bore.push(Bore::cut(b, arena.trim_share(b.seg), bearers.spread));
+                bore.push(Bore::cut(b, bearers.spread));
                 return None;
             }
             let leaf = b.limb.leaf * bearers.spread_whole;
