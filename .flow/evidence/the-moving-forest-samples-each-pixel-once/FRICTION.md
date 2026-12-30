@@ -10,3 +10,7 @@
 in over a minute, about twice the previous time. The replay uses a
 separate build so that the next edit can proceed during linking.
 Reserve a quiet period for deciding measurements.
+
+30 Dec 2026. The native shape check waited about two minutes behind
+other drawings. Using a separate small test for the padded width would
+have caught the box and sphere mismatch before a card turn.

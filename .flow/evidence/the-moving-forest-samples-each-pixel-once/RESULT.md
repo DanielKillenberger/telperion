@@ -278,3 +278,35 @@ Only a live temporal sample may borrow a near shadow. Pass the
 mirror plan's texel multiplier to the water even in explicit offset
 draws. Updated the sampling descriptions. Both guards and five
 focused drawing tests passed, including recovery and history reset.
+
+On the review fixes at load 17.9–20.0 the median was 17.392 ms,
+p95 19.581, 6/391 frames over 20 ms. Driver peak 1617 MB, renderer
+1331 MB. At the opening, bend, end and turn the images matched the
+preceding build exactly.
+
+### Which width should open a group?
+
+30 December. Keep the same close, skyline and four-blade assertions.
+Before running the walk, the narrow side as a square diagonal left
+one group in the large case. Using the largest box face as an
+equivalent square left two, as did the diagonal of a 2:1 rectangle
+of equal area. The latter two opened the outer group only. A child
+is at least a full split band below its parent. Using the largest
+stretch still left two. The physical spans had lost the existing
+culling margin, which adds 25% of the radius and 15% of the box
+diagonal. Apply the area ratio to the same padded diameter instead.
+Cap the ratio at one for blades as wide as the 2:1 fixture or wider.
+
+The relative measure passed all five native tests. The one browser
+walk (load 13.0–13.7) gave 16.949 ms median, 19.200 p95, 5/391 over
+20 ms and driver/renderer peaks of 1617/1330 MB. Mean reported
+triangles fell from 24.34 M after review fixes to 23.62 M. The pine
+and spruce held their shapes at native size but both windows had
+more reversals above four codes. The pine (0,0) 640 × 496 went
+266 → 268, RMS 0.2537 → 0.2538. Spruce (752,0) 528 × 488 went
+27 → 30, RMS 0.1918 → 0.1909. The windows include other leaves.
+The broadleaf window (0,496) 1280 × 376 went 11 → 9. Whole bank
+1406 → 1409, earlier window 90 → 93. These are small changes and
+do not establish a visible regression, but neither conifer count
+improved. Drop the trial under the host's no-increase rule. Keep
+the original protected split.
