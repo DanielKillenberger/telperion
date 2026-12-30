@@ -740,14 +740,21 @@ var<private> saw_end: bool = false;
 // `SAWN_FLUSH` in `chart.wgsl`.
 const SAWN_FLUSH: f32 = 126.0 / 127.0;
 
-// Finds the saw's plane from the limb's last span, a few after this one. A tree
-// that marks a span of a limb without one is refused as it is read. Where
+// Finds the saw's plane from the limb's last span, a few after this one. Where
 // two limbs share a cut the thinner lies up to 4 mm deeper, so that the stouter
 // hides it where they meet, and neither flickers.
 fn find_saw(job: CurveJob, segment: u32) {
     var k = segment;
-    while (k + 1u < job.seg_count && (job_segment(job, k).flags & FLAG_SAWN) == 0u) { k++; }
-    let at = job_segment(job, k).p0;
+    var span = job_segment(job, k);
+    while ((span.flags & FLAG_SAWN) == 0u) {
+        let at = span.p0;
+        k++;
+        if (k >= job.seg_count) { return; }
+        span = job_segment(job, k);
+        // The spans of a limb share their points: this one is another limb's.
+        if (span.p0 != at + 1u) { return; }
+    }
+    let at = span.p0;
     let end = load_point(at);
     let past = load_point(at + 1u);
     saw_normal = past.normal;
@@ -805,7 +812,8 @@ fn write_vertex(
     out_vertices[b + 3u] = n.x;
     out_vertices[b + 4u] = pack_low(n.y, held);
     out_vertices[b + 5u] = pack_low(n.z, ring_valley);
-    out_vertices[b + 6u] = along - past;
+    // At a fork `along` may hold two packed coordinates (`contact_charts`).
+    out_vertices[b + 6u] = select(along - past, along, (bitcast<u32>(radius) >> 28u) == 5u);
     out_vertices[b + 7u] = angle;
     // A cut's face carries its radius negated (`forest_wood.wgsl`).
     out_vertices[b + 8u] = select(select(radius, dead_wood(radius), dead), -radius, face);

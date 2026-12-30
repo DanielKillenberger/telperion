@@ -87,9 +87,19 @@ fn a_leaning_trunks_axis_is_read_from_its_packed_curve() {
 /// The vertices the tessellator emits for `trunk` cut at `cut` and a
 /// hundredth of a radian into its fall toward +x.
 fn felled(gpu: &Gpu, trunk: &Curve, cut: f32) -> Vec<f32> {
-    let limits = gpu.device.limits();
     let (points, segments) = pack_detail_tree_curve(trunk, &[0]);
-    let (page, span) = paged(gpu, 0, &points, &segments);
+    emitted(gpu, &points, &segments, cut)
+}
+
+/// As `felled`, of a tree that is packed already.
+fn emitted(
+    gpu: &Gpu,
+    points: &[CurvePointGpu],
+    segments: &[CurveSegmentGpu],
+    cut: f32,
+) -> Vec<f32> {
+    let limits = gpu.device.limits();
+    let (page, span) = paged(gpu, 0, points, segments);
     let bounds = Bounds {
         min: Vec3::new(-1.0, 0.0, -1.0),
         max: Vec3::new(2.5, 3.0, 1.0),
@@ -509,4 +519,33 @@ fn a_limb_that_crept_under_the_saw_stays_under_it() {
         (0.99..1.0001).contains(&top),
         "{top} under a saw at one metre"
     );
+}
+
+/// A span marked as near a saw on a limb that has none is drawn as it was,
+/// whether a sawn limb comes after it or none does.
+#[test]
+fn a_saw_reaches_no_limb_but_its_own() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let (sawn, _) = cut_oak(2.2, CutTool::CHAINSAW, |r, _| r.trunk);
+    let uncut = trunk(&[0.0, 1.0, 2.0, 3.0].map(|y| Vec3::new(1.0, y, 0.0)));
+    for before in [true, false] {
+        let mut curve = sawn.clone();
+        curve.collars.clear();
+        let mut other = uncut.runs[0];
+        other.first = curve.points.len() as u32;
+        curve.points.extend(&uncut.points);
+        curve.runs.insert(usize::from(!before), other);
+        curve.faces[0].at = u32::from(before);
+        let (points, mut segments) = pack_detail_tree_curve(&curve, &[0, 0]);
+        let plain = emitted(&gpu, &points, &segments, 0.0);
+        let own = |s: &CurveSegmentGpu| f32::from_bits(points[s.p0 as usize][0]) == 1.0;
+        let last = segments.iter().rposition(own).expect("the uncut limb");
+        assert_eq!(last + 1 == segments.len(), !before);
+        segments[last].flags |= super::super::pack::FLAG_BY_SAW;
+        let marked = emitted(&gpu, &points, &segments, 0.0);
+        let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert!(bits(&plain) == bits(&marked), "sawn after it: {before}");
+    }
 }

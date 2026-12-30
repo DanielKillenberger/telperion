@@ -40,9 +40,9 @@ const FLAG_DEAD: u32 = 0x4000_0000;
 const FLAG_RELIEF_RUN: u32 = 0x8000_0000;
 pub(super) const FLAG_FIBRE: u32 = 0x2000_0000;
 /// The span closes an end a blade cut: a face across the last ring, and no point.
-pub(in crate::forest) const FLAG_SAWN: u32 = 0x1000_0000;
+pub(super) const FLAG_SAWN: u32 = 0x1000_0000;
 /// A span that such an end's saw comes near to.
-pub(in crate::forest) const FLAG_BY_SAW: u32 = 0x0800_0000;
+pub(super) const FLAG_BY_SAW: u32 = 0x0800_0000;
 /// The bits between a segment's limb and its flags, which no packer sets.
 pub(in crate::forest) const FLAGS_UNUSED: u32 = 0x0700_0000;
 /// The largest limb below the flags; the shader reads its low 16 bits.

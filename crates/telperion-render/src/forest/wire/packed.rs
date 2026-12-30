@@ -23,8 +23,7 @@ use crate::{
         },
         curve_arena::{
             twigs::{self, TwigSpan},
-            CurvePointGpu, CurveSegmentGpu, FLAGS_UNUSED, FLAG_BY_SAW, FLAG_SAWN,
-            FLAG_TRUNK_COLLARS,
+            CurvePointGpu, CurveSegmentGpu, FLAGS_UNUSED, FLAG_TRUNK_COLLARS,
         },
         tree::{PackedBlossom, PackedTree, Part, MOST_BLOSSOMS},
     },
@@ -535,25 +534,8 @@ fn validate_curve(points: &[CurvePointGpu], segments: &[CurveSegmentGpu]) -> Res
             ));
         }
     }
-    // The spans of a run share their points, and those of two runs none.
-    let mut runs = segments.chunk_by(|a, b| b.p0 == a.p0 + 1);
-    if !runs.all(saws_agree) {
-        return Err(invalid("packed tree curve marks a saw its limb has not"));
-    }
 
     Ok(())
-}
-
-/// Whether a face stands only at the end of `run`, and marks of a saw only on a
-/// run with one: the shader looks for the saw from a marked span to the face.
-fn saws_agree(run: &[CurveSegmentGpu]) -> bool {
-    let has = |s: &CurveSegmentGpu, flag| s.flags & flag != 0;
-    let [body @ .., last] = run else { return true };
-    let faced = has(last, FLAG_SAWN);
-    faced == has(last, FLAG_BY_SAW)
-        && !body
-            .iter()
-            .any(|s| has(s, FLAG_SAWN) || (!faced && has(s, FLAG_BY_SAW)))
 }
 
 fn validate_wood(vertex_count: usize, indices: &[u32]) -> Result<()> {
@@ -709,44 +691,6 @@ mod tests {
             }
             tree.points[tail][1] = u32::MAX;
             assert!(validate_curve(&tree.points, &tree.segments).is_err());
-        }
-    }
-
-    /// The shader looks for a limb's saw up to the limb's end, so a span near a
-    /// saw is taken only from a run that ends in a face.
-    #[test]
-    fn a_saw_marks_only_the_run_it_ended() {
-        use telperion_core::{mesh::GrowthSession, tree::CutTool, Solid};
-        let mut session = GrowthSession::begin(Family::default()).unwrap();
-        session.grow_to(12.0).unwrap();
-        let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, 3.0, 0.0], [0.0, -1.0, 0.0])]);
-        session.cut_with(&above, &CutTool::CHAINSAW).unwrap();
-        let built = session.drawn(12.0).unwrap();
-        let blade = anatomy(&built.foliage.element).unwrap();
-        for full in [false, true] {
-            let tree = PackedTree::of(&built, blade, full).unwrap();
-            let read = |tree: &PackedTree| {
-                let bytes = encode_packed_tree(tree, &built.foliage.element).unwrap();
-                decode_packed_tree(&bytes).map(|wire| wire.tree)
-            };
-            assert_eq!(read(&tree).unwrap(), tree);
-            let s = &tree.segments;
-            let ends = |k: usize| s.get(k + 1).is_none_or(|next| next.p0 != s[k].p0 + 1);
-            let saw = FLAG_SAWN | FLAG_BY_SAW;
-            let face = s.iter().position(|s| s.flags & FLAG_SAWN != 0).unwrap();
-            let whole = |k: &usize| ends(*k) && s[*k].flags & saw == 0;
-            let uncut = (0..s.len()).find(whole).expect("an uncut limb");
-            for (at, flags) in [
-                (uncut, FLAG_BY_SAW),
-                (uncut, FLAG_SAWN),
-                (face - 1, saw),
-                (face, FLAG_BY_SAW),
-                (face, FLAG_SAWN),
-            ] {
-                let mut odd = tree.clone();
-                odd.segments[at].flags = s[at].flags & !saw | flags;
-                assert!(read(&odd).is_err(), "span {at} with {flags:x}");
-            }
         }
     }
 
