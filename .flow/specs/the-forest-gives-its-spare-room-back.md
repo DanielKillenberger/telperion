@@ -1,0 +1,38 @@
+---
+id: the-forest-gives-its-spare-room-back
+title: The forest gives its spare room back
+after: [a-tree-that-stands-costs-its-worker-no-growth-memory]
+---
+
+## Goal
+
+While 1,024 different trees are planted in the browser, the graphics card holds no more than the trees need at that moment.
+
+Who asked: the host, 30 Dec 2026, on the way to the owner's bar of 1.5 GB on the card and 1.5 GB in the page.
+
+## Acceptance Criteria
+
+- **R1** The far wood that saplings fill and outgrow is given back while the forest grows, not after the last tree.
+- **R2** Giving spare room back does not raise the highest moment.
+- **R3** No worker stays idle once planting is done.
+- **R4** `tests/browser/landscape-memory.mjs` adds the card's memory up by what it is for, at rest and at its most, and grows any mix of species.
+
+## Boundaries
+
+- No change to the vertices of the wood in view, to the curve points or to how leaves are chosen.
+- It does not reach the bar.
+
+## Decision Context
+
+- **R1's cause.** A tree of up to 12 years keeps every twig in its far wood. The young forest fills 1,042 MiB in 30 seconds. As the trees grow they leave holes, which were closed only at the end. Now the far wood is packed again once more than half of it is holes.
+- **R2.** The packing at the end was itself the highest moment, for leaves and groups were held twice. It now goes page by page and lets each page go before it copies the next. Trees therefore lie page by page, no longer in the order of a fresh forest.
+- **R3 needed no change.** A worker ends one second after its last work, one that grew a share of the forest at once. The two seen at rest were still growing nearby trees again, and four seconds later were gone.
+
+Result, 1,024 trees on a MacBook, one run each, in MiB on the card:
+
+| | before | R1 | R1 and R2 |
+|---|---|---|---|
+| far wood, at most, read every 15 s | 1,042 | 624 | 655 |
+| the same from second 30 on | 1,042 | 272 | 248 |
+| highest moment | 6,103 | 6,067 | 5,011 |
+| at rest | 4,354 | 4,320 | 4,396 |

@@ -31,6 +31,12 @@ You change no code, and every named tree is the same as before.
 - **A fruit moves to its place a little each day.** In some clusters single fruits jumped by up to 16 cm from one quarter of an hour to the next. It showed on trees of your own that bear fruit in clusters, such as a coconut or a hawthorn.
 - **Fruit in a cluster stands a little differently than before.** The flowers stand where they stood.
 
+### A growing forest takes less memory on the graphics card
+
+You change no code, and no tree changes.
+
+- **The landscape page needs about 5.0 GB at most to plant its 1,024 trees, where it needed 6.1.** This is on the graphics card, measured on a Mac. Room that young trees outgrow is given back while the forest grows, and packing it at the end no longer holds it twice. At rest it takes 4.4 GB, as before.
+
 ### Leaves in Unreal keep their outline
 
 **A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.
