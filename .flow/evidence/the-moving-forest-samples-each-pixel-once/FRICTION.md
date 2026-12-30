@@ -14,3 +14,8 @@ Reserve a quiet period for deciding measurements.
 30 Dec 2026. The native shape check waited about two minutes behind
 other drawings. Using a separate small test for the padded width would
 have caught the box and sphere mismatch before a card turn.
+
+30 Dec 2026. Counting strip types waited about a minute for the
+card, then browser pipeline validation reported the downstream
+failure without the shader line. Request compilation messages from
+the modified probe module as soon as it is created.

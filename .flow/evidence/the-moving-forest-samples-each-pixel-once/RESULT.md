@@ -403,26 +403,13 @@ sum to a median. Timing awaits a quiet comparison.
 
 ### Next candidates for measurement only
 
-The paired walk with protected groups already has the vertex and
-index cursor of each of nine wood outputs on every frame. For
-standing uncut wood a ribbon costs six vertices and twelve indices.
-Tubes use at least three indices per vertex, including extra rings.
-Consequently at least max(0, 3V − I) of the V requested vertices
-are on ribbons, where I counts indices. Do not apply this bound to
-cut faces. It counts requests, including any beyond capacity.
+**Correction after counting.** The previous estimate of about
+102 MB for sharing ribbon data incorrectly attributed all of
+3V − I to six-vertex ribbons. A gathered twig uses four vertices
+and six indices. Both contribute six to that expression. The
+separate counts below supersede that estimate.
 
-A ribbon currently uses 6 × 44 + 12 × 4 = 312 bytes. All three
-vertices of an end repeat its length coordinate, radius, tree and
-packed limb with sky. Storing them once per end saves 64 bytes.
-The same twelve indices could serve every instance, saving 48 more.
-Keep all position and normal bits. For each frame and slot subtract
-112 × max(0, 3V − I) / 6 from the requested 44V + 4I bytes.
-Sum the nine individual maxima. This model takes 408.24 to at most
-306.49 MB of requested payload. Simultaneous peak goes from 344.13
-to at most 254.20 MB. Those are layout estimates. Separate draw
-ranges, alignment, reserve and storage reads could consume the
-saving or slow the picture. Do not shrink the capacities on this
-estimate. Both shadow maps together account for 33.55 MB. At
+Both shadow maps together account for 33.55 MB. At
 1440p three four-byte and two two-byte images take 58.98 MB.
 
 For time, measure which outline levels actually use the record
@@ -460,3 +447,111 @@ native size, some edges softened but the bright angular faces
 persisted at the bend. Stop at the first comparison as requested.
 The 20.946 ms increase exceeds the 0.3 ms limit. Keep the existing
 outline selection. The source of the remaining plates is unresolved.
+
+### Strip and cache counts, 30 December 2026
+
+Measure the retained renderer on the same windy 391-frame walk
+at 2560 × 1440. Use browser instrumentation only. Exclude these
+counter runs from timing. Neither storage nor render order changed.
+
+**Strips.** Extend the probe's draw arguments by four words.
+Reset them in scan_blocks_pass. In emit_segment count a nonempty
+strip on lane zero before and after the capacity check. Separate
+is_twig_job from ordinary RIBBON_VERTS. Read each indirect buffer
+once per frame even when depth, colour and near shadow use it.
+Group by shared cursor. All nine outputs appeared in every frame.
+
+| Kind | Mean requested strips | Vertex share | Bytes now | Saving per strip |
+| --- | ---: | ---: | ---: | ---: |
+| Six vertices, twelve indices | 239,031 | 25.42% | 312 | 112 |
+| Four vertices, six indices | 459,934 | 32.61% | 200 | 56 |
+
+Store length coordinate, radius, tree and packed limb once per end.
+Reuse the index pattern. For each of the nine outputs find its
+maximum requested bytes before and after subtracting the savings
+on each frame, then sum the maxima. The total falls from 381.14
+to 347.11 MB for ordinary ribbons alone, saving **34.03 MB**.
+The peak across simultaneous outputs falls by 31.72 MB. Both
+kinds together would save 63.65 MB across individual peaks or
+61.26 MB simultaneously, before padding and separate ranges.
+The first change is below the 60 MB cutoff. Neither was built.
+
+**Leaf cache.** In the main vegetation pass, read each actual
+indirect level's index and instance counts with its matching start
+and ready limit. Hits equal min(instances, max(ready − start, 0)).
+Each frame filled exactly the lesser of capacity and instances.
+These are prepared records used by draws, not hardware cache hits
+or a count of fragments passing depth. Means per frame follow.
+
+| Mesh level | Blades | Hits | Hit share | Triangles | Triangle share with records |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1,461,031 | 666,784 | 45.64% | 3,376,223 | 51.61% |
+| 1 | 36,018 | 21,128 | 58.66% | 688,819 | 24.72% |
+| 2 | 16,155 | 1,327 | 8.22% | 2,395,961 | 6.02% |
+| 3 | 23,629 | 650 | 2.75% | 579,711 | 4.04% |
+| 4 | 196 | 5 | 2.63% | 20,389 | 5.14% |
+| All | 1,537,028 | 689,894 | 44.88% | 7,061,103 | 29.48% |
+
+Of 41,512 blades with more than twelve triangles only 1,961 hit.
+For four-triangle blades the hit share was 96.12%. At frame 345
+all 451,385 blades fit. Offline, group consecutive levels down to
+zero by slot. Charging each slot against the same capacity in
+descending order of its highest reachable index count, keeping ties
+stable and low levels first within each slot, would cover 4.605 M
+triangles instead of 2.081 M. Accounting in the original order
+reproduced the measured total. Recommend measuring allocation
+priority alone while leaving actual draw order untouched. The
+triangle share does not predict vertex reuse or the time saved.
+No cache change has been made.
+
+### A smaller tessellator output, on paper only
+
+There were 16 frames where submitted indices fell short of requests
+in the retained build. Frame 1 requested 6,399,267 vertices, but
+some did not fit. Frame 2 drew every requested index and held the
+largest actual simultaneous count. For every frame, even the
+limited ones, the sum of the lesser of capacity and request in
+each vertex buffer never exceeded this count. Exclude the separate
+resident wood used by the mirror. Keep indices unchanged.
+
+| Frame 2 | Vertices | At 44 bytes, MB | Saving at 36, MB | Saving at 32, MB | Saving at 28, MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tubes and remaining wood | 2,589,129 | 113.92 | 20.71 | 31.07 | 41.43 |
+| Ribbons | 1,698,846 | 74.75 | 13.59 | 20.39 | 27.18 |
+| Gathered twigs | 2,109,752 | 92.83 | 16.88 | 25.32 | 33.76 |
+| Total | 6,397,727 | 281.50 | 51.18 | 76.77 | 102.36 |
+
+These are decimal payload MB, not driver savings. A 40-byte vertex
+saves 25.59 MB. WebGPU vertex strides are multiples of four bytes.
+To save 90 MB with these counts requires 28 bytes or less.
+
+| Field in forest_curve.write_vertex | Current bytes | Possible 36-byte layout |
+| --- | ---: | --- |
+| Position | 12 | Three floats unchanged |
+| Normal and section | 12 | Octahedral 2 × 12 bits and eight section bits in four bytes |
+| Along, angle, radius | 12 | Three words with the remaining section bits, as below |
+| Tree | 4 | Keep the full index |
+| Limb, sky, maturity, hinge | 4 | Already 16 + 8 + 7 + 1 bits |
+
+The normal's low bits carry relief hold (7), valley or strip excess
+(7) and the strip coordinate (8). With ordinary bark, retain float
+along and signed radius, use a 16-bit periodic angle and use 14 of
+the remaining 16 bits plus the normal's spare eight for section
+data. Reserve a tag for joints. At a joint, fillet.contact_charts
+already packs two 30-bit coordinates, two 12-bit radii and a
+five-bit blend. A joint has no strip coordinate, so 89 bits plus
+a tag and six more section bits suffice. The joint's 19-bit biased
+length steps by 0.488 mm at 30 m. A half float steps by 15.625 mm
+there. The radius word also distinguishes dead wood, cuts and
+joints, so direct half conversion would destroy its meaning.
+
+With 16 bits per octahedral component, full positions and both
+identity words, a 28-byte vertex has only 32 bits left for both
+section and charts. Even at 32 bytes it has only 64. The 36-byte
+proposal still needs visual proof of quantized normals and angles.
+The near shadow uses normal and radius for its offset. Colour and
+depth use both surface charts for relief. A mismatch can move a
+seam even with exact position bits. The mirror uses wood_arena,
+which shares the input layout but is not this tessellator's output.
+No separate side table, reduced precision test or renderer change
+was authorized below the 90 MB threshold. Stop at the counts.
