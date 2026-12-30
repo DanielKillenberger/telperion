@@ -20,7 +20,7 @@
 - **No shoot or twig is lost** because the saw met only the hidden foot of its limb.
 - **A sawn face shows the rings of its own limb,** not those of one beside it.
 - **A thorny limb ends in a point.** This alone changes a tree that was never cut.
-- **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` names the seeds.
+- **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` gives the counts and names seeds that show it.
 
 ### Trees fill in as you walk to them in the landscape page
 
