@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod cut;
+mod floor;
 mod relief;
 mod standing;
 

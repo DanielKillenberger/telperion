@@ -13,6 +13,7 @@ mod floor;
 mod gift;
 mod ground;
 mod stand;
+mod stones;
 
 use telperion_core::math::Vec3;
 
@@ -23,6 +24,9 @@ pub use floor::landscape_undergrowth;
 pub use gift::{gift_clearings, GiftClearing, GIFT_CLEARINGS};
 pub use ground::{creek_x, landscape_terrain, terrain_height, trail_x, WATER_LEVEL};
 pub use stand::{landscape_competition_neighbors, landscape_specs, ROOT_SINK};
+
+#[cfg(test)]
+pub(in crate::forest) use stones::placed;
 
 /// The ground's edge in metres; it is centred on the origin.
 pub const EXTENT_M: f64 = 560.0;

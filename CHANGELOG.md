@@ -9,6 +9,15 @@
 - **A flower far away is drawn with half the corners**, whatever species it is on, unless its petals are grown together.
 - **A tree in fruit draws no petals until it flowers again.** When several trees change over at once, they do it one a frame.
 
+### Grass, reeds and ferns by the path are round and fine
+
+**Blades of grass and reeds near the eye bend smoothly, and a fern beside the path has its single leaflets.** This is for the landscape page. You change no code, and only plants that stood on a stone have moved or gone.
+
+- **The fern is Telperion's own male fern.** Far away a frond is one blade; as you come nearer its leaflets come out of it little by little.
+- **No blade or leaflet jumps as you walk.** Each has as many points as you can see, and they slide to their place.
+- **No plant grows through a stone any more,** and every blade leaves the ground.
+- **The page draws a little faster**, for it leaves out the plants you do not see: 86 ms a picture where it took 88, on a MacBook at 2560x1440.
+
 ### Trunks and crowns hold still as you walk through the landscape page
 
 **A trunk no longer turns its ribs as you come nearer, and a large tree ahead no longer fills with leaves at once when another leaves the picture.** You change no code, and no tree changes.
