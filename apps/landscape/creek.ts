@@ -113,10 +113,10 @@ export class CreekOpening {
   /** Count only successful draws after the last tree arrived. The renderer
    * brings a tree in by 0.08 per draw, but glides near detail by the clock. */
   presented(now: number, busy: boolean): boolean {
-    this.draws++;
+    // Promotion to near detail waits until the spawn has finished.
+    if (++this.draws < Math.ceil(1 / 0.08)) return false;
     this.quietSince = busy ? undefined : this.quietSince ?? now;
-    this.complete = this.draws >= Math.ceil(1 / 0.08)
-      && this.quietSince !== undefined && now - this.quietSince >= 600;
+    this.complete = this.quietSince !== undefined && now - this.quietSince >= 600;
     return this.complete;
   }
 }

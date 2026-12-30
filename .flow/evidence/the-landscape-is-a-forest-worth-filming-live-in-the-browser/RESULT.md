@@ -1032,3 +1032,9 @@ during entry reapplies the opening for the new orientation and restarts
 the settle time. After handover the visitor owns the camera. Four focused
 entry tests and the TypeScript check pass, including a 10 fps opening
 and an orientation change with new detail pending.
+
+Review also noted that promotion cannot start while the spawn is incomplete.
+The 10 fps test reproduced release on the 13th draw. Start the 0.6 s clock
+only after spawn completion. The same test now holds through 1.7 s and
+enters at 1.8 s when the first draw is at zero. TypeScript, the browser
+build and all four entry checks passed after the change.

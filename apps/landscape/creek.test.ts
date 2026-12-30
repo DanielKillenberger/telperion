@@ -60,7 +60,9 @@ test("each creek tree grows every year before its single final pack", async () =
 test("a slow opening needs the last tree's draws as well as time", () => {
   const entry = new CreekOpening();
   for (let i = 0; i < 12; i++) expect(entry.presented(i * 100, false)).toBe(false);
-  expect(entry.presented(1200, false)).toBe(true);
+  expect(entry.presented(1200, false)).toBe(false);
+  for (let i = 13; i < 18; i++) expect(entry.presented(i * 100, false)).toBe(false);
+  expect(entry.presented(1800, false)).toBe(true);
 });
 
 test("turning the phone during entry reframes and settles again, then leaves the walker alone", async () => {
