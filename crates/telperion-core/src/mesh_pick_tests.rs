@@ -86,7 +86,7 @@ fn bending_the_drawn_tree_moves_no_joint_along_its_segment() {
             family.skeleton.bias.supernatural.enabled = true;
             family.skeleton.bias.supernatural.writhe_amplitude = amplitude;
         });
-        let pieces = super::WoodPickSnapshot::of(&tree).unwrap().pieces;
+        let pieces = super::DrawnWood::of(&tree).unwrap().pick.pieces;
         pieces.iter().map(|p| (p.from, p.to)).collect::<Vec<_>>()
     };
     let straight = shares(0.0);

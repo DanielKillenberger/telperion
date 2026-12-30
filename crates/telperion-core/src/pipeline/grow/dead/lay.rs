@@ -2,18 +2,22 @@
 use super::{worn, DeadPiece, Turned, JOINT_M, UNCUT};
 use crate::math::{sort_by, Vec3};
 use crate::pipeline::grow::arena::Arena;
-use crate::pipeline::grow::convert::{codominance, seg_steps, to_yup, LimbWood};
-use crate::pipeline::grow::rng::{add, scale, sub, V3};
+use crate::pipeline::grow::convert::{codominance, seg_steps, to_yup, to_zup, LimbWood};
+use crate::pipeline::grow::rings::Outline;
+use crate::pipeline::grow::rng::{add, norm, scale, sub, V3};
 use crate::pipeline::grow::sag::SaggedPose;
 use crate::pipeline::grow::setting::Placed;
 use crate::pipeline::grow::solid::Solid;
+use crate::pipeline::grow::traits::Traits;
 use crate::pipeline::grow::twigs::SegSpan;
 use crate::pipeline::SLIVER_M;
-use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, Tree};
+use crate::tree::{Before, BudFate, CutPlace, Drawn, Node, NodeIdentity, NodeKind, Seen, Tree};
 use crate::{Error, Result};
+use std::collections::BTreeMap;
 
-/// Where a cut ends a piece: the share of it, and the plane it goes along.
-pub(in crate::pipeline::grow) type Met = (f64, (V3, f64));
+/// Where a cut ends a piece: the share of it, the plane it goes along, and how
+/// the limb was drawn there.
+pub(in crate::pipeline::grow) type Met = (f64, (V3, f64), Drawn);
 
 /// Where the living limbs were drawn: by segment, its chord and its nodes.
 pub(in crate::pipeline::grow) struct Living<'a> {
@@ -83,31 +87,107 @@ impl Living<'_> {
     }
 }
 
-/// By piece of dead wood, where it goes into `region`, as the
-/// tree is drawn in summer.
+/// The living limbs a cut finds, and what sets them where they are drawn.
+pub(in crate::pipeline::grow) type Found<'a> =
+    (&'a SaggedPose, &'a LimbWood, &'a Placed<'a>, &'a Before);
+
+/// Where pieces of dead wood go into `region`, by the key of each, as the tree
+/// is drawn in summer.
 pub(in crate::pipeline::grow) fn meets(
     arena: &Arena,
-    (pose, limbs, placed): (&SaggedPose, &LimbWood, &Placed),
-    region: &Solid,
-    (age, years_per_cm): (u32, f64),
-) -> Result<Vec<Option<Met>>> {
+    (pose, limbs, placed, stood): Found,
+    (region, outline): (&Solid, &dyn Outline),
+    (age, traits): (u32, &Traits),
+) -> Result<BTreeMap<u64, Met>> {
     let living = Living {
         pose,
         spans: &limbs.spans,
         first: &limbs.first,
         tip: &limbs.tip,
     };
+    let years_per_cm = traits.dead_wood_years_per_cm;
     let gone = |p: &DeadPiece| worn(f64::from(age - p.year) + 1.0, years_per_cm);
     let stand = living.standing(&arena.dead, gone)?;
-    let met = |at: Standing| {
-        let end = add(at.foot, scale(at.way, at.share));
-        let [foot, end] = [at.foot, end].map(|p| placed.place(at.root as usize, p));
-        // One that only touches the region stays as it is.
-        let share = region.first_entered(foot, end, SLIVER_M * placed.scale())?;
-        let plane = region.nearest_face(add(foot, scale(sub(end, foot), share)));
-        Some((share * at.share, plane))
+    let place = |at: &Standing, share: f64| {
+        let on = add(at.foot, scale(at.way, share));
+        placed.place(at.root as usize, on)
     };
-    Ok(stand.into_iter().map(|at| at.and_then(met)).collect())
+    // A drawn limb is rounded between its joints, by less than it is long.
+    let near = |at: &Option<Standing>| {
+        at.as_ref().is_some_and(|at| {
+            let reach = norm(at.way) * placed.scale() + placed.slack();
+            !region.clears(&[place(at, 0.0), place(at, at.share)], reach)
+        })
+    };
+    let near: Vec<bool> = stand.iter().map(near).collect();
+    if !near.contains(&true) {
+        return Ok(BTreeMap::new());
+    }
+    let (mut drawn, mut owners) = (limbs.clone(), Vec::new());
+    let when = (age, 1.0);
+    lay(
+        &mut drawn.tree,
+        arena,
+        &living,
+        when,
+        years_per_cm,
+        Some(&mut owners),
+    )?;
+    let tree = drawn.settled(arena, (age, traits), placed.setting(), stood)?;
+    let piece = |node: usize| (owners[node].0 as usize).checked_sub(arena.segs.len());
+    let on = |&node: &u32| piece(node as usize).is_some_and(|k| near.get(k) == Some(&true));
+    let nodes: Vec<u32> = (0..owners.len() as u32).filter(on).collect();
+    // At a joint too it ends its piece a sliver short: what stands there is gone.
+    let ended = |k: usize, share: f64| {
+        let short = 1.0 - 1.01 * SLIVER_M / arena.dead[k].length();
+        let share = share.clamp(0.0, if short > 0.5 { short } else { 1.0 });
+        let on = place(stand[k].as_ref()?, share);
+        Some((k, share, on, region.nearest_face(on)))
+    };
+    let Some(into) = outline.entered(&tree, &nodes)? else {
+        // Undrawn wood is as straight as its pieces.
+        let straight = |(k, at): (usize, &Option<Standing>)| {
+            let at = at.as_ref()?;
+            let ends = [place(at, 0.0), place(at, at.share)];
+            let spare = SLIVER_M * placed.scale();
+            let share = region.first_entered(ends[0], ends[1], spare)?;
+            let (k, share, _, plane) = ended(k, share * at.share)?;
+            Some((arena.dead[k].key, (share, plane, Drawn::default())))
+        };
+        return Ok(stand.iter().enumerate().filter_map(straight).collect());
+    };
+    let along = |(node, on_way): (u32, f64)| {
+        let at = node as usize;
+        let k = piece(at).filter(|&k| k < arena.dead.len())?;
+        let below = owners[at - 1];
+        let from = if below.0 == owners[at].0 {
+            below.1
+        } else {
+            0.0
+        };
+        let end = ended(k, from + (owners[at].1 - from) * on_way)?;
+        let place = CutPlace {
+            node,
+            share: on_way,
+            wood: to_yup(end.2),
+            normal: to_yup(end.3 .0),
+        };
+        Some((end, place))
+    };
+    let (ends, places): (Vec<_>, Vec<_>) = into.into_iter().filter_map(along).unzip();
+    let shown = outline.seen(&tree, &places)?;
+    let met = |(((k, share, _, plane), place), seen): ((_, &CutPlace), Seen)| {
+        let p: &DeadPiece = &arena.dead[k];
+        let own = f64::from(p.radius) + f64::from(p.tip - p.radius) * share;
+        let aside = seen.middle - place.wood;
+        let drawn = Drawn {
+            girth: seen.radius / (own * placed.scale()),
+            aside: [aside.x, aside.y, aside.z],
+        };
+        let plane = seen.plane.map_or(plane, |p| (to_zup(p.normal), p.offset));
+        (p.key, (share, plane, drawn))
+    };
+    Ok(ends.into_iter().zip(&places).zip(shown).map(met).collect())
 }
 
 fn nearest(tree: &Tree, nodes: std::ops::Range<u32>, p: Vec3) -> u32 {

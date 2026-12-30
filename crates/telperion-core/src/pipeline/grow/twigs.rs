@@ -1251,7 +1251,11 @@ fn grow_shoot(
             if b.floor > fork.radius || fork.len < SLIVER_M {
                 continue;
             }
+            // It is hidden in the twig that bears it, not in the limb.
+            let limb = stops.hidden;
+            stops.hidden = tree.nodes[seat.node as usize].radius;
             grow_shoot(b, &fork, seat.node, tree, spans, rest, stops)?;
+            stops.hidden = limb;
         }
     }
     Ok(())
@@ -1544,6 +1548,7 @@ impl Crown<'_> {
                 continue;
             };
             stops.foot = par_node;
+            stops.hidden = tree.nodes[par_node as usize].radius;
             let pos = tree.nodes[par_node as usize].position;
             let p = [pos.x, -pos.z, pos.y];
             // A twig of last summer is laid as it stood then, any other as it
@@ -1799,6 +1804,7 @@ impl Crown<'_> {
             traits: self.traits,
             seg: 0,
             foot: on.last,
+            hidden: 0.0,
             held: &was.held,
             shears: None,
             ended: &mut Vec::new(),
@@ -1913,6 +1919,7 @@ pub(super) fn shots(
             traits,
             seg: i as u32,
             foot: on.last,
+            hidden: 0.0,
             held: arena.seg_twig_ends(i),
             shears: None,
             ended: &mut Vec::new(),
@@ -2021,6 +2028,7 @@ pub(super) fn append_carried_twigs(
             traits,
             seg: i as u32,
             foot: on.last,
+            hidden: 0.0,
             held: arena.seg_twig_ends(i),
             shears: shears.as_mut(),
             ended: &mut ended,
@@ -2082,11 +2090,13 @@ pub(super) fn append_carried_twigs(
     }
 
     if traits.shoot_hardening > 0. {
-        let ends = (seg_nodes, spans, crown.floor);
+        let nodes = (first_nodes, seg_nodes);
+        let ends = (spans, crown.floor);
         let chain = &mut laid[0];
         end_limbs(
             arena,
             pose,
+            nodes,
             ends,
             traits,
             chain,

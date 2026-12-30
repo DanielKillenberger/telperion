@@ -62,10 +62,10 @@ describe("the steps of a tree", () => {
   });
 
   it("writes a leaf vertex's shade and its place on the leaf as whole shares", () => {
-    const { output, family } = grown("oregon-white-oak", 6), made = buildThreeSteps(output, family), { placements, skyVisibility, coords, flowers } = output.steps!.levels[0].foliage;
-    const [shade, uv] = ["aShade", "uv"].map(name => made.steps[0].foliage.getAttribute(name).array), last = placements.length - 1;
+    const { output, family } = grown("oregon-white-oak", 6), made = buildThreeSteps(output, family), { keys, skyVisibility, coords, flowers } = output.steps!.levels[0].foliage;
+    const [shade, uv] = ["aShade", "uv"].map(name => made.steps[0].foliage.getAttribute(name).array), last = keys.length - 1;
     for (const v of [0, last >> 1, last]) {
-      const [hue, brightness] = vary(placements[v]).map(share => Math.round(255 * share)), leaf = v < flowers;
+      const [hue, brightness] = vary(keys[v]).map(share => Math.round(255 * share)), leaf = v < flowers;
       expect([...shade.slice(4 * v, 4 * v + 4)]).toEqual([255 - skyVisibility[v], leaf ? KIND.leaf : KIND.flower, hue, brightness]);
       expect([...uv.slice(2 * v, 2 * v + 2)]).toEqual((leaf ? [coords[2 * v], 0.5 + 0.5 * coords[2 * v + 1]] : [0.5, 0.5]).map(share => Math.round(65535 * share)));
     }
@@ -75,7 +75,7 @@ describe("the steps of a tree", () => {
   it("draws a step's leaves with their own surface, and as many of their sides as the leaf shows", () => {
     const { output, family } = grown("norway-spruce", 6), { leaf, levels } = output.steps!, made = buildThreeSteps(output, family);
     expect(leaf!.mean.map(side => side.length)).toEqual([4, 4]);
-    const shown = made.steps.at(-1)!.foliage.getAttribute("aAlong"), count = levels.at(-1)!.foliage.placements.length;
+    const shown = made.steps.at(-1)!.foliage.getAttribute("aAlong"), count = levels.at(-1)!.foliage.keys.length;
     const share = (side: number) => Array.from({ length: count }, (_, v) => shown.getZ(v)).filter(z => Math.abs(z - side) < 0.01).length / count;
     expect(share(0.25)).toBeCloseTo(leaf!.sides[0], 1);
     expect(share(0.5)).toBeCloseTo(leaf!.sides[1], 1);

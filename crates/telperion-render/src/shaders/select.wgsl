@@ -128,7 +128,7 @@ fn level_of(instance: u32) -> u32 {
         let reach = u.stalk.x + u.stalk.y + u.sphere.w;
         let at = max(dot(seat - u.eye.xyz, u.forward.xyz), u.forward.w);
         kept = leaf_kept(2.0 * reach * u.eye.w / at);
-        if leaf_draw_rank(rachis) >= kept {
+        if organ_draw_rank(rachis) >= kept {
             return u.levels;
         }
         // Culled by all it can reach: a floret's sphere stands off its

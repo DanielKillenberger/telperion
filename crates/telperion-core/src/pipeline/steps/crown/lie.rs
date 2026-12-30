@@ -7,7 +7,7 @@ pub(super) struct Sum {
     pub(super) whole: Spread,
     /// Where their own long axes point, added up.
     pub(super) along: Vec3,
-    pub(super) largest: u32,
+    pub(super) largest: Largest,
 }
 
 /// How the leaves of a group lie together, whatever is drawn for them.
@@ -44,7 +44,7 @@ impl Crown<'_> {
             Sum {
                 whole: self.spread(i, m),
                 along: transform_point(m, long) - transform_point(m, Vec3::ZERO),
-                largest: i,
+                largest: self.alone(i),
             }
         };
         let all = group.iter().map(one).reduce(|a, b| self.both(a, b));
@@ -52,15 +52,10 @@ impl Crown<'_> {
     }
 
     pub(super) fn both(&self, a: Sum, b: Sum) -> Sum {
-        let amount = |s: &Sum| self.amount(s.largest);
         Sum {
             whole: a.whole.with(&b.whole),
             along: a.along + b.along,
-            largest: if amount(&b) > amount(&a) {
-                b.largest
-            } else {
-                a.largest
-            },
+            largest: self.larger(a.largest, b.largest),
         }
     }
 
@@ -81,11 +76,11 @@ impl Crown<'_> {
 
     /// The same before any of its leaves has said how far it reaches.
     pub(super) fn laid(&self, sum: Sum, own: &Own) -> Lie {
-        let facing = self.turned(sum.largest, own.axes[2]);
+        let facing = self.turned(sum.largest.leaf, own.axes[2]);
         let ([first, _, third], [spread, ..]) = sum.whole.axes(sum.along, facing);
         Lie {
             sum,
-            face: sum.largest,
+            face: sum.largest.leaf,
             first,
             third,
             spread,

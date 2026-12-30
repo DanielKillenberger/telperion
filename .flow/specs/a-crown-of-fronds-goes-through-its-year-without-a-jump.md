@@ -50,8 +50,12 @@ In every step before it nothing moved at all. The trunk never jumped. After the 
 - `a_fruit_swells_beside_the_others` asked how deep the deepest two fruits of one coconut lie in each other. With the crown turned that tree missed the bar (0.165 for 0.14). It is chance: over seeds 1 to 24 master misses it on 11 trees and the cure on 8, and the mean share of overlapping pairs falls from 0.35 to 0.31 %. The test now asks those 24 trees, with the same bar. A law with four sizes for twelve, turned down in #582, fails on all 24.
 - Seven presets without fronds, 12 years old, are the same to the byte (beech, spruce, pine, birch, oak, maple, cherry).
 
+## Weak spots
+
+- When the buds open the crown still tilts at once by the angle between two years' shoots: 1.7 degrees on the windmill palm, 1.6 cm at the tips. The axis is read off the last piece of stem, however short. Reading it over a length would cure that and change crowns at whole ages a little. Left (host, 30 Dec 2026).
+- A frond takes its dead colour at once, halfway through its last place in the living crown. Left (host, 30 Dec 2026).
+- A leaf changes its colour when the tree's list of leaves is sorted anew, seen on the palm's fans in both rows of the pictures. Its tone goes by its place in the list (`vary_ch` in `foliage.wgsl`). It is older than this change and gets work of its own (host).
+
 ## Open Questions
 
-- **Shall a crown's fronds come in a flush in spring, with the shoot?** The clock would then start at the buds' opening. *(owner: host)*
-- **When the buds open the crown still tilts at once by the angle between two years' shoots:** 1.7 degrees on the windmill palm, 1.6 cm at the tips. The axis is read off the last piece of stem, however short. Reading it over a length would cure that and change crowns at whole ages a little. *(owner: host)*
-- **A leaf changes its colour when the tree's list of leaves is sorted anew,** seen on the palm's fans in both rows of the pictures. Its tone goes by its place in the list of leaves (`vary_ch` in `foliage.wgsl`). It is older than this change and concerns every tree that grows. *(owner: host)*
+- **Shall a tree fern's fronds come in a flush in spring?** Real ones do, palms mostly do not, so it would be a row with a source. Not now. *(owner: host)*
