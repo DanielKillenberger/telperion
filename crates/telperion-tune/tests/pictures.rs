@@ -6,6 +6,7 @@ mod common;
 
 use common::{size, Root};
 use serde_json::{json, Value};
+use std::path::Path;
 
 /// A backend no Linux adapter offers, so the platform answers with none.
 const NO_ADAPTER: [(&str, &str); 1] = [("WGPU_BACKEND", "dx12")];
@@ -114,7 +115,7 @@ fn a_patch_draws_its_contact_sheet() {
         [&["reference 1", "current", "parent"][..], &seeds].concat()
     );
     let sheet = reply["images"]["sheet"].as_str().unwrap();
-    assert!(sheet.ends_with(".tune/s/iter/1/sheet.png"));
+    assert!(Path::new(sheet).ends_with(".tune/s/iter/1/sheet.png"));
     let (width, height) = size(sheet);
     assert!(width.max(height) <= 1568, "{width} by {height}");
     // Every tile lies inside the sheet as written, a tree's upright, the
@@ -156,7 +157,7 @@ fn eval_diff_and_sweep_draw_what_they_are_asked_for() {
     let mut pixels = Vec::new();
     for view in ["whole", "bare", "leaf", "clay", "bark", "crown"] {
         let path = reply["images"][view].as_str().expect("the view's file");
-        assert!(path.ends_with(&format!(".tune/s/iter/1/{view}.png")));
+        assert!(Path::new(path).ends_with(format!(".tune/s/iter/1/{view}.png")));
         assert_eq!(size(path), (480, 600), "{view}");
         pixels.push(std::fs::read(path).expect("the picture"));
     }
@@ -183,10 +184,8 @@ fn eval_diff_and_sweep_draw_what_they_are_asked_for() {
     let base = root
         .tune(&["eval", "s", "--iter", "0", "--views", "clay"])
         .ok();
-    assert!(base["images"]["clay"]
-        .as_str()
-        .unwrap()
-        .ends_with(".tune/s/iter/0/clay.png"));
+    let clay = base["images"]["clay"].as_str().unwrap();
+    assert!(Path::new(clay).ends_with(".tune/s/iter/0/clay.png"));
     assert_eq!(root.text(".tune/s/HEAD").trim(), "1");
     let unknown = root
         .tune(&["eval", "s", "--views", "whole,xray"])
@@ -198,7 +197,7 @@ fn eval_diff_and_sweep_draw_what_they_are_asked_for() {
 
     let diff = root.tune(&["diff", "s", "0", "1"]).ok();
     let pair = diff["image"].as_str().expect("the side-by-side image");
-    assert!(pair.ends_with(".tune/s/iter/1/diff-0.png"));
+    assert!(Path::new(pair).ends_with(".tune/s/iter/1/diff-0.png"));
     assert_eq!(
         size(pair),
         (2 * 480 + 3 * 8, 600 + 2 * 8),
@@ -216,7 +215,7 @@ fn eval_diff_and_sweep_draw_what_they_are_asked_for() {
     ];
     let swept = root.tune(&sweep).ok();
     let image = swept["image"].as_str().expect("the strip of the sweep");
-    assert!(image.ends_with(".tune/s/sweep/traits-form-shootMaxM.png"));
+    assert!(Path::new(image).ends_with(".tune/s/sweep/traits-form-shootMaxM.png"));
     assert_eq!(size(image), strip, "three values are three tiles");
 
     // A value the generator refuses is told and left out of the strip.
