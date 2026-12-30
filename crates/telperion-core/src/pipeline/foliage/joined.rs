@@ -14,7 +14,7 @@
 use super::{
     build_element,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
-    margin::{blade_envelope, outline, Cut, Outline},
+    margin::{blade_envelope, cuts, margin, outline, ray_frame, Cut, Outline},
     organs, pinna,
     rosette::frame,
     CanopyParams, Element, ElementParams, LeafShare,
@@ -34,6 +34,10 @@ const MARGIN: f64 = 0.1;
 /// How far across its blade a seam lies. The surface reads one as a free
 /// edge, which a seam is not.
 const SEAM: f64 = 0.75;
+/// The least places asked from a rib outwards for where its blade ends, and
+/// from the foot of a closed part to its fork.
+const OUTWARD: f64 = 32.;
+const ALONG: f64 = 128.;
 /// The least of a segment's own half width that stands between a rib and
 /// its seam. Ribs that lie together (`leafletFanArc` zero) leave it no room
 /// across, so the sheet stands in shut pleats that deep.
@@ -88,6 +92,17 @@ impl Segment {
 /// shares the element, so a count between two whole numbers draws the one
 /// (`whole`).
 pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Result<Element> {
+    let segments = segments(p);
+    let mut e = sheet(&raw, p, &segments)?;
+    let [all, within] = area(&raw, leaf, p, &segments)?;
+    let side = all / e.surface();
+    let within = within / all;
+    e.anatomy.as_mut().expect("a joined leaf is no card").share = LeafShare { side, within };
+    Ok(e)
+}
+
+/// Where every segment of `p`'s frond stands.
+fn segments(p: &CanopyParams) -> Vec<Segment> {
     let (count, grown) = whole(p, false);
     let (lift, _) = frame(Vec3::X);
     let rows: Vec<_> = leaflets(Vec3::ZERO, Vec3::X, (*p, None), count, None).collect();
@@ -98,8 +113,7 @@ pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Res
         let t = station(k, count, p, None).0;
         (Vec3::X * t + lift * (p.rachis_arch * t * t)) * (p.rachis_length / p.size)
     };
-    let segments: Vec<_> = rows
-        .iter()
+    rows.iter()
         .enumerate()
         .map(|(k, l)| {
             let (face, side) = leaf_frame(l.axis, l.surface, l.run, Vec3::X);
@@ -112,13 +126,7 @@ pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Res
                 spine: borne_as_spine(k, p),
             }
         })
-        .collect();
-    let mut e = sheet(&raw, p, &segments)?;
-    let [all, within] = area(&raw, leaf, p, &segments)?;
-    let side = all / e.surface();
-    let within = within / all;
-    e.anatomy.as_mut().expect("a joined leaf is no card").share = LeafShare { side, within };
-    Ok(e)
+        .collect()
 }
 
 /// The whole number of segments a frond of `p`'s count draws, and what each
@@ -237,6 +245,44 @@ pub(super) fn past(base: &Element, p: &CanopyParams) -> f64 {
     (sheeted(p) - f64::from(base.basal())).max(0.)
 }
 
+/// How many lobes or teeth the margin of `leaf` has, whichever are finer.
+fn finest(leaf: &Outline) -> f64 {
+    let [lobes, _, teeth, _] = cuts(leaf);
+    let count = |depth: f32, count: f32| if depth > 0. { count } else { 0. };
+    count(lobes, leaf[4]).max(count(teeth, leaf[8])).into()
+}
+
+/// How far across a blade cut to `leaf` a seam may lie at `t`: as far within
+/// the outline that is left as within a whole blade, which is one wide, and
+/// with nothing cut away between it and the rib.
+fn seam_at(t: f64, leaf: &Outline) -> f64 {
+    let [.., cut] = cuts(leaf).map(f64::from);
+    if cut == 0. {
+        return SEAM;
+    }
+    let wide = 1. + (f64::from(blade_envelope(t as f32, leaf)) - 1.) * cut;
+    let within = |across: f64| {
+        let (s, side) = (t as f32, across as f32);
+        margin(s, side, &ray_frame(s, side, leaf), leaf)[1] >= 0.
+    };
+    let leaves = |across: &f64| !(within(*across) && within(-across));
+    // Past a lobe's or a tooth's notch the blade may begin again. Pointed lobes
+    // lean over so far that one in five lies on the way out.
+    let steps = (4. * finest(leaf)).max(OUTWARD).ceil();
+    let step = wide / steps;
+    let ways = (1..=steps as usize).map(|k| step * k as f64);
+    let mut past = ways.clone().find(leaves).unwrap_or(wide);
+    let mut held = past - step;
+    for _ in 0..8 {
+        let middle = 0.5 * (held + past);
+        match leaves(&middle) {
+            true => past = middle,
+            false => held = middle,
+        }
+    }
+    (SEAM * wide).min(0.9 * held)
+}
+
 /// The segments in order across the leaf, left to right, then its spines.
 struct Fan {
     segments: Vec<Segment>,
@@ -252,7 +298,8 @@ struct Fan {
     /// The row the segments come apart at, never behind the stalk.
     fork: usize,
     join: f64,
-    outline: Outline,
+    /// How far across its blade each row's seam lies.
+    seams: Vec<f64>,
     scatter: f64,
     variation: f64,
 }
@@ -314,20 +361,63 @@ impl Fan {
             notch,
             fork,
             join,
-            outline: outline(base.section_roundness, anatomy.outline),
+            seams: vec![],
             scatter: p.scatter.to_radians(),
             variation: p.size_variation,
         };
-        // The tip fades with the join, as `sheet` draws it.
-        fan.outline[12] *= fan.free() as f32;
+        // The margin fades with the join, as `sheet` draws it.
+        let mut leaf = outline(base.section_roundness, anatomy.outline);
+        for cut in [5, 6, 7, 12] {
+            leaf[cut] *= fan.free() as f32;
+        }
+        fan.seams = fan.rows.iter().map(|row| seam_at(row.t, &leaf)).collect();
+        if cuts(&leaf)[3] > 0. {
+            fan.hold(&leaf);
+        }
         fan
     }
 
-    /// How wide the blade is drawn at `t` where a notch has its margin cut, one
-    /// at its widest: a seam lies as far within that. A whole blade is one.
-    fn wide(&self, t: f64) -> f64 {
-        let drawn = f64::from(blade_envelope(t as f32, &self.outline));
-        1. + (drawn - 1.) * (100. * self.notch).min(1.)
+    /// Draws the closed seams in towards the ribs until they lie within the
+    /// outline between the rows too, where every level draws them straight.
+    fn hold(&mut self, leaf: &Outline) {
+        let (from, to) = (self.rows[self.foot].t, self.rows[self.fork].t);
+        let steps = (16. * finest(leaf) * (to - from)).max(ALONG).ceil();
+        let place = |k: usize| from + (to - from) * k as f64 / steps;
+        let most: Vec<_> = (0..=steps as usize)
+            .map(|k| seam_at(place(k), leaf))
+            .collect();
+        let (all, middle, few) = levels::rows(self);
+        for edge in [&all, &middle, &few]
+            .iter()
+            .flat_map(|rows| rows.windows(2))
+        {
+            let (a, b) = (edge[0], edge[1]);
+            if self.closed(a) < 1. || b > self.fork {
+                continue;
+            }
+            let (low, high) = (self.rows[a].t, self.rows[b].t);
+            let within = most.iter().enumerate().map(|(k, most)| (place(k), most));
+            let share = within
+                .filter(|(t, _)| (low..high).contains(t) && *t > low)
+                .map(|(t, most)| {
+                    let up = (t - low) / (high - low);
+                    most / (self.seams[a] + (self.seams[b] - self.seams[a]) * up).max(1e-12)
+                })
+                .fold(1., f64::min);
+            self.seams[a] *= share;
+            self.seams[b] *= share;
+        }
+    }
+
+    /// How much of the way from its own margin to the seam at the fork row `r`
+    /// of segment `i` takes, which leads `inward` that far across the blade
+    /// towards its rib: never farther than it is wide there itself, or a narrow
+    /// tip would be drawn in past the rib. A way outward it takes whole.
+    fn follows(&self, i: usize, r: usize, inward: f64) -> f64 {
+        let across = &self.rows[r].across;
+        let ends = across[across.len() - 1].0 - across[0].0;
+        let half = 0.5 * ends.length() * self.segments[i].share;
+        (half / inward.max(1e-12)).min(1.)
     }
 
     fn rib(&self, i: usize, r: usize) -> Vec3 {
@@ -391,9 +481,15 @@ impl Fan {
             held = self.closed(r) * (1. - (row.t - self.join).max(0.) / reach).max(0.);
             let far = if across > 0. { row.across.len() - 1 } else { 0 };
             let own = self.segments[i].point(self.rows[shared].across[far].0);
-            at += (edge - own) * (held * across.abs());
+            let off = edge - own;
+            let inward = -across.signum() * off.dot(self.segments[i].side);
+            let follows = match r > self.fork {
+                true => self.follows(i, r, inward),
+                false => 1.,
+            };
+            at += off * (held * follows * across.abs());
         }
-        let seam = SEAM * across * self.wide(row.t);
+        let seam = across * self.seams[r];
         (finger.turn(at, row.t), u + (seam - u) * held)
     }
 
@@ -506,6 +602,8 @@ impl Finger {
 
 #[cfg(all(test, feature = "geometry"))]
 mod level_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod margin_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod notch_tests;
 #[cfg(all(test, feature = "geometry"))]

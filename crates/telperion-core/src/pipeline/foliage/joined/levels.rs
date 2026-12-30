@@ -110,7 +110,7 @@ fn open(e: &Element, fan: &Fan, fine: &[Part]) -> bool {
 
 /// The rows each near level draws: every one, about half of them, and the
 /// base, the stations', the fork, the widest past it and the tip.
-fn rows(fan: &Fan) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+pub(super) fn rows(fan: &Fan) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
     let tip = fan.rows.len() - 1;
     let wide = |r: &usize| {
         let across = &fan.rows[*r].across;
