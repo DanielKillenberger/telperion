@@ -26,6 +26,16 @@ A tree's reading is the mean of its steps. The mean over the trees, on the proce
 | Fault: the sun a group lets through is counted from its own leaves alone, as before #509 | 24 | 0 | .448 | .918 |
 | Fault: a group lets all the sun through | 24 | 0 | 1.335 | 1.195 |
 
+- The same 96 pines were counted on four commits, all with shoots that differ in strength. The first 24 are the test's own:
+
+  | | Of 24 | Of 96 | Sun beyond | Sun behind |
+  | --- | --- | --- | --- | --- |
+  | #541, where the bar of 15 was set (5715d7ad7) | 16 | 70 | .963 | 1.081 |
+  | #604 with #591 (dd7f66232) | 18 | 64 | .955 | 1.079 |
+  | Master with #606 (b0f39a472) | 18 | 59 | .953 | 1.080 |
+  | #600 joined with it (ff44a1328) | 14 | 63 | .960 | 1.081 |
+
+- The bar of 15 is not the one `over_seeds` asks for, which chance may miss one time in a hundred. At 70 of 96 chance misses 15 nine times in a hundred, and at 59 of 96 45 times. The rule's number for 70 of 96 is 12, and both faults of the first table fall below that too.
 - The 96 fall into four groups of 24. Their means lie from .947 to .963 and from 1.072 to 1.087.
 - The mean of 24 strays by .007 and .005 (one standard deviation). The nearer bar, 1.10, is 3.7 of those from 1.082, so chance alone would cross it about once in 10,000 changes.
 - Both faults are caught today as well. They are large. How each test answers to a small one was not measured. By the numbers above the mean would fail once the steps get about 2 % brighter with the sun behind.
@@ -40,6 +50,8 @@ A tree's reading is the mean of its steps. The mean over the trees, on the proce
 ## What the owner decides
 
 Today's promise is that most single pines are right, each step within a fifth. R1 promises that pines are right on the mean, and leaves a single step to R2 alone. A change that made half the pines too bright and half too dark would pass R1; R2 would catch it only where one goes far.
+
+The other way keeps the promise and takes the rule's number, 12 of 24. At master's rate of 59 of 96 it still fails by chance nine times in a hundred.
 
 ## Boundaries
 
