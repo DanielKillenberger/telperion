@@ -501,13 +501,15 @@ fn leaves(
         _ => own.as_ref(),
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
-    let record_owners = request.motion && request.leaves;
+    let wants_laid = request.laid && request.leaves;
+    // A frond's leaflets are laid at the tip that bears them.
+    let record_owners = (request.motion || request.laid) && request.leaves;
     let prefix = if request.leaves {
         request.detail.foliage_prefix
     } else {
         0.
     };
-    let mut laid = request.laid.then(Vec::new);
+    let mut laid = wants_laid.then(Vec::new);
     let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
@@ -539,22 +541,29 @@ fn leaves(
                 let [one, shoot] = [&blade, element].map(super::grow::spray::element_optical_area);
                 ros_canopy.size *= (one / shoot).sqrt();
             }
-            let (mut rosette, mut ros_owners) = foliage::place_on_tracked(
+            let mut ros_laid = wants_laid.then(Vec::new);
+            let (mut rosette, mut ros_owners) = foliage::place_laid(
                 tree,
                 envelope,
                 input.seed,
                 ros_canopy,
                 twig,
                 contacts.as_ref(),
-                reference,
-                element,
+                (reference, element),
                 record_owners,
+                ros_laid.as_mut(),
             )?;
             if prefix < 1.0 {
                 let ros_owned = record_owners.then_some(&mut ros_owners);
-                foliage::order_prefix(&mut rosette, element, ros_owned)?;
+                let ros_laid = ros_laid.as_mut();
+                foliage::order_with_keys(&mut rosette, element, ros_owned, None, ros_laid)?;
                 let ros_owned = record_owners.then_some(&mut ros_owners);
                 foliage::truncate_prefix(&mut rosette, ros_owned, prefix);
+            }
+            if let (Some(laid), Some(own)) = (&mut laid, &ros_laid) {
+                let own = &own[..rosette.len()];
+                crate::memory::reserve(laid, laid.len() + own.len(), "foliage places")?;
+                laid.extend(own);
             }
             let merged = merge_instances(cauline, rosette);
             if record_owners {
@@ -572,31 +581,20 @@ fn leaves(
             (cauline, cauline_owners)
         }
     } else {
-        foliage::place_on_tracked(
+        foliage::place_laid(
             tree,
             envelope,
             input.seed,
             input.canopy,
             twig,
             contacts.as_ref(),
-            reference,
-            element,
+            (reference, element),
             record_owners,
+            laid.as_mut(),
         )?
     };
     drop(contacts);
     drop(own);
-    // A frond stands and falls with the apex that bears it, however low it
-    // hangs.
-    if let Some(laid) = &mut laid {
-        let rest = laid.len()..placed.len();
-        crate::memory::reserve(laid, placed.len(), "foliage places")?;
-        let apex = |i: usize| {
-            let node = owners.get(i).filter(|_| input.canopy.rosette_fronds > 0.0);
-            node.map_or_else(|| placed.position(i), |&n| tree.nodes[n as usize].position)
-        };
-        laid.extend(rest.map(apex).map(foliage::laid_at));
-    }
     // Every prefix of the leaves covers the whole crown (fn-389 R2); the
     // organs keep their own order, which their rachises read.
     if let Some(k) = keys.as_mut() {

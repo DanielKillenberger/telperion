@@ -107,6 +107,8 @@ pub(super) struct DrawnWood {
     /// Where each piece begins and ends, in metres along the wood from the root,
     /// as `CurvePoint::along` counts, and how much sooner it may be drawn.
     along: Vec<[f64; 3]>,
+    /// The most a cut may leave of a piece and it is gone, as the grower has it.
+    sliver: f64,
 }
 
 impl DrawnWood {
@@ -124,11 +126,11 @@ impl DrawnWood {
             session.inner.traits(),
             &input,
         )?;
-        Self::drawn(&tree, &owners)
+        Self::drawn(&tree, &owners, &input)
     }
 
     /// The drawn wood of `tree`, whose nodes `owners` names the segments of.
-    pub fn drawn(tree: &Tree, owners: &[(u32, f64)]) -> Result<Self> {
+    pub fn drawn(tree: &Tree, owners: &[(u32, f64)], input: &pipeline::GrowInput) -> Result<Self> {
         let reach = pipeline::distances(tree)?;
         let (mut pieces, mut along) = (Vec::new(), Vec::new());
         for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
@@ -160,7 +162,13 @@ impl DrawnWood {
             along.push([reach[parent as usize], reach[node], within]);
         }
         let pick = WoodPickSnapshot { pieces };
-        Ok(Self { pick, along })
+        // The grower asks it of the wood before the tree's scale.
+        let sliver = pipeline::SLIVER_M * pipeline::grow::Setting::of(input).scale;
+        Ok(Self {
+            pick,
+            along,
+            sliver,
+        })
     }
 
     /// The segment whose rings the limb `run` of `curve` shows, `at` metres along
@@ -187,9 +195,9 @@ impl DrawnWood {
             let there = pieces.filter_map(|(piece, &[from, to, within])| {
                 // Less than a sliver past a joint nothing of the upper piece
                 // stands, and the face is the lower one's.
-                let before = (from + pipeline::SLIVER_M - at).max(0.0);
+                let before = (from + self.sliver - at).max(0.0);
                 let holds = before < within.max(f64::MIN_POSITIVE);
-                (holds && at <= to + pipeline::SLIVER_M).then(|| {
+                (holds && at <= to + self.sliver).then(|| {
                     let (off, on) = off(piece, to);
                     ((!on, before > 0.0), off, piece.segment)
                 })

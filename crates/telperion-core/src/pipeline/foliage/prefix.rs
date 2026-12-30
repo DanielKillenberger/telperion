@@ -14,6 +14,7 @@ const GOLDEN: f64 = 0.618_033_988_749_894_9;
 
 /// Reorders `instances` (and `owners`, in lockstep, where recorded) so every
 /// prefix covers the whole crown.
+#[cfg(test)]
 pub(crate) fn order_prefix(
     instances: &mut Instances,
     element: &Element,
