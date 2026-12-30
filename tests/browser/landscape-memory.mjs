@@ -6,14 +6,17 @@
  * milliseconds apart for its highest moment, and `TOUR=60` lets the tour fly
  * on for so many seconds and reports the highest then. On a Mac a process weighs what
  * `footprint` says; its card has no memory of its own, so the graphics process
- * holds that too and is listed but left out of the total.
+ * holds that too and is listed but left out of the total. The card's buffers and
+ * textures are added up by label, at rest and at their highest moment, and
+ * `LINE=5000` lists that sum every so many milliseconds. `MIX=scots-pine,...`
+ * grows these species in turn in place of the valley's own.
  * `BROWSER_URL=<npm run dev> node tests/browser/landscape-memory.mjs`. */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 
-const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080', GROW, EVERY = '1000', TOUR = '0' } = process.env;
+const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080', GROW, EVERY = '1000', TOUR = '0', MIX, LINE } = process.env;
 const mac = process.platform === 'darwin', run = promisify(execFile);
 const [width, height] = SIZE.split('x').map(Number);
 const MIB = 1024 * 1024, mib = bytes => Math.round(bytes / MIB);
@@ -67,12 +70,52 @@ const wasm = async () => {
   return { bytes: memory.buffer.byteLength, probe: module.heapProbe ? [...module.heapProbe()] : undefined };
 };
 
+/** In the page, before its scripts: adds up what the card is asked for, by label. */
+const watchCard = line => {
+  const device = globalThis.GPUDevice?.prototype, by = new Map(), lost = new FinalizationRegistry(end => end());
+  const texel = format => /rgba32/.test(format) ? 16 : /rgba16|rg32/.test(format) ? 8 : /^(r8|stencil8)|bc[2-7]|astc-4x4/.test(format) ? 1
+    : /^(r16|rg8|depth16)/.test(format) ? 2 : 4;
+  const sizes = {
+    createBuffer: ({ size }) => size,
+    createTexture: ({ size, format, mipLevelCount = 1, sampleCount = 1, dimension }) => {
+      const [w, h = 1, layers = 1] = Array.isArray(size) ? size : [size.width, size.height, size.depthOrArrayLayers];
+      const level = m => Math.max(1, w >> m) * Math.max(1, h >> m) * (dimension === '3d' ? Math.max(1, layers >> m) : layers);
+      return Array.from({ length: mipLevelCount }, (_, m) => level(m)).reduce((a, b) => a + b) * texel(format) * sampleCount;
+    },
+  };
+  let held = 0;
+  const count = (label, bytes) => { held += bytes; by.set(label, (by.get(label) ?? 0) + bytes); };
+  const now = () => ({ second: Math.round(performance.now() / 1000), total: Math.round(held / 1048576),
+    ...Object.fromEntries([...by].filter(([, bytes]) => bytes >= 1048576).sort((a, b) => b[1] - a[1]).map(([label, bytes]) => [label, Math.round(bytes / 1048576)])) });
+  const card = globalThis.__card = { now, line: [], most: 0 };
+  for (const [name, size] of device ? Object.entries(sizes) : []) {
+    const create = device[name];
+    device[name] = function (what) {
+      const it = create.call(this, what), { destroy } = it, bytes = size(what), label = what.label || 'unnamed';
+      let live = true;
+      const end = () => { if (live) count(label, -bytes); live = false; };
+      count(label, bytes);
+      lost.register(it, end);
+      it.destroy = function () { end(); return destroy.call(this); };
+      if (held > card.most) { card.most = held; card.top = now(); }
+      return it;
+    };
+  }
+  if (line) setInterval(() => card.line.push(now()), line);
+};
+
 const errors = [], out = { density: +DENSITY, size: SIZE };
 const browser = await chromium.connect(server.wsEndpoint());
 try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', e => errors.push(`page: ${e.message}`));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 500)); });
+  await page.addInitScript(watchCard, +(LINE ?? 0));
+  if (MIX) await page.route(/landscape-tour\.ts/, async route => {
+    const response = await route.fetch(), species = MIX.split(',');
+    let i = 0;
+    await route.fulfill({ response, body: (await response.text()).replace(/presetId: "[a-z-]+"/g, () => `presetId: "${species[i++ % species.length]}"`) });
+  });
   let watching = true;
   /** The highest moment for as long as it is `going`. */
   const highest = async going => {
@@ -125,6 +168,7 @@ try {
     out.workerWasm.push(of(await worker.evaluate(`(${wasm})()`)));
   }
   out.card = GROW ? undefined : await page.evaluate(() => Math.round(window.__landscapeBench.renderer.gpuBytes() / 1024 / 1024));
+  Object.assign(out, await page.evaluate(() => ({ cardByLabel: __card.now(), cardAtItsMost: __card.top, cardOverTime: __card.line })));
   const probe = await page.evaluate(() => window.__landscapeBench?.renderer.arenaProbe?.());
   if (probe) out.arrays = JSON.parse(probe).map(([name, ...sizes]) => `${name}: ${sizes.map(n => (n / 1024 / 1024).toFixed(1)).join(' / ')}`);
 } finally {
