@@ -134,6 +134,7 @@ The page stands still for a few seconds while the models grow. A game grows them
 - Other trees: `PRESETS.map(tree => tree.id)` lists them (`import { PRESETS } from "telperion"`), and `family.age` sets the age in years.
 - TypeScript also needs `npm install --save-dev @types/three@0.188`.
 - Thousands of trees, their cost and limits, shadows, wind, your own shaders and `WebGPURenderer`: [packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees).
+- Cut a tree and let it fall: [cutting a tree](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#cutting-a-tree).
 - What a tree hides from a player: [line of sight](#line-of-sight).
 - Only the meshes, without three.js: [below](#the-generator-on-its-own).
 

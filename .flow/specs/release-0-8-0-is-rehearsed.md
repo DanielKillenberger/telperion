@@ -32,3 +32,14 @@ The pull request that raises the version to 0.8.0 takes minutes. The package has
 - **The engine's file is not 5 % smaller for who updates.** 0.7.0 on npm has 1,987,794 bytes, 816,543 as gzip; this build 1,950,734 and 852,800. The work of #541 and #557 paid for what was added since.
 - **The beech's plainer leaf (#533) stood in no entry.** It has one now, and so have the Studio's wind (#546), the tree maker (#526, #531, #535, #561) and #575.
 - The order is what must change, what looks different, what is new, what it costs, and what is not in the npm package, which 0.7.0 had last too.
+
+## Outcome
+
+- **R1:** the packed file in an empty project, built with vite and drawn in headless Chromium on the card, because the session's browser draws in software and never came back from the page's loop. The first tree, the forest of 300 spruces, an oak felled at 1.2 m (a piece of 695 kg and one of light twigs, which fell; an empty list where the plane met no wood) and trees saved with 0.7.0, opened. Four pictures looked at, no error of Telperion's in the console.
+- **R2:** a TypeScript project that compiles on 0.7.0 from npm, with steps, a cut and an opened tree, stops at `tree.cut` alone and compiles after the guide's change. All eleven trees saved with 0.7.0 were built with and without `open`. Of the C and Unreal headers nothing is gone but what the guide names; no C or Unreal project was built.
+- **R3, R4:** the guide, the changelog, and `release-page.mjs` run on the opening as 0.8.0. Links with their headings checked in seven documents, none dead.
+- **R6, stumbles mended:** the README did not say that a tree can be cut, no page said whether `fall(seconds)` wants a step or a running time, and nothing told somebody with a saved tree to go through `open`.
+
+## Friction
+
+- The card was taken by others for minutes at a time: 5 minutes of waiting for one run of four pictures. Nothing here would have removed it.
