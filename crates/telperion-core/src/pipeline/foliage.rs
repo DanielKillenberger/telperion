@@ -96,7 +96,7 @@ pub use packed::{key, keyed, withered, Leaf, Reference, WITHERED, WORDS};
 pub(crate) use placement::leaf_count;
 #[cfg(feature = "geometry")]
 pub(crate) use placement::place_laid;
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 pub(crate) use placement::place_on_tracked;
 #[cfg(feature = "geometry")]
 #[cfg(test)]

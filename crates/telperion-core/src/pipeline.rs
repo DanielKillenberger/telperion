@@ -66,7 +66,7 @@ pub struct Request {
     pub motion: bool,
     /// Whether the leaves come with where each was laid before it was stored,
     /// a frond's with its apex (`Leaves::laid`), which a tree that is to be cut
-    /// reads. Asked for with `motion`.
+    /// reads.
     pub laid: bool,
     /// The whole tree as plain meshes from coarse to fine. They are made from
     /// the curve and the leaves, which a request for them builds and returns.

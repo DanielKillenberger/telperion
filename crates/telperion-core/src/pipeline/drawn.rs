@@ -501,13 +501,15 @@ fn leaves(
         _ => own.as_ref(),
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
-    let record_owners = request.motion && request.leaves;
+    let wants_laid = request.laid && request.leaves;
+    // A frond's leaflets are laid at the tip that bears them.
+    let record_owners = (request.motion || request.laid) && request.leaves;
     let prefix = if request.leaves {
         request.detail.foliage_prefix
     } else {
         0.
     };
-    let mut laid = request.laid.then(Vec::new);
+    let mut laid = wants_laid.then(Vec::new);
     let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
@@ -539,7 +541,7 @@ fn leaves(
                 let [one, shoot] = [&blade, element].map(super::grow::spray::element_optical_area);
                 ros_canopy.size *= (one / shoot).sqrt();
             }
-            let mut ros_laid = request.laid.then(Vec::new);
+            let mut ros_laid = wants_laid.then(Vec::new);
             let (mut rosette, mut ros_owners) = foliage::place_laid(
                 tree,
                 envelope,

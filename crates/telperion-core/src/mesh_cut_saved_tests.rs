@@ -522,6 +522,28 @@ fn a_palm_leaved_along_its_stem_keeps_the_leaves_below_the_cut() {
     }
 }
 
+/// Where each leaf was laid is told with the motion rig and without, and a
+/// request for no leaves tells none.
+#[test]
+fn a_palm_tells_where_its_leaves_were_laid_without_the_motion_rig() {
+    let mut palm = presets::by_identity("date-palm").unwrap();
+    palm.age = 10.0;
+    let laid = |motion, leaves| {
+        let request = pipeline::Request {
+            laid: true,
+            motion,
+            leaves,
+            ..pipeline::Request::mesh()
+        };
+        let leaves = pipeline::build(&palm, request).unwrap().outputs.leaves;
+        leaves.map(|l| (l.instances.len(), l.laid.unwrap_or_default()))
+    };
+    let (count, places) = laid(false, true).unwrap();
+    assert!(count > 1000 && places.len() == count);
+    assert!(laid(true, true).unwrap().1 == places);
+    assert!(laid(false, false).is_none_or(|(_, places)| places.is_empty()));
+}
+
 #[test]
 fn a_cut_tree_grown_again_has_the_dead_limbs_it_had() {
     let family = pine_with_dead_limbs();
