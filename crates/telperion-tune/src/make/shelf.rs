@@ -20,8 +20,11 @@ const SWEEP: &str = ".sweep.json";
 pub const FOLDER: &str = "_starts";
 const ENDING: &str = ".family.json";
 
-/// The accepted trees in `folder`: each one's name and the bytes of its file.
-fn files(folder: &Path) -> Vec<(String, Vec<u8>)> {
+/// An accepted tree's name and the bytes of its file.
+type File = (String, Vec<u8>);
+
+/// The accepted trees in `folder`.
+fn files(folder: &Path) -> Vec<File> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
@@ -36,8 +39,8 @@ fn files(folder: &Path) -> Vec<(String, Vec<u8>)> {
     out
 }
 
-fn saved(files: &[(String, Vec<u8>)]) -> Vec<Start> {
-    let read = |(id, bytes): &(String, Vec<u8>)| match params::saved::read(bytes) {
+fn saved(files: &[File]) -> Vec<Start> {
+    let read = |(id, bytes): &File| match params::saved::read(bytes) {
         Ok(family) => Some(Start::new(id, family)),
         Err(why) => {
             eprintln!("tune: {id}{ENDING} is no start: {why}");
@@ -47,7 +50,7 @@ fn saved(files: &[(String, Vec<u8>)]) -> Vec<Start> {
     files.iter().filter_map(read).collect()
 }
 
-fn shelf(files: &[(String, Vec<u8>)]) -> Shelf {
+fn shelf(files: &[File]) -> Shelf {
     let starts = starts::all(saved(files));
     let families: Vec<_> = starts.iter().map(|s| s.family.clone()).collect();
     let rows = sweep::rows_of(&families);
@@ -64,7 +67,7 @@ pub fn of(species: &Path) -> Shelf {
 pub struct Live {
     folder: PathBuf,
     /// The files last read, and the starts they gave.
-    read: Mutex<(Vec<(String, Vec<u8>)>, Arc<Shelf>)>,
+    read: Mutex<(Vec<File>, Arc<Shelf>)>,
 }
 
 impl Live {
