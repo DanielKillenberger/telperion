@@ -179,7 +179,8 @@ fn leaf_key(shoot: u64, i: usize) -> u64 {
 
 /// Pack all carried cauline sprays into `Instances` quantized over `reference`.
 /// When `owners` is `Some`, records each instance's bearing `Tree` node index
-/// in exact lockstep (fallibly pre-reserved; zero cost when `None`).
+/// in exact lockstep (fallibly pre-reserved; zero cost when `None`); `laid`
+/// likewise takes where each was laid before it was stored.
 /// Below a `prefix` of one, each spray the full crown draws is kept by its own
 /// key with that chance, at its full-crown size and seat, and
 /// `Instances::source_prefix` is the share kept (`Detail`, R1).
@@ -201,6 +202,7 @@ pub fn place_carried_sprays(
     mut coverage: Option<&mut [f32]>,
     axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
     keys: Option<&mut Vec<u64>>,
+    laid: Option<&mut Vec<[f32; 3]>>,
 ) -> Result<Instances> {
     let axis_length = shoot.length;
     let spray_flatten = canopy.spray_flatten;
@@ -286,7 +288,7 @@ pub fn place_carried_sprays(
             scale: crown.season_leaf_scale,
             senescence: crown.senescence,
         });
-        let stores = (has_sky, owners.is_some(), keys.is_some());
+        let stores = (has_sky, owners.is_some(), keys.is_some(), laid.is_some());
         let mut placed = leaf::Placed::new(reference, leaves, stores, cohort)?;
         placed.axils = budding.then(Vec::new);
         Ok::<_, Error>(placed)
@@ -593,7 +595,7 @@ pub fn place_carried_sprays(
         })?
     };
     let full = placed.full;
-    let wants = (owners, keys);
+    let wants = (owners, keys, laid);
     if let (Some(to), Some(own)) = (axils, placed.axils) {
         *to = own;
     }
@@ -601,6 +603,9 @@ pub fn place_carried_sprays(
         *to = own;
     }
     if let (Some(to), Some(own)) = (wants.1, placed.keys) {
+        *to = own;
+    }
+    if let (Some(to), Some(own)) = (wants.2, placed.laid) {
         *to = own;
     }
     let mut instances = placed.instances;

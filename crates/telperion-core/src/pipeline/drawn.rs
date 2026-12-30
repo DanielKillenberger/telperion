@@ -447,6 +447,7 @@ pub(super) fn carried_sprays(
     coverage: Option<&mut [f32]>,
     axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
     keys: Option<&mut Vec<u64>>,
+    laid: Option<&mut Vec<[f32; 3]>>,
 ) -> Result<Instances> {
     super::grow::place_carried_sprays(
         tree,
@@ -464,6 +465,7 @@ pub(super) fn carried_sprays(
         coverage,
         axils,
         keys,
+        laid,
     )
 }
 
@@ -505,6 +507,7 @@ fn leaves(
     } else {
         0.
     };
+    let mut laid = request.laid.then(Vec::new);
     let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
@@ -518,6 +521,7 @@ fn leaves(
                 None,
                 axils,
                 keys.as_deref_mut(),
+                laid.as_mut(),
             )?
         } else {
             Instances::new(reference)
@@ -582,6 +586,12 @@ fn leaves(
     };
     drop(contacts);
     drop(own);
+    // What stands in no spray falls with its whole rosette.
+    if let Some(laid) = &mut laid {
+        let rest = laid.len()..placed.len();
+        crate::memory::reserve(laid, placed.len(), "foliage places")?;
+        laid.extend(rest.map(|i| placed.position(i)).map(foliage::laid_at));
+    }
     // Every prefix of the leaves covers the whole crown (fn-389 R2); the
     // organs keep their own order, which their rachises read.
     if let Some(k) = keys.as_mut() {
@@ -592,6 +602,7 @@ fn leaves(
         element,
         record_owners.then_some(&mut owners),
         keys,
+        laid.as_mut(),
     )?;
     // A crown with no carried sprays keeps its detail's prefix of that order.
     if tree.carried.is_none() {
@@ -611,6 +622,7 @@ fn leaves(
         instances,
         placed: placed_count,
         bounds,
+        laid,
     };
     let ms = [rung - start, placed_at - rung, clock() - placed_at];
     Ok(Some((leaves, ms, owners)))

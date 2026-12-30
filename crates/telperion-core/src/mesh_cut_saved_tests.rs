@@ -460,7 +460,9 @@ fn a_cut_tree_grown_again_has_the_dead_limbs_it_had() {
     let tool = CutTool::CHAINSAW;
     let severed = tree.cut(&above(height), &tool).unwrap().unwrap();
     let shown = &tree.mesh.curve;
-    let was = ends(shown, &|run, p| !severed.parting.takes(shown, run, p));
+    let was = ends(shown, &|run, p| {
+        !severed.parting.takes(run, shown.seat(run, p))
+    });
     tree.session.cut_with(&above(height), &tool).unwrap();
     let is = ends(&tree.session.drawn(50.0).unwrap().curve, &|_, _| true);
     let (new, lost) = (alone(&is, &was, 2e-3), alone(&was, &is, 2e-3));

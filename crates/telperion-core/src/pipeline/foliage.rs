@@ -222,6 +222,10 @@ impl Default for Instances {
         Self::new(Reference::default())
     }
 }
+/// A place as a leaf's transform holds it.
+pub(crate) fn laid_at(at: Vec3) -> [f32; 3] {
+    [at.x, at.y, at.z].map(|v| v as f32)
+}
 /// The point a column-major affine transform carries `p` to. Arithmetic in
 /// f64, as everything before storage is.
 pub fn transform_point(m: &[f32; 16], p: Vec3) -> Vec3 {

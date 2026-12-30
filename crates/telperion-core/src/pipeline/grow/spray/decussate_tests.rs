@@ -271,6 +271,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
             None,
             None,
             None,
+            None,
         )
     };
     let sites = crate::foliage::recorded(place).unwrap();
@@ -386,6 +387,7 @@ fn rosemary_highest_shoot_coverage() {
         1.,
         None,
         Some(&mut coverage),
+        None,
         None,
         None,
     )

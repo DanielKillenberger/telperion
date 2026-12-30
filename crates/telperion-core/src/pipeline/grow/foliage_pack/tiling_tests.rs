@@ -112,6 +112,7 @@ fn specimen(
             None,
             None,
             None,
+            None,
         )
     };
     let sites = crate::foliage::recorded(place).unwrap();
