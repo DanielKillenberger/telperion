@@ -273,7 +273,7 @@ fn a_far_tree_casts_the_same_leaves_near_the_eye_as_one_walks() {
     let viewport = (640, 360);
     let frame = forest.frame("near casters", viewport);
     let mut cast = Vec::new();
-    // From 100 m to 70 m, where a pixel is wider than the near map's texel.
+    // From 100 m to 70 m: past 83 m a pixel is wider than the near map's texel.
     for step in 0..=30 {
         let eye = Vec3::new(0.0, 6.0, 100.0 - f64::from(step));
         let camera = cam(eye, Vec3::new(0.0, 5.0, 0.0));

@@ -302,7 +302,7 @@ You change no code, and no tree changes. This is for Rust.
 
 ### Shade at your feet holds still as you walk
 
-**In the forest view the light on reeds and leaves close by no longer flickers as you walk.** You change no code. A tree some 70 m off threw a little more or less shade with each of your steps, and its flecks moved on the plants right in front of you.
+**In the forest view the light on reeds and leaves close by no longer flickers as you walk.** You change no code. A tree some 90 m off threw a little more or less shade with each of your steps, and its flecks moved on the plants right in front of you.
 
 ## 0.7.0
 

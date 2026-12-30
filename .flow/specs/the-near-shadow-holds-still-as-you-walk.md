@@ -22,7 +22,7 @@ On the landscape page flecks of light on the reeds and leaves at one's feet jump
 
 ### Cause
 
-A tree casts with a share of its leaves, as many as the shadow map can tell apart. For the near map that share went by the map's texel, 5.3 cm, or by one pixel at the tree's own distance if that was wider. From 64 m off the pixel is the wider one. So with each step such a tree cast with a few leaves more, and a leaf more or less there is a fleck of light more or less at one's feet, where the map is looked at from two metres away.
+A tree casts with a share of its leaves, as many as the shadow map can tell apart. For the near map that share went by the map's texel, 5.3 cm, or by one pixel at the tree's own distance if that was wider. From 83 m off the pixel is the wider one. So with each step such a tree cast with a few leaves more, and a leaf more or less there is a fleck of light more or less at one's feet, where the map is looked at from two metres away.
 
 Found by holding one thing at a time, the picture held at place 62 while detail walks on for 5.4 steps of 0.3 m, 40 pictures. The second build has the first review's fixes of the trunks' change:
 
@@ -40,7 +40,7 @@ Found by holding one thing at a time, the picture held at place 62 while detail 
 
 The near map's share goes by its texel alone. A tree's distance has no say in a map that lies on what is near the eye.
 
-It costs more leaves drawn into the near map for trees from 64 m on. The map reaches 78 m ahead, so these are few.
+It costs more leaves drawn into the near map for trees from 83 m on. The map reaches 78 m straight ahead and some 100 m into its corners, and further trees throw their shade into it, so these are few.
 
 ### Results
 
