@@ -20,8 +20,8 @@ pub(super) const HOLD: f64 = 0.95;
 #[derive(Debug, Default)]
 pub(super) struct SlotEdge {
     at: f64,
-    /// Where the last picture's trees put it.
-    wanted: f64,
+    /// Where the last picture's trees put it, if there was one.
+    wanted: Option<f64>,
 }
 
 impl SlotEdge {
@@ -29,15 +29,18 @@ impl SlotEdge {
     /// this picture, to where the trees of the last one put it. From now on it
     /// moves toward the first of the trees `asking`, by distance, for which
     /// none of `slots` is left: the time a slow picture took is not spent on a
-    /// change that comes after it.
+    /// change that comes after it. In the first picture it is there at once.
     pub(super) fn follow(&mut self, mut asking: Vec<f64>, slots: usize, rate: f32) {
-        self.at += (self.wanted - self.at) * f64::from(rate).clamp(0.0, 1.0);
-        self.wanted = match slots < asking.len() {
+        let wanted = match slots < asking.len() {
             true => {
                 let first = asking.select_nth_unstable_by(slots, f64::total_cmp).1;
                 first.max(1.0).recip()
             }
             false => 0.0,
+        };
+        self.at = match self.wanted.replace(wanted) {
+            Some(last) => self.at + (last - self.at) * f64::from(rate).clamp(0.0, 1.0),
+            None => wanted,
         };
     }
 
@@ -67,6 +70,13 @@ mod tests {
         assert_eq!(edge.share(61.), 1.0);
         assert!(edge.share(90. * (1. - BAND)) > 1.0 - 1e-6);
         assert!((0.3..0.7).contains(&edge.share(76.)));
+    }
+
+    #[test]
+    fn the_first_picture_finds_the_edge_in_its_place() {
+        let mut edge = SlotEdge::default();
+        edge.follow(vec![90., 40., 10.], 2, RATE);
+        assert_eq!((edge.share(90.), edge.share(61.)), (0.0, 1.0));
     }
 
     /// The last slot is fought over: one more tree asks, a nearer one comes,

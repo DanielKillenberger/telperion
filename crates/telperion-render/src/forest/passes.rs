@@ -721,10 +721,7 @@ impl ForestRenderer {
 
         hero_candidates.sort_by(|a, b| a.1.total_cmp(&b.1));
         let cap = self.policy.max_heroes;
-        let rate = match self.frame_index {
-            0 | 1 => 1.0,
-            _ => self.policy.hero_ramp_rate,
-        };
+        let rate = self.policy.hero_ramp_rate;
         self.slot_edge.follow(asking, cap, rate);
         for (tree, distance) in self.trees.iter_mut().zip(distances) {
             tree.slot_share = self.slot_edge.share(distance);
