@@ -16,12 +16,12 @@ fn next_foliage_page_gen() -> u64 {
 use telperion_core::{
     foliage::{Element, Instances, Reference},
     mesh,
-    steps::{blade_normals, crown_levels, CrownLevels, CrownRequest},
+    steps::{blade_normals, crown_levels, CrownLevels, CrownRequest, CrownWidths},
 };
 
 use super::{
-    build_morph_bundle, cluster, fit, reserve, settle, ClusterNodeGpu, ClusterSpan, CrownLeaf,
-    MorphTarget, Slot, Stream, CLUSTER_LEVELS, CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
+    build_morph_bundle, by_page, cluster, fit, reserve, settle, ClusterNodeGpu, ClusterSpan,
+    CrownLeaf, MorphTarget, Slot, Stream, CLUSTER_LEVELS, CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
     DEFAULT_PAGE_BYTES,
 };
 use crate::{
@@ -270,8 +270,12 @@ pub(crate) struct Groups {
 
 impl Groups {
     /// They hide what the leaves of `foliage` do, or nearly so for a `passing`
-    /// year.
-    pub(crate) fn of(foliage: &mesh::Foliage, passing: bool) -> Result<Self> {
+    /// year. The `known` widths of the same crown spare the search for them.
+    pub(crate) fn of(
+        foliage: &mesh::Foliage,
+        passing: bool,
+        known: &[CrownWidths],
+    ) -> Result<Self> {
         let instances = &foliage.instances;
         let held = instances.len();
         if held == 0 {
@@ -295,6 +299,7 @@ impl Groups {
                 levels: CLUSTER_LEVELS + usize::from(!few),
                 passing,
             },
+            known,
         );
         // Groups of one leaf each are drawn better as those leaves.
         crown.levels.retain(|l| l.pieces.len() < held);
@@ -305,6 +310,11 @@ impl Groups {
             lost: divided_width(&foliage.element, instances),
             worth: worth(&foliage.element, instances),
         })
+    }
+
+    /// The widths found for its groups of each size.
+    pub(crate) fn widths(&self) -> &[CrownWidths] {
+        &self.crown.widths
     }
 }
 
@@ -566,7 +576,7 @@ impl FoliageArena {
         self.push_packed(
             gpu,
             bucket,
-            &PackedFoliage::of(foliage, &Groups::of(foliage, false)?, false, &[]),
+            &PackedFoliage::of(foliage, &Groups::of(foliage, false, &[])?, false, &[]),
         )
     }
 
@@ -634,7 +644,7 @@ impl FoliageArena {
             let (page, l, c) = self.room(packed.leaves.len(), packed.nodes.len());
             span.page = page as u32;
             (span.first_placement, span.clusters.base) =
-                self.pages[page].place(gpu, self.hard_limit, (l, c), packed);
+                self.pages[page].place(gpu, self.page_cap, (l, c), packed);
         }
         Ok(span)
     }
@@ -675,8 +685,8 @@ impl FoliageArena {
             .sum()
     }
 
-    /// Moves `spans` to where a fresh forest would place them, one after the
-    /// other, and lets the rest go.
+    /// Moves `spans` close together, one after the other, and lets the rest
+    /// go (`by_page`).
     pub(crate) fn compact<'a>(
         &mut self,
         gpu: Option<&Gpu>,
@@ -684,7 +694,8 @@ impl FoliageArena {
     ) {
         let old = std::mem::take(&mut self.pages);
         let mut moves = Vec::new();
-        for span in spans.filter(|span| span.resident_count > 0) {
+        let spans = spans.filter(|span| span.resident_count > 0);
+        for span in by_page(spans, |span| span.page) {
             let from = *span;
             let leaves = from.resident_count as usize;
             let nodes = from.clusters.node_count() as usize;
@@ -695,7 +706,7 @@ impl FoliageArena {
             moves.push((from, *span));
         }
         let Some(gpu) = gpu else { return };
-        let limit = self.hard_limit;
+        let limit = self.page_cap;
         let page = |span: &FoliageSpan| span.page;
         settle(gpu, old, &moves, page, |encoder, old, from, to| {
             self.pages[to.page as usize].copy(gpu, encoder, limit, old, (from, to));
@@ -1260,7 +1271,7 @@ mod tests {
         let element = executor::element(ElementParams::default()).expect("element");
         let pack = |count, whole| {
             let crown = make_foliage(element.clone(), count);
-            PackedFoliage::of(&crown, &Groups::of(&crown, false).unwrap(), whole, &[])
+            PackedFoliage::of(&crown, &Groups::of(&crown, false, &[]).unwrap(), whole, &[])
         };
         let small = pack(1_000, false);
         assert_eq!((small.leaves.len(), small.total_count), (1_000, 1_000));
@@ -1278,7 +1289,7 @@ mod tests {
         // A crown grown thinner is still counted in full.
         let mut thin = make_foliage(element.clone(), 2_800);
         thin.instances.source_prefix = 0.28;
-        let thin = PackedFoliage::of(&thin, &Groups::of(&thin, false).unwrap(), false, &[]);
+        let thin = PackedFoliage::of(&thin, &Groups::of(&thin, false, &[]).unwrap(), false, &[]);
         assert_eq!((thin.leaves.len(), thin.total_count), (2_800, 10_000));
     }
 
@@ -1291,7 +1302,7 @@ mod tests {
             let by = (square_metres / area(&whole)).sqrt();
             element.positions.iter_mut().for_each(|p| *p = *p * by);
             let crown = make_foliage(element, 10_000);
-            PackedFoliage::of(&crown, &Groups::of(&crown, false).unwrap(), false, &[])
+            PackedFoliage::of(&crown, &Groups::of(&crown, false, &[]).unwrap(), false, &[])
         };
         // Ten common leaves' area: undivided one leaf, and else no more than
         // it has blades.

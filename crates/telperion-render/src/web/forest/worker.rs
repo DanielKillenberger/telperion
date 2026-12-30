@@ -45,6 +45,7 @@ pub struct WebTreeWorker {
     sessions: HashMap<u32, RestingSession>,
     crown: Option<String>,
     hero: Option<Vec<u8>>,
+    widths: Option<Vec<f64>>,
 }
 
 impl Default for WebTreeWorker {
@@ -121,6 +122,7 @@ impl WebTreeWorker {
             sessions: HashMap::new(),
             crown: None,
             hero: None,
+            widths: None,
         }
     }
 
@@ -174,9 +176,17 @@ impl WebTreeWorker {
             passing,
             hero,
         };
-        let (packed, hero) = self.drawn(spec_id, |tree| pack_session(tree, how))?;
-        self.hero = hero;
-        Ok(packed.into_boxed_slice())
+        let year = self.drawn(spec_id, |tree| pack_session(tree, how))?;
+        (self.hero, self.widths) = (year.hero, year.widths);
+        Ok(year.packed.into_boxed_slice())
+    }
+
+    /// Some fifty numbers the preceding `packTree` or `growPacked` worked out,
+    /// for `refineHero` of the same year in any worker; none of a `passing`
+    /// year. Read synchronously, before the next job.
+    #[wasm_bindgen(js_name = takeWidths)]
+    pub fn take_widths(&mut self) -> Option<Vec<f64>> {
+        self.widths.take()
     }
 
     /// Read synchronously with the preceding `packTree`, before the next job.
@@ -231,10 +241,17 @@ impl WebTreeWorker {
 
     /// The full detail of the year tree `spec_id` stands at, from its
     /// retained `GrowthSession` without re-running `grow_to(age)`, made ready
-    /// for the card (`submitHeroMeshBytes`, `stageHero`).
+    /// for the card (`submitHeroMeshBytes`, `stageHero`). With the `widths`
+    /// `takeWidths` gave for the year it is the same, and sooner; those of
+    /// another year go unused.
     #[wasm_bindgen(js_name = refineHero)]
-    pub fn refine_hero(&mut self, spec_id: u32) -> Result<Box<[u8]>, JsValue> {
-        self.drawn(spec_id, refine_hero).map(Vec::into_boxed_slice)
+    pub fn refine_hero(
+        &mut self,
+        spec_id: u32,
+        widths: Option<Vec<f64>>,
+    ) -> Result<Box<[u8]>, JsValue> {
+        self.drawn(spec_id, |tree| refine_hero(tree, widths.as_deref()))
+            .map(Vec::into_boxed_slice)
     }
 
     /// Read synchronously with refinement before processing another job.
@@ -286,5 +303,6 @@ impl WebTreeWorker {
         self.sessions.clear();
         self.crown = None;
         self.hero = None;
+        self.widths = None;
     }
 }

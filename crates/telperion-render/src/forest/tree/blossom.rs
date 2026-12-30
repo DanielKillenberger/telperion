@@ -131,7 +131,7 @@ impl Blossom {
         passing: bool,
         limbs: impl Fn(&Instances) -> Vec<u32>,
     ) -> Result<PackedBlossom> {
-        let groups = Groups::of(&self.foliage, passing)?;
+        let groups = Groups::of(&self.foliage, passing, &[])?;
         let limbs = limbs(&self.foliage.instances);
         Ok(PackedBlossom {
             part: self.part,

@@ -687,7 +687,7 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
         for f in [&f0, &f1] {
             let grown = pipeline::executor::grow(f).unwrap();
             let leaf = grown.expansion().unwrap().leaf_area().unwrap().unwrap();
-            let share = leaf.drawn / (leaf.carried * leaf.share);
+            let share = leaf.drawn * leaf.cover / (leaf.carried * leaf.share);
             assert!(
                 (share - 1.).abs() < 0.03,
                 "len={len}: draws {share} of its leaf"
