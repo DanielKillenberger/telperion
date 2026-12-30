@@ -549,6 +549,33 @@ fn a_palm_cut_through_its_crown_keeps_no_frond() {
     }
 }
 
+/// Leaves along a palm's stem, with its crown and without: each falls by where
+/// it stands on the stem.
+#[test]
+fn a_palm_leaved_along_its_stem_keeps_the_leaves_below_the_cut() {
+    let mut palm = presets::by_identity("date-palm").unwrap();
+    palm.age = 25.0;
+    (palm.canopy.cauline, palm.canopy.shoot_radius) = (1.0, 1.0);
+    for fronds in [palm.canopy.rosette_fronds, 0.0] {
+        palm.canopy.rosette_fronds = fronds;
+        let tree = StandingTree::grow(palm.clone()).unwrap();
+        let stem = tree.mesh.curve.run_points(&tree.mesh.curve.runs[0]);
+        println!("{fronds} fronds, {} leaves", tree.leaves.len());
+        for share in [0.31, 0.5, 0.83] {
+            let tree = StandingTree::grow(palm.clone()).unwrap();
+            let height = stem.last().unwrap().centre.y * share;
+            let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
+            let (stand, stood) = (parted.len(), again.len());
+            println!("  {share}: {stand} leaves, {stood} again");
+            assert!(stand > 1000 && stand == stood);
+            // Two boxes of up to half a millimetre a step store one leaf.
+            let near = 4e-3;
+            let apart = [alone(&again, &parted, near), alone(&parted, &again, near)];
+            assert_eq!(apart, [0, 0]);
+        }
+    }
+}
+
 #[test]
 fn a_cut_tree_grown_again_has_the_dead_limbs_it_had() {
     let family = pine_with_dead_limbs();

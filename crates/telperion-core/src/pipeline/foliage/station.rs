@@ -32,6 +32,7 @@ pub(super) fn place_run(
     rng: &mut Rng,
     out: &mut Instances,
     mut owners: Option<&mut Vec<u32>>,
+    mut laid: Option<&mut Vec<[f32; 3]>>,
 ) -> Result<()> {
     let Run {
         tree,
@@ -245,6 +246,9 @@ pub(super) fn place_run(
         if kept[k].is_some() {
             if let Some(ref mut v) = owners {
                 v.resize(out.leaves.len(), nodes[segment + 1] as u32);
+            }
+            if let Some(v) = &mut laid {
+                v.resize(out.leaves.len(), super::laid_at(point));
             }
         }
         sink.leaves.clear();
