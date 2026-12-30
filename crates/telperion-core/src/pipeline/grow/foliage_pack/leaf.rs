@@ -4,8 +4,8 @@ use crate::{
     math::Vec3,
     memory::reserve,
     pipeline::foliage::{
-        axis, drawn, leaf_senescence, packed::leaf_turn, persistent, Axil, CanopyParams, Instances,
-        Reference,
+        axis, drawn, keyed, leaf_senescence, packed::leaf_turn, persistent, Axil, CanopyParams,
+        Instances, Reference,
     },
     rng::Rng,
     Result,
@@ -238,6 +238,9 @@ impl Placed {
         match sky {
             Some(sky) => self.instances.push_with_sky(&m, sky),
             None => self.instances.push(&m),
+        }
+        if let Some(leaf) = self.instances.leaves.last_mut() {
+            *leaf = keyed(*leaf, (key ^ (key >> 32)) as u32);
         }
         if let Some(owners) = &mut self.owners {
             owners.push(owner);

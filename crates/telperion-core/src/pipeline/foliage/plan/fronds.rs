@@ -19,10 +19,11 @@ use crate::{
     Error, Result,
 };
 
-/// What packing a leaf into twelve bytes may move a corner by: a millimetre
-/// for its position and scale, and half a percent of the corner's distance
-/// from the attachment for the rotation's ten-bit codes.
-const MARGIN: (f64, f64) = (0.001, 0.005);
+/// What packing a leaf into twelve bytes may move a corner by: two millimetres
+/// for its position, and of the corner's distance from the attachment half a
+/// percent for the rotation's ten-bit codes and 1/128 for the size its key
+/// gives it (`packed::keyed`).
+const MARGIN: (f64, f64) = (0.002, 0.005 + 1.0 / 128.0);
 
 /// Appends a box for every leaflet of every rosette and returns how many,
 /// before any cull: each apex its own whole fronds and each frond its own

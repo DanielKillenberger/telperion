@@ -91,7 +91,7 @@ pub(crate) use organs::flush;
 pub(crate) use organs::{apex, by_shoot};
 #[cfg(feature = "geometry")]
 pub use overlap::enlarged;
-pub use packed::{withered, Leaf, Reference, WITHERED, WORDS};
+pub use packed::{key, keyed, withered, Leaf, Reference, WITHERED, WORDS};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use placement::leaf_count;
 #[cfg(feature = "geometry")]
@@ -276,6 +276,13 @@ impl Instances {
         self.sky_visibility
             .get(index)
             .map_or(1.0, |&v| f32::from(v) * (1.0 / 255.0))
+    }
+    /// Gives every leaf stored from `from` on its `key`, by its number among
+    /// those the seat keyed `seat` bears.
+    pub(crate) fn key(&mut self, from: usize, seat: u32) {
+        for (i, leaf) in self.leaves[from..].iter_mut().enumerate() {
+            *leaf = keyed(*leaf, crate::support::placement_key(seat, i as u32));
+        }
     }
     /// Marks every leaf stored from `from` on as withered: the same transform,
     /// drawn in the dead colour.

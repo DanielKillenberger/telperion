@@ -135,6 +135,7 @@ pub(super) fn clothe(
                 (&mut rng, None),
                 (wedge, out),
             )?;
+            out.key(from, crate::support::placement_key(key, j));
             // A colouring leaf is drawn as one withering (fn-270 R5c).
             if colour > 0.0 {
                 out.wither(from);

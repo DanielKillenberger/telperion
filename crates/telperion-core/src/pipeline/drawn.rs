@@ -718,7 +718,8 @@ fn merged(mut a: Instances, b: Instances) -> Instances {
     let mut out = Instances::new(merged_ref);
     for (src, r) in [(a, ra), (b, rb)] {
         for (idx, &lf) in src.leaves.iter().enumerate() {
-            let mut packed = merged_ref.pack(&r.unpack(lf));
+            let packed = merged_ref.pack(&r.unpack(lf));
+            let mut packed = foliage::keyed(packed, foliage::key(lf));
             if foliage::withered(lf) {
                 packed[2] |= foliage::WITHERED;
             }

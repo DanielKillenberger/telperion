@@ -10,12 +10,6 @@ use crate::{
 };
 use std::collections::HashMap;
 
-/// The low bits of a stored leaf's place and size.
-fn key(leaf: Leaf) -> u32 {
-    let place = leaf[1] & 3 | (leaf[1] >> 16 & 3) << 2 | (leaf[2] & 3) << 4;
-    place | (leaf[2] >> 16 & 15) << 6
-}
-
 /// A year in twelve pictures, as Play Year shows it.
 fn year(age: f64) -> impl Iterator<Item = f64> {
     (0..=12).map(move |month| age - 1. + f64::from(month) / 12.)
