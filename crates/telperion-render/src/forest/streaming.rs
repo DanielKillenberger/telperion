@@ -148,9 +148,11 @@ impl ForestRenderer {
     /// so late arrivals never burst and stopping the camera never triggers a pop.
     pub(super) fn glide_hero(&mut self, id: usize, windy: bool) {
         let policy = self.policy;
-        let first_frame = self.frame_index <= 1;
         let pressed = self.under_fall(id);
         let tree = &mut self.trees[id];
+        // Nobody saw it without: a tree that comes into view with its detail
+        // on the card has it at once.
+        let at_once = self.frame_index <= 1 || tree.unseen;
         let target = if tree.hero_retiring {
             0.0
         } else if policy.forced.is_some() || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0
@@ -178,7 +180,7 @@ impl ForestRenderer {
         } else {
             target
         };
-        if first_frame || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0 {
+        if at_once || policy.hero_ramp <= 0.0 || policy.hero_ramp_rate <= 0.0 {
             tree.hero_blend = target;
             tree.detail_blend = target;
             tree.hero_wind_blend = wind_target;

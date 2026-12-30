@@ -55,6 +55,17 @@ fn vertices(gpu: &Gpu, curve: &Curve) -> Vec<u8> {
 }
 
 fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
+    surfaced_from(gpu, curve, detail, if detail { 0.6 } else { 8. }, |_, _| ())
+}
+
+/// Surfaced for an eye `away` metres from the axis, once `dressed`.
+fn surfaced_from(
+    gpu: &Gpu,
+    curve: &Curve,
+    detail: bool,
+    away: f64,
+    dressed: impl Fn(&mut ForestCurveArena, &mut ForestGpuTable),
+) -> Vec<u8> {
     let mut arena = ForestCurveArena::new(gpu);
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(
@@ -74,9 +85,10 @@ fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
     }
     .unwrap()
     .unwrap();
+    dressed(&mut arena, &mut table);
     table.sync(gpu);
     let camera = Camera {
-        position: Vec3::new(0., 2., if detail { 0.6 } else { 8. }),
+        position: Vec3::new(0., 2., away),
         target: Vec3::new(0., 2., 0.),
         field_of_view: FIELD_OF_VIEW,
         near: 0.1,
@@ -128,6 +140,95 @@ fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
         assert!(used.iter().all(|&v| v));
     }
     read_buffer_head(gpu, vb, u64::from(count) * FOREST_WOOD_VERTEX_FLOATS * 4)
+}
+
+/// A trunk gets more sides as the eye comes nearer. The corners of its rings
+/// stay where they were or slide on: none is anywhere another was not close
+/// by. So too where furrowed bark comes onto the mesh, and on a carved trunk
+/// above its carving, at a span's ends and between them.
+#[test]
+fn a_nearer_trunk_gains_corners_and_shifts_none() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let ridge = 0.04;
+    // Where vertices four pixels apart are a ridge apart.
+    let set_in = ridge * 540.0 / (0.5 * FIELD_OF_VIEW.to_radians()).tan() / 4.0;
+    let smooth = |_: &mut ForestCurveArena, _: &mut ForestGpuTable| ();
+    let furrowed = |_: &mut ForestCurveArena, table: &mut ForestGpuTable| {
+        let tree = &mut table.trees_mut()[0];
+        tree.bark_relief_a = [1.0, 1.0, 0.0, 0.0];
+        tree.bark_relief_b = [0.0, 0.0, 1.0, ridge as f32];
+    };
+    let carved = |arena: &mut ForestCurveArena, _: &mut ForestGpuTable| {
+        arena.bands[0] = [0.0, 1.0, 2.0, 1.0];
+    };
+    let both = |arena: &mut ForestCurveArena, table: &mut ForestGpuTable| {
+        furrowed(arena, table);
+        carved(arena, table);
+    };
+    comes_near(
+        &gpu,
+        "smooth",
+        &[0., 5.],
+        [200.0, 3.0, 0.97],
+        (4, 0.02),
+        smooth,
+    );
+    let sets_in = [1.05 * set_in, 0.8 * set_in, 0.997];
+    comes_near(&gpu, "furrowed", &[0., 5.], sets_in, (3, 0.02), furrowed);
+    comes_near(&gpu, "carved", &[5.], [200.0, 3.0, 0.97], (4, 0.02), carved);
+    // Four metres up it stays in view so far.
+    let doubles = [0.75 * set_in, 0.52 * set_in, 0.99];
+    comes_near(&gpu, "both", &[4.], doubles, (2, 0.002), both);
+}
+
+/// Walks up to a trunk by a share of the way at a time and holds its rings at
+/// the heights `rings`; at last they have `gained` times the corners, and none
+/// ever moved `far`.
+fn comes_near(
+    gpu: &Gpu,
+    name: &str,
+    rings: &[f32],
+    [from, to, by]: [f64; 3],
+    (gained, far): (usize, f32),
+    dressed: impl Fn(&mut ForestCurveArena, &mut ForestGpuTable),
+) {
+    let mut curve = synthetic_curve(3, 0.5, true);
+    for (pt, (y, radius)) in curve
+        .points
+        .iter_mut()
+        .zip([(0., 0.5), (3., 0.5), (5., 0.4)])
+    {
+        pt.centre = Vec3::new(0., y, 0.);
+        pt.along = y;
+        pt.radius = radius;
+    }
+    curve.bark_relief = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.04];
+    let corners = |away: f64| -> Vec<[f32; 3]> {
+        bytemuck::cast_slice::<_, f32>(&surfaced_from(gpu, &curve, false, away, &dressed))
+            .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+            .map(|v| [v[0], v[1], v[2]])
+            .filter(|v| rings.iter().any(|y| (v[1] - y).abs() < 0.01))
+            .collect()
+    };
+    let furthest = |of: &[[f32; 3]], from: &[[f32; 3]]| {
+        let apart = |a: &[f32; 3], b: &[f32; 3]| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>();
+        let nearest = |a| from.iter().map(|b| apart(a, b)).fold(f32::MAX, f32::min);
+        of.iter().map(nearest).fold(0.0, f32::max).sqrt()
+    };
+    let mut away = from;
+    let mut before = corners(away);
+    let first = before.len();
+    while away > to {
+        away *= by;
+        let now = corners(away);
+        let moved = furthest(&now, &before).max(furthest(&before, &now));
+        assert!(moved < far, "{name}: a corner moved {moved} m at {away} m");
+        before = now;
+    }
+    let last = before.len();
+    assert!(last >= gained * first, "{name}: {first} to {last} corners");
 }
 
 #[test]
