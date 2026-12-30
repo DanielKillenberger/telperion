@@ -8,7 +8,7 @@ use crate::{device::Gpu, Camera};
 #[derive(Default)]
 struct Ramp {
     #[cfg(any(test, target_arch = "wasm32"))]
-    last: Option<([f32; 16], Option<f32>, f64)>,
+    last: Option<([f32; 16], f32, f64)>,
     #[cfg(any(test, target_arch = "wasm32"))]
     camera_change: Option<f64>,
     #[cfg(any(test, target_arch = "wasm32"))]
@@ -25,22 +25,26 @@ impl Ramp {
     }
 
     #[cfg(any(test, target_arch = "wasm32"))]
-    fn advance(&mut self, camera: Camera, wind: Option<f32>, ms: f64) -> Option<f32> {
+    fn advance(&mut self, camera: Camera, wind: (f32, bool), ms: f64) -> Option<f32> {
         // A longer look-at vector alone doesn't change the projected picture.
         // Use the same aspect each time so resizing alone isn't a turn.
         let view = camera.view_projection(1.);
-        let (previous, clock, then) = self.last.replace((view, wind, ms))?;
+        let (time, active) = wind;
+        let (previous, clock, then) = self.last.replace((view, time, ms))?;
         if previous != view {
             self.camera_change = Some(ms);
         }
-        if wind.is_some() && wind != clock {
+        // A pulse armed on a paused clock has not yet moved a leaf.
+        if !active {
+            self.wind_change = None;
+        } else if time != clock {
             self.wind_change = Some(ms);
         }
         // Bridge the gap between 30 Hz updates on faster displays.
         let recent = |change: Option<f64>| change.is_some_and(|t| ms - t < 34.);
         let target = if recent(self.camera_change) {
             1.
-        } else if wind.is_some() && recent(self.wind_change) {
+        } else if recent(self.wind_change) {
             // The shader multiplies this by 1/4 on each side of the centre.
             0.184 * 4.
         } else {
@@ -118,7 +122,7 @@ impl super::Hdr {
         &mut self,
         gpu: &Gpu,
         camera: Camera,
-        wind: Option<f32>,
+        wind: (f32, bool),
         ms: f64,
         shifted: bool,
     ) {
@@ -168,11 +172,11 @@ mod tests {
         for i in 0..24 {
             camera.target = camera.position;
             camera.target.z -= if i % 2 == 0 { 10. } else { 20. };
-            assert_eq!(ramp.advance(camera, None, f64::from(i) * 16.), None);
+            assert_eq!(ramp.advance(camera, (0., false), f64::from(i) * 16.), None);
         }
         for i in 24..76 {
             camera.position.x = f64::from(i / 4);
-            ramp.advance(camera, None, 400. + f64::from(i - 24) * 1000. / 120.);
+            ramp.advance(camera, (0., false), 400. + f64::from(i - 24) * 1000. / 120.);
         }
         assert_eq!(ramp.weight(), 1.);
     }
@@ -187,10 +191,12 @@ mod tests {
         for hz in [30, 60, 120] {
             let mut ramp = Ramp::default();
             let time = |n| f64::from(n) * 1000. / f64::from(hz);
-            assert_eq!(ramp.advance(pose(0.), None, 0.), None);
+            assert_eq!(ramp.advance(pose(0.), (0., false), 0.), None);
             let steps = hz / 3;
             for i in 1..=steps {
-                let value = ramp.advance(pose(f64::from(i)), None, time(i)).unwrap();
+                let value = ramp
+                    .advance(pose(f64::from(i)), (0., false), time(i))
+                    .unwrap();
                 if i == steps / 2 {
                     assert!((value - 0.5).abs() < 1e-5);
                 }
@@ -199,14 +205,14 @@ mod tests {
             let last = pose(f64::from(steps));
             let held = hz / 30;
             for i in 1..=held {
-                ramp.advance(last, None, time(steps + i));
+                ramp.advance(last, (0., false), time(steps + i));
                 assert!((ramp.weight() - 1.).abs() < 1e-6);
             }
             for i in 1..=steps + 1 {
-                ramp.advance(last, None, time(steps + held + i));
+                ramp.advance(last, (0., false), time(steps + held + i));
             }
             assert_eq!(ramp.weight(), 0.);
-            assert!(ramp.advance(pose(0.), None, 60_000.).unwrap() < 0.07);
+            assert!(ramp.advance(pose(0.), (0., false), 60_000.).unwrap() < 0.07);
         }
     }
 
@@ -215,27 +221,37 @@ mod tests {
         let mut ramp = Ramp::default();
         let mut camera = crate::landscape::landscape_camera_at(0.);
         for i in 0..=12 {
-            ramp.advance(camera, Some(i as f32), 40. * f64::from(i));
+            ramp.advance(camera, (i as f32, true), 40. * f64::from(i));
         }
         assert_eq!(ramp.weight(), 0.184 * 4.);
         for i in 13..=24 {
             camera.position.x += 0.01;
-            ramp.advance(camera, Some(i as f32), 40. * f64::from(i));
+            ramp.advance(camera, (i as f32, true), 40. * f64::from(i));
         }
         assert_eq!(ramp.weight(), 1.);
         for i in 25..=36 {
-            ramp.advance(camera, Some(i as f32), 40. * f64::from(i));
+            ramp.advance(camera, (i as f32, true), 40. * f64::from(i));
             assert!(ramp.weight() >= 0.184 * 4.);
         }
         assert_eq!(ramp.weight(), 0.184 * 4.);
         // Pause the wind clock without changing its strength.
         for i in 37..=48 {
-            ramp.advance(camera, Some(36.), 40. * f64::from(i));
+            ramp.advance(camera, (36., true), 40. * f64::from(i));
         }
         assert_eq!(ramp.weight(), 0.);
-        ramp.advance(camera, Some(37.), 1940.);
+        ramp.advance(camera, (37., true), 1940.);
         let partial = ramp.weight();
-        ramp.advance(camera, None, 1960.);
+        ramp.advance(camera, (37., false), 1960.);
         assert!(ramp.weight() > 0. && ramp.weight() < partial);
+    }
+
+    #[test]
+    fn motion_resolve_arming_a_gust_on_a_paused_clock_keeps_exact_edges() {
+        let mut ramp = Ramp::default();
+        let camera = crate::landscape::landscape_camera_at(0.);
+        ramp.advance(camera, (4., false), 0.);
+        assert_eq!(ramp.advance(camera, (4., true), 16.), None);
+        assert_eq!(ramp.weight(), 0.);
+        assert!(ramp.advance(camera, (4.016, true), 32.).unwrap() > 0.);
     }
 }

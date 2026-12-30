@@ -84,30 +84,36 @@ fn moving_canvas_filters_display_light_then_returns_to_exact_edges() {
         let still = readback(&gpu, &frame, SIZE.0, SIZE.1, Default::default()).unwrap();
         [126, 127, 128, 129].map(|x: usize| still.rgba[x * 4])
     };
-    hdr.track_view(&gpu, camera, None, 0., false);
+    hdr.track_view(&gpu, camera, (0., false), 0., false);
     assert_eq!(row(&mut hdr), [0, 0, 255, 255]);
     for tick in 1..=10 {
         camera.target.x += 0.1;
-        hdr.track_view(&gpu, camera, None, f64::from(tick) * 40., false);
+        hdr.track_view(&gpu, camera, (0., false), f64::from(tick) * 40., false);
     }
     hdr.bind_canvas_samples(&gpu, &view);
     let [left, a, b, right] = row(&mut hdr);
     assert_eq!([left, right], [0, 255]);
     assert!(a.abs_diff(137) <= 1 && b.abs_diff(225) <= 1, "{a} {b}");
     // Offset samples between two refreshes leave the live weight alone.
-    hdr.track_view(&gpu, camera, None, 408., true);
+    hdr.track_view(&gpu, camera, (0., false), 408., true);
     assert_eq!(row(&mut hdr), [0, 0, 255, 255]);
-    hdr.track_view(&gpu, camera, None, 416., false);
+    hdr.track_view(&gpu, camera, (0., false), 416., false);
     assert_eq!(row(&mut hdr), [0, a, b, 255]);
     for tick in 1..=10 {
-        hdr.track_view(&gpu, camera, None, 416. + f64::from(tick) * 40., false);
+        hdr.track_view(
+            &gpu,
+            camera,
+            (0., false),
+            416. + f64::from(tick) * 40.,
+            false,
+        );
     }
     assert_eq!(row(&mut hdr), [0, 0, 255, 255]);
     for tick in 1..=10 {
         hdr.track_view(
             &gpu,
             camera,
-            Some(tick as f32),
+            (tick as f32, true),
             816. + f64::from(tick) * 40.,
             false,
         );
