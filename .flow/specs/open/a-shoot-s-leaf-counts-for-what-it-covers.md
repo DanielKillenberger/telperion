@@ -5,21 +5,23 @@ title: A shoot's leaf counts for what it covers
 
 ## Goal
 
-The crowns of our hinoki, yew, sequoia, red cedar and sugi stand open although the tree counts as much leaf as a real one. Their leaves lie over one another on the shoot: a hinoki's shoot covers 37 % of what its leaves would cover lying apart. The grower counts every leaf in full, finds the crown full, and stops.
+The crowns of our hinoki, yew, sequoia, red cedar and sugi stand open although the tree counts as much leaf as a real one. Their leaves lie over one another on the shoot: a hinoki's shoot covers 32 % of what its leaves would cover lying apart. The grower counts every leaf in full and takes the crown for full, so the drawn crown is open.
 
-After this a shoot's leaf area is what the shoot covers, so a tree of overlapping leaves grows shoots until its crown is as closed as its light allows. A shoot whose leaves lie apart counts as it does today.
+After this a shoot's leaf area is what the shoot covers, and as many leaves are drawn as cover it. The tree grows the wood it grows today, and its crown is as closed as the grower takes it to be. A shoot whose leaves lie apart is drawn as it is today.
 
-The host ordered the trial on 30 Dec 2026. **No engine build starts before the host has seen its sheet and answered the question under "Open".**
+The host saw the trial's three sheets on 30 Dec 2026 and chose the fourth way: "The conifers win clearly (hinoki, yew, sequoia, cedar), plane and pine get better too, and no broadleaf gets worse."
 
 ## Acceptance Criteria
 
-- **R1:** A shoot's *cover* is its mean outline over all directions, divided by half of one side of its leaf. It is measured from the shoot the tree draws, once for each species, and no row or species name decides it. A single flat leaf measures 1 to within one part in a hundred, tilted, cut or lobed. `[inferred: the hundredth]`
-- **R2:** `fineShootLeafM2` states the leaf area a shoot covers, and the drawn shoot carries that area divided by its cover. Light, income, building and keeping leaf all read the one number, as they do today.
+- **R1:** A shoot's *cover* is its mean outline over all directions, divided by half of one side of its leaf. It is measured on the leaf the grower counts, once for each species, and no row or species name decides it. How finely a leaf is drawn, and the small blades `axillaryFlush` adds, change neither the cover nor the tree. A single flat leaf measures 1 to within one part in a hundred, tilted, cut or lobed. `[inferred: the hundredth]`
+- **R2:** `fineShootLeafM2` is the leaf as it covers (host). Light, income, building and keeping leaf read it as they do today, and every row keeps its number, so every tree grows the same wood as before, limb for limb. The drawn leaf keeps its size, and as many are drawn as cover that much. A palm's frond is counted by growth and stays as it is.
 - **R3:** The cover changes by degree along any blend of two species, with no step and no branch for conifers.
-- **R4:** Every shipped preset and every start of the tree maker is shown before and after at 40 years and at its own age, and the host judges them. A preset whose picture changes is accepted only when it is as good as before or better. Where the drawn leaf should stay as large as it is, the preset's row is restated as its old value times its cover.
+- **R4:** Every shipped preset and every start of the tree maker is shown before and after at 40 years and at its own age, three seeds, teak and hawthorn six. A preset whose picture changes is accepted only when it is as good as before or better. Nothing is merged before the host has seen that sheet.
 - **R5:** Hinoki, sugi, red cedar and giant sequoia at 40 years, three seeds, stand within the leaf area over ground published for them where there is one, or the report says by how much they miss it.
 - **R6:** Leaf triangles and frame time of the trees that gain most stand beside the Norway spruce, measured when the host says the machine is quiet. A near hinoki costs at most twice the spruce (host), or the host is shown both. Growing the shipped presets takes no longer than today.
-- **R7:** Measuring the cover costs under a tenth of a second for each species, or it is kept with the shoot. The wasm stays under its size.
+- **R7:** Measuring the cover takes at most 20 ms in the browser for each species, not for each tree, lies within .02 of 60 outlines of the same shoot meshed finely, on all 32 trees, and gives the same number on every machine (host). The wasm stays under its size.
+- **R8:** Saved trees and links open unconverted, with the wood they had.
+- **R9:** The sugi's shoot shows .5 to .7 of its needles from the broad side, as real ones do, by its leaf rows; the red cedar's shoot is looked at the same way (host).
 
 ## Boundaries
 
@@ -29,7 +31,7 @@ No crown row is refitted here. How a limb ends is `the-end-of-a-living-limb-grow
 
 **One number today.** `Arena::seg_leaf_area` is what a segment shades with (`pass2.rs`, `light.rs`), what it earns with (`limb_account.rs`, `lean_year.rs`) and what it pays for (`pass2.rs::upkeep`, `traits.rs`, `lmaC`).
 
-**What the ratio is relative to.** A leaf of any convex shape has a mean outline of a quarter of its whole surface, which for a flat leaf is half of one side (Cauchy; given for leaves by Lang 1991, as cited in Schraik, Hovi and Rautiainen 2021, Agricultural and Forest Meteorology 296, 108238). Foresters call the shoot's mean outline over its whole leaf surface STAR, and 4 × STAR its clumping; ours is that, against one side of the leaf as we count it. Measured on our shoots: Norway spruce 1.00, laurelin, telperion and the ordinary tree .99, willow .99, birch .98, oak .98, maple .98, cherry .95, beech .94, date palm .86, lime .82, plane .80, coast redwood .80, Scots pine .79, teak .77, witch hazel .75, rubber tree .72, hawthorn .72, baobab .64, acacia .57, sequoia .57, sugi .52, yew .39, red cedar .39, hinoki .37, Italian cypress .35. The spruce measures 1 because its needles are thick: what they lose to overlap they win by standing out all round.
+**What the ratio is relative to.** A leaf of any convex shape has a mean outline of a quarter of its whole surface, which for a flat leaf is half of one side (Cauchy; given for leaves by Lang 1991, as cited in Schraik, Hovi and Rautiainen 2021, Agricultural and Forest Meteorology 296, 108238). Foresters call the shoot's mean outline over its whole leaf surface STAR, and 4 × STAR its clumping; ours is that, against one side of the leaf as we count it. Measured on our shoots as they are drawn, in the trial: Norway spruce 1.00, laurelin, telperion and the ordinary tree .99, willow .99, birch .98, oak .98, maple .98, cherry .95, beech .94, date palm .86, lime .82, plane .80, coast redwood .80, Scots pine .79, teak .77, witch hazel .75, rubber tree .72, hawthorn .72, baobab .64, acacia .57, sequoia .57, sugi .52, yew .39, red cedar .39, hinoki .37, Italian cypress .35. The spruce measures 1 because its needles are thick: what they lose to overlap they win by standing out all round.
 
 **The extinction rows do not hold overlap already.** They are .45 (date palm), .5, .505 and .52 for every preset and start, and no source is recorded for any. One half is the value of flat leaves facing all ways. A value measured under a stand would hold overlap: Bolstad and Gower 1990 give .39 for Norway spruce. None of ours is such a value.
 
@@ -44,10 +46,19 @@ No crown row is refitted here. How a limb ends is `the-end-of-a-living-limb-grow
 
 **Where that reason is weaker.** Sugi needles are plucked and measured singly, and its shoot shows .5 to .7 of them (same table). For it, and for a plane or a lime whose blades are measured one by one, the fourth way charges the hidden part of the leaf too little.
 
+**For which species the cost is sourced (host asked, 30 Dec 2026).** Sourced: hinoki (Osone and others) and red cedar, by the frond, from an abstract. Assumed: sugi, and every tree whose leaves overlap on the shoot and are measured one by one, which is rubber tree (.75), acacia (.71) and Scots pine (.90). Yew, sequoia, coast redwood and Italian cypress have no source here either; for the scale leaves among them the hinoki's reason holds. Lime, plane and teak no longer need it: the trial had them with three small leaves at the foot of each leaf, which #533 took away, and they cover .98 to 1. Hawthorn covers .99 now that the blades of its flush, which the grower never counted, are left out.
+
+**The shipped numbers stay, the conifers' are restated.** The first build restated every row as its old value times its cover, under a new name, with a step that converts saved trees. That moved every tree a little: 18 core tests fell (of the nine looked into, all nine but one fail on master too once the seeds are others), and the Italian cypress came out under the row's least value. Kept, the numbers leave every tree its wood, and a tree is drawn with as much leaf as the grower always gave it. The rule in `params/saved.rs` asks for a new name so that an old value can be read as it was meant. Here every old value is read as it stands, so the row keeps its name and nothing is converted.
+
+Where a shoot hides much of its leaf the two differ in the picture. Kept, the leaf piles up on the twigs a tree already has, and gaps stay between them (hinoki, giant sequoia at 40 years). Restated, the tree finds light in the gaps and grows shoots into them, with as much leaf drawn (hinoki 1,005 m² for 1,065). So hinoki, sugi, red cedar, giant sequoia, coast redwood and yew take their number times their cover in their own starts, which ship with a later change. Where their numbers came from is not recorded; they were read as the whole leaf of a shoot, so what they covered was a third to four fifths of it.
+
+**How it is measured.** The shoot is built once more from the leaf the grower counts, each leaf meshed 12 along by 4 across, and looked at from 24 sides on a grid of 128 cells, from fewer the more triangles it has. The drawn shoot cannot serve. Its coarser levels hide another share, by up to half. Its finest is meshed as the species' rows say, and two columns across make a needle thinner than it is: a Scots pine's then covers .80 where a fine mesh gives .89, a hinoki's .38 where it gives .32. A test also holds that no mesh row changes a tree. Against a mesh of 20 by 8 seen from 60 sides, 32 trees lie within .013. A mesh of 8 by 2 is half the work and misses by .11 on thick needles; half the triangles looked at misses by .06 on an older hinoki. The answer is kept by the parameters that shape the shoot, so a second tree of a species neither builds nor looks at anything. In headless Chromium on a busy machine (load 21) the starts in use take 11 to 26 ms and the presets 1 to 19; it is timed again when the machine is quiet.
+
+**Between a needle and a blade.** Where a blend passes from needles to broad leaves the engine already turns the drawn shoot into single blades at one point (`ElementParams::uses_frond`). There the measured cover steps, from .22 to .97 on the way from spruce to beech, and the leaf drawn with it. What the crown covers does not step. Before this change it did: at three tenths of the way the crown stood bare, and past the switch it was full, with the same wood. A test walks that way and holds the covered leaf to what the tree grew within a hundredth. So R3 holds for what is seen and not for the ratio itself, whose step is the switch's; the host is asked about the wording.
+
 ## Open
 
-- A hinoki with this much leaf may cost up to about three times the spruce near by (TRIAL.md, a busy machine). A cheaper near shoot would then have to come with it.
-- The host's rule was that an overlapping leaf is still paid for in full. The third way does that and does not close the crowns; the fourth closes them and pays by cover. Which one is built is the host's decision.
+- What a near hinoki costs to draw is decided on the build, in a quiet slot the host gives. Above twice the spruce, its shoot's 5,276 triangles are the cure, not less leaf (host).
 
 ## Quick commands
 

@@ -171,7 +171,9 @@ crate::catalogue::rows! {
             wire: 350, check: value(Site::Traits, 30, "fineShootLenM"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Leaf area carried by one fine shoot or rosette frond.
+        /// What the leaves of one fine shoot cover: their area, one side, without what lies behind
+        /// other leaves of the shoot. The crown is counted, shaded, fed and paid by it, and as many
+        /// leaves are drawn as cover it. Of a palm it is one frond's whole leaf.
         pub fine_shoot_leaf_m2: f64 = "fineShootLeafM2" "m2" Bounds::closed(0.001, 10.0) => [Grow, Expand] {
             wire: 351, check: value(Site::Traits, 31, "fineShootLeafM2"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,

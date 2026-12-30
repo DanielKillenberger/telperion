@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Conifers with overlapping leaves close their crowns
+
+**Yews, sequoias, cypresses and cedars no longer stand open.** Their leaves lie over one another on the shoot. The tree counted every one in full, took its crown for closed and was drawn too thin. `fineShootLeafM2` now says what a shoot's leaves cover, and as many are drawn as cover it.
+
+- **Every tree grows the same wood as before.** Saved trees and links open unchanged.
+- **More leaf is drawn where leaves overlap:** three times as much on a hinoki or a red cedar, twice on a giant sequoia, a tenth more on a Scots pine, under 4 % on a broadleaf whose leaves lie apart.
+- **A full crown costs more to draw** than an open one.
+
 ### Leaves in Unreal keep their outline
 
 **A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.

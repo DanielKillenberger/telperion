@@ -1,0 +1,86 @@
+//! What a leaf or a shoot covers of its own leaf.
+use super::{cover, seen_from};
+use crate::{
+    blend::centroid,
+    math::Vec3,
+    params,
+    pipeline::foliage::{build_element, Element, ElementParams},
+    presets::Family,
+};
+
+/// The leaf or the shoot a tree of `family` is drawn with.
+fn drawn(mut family: Family) -> Element {
+    family.age = 3.;
+    let grown = crate::pipeline::executor::grow(&family).unwrap();
+    grown.expansion().unwrap().element().clone()
+}
+
+/// `e` leaning over by `lean` and turned by `turn`.
+fn turned(mut e: Element, lean: f64, turn: f64) -> Element {
+    for p in &mut e.positions {
+        *p = p.rotate(Vec3::X, lean).rotate(Vec3::Y, turn);
+    }
+    e
+}
+
+#[test]
+fn a_flat_leaf_covers_all_of_its_leaf_however_it_stands() {
+    let flat = ElementParams {
+        connector_length: 1e-6,
+        cup: 0.,
+        curl: 0.,
+        lobe_count: 5,
+        axial_segments: 40,
+        cross_segments: 8,
+        ..Family::default().element
+    };
+    for lobes in [0., 0.6] {
+        let leaf = build_element(ElementParams {
+            lobe_depth: lobes,
+            ..flat
+        })
+        .unwrap();
+        for (lean, turn) in [(0., 0.), (0.7, 0.3), (1.57, 1.), (2.2, 2.9)] {
+            let share = cover(&turned(leaf.clone(), lean, turn));
+            assert!((share - 1.).abs() < 0.01, "lobes {lobes}: {share}");
+        }
+    }
+}
+
+#[test]
+fn a_leaf_behind_another_covers_nothing_more() {
+    let one = build_element(Family::default().element).unwrap();
+    let mut two = one.clone();
+    two.indices.extend_from_slice(&one.indices);
+    let share = cover(&two) / cover(&one);
+    assert!((share - 0.5).abs() < 1e-9, "{share}");
+}
+
+#[test]
+fn few_directions_see_what_many_do() {
+    for (_, id, ..) in params::CATALOGUE {
+        let e = drawn(params::by_identity(id).unwrap());
+        let (few, many) = (cover(&e), seen_from(&e, 240));
+        assert!((few - many).abs() < 0.01, "{id}: {few} for {many}");
+    }
+}
+
+/// Between a needle and a broad leaf the shoot turns into single blades, which
+/// hide much less of each other. The crown closes alike on both sides of that.
+#[test]
+fn a_crown_covers_what_it_grew_all_the_way_from_needles_to_blades() {
+    let [spruce, beech] =
+        ["norway-spruce", "european-beech"].map(|id| params::by_identity(id).unwrap());
+    let mut shares = Vec::new();
+    for t in [0., 0.1, 0.2, 0.3, 0.35, 0.36, 0.4, 0.7, 1.] {
+        let mut family = centroid(&[(&spruce, 1. - t), (&beech, t)]).unwrap();
+        family.age = 3.;
+        let grown = crate::pipeline::executor::grow(&family).unwrap();
+        let leaf = grown.expansion().unwrap().leaf_area().unwrap().unwrap();
+        let covers = leaf.drawn * leaf.cover / leaf.carried;
+        assert!((covers - 1.).abs() < 0.01, "{t}: {covers}");
+        shares.push(leaf.cover);
+    }
+    // The walk crossed the switch, or it showed nothing.
+    assert!(shares[4] < 0.3 && shares[5] > 0.9, "{shares:?}");
+}
