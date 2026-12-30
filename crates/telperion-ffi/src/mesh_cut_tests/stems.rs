@@ -197,7 +197,13 @@ fn stems_start_beside_each_other_and_the_stump() {
 #[test]
 fn no_cut_pushes_two_limbs_into_each_other() {
     let grown = Grown::new("oregon-white-oak", &[], 60);
-    let mut whole = grown.seasonal();
+    let mut whole = ptr::null_mut();
+    // Its limbs have three sides: capsules follow the wood's course and not its
+    // mesh, and to cut one with all its sides this often takes over a GiB.
+    let built =
+        unsafe { telperion_session_build_seasonal_mesh(grown.0, 0.0, 0.0, 1.0, 3, &mut whole) };
+    assert_eq!(built, TelperionStatus::Ok);
+    let mut whole = unsafe { Box::from_raw(whole) };
     whole.wood_levels = Vec::new();
     let limbs = vec![0; whole.curve.runs.len()];
     let fine = crate::cut_mesh::fine_capsules(&whole.curve, &limbs).unwrap();
