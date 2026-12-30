@@ -400,6 +400,9 @@ public:
     UPrimitiveComponent* GetActiveWoodComponent() const;
     UInstancedStaticMeshComponent* GetLeafInstancesComponent() const { return LeafInstances; }
     UInstancedStaticMeshComponent* GetFlowerInstancesComponent() const { return FlowerInstances; }
+    /** How many days off the season its fruit hangs, and how far apart the two days are it hangs between, 0 on one;
+     *  a year of each on a tree without fruit. */
+    FVector2D GetFruitDays() const;
     /** The stalks several flowers share; null until a tree has some. */
     UInstancedStaticMeshComponent* GetRachisInstancesComponent() const { return RachisInstances; }
     /** The crown's ray-traced shadow, the leaves that stay on longest first. */
@@ -535,6 +538,8 @@ private:
     void CommitFruit(struct FTelperionFruitDraft& Draft);
     void BindFruit();
     void MoveFruit(float DeltaTime);
+    /** The mesh with or without petals, as the season asks. */
+    void ShowFlowerMesh();
     TSharedPtr<const class FTelperionFruit, ESPMode::ThreadSafe> Fruit;
     TSharedPtr<class FTelperionFruitGlide> FruitGlide;
     void MakeShadowPieces(const FTelperionTreeDraft& Draft);
@@ -598,6 +603,10 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> GeneratedFlowerMesh = nullptr;
+
+    /** Drawn in its place while no petal can show. */
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> GeneratedFruitMesh = nullptr;
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> GeneratedRachisMesh = nullptr;

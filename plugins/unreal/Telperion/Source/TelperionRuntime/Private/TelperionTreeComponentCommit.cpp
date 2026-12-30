@@ -139,6 +139,7 @@ bool UTelperionTreeComponent::CommitFrame(FTelperionTreeDraft& Draft, bool bAnim
     CommitCutWood(Draft);
     CommitElements(Draft);
     CommitFruit(Draft.Fruit);
+    ShowFlowerMesh();
     MakeShadowPieces(Draft);
     // Set before the parts that follow reach the renderer, which would else take each of them twice.
     bMaterialParamsDirty = true;
@@ -304,6 +305,11 @@ void UTelperionTreeComponent::CommitElements(FTelperionTreeDraft& Draft)
         }
     };
     Take(Draft.LeafElement, LeafStaticMeshOverride, GeneratedLeafMesh, TEXT("TelperionLeafElement"));
+    // Asked before the flower's own mesh is taken, which leaves its draft empty.
+    if (Draft.FlowerElement.Mesh.IsValid() || FlowerStaticMeshOverride || Draft.FlowerElement.Key == 0u)
+    {
+        GeneratedFruitMesh = Draft.FruitMesh.IsValid() ? Draft.FruitMesh.Commit(this, TEXT("TelperionFruitElement")) : nullptr;
+    }
     Take(Draft.FlowerElement, FlowerStaticMeshOverride, GeneratedFlowerMesh, TEXT("TelperionFlowerElement"));
     Take(Draft.RachisElement, nullptr, GeneratedRachisMesh, TEXT("TelperionRachisElement"));
     if (!RachisInstances && Draft.Rachises.Transforms.Num() > 0)
@@ -313,7 +319,6 @@ void UTelperionTreeComponent::CommitElements(FTelperionTreeDraft& Draft)
         RachisInstances->SetVisibleInRayTracing(false);
     }
     ShowMesh(LeafInstances, GeneratedLeafMesh);
-    ShowMesh(FlowerInstances, GeneratedFlowerMesh);
     ShowMesh(RachisInstances, GeneratedRachisMesh);
 }
 
@@ -364,8 +369,38 @@ void UTelperionTreeComponent::BindFruit()
     }
 }
 
+void UTelperionTreeComponent::ShowFlowerMesh()
+{
+    // The renderer takes a component's every flower anew with another mesh, some 20 ms for 120,000 of them. So one tree
+    // changes a frame, and has its petals a fortnight before and after they show: a season that runs, forwards or back,
+    // waits for them only where it takes fewer frames for that fortnight than there are trees.
+    constexpr float Room = 14.0f / 365.0f;
+    static uint64 ChangedFrame = 0u;
+    if (!FlowerInstances)
+    {
+        return;
+    }
+    const UStaticMesh* Shown = FlowerInstances->GetStaticMesh();
+    const bool bYear = GeneratedFruitMesh && FruitTexture && bHasCachedSeasonState;
+    UStaticMesh* Due = !bYear || Fruit->PetalsWithin(CachedSeasonState.season_now, Room) ? GeneratedFlowerMesh : GeneratedFruitMesh;
+    // The mesh of a tree as it was before a build waits for nothing.
+    const bool bOwn = Shown && (Shown == GeneratedFlowerMesh || Shown == GeneratedFruitMesh);
+    if (Shown == Due || (bOwn && ChangedFrame == GFrameCounter))
+    {
+        return;
+    }
+    ChangedFrame = GFrameCounter;
+    ShowMesh(FlowerInstances, Due);
+}
+
+FVector2D UTelperionTreeComponent::GetFruitDays() const
+{
+    return FruitGlide.IsValid() && Fruit->Bears() && bHasCachedSeasonState ? FruitGlide->DaysOff(CachedSeasonState.season_now) : FVector2D(365.0);
+}
+
 void UTelperionTreeComponent::MoveFruit(float DeltaTime)
 {
+    ShowFlowerMesh();
     if (FruitGlide.IsValid() && bHasCachedSeasonState && FruitGlide->Tick(CachedSeasonState.season_now, DeltaTime, FruitTexture) && FlowerMID)
     {
         FlowerMID->SetVectorParameterValue(TEXT("FruitPlaces"), FruitGlide->Places());

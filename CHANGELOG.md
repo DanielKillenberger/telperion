@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Trees in flower and in fruit draw faster in Unreal
+
+**The flowers of a cherry in bloom or in fruit cost far less to draw from a distance.** This is for the Unreal plugin. You change no code and see no difference.
+
+- **A flower far away is drawn with half the corners**, whatever species it is on, unless its petals are grown together.
+- **A tree in fruit draws no petals until it flowers again.** When several trees change over at once, they do it one a frame.
+
 ### Sawn wood in the forest shows its inside
 
 **A stump or a limb you sawed now ends in a flat face of light wood in the forest view.** Until now its bark was drawn together to a point. You change no code.
@@ -21,6 +28,12 @@
 - **A sawn face shows the rings of its own limb,** not those of one beside it.
 - **A thorny limb ends in a point.** This alone changes a tree that was never cut.
 - **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` gives the counts and names seeds that show it.
+
+### A sawn bough leaves no collider behind in Unreal
+
+**A bough you saw off is no longer thrown aside by a collider that stayed with the stump.** It happened where a bough bends back past the height of the saw: on an old oak sawn at 4.5 m one collider stayed 3 m from the trunk, where no wood was left. This is for the Unreal plugin and for C. You change no code.
+
+- **Two boughs that pass close by each other may still push apart as they separate**, by up to 65 mm on that oak. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
 
 ### Trees fill in as you walk to them in the landscape page
 
@@ -233,6 +246,10 @@ You change no code, and every tree you have looks as before. Nine new rows under
 - **A fruit can grow long** into a pod (`ovaryElongation`).
 - **A flower can be double**: `petalody` is the share of its stamens that have grown into petals.
 - **A wing lets no light through yet**, so it looks dark against the sun.
+
+### Fewer shoots stick out of a sawn face
+
+**A shoot that starts inside the trunk just under the saw is now sawn there.** It used to fall whole, and its inner end stood out of the fallen piece's face, 3.6 cm in the oak where we saw it. You change no code. A shoot that starts just over the saw can still stand out a little, by its own thickness.
 
 ### A limb the saw only grazes falls when a cut tree is opened again
 
