@@ -60,7 +60,8 @@ export async function trusted(request: Request, env: Env) {
   return loopback(request, env) && env.TELPERION_LOCAL_BATCH_PUBLISH === "1";
 }
 
-async function identity(request: Request, env: Env) {
+/** Who sends this, once the human check for this very site has passed. Never stored: only its `digest` is. */
+export async function visitor(request: Request, env: Env) {
   const hostname = new URL(request.url).hostname;
   const local = loopback(request, env);
   const ip = request.headers.get("CF-Connecting-IP") || (local && "127.0.0.1");
@@ -76,7 +77,11 @@ async function identity(request: Request, env: Env) {
     if (!verified.ok || proof.success !== true || proof.hostname !== hostname)
       throw new Refusal("Turnstile verification failed", 403);
   }
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + ip));
+  return salt + ":" + ip;
+}
+
+export async function digest(text: string) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -86,13 +91,24 @@ function cap(raw: string | undefined, fallback: number) {
   return Number.isSafeInteger(n) && n >= 0 ? n : 0;
 }
 
-const hour = 3600000;
-const day = 24 * hour;
+const HOUR = 3600000;
+export const DAY = 24 * HOUR;
+
+/** Whether a hash in the rate ledger is under 20 a day and 5 an hour, in SQL. It binds `limits`. */
+export const WITHIN_LIMITS = `(SELECT coalesce(sum(count),0) FROM rate_limits WHERE ip_hash=?) < 20
+    AND (SELECT coalesce(sum(count),0) FROM rate_limits WHERE ip_hash=? AND window_start>?) < 5`;
+export const limits = (hash: string, now: number) => [hash, hash, now - HOUR];
+
+/** The seconds until a hash is under both again, from its rows in the ledger; 0 when it is. */
+export function retryAfter(rates: Result["results"], now: number) {
+  const times = rates.flatMap(row => Array(Number(row.count)).fill(Number(row.window_start)));
+  return Math.max(0, Math.ceil((Math.max((times.at(-5) ?? -Infinity) + HOUR, (times.at(-20) ?? -Infinity) + DAY) - now) / 1000));
+}
 
 export async function publish(request: Request, env: Env) {
   const free = await trusted(request, env);
   const { tree: t, image, ending } = await upload(request);
-  const hash = free ? "" : await identity(request, env);
+  const hash = free ? "" : await digest(await visitor(request, env));
   const tags = await claimed(t.tags, t.family);
   // A find is known by the mark in its second tag; no other tree is asked about.
   const mark = tags[0] === FIND ? tags[1] : "";
@@ -106,28 +122,25 @@ export async function publish(request: Request, env: Env) {
   const reserve = db.prepare(`INSERT INTO trees
     SELECT ?,?,'community','reserved',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, ?,?
     FROM capacity WHERE trees < ? AND bytes + ? <= ?
-    AND (?='' OR NOT EXISTS (SELECT 1 FROM trees WHERE ${HAS_TAG}))` + (free ? "" : `
-    AND (SELECT coalesce(sum(count),0) FROM rate_limits WHERE ip_hash=?) < 20
-    AND (SELECT coalesce(sum(count),0) FROM rate_limits WHERE ip_hash=? AND window_start>?) < 5`))
+    AND (?='' OR NOT EXISTS (SELECT 1 FROM trees WHERE ${HAS_TAG}))` + (free ? "" : " AND " + WITHIN_LIMITS))
     .bind(id, id, t.common_name, t.scientific_name, JSON.stringify(tags), t.author, t.licence, t.summary,
       JSON.stringify(t.family), t.seed, t.age, t.core_version, t.params_revision, JSON.stringify(t.provenance),
       JSON.stringify(t.metrics), key, image.length, now, now, cap(env.MAX_COMMUNITY_TREES, 10000),
-      image.length, cap(env.MAX_R2_BYTES, 1073741824), mark, mark, ...(free ? [] : [hash, hash, now - hour]));
+      image.length, cap(env.MAX_R2_BYTES, 1073741824), mark, mark, ...(free ? [] : limits(hash, now)));
   const [reserved, rates] = free ? await db.batch([reserve]) : (await db.batch([
-    db.prepare("DELETE FROM rate_limits WHERE window_start <= ?").bind(now - day),
+    db.prepare("DELETE FROM rate_limits WHERE window_start <= ?").bind(now - DAY),
     db.prepare("SELECT window_start,count FROM rate_limits WHERE ip_hash=? ORDER BY window_start").bind(hash),
     reserve,
     db.prepare(`INSERT INTO rate_limits SELECT ?,?,1 WHERE EXISTS (SELECT 1 FROM trees WHERE id=?)
       ON CONFLICT(ip_hash,window_start) DO UPDATE SET count=count+1`).bind(hash, now, id),
   ])).slice(1, 3).reverse();
   if (!reserved.meta.changes) {
-    const times = (rates?.results ?? []).flatMap(row => Array(Number(row.count)).fill(Number(row.window_start)));
-    const retry = Math.max((times.at(-5) ?? -Infinity) + hour, (times.at(-20) ?? -Infinity) + day) - now;
+    const retry = retryAfter(rates?.results ?? [], now);
     const taken = !mark ? null : await db.prepare(`SELECT id,status FROM trees WHERE ${HAS_TAG}`).bind(mark).first();
     if (taken?.status === "reserved") throw new Refusal("Somebody is claiming this tree at this moment", 503);
     if (taken) return Response.json({ error: "Somebody has claimed this tree", id: taken.id }, { status: 409 });
     if (retry > 0) return Response.json({ error: "Publish limit reached" },
-      { status: 429, headers: { "Retry-After": String(Math.ceil(retry / 1000)) } });
+      { status: 429, headers: { "Retry-After": String(retry) } });
     throw new Refusal("Library storage limit reached", 503);
   }
   try {
