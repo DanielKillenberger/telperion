@@ -62,7 +62,14 @@ So a corner on every flower costs about 1.7 ms. The number of triangles and of p
 
 This is not yet fast. `far-flowers-and-fruit-in-unreal-are-drawn-in-groups` goes on with it.
 
-**R6 is missed by a hair.** With the eye walking, a box around the crown flickers 0.2 to 0.4 % more than with the old flower: 9.585 against 9.564 of 255. Over the whole picture it is slightly less. It cannot be seen, and the host lets it stand for 0.8.0 (30 Dec 2026).
+**R6 is missed by a hair.** A box around the crown flickers 0.2 to 0.4 % more than with the old flower. Measured on 30 Dec 2026 on one cherry in full bloom, 16 to 14 m away, 1280 x 720, 37 frames, mean over the box in steps of 255, new against old:
+
+| | from frame to frame | from the mean of the two frames beside it |
+|---|---|---|
+| the eye walking | 9.585 against 9.564, 0.22 % more | 8.276 against 8.258, 0.22 % more |
+| standing, in wind | 9.512 against 9.474, 0.40 % more | 8.136 against 8.102, 0.42 % more |
+
+Each side ran twice, with the same figures to three digits. Over the whole picture it is slightly less. It cannot be seen, and the host lets it stand for 0.8.0 (30 Dec 2026).
 
 **Tried and dropped.** A flat face of five corners for the whole flower: cheaper still, but its petals no longer catch the sun one by one. Petals of one triangle with a foot each: four corners more for the same picture.
 

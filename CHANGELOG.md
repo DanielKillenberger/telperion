@@ -284,7 +284,7 @@ This is for Rust.
 
 #### Flowers and fruit in Unreal cost less, and still much
 
-**A cherry in bloom or in fruit draws faster from a distance.** This is for the Unreal plugin. You change no code. In still pictures we see no difference; as you walk, the crown flickers 0.2 to 0.4 % more, too little to see. **It is not yet fast**, and the next version goes on with it.
+**A cherry in bloom or in fruit draws faster from a distance.** This is for the Unreal plugin. You change no code. In still pictures we see no difference; as you walk or the wind blows, the crown flickers 0.2 to 0.4 % more, too little to see. **It is not yet fast**, and the next version goes on with it.
 
 - **Nine Yoshino cherries of 40 years, seen from 40 m, take 72 ms a frame in bloom, where they took 111, and 50 ms in fruit, where they took 109.** Without flowers and fruit they take 14 ms. This is at 1920 x 1080 on an RTX 3080. From 15 m it is 74 ms for 100 in bloom, and 53 for 101 in fruit.
 - **A flower far away is drawn with half the corners**, whatever species it is on, unless its petals are grown together.
