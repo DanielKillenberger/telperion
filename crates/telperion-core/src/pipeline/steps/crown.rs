@@ -14,7 +14,7 @@ use super::{
     StepFoliage,
 };
 use crate::{
-    foliage::{enlarged, transform_point, Element, Instances, Level},
+    foliage::{enlarged, key, transform_point, Element, Instances, Level},
     math::Vec3,
     pipeline::foliage::margin::{Cut, Cutout},
 };
@@ -58,6 +58,8 @@ pub fn cuts_steps(element: &Element) -> bool {
 pub(super) struct Crown<'a> {
     pub(super) element: &'a Element,
     instances: &'a Instances,
+    /// Whether it is leaves, which are varied by their keys, or flowers.
+    leaves: bool,
     /// A share of a crown stands for all of it, each leaf this much larger.
     grown: f32,
     /// Where its outline cuts the element's mesh.
@@ -113,6 +115,7 @@ impl<'a> Crown<'a> {
         let mut crown = Self {
             element,
             instances,
+            leaves: bare == 0,
             grown: enlarged(instances.source_prefix, instances.overlap),
             cut: (bare == 0).then(|| Cut::of(element)).flatten(),
             drawn,
@@ -500,8 +503,12 @@ impl<'a> Crown<'a> {
         let sky = &self.instances.sky_visibility;
         let mut blades = 0u32;
         self.fitted(pieces, wide, &mut |group, (sources, indices), own, fit| {
-            let first = out.placements.len() as u32;
+            let first = out.keys.len() as u32;
             let largest = self.largest(group);
+            let varied = match self.leaves {
+                true => key(self.instances.leaves[largest as usize]),
+                false => largest,
+            };
             let seen: u32 = group
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
@@ -529,7 +536,7 @@ impl<'a> Crown<'a> {
                 let coords = self.element.coords.get(at..at + 2);
                 out.coords.extend(coords.unwrap_or(&[0.0; 2]));
             }
-            out.placements.extend(sources.iter().map(|_| largest));
+            out.keys.extend(sources.iter().map(|_| varied));
             let seen = (f64::from(seen) / group.len() as f64).round() as u8;
             out.sky_visibility.extend(sources.iter().map(|_| seen));
             out.indices.extend(indices.iter().map(|i| first + i));

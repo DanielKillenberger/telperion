@@ -49,7 +49,8 @@ fn no_shoot_s_foot_stands_out_of_the_fallen_piece() {
     assert!(!under(curve, &cut.parting, OVER).is_empty());
     let trunk = trunk(curve);
     let face = cut.ends.iter().find(|end| end.run as usize == trunk);
-    let face = face.unwrap().saw;
+    let face = face.unwrap();
+    let (shape, face) = (&face.shape, face.saw);
     let mut lowest = 0.0f64;
     for (chunk, parts) in old.chunks.iter().zip(&cut.wood) {
         let place = |v: u16| {
@@ -60,11 +61,10 @@ fn no_shoot_s_foot_stands_out_of_the_fallen_piece() {
         let divided = parts.divided[1].iter().map(|p| p.place(place));
         for at in whole.chain(divided) {
             if (at - face.centre).length() < face.radius {
-                lowest = lowest.max(OVER - at.y);
+                lowest = lowest.max(-shape.within(at).above(at));
             }
         }
     }
-    // The saw's own marks are 7 mm deep.
     assert!(lowest < 0.01, "wood stands {lowest} m out of the face");
     // The trunk's face hides the foot, which shows none beside it.
     for foot in &cut.parting.feet {
@@ -74,6 +74,50 @@ fn no_shoot_s_foot_stands_out_of_the_fallen_piece() {
         assert!(foot.centre.distance(face.centre) + foot.radius < face.radius);
     }
     assert!(!cut.parting.feet.is_empty());
+}
+
+/// Both halves of a foot end in the trunk's face, where neither shows.
+#[test]
+fn a_foot_ends_in_the_face_that_hides_it() {
+    let mut tree = oak();
+    let old = tree.mesh.wood.clone().unwrap();
+    let cut = tree.cut(&above(OVER), &CutTool::CHAINSAW).unwrap().unwrap();
+    let trunk = trunk(&tree.mesh.curve);
+    let face = cut.ends.iter().find(|end| end.run as usize == trunk);
+    let face = face.unwrap();
+    let place = |chunk: &crate::surface::SurfaceChunk, v: u16| {
+        let [x, y, z] = chunk.positions.as_chunks::<3>().0[usize::from(v)];
+        Vec3::new(x.into(), y.into(), z.into())
+    };
+    let wood = tree.mesh.wood.as_ref().unwrap();
+    for foot in &cut.parting.feet {
+        let shape = face.shape.within(foot.centre);
+        let (mut stands, mut hangs) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for piece in wood.run_table.iter().filter(|piece| piece.run == foot.run) {
+            let chunk = &wood.chunks[piece.chunk as usize];
+            let first = piece.span.first_index as usize;
+            for &v in &chunk.indices[first..][..piece.span.index_count as usize] {
+                stands = stands.max(shape.above(place(chunk, v)));
+            }
+        }
+        for (chunk, parts) in old.chunks.iter().zip(&cut.wood) {
+            let mut from = [0; 2];
+            for &(run, to) in &parts.fell {
+                if run == foot.run {
+                    let whole = parts.indices[1][from[0]..to[0]].iter();
+                    let whole = whole.map(|&v| place(chunk, v));
+                    let divided = parts.divided[1][from[1]..to[1]].iter();
+                    let divided = divided.map(|p| p.place(|v| place(chunk, v)));
+                    for at in whole.chain(divided) {
+                        hangs = hangs.max(-shape.above(at));
+                    }
+                }
+                from = to;
+            }
+        }
+        let far = "out of the stump and out of the piece, in metres";
+        assert!(stands.max(hangs) < 0.001, "{stands} and {hangs} {far}");
+    }
 }
 
 #[test]

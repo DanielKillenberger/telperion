@@ -2,12 +2,13 @@
 use telperion_core::{
     math::Vec3,
     mesh::{GrowthSession, TreeMesh},
+    presets::Preset,
     Detail, Family,
 };
 
 use super::tests::{forest, image, place, CAMERA};
 use crate::{
-    forest::{wind_pool::LIMB_BYTES, ForestRenderer, TreePlacement},
+    forest::{arena::WoodArena, wind_pool::LIMB_BYTES, ForestRenderer, TreePlacement},
     trace, SceneRow,
 };
 
@@ -66,7 +67,7 @@ fn a_growing_forest_refills_its_holes_and_draws_as_a_fresh_one() {
             }
             finals[i] = Some((mesh, young));
         }
-        // Growth never repacks: what a tree left is what the next one takes.
+        // Growth repacks no whole forest: what a tree left is what the next one takes.
         assert_eq!(grown.growth_compactions(), 0);
         peak = peak.max(grown.live_bytes);
         largest = largest.max(grown.live_bytes + grown.growth_spare_bytes());
@@ -120,6 +121,40 @@ fn a_growing_forest_refills_its_holes_and_draws_as_a_fresh_one() {
         image(&mut fresh) == before,
         "a refilled arena changed pixels"
     );
+}
+
+/// A sapling's far wood has its every twig. When the trees outgrow that, the
+/// card gets the room back while they still grow, and the picture is the one
+/// of a forest that never held it.
+#[test]
+fn the_far_wood_saplings_outgrow_is_given_back_as_they_grow() {
+    let (Some(mut grown), Some(mut fresh)) = (forest(), forest()) else {
+        return;
+    };
+    let limits = wgpu::Limits {
+        max_buffer_size: 1 << 21,
+        ..wgpu::Limits::default()
+    };
+    grown.wood_arena = WoodArena::new(&limits);
+    let mut family = Preset::SilverBirch.parameters();
+    let [young, old] = [(12., true), (24., false)].map(|(age, every_twig)| {
+        family.age = age;
+        let mesh = telperion_core::mesh::drawn(&family).unwrap();
+        ForestRenderer::pack_tree(&mesh, every_twig).unwrap()
+    });
+    for i in 0..TREES {
+        grown.add_packed_tree(&young, &family, place(i)).unwrap();
+        fresh.add_packed_tree(&old, &family, place(i)).unwrap();
+    }
+    image(&mut grown);
+    let saplings = grown.wood_arena.bytes();
+    for i in 0..TREES {
+        grown.update_packed_tree(i, &old, None).unwrap();
+    }
+    let (held, needed) = (grown.wood_arena.bytes(), fresh.wood_arena.bytes());
+    println!("{saplings} B of saplings, then {held}, and {needed} are needed");
+    assert!(saplings > 3 << 20 && held <= (1 << 21) + 2 * needed);
+    assert!(image(&mut grown) == image(&mut fresh));
 }
 
 /// Equal packs traded through one hole end with no hole left and the trees

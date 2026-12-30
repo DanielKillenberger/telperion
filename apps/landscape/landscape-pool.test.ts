@@ -13,6 +13,8 @@ class TestWorker {
   ended = false;
   /** Bytes of each mesh it answers with. */
   static mesh = 1;
+  /** What each pack leaves for the tree's full mesh. */
+  static widths = new Float64Array([8, 0]);
   /** Bytes it says its memory has beyond its trees. */
   static spare = 0;
   terminate() { this.ended = true; }
@@ -23,11 +25,11 @@ class TestWorker {
     this.onmessage({
       data: job.type === "step"
         ? { type: "grown", jobId, crown, age: job.targetAge, spare: TestWorker.spare }
-        : job.type === "pack" ? { type: "packed", jobId, age: 1, packed: new ArrayBuffer(2), spare: TestWorker.spare }
+        : job.type === "pack" ? { type: "packed", jobId, age: 1, packed: new ArrayBuffer(2), widths: job.pack.passing ? undefined : TestWorker.widths, spare: TestWorker.spare }
         : job.type === "release" ? { type: "released", jobId }
         : job.type === "start" ? { type: "started", jobId }
         : job.type === "take" ? { type: "taken", jobId }
-        : { type: "mesh", jobId, buffer: new ArrayBuffer(TestWorker.mesh), age: 8 },
+        : { type: "mesh", jobId, buffer: new ArrayBuffer(TestWorker.mesh), age: 8, widths: job.type === "grow" ? TestWorker.widths : undefined },
     });
   }
 }
@@ -38,6 +40,50 @@ afterEach(() => {
   workers.length = 0;
   TestWorker.mesh = 1;
   TestWorker.spare = 0;
+});
+
+it("asks for a full mesh with the widths its tree's last pack left, and none after a passing one", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1);
+  const asked = () => workers.flatMap(({ messages }) => messages).filter(job => job.type === "refine").map(job => job.widths);
+  const whole = pool.growPacked(1, "{}");
+  workers[0].finish(0);
+  await whole;
+  void pool.refineHero(1);
+  workers[0].finish(1);
+  expect(asked()).toEqual([TestWorker.widths]);
+  for (const passing of [false, true]) {
+    void pool.stepTree(2, "{}", 1);
+    const packed = pool.packYear(2, { fullWood: false, passing, hero: false });
+    for (let i = workers[0].messages.length - 1; workers[0].messages[i]?.type !== "pack"; i++) workers[0].finish(i);
+    workers[0].finish(workers[0].messages.length - 1);
+    await packed;
+    void pool.refineHero(2);
+    workers[0].finish(workers[0].messages.length - 1);
+  }
+  expect(asked()).toEqual([TestWorker.widths, TestWorker.widths, undefined]);
+  pool.dispose();
+});
+
+it("leaves a late pack's widths to the tree it was asked of, not to the next with its number", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1);
+  const birch = pool.growPacked(7, "birch");
+  await pool.release(7);
+  const oak = pool.stepTree(7, "oak", 1), sent = workers[0].messages;
+  workers[0].finish(0);
+  await birch;
+  while (sent.at(-1)?.type !== "step") {
+    workers[0].finish(sent.length - 1);
+    await new Promise(resolve => setTimeout(resolve));
+  }
+  workers[0].finish(sent.length - 1);
+  await oak;
+  const mesh = pool.refineHero(7), refine = sent.at(-1);
+  workers[0].finish(sent.length - 1);
+  await mesh;
+  expect(refine).toMatchObject({ type: "refine", specId: 7, widths: undefined });
+  pool.dispose();
 });
 
 /** A pool of one worker that holds trees 3 and 5 and has just grown past

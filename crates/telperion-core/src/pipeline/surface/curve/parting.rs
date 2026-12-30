@@ -79,8 +79,8 @@ pub struct CutEnd {
 #[derive(Debug, Clone, Default)]
 pub struct CutEnds {
     pub shown: Vec<CutEnd>,
-    /// The limbs ended within the face of what bears them, each shaped as that
-    /// face is, so that its bark stops right there. They show none of their own.
+    /// The limbs ended within the face of what bears them, which hides their
+    /// ends: they show no face of their own.
     pub hidden: Vec<CutEnd>,
 }
 
@@ -258,32 +258,6 @@ impl Curve {
         })
     }
 
-    /// Each of `feet` shaped as the end of its bearer among `ends`.
-    pub fn shaped(&self, feet: &[LimbEnd], ends: &[CutEnd]) -> Vec<CutEnd> {
-        let shaped = |foot: &LimbEnd| {
-            let run = &self.runs[foot.run as usize];
-            let by = ends.iter().find(|end| end.run == run.parent)?;
-            let points = self.run_points(run);
-            let on = points.partition_point(|p| p.along <= foot.along);
-            let next = points.get(on)?;
-            let axis = (next.centre - points[on.checked_sub(1)?].centre).normalized();
-            let saw = Saw {
-                run: foot.run,
-                axis,
-                centre: foot.centre,
-                radius: foot.radius,
-                ..by.saw
-            };
-            Some(CutEnd {
-                run: foot.run,
-                along: foot.along,
-                saw,
-                shape: by.shape.clone(),
-            })
-        };
-        feet.iter().filter_map(shaped).collect()
-    }
-
     /// The limbs that end at `ends`, each up to there and with its face, and
     /// nothing of the rest: all that shapes the faces.
     pub fn ended(&self, ends: &[LimbEnd], faces: Vec<CutFace>) -> Self {
@@ -309,8 +283,9 @@ impl Curve {
                 .partition_point(|p| p.along < end.along - SLIVER_M)
                 .max(1);
             out.points.extend(&points[..whole]);
-            if let Some(next) = points.get(whole) {
-                let last = &points[whole - 1];
+            let next = points.partition_point(|p| p.along < end.along);
+            if let Some(next) = points.get(next.max(1)) {
+                let last = &points[points.partition_point(|p| p.along < next.along) - 1];
                 let share = (end.along - last.along) / (next.along - last.along);
                 out.points.push(between(last, next, share));
             }
@@ -398,24 +373,32 @@ impl Parting {
         (out, edges)
     }
 
+    /// Whether only a foot stays of run `limb`, within its bearer. Nothing
+    /// hangs there.
+    pub fn is_foot(&self, limb: u32) -> bool {
+        let foot = self.feet.binary_search_by_key(&limb, |foot| foot.run);
+        foot.is_ok()
+    }
+
     /// Whether what hangs on run `limb` at `at` falls.
     pub fn takes(&self, curve: &Curve, limb: u32, at: Vec3) -> bool {
+        self.falls(limb, curve.seat(limb, at))
+    }
+
+    /// Whether what hangs on run `limb`, `along` the wood, falls: what stands
+    /// past where the cut came in, though the stub is drawn longer.
+    pub(crate) fn falls(&self, limb: u32, along: f64) -> bool {
         let kept = self.kept[limb as usize];
-        if kept.is_infinite() {
-            return kept < 0.0;
-        }
-        let end = [&self.ends, &self.feet].into_iter().find_map(|ends| {
-            let end = ends.binary_search_by_key(&limb, |end| end.run);
-            end.ok().map(|end| &ends[end])
-        });
-        let kept = end.map_or(kept, |end| end.met);
-        curve.foot(limb, at).is_some_and(|foot| foot.along > kept)
+        let end = self.ends.binary_search_by_key(&limb, |end| end.run);
+        let kept = end.map_or(kept, |end| self.ends[end].met);
+        kept == f64::NEG_INFINITY || along > kept || self.is_foot(limb)
     }
 
     /// Whether what stands on the bark of run `limb` at `at` falls: with the
     /// bark under it, on whichever side of the cut's own face that is.
     pub fn bares(&self, curve: &Curve, cut: &CutEnds, limb: u32, at: Vec3) -> bool {
         match cut.of(limb) {
+            Some((None, _)) => true,
             Some((_, end)) => (curve.foot(limb, at))
                 .is_some_and(|foot| end.beyond(at, foot.along, end.near()) > 0.0),
             None => self.kept[limb as usize] == f64::NEG_INFINITY,
@@ -424,6 +407,12 @@ impl Parting {
 }
 
 impl Curve {
+    /// How far along the wood what hangs on run `limb` at `at` is; nowhere on a
+    /// run of no length.
+    pub(crate) fn seat(&self, limb: u32, at: Vec3) -> f64 {
+        self.foot(limb, at).map_or(f64::NAN, |foot| foot.along)
+    }
+
     /// The place on the middle of run `limb` nearest to `at`.
     fn foot(&self, limb: u32, at: Vec3) -> Option<CurvePoint> {
         let run = &self.runs[limb as usize];

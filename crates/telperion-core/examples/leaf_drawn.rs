@@ -6,7 +6,8 @@
 //! The shipped species where no family is named. A family keeps its own seed
 //! unless seeds are asked for. One tab-separated line a tree: name, age, seed,
 //! m2 carried, m2 drawn, the share drawn, the share of a whole shoot the
-//! species' twigs have room for, placements, metres of leafy twig, ms.
+//! species' twigs have room for, the share of its leaf a shoot covers,
+//! placements, metres of leafy twig, ms.
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Mutex,
@@ -14,7 +15,7 @@ use std::sync::{
 use telperion_core::{params, pipeline::executor, presets, Family};
 
 const HEAD: &str =
-    "species\tage\tseed\tcarried\tdrawn\tshare_drawn\tshoot_share\tplaced\ttwig_m\tms";
+    "species\tage\tseed\tcarried\tdrawn\tshare_drawn\tshoot_share\tcover\tplaced\ttwig_m\tms";
 
 fn read(path: &str) -> Result<Family, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
@@ -39,11 +40,12 @@ fn line(name: &str, family: &Family) -> String {
         });
     match measured {
         Ok(Some((a, twig))) => format!(
-            "{head}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{}\t{twig:.0}\t{}",
+            "{head}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{}\t{twig:.0}\t{}",
             a.carried,
             a.drawn,
             a.drawn / a.carried,
             a.share,
+            a.cover,
             a.placed,
             start.elapsed().as_millis()
         ),

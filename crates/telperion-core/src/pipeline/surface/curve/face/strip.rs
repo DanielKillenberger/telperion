@@ -32,15 +32,12 @@ pub(super) fn place(v: &FaceVertex) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
-/// `round`, turned as the rings of a limb along `axis` are.
-fn turned(mut round: Vec<Vec3>, axis: Vec3) -> Vec<Vec3> {
+/// Whether `round` goes the other way than the rings of a limb along `axis`.
+fn backward(round: &[Vec3], axis: Vec3) -> bool {
     let start = round[0];
     let turns = round.windows(2);
     let turns = turns.map(|p| (p[0] - start).cross(p[1] - start).dot(axis));
-    if turns.sum::<f64>() < 0.0 {
-        round.reverse();
-    }
-    round
+    turns.sum::<f64>() < 0.0
 }
 
 /// The way round `round`, back to its start.
@@ -71,10 +68,12 @@ impl CutShape {
             round
         });
         let round = round.filter(|r| r.len() > 2);
-        let Some(round) = round.filter(|r| length(&self.outline) > LONGER * length(r)) else {
+        let Some(mut round) = round.filter(|r| length(&self.outline) > LONGER * length(r)) else {
             return false;
         };
-        let round = turned(round, self.axis);
+        if backward(&round, self.axis) {
+            round.reverse();
+        }
         let whole = length(&round);
         let middles = sides(&round).map(|[a, b]| (a + b) * (0.5 * a.distance(b)));
         self.centre = middles.fold(Vec3::ZERO, |sum, at| sum + at) / whole;
@@ -106,7 +105,14 @@ impl CutShape {
             out.ring = 1;
         }
         let inner: Vec<u32> = (0..out.ring as u32).collect();
-        let mut rounds = rounds(edge).into_iter().filter(|round| round.len() > 2);
+        let mut rounds = rounds(edge);
+        rounds.retain(|round| round.len() > 2);
+        // The way round the limb tells for all: round a dip in the bark's end the
+        // pieces go the other way, and so does what closes it.
+        if rounds.first().is_some_and(|r| backward(r, self.axis)) {
+            rounds.iter_mut().for_each(|round| round.reverse());
+        }
+        let mut rounds = rounds.into_iter();
         if let Some(round) = rounds.next() {
             if out.ring > 1 {
                 self.tuck(&mut out, &round);
@@ -127,9 +133,8 @@ impl CutShape {
     }
 
     /// Triangles between the points `inner` of `out`, which go round the limb
-    /// as its rings do, and `round`.
+    /// as its rings do, and `round`, which goes the same way.
     fn fill(&self, out: &mut FaceMesh, inner: &[u32], mut round: Vec<Vec3>) {
-        round = turned(round, self.axis);
         let from = place(&out.vertices[inner[0] as usize]);
         let nearest = (0..round.len())
             .min_by(|&a, &b| round[a].distance(from).total_cmp(&round[b].distance(from)));

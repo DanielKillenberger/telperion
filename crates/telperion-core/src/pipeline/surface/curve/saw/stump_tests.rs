@@ -347,6 +347,7 @@ fn grown_through(preset: Preset, age: f64, height: f64, seed: u32) -> usize {
         "{of}: nothing grew"
     );
     let Some(face) = curve.faces.iter().find(|face| face.wood == wood) else {
+        assert!(!session.has_living(wood), "{of}: a stem without its face");
         let coarse = curve.coarse_prefix(0.09, 0.001).unwrap();
         assert_eq!(open_edges(&coarse.mesh.indices), 0, "{of}: an open end");
         return 0;

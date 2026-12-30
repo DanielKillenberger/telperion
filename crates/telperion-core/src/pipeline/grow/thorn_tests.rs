@@ -136,6 +136,7 @@ fn a_limb_ends_in_a_point_at_every_thickness() {
         assert!(of(0.) > 0);
         of(1.) as f64
     };
+    assert_eq!(left(shrub(1.).skeleton.seed), 0., "limbs end blunt");
     over_seeds("a thorny shrub's blunt limbs", 24, 0., left).holds(24, 0.);
     let runs = |f: &Family| {
         let mut session = GrowthSession::begin(f.clone()).unwrap();

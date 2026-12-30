@@ -162,8 +162,8 @@ impl Curve {
                 }
                 // What stands whole, or fell before, falls by none of these.
                 let gone = before.get(at as usize) == Some(&f64::NEG_INFINITY);
-                let foot = parting.feet.binary_search_by_key(&at, |foot| foot.run);
-                if gone || (parting.kept[at as usize] != f64::NEG_INFINITY && foot.is_err()) {
+                if gone || (parting.kept[at as usize] != f64::NEG_INFINITY && !parting.is_foot(at))
+                {
                     break;
                 }
                 at = self.runs[at as usize].parent;

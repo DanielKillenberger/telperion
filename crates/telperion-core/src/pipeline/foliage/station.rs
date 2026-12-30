@@ -237,6 +237,7 @@ pub(super) fn place_run(
                 )?;
             }
         }
+        into.key(from, crate::support::placement_key(key, k as u32));
         // A colouring leaf is drawn as one withering (fn-270 R5c).
         if colour > 0.0 {
             into.wither(from);

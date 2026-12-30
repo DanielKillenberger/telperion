@@ -489,6 +489,33 @@ fn a_palm_cut_at_its_foot_can_be_meshed() {
     }
 }
 
+/// A palm whose stem is cut within its crown loses the crown, the fronds that
+/// hang below the cut too.
+#[test]
+fn a_palm_cut_through_its_crown_keeps_no_frond() {
+    let mut palm = presets::by_identity("date-palm").unwrap();
+    palm.age = 25.0;
+    // Where the stem ends: leaf bases stand higher.
+    let top = |tree: &StandingTree| {
+        let curve = &tree.mesh.curve;
+        let stem = curve.runs.iter().find(|run| run.parent == u32::MAX);
+        curve.run_points(stem.unwrap()).last().unwrap().centre.y
+    };
+    for below in [0.1, 0.5] {
+        let tree = StandingTree::grow(palm.clone()).unwrap();
+        let height = top(&tree) - below;
+        let hang = &tree.mesh.foliage.instances;
+        let low = (0..hang.len()).filter(|&k| hang.position(k).y < height);
+        println!(
+            "{} of {} leaves hang below the cut",
+            low.count(),
+            hang.len()
+        );
+        let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
+        assert_eq!([parted.len(), again.len()], [0, 0], "{below} m below");
+    }
+}
+
 #[test]
 fn a_cut_tree_grown_again_has_the_dead_limbs_it_had() {
     let family = pine_with_dead_limbs();
@@ -620,4 +647,46 @@ fn rings_stay(seed: u32) -> bool {
     let more = tree.session.cut_with(&region, &tool).unwrap();
     assert_eq!(more.severed, 0);
     there && own && same
+}
+
+/// A saw less than a sliver over a joint leaves nothing of the piece above it.
+/// The face shows the rings of the piece below, at once and after, and the limb
+/// ends where the saw met it.
+#[test]
+fn a_cut_a_hair_past_a_joint_shows_the_wood_below_it() {
+    let family = birch(20.0);
+    let mut session = GrowthSession::begin(family.clone()).unwrap();
+    session.grow_to(20.0).unwrap();
+    let pieces = super::DrawnWood::of(&session).unwrap().pick;
+    let stem = pieces.pieces().iter().filter(|p| p.to == 1.0);
+    let joints: Vec<_> = stem.take(8).map(|p| (p.a, p.b)).collect();
+    assert_eq!(joints.len(), 8);
+    for (a, b) in joints {
+        let way = Vec3::new(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalized();
+        let at = Vec3::new(b[0], b[1], b[2]) + way * 5e-5;
+        let mut tree = StandingTree::grow(family.clone()).unwrap();
+        let tool = CutTool::CHAINSAW;
+        let region = Solid::from_world(
+            [0.0; 3],
+            0.0,
+            &[([at.x, at.y, at.z], [-way.x, -way.y, -way.z])],
+        );
+        let severed = tree.cut(&region, &tool).unwrap().unwrap();
+        let shown = &severed.limbs;
+        for (run, end) in shown.runs.iter().zip(&severed.parting.ends) {
+            let last = shown.run_points(run).last().unwrap();
+            assert!(last.centre.distance(end.centre) < 1e-9, "at {at:?}");
+            assert!((last.radius - end.radius).abs() < 1e-9, "at {at:?}");
+        }
+        tree.session.cut_with(&region, &tool).unwrap();
+        let again = tree.session.drawn(20.0).unwrap().curve;
+        let face = |curve: &Curve| {
+            let near = |s: &&Saw| s.centre.distance(at) < 0.1 && curve.face_of(s).is_some();
+            let saw = curve.saws.iter().filter(near);
+            let saw = saw.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+            let face = curve.face_of(saw).unwrap();
+            (face.rings.clone(), face.wood, face.seed)
+        };
+        assert_eq!(face(shown), face(&again), "at {at:?}");
+    }
 }

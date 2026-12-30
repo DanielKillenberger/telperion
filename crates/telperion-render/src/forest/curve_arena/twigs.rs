@@ -5,7 +5,7 @@
 //! (`forest_twig.wgsl`), so the others cost a picture nothing.
 use telperion_core::{
     math::Vec3,
-    steps::{TwigLevel, TWIG_LEVELS},
+    steps::{TwigLevel, TwigWidths, TWIG_LEVELS},
     surface::Curve,
 };
 
@@ -99,9 +99,14 @@ impl TwigSpan {
 
 /// The twigs of `curve` too thin for a far tree, gathered. A sapling keeps
 /// them all in its far wood, which is drawn no further than they are wide.
-/// `leaves` is the area of its leaves.
-pub(crate) fn far_twigs(curve: &Curve, leaves: f64, passing: bool) -> Vec<TwigLevel> {
-    telperion_core::steps::twig_levels(curve, thinnest_far(curve, false), leaves, passing)
+/// `leaves` is the area of its leaves, `known` as `twig_levels` has it.
+pub(crate) fn far_twigs(
+    curve: &Curve,
+    leaves: f64,
+    passing: bool,
+    known: &[TwigWidths],
+) -> Vec<TwigLevel> {
+    telperion_core::steps::twig_levels(curve, thinnest_far(curve, false), leaves, passing, known)
 }
 
 /// Appends `levels` to the `points` of a tree. `run_to_limb` holds the limb of
@@ -272,7 +277,7 @@ mod tests {
         family.age = 15.0;
         let curve = mesh::drawn(&family).unwrap().curve;
         let limbs: Vec<u32> = (0..curve.runs.len() as u32).collect();
-        let levels = far_twigs(&curve, 1.0, false);
+        let levels = far_twigs(&curve, 1.0, false, &[]);
         let mut points = vec![[7; 8]; 5];
         let span = append(&curve, &levels, &limbs, &mut points).unwrap();
         (curve, levels, points, span)

@@ -51,7 +51,7 @@ pub(crate) fn outline(
 
 /// A place no farther past a joint, in metres, is on the joint: that much is
 /// rounding. It belongs to the wood below.
-pub(crate) const ROUNDED_M: f64 = 1e-9;
+const ROUNDED_M: f64 = 1e-9;
 
 /// Where each limb that goes through one of `near` first enters `region`, by the
 /// rule the standing tree is parted by (`Curve::parting`): the node it is on the
@@ -70,7 +70,7 @@ pub(crate) fn entered(
     let mut runs: Vec<_> = near.iter().map(run_of).collect();
     sort_by(&mut runs, usize::cmp);
     runs.dedup();
-    let mut line = Vec::new();
+    let (mut line, mut bearer) = (Vec::new(), Vec::new());
     let mut first = |run: usize| {
         let run = &paths.runs[run];
         samples::sample_path(
@@ -79,8 +79,23 @@ pub(crate) fn entered(
         let nodes = &paths.nodes[run.start..run.end];
         // A cane on ground of its own is borne by none, as in the drawn curve.
         let borne = run.parent != usize::MAX && !tree.grounded_cane(nodes[1]);
-        let within = borne.then(|| tree.nodes[nodes[0]].radius);
-        let at = first_entry(&line, region, within)?;
+        // How wide the bearer is drawn there, as the standing tree has it.
+        let within = || {
+            let on = &paths.runs[run.parent];
+            samples::sample_path(
+                tree,
+                height,
+                params,
+                extra,
+                &paths,
+                on,
+                &distance,
+                &mut bearer,
+            );
+            let at = bearer.partition_point(|s| s.d < line[0].d);
+            bearer[at.min(bearer.len() - 1)].r
+        };
+        let at = first_entry(&line, region, borne.then_some(within))?;
         let k = (1..nodes.len()).find(|&k| distance[nodes[k]] + ROUNDED_M >= at)?;
         let [below, on] = [nodes[k - 1], nodes[k]];
         let (mut from, mut longer) = (distance[below], 1.0);
@@ -98,12 +113,19 @@ pub(crate) fn entered(
 /// How far along `line` first goes into `region`, but for a cut that already
 /// ended it. A limb whose foot is hidden `within` metres of another's middle may
 /// have it in there and stay.
-fn first_entry(line: &[Sample], region: &Solid, within: Option<f64>) -> Option<f64> {
+fn first_entry(
+    line: &[Sample],
+    region: &Solid,
+    within: Option<impl FnOnce() -> f64>,
+) -> Option<f64> {
     let (first, end) = (line.first()?, line.last()?.d);
     let foot = first.d + HAIR;
-    let out = within.map_or(first.d, |within| {
-        region.past_foot(line.iter().map(|s| (s.p, s.d)), within)
-    });
+    let past = |reach| region.past_foot(line.iter().map(|s| (s.p, s.d)), reach);
+    let out = match within {
+        // Few feet lie in the cut at all.
+        Some(within) if past(f64::INFINITY) > first.d => past(within()),
+        _ => first.d,
+    };
     let into = line.windows(2).find_map(|pair| {
         let [a, b] = [&pair[0], &pair[1]];
         if a.d < out {

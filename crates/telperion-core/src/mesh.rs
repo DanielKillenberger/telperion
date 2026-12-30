@@ -481,6 +481,13 @@ impl GrowthSession {
         self.inner.mark_pending_creep_for_test();
     }
 
+    /// Whether the piece of living wood a face calls `wood` still stands.
+    #[cfg(test)]
+    pub(crate) fn has_living(&self, wood: u32) -> bool {
+        let mut segs = self.inner.arena().segs.iter();
+        segs.any(|s| s.alive() && crate::tree::node_key(s.key, 0) == wood)
+    }
+
     /// Refuses an age at which the tree neither stands as it is nor is in
     /// the year it has grown last.
     fn validate_at(&self, at: f64) -> Result<u32> {

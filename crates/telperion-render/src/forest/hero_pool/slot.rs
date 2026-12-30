@@ -20,7 +20,7 @@ use crate::{
         arena::{FoliageSpan, PackedFoliage},
         curve_arena::CurveSpan,
         near_wind::SlotWind,
-        tree::Crowns,
+        tree::{Crowns, GroupWidths},
         wire::{encode_detail, DetailOrgan, DetailPacket, PacketBytes},
     },
     scene::Scene,
@@ -88,7 +88,12 @@ pub struct HeroMesh {
 
 impl HeroMesh {
     pub fn packed(mesh: Arc<TreeMesh>) -> Result<Self> {
-        let crowns = Crowns::of(&mesh, false)?;
+        Self::packed_with(mesh, &GroupWidths::default())
+    }
+
+    /// The same, where `widths` were found when its far crown was packed.
+    pub(crate) fn packed_with(mesh: Arc<TreeMesh>, widths: &GroupWidths) -> Result<Self> {
+        let crowns = Crowns::of(&mesh, false, widths)?;
         Ok(Self::grouped(mesh, &crowns))
     }
 

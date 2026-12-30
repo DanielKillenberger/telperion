@@ -28,7 +28,7 @@ fn grown(age: f64) -> (Family, GrowthSession) {
 
 /// The detail of the session's year as the page gets it from a worker.
 fn packet(session: &GrowthSession) -> PacketBytes {
-    PacketBytes::Here(refine_hero(session).unwrap().into())
+    PacketBytes::Here(refine_hero(session, None).unwrap().into())
 }
 
 #[test]

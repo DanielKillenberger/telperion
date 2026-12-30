@@ -19,16 +19,17 @@ pub(crate) fn order_prefix(
     element: &Element,
     owners: Option<&mut Vec<u32>>,
 ) -> Result<()> {
-    order_with_keys(instances, element, owners, None)
+    order_with_keys(instances, element, owners, None, None)
 }
 
-/// The same, with their growth `keys`. Reads the crown's overlap off the
+/// The same, with their growth `keys` and where they were `laid`. Reads the crown's overlap off the
 /// sorted curve on the way.
 pub(crate) fn order_with_keys(
     instances: &mut Instances,
     element: &Element,
     owners: Option<&mut Vec<u32>>,
     keys: Option<&mut Vec<u64>>,
+    laid: Option<&mut Vec<[f32; 3]>>,
 ) -> Result<()> {
     let n = instances.leaves.len();
     if n <= 2 {
@@ -47,7 +48,7 @@ pub(crate) fn order_with_keys(
     let mut order = curve_order(&instances.leaves)?;
     instances.overlap = overlap(instances, element, order.iter().map(|o| o >> 32));
     let step = stride(n) as u64;
-    let (mut keys, mut owners) = (keys, owners);
+    let (mut keys, mut owners, mut laid) = (keys, owners, laid);
     in_place(&mut order, step, |a, b| {
         instances.leaves.swap(a, b);
         if !instances.sky_visibility.is_empty() {
@@ -59,6 +60,9 @@ pub(crate) fn order_with_keys(
         }
         if let Some(k) = &mut keys {
             k.swap(a, b);
+        }
+        if let Some(v) = &mut laid {
+            v.swap(a, b);
         }
         if let Some(v) = &mut owners {
             v.swap(a, b);

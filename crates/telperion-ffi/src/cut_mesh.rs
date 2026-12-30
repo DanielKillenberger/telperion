@@ -518,7 +518,10 @@ pub(crate) fn cut_in_two(
     let mut fine = Some(fine);
 
     // What hangs on a limb the cut goes through goes with the nearest wood.
-    let falls = |run: usize, along: f64| Some(u32::from(along > cut.parting.kept[run]));
+    let falls = |run: usize, along: f64| {
+        let falls = along > cut.parting.kept[run] || cut.parting.is_foot(run as u32);
+        Some(u32::from(falls))
+    };
     let [leaves, organs] = Hang::of(curve, run_to_limb, falls).shared(mesh, 2);
 
     let halves = sides.into_iter().zip(levels).zip(leaves).zip(organs);

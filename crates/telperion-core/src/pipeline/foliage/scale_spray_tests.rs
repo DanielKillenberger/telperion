@@ -687,7 +687,7 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
         for f in [&f0, &f1] {
             let grown = pipeline::executor::grow(f).unwrap();
             let leaf = grown.expansion().unwrap().leaf_area().unwrap().unwrap();
-            let share = leaf.drawn / (leaf.carried * leaf.share);
+            let share = leaf.drawn * leaf.cover / (leaf.carried * leaf.share);
             assert!(
                 (share - 1.).abs() < 0.03,
                 "len={len}: draws {share} of its leaf"
@@ -1244,6 +1244,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             None,
             None,
             None,
+            None,
         )
         .unwrap();
         let inst_eps = place_carried_sprays(
@@ -1271,6 +1272,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             None,
             None,
             None,
+            None,
         )
         .unwrap();
         let inst1 = place_carried_sprays(
@@ -1294,6 +1296,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             ),
             rf,
             1.0,
+            None,
             None,
             None,
             None,

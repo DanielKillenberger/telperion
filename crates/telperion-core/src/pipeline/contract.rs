@@ -23,9 +23,9 @@ pub mod foliage {
     #[cfg(test)]
     pub use crate::pipeline::foliage::*;
     pub use crate::pipeline::foliage::{
-        blade, leaf_senescence, stalk_end, transform_point, withered, AnatomyGeometry, BloomParams,
-        Bounds, CanopyParams, Crown, Element, ElementParams, FoliageUnit, Instances, Leaf,
-        LeafShare, Level, Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS,
+        blade, key, keyed, leaf_senescence, stalk_end, transform_point, withered, AnatomyGeometry,
+        BloomParams, Bounds, CanopyParams, Crown, Element, ElementParams, FoliageUnit, Instances,
+        Leaf, LeafShare, Level, Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS,
         WITHERED, WORDS,
     };
     #[cfg(feature = "geometry")]
@@ -64,8 +64,8 @@ pub mod radius {
 pub mod steps {
     pub use crate::pipeline::steps::{
         blade_normals, crown_levels, cuts_steps, leaf_area, twig_levels, CrownLevel, CrownLevels,
-        CrownPiece, CrownRequest, Step, StepFoliage, StepWood, StepsRequest, TwigLevel, TwigStick,
-        Twigs, TWIG_LEVELS,
+        CrownPiece, CrownRequest, CrownWidths, Step, StepFoliage, StepWood, StepsRequest,
+        TwigLevel, TwigStick, TwigWidths, Twigs, TWIG_LEVELS,
     };
 }
 

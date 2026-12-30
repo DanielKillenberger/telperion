@@ -155,12 +155,24 @@ fn deepest(tree: Specimen) -> (f64, f64) {
 /// A leaf's place is stored to a step of the crown's box.
 const STEP: f64 = 1e-3;
 
+/// Nothing is drawn inside the cuts of 24 trees of `preset`.
+fn nothing_inside(preset: Preset, age: f64) {
+    let deep = |seed| deepest((preset, age, seed)).0;
+    over_seeds(&format!("a cut {preset:?}"), 24, STEP, deep).holds(24, STEP);
+}
+
+#[test]
+fn a_cut_oak_leaves_nothing_drawn_inside_the_cut() {
+    nothing_inside(Preset::OregonWhiteOak, 40.);
+}
+
+#[test]
+fn a_cut_cherry_leaves_nothing_drawn_inside_the_cut() {
+    nothing_inside(Preset::YoshinoCherry, 26.);
+}
+
 #[test]
 fn a_cut_leaves_nothing_drawn_inside_it() {
-    for (preset, age) in [(Preset::OregonWhiteOak, 40.), (Preset::YoshinoCherry, 26.)] {
-        let deep = |seed| deepest((preset, age, seed)).0;
-        over_seeds(&format!("a cut {preset:?}"), 24, STEP, deep).holds(24, STEP);
-    }
     // The last had flowers on bark the saw took at a slant, 5 mm past the face.
     let flowering = (Preset::YoshinoCherry, 26., 40);
     for tree in TREES[..2].iter().chain([&flowering]) {

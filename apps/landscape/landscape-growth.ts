@@ -7,7 +7,7 @@ import {
   HERO_LOOKAHEAD_S,
   type HeroMesh, type LandscapeWorkerPool, type PlacedTrees, type Placement,
 } from "./landscape-pool";
-import { applySlopeRootRetraction, STAND_PRESET, type LandscapeTreeSpec } from "./landscape-tour";
+import { applySlopeRootRetraction, reserveValleyMaterials, STAND_PRESET, type LandscapeTreeSpec } from "./landscape-tour";
 import type { CrownSummary, PackRequest } from "./landscape-worker";
 
 export function growthMetrics() {
@@ -486,6 +486,7 @@ export async function growValley(
   const renderer = await rendererReady;
   if (!isCurrent()) return abandoned();
   if (!initialLoad) renderer.clear();
+  reserveValleyMaterials(renderer, specs, planted);
   renderer.loadLandscapeTerrain(count);
   renderer.clearUndergrowth();
   renderer.setCinemaGrade(true);

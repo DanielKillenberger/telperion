@@ -1254,7 +1254,11 @@ fn grow_shoot(
             if b.floor > fork.radius || fork.len < SLIVER_M {
                 continue;
             }
+            // It is hidden in the twig that bears it, not in the limb.
+            let limb = stops.hidden;
+            stops.hidden = tree.nodes[seat.node as usize].radius;
             grow_shoot(b, &fork, seat.node, tree, spans, rest, stops)?;
+            stops.hidden = limb;
         }
     }
     Ok(())

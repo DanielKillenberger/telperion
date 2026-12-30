@@ -732,8 +732,15 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 grown.expansion().unwrap().leaf_area().unwrap().unwrap()
             })
             .collect();
+    // What a shoot covers follows the leaves it still holds, by degree.
+    let (none, hair) = (ev_counts[0], ev_counts[1]);
+    assert!((hair.cover - none.cover).abs() < 1e-9);
     assert_eq!(
-        ev_counts[1], ev_counts[0],
+        crate::pipeline::executor::LeafArea {
+            cover: none.cover,
+            ..hair
+        },
+        none,
         "evergreen activation near zero (1.0 -> 1.0+1e-9) must have zero discrete jump, got {ev_counts:?}"
     );
     // A year's leaf feeds another tree, and this small one carries two thirds
