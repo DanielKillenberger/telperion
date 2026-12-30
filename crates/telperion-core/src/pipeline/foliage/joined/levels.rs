@@ -98,7 +98,8 @@ pub(super) fn fine(e: &Element, fan: &Fan, grid: &Grid) -> Vec<u32> {
 fn open(e: &Element, fan: &Fan, fine: &[Part]) -> bool {
     let each = fine[..fan.joined].iter().zip(&fan.segments);
     let areas = each.flat_map(|(part, s)| {
-        let within = |v: &u32| f64::from(e.coords[2 * *v as usize]) < fan.join + 1e-6;
+        let up = |v: &u32| f64::from(e.coords[2 * *v as usize]);
+        let within = move |v: &u32| (fan.notch - 1e-6..fan.join + 1e-6).contains(&up(v));
         let part = part.triangles.iter().filter(move |t| t.iter().all(within));
         let normals = part.map(|t| normal(e, t));
         normals.map(|n| (n.dot(s.face).abs(), n.length()))
@@ -108,7 +109,7 @@ fn open(e: &Element, fan: &Fan, fine: &[Part]) -> bool {
 }
 
 /// The rows each near level draws: every one, about half of them, and the
-/// base, the fork, the widest past it and the tip.
+/// base, the stations', the fork, the widest past it and the tip.
 fn rows(fan: &Fan) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
     let tip = fan.rows.len() - 1;
     let wide = |r: &usize| {
@@ -116,7 +117,7 @@ fn rows(fan: &Fan) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
         (across[across.len() - 1].0.x - across[0].0.x).abs()
     };
     let widest = (fan.fork + 1..tip).max_by(|a, b| wide(a).total_cmp(&wide(b)));
-    let must = |r: &usize| [0, fan.fork, tip].contains(r) || Some(*r) == widest;
+    let must = |r: &usize| [0, fan.foot, fan.fork, tip].contains(r) || Some(*r) == widest;
     let all: Vec<_> = (0..=tip).collect();
     let few: Vec<_> = all.iter().copied().filter(must).collect();
     let middle = all.iter().copied().filter(|r| must(r) || r % 3 == 0);
@@ -156,7 +157,7 @@ fn normal(e: &Element, t: &[u32; 3]) -> Vec3 {
     (b - a).cross(c - a)
 }
 
-/// The leaf as `count` flat sectors. Each runs from the base through its
+/// The leaf as `count` flat sectors. Each runs from the stations through its
 /// outer seams at the fork and past it to where its segments' tips stand on
 /// average, square to its way there and as wide as covers what the segments
 /// cover. The level's vertices are its own, so a renderer hands one level over
@@ -177,7 +178,7 @@ fn sectors(e: &mut Element, fan: &Fan, grid: &Grid, fine: &[Part], count: usize)
         .map(|k| {
             let run = k * n / count..(k + 1) * n / count;
             let (first, last) = (run.start, run.end - 1);
-            let [a, b] = [grid[first][0][0], grid[last][0][right]].map(|v| own(e, v));
+            let [a, b] = [grid[first][fan.foot][0], grid[last][fan.foot][right]].map(|v| own(e, v));
             let [l, r] = [grid[first][fork][0], grid[last][fork][right]].map(|v| own(e, v));
             let at = |i: u32| e.positions[i as usize];
             let mean = |f: &dyn Fn(usize) -> Vec3| {

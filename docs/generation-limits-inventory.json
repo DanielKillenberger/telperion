@@ -8377,6 +8377,30 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-stand-on-their-notch: the seam between two leaflets is open at their stalks and wholly closed a little past them; a share, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-stand-on-their-notch: a join that ends behind the stalks joins nothing past them; a length, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-stand-on-their-notch: a seam lies within the drawn margin as far as a notch has it cut, wholly from a hundredth on; a share, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( MARGIN )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-stand-on-their-notch: the seam closes over as much of the blade as lies behind its stalk, or a tenth of it, the shorter; a length, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the margin's teeth fade to nothing over the first tenth of the join and stay there; it shapes a margin, not a count."

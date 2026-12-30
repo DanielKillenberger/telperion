@@ -38,6 +38,8 @@ fn anywhere(rng: &mut Rng) -> (ElementParams, CanopyParams) {
         cup: rng.range(0., 0.4),
         widest_at: rng.range(0.25, 0.6),
         connector_length: 0.01,
+        // Every third grows back past its stalk.
+        cordation: rng.range(-0.6, 0.3).max(0.),
         axial_segments: rng.range(6., 20.) as u32,
         cross_segments: 4,
         ..ElementParams::default()
