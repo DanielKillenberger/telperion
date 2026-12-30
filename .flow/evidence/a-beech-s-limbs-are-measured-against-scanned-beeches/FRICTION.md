@@ -36,3 +36,7 @@
 - 30 Dec 2026, the thin crown: the measuring took seconds a run, but the first eight suspects were all about light and upkeep, and none was the cause. SIDE-SHOOTS.md had already said that seven in ten side branches are never born. Trying that first would have saved most of the runs. Of six papers asked for, four refused to be read.
 - 30 Dec 2026, the roof: beech yield tables, the study of frost and forks and Wilson 2000 in full refused to be read. One data repository was down; its publisher's copy answered.
 - 30 Dec 2026, the same: many runs went into slowing the leader before anybody counted how many leaders a scanned top has. Counting on the scans first would have named the cause.
+- 30 Dec 2026, the fork: figures misled twice more. A tree that passed nearly every one was a pole with short single boughs. A side view of ours beside the scans at one scale, drawn without the card in ten seconds, showed it at once. That view should be part of the measuring tools.
+- 30 Dec 2026, the same: `tune`'s `whole` view cut the tops off tall trees, so a roof could not be judged on it. Eight minutes went into waiting for the card for the first pictures.
+- 30 Dec 2026, the same: about nine minutes were lost to measuring runs that hit their time or memory limit and printed nothing. A script that prints each setting as it is done would have kept the results.
+- 30 Dec 2026, the same: an instruction that changed the direction lay unread for 14 minutes, because the inbox was read only between rounds.
