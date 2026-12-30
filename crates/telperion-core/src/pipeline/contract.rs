@@ -64,8 +64,8 @@ pub mod radius {
 pub mod steps {
     pub use crate::pipeline::steps::{
         blade_normals, crown_levels, cuts_steps, leaf_area, twig_levels, CrownLevel, CrownLevels,
-        CrownPiece, CrownRequest, Step, StepFoliage, StepWood, StepsRequest, TwigLevel, TwigStick,
-        Twigs, TWIG_LEVELS,
+        CrownPiece, CrownRequest, CrownWidths, Step, StepFoliage, StepWood, StepsRequest,
+        TwigLevel, TwigStick, TwigWidths, Twigs, TWIG_LEVELS,
     };
 }
 

@@ -16,7 +16,7 @@ use crate::{
             CurveSegmentGpu,
         },
         hero_pool::HeroMesh,
-        tree::Crowns,
+        tree::{Crowns, GroupWidths},
     },
     select::{states, CrownHead},
 };
@@ -71,7 +71,8 @@ impl<'m> HeroDetail<'m> {
         let (crown, twigs) = match &hero.crown {
             Some((crown, twigs)) => (Arc::clone(crown), Arc::clone(twigs)),
             None => {
-                let Crowns { leaves, twigs, .. } = Crowns::of(mesh, false)?;
+                let Crowns { leaves, twigs, .. } =
+                    Crowns::of(mesh, false, &GroupWidths::default())?;
                 let limbs = limbs.unwrap_or_default();
                 let crown = PackedFoliage::of(&mesh.foliage, &leaves, true, &limbs);
                 (Arc::new(crown), twigs.into())

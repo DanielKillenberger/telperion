@@ -1022,7 +1022,7 @@ export interface Family {
       budDecayRate: number;
       /** Representative fine-shoot twig length. */
       fineShootLenM: number;
-      /** Leaf area carried by one fine shoot or rosette frond. */
+      /** What the leaves of one fine shoot cover: their area, one side, without what lies behind other leaves of the shoot. The crown is counted, shaded, fed and paid by it, and as many leaves are drawn as cover it. Of a palm it is one frond's whole leaf. */
       fineShootLeafM2: number;
       /** How far the shoots of vigorous axes hang under their own weight: raising it bends them down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy` works against it. Halved at 40% of primary diameter; read at low physiological age. */
       twigDroopLo: number;
@@ -1630,7 +1630,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/budStockPerM", label: "bud stock per m", kind: "real", optional: false, meaning: "Dormant epicormic bud stock per metre of structural stem.", unit: "1/m", low: 0, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/budDecayRate", label: "bud decay rate", kind: "real", optional: false, meaning: "Annual exponential decay rate of dormant epicormic buds.", unit: "1/yr", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/fineShootLenM", label: "fine shoot len m", kind: "real", optional: false, meaning: "Representative fine-shoot twig length.", unit: "m", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/fineShootLeafM2", label: "fine shoot leaf m2", kind: "real", optional: false, meaning: "Leaf area carried by one fine shoot or rosette frond.", unit: "m2", low: 0.001, high: 10, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/fineShootLeafM2", label: "fine shoot leaf m2", kind: "real", optional: false, meaning: "What the leaves of one fine shoot cover: their area, one side, without what lies behind other leaves of the shoot. The crown is counted, shaded, fed and paid by it, and as many leaves are drawn as cover it. Of a palm it is one frond's whole leaf.", unit: "m2", low: 0.001, high: 10, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigDroopLo", label: "twig droop lo", kind: "real", optional: false, meaning: "How far the shoots of vigorous axes hang under their own weight: raising it bends them down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy` works against it. Halved at 40% of primary diameter; read at low physiological age.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigDroopHi", label: "twig droop hi", kind: "real", optional: false, meaning: "How far the shoots of old, slow axes hang under their own weight: raising it bends them down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy` works against it. Halved at 40% of primary diameter; read at high physiological age.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigReachM", label: "twig reach m", kind: "real", optional: false, meaning: "Legacy terminal reach multiplier relative to 0.85 m, applied to shoot vigour and leaf persistence.", unit: "m", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1667,5 +1667,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "98d856abc1a964af";
+export const PARAMETERS_REVISION = "c3d3c7c701fac82b";
 export const CORE_VERSION = "0.1.0";

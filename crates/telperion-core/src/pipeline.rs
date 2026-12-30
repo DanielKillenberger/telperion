@@ -553,6 +553,8 @@ pub(crate) use {
 };
 
 #[cfg(feature = "geometry")]
+mod counted;
+#[cfg(feature = "geometry")]
 mod drawn;
 #[cfg(feature = "geometry")]
 pub mod executor;
