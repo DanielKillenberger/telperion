@@ -68,7 +68,7 @@ The curve goes through three knots or more, by the same rule at any distance. Th
 
 - The drawn middle line may lie 0.35 pixels off in the middle of the view, which is half a pixel in its corners. An edge counts a third as much.
 - A metre's pixels go by the nearest the curve itself can come to the eye, not by its two ends, and by where the wind may carry it. A blade takes 16,384 pieces at most, for a count holds no more triangles; only a long lens against a leaf comes there.
-- The wind's bend is added to the blade's own, for the wind may bend it the way it bends. It counts by the strongest gust, so that a gust changes no count. What hangs below the plant's foot sways the other way, by 2 cm at most: a stop at the foot's height put a corner into the frond (review, 30 Dec 2026).
+- The wind's bend is added to the blade's own, for the wind may bend it the way it bends. It counts by the strongest gust, so that a gust changes no count. What hangs below the plant's foot sways the other way, by up to 2.2 cm: a stop at the foot's height put a corner into the frond (review, 30 Dec 2026).
 - The fold comes in from one pixel of depth on.
 - Every choice is by distance alone, so standing still changes nothing and turning the head changes nothing but which blades are left out.
 
@@ -100,9 +100,9 @@ The creek walk on the MacBook at 2560x1440, two walks of 660 pictures each:
 | Before | 87.9 to 88.1 ms | 28.02 M | 3,924 to 3,926 MB |
 | Unseen plants left out | 85.3 to 85.5 ms | 23.87 M | 3,899 to 3,957 MB |
 | Grass and reeds from curves | 85.7 to 85.9 ms | 24.04 M | 3,940 to 3,983 MB |
-| Ferns too | 86.1 ms | 24.05 M | 4,002 MB |
+| Ferns too | 85.9 to 86.0 ms | 24.10 M | 3,976 to 3,986 MB |
 
-The card holds some 75 MB more, 2 %: the points of the blades in view, which the old plants had no need of, each being one mesh drawn many times.
+The card holds some 50 to 80 MB more, up to 2 %: the points of the blades in view, which the old plants had no need of, each being one mesh drawn many times.
 
 The card's own count of the floor's triangles at 12 places of the walk, on another machine at the same size: grass 0.23 to 0.36 M, ferns 0.10 to 0.50 M, reeds up to 0.05 M, together 0.61 M in the mean and 0.85 M at most. The old floor sent 3.55 M in every picture. The most is over the stop of 0.6 M, where some ten ferns stand close with all their leaflets; it stands because the frame is faster than before (host, 30 Dec 2026).
 
@@ -113,6 +113,8 @@ The new fern is lower than the old one, which stood on tall stalks, so the far b
 ### Feet in the air
 
 Blades by the creek seemed to end in a cut foot before a big stone. Counted over the whole floor: 3,193 tufts, 456 ferns and 1,608 reeds stood where a stone lies, so that their blades came up through it. Stones and plants were scattered without knowing of each other. Two thirds of the new fern's fronds also began above the ground, by up to 10 cm, for they leave the stock some way up; the old fern had stood 5 cm deep. Now no plant is set where a stone lies over the ground at one of its blades' feet; all others keep their place. A plant goes as deep as the lowest ground about its foot, as the stones did, and the fern stands 5 cm deep again.
+
+Open: a fern stands upright on a slope, so its low fronds dip into the hill. 6,199 of 169,403 fronds, on 3,523 of 13,031 ferns, come out of the ground again away from their plant; 2,513 did before the fern was set 5 cm deeper. A fern that leans with its slope would cure it.
 
 ## Open Questions
 
