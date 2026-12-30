@@ -4,7 +4,7 @@
 use super::engine::{grow_closed_loop, GrowthSession};
 use super::rng::{key_mix, unit_f64};
 use super::traits::ModelConstants;
-use crate::over_seeds::{over_seeds, worst_of};
+use crate::over_seeds::over_seeds;
 use crate::presets::Preset;
 use std::collections::HashMap;
 
@@ -1056,31 +1056,22 @@ fn walked(t: f64, seed: u64) -> Walked {
 }
 
 /// From beech to spruce in 20 steps the crown changes by degree: its height,
-/// its leaf and the radius that holds 95 % of the leaf. A step's bars are .15,
-/// .22 and .18 of each.
-///
-/// Every step of the first twelve walks used to be held to its bar. Asked of 36
-/// walks, three steps of 720 missed one before shade held a trunk apart from its
-/// boughs, a height by .216, and three since, a leaf by .221 and two reaches by
-/// up to .202: so which rule passed was the luck of the twelve. Now the mean step
-/// is held as well, which twelve walks tell well, and two walks of twelve may
-/// miss a bar, by no more than half.
+/// its leaf and the radius that holds 95 % of the leaf. The leaf may step by
+/// .22, as much as it did before 28 Dec 2026, when a limb came to be held to
+/// its tree's mean.
 ///
 /// The width of all the wood carries no bar, because one thin limb at the edge
-/// sets it: held to .18 on seed 7 alone it passed before 28 Dec 2026, and failed
-/// on 5 of these 240 steps. It is printed, with the leaf lost in whole limbs.
+/// sets it: held to .18 on seed 7 alone it passed before that day, and failed on
+/// 5 of these 240 steps. It is printed, with the leaf lost in whole limbs. 62 of
+/// the steps now lose over 3 % so, before 8; the most is 14.3 %, before 13.5 %;
+/// and one limb goes at a single point with up to 8.1 %.
 /// `a-limb-given-up-dies-back-over-years` is to spread that.
 #[test]
 fn a_walk_between_two_species_changes_the_crown_by_degree() {
-    use rayon::prelude::*;
-    const WALKS: u32 = 12;
-    const BARS: [f64; 3] = [0.15, 0.22, 0.18];
     let step = |was: f64, is: f64| (is - was).abs() / was.max(1.0);
-    let walk = |seed: u32| -> Vec<[f64; 3]> {
-        let trees: Vec<_> = (0..=20)
-            .map(|i| walked(f64::from(i) / 20., seed.into()))
-            .collect();
-        let steps = trees.windows(2).enumerate().map(|(i, pair)| {
+    let walk = |seed: u64| {
+        let trees: Vec<_> = (0..=20).map(|i| walked(f64::from(i) / 20., seed)).collect();
+        for (i, pair) in trees.windows(2).enumerate() {
             let (was, is) = (&pair[0], &pair[1]);
             let lost = was
                 .limbs
@@ -1090,27 +1081,17 @@ fn a_walk_between_two_species_changes_the_crown_by_degree() {
             let of = |f: fn(&Walked) -> f64| step(f(was), f(is));
             let (height, width) = (of(|w| w.height), of(|w| w.width));
             let (leaf, reach) = (of(|w| w.leaf), of(|w| w.reach));
-            println!(
+            let told = format!(
                 "seed {seed}, step {i}: height {height:.3}, leaf {leaf:.3}, reach {reach:.3}, \
                  width {width:.3} with {lost:.3} of the leaf lost"
             );
-            [height, leaf, reach]
-        });
-        steps.collect()
+            println!("{told}");
+            assert!(height < 0.15 && leaf <= 0.22 && reach < 0.18, "{told}");
+        }
     };
-    let walks: Vec<_> = (1..=WALKS).into_par_iter().map(walk).collect();
-    let mean = [0, 1, 2].map(|k| {
-        let steps = walks.iter().flatten();
-        steps.map(|s| s[k]).sum::<f64>() / f64::from(20 * WALKS)
+    std::thread::scope(|scope| {
+        for first in 1..=4 {
+            scope.spawn(move || (first..=12).step_by(4).for_each(walk));
+        }
     });
-    println!("mean step: height, leaf, reach {mean:.4?}");
-    let worst = |seed: u32| {
-        let steps = walks[seed as usize - 1].iter();
-        worst_of(steps.flat_map(|s| [0, 1, 2].map(|k| s[k] / BARS[k])))
-    };
-    over_seeds("a walk's worst step over its bar", WALKS, 1., worst).holds(10, 1.5);
-    assert!(
-        mean[0] < 0.045 && mean[1] < 0.08 && mean[2] < 0.05,
-        "{mean:.4?}"
-    );
 }

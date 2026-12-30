@@ -329,10 +329,10 @@ fn a_stump_is_as_tall_as_it_was_cut() {
 fn a_stump_grows_on_from_below_its_face() {
     for (preset, age, height, seed) in [
         (Preset::SilverBirch, 6.0, 1.0, 3),
-        (Preset::OregonWhiteOak, 20.0, 3.0, 5),
+        (Preset::OregonWhiteOak, 20.0, 3.0, 1),
     ] {
         let mut family = preset.parameters();
-        // Stumps that keep their face, as those of half the trees do. The oak of seed 120 loses its own
+        // Stumps that keep their face. The oak of seed 120 loses its own
         // (`a_stem_that_does_not_pay_falls_back_to_a_closed_end`).
         (family.age, family.skeleton.seed) = (age + 3.0, seed);
         let mut session = GrowthSession::begin(family).unwrap();

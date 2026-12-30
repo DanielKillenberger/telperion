@@ -18,7 +18,7 @@ Since `a-clear-trunk-comes-from-the-tree-s-neighbours`, shade at the side raises
 
 ## Acceptance Criteria
 
-- **R1:** No new row, no species branch, no switch. Without neighbours every tree is the same to the byte.
+- **R1:** No new row, no species branch, no switch. Without neighbours every tree grows the same to the byte.
 - **R2:** In a close wood a beech's longest side branch reaches at least half of its bough, at the mean of twelve trees.
 - **R3:** A topped tree's new leader is treated as the trunk. Each of two equal stems is.
 - **R4:** The clear trunk stands: the height of the lowest leaves within 5 % of before on each of the twelve presets, or the preset is named here.
@@ -32,7 +32,7 @@ Since `a-clear-trunk-comes-from-the-tree-s-neighbours`, shade at the side raises
 
 ## Decision Context
 
-**Sources.** None found says that shade strengthens a bough's hold over its own branches. All were read as abstracts, not in full.
+**Sources.** No source was found that supports this rule as such: none says that shade at the side strengthens the trunk's hold over its boughs and leaves a bough's own hold alone. None was found that contradicts it for shade at the side either. White pine speaks against strengthening even the trunk under shade from above. All were read as abstracts, not in full. The rule rests on the scans and on the look.
 
 - Suzuki 2002, *Cleyera japonica* ([doi](https://doi.org/10.1093/treephys/22.12.885)): "In the upper crown, shoot length decreased with increasing branching order, whereas in the lower crown, differences in shoot length among branching orders were not significant." The hold is weaker low in the crown, not stronger. An evergreen sapling, and low is not the same as shaded.
 - Suzuki 2003 ([doi](https://doi.org/10.1093/treephys/23.1.67)): "Within same-order branches, branching was independent of the light environment of the shoot."
@@ -56,25 +56,20 @@ Since `a-clear-trunk-comes-from-the-tree-s-neighbours`, shade at the side raises
 - R3: `a_topped_trees_new_leader_is_its_trunk`, 12 of 12 spruces and 12 of 12 beeches; `how_far_a_branch_is_a_trunk_slides_with_its_set_back`.
 - R4: read as the height below which 5 % of the leaves hang, all twelve keep it, the beech at 80 years only over 24 trees (−1 %; −7 % over 8). Read as the one lowest bough it is a matter of single limbs: the beech, the ordinary tree and Laurelin have it 8 to 13 % lower at 80 years, within the chance of the trees asked.
 - R5: +0.1 % over 36 trees. The willow alone takes 10 % more, with 5 % more leaf.
-- R6: open.
+- R6: the host accepted the look and the rows of pine and willow on 30 Dec 2026. The beech's row waits for the owner, who sees that tree before it changes.
 
-**Tests changed.** The change moves every shaded tree, and fourteen older tests rested on one tree or a few. Each was asked again on 12 to 240 other trees with both builds.
+**Two faults beside the rule, cured here.** Both are on master too.
 
-| Test | Missed on other trees, before / now | What it does now |
-|---|---|---|
-| Walk from beech to spruce | 3 of 720 steps / 3 | Holds the mean step too; two walks of twelve may miss |
-| Flat-topped acacia | mean gain .226 / .212, bar .25 | 24 trees, bar .17 |
-| Baobabs differ by seed | spread of 24 the same | Spread of 24 trees, not the range of four |
-| A baobab's trunk folds | 1 of 240 / 4 | Three of 24 may, not seven; how far is no longer limited |
-| Fruit hangs in spring | 6 of 12 / 11 | Mean of six trees a species, .9 of the tips |
-| A glimpse of a leaf's hang | 0 of 24 / 5 | Mean of eight trees. The cherry passed 4,000 leaves, over which a glimpse reads every second one |
-| Leaves on a cut limb's own wood | 2 of 12 / 7 | Another birch. No more leaves are lost than before; the misses are leaves put out anew |
-| A new leader keeps its needles | 5 of 12 / 6 | Another spruce |
-| A sawn dead limb's rings | 7 of 12 / 8 | Another pine |
-| A stump grows on below its face | 6 of 12 / 5 | Another oak |
-| A struck bough whips | 1 of 12 / 1 | Another oak |
-| A narrowing cherry shoot | 0 of 12 / 1 | Leaves out a saw that is its bearer's |
-| Limbs beside a birch's trunk | the count of one tree | 5, not 4 |
-| Size of the beech's coarse wood | one tree, 10,852 / 11,697 points | Cap 12,100, not 11,500 |
+- A bent thick trunk could fold through itself. `relax` (`surface/shoulders.rs`) spreads a sharp bend over the rings beside it, and weighed them by how near they had come, so a tight bend drew its rings together to nothing and the corner went unseen. It now weighs them by how far apart they grew. This changes the drawn wood of thick stems that bend sharply, in the open too; their growth is the same.
+- A quick look at a tree (`glimpse`) read only half the leaves of a tree with just over 4,000. It now reads 10,000, evenly spread.
 
-The cut, ring and fruit tests thus name trees on which they hold, while on many they do not and did not. That is a fault of its own, older than this change.
+**Tests.** The change moves every shaded tree, and older tests that rest on one tree or a few met others. No bar is moved without the host's word (host, 30 Dec 2026). [TESTS.md](../evidence/shade-lifts-the-trunk-and-lets-a-bough-spread/TESTS.md) has both builds over the same 24 trees.
+
+| Test | State |
+|---|---|
+| A glimpse of a leaf's hang; a baobab's trunk folds | Cause cured, old bar passes |
+| Acacia flattens; walk from beech to spruce; fruit in spring; four baobabs differ | Old bar, fails; the host decides |
+| Leaves on a cut limb's wood; a dead limb's rings; a stump below its face; a new leader's needles; a struck bough whips | The original trees; `a-cut-holds-on-every-seed` cures the causes, and this branch joins it |
+| A twig follows a bearer of three rings | Fails by one rounding step, 2e-18 m, since the cure of `relax`; the host decides |
+| A narrowing cherry shoot | Leaves out a saw that is its bearer's: it was matched to the wrong cut on 1 of 12 |
+| Limbs beside a birch's trunk 5, not 4; the beech's coarse wood under 12,100 points, not 11,500 | Readings of a changed tree, accepted by the host |

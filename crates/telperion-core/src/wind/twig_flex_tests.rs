@@ -253,9 +253,7 @@ fn brushing_a_twig_tip_turns_the_twig_from_its_foot_and_it_springs_back_to_rest(
 
 #[test]
 fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
-    // On one oak of twelve the twig that is read lags by less than a centimetre.
-    // Since 30 Dec 2026 seed 7 is that one, before it was another.
-    let built = oak_of(8);
+    let built = oak();
     let mut s = solver(&built);
     let all = points(&built, &s);
     let (tip, _, _) = tip_and_brush(&s, &all);
