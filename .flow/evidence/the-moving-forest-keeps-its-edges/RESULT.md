@@ -109,8 +109,8 @@ on its own control.
 | Repeat | 2.538 → 1.262 | 0.419 → 0.280 | 0.397 → 0.234 |
 
 A separate GPU draw forced to full weight gave 1.620, 0.310 and 0.275
-on the first tracks. This was a different wind history. The live change
-keeps a stationary camera sharp, so wind alone can still expose the
+on the first tracks. This was a different wind history. The original change
+kept a stationary camera sharp, so wind alone still exposed the
 crown pulse. The moving-camera limits above are for still air.
 
 ## Repeating the browser check
@@ -151,5 +151,31 @@ alternating pointer updates, reattaching the canvas and shifted reference
 draws. A 34 ms hold bridges gaps between 30 Hz pointer updates on faster displays.
 The two motion ramp tests, both generation guards, both compile-size
 checks, shader validation and the three browser-helper unit cases passed.
-The numbers above predate this hold. The revised GPU check is
-pending the reserved card.
+The numbers above predate this hold. The revised native GPU check
+passed. At the reviewed camera-only head the browser driver then drew
+31 full pictures for each side of each comparison. With selection frozen,
+RMS fell from 7.6838 to 2.7591, 3.2384 to 1.3904 and 2.4976 to 0.9361
+in crown, stems and grass respectively. With normal uploads all six
+numbers matched the original live pair above to four decimals.
+
+## Standing in wind, 30 December
+
+One stationary 2560 × 1440 browser draw at each of 180 instants supplied
+all four widths. Wind strength 0.44, 42 warmup ticks and 60 ticks per
+second. The comparison applied the separable kernels to the same graded
+samples before encoding. The side weights were 0, 1/18, 0.184 and 0.25.
+The middle weight in each axis is one minus twice the side weight.
+The table gives tracked reversal RMS at 30 Hz and 60 Hz on three
+420 × 240 crops, using the unfiltered tracks for every width.
+
+| Pixels | Crown | Fern | Grass |
+|---|---:|---:|---:|
+| 0 | 5.713 / 4.020 | 0.862 / 0.527 | 0.597 / 0.368 |
+| 1 | 4.392 / 3.151 | 0.735 / 0.459 | 0.514 / 0.324 |
+| 1.5 | 2.714 / 2.049 | 0.582 / 0.383 | 0.412 / 0.272 |
+| 2 | 2.294 / 1.766 | 0.547 / 0.366 | 0.389 / 0.261 |
+
+The host chose 1.5 for wind alone. It keeps more separation between
+fern tips than 2 and halves the 30 Hz crown error. The walking limits
+use different crops and a moving camera in still air. The experiment
+measures image quality only.

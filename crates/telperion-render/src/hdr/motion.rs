@@ -1,5 +1,5 @@
 //! Resolve the canvas's four graded samples over a wider footprint while
-//! walking. Only the camera pose survives a frame, never an earlier colour.
+//! walking or in wind. Keep timing and pose, never an earlier colour.
 use super::open;
 use crate::{buffer::Owned, later::Later};
 #[cfg(any(test, target_arch = "wasm32"))]
@@ -8,32 +8,54 @@ use crate::{device::Gpu, Camera};
 #[derive(Default)]
 struct Ramp {
     #[cfg(any(test, target_arch = "wasm32"))]
-    last: Option<([f32; 16], f64)>,
+    last: Option<([f32; 16], Option<f32>, f64)>,
     #[cfg(any(test, target_arch = "wasm32"))]
-    last_change: Option<f64>,
+    camera_change: Option<f64>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    wind_change: Option<f64>,
+    from: f64,
+    target: f64,
     phase: f64,
 }
 
-#[cfg(any(test, target_arch = "wasm32"))]
 impl Ramp {
-    fn advance(&mut self, camera: Camera, ms: f64) -> Option<f32> {
+    fn weight(&self) -> f64 {
+        let t = self.phase * self.phase * (3. - 2. * self.phase);
+        self.from * (1. - t) + self.target * t
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    fn advance(&mut self, camera: Camera, wind: Option<f32>, ms: f64) -> Option<f32> {
         // A longer look-at vector alone doesn't change the projected picture.
         // Use the same aspect each time so resizing alone isn't a turn.
         let view = camera.view_projection(1.);
-        let (previous, then) = self.last.replace((view, ms))?;
-        // Bridge the gap between 30 Hz pointer updates on faster displays.
+        let (previous, clock, then) = self.last.replace((view, wind, ms))?;
         if previous != view {
-            self.last_change = Some(ms);
+            self.camera_change = Some(ms);
         }
-        let moving = self.last_change.is_some_and(|last| ms - last < 34.);
+        if wind.is_some() && wind != clock {
+            self.wind_change = Some(ms);
+        }
+        // Bridge the gap between 30 Hz updates on faster displays.
+        let recent = |change: Option<f64>| change.is_some_and(|t| ms - t < 34.);
+        let target = if recent(self.camera_change) {
+            1.
+        } else if wind.is_some() && recent(self.wind_change) {
+            // The shader multiplies this by 1/4 on each side of the centre.
+            0.184 * 4.
+        } else {
+            0.
+        };
+        let old = self.weight();
+        if self.target != target {
+            self.from = old;
+            self.target = target;
+            self.phase = 0.;
+        }
         // A long pause in a background tab must not jump the whole ramp.
-        let step = (ms - then).clamp(0., 50.) * 0.003;
-        let phase = (self.phase + if moving { step } else { -step }).clamp(0., 1.);
-        if phase == self.phase {
-            return None;
-        }
-        self.phase = phase;
-        Some((phase * phase * (3. - 2. * phase)) as f32)
+        self.phase = (self.phase + (ms - then).clamp(0., 50.) * 0.003).min(1.);
+        let weight = self.weight();
+        (weight != old).then_some(weight as f32)
     }
 }
 
@@ -92,14 +114,21 @@ impl super::Hdr {
         });
     }
 
-    pub(crate) fn track_view(&mut self, gpu: &Gpu, camera: Camera, ms: f64, shifted: bool) {
+    pub(crate) fn track_view(
+        &mut self,
+        gpu: &Gpu,
+        camera: Camera,
+        wind: Option<f32>,
+        ms: f64,
+        shifted: bool,
+    ) {
         if let Some(m) = &mut self.moving {
             // Offset draws take their own samples and do not tick the live clock.
             m.shifted = shifted;
             if shifted {
                 return;
             }
-            if let Some(amount) = m.ramp.advance(camera, ms) {
+            if let Some(amount) = m.ramp.advance(camera, wind, ms) {
                 gpu.queue.write_buffer(&m.weight, 0, &amount.to_le_bytes());
             }
         }
@@ -108,7 +137,7 @@ impl super::Hdr {
 
 impl Moving {
     pub(super) fn active(&self) -> bool {
-        !self.shifted && self.ramp.phase > 0.
+        !self.shifted && self.ramp.weight() > 0.
     }
 
     pub(super) fn finish(&self, encoder: &mut wgpu::CommandEncoder, canvas: &wgpu::TextureView) {
@@ -139,13 +168,13 @@ mod tests {
         for i in 0..24 {
             camera.target = camera.position;
             camera.target.z -= if i % 2 == 0 { 10. } else { 20. };
-            assert_eq!(ramp.advance(camera, f64::from(i) * 16.), None);
+            assert_eq!(ramp.advance(camera, None, f64::from(i) * 16.), None);
         }
         for i in 24..76 {
             camera.position.x = f64::from(i / 4);
-            ramp.advance(camera, 400. + f64::from(i - 24) * 1000. / 120.);
+            ramp.advance(camera, None, 400. + f64::from(i - 24) * 1000. / 120.);
         }
-        assert_eq!(ramp.phase, 1.);
+        assert_eq!(ramp.weight(), 1.);
     }
 
     #[test]
@@ -158,26 +187,55 @@ mod tests {
         for hz in [30, 60, 120] {
             let mut ramp = Ramp::default();
             let time = |n| f64::from(n) * 1000. / f64::from(hz);
-            assert_eq!(ramp.advance(pose(0.), 0.), None);
+            assert_eq!(ramp.advance(pose(0.), None, 0.), None);
             let steps = hz / 3;
             for i in 1..=steps {
-                let value = ramp.advance(pose(f64::from(i)), time(i)).unwrap();
+                let value = ramp.advance(pose(f64::from(i)), None, time(i)).unwrap();
                 if i == steps / 2 {
                     assert!((value - 0.5).abs() < 1e-5);
                 }
             }
-            assert!((ramp.phase - 1.).abs() < 1e-6);
+            assert!((ramp.weight() - 1.).abs() < 1e-6);
             let last = pose(f64::from(steps));
             let held = hz / 30;
             for i in 1..=held {
-                ramp.advance(last, time(steps + i));
-                assert!((ramp.phase - 1.).abs() < 1e-6);
+                ramp.advance(last, None, time(steps + i));
+                assert!((ramp.weight() - 1.).abs() < 1e-6);
             }
             for i in 1..=steps + 1 {
-                ramp.advance(last, time(steps + held + i));
+                ramp.advance(last, None, time(steps + held + i));
             }
-            assert_eq!(ramp.phase, 0.);
-            assert!(ramp.advance(pose(0.), 60_000.).unwrap() < 0.07);
+            assert_eq!(ramp.weight(), 0.);
+            assert!(ramp.advance(pose(0.), None, 60_000.).unwrap() < 0.07);
         }
+    }
+
+    #[test]
+    fn motion_resolve_wind_and_camera_share_one_fade() {
+        let mut ramp = Ramp::default();
+        let mut camera = crate::landscape::landscape_camera_at(0.);
+        for i in 0..=12 {
+            ramp.advance(camera, Some(i as f32), 40. * f64::from(i));
+        }
+        assert_eq!(ramp.weight(), 0.184 * 4.);
+        for i in 13..=24 {
+            camera.position.x += 0.01;
+            ramp.advance(camera, Some(i as f32), 40. * f64::from(i));
+        }
+        assert_eq!(ramp.weight(), 1.);
+        for i in 25..=36 {
+            ramp.advance(camera, Some(i as f32), 40. * f64::from(i));
+            assert!(ramp.weight() >= 0.184 * 4.);
+        }
+        assert_eq!(ramp.weight(), 0.184 * 4.);
+        // Pause the wind clock without changing its strength.
+        for i in 37..=48 {
+            ramp.advance(camera, Some(36.), 40. * f64::from(i));
+        }
+        assert_eq!(ramp.weight(), 0.);
+        ramp.advance(camera, Some(37.), 1940.);
+        let partial = ramp.weight();
+        ramp.advance(camera, None, 1960.);
+        assert!(ramp.weight() > 0. && ramp.weight() < partial);
     }
 }

@@ -20,6 +20,10 @@ The owner asked for calm edges in a moving view on 29 December 2026.
 - Hold the detail fixed to isolate the cause. Repeat with the normal
   arrival of detail. Check the stationary picture, leaves against sky
   and grass at full size. No trailing image or sudden jump in sharpness.
+- Ease the same filter between two pixels when the view changes, 1.5
+  pixels when only wind advances and zero when both are still. A paused
+  wind clock counts as still. Keep offset captures and larger backing
+  pictures independent of this filter.
 - Measure the cost in memory and frame time. The moving page on the test
   card must keep a median of at most 16.7 ms with at most 5% over 20 ms.
   One live drawing supplies the displayed picture.
@@ -39,3 +43,8 @@ Offset reference draws neither advance nor use this ramp. The retained
 browser check starts with the loaded stand, just as the existing capture
 helper does. It locks selection for its fixed-detail comparison and
 leaves it free for the page's normal upload path.
+
+On 30 December the host selected the intermediate width for wind alone
+from four simultaneous views of the same breeze. Leave the still-air
+walking limits unchanged and keep a single transition with no history
+of earlier pictures.
