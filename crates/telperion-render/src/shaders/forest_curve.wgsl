@@ -813,7 +813,7 @@ fn write_vertex(
     out_vertices[b + 4u] = pack_low(n.y, held);
     out_vertices[b + 5u] = pack_low(n.z, ring_valley);
     // At a fork `along` may hold two packed coordinates (`contact_charts`).
-    out_vertices[b + 6u] = select(along - past, along, (bitcast<u32>(radius) >> 28u) == 5u);
+    out_vertices[b + 6u] = select(along - past, along, radius >= 8589934592.0);
     out_vertices[b + 7u] = angle;
     // A cut's face carries its radius negated (`forest_wood.wgsl`).
     out_vertices[b + 8u] = select(select(radius, dead_wood(radius), dead), -radius, face);
