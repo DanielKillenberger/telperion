@@ -43,6 +43,7 @@ mod setting;
 #[cfg(any(test, feature = "geometry"))]
 pub(crate) use setting::Setting;
 mod shoot;
+mod shorn;
 mod sinks;
 mod solid;
 pub use solid::{Occluder, Solid};
@@ -127,6 +128,8 @@ mod basitony_tests;
 mod bloom_light_tests;
 #[cfg(test)]
 mod crown_tests;
+#[cfg(test)]
+mod leader_tests;
 #[cfg(test)]
 mod leaf_shares_tests;
 #[cfg(test)]

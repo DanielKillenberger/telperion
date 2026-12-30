@@ -36,7 +36,21 @@ pub struct SinkCandidate {
     pub u_draw: f64,
     pub grad_light: V3,
     pub pa_new: f64,
+    /// Of a dormant bud, how far it has woken. Of an apex, the most of `l_cap`
+    /// its surplus lets it grow, however much carbon the tree has for it: a
+    /// leader that nears what it can carry slows down before it stops.
     pub share: f64,
+}
+
+impl SinkCandidate {
+    /// The most of `l_cap` it may grow.
+    #[inline]
+    pub fn ceiling(&self) -> f64 {
+        match self.kind {
+            SinkKind::Apex => self.share,
+            SinkKind::Bearer | SinkKind::Epicormic => 1.0,
+        }
+    }
 }
 
 /// Basal trunk reiteration identity in `[0, 1]` for a sink candidate, derived
@@ -240,7 +254,7 @@ pub fn build_sink_candidates(
                         u_draw: unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_DRAW, 0)),
                         grad_light: light_pull(light, traits, s.order, tip),
                         pa_new: s.pa,
-                        share: 1.0,
+                        share: traits.opened_share(p_tip, c_be_tip),
                     });
                 }
             }

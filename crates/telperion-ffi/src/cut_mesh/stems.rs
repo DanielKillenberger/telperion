@@ -186,13 +186,13 @@ impl Fell {
         }
         let thinnest = |k: u32| feet[k as usize].0 / 3.0;
         let mut out = vec![Vec::new(); count];
-        shared(own, &mut out, |c| {
+        shared(own, &mut out, |_, c| {
             let k = group(c.run_id);
             (k, thinnest(k) >= tree.min_radius)
         });
-        shared(&self.fine, &mut out, |c| {
+        shared(&self.fine, &mut out, |at, c| {
             let k = group(c.run_id);
-            let thick = f64::from(c.radius) >= thinnest(k).max(FINEST);
+            let thick = f64::from(self.wide[at]) >= thinnest(k).max(FINEST);
             let near = c.order <= feet[k as usize].1 + tree.max_order;
             (k, thinnest(k) < tree.min_radius && thick && near)
         });
@@ -206,11 +206,11 @@ impl Fell {
 fn shared(
     all: &[TelperionCapsule],
     out: &mut [Vec<TelperionCapsule>],
-    takes: impl Fn(&TelperionCapsule) -> (u32, bool),
+    takes: impl Fn(usize, &TelperionCapsule) -> (u32, bool),
 ) {
     let mut at: Vec<Option<(u32, u32)>> = Vec::with_capacity(all.len());
-    for capsule in all {
-        let (k, takes) = takes(capsule);
+    for (place, capsule) in all.iter().enumerate() {
+        let (k, takes) = takes(place, capsule);
         let parent = at.get(capsule.parent_capsule as usize).copied().flatten();
         let parent = parent.filter(|parent| parent.0 == k);
         if !takes {

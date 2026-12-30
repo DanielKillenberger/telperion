@@ -281,49 +281,67 @@ fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<u8>
     lead
 }
 
-/// Hands each cut axis on. A sprout on the wood within one wound reach of
-/// the end repeats the axis (`FLAG_SEVERED`). The nearest wood below the end
-/// whose laterals still bear a living apex hands the axis's order to the
-/// lowest-order of them, then the highest: a whorl branch's own tip, never a
-/// side twig on it a few millimetres higher. The laterals of one segment
-/// stand as one whorl. An end met again keeps its living heir of `heirs`.
-///
-/// An end is that of its own axis. An heir that is cut ends the axis it was
-/// handed, whose order comes with the end: it is handed on from below the
-/// branch the heir stood on.
-fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTreeSet<u64>) {
-    let n = segs.len();
-    let higher = |segs: &[Segment], a: u32, b: u32| {
+/// The leading apex each segment carries, itself included, and the leading one
+/// its laterals carry, of the apices `asked` for: the lowest order, then the
+/// highest.
+fn leading(
+    segs: &[Segment],
+    heirs: &BTreeSet<u64>,
+    asked: impl Fn(&Segment) -> bool,
+) -> (Vec<u32>, Vec<u32>) {
+    let higher = |a: u32, b: u32| {
         b == u32::MAX || {
             let (a, b) = (&segs[a as usize], &segs[b as usize]);
             a.order < b.order || (a.order == b.order && a.tip[2] > b.tip[2])
         }
     };
-    // The leading living apex (lowest order, then highest) each segment
-    // carries, itself included, and the leading one its laterals carry.
-    let mut apex = vec![u32::MAX; n];
-    let mut heir = vec![u32::MAX; n];
-    for i in (0..n).rev() {
-        if !segs[i].alive() {
+    let mut apex = vec![u32::MAX; segs.len()];
+    let mut heir = vec![u32::MAX; segs.len()];
+    for (i, s) in segs.iter().enumerate().rev() {
+        if !s.alive() {
             continue;
         }
-        if segs[i].terminal_alive() && higher(segs, i as u32, apex[i]) {
+        if s.terminal_alive() && asked(s) && higher(i as u32, apex[i]) {
             apex[i] = i as u32;
         }
-        let p = segs[i].parent as usize;
-        if segs[i].parent == u32::MAX || apex[i] == u32::MAX {
+        let p = s.parent as usize;
+        if s.parent == u32::MAX || apex[i] == u32::MAX {
             continue;
         }
-        if higher(segs, apex[i], apex[p]) {
+        if higher(apex[i], apex[p]) {
             apex[p] = apex[i];
         }
-        let lateral = segs[i].order > segs[p].order || heirs.contains(&segs[i].key);
-        if lateral && higher(segs, apex[i], heir[p]) {
+        let lateral = s.order > segs[p].order || heirs.contains(&s.key);
+        if lateral && higher(apex[i], heir[p]) {
             heir[p] = apex[i];
         }
     }
+    (apex, heir)
+}
+
+/// Hands each cut axis on. A sprout on the wood within one wound reach of
+/// the end repeats the axis (`FLAG_SEVERED`). The nearest wood below the end
+/// whose laterals still bear an apex that grew in the last `year` hands the
+/// axis's order to the lowest-order of them, then the highest: a whorl
+/// branch's own tip, never a side twig on it a few millimetres higher. A tip
+/// that rests takes the lead only where none that grew is left. The laterals of
+/// one segment stand as one whorl. An end met again keeps its living heir of
+/// `heirs`.
+///
+/// An end is that of its own axis. An heir that is cut ends the axis it was
+/// handed, whose order comes with the end: it is handed on from below the
+/// branch the heir stood on.
+fn hand_on(
+    segs: &mut [Segment],
+    ends: &[(usize, Option<u8>)],
+    heirs: &mut BTreeSet<u64>,
+    year: u32,
+) {
+    let (apex, resting) = leading(segs, heirs, |_| true);
+    let (_, growing) = leading(segs, heirs, |s| u32::from(s.birth_year) == year);
     for &(end, lead) in ends {
-        let (mut at, mut path, mut top) = (end, 0.0f64, u32::MAX);
+        let (mut at, mut path) = (end, 0.0f64);
+        let (mut top, mut rests) = (u32::MAX, u32::MAX);
         let order = lead.unwrap_or(segs[end].order);
         loop {
             // The branch under an heir is no part of the axis.
@@ -332,7 +350,10 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTree
                     segs[at].flags |= FLAG_SEVERED;
                 }
                 if top == u32::MAX {
-                    top = heir[at];
+                    top = growing[at];
+                }
+                if rests == u32::MAX {
+                    rests = resting[at];
                 }
             }
             path += segs[at].length;
@@ -353,7 +374,7 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTree
             }
             at = p as usize;
         }
-        if top != u32::MAX {
+        if let Some(top) = [top, rests].into_iter().find(|&i| i != u32::MAX) {
             let top = &mut segs[top as usize];
             top.order = top.order.min(order);
             heirs.insert(top.key);
@@ -590,7 +611,7 @@ pub(super) fn sever<'a>(
     }
     remember(arena, &leaf);
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
-    hand_on(&mut arena.segs, &handed, &mut ended.heirs);
+    hand_on(&mut arena.segs, &handed, &mut ended.heirs, year);
     out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))
 }
@@ -672,7 +693,7 @@ mod tests {
         segs[5].flags = 0;
         segs[6].tip[2] = 0.95;
         let mut heirs = BTreeSet::from([6]);
-        hand_on(&mut segs, &[(1, Some(0))], &mut heirs);
+        hand_on(&mut segs, &[(1, Some(0))], &mut heirs, 0);
         let orders: Vec<u8> = segs.iter().map(|s| s.order).collect();
         assert_eq!(orders, [0, 1, 0, 1, 2, 1, 0]);
         assert_eq!(segs[1].flags & FLAG_SEVERED, 0);
@@ -686,7 +707,7 @@ mod tests {
         (segs[3].flags, segs[5].flags, segs[6].flags) = (FLAG_ALIVE, 0, 0);
         segs[1].flags = FLAG_ALIVE | FLAG_TERMINAL_ALIVE;
         segs[1].tip[2] = 0.8;
-        hand_on(&mut segs, &[(0, None), (1, None)], &mut BTreeSet::new());
+        hand_on(&mut segs, &[(0, None), (1, None)], &mut BTreeSet::new(), 0);
         assert_eq!((segs[1].order, segs[4].order), (0, 0));
     }
 
@@ -703,7 +724,7 @@ mod tests {
         // The trunk was cut 1.2 m above the whorl.
         segs[2].flags = FLAG_ALIVE;
         segs[2].length = 1.2;
-        hand_on(&mut segs, &[(2, None), (3, None)], &mut BTreeSet::new());
+        hand_on(&mut segs, &[(2, None), (3, None)], &mut BTreeSet::new(), 0);
         assert_eq!(segs[3].order, 0);
         assert_eq!(segs[0].flags & FLAG_SEVERED, 0);
         // So does a branch's leader years later, when nothing else is cut.
@@ -714,8 +735,36 @@ mod tests {
             ..segs[3]
         });
         segs[3].flags = FLAG_ALIVE;
-        hand_on(&mut segs, &[(3, None)], &mut BTreeSet::new());
+        hand_on(&mut segs, &[(3, None)], &mut BTreeSet::new(), 0);
         assert_eq!(segs[0].flags & FLAG_SEVERED, 0);
+    }
+
+    /// After a year in which no tip grew, the lead goes to the nearest whorl,
+    /// not to a lower one that grew more recently than it.
+    #[test]
+    fn after_a_year_at_rest_the_nearest_whorl_leads() {
+        let trunk = tree();
+        let on = |key, parent, z: f32, order, birth_year| Segment {
+            key,
+            parent,
+            tip: [0., 0., z],
+            order,
+            birth_year,
+            ..trunk[0]
+        };
+        let mut segs = vec![
+            on(1, u32::MAX, 1., 0, 0),
+            on(2, 0, 2., 0, 0),
+            on(3, 0, 1.2, 1, 3),
+            on(4, 1, 2.2, 1, 2),
+        ];
+        segs[0].flags = FLAG_ALIVE;
+        segs[1].flags = FLAG_ALIVE;
+        for (year, leader) in [(4, 3), (3, 2)] {
+            let mut segs = segs.clone();
+            hand_on(&mut segs, &[(1, None)], &mut BTreeSet::new(), year);
+            assert_eq!(segs[leader].order, 0, "cut in year {year}");
+        }
     }
 
     #[test]

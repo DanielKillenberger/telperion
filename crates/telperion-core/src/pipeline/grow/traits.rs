@@ -488,8 +488,9 @@ impl Traits {
         let own = cost * leaves / (leaves + wood);
         ((earned - own) / (cost - own)).clamp(0.0, 1.0)
     }
-    /// The share of its empty room a bearer opens new shoots in: none at
-    /// break-even, where it renews all, and all from twice the cost up. A
+    /// The share of its empty room a bearer opens new shoots in, and the most
+    /// of its full length a tip grows in a year: none at break-even, where all
+    /// it earns goes to keep what it has, and all from twice the cost up. A
     /// square metre of leaves costs `cost` to grow and keep for a year, so
     /// from there each one's surplus pays for a whole new one beside it.
     pub fn opened_share(&self, earned: f64, cost: f64) -> f64 {

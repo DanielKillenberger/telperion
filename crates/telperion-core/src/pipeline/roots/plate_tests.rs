@@ -10,8 +10,14 @@ use crate::{
     Family,
 };
 
-/// Twelve points of the tree space count of 27 Dec 2026 that were refused for
-/// their root plate, four of each of its three ways of drawing.
+/// Twelve trees that were refused for their root plate until 27 Dec 2026. Ten
+/// are points of that day's count of the tree space.
+///
+/// Points 3 and 10 were changed on 30 Dec 2026. They were stumps that died
+/// young. Since a tip rests in a lean year they live on and have the wood for
+/// the whole plate, so they no longer ask what this test asks. In their place
+/// stand our silver birch and Norway spruce with a `coarseRootRatio` of 0.002,
+/// which were refused then as well.
 fn refused() -> Vec<Family> {
     let text = include_str!("../../../tests/refused_root_plates.json");
     let points: Vec<serde_json::Value> = serde_json::from_str(text).unwrap();
@@ -29,11 +35,12 @@ fn points_once_refused_for_their_plate_grow_inside_their_wood() {
         let built = build(family, Request::mesh()).unwrap_or_else(|e| panic!("point {i}: {e}"));
         let tree = &built.skeleton.tree;
         let roots = roots_volume(&tree.roots, &flat_ground);
-        // These points mix in the palm. Fronds join the tree after its roots and
-        // hold no wood for them.
+        // Fronds join the tree after its roots and hold no wood for them. Ten of
+        // these points mix in the palm.
+        let fronds = family.canopy.rosette_fronds > 0.0;
         let mut stem = tree.clone();
         for n in &mut stem.nodes {
-            if n.kind != NodeKind::Structural {
+            if fronds && n.kind != NodeKind::Structural {
                 (n.start_radius, n.radius) = (0.0, 0.0);
             }
         }

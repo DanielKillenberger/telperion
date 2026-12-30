@@ -1302,12 +1302,7 @@ pub(super) fn limb_wood(
         if stem && !grows {
             ended.push(par_node);
         }
-        if canopy.branch_rosette > 0.
-            && has_rosette_or_bases
-            && !stem
-            && grows
-            && traits.shoot_max_m > 0.
-        {
+        if canopy.branch_rosette > 0. && has_rosette_or_bases && !stem && grows {
             // A widest-child wood run may continue through a fork. Stop
             // there even on its stronger arm, so sisters never share boots.
             let mut first = i;
@@ -1322,17 +1317,20 @@ pub(super) fn limb_wood(
                 }
                 first = parent;
             }
-            let v = s
-                .extension_with_reiter(arena.seg_reiter(i), traits, &mc)
-                .clamp(0., 1.)
-                * (s.length / traits.shoot_max_m).clamp(0., 1.);
+            // By how strongly it can still grow: a tip short of surplus makes a
+            // short shoot and keeps its crown.
+            let v = s.extension_with_reiter(arena.seg_reiter(i), traits, &mc);
             let draw = super::rng::unit_f64(super::rng::key_mix(
                 segs[first].key,
                 0x524f_5345_5454_4500,
                 0,
                 0,
             ));
-            let mut share = smoothstep(0.8 * draw, 0.2 + 0.8 * draw, canopy.branch_rosette * v);
+            let mut share = smoothstep(
+                0.8 * draw,
+                0.2 + 0.8 * draw,
+                canopy.branch_rosette * v.clamp(0., 1.),
+            );
             // A newly born lateral opens with its shoot. A continuation
             // already has a crown to carry into spring.
             if is_new_flush && s.key != continuation_key(segs[s.parent as usize].key, s.birth_year)

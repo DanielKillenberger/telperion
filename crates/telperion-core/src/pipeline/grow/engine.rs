@@ -20,6 +20,7 @@ use super::sag::{
     bend_year, sag_tree, try_sag_tree, try_sag_tree_at_load, Borne, SagScratch, SaggedPose,
 };
 use super::setting::{Placed, Setting};
+use super::shorn;
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::trait_curves::smoothstep;
@@ -415,7 +416,7 @@ impl GrowthSession {
         let known = &self.arena.stood;
         let mut before = (known.year == self.age && self.age > 0).then(|| known.clone());
         let mut first = self.arena.unfolded.clone();
-        let mut dead = None;
+        let (mut dead, mut shorn) = (None, None);
         loop {
             let pose = self.try_sag()?;
             if before.is_none() {
@@ -441,6 +442,10 @@ impl GrowthSession {
                 let found = (&pose, &limbs, &placed, before);
                 let year = (self.age, &self.traits);
                 dead = Some(dead::meets(&self.arena, found, (region, outline), year)?);
+                let found = (&limbs, &placed, before);
+                let made = (self.age, tool, grain);
+                let twigs = shorn::drawn(&self.arena, &leaves, found, (region, outline), made)?;
+                shorn = Some(twigs);
             }
             let mut pass = sever(
                 &mut self.arena,
@@ -457,9 +462,7 @@ impl GrowthSession {
                     &leaves,
                     limbs,
                     &placed,
-                    self.age,
-                    canopy.cauline_stem_share,
-                    region,
+                    (region, shorn.as_ref().expect("asked above")),
                     &mut self.c_res,
                     (self.age, tool, grain),
                 )?;
@@ -549,6 +552,12 @@ impl GrowthSession {
     #[cfg(test)]
     pub(crate) fn step_year_for_test(&mut self) -> crate::Result<()> {
         self.step_year()
+    }
+
+    /// The traits, for one year unlike the others.
+    #[cfg(test)]
+    pub(super) fn traits_mut(&mut self) -> &mut Traits {
+        &mut self.traits
     }
 
     /// Traits of this session.

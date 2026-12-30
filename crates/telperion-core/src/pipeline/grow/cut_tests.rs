@@ -261,8 +261,9 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<(u64, u8)>) {
     spruce
         .cut(&above(cut), &canopy_of(Preset::NorwaySpruce))
         .unwrap();
-    // The lead went to the whorl nearest the cut that still bears a
-    // living apex, and in it to the lowest order, then the highest.
+    // The lead went to the whorl nearest the cut that still bears an apex
+    // that grew in the last year, and in it to the lowest order, then the
+    // highest.
     let segs = &spruce.arena().segs;
     let stands = |mut i: usize| loop {
         let on = segs[i].parent as usize;
@@ -271,7 +272,9 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<(u64, u8)>) {
         }
         i = on;
     };
-    let lateral = |i: &usize| segs[*i].terminal_alive() && !trunk.contains(&segs[*i].key);
+    let lateral = |i: &usize| {
+        segs[*i].terminal_alive() && segs[*i].birth_year == 25 && !trunk.contains(&segs[*i].key)
+    };
     let laterals: Vec<usize> = (0..segs.len()).filter(lateral).collect();
     let nearest = laterals.iter().map(|&i| stands(i)).fold(0., f32::max);
     let whorl = laterals.iter().copied().filter(|&i| stands(i) == nearest);

@@ -366,8 +366,10 @@ fn crown_arrest_walk_is_continuous_and_flattens_crown_monotonically() {
         first.aspect,
         last.aspect
     );
+    // By 0.22 here and 0.21 over 24 seeds: the tree left to grow is flatter since
+    // its leader slows before it stops. 0.26 and 0.22 before (owner, 30 Dec 2026).
     assert!(
-        last.top_flatness > first.top_flatness + 0.25,
+        last.top_flatness > first.top_flatness + 0.20,
         "crownArrest=1.0 should strongly flatten crown top: {:.3} -> {:.3}",
         first.top_flatness,
         last.top_flatness
