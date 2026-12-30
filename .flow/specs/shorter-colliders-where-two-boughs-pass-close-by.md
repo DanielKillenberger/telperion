@@ -17,12 +17,12 @@ A collider is a straight capsule with a radius that covers the bend of its limb.
 | Limbs of the pair | Before | Now |
 |---|---|---|
 | Clear of each other in the wood | 9 pairs in 14 cuts, worst 24 mm | none |
-| Grown through each other | 43 pairs in 99 cuts, worst 76 mm | 38 pairs in 89 cuts, worst 72 mm |
+| Grown through each other | 43 pairs in 99 cuts, worst 76 mm | 37 pairs in 88 cuts, worst 72 mm |
 | One bears the other | 2 pairs in 2 cuts, worst 53 mm | the same |
 
 No pair got worse. Each third stump was sawn again at 0.6 of its height: there too no two limbs meet that are clear in the wood.
 
-Over all 437 cuts stump and piece have 160,283 colliders, 160,177 before.
+Over all 437 cuts stump and piece have 160,284 colliders, 160,177 before.
 
 **What a game body can carry.** The Unreal plugin gives a body 64 capsules at most, the thickest first. The metres of wood these cover, where there are more to choose from, the mean of such bodies:
 
@@ -35,9 +35,9 @@ Over all 437 cuts stump and piece have 160,283 colliders, 160,177 before.
 | Birch, stump | 20.24 | 20.24 |
 | Birch, piece | 27.17 | 27.17 |
 
-The worst single body, a piece of beech seed 5, loses 0.9 %.
+The worst single body, a piece of beech seed 5, loses 2.3 %.
 
-**Time.** On a busy machine it takes 1.7 to 2.5 ms of a cut of 250 to 1,120 ms on the oak of 60 years, the best of 25 runs, and 11 to 17 ms of 2.3 to 3.7 s on one of 150 years.
+**Time.** On a busy machine it takes 1.7 to 2.2 ms of a cut of 240 to 900 ms on the oak of 60 years, the best of 25 runs, and 11 to 17 ms of 2.3 to 3.7 s on one of 150 years.
 
 **A correction.** The pair that led here, limbs 46 and 1243 of the oak of seed 7, does not pass 3 mm apart. The thin limb runs right through the thick one: their wood overlaps by 35 mm, and 48 of 1,056 corners of its bark lie inside. The 3 mm were measured from ring to ring, and the rings stand 10 cm apart. No collider cures wood that is in wood. That pair is now evidence in `a-shoot-does-not-grow-through-its-tree-s-older-wood`.
 

@@ -12,8 +12,12 @@ use std::collections::{BTreeMap, BTreeSet};
 /// How far two capsules may reach into each other, in metres.
 const CLOSE: f64 = 0.005;
 
-/// A ring no farther from a capsule's end than this, in metres, is that end.
+/// A ring no farther along from a capsule's end than this, in metres, is not
+/// between its ends.
 const AT_END: f64 = 1e-3;
+
+/// How far off a place is that was kept as `f32`, in metres.
+const ROUNDED: f64 = 1e-5;
 
 /// A capsule, or a piece of one, and the rings of its run it lies between: the
 /// last one before its first end and the first one after its last, or those.
@@ -45,9 +49,10 @@ pub fn apart(curve: &Curve, capsules: &[Capsule], body: &[u32]) -> BTreeMap<usiz
     while !asked.is_empty() {
         let mut fresh = BTreeSet::new();
         for pair in asked {
-            // Two that cannot be clear reach no deeper than they did.
+            // Two that cannot be clear reach no deeper than they did, but for
+            // what their places were rounded by.
             let [x, y] = pair.map(|i| &capsules[i]);
-            let had = reach(x, y);
+            let had = reach(x, y) + ROUNDED;
             let [xs, ys] = pair.map(|i| &parts[&i]);
             let mut stops = Vec::new();
             for (x, y) in xs.iter().flat_map(|x| ys.iter().map(move |y| (x, y))) {
@@ -120,38 +125,42 @@ fn piece(curve: &Curve, c: &Capsule) -> Piece {
 fn halves(curve: &Curve, p: &Piece, ring: usize) -> [Piece; 2] {
     let c = &p.is;
     let points = curve.run_points(&curve.runs[c.run as usize]);
-    // One that ends at a cut was pulled in by its radius, so that its round
-    // reaches the cut. A piece is thinner and is pulled in by its own.
-    let out = (c.b - c.a).normalized() * c.radius;
-    let end = |at: Vec3, k: usize, out: Vec3| {
-        let cut = points[k].centre.distance(at) > AT_END;
-        let tip = if cut { at + out } else { at };
-        let wood = curve.foot(c.run, tip).filter(|_| cut);
-        (tip, wood.unwrap_or(points[k]), cut)
+    let (out, middle) = ((c.b - c.a).normalized() * c.radius, points[ring].centre);
+    let half = |end: Vec3, k: usize, out: Vec3, rings: &[CurvePoint]| {
+        let to = [rings, &[points[ring]]].concat();
+        if points[k].centre.distance(end) <= ROUNDED {
+            return (end, covering(&[&[points[k]], &to[..]].concat()));
+        }
+        // A cut pulled this end in until its round reached the cut. A thinner
+        // one reaches it from farther out.
+        let tip = end + out;
+        let wood = curve.foot(c.run, end).unwrap_or(points[k]);
+        let covered = [
+            CurvePoint {
+                centre: tip,
+                ..wood
+            },
+            wood,
+        ];
+        let radius = covering(&[&covered, &to[..]].concat());
+        (tip + (middle - tip).normalized() * radius, radius)
     };
-    let middle = end(points[ring].centre, ring, out);
-    let made = |a: (Vec3, CurvePoint, bool), b: (Vec3, CurvePoint, bool), from, to| {
-        let first = points.partition_point(|p| p.along <= a.1.along);
-        let rings = points[first..].partition_point(|p| p.along < b.1.along);
-        let at = |(tip, wood, _): (Vec3, CurvePoint, bool)| CurvePoint {
-            centre: tip,
-            ..wood
-        };
-        let inside = &points[first..first + rings];
-        let radius = covering(&[&[at(a), a.1], inside, &[b.1, at(b)]].concat());
-        let way = (b.0 - a.0).normalized() * radius;
-        let is = Capsule {
-            a: if a.2 { a.0 + way } else { a.0 },
-            b: if b.2 { b.0 - way } else { b.0 },
-            radius,
-            ..*c
-        };
-        Piece { is, from, to }
+    let (a, narrow) = half(c.a, p.from, out * -1.0, &points[p.from + 1..ring]);
+    let first = Capsule {
+        a,
+        b: middle,
+        radius: narrow,
+        ..*c
     };
-    [
-        made(end(c.a, p.from, out * -1.0), middle, p.from, ring),
-        made(middle, end(c.b, p.to, out), ring, p.to),
-    ]
+    let (b, narrow) = half(c.b, p.to, out, &points[ring + 1..p.to]);
+    let last = Capsule {
+        a: middle,
+        b,
+        radius: narrow,
+        ..*c
+    };
+    let piece = |is, from, to| Piece { is, from, to };
+    [piece(first, p.from, ring), piece(last, ring, p.to)]
 }
 
 /// The distance between two segments.

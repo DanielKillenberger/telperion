@@ -75,15 +75,11 @@ fn boughs_of_two_bodies_that_pass_close_by_do_not_meet() {
     assert_eq!(parts.keys().copied().collect::<Vec<_>>(), [0, 1]);
     // They cover all of the wood still, each from where the last one ends.
     for (i, pieces) in &parts {
-        let rings = curve.run_points(&curve.runs[*i]);
-        let at = |end: Vec3| rings.iter().position(|p| p.centre == end).unwrap();
         assert!(pieces.windows(2).all(|two| two[0].b == two[1].a));
-        assert_eq!(at(pieces[0].a), 0);
-        assert_eq!(at(pieces[pieces.len() - 1].b), rings.len() - 1);
-        for c in pieces {
-            for p in &rings[at(c.a)..=at(c.b)] {
-                assert!(off_segment(p.centre, c.a, c.b) + p.radius <= c.radius + 1e-12);
-            }
+        for p in curve.run_points(&curve.runs[*i]) {
+            let holds =
+                |c: &Capsule| off_segment(p.centre, c.a, c.b) + p.radius <= c.radius + 1e-12;
+            assert!(pieces.iter().any(holds), "bare at {} m", p.along);
         }
     }
     // Within one body they may meet.
@@ -111,31 +107,35 @@ fn a_piece_is_asked_against_every_body_again() {
     }
 }
 
-/// Two that cannot be clear of each other reach no deeper for a third's sake.
+/// Two that cannot be clear of each other reach no deeper for a third's sake,
+/// as an engine keeps their places too.
 #[test]
 fn a_crossing_gets_no_deeper() {
-    let mut across = up([0.09; 5]);
-    // Its wood is in the bent bough's at one end.
-    across[4].centre.x = 0.072;
-    let (curve, all) = bodies(&[up(BENT), up([-0.09; 5]), across]);
+    let (curve, mut all) = bodies(&[up(BENT), up([-0.09; 5]), up([0.09; 5])]);
+    for c in &mut all {
+        let kept = |p: Vec3| Vec3::new(p.x as f32 as f64, p.y as f32 as f64, p.z as f32 as f64);
+        (c.a, c.b, c.radius) = (kept(c.a), kept(c.b), c.radius as f32 as f64);
+    }
     let had = deepest(&all, &BTreeMap::new(), [0, 2]);
     let parts = apart(&curve, &all, &[0, 1, 2]);
     assert!(had > CLOSE && deepest(&all, &parts, [0, 1]) <= CLOSE);
-    assert!(deepest(&all, &parts, [0, 2]) <= had + 1e-12);
+    assert!(deepest(&all, &parts, [0, 2]) <= had + ROUNDED);
 }
 
 /// The end at a cut lies as far within the wood as its capsule is wide, and so
-/// does that of a thinner piece.
+/// does that of a thinner piece, just by a ring or between two.
 #[test]
 fn a_piece_reaches_the_cut_as_the_whole_did() {
-    let (curve, mut all) = bodies(&[up(BENT), up([-0.09; 5])]);
-    let cut = all[0].b.y - 0.02;
-    all[0].b.y = cut - all[0].radius;
-    let parts = apart(&curve, &all, &[0, 1]);
-    assert!(deepest(&all, &parts, [0, 1]) <= CLOSE);
-    let last = parts[&0].last().unwrap();
-    assert!(last.radius < all[0].radius - 0.01);
-    assert!((last.b.y + last.radius - cut).abs() < 1e-3);
+    let (curve, whole) = bodies(&[up(BENT), up([-0.09; 5])]);
+    for cut in [0.38, whole[0].radius + 0.3 + 2e-5] {
+        let mut all = whole.clone();
+        all[0].b.y = cut - all[0].radius;
+        let parts = apart(&curve, &all, &[0, 1]);
+        assert!(deepest(&all, &parts, [0, 1]) <= CLOSE);
+        let last = parts[&0].last().unwrap();
+        assert!(last.radius < all[0].radius - 0.01);
+        assert!((last.b.y + last.radius - cut).abs() < 1e-3, "{cut} m");
+    }
 }
 
 /// A bough that comes back through a place it was at is halved by its rings, so
