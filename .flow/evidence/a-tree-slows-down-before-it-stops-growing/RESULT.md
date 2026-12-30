@@ -12,16 +12,17 @@ Seed 1. The first seven and the birch, oak and beech are fitted rows, some of th
 | Western red cedar | 21.1 | 19.7 | 41.9 | 32.2 | 42.1 | 37.2 | 42.1 | 39.9 |
 | Sugi | 16.1 | 16.1 | 36.4 | 29.2 | 40.5 | 34.7 | 40.5 | 37.6 |
 | Coast redwood | 21.6 | 21.6 | 46.4 | 40.8 | 59.5 | 51.7 | 60.0 | 59.1 |
-| Norway spruce | 15.5 | 15.5 | 28.8 | 28.8 | 40.3 | 39.4 | 46.5 | 43.7 |
+| Norway spruce | 15.5 | 15.5 | 28.8 | 28.8 | 40.3 | 39.5 | 46.5 | 43.7 |
 | Scots pine | 8.7 | 8.7 | 15.8 | 15.8 | 26.6 | 23.5 | 38.1 | 28.5 |
-| Common hawthorn | 7.5 | 7.5 | 10.6 | 10.6 | 13.5 | 12.4 | 15.0 | 13.0 |
+| Common hawthorn | 7.5 | 7.5 | 10.6 | 10.5 | 13.5 | 12.1 | 15.0 | 12.9 |
 | Silver birch | 12.0 | 12.0 | 21.4 | 21.4 | 34.4 | 27.7 | | |
 | Oregon white oak | 9.8 | 9.8 | 15.1 | 15.1 | 19.4 | 19.3 | | |
 | European beech | 10.9 | 10.9 | 15.0 | 15.0 | 15.0 | 15.0 | 15.1 | 15.0 |
 | Date palm | 17.0 | 17.0 | 27.3 | 27.3 | 32.8 | 32.8 | 35.0 | 35.0 |
 
 - Steepest fall from one five years' growth to the next, as a share of the best five years, on four seeds: birch 0.51 to 1.00 before, 0.21 to 0.33 now; sequoia 0.27 to 0.41, now 0.13 to 0.19; cedar 0.36 to 0.52, now 0.12 to 0.17.
-- To 30 years ten of the eleven keep their height to a thousandth. The hawthorn, whose shoots are short of surplus from 16 years on, is 11 % taller at 10 years, 3 % lower at 20 and the same at 30.
+- To 30 years ten of the eleven keep their height to a thousandth. The hawthorn, whose shoots are short of surplus from 16 years on, is 1 % taller at 10 years, the same at 20 and 4 % taller at 30.
+- Birch, spruce and pine, ten seeds each, have the same height to a millimetre in every one of their first 20 years with the ceiling and without it. One pine earns 1.93 times its cost in one year, but its carbon gives it a third of its full length, less than its surplus allows.
 - Most a limb stands above the leader, four seeds each: Scots pine 0.6 before and now; cedar 2.0 before, 0.2 now; sequoia 1.0 before, 0.1 now; birch 0.1 both.
 
 ## One bad summer
@@ -31,29 +32,35 @@ The whole tree earns six tenths in one year. Metres behind the same tree without
 | | after 5 y before | now | after 40 y before | now | living ends that year, before | now |
 |---|---|---|---|---|---|---|
 | Sequoia at 60 | 3.35 | 0.30 | 18.42 | 0.10 | 2963 to 918 | 2793 to 2533 |
-| Oak at 60 | 0.89 | 0.18 | 4.86 | 0.53 | 230 to 2 | 245 to 216 |
-| Birch at 60 | 0.3 | 0.0 | 6.8 | 0.0 | 39 % left | 76 % left |
-| Spruce at 60 | 0.13 | 0.39 | 0 | 0.21 | 2985 to 1440 | 3299 to 2556 |
+| Oak at 60 | 0.89 | 0.18 | 4.86 | 0.54 | 230 to 2 | 244 to 216 |
+| Birch at 60 | 0.3 | 0.0 | 6.8 | 0.1 | 39 % left | 76 % left |
+| Spruce at 60 | 0.13 | 0.39 | 0 | 0.21 | 2985 to 1440 | 3293 to 2556 |
 
 The spruce pays 0.39 m, 1.2 years of its growth, where before it paid 0.13: before, the ends that died left their carbon to the leader. Of 24 oaks at 40 years, 23 are less than a year behind after five; the worst is 1.7 years (before: 3 of 24, the worst 6.7).
 
+## A loss that lasts
+
+The review found that a tip at a loss could live on: the wood it ends, which may do better than the tip, renewed its leaves. Now a tip at a loss renews by its own balance and opens no new shoot. In `a_loss_that_lasts_ends_the_tip` 238 birch tips are held at half the wood's part of their cost while their wood earns double. 24 are left after five years and none after eleven.
+
+That changes little in a whole tree, for few tips stay between the two costs for long. A tip that earns a little more than it costs is another matter: it is not at a loss, it keeps its leaves and can stand for decades without growing. The top of a birch at 120 years has not grown for 18 years on one seed and 33 on another.
+
 ## Shade
 
-A tree of the same kind is put 3 m away at 40 years; beech, oak and spruce, three seeds each. As many old limb pieces on that side are gone as before: the counts left agree within 5 % from 60 years on, and the most they differ is by 12 of 125 at 45 years (a beech). In the open, wood pieces and leaf area are within 1 % of before to 80 years on these three.
+A tree of the same kind is put 3 m away at 40 years, and the old limb pieces left on that side are counted. Oak and spruce, three seeds each: within 3 % of before to 70 years. Beech, 24 seeds: 19 differ by 6 pieces or fewer at 70 years, of about 77 a tree. Two keep one limb more that was given up at 41 years before, of 26 and 116 pieces; it bears its leaves for the 30 years that were looked at. They alone make the sum of all 24 larger, by 7.6 %; the other 22 have 3 pieces fewer between them. In the open, wood pieces and leaf area are within 1 % of before to 80 years on these three.
 
 In `a_shaded_limb_goes_as_soon_with_its_tips_resting` the limbs that die are the same, year by year, whether their tips rest or not.
 
 ## Every shipped tree at its shipped age
 
-20 of 23 stay within 3 % in height, spread and leaves drawn. Three do not, and their rows need reading again:
+20 of 23 stay within 3 % in height, spread and leaves drawn, 19 of them within 1.3 %. Three do not, and their rows need reading again:
 
 | | Height | Spread | Leaves drawn |
 |---|---|---|---|
-| Red frangipani, 25 y | 3.30 to 2.98 (-10 %) | 2.63 to 2.37 (-10 %) | 3,960 to 5,952 (+50 %) |
+| Red frangipani, 25 y | 3.30 to 2.98 (-10 %) | 2.63 to 2.37 (-10 %) | 3,960 to 5,928 (+50 %) |
 | American witch hazel, 18 y | 3.88 to 3.44 (-11 %) | 1.53 to 1.39 (-9 %) | 588 to 323 (-45 %) |
-| Common hawthorn, 25 y | 5.98 to 5.62 (-6 %) | 7.44 to 7.39 (-1 %) | 215,350 to 197,020 (-9 %) |
+| Common hawthorn, 25 y | 5.98 to 6.00 (0 %) | 7.44 to 6.80 (-9 %) | 215,350 to 226,525 (+5 %) |
 
-The witch hazel is shown in autumn, with few leaves left. The next largest are the London plane (+2.4 % height) and the teak (-2.1 % spread).
+The witch hazel is shown in autumn, with few leaves left. The next largest is the teak (-2.1 %).
 
 **The frangipani's rosettes.** The first form of this change left it with half its leaves. An end kept its rosette by its vigour times the length of its last shoot, and shoots are shorter now. The ends had not died, so the length was the wrong measure, and it went. The means of 24 seeds at 25 years, with the fewest and the most:
 
@@ -61,8 +68,8 @@ The witch hazel is shown in autumn, with few leaves left. The next largest are t
 |---|---|---|---|
 | Height | 3.58 m | 3.05 m | 3.05 m |
 | Spread | 2.72 m | 2.46 m | 2.52 m |
-| Ends with a rosette | 151 (124 to 176) | 81 (62 to 113) | 231 (166 to 353) |
-| Leaves | 3,619 | 1,951 | 5,537 |
+| Ends with a rosette | 151 (124 to 176) | 81 (62 to 113) | 231 (166 to 364) |
+| Leaves | 3,619 | 1,951 | 5,540 |
 
 The rows of the tall conifers were fitted to the old wall and need reading again as well: sequoia, cedar, sugi, redwood, and the pine past 100 years.
 
@@ -76,13 +83,13 @@ All four pass on `dd7f66232`. Two of them judge the mean or the spread of a few 
 
 | Test | What it finds | The same question asked of more |
 |---|---|---|
-| `across_seed_diversity...` | Heights of 16 Japanese maples vary by 5.6 %, bar 6.0 | Over 64 trees 5.9 % before, 5.6 % now. Before, two of four blocks of 16 kept the bar: 6.0, 5.5, 6.1, 5.3. Now none: 5.6, 5.0, 5.8, 5.4 |
-| `crown_arrest_walk...` | The top of an arrested acacia is flatter than that of one left to grow by 0.22, bar 0.25, the mean of 8 trees | Over 24 trees 0.224 before, 0.209 now. Before, one of three blocks of 8 kept the bar: 0.26, 0.20, 0.22 |
+| `across_seed_diversity...` | Heights of 16 Japanese maples vary by 5.7 %, bar 6.0 | Over 64 trees 5.9 % before, 5.7 % now. Before, two of four blocks of 16 kept the bar: 6.0, 5.5, 6.1, 5.3. Now none: 5.7, 5.1, 5.8, 5.4 |
+| `crown_arrest_walk...` | The top of an arrested acacia is flatter than that of one left to grow by 0.22, bar 0.25, the mean of 8 trees | Over 24 trees 0.224 before, 0.208 now. Before, one of three blocks of 8 kept the bar: 0.26, 0.20, 0.22. Now none: 0.22, 0.20, 0.21 |
 | `stems_start_beside_each_other...` | Two boughs of an oak cut at 6.7 m overlap by 21 mm, bar 5 | The same oak cut at 23 heights: 6 overlap before, by up to 121 mm; 16 now, by up to 122 mm |
 | `a_sawn_dead_limb_shows_its_own_rings...` | The severed piece and its stub show a ring more or less | Of the 24 longest dead limbs 17 differ before, 19 now |
 
 - **Maple and acacia move by the ceiling alone.** Without it, and with the resting left in, both read as before. The tallest quarter of the maples loses 0.8 % of its height, the shortest nothing, so they stand closer together. The arrested acacias are as flat as before, 0.671; those left to grow are flatter, 0.463 for 0.448, because their leaders slow. Both bars are the owner's to move, and none was moved.
-- **The oak's stems and the dead limb's rings are faults master has too.** They are looked into on a branch of their own.
+- **The oak's stems and the dead limb's rings are faults master has too.** #601 cures the rings: with it none of the 24 differ. Of the stems #611, which stands on #601, cures the larger part. What stays is a pair of boughs whose colliders overlap before any cut.
 
 Two more were red and are not any longer:
 
