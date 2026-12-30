@@ -9,6 +9,15 @@
 - **A flower far away is drawn with half the corners**, whatever species it is on, unless its petals are grown together.
 - **A tree in fruit draws no petals until it flowers again.** When several trees change over at once, they do it one a frame.
 
+### Trunks and crowns hold still as you walk through the landscape page
+
+**A trunk no longer turns its ribs as you come nearer, and a large tree ahead no longer gains leaves because another left the picture.** You change no code, and no tree changes.
+
+- **A trunk or limb gains its corners little by little.** Each new one starts beside an old one and slides to its place.
+- **A tree you looked away from has all its twigs and leaves when you turn back,** while the card still holds them. They used to come in anew each time.
+- **When trees near you leave the picture, those further off fill in over some four seconds.**
+- **The crown of a near birch no longer jumps** when its single leaves take over from the groups it is drawn by from afar. Now and then a small patch of a crown still does.
+
 ### Sawn wood in the forest shows its inside
 
 **A stump or a limb you sawed now ends in a flat face of light wood in the forest view.** Until now its bark was drawn together to a point. You change no code.
