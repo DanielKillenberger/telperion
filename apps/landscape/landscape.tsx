@@ -201,6 +201,7 @@ function LandscapeViewer() {
     (message: string) => {
       teardown();
       setProgress(null);
+      console.error(message);
       setError(message);
     },
     [teardown],
