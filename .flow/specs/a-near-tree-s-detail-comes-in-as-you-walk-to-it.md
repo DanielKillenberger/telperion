@@ -25,7 +25,7 @@ Walking through the forest of 1,024 trees, a visitor sees trees some 40 m away c
 - Host, 30 Dec 2026, from the measurement of late near leaves on a MacBook: the fade follows the slots, measured from a smoothed distance and not from the rank; seconds instead of pictures.
 - The line is kept as one over its distance, so it comes from infinity without a step. It closes on its place with a time constant of 0.6 s, the length of the fade.
 - A tree with a slot was ranked 20 % nearer than it is, to keep the last slot from changing hands each picture. That would hold a new tree back until it asks for half its detail, so it is 5 % where detail fades.
-- A fade goes by the clock alone. A ceiling on what a long picture counts for made fades longer than 0.6 s wherever pictures are uneven; without one, detail comes in at one step when a single picture takes that long.
+- A fade goes by the clock alone. A ceiling on what a long picture counts for made fades longer than 0.6 s wherever pictures are uneven; without one, a fade under way ends at one step when a single picture takes that long. A change of slot seen after such a picture begins there, so it makes no step.
 - A tree a falling one bears on keeps its full detail wherever it stands, as before.
 
 ## Result
@@ -40,6 +40,6 @@ Measured on a MacBook with 1,024 trees at 960x540, about 16 to 20 pictures a sec
 
 - The turn is no calmer: trees that come into view there fade in their 0.6 s. It has work of its own.
 - The table was read before the review. Since then a tree has all its detail 30 % nearer than the line, and no longer 32 %, so the walk's 4.6 s may be a little shorter now. It was not read again.
-- `test:landscape` passes on 709faca40. The whole render library failed the same four tests before and after on this Mac, read before the review; it was not run again.
+- `test:landscape` passes on 0876239d7; after it only the line's start moved by one picture. The whole render library failed the same four tests before and after on this Mac, read before the review; it was not run again.
 - **R5:** looked at, master 7000c2a55 beside this change, 1,024 trees. Stills at 10, 25, 35 and 45 m of an oak of 54 years across the river, with 44 trees behind it: no crown is thinner or darker, near or far. A film of the walk over the river at 2 m/s, and the same way in still air, 110 pictures at the same places a quarter of a second apart: nothing worse, on the far bank either.
 - What the pictures do not show: that a jump is gone. In still air 19 patches of 40 pixels among the trees changed by more than 3 of 255 grey levels faster before, and 17 faster after, which is no difference. The proof of the slower change is the table and `walking_past_trees_brings_detail_in_with_the_way_and_not_at_a_slot`. Whether it looks calm is for the eye to say, at the page.

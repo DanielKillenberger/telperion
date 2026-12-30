@@ -18,26 +18,32 @@ pub(super) const HOLD: f64 = 0.95;
 /// tree that asks has a slot, so the edge comes from and leaves for infinity
 /// without a step.
 #[derive(Debug, Default)]
-pub(super) struct SlotEdge(f64);
+pub(super) struct SlotEdge {
+    at: f64,
+    /// Where the last picture's trees put it.
+    wanted: f64,
+}
 
 impl SlotEdge {
-    /// Moves toward the first of the trees `asking`, by distance, for which
-    /// none of `slots` is left, by `rate` of the way: the share a tree's
-    /// detail may change by in this picture.
+    /// Moves by `rate` of the way, the share a tree's detail may change by in
+    /// this picture, to where the trees of the last one put it. From now on it
+    /// moves toward the first of the trees `asking`, by distance, for which
+    /// none of `slots` is left: the time a slow picture took is not spent on a
+    /// change that comes after it.
     pub(super) fn follow(&mut self, mut asking: Vec<f64>, slots: usize, rate: f32) {
-        let wanted = match slots < asking.len() {
+        self.at += (self.wanted - self.at) * f64::from(rate).clamp(0.0, 1.0);
+        self.wanted = match slots < asking.len() {
             true => {
                 let first = asking.select_nth_unstable_by(slots, f64::total_cmp).1;
                 first.max(1.0).recip()
             }
             false => 0.0,
         };
-        self.0 += (wanted - self.0) * f64::from(rate).clamp(0.0, 1.0);
     }
 
     /// The most of its detail a tree `distance` metres away may show.
     pub(super) fn share(&self, distance: f64) -> f32 {
-        let t = ((1.0 - CLEAR - distance * self.0) / (BAND - CLEAR)).clamp(0.0, 1.0) as f32;
+        let t = ((1.0 - CLEAR - distance * self.at) / (BAND - CLEAR)).clamp(0.0, 1.0) as f32;
         t * t * (3.0 - 2.0 * t)
     }
 }
@@ -53,6 +59,9 @@ mod tests {
         let mut edge = SlotEdge::default();
         edge.follow(vec![10., 40., 90.], 3, 1.0);
         assert!([10., 40., 90., 1e4].iter().all(|&d| edge.share(d) == 1.0));
+        edge.follow(vec![90., 40., 10.], 2, 1.0);
+        // However long that picture took, the change begins with the next.
+        assert_eq!(edge.share(90.), 1.0);
         edge.follow(vec![90., 40., 10.], 2, 1.0);
         assert_eq!(edge.share(90.), 0.0);
         assert_eq!(edge.share(61.), 1.0);
