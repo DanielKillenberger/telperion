@@ -167,6 +167,9 @@ pub(crate) struct ForestTree {
     /// 1080p-normalized projected height from the last classification
     /// (`0` when culled), which the hysteresis, glide and streaming read.
     pub(crate) norm_px: f64,
+    /// The most of its detail this tree may show where slots for detail run
+    /// short (`slot_edge`).
+    pub(crate) slot_share: f32,
     /// How far a promoted detail tree's foliage has glided from `Mid`'s share
     /// (`0`) to full density (`1`); zero whenever the tree is not Hero.
     pub(crate) hero_blend: f32,
@@ -402,6 +405,7 @@ impl ForestTree {
             last_tier: ForestTier::Culled,
             active_prefix,
             norm_px: 0.0,
+            slot_share: 1.0,
             hero_blend: 0.0,
             detail_blend: 0.0,
             hero_wind_blend: 0.0,

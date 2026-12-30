@@ -17,6 +17,8 @@ mod hero_pool;
 pub mod landscape;
 mod near_pack;
 mod near_wind;
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) mod pace;
 mod pack_cache;
 mod passes;
 mod placement;
@@ -25,6 +27,7 @@ mod reflection;
 mod renderer;
 mod shadow_pack;
 mod sky;
+mod slot_edge;
 mod streaming;
 #[cfg(test)]
 mod tally;

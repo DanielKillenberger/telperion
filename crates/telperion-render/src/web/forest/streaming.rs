@@ -193,7 +193,7 @@ impl WebForestRenderer {
     }
 
     /// Enables hysteresis (`hero_hold = 0.80`, `mid_hold = 0.85`), smooth
-    /// distance-coupled detail/foliage/wind glides (`0.06`/frame), and early
+    /// distance-coupled detail/foliage/wind glides (`Pace`), and early
     /// Hero pre-warming (`0.50`) so streamed trees upload quietly before the
     /// close-up ramp begins.
     #[wasm_bindgen(js_name = enableSmoothTransitions)]
@@ -203,7 +203,6 @@ impl WebForestRenderer {
             policy.hero_hold = 0.80;
             policy.mid_hold = 0.85;
             policy.hero_ramp = 0.25;
-            policy.hero_ramp_rate = 0.06;
             policy.prewarm = 0.50;
             policy.horizon_prefix = 0.015;
             live.forest.set_tier_policy(policy);

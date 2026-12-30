@@ -19,6 +19,7 @@ use crate::{
     device::{Gpu, RenderError, Result},
     forest::{
         landscape::{self, Stand},
+        pace::Pace,
         ForestRenderer, ForestTier, TreePlacement,
     },
     pass::attachment,
@@ -43,8 +44,6 @@ mod worker;
 /// IPC latency from straddling a 16.7 ms vsync and dropping frames, while still
 /// preventing unbounded GPU queue backlog.
 const MAX_IN_FLIGHT_FRAMES: u32 = 2;
-/// Bytes of near trees' detail one frame hands to the card.
-const NEAR_BYTES_PER_FRAME: usize = 2 * 1024 * 1024;
 
 /// Everything one forest canvas owns. Held behind a cell so disposal drops the
 /// device and surface cleanly with the page lifecycle.
@@ -61,6 +60,7 @@ struct LiveForest {
     compiling: Option<Rc<OnceCell<Result<()>>>>,
     /// Number of submitted GPU frames currently in flight.
     in_flight: Arc<AtomicU32>,
+    pace: Pace,
 }
 
 impl LiveForest {
@@ -71,7 +71,6 @@ impl LiveForest {
         let config = gpu.surface_config(&surface, width, height)?;
         surface.configure(&gpu.device, &config);
         let mut forest = ForestRenderer::new(gpu, canvas_format(&config));
-        forest.set_upload_budget(Some(NEAR_BYTES_PER_FRAME));
         let (colour, depth) = forest_attachments(&forest, width, height);
         let camera = Camera {
             position: Vec3::new(3.0, 5.5, 42.0),
@@ -90,6 +89,7 @@ impl LiveForest {
             stats: crate::ForestStats::default(),
             compiling: None,
             in_flight: Arc::new(AtomicU32::new(0)),
+            pace: Pace::default(),
         })
     }
 
@@ -157,10 +157,17 @@ impl LiveForest {
             },
         };
         let size = (self.config.width, self.config.height);
+        self.forest.set_pace(self.pace.step(seconds()));
         let stats = self.forest.draw(&self.camera, size, target);
         self.forest.gpu().queue.present(frame);
         Ok(stats)
     }
+}
+
+/// The page's clock.
+fn seconds() -> f64 {
+    let clock = web_sys::window().and_then(|window| window.performance());
+    clock.map_or(0.0, |clock| clock.now() / 1000.0)
 }
 
 /// Colour and depth attachments matching `forest.surface()` at `(width, height)`.

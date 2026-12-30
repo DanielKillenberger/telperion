@@ -15,6 +15,7 @@ use crate::{
         hero_pool::Placing,
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowFootprint,
+        slot_edge,
         tree::{active_foliage_count_for, WIDE_SHADOW_TEXEL_M},
         ForestTier,
     },
@@ -622,11 +623,19 @@ impl ForestRenderer {
         let mut hero_candidates: Vec<(usize, f64)> = Vec::new();
 
         let mut norms = Vec::with_capacity(n);
-        let rank_hold = if self.policy.forced.is_none() && self.policy.hero_hold < 1.0 {
-            self.policy.hero_hold * self.policy.hero_hold
-        } else {
-            1.0
+        let glides = self.policy.forced.is_none()
+            && self.policy.hero_ramp > 0.0
+            && self.policy.hero_ramp_rate > 0.0;
+        let hold = match self.policy.forced {
+            Some(_) => 1.0,
+            // Detail is already gone where a glide's slots change hands.
+            None if glides => self.policy.hero_hold.max(slot_edge::HOLD),
+            None => self.policy.hero_hold.min(1.0),
         };
+        let rank_hold = hold * hold;
+        let asks_from = self.policy.hero_px * super::streaming::PREWARM_UPLOAD;
+        let mut asking = Vec::new();
+        let mut distances = Vec::with_capacity(n);
         for (i, tree) in self.trees.iter().enumerate() {
             let c = self.policy.classify_with(
                 tree.world_bounds,
@@ -641,6 +650,11 @@ impl ForestRenderer {
             // A tree a falling one can reach is drawn in detail, so its
             // limbs take the blow (`felling`).
             let pressed = self.under_fall(i);
+            let distance = if pressed { 0.0 } else { c.dist_sq.sqrt() };
+            if glides && tier != ForestTier::Culled && (pressed || c.norm_px >= asks_from) {
+                asking.push(distance);
+            }
+            distances.push(distance);
             if pressed
                 && matches!(tier, ForestTier::Mid | ForestTier::Far)
                 && self.policy.forced.is_none()
@@ -702,6 +716,14 @@ impl ForestRenderer {
 
         hero_candidates.sort_by(|a, b| a.1.total_cmp(&b.1));
         let cap = self.policy.max_heroes;
+        let rate = match self.frame_index {
+            0 | 1 => 1.0,
+            _ => self.policy.hero_ramp_rate,
+        };
+        self.slot_edge.follow(asking, cap, rate);
+        for (tree, distance) in self.trees.iter_mut().zip(distances) {
+            tree.slot_share = self.slot_edge.share(distance);
+        }
         let mut heroes: Vec<usize> = hero_candidates.iter().take(cap).map(|&(i, _)| i).collect();
         for &(i, _) in hero_candidates.iter().skip(cap) {
             tiers[i] = ForestTier::Mid;
@@ -712,11 +734,7 @@ impl ForestRenderer {
         // below `hero_hold` while still blended above `Mid`, holding its slot
         // inside `cap` until `glide_hero` ramps its detail/wind/foliage back to `Mid`.
         let mut retiring = Vec::new();
-        if self.policy.forced.is_none()
-            && self.policy.hero_ramp > 0.0
-            && self.policy.hero_ramp_rate > 0.0
-            && cap > 0
-        {
+        if glides && cap > 0 {
             for (i, tree) in self.trees.iter().enumerate() {
                 if tree.last_tier == ForestTier::Hero
                     && (tree.hero_blend > 1e-4

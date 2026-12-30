@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Trees fill in as you walk to them in the landscape page
+
+**A tree some 40 metres ahead no longer gains its twigs and small leaves all at once.** They come in over the last third of the way there. You change no code, and no tree changes.
+
+- **While 16 trees or fewer are near, each shows what it did.** In a dense stand the trees from about 30 metres on now show less of their finest twigs than before.
+- **Detail takes 0.6 seconds to come in on every machine.** It was twice as fast at 120 pictures a second as at 60.
+
 ### Trees in Unreal bear their fruit
 
 **Cherries, coconuts, pods and cones now show in Unreal in the season they show in the browser.** This is for the Unreal plugin. Until now it drew the flowers alone. You change no code.

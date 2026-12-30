@@ -22,6 +22,7 @@ use crate::{
         pack_cache::BatchState,
         reflection::PlanarReflection,
         shadow_pack::ShadowState,
+        slot_edge::SlotEdge,
         terrain::{TerrainGpu, TerrainPipelines},
         tree::ForestTree,
         undergrowth::{UndergrowthGpu, UndergrowthPipelines},
@@ -116,6 +117,7 @@ pub struct ForestRenderer {
     pub(super) trees: Vec<ForestTree>,
     pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
+    pub(super) slot_edge: SlotEdge,
     /// The detail factor: how many times as wide on screen a group of leaves
     /// grows before it splits, and how many times as far a leaf's shape may
     /// be off, as at the finest, 1. It may change between any two frames.
@@ -273,6 +275,7 @@ impl ForestRenderer {
             trees: Vec::new(),
             bounds: None,
             policy,
+            slot_edge: SlotEdge::default(),
             coarser: COARSER,
             wind_time: 0.0,
             wind_revision: 0,
@@ -649,6 +652,14 @@ impl ForestRenderer {
             self.foliage_selector.invalidate();
             self.curve_arena.invalidate();
         }
+    }
+
+    /// Sets what the next picture may change of near trees' detail: the
+    /// largest step of its fade and the bytes written to the card.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn set_pace(&mut self, (rate, bytes): (f32, usize)) {
+        self.policy.hero_ramp_rate = rate;
+        self.set_upload_budget(Some(bytes));
     }
 
     pub fn tier_policy(&self) -> TierPolicy {
