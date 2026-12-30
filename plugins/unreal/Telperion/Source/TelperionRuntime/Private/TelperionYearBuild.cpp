@@ -43,6 +43,13 @@ namespace
         return false;
     }
 
+    double SeasonNow(const TelperionSession* Session, uint32 Age, float SeasonFraction)
+    {
+        TelperionSeasonState State{};
+        telperion_session_season_state(Session, static_cast<double>(Age - 1u) + SeasonFraction, &State);
+        return State.season_now;
+    }
+
     bool MakeSolver(const FTelperionMesh& Mesh, FTelperionWindSolver& Out)
     {
         TelperionWindSolver* Raw = nullptr;
@@ -119,6 +126,7 @@ bool FTelperionYear::MakeCuts(TelperionSession* Session, const FTelperionYearReq
         return false;
     }
     FTelperionDraftSettings Own = Request.Draft;
+    Own.SeasonNow = SeasonNow(Session, Age, Request.SeasonFraction);
     Own.HoldNoMeshes();
     for (const FTelperionCut& Asked : Request.Cuts)
     {
@@ -184,7 +192,9 @@ bool FTelperionYear::Build(TelperionSession* Session, const FTelperionYearReques
     FTelperionGrowthTransition Transition;
     bAnimated = Request.Shown.IsValid() && Request.ShownAge > 0u && Age == Request.ShownAge + 1u &&
         Transition.Prepare(Request.Shown.Get(), Mesh.Get());
-    return Draft.Fill(Mesh.Get(), Request.Draft, bAnimated ? &Transition : nullptr, telperion_wind_limb_count(Solver.Get()))
+    FTelperionDraftSettings Settings = Request.Draft;
+    Settings.SeasonNow = SeasonNow(Session, Age, Request.SeasonFraction);
+    return Draft.Fill(Mesh.Get(), Settings, bAnimated ? &Transition : nullptr, telperion_wind_limb_count(Solver.Get()))
         || Failed(TEXT("Marshalling the tree"));
 }
 

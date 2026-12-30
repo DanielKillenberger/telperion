@@ -531,6 +531,12 @@ private:
     void CommitCutWood(const FTelperionTreeDraft& Draft);
     void CommitElements(FTelperionTreeDraft& Draft);
     void CommitFoliage(FTelperionTreeDraft& Draft);
+    /** The texture its flowers' year is read from, and what keeps its fruit gliding (TelperionFruit.h). */
+    void CommitFruit(struct FTelperionFruitDraft& Draft);
+    void BindFruit();
+    void MoveFruit(float DeltaTime);
+    TSharedPtr<const class FTelperionFruit, ESPMode::ThreadSafe> Fruit;
+    TSharedPtr<class FTelperionFruitGlide> FruitGlide;
     void MakeShadowPieces(const FTelperionTreeDraft& Draft);
     void ApplyShadowPieceVisibility();
     /** The tree on screen: its rest geometry, and the keys of the element meshes it is drawn with. */
@@ -544,6 +550,8 @@ private:
     int32 GrowthBarkIndex = INDEX_NONE;
     void RebuildLimbCapsules();
     void ApplySeasonalMaterialState();
+    /** Whether a flower, or a fruit, is there this day of the year. */
+    bool ShowsFlowers() const;
     /** Leaves farther than this many centimetres stand still and at their built size; 0 moves all of them. */
     int32 LeafMotionDistance() const;
     /** Farther than this many centimetres wood and flowers stand still; 0 moves all of them. */
@@ -610,7 +618,7 @@ private:
     bool bLeafRtColorBound = false;
     FLinearColor LastBoundLeafPhase = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
     FLinearColor LastBoundSeasonLeaf = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
-    FLinearColor LastBoundFlowerSeason = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
+    FLinearColor LastBoundFlowerClock = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
     FLinearColor LastBoundLeafRtColor = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
 
     UPROPERTY()
@@ -636,6 +644,10 @@ private:
     TObjectPtr<UTexture2D> LimbPoseTexturePrev = nullptr;
 
     int32 LimbPoseTextureWidth = 0;
+
+    /** On a tree that flowers. */
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> FruitTexture = nullptr;
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> BarkMID = nullptr;

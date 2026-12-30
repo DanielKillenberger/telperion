@@ -17,10 +17,117 @@ pub(super) struct Ovary {
     /// How much of its scales stays, and how far they stand open.
     pub held: f64,
     pub open: f64,
+    /// The size it comes to, as a share of its flower's.
+    pub sets: f64,
 }
 
 pub(super) fn active(p: &BloomParams) -> bool {
     p.fruits()
+}
+
+/// When the fruit of one flower sets, ripens and falls, in shares of the time
+/// from its flower's fading to the next year's.
+pub(super) struct Course {
+    life: f64,
+    year: f64,
+    ripe: f64,
+    falls: f64,
+    /// When it starts to go: all of it is gone `half` later.
+    goes: f64,
+    half: f64,
+}
+
+impl Course {
+    /// That of a fruit that falls at the age `falls`, or within the year.
+    pub(super) fn of(p: &BloomParams, falls: Option<f64>) -> Self {
+        let life = p.life();
+        let year = 1. - FADES * life;
+        // It opens and it goes as fast as one that is gone within the year.
+        let half = 0.5 * p.hangs();
+        let (ripe, falls, goes) = match falls {
+            Some(falls) => {
+                let falls = (falls - FADES * life) / year;
+                let ripe = p.fruit_ripening * (p.persistence - FADES * life) / year;
+                (ripe, falls, falls - half)
+            }
+            None => {
+                let ripe = p.fruit_ripening;
+                (ripe, ripe + 2. * half, ripe + half)
+            }
+        };
+        Self {
+            life,
+            year,
+            ripe,
+            falls,
+            goes,
+            half,
+        }
+    }
+
+    /// The years since its flower opened, at `u` of its course.
+    fn age(&self, u: f64) -> f64 {
+        FADES * self.life + u * self.year
+    }
+
+    /// The age at which it is gone.
+    pub(super) fn gone(&self) -> f64 {
+        self.age(self.goes + self.half)
+    }
+
+    /// The ages at which anything about the flower or its fruit begins to
+    /// change or stops, in order, from its opening until its petals and its
+    /// fruit are both gone.
+    pub(super) fn turns(&self, p: &BloomParams) -> Vec<f64> {
+        let (life, gone) = (self.life, self.gone());
+        let end = gone.max(life);
+        let sheds = p.persistence * self.falls;
+        let of_fruit = [
+            0.5 * self.ripe,
+            0.9 * self.ripe,
+            self.ripe,
+            self.ripe + self.half,
+            self.goes,
+            sheds,
+            sheds + self.half,
+        ];
+        let of_flower = [0., super::GROW * life, (1. - super::GROW) * life, life];
+        let mut turns: Vec<_> = of_flower
+            .into_iter()
+            .chain(of_fruit.map(|u| self.age(u)))
+            .chain([gone])
+            .filter(|t| *t < end - 1e-9)
+            .collect();
+        turns.push(end);
+        turns.sort_by(f64::total_cmp);
+        turns.dedup_by(|a, b| *a - *b < 1e-9);
+        turns
+    }
+
+    /// The ovary `elapsed` years after its flower opened, where it comes to
+    /// `set` of the flower's own size.
+    pub(super) fn ovary(&self, p: &BloomParams, elapsed: f64, set: f64) -> Ovary {
+        let u = (elapsed - FADES * self.life) / self.year;
+        let grown = smooth(u / (0.9 * self.ripe));
+        let scale = set * (grown * (1. - smooth((u - self.goes) / self.half)));
+        let weighs = |scale: f64| load(p.petal_length * p.ovary_expansion * scale, p.solid());
+        Ovary {
+            scale,
+            set,
+            grown,
+            ripe: smooth((u - 0.5 * self.ripe) / (0.5 * self.ripe)),
+            load: weighs(scale),
+            borne: weighs(set * grown),
+            held: 1. - smooth((u - p.persistence * self.falls) / self.half),
+            open: smooth((u - self.ripe) / self.half),
+            sets: 0.,
+        }
+    }
+}
+
+/// The share of its flower's size the fruit of the floret keyed `key` comes to.
+pub(super) fn sets(p: &BloomParams, key: u64) -> f64 {
+    presence(p.fruit_set, unit(key, FRUIT_SET))
 }
 
 /// The ovary of the floret keyed `key` that opens at `opening` of the spread,
@@ -31,42 +138,15 @@ pub(super) fn develop(
     (now, stay): (f64, Option<Stay>),
     vigour: f64,
 ) -> Ovary {
-    let life = p.life();
-    let offset = opening * (p.lasts - life);
+    let offset = opening * (p.lasts - p.life());
     let stay = stay.map(|stay| stay.of(offset));
     let elapsed = match stay {
         Some(stay) => stay.age - offset,
         None => (now - p.opens - offset).rem_euclid(1.),
     };
-    let year = 1. - FADES * life;
-    let u = (elapsed - FADES * life) / year;
-    // It opens and it goes as fast as one that is gone within the year.
-    let half = 0.5 * p.hangs();
-    let (ripe, falls) = match stay {
-        Some(stay) => (
-            p.fruit_ripening * (p.persistence - FADES * life) / year,
-            (stay.falls - FADES * life) / year,
-        ),
-        None => (p.fruit_ripening, p.fruit_ripening + 2. * half),
-    };
-    let set = vigour * presence(p.fruit_set, unit(key, FRUIT_SET));
-    let grown = smooth(u / (0.9 * ripe));
-    let goes = match stay {
-        Some(_) => falls - half,
-        None => ripe + half,
-    };
-    let scale = set * (grown * (1. - smooth((u - goes) / half)));
-    let weighs = |scale: f64| load(p.petal_length * p.ovary_expansion * scale, p.solid());
-    Ovary {
-        scale,
-        set,
-        grown,
-        ripe: smooth((u - 0.5 * ripe) / (0.5 * ripe)),
-        load: weighs(scale),
-        borne: weighs(set * grown),
-        held: 1. - smooth((u - p.persistence * falls) / half),
-        open: smooth((u - ripe) / half),
-    }
+    let sets = sets(p, key);
+    let ovary = Course::of(p, stay.map(|stay| stay.falls)).ovary(p, elapsed, vigour * sets);
+    Ovary { sets, ..ovary }
 }
 
 pub(super) fn load(radius: f64, aspect: f64) -> f64 {
@@ -84,7 +164,7 @@ const BRIEFEST: f64 = 0.04;
 
 impl BloomParams {
     /// How long one flower lives, a share of the year.
-    fn life(&self) -> f64 {
+    pub(super) fn life(&self) -> f64 {
         self.lasts * (1. - 0.5 * self.stagger)
     }
 

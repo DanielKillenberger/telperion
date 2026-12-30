@@ -23,6 +23,7 @@ struct float3x3 {
 };
 static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 static float3 lerp(float3 a, float3 b, float t) { return a + (b - a) * t; }
+static float clamp(float v, double low, double high) { return std::clamp(v, float(low), float(high)); }
 static float max(float a, double b) { return std::max(a, float(b)); }
 static float min(double a, float b) { return std::min(float(a), b); }
 
@@ -74,6 +75,19 @@ int main() {
                         };
                         for (float share : {1.f, 0.7f, 0.04f}) {
                             far.hold(wgsl::pedicel_vertex(seat, frame, ring, side, share), plugin(-1, share));
+                            // One that bears a fruit, a light one and a heavy one, and one that bears a cone.
+                            const float2 name{-1, float(6 * ring + side)};
+                            const float along = TelperionPedicelRing(ring, stalk.z * std::min(10 * share, 1.f), stalk.w * share).x;
+                            for (float load : {0.4f, 30.f}) {
+                                auto own = plugin(-1, share);
+                                own.At = own.At + TelperionFruitStalk(heading, own.Normal, along, stalk, load, 0.8f) * share;
+                                far.hold(wgsl::stalk_vertex(name, seat, frame, 1, share, 0.8f, load), own);
+                            }
+                            auto own = plugin(-1, share);
+                            auto theirs = wgsl::pedicel_vertex(seat, frame, ring, side, share);
+                            theirs.at = theirs.at + wgsl::cone_stalk(frame, ring, side, share);
+                            own.At = own.At + TelperionConeStalk(frame[0], heading, frame[2], ring, side, share, stalk);
+                            far.hold(theirs, own);
                         }
                         // Only a pedicel ends in a calyx.
                         if (ring > 8) continue;

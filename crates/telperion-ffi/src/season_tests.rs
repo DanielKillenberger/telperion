@@ -43,7 +43,7 @@ impl Grown {
     }
 
     /// The whole year's mesh, its twigs as they stand at `at`.
-    fn seasonal_at(&self, at: f64) -> Box<TelperionMesh> {
+    pub(crate) fn seasonal_at(&self, at: f64) -> Box<TelperionMesh> {
         let mut mesh = ptr::null_mut();
         unsafe {
             let built = telperion_session_build_seasonal_mesh(self.0, at, 0.0, 1.0, 0, &mut mesh);

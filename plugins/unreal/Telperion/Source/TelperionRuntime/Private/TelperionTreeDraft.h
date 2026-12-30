@@ -3,6 +3,7 @@
 #include "ProceduralMeshComponent.h"
 #include "TelperionDefaultMaterials.h"
 #include "TelperionElementDraft.h"
+#include "TelperionFruit.h"
 #include "TelperionGrowthTransition.h"
 
 /** The coarsest leaf level, as the merged shadow pieces repeat it. */
@@ -22,6 +23,8 @@ struct FTelperionDraftSettings
 {
     int32 Seed = 0;
     float LodPixelError = 1.0f;
+    /** The time of year the fruit is first laid for. */
+    double SeasonNow = 0.0;
     bool bStaticWood = true;
     bool bCoarseWood = true;
     bool bShadowPieces = false;
@@ -164,6 +167,7 @@ struct FTelperionTreeDraft
     FTelperionInstances Leaves;
     FTelperionInstances Flowers;
     FTelperionInstances Rachises;
+    FTelperionFruitDraft Fruit;
     TArray<FTelperionShadowPiece> ShadowPieces;
     TArray<FTelperionFoliageItem> RestLeaves;
     TArray<FTelperionFoliageItem> RestFlowers;
