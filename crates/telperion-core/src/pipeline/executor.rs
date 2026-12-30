@@ -102,10 +102,11 @@ impl Grown {
         let (raw_element, twig) = planned(&inputs)?;
         let (element, axis, _) = super::stage::leaf_element(&tree, &inputs.plan, raw_element)?;
         let reference = Reference::grown(&tree, inputs.plan.reach.clone()?);
+        let sheet = inputs.plan.canopy.leaflet_join > 0.;
         Ok(Expansion {
             tree,
             inputs,
-            element: super::foliage::complete(element, axis.mates()),
+            element: super::foliage::complete(element, axis.mates(), sheet),
             twig,
             reference,
         })

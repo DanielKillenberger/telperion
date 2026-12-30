@@ -68,7 +68,7 @@ fn a_step_hides_the_sky_of_the_finest_and_wears_its_surface() {
 #[test]
 fn a_ladder_of_parts_has_no_gap_below_its_finest() {
     for (id, e) in elements() {
-        let e = complete(e, 1);
+        let e = complete(e, 1, false);
         e.validate().unwrap();
         assert!(e.levels.len() <= MOST, "{id}");
         let shoot = Shoot::of(&e, 1).unwrap();
@@ -114,7 +114,7 @@ fn a_leaf_hides_as_much_sky_at_every_level() {
         f.age = f.age.min(8.);
         // As a shoot, and as one of the leaves placed one by one.
         for mates in [1, 5] {
-            let e = complete(own_element(&f), mates);
+            let e = complete(own_element(&f), mates, false);
             e.validate().unwrap();
             let sky = Sky::over(&e.positions, &e.indices);
             let cut = Cut::of(&e);
@@ -191,7 +191,7 @@ fn a_blade_faces_as_its_part_does() {
 #[test]
 fn no_buffer_carries_what_is_never_drawn() {
     for (id, raw) in elements() {
-        let e = complete(raw.clone(), 1);
+        let e = complete(raw.clone(), 1, false);
         let finest = 1 + *raw.indices.iter().max().unwrap() as usize;
         assert_eq!(e.indices, raw.indices, "{id}");
         assert_eq!(e.positions[..finest], raw.positions[..finest], "{id}");
@@ -220,11 +220,25 @@ fn a_leaf_alone_starts_at_its_share_of_a_shoot() {
     f.canopy.axillary_flush = 1.;
     let own = own_element(&f);
     let counts = |mates| -> Vec<_> {
-        let e = complete(own.clone(), mates);
+        let e = complete(own.clone(), mates, false);
         e.levels.iter().map(|l| l.indices.len() / 3).collect()
     };
     let (alone, mate) = (counts(1), counts(5));
     assert!(5 * alone[0] > START, "{alone:?}");
     assert!(5 * mate[0] <= START, "{mate:?}");
     assert_eq!(alone.last(), mate.last());
+}
+/// A shoot of appressed scales has a core, whose rings repeat a coordinate as a
+/// joined leaf's fingers do. It is none, so its levels keep their distances.
+#[test]
+fn a_shoot_with_a_core_is_drawn_from_where_it_was() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 8.;
+    f.element.scale_appress = 0.9;
+    let own = own_element(&f);
+    let far = |e: &Element| -> Vec<_> { e.levels.iter().map(|l| l.deviation).collect() };
+    let drawn = crate::mesh::drawn(&f).unwrap().foliage.element;
+    assert_eq!(far(&drawn), far(&stepped(own.clone(), 1)));
+    // Measured as a sheet it would be drawn from elsewhere.
+    assert_ne!(far(&drawn), far(&complete(own, 1, true)));
 }
