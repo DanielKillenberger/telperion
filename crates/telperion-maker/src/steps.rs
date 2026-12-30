@@ -115,13 +115,14 @@ impl<H: Hands> Maker<'_, H> {
     /// Reads what each parameter does to the trees this one starts from.
     pub async fn learnt(&self, making: &mut Making) -> Result<(), Stop> {
         let (at, from) = (self.hands.now(), making.set.from.clone());
+        let named = |s: &&Start| from.iter().any(|(id, _)| *id == s.id);
+        // A tree taken up again may come from starts that have all gone since.
+        if !self.shelf.starts.iter().any(|s| named(&s)) {
+            starts::named(&self.shelf.starts, starts::first(&from))?;
+        }
         let mut learnt = Ok(());
-        for (id, _) in &from {
-            // A tree taken up again may come from a start that has gone since.
-            learnt = match starts::named(&self.shelf.starts, id) {
-                Ok(start) => self.hands.learn(start, &self.shelf.rows).await,
-                Err(why) => Err(why),
-            };
+        for start in self.shelf.starts.iter().filter(named) {
+            learnt = self.hands.learn(start, &self.shelf.rows).await;
             if learnt.is_err() {
                 break;
             }
