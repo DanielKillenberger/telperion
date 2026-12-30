@@ -128,9 +128,9 @@ The same seed grows a slightly different tree, a saved one too. These are the el
 | European beech | 79,760 → 80,544 | 9.6 → 9.6 | as the oak, and no small blades at the foot of a leaf |
 | Silver birch | 222,520 → 225,240 | 12.4 → 12.4 | as the oak |
 | Japanese maple | 93,744 → 98,373 | 6.7 → 6.8 | as the oak, with more and smaller leaves |
-| Weeping willow | 353,060 → 389,660 | 10.4 → 10.4 | as the maple |
+| Weeping willow | 353,060 → 389,655 | 10.4 → 10.4 | as the maple |
 | Yoshino cherry | 4,882 → 5,026 | 6.6 → 6.7 | as the oak |
-| Norway spruce | 208,982 → 213,141 | 17.9 → 17.9 | as the oak |
+| Norway spruce | 208,982 → 213,142 | 17.9 → 17.9 | as the oak |
 | Scots pine | 59,166 → 64,702 | 14.9 → 15.0 | as the oak, and a little fuller |
 | Date palm | 14,370 → 14,370 | 21.2 → 21.1 | its crown stands turned about its trunk |
 | Telperion | 119,152 → 119,777 | 33.3 → 33.3 | as the oak |

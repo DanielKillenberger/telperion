@@ -280,7 +280,7 @@ This is for Rust.
 
 #### The engine's file is about as large as before
 
-`telperion.wasm` has 1.95 MB where 0.7.0 had 1.99, with all that is new in it. As a gzip download it is 4 % larger, 853 KB for 817.
+`telperion.wasm` has 1.97 MB where 0.7.0 had 1.99, with all that is new in it. As a gzip download it is 6 % larger, 863 KB for 817.
 
 #### Flowers and fruit in Unreal cost less, and still much
 
