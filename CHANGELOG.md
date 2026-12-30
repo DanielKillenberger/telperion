@@ -23,6 +23,12 @@
 
 ### A leaf keeps its colour for life
 
+**Leaves no longer change colour as a tree grows or goes through its year.** Until now practically every leaf of a birch or an oak took another shade whenever the tree gained or lost some.
+
+- **It holds in the Studio, in a forest and in three.js.** Which leaves are left out from afar stays the same as well. Unreal is unchanged.
+- **Each leaf has another shade, bend and mirroring than before**, once. The range of colours is the same.
+- **A leaf stands up to a millimetre or so from where it stood and is up to 0.8 % larger or smaller**, for its number is kept in the bits it already had. A tree takes no more memory, but for a moment while one is made ready to be cut.
+- **New: `leafKey(leafWords(leaves, i))`** is that number, one of 1,024. Many leaves share one, so never look a leaf up by it.
 - **If you read the steps of a tree yourself**, `foliage.placements` of a step is now `foliage.keys`. [What to change](docs/migration-next.md).
 
 ### A leaf seen from close by has no see-through patches
