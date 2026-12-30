@@ -52,4 +52,6 @@ A twig seen close shows where its leaves sit: a narrow ring at each joint, and t
   | with the joints | 1.61 | 2.45 | .83 (± .05) | 5 / 20 of 25 |
 
   The joints add nothing that can be told from chance, the test passes as it stands, and nothing is built for it here (host, 30 Dec 2026).
+- `the_sun_reaches_a_maples_steps_as_the_maple` is red with the joints. The one tree it asks reads .90 of its own sun, a hair past the tenth allowed. Over 24 maples the mean moves from .933 to .928, and 17 of 24 keep the bar where 21 did. The test stays as it is until the owner has said whether it asks the mean of 24 trees, as for the pine (host, 30 Dec 2026).
+- A flower stayed on bark a saw had taken, where the plane passed just under the fork a limb leaves from. Master had the fault too. It is repaired here, in `left_by_the_saws`.
 - How a shoot of one internode bends at its foot is a spec of its own, `a-shoot-of-one-internode-bends-at-its-joint` (it was R8 here; host, 30 Dec 2026).

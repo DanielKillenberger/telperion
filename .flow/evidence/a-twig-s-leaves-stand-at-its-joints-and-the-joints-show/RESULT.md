@@ -27,6 +27,17 @@ The outline of the step of 0.28 m groups may lie 2.38 pixels off the full tree's
 - **The joints change the step's worst side by -0.04 pixels** (± 0.05). The mean of the eight sides is 0.044 higher (± 0.016): small, and perhaps not chance.
 - Three quarters of the parts of the outline that lie off are within 1.5 pixels and one in a hundred is past 6: leaves that moved, none that went.
 
+## The sun on a maple's steps
+
+`the_sun_reaches_a_maples_steps_as_the_maple` asks one named maple of 15 years. With the sun beyond the tree its steps take .90 of the maple's own sun, .94 on master. A tenth is allowed, so it is red by a hair. Over seeds 1 to 24, each tree being the mean of its steps:
+
+| | Sun beyond | Sun behind | Worst tree, 1 is the bar | Within the bar |
+|---|---|---|---|---|
+| Master b0f39a472 | .933 | 1.071 | 1.15 | 21 of 24 |
+| Joints | .928 | 1.072 | 1.10 | 17 of 24 |
+
+The mean moves by half a hundredth. The test is as it was. The owner is asked whether it should ask the mean of 24 trees.
+
 ## Tests that ask in a new form
 
 - `a_tree_cut_to_its_last_leaf_bears_none` named the last leaf's place in metres. It asks the tree for its lowest leaf now, because leaves moved.
