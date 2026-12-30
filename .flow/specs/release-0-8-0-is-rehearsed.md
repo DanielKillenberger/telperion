@@ -42,6 +42,7 @@ The pull request that raises the version to 0.8.0 takes minutes. The package has
 - **Three steps of trees of 40 years are allowed a little more** (owner, 30 Dec 2026: "Yes, these three entries only (recommended)"): 3 pixels at the top of the oak at 0.80 m and of the cherry at 0.28 m, not 2, and 2.3 for the outline of the birch at 1.13 m, not 2. The oak and the cherry are the one outlier of ten; the birch's outline is rougher on all ten seeds than in 0.7.0, which the same spec is to cure.
 - **One more step of the cherry, with WebGPURenderer alone** (owner, 30 Dec 2026: "Yes, 4 pixels for this one cherry step in WebGPU (recommended)"): the top at 0.28 m reads 4 of 145 on the shipped tree of 40 years and 1 on the nine others. All five allowances hold for the shipped seed alone.
 - **The cure for cut trees comes into this release** (host, 30 Dec 2026): `a-cut-twig-bears-what-it-has-room-for`, reviewed on its own. It changes no tree that was never cut, so the steps, the bake and the explorer's pictures, all of uncut trees, were not drawn again after it.
+- **Trees in full bloom can fill the card's memory in Unreal** (host, 30 Dec 2026): measured by another builder in a packaged game, and told in the changelog and the Unreal page with the two settings that help. The cure is for the next version.
 
 ## Outcome
 
@@ -52,8 +53,8 @@ The pull request that raises the version to 0.8.0 takes minutes. The package has
 - **R6, stumbles mended:** the README did not say that a tree can be cut, no page said whether `fall(seconds)` wants a step or a running time, and nothing told somebody with a saved tree to go through `open`.
 - **The release's own checks, on the head that raises the version, 30 Dec 2026:**
   - Unreal's picture check passes in every row. Of the twelve groups of tree checks ten pass (Blossoms 5, FarFlowers 15, Fruit 10, Picture 5, Levels 28, Families 11, Wind 4, Pose 11, Years 115, Cuts 73 lines). Start fails in one line of 53, "and the tree stands in it", a season set while the tree still grows; `b65e9ced2`, master, fails the same one. Autumn fails in one of 7, the oak's ray-traced shadow, as in `an-oak-s-ray-traced-shadow-thins-with-its-crown`.
-  - The zip named 0.8.0, built from `d4bd9a961`, opens in the Blank project: the cherry of 0.7.0 bears fruit and the sawn oak falls. Packaged as a Linux game the project opens its level at once, and the oak and the cherry stand soon after, the cherry from a JSON file inside the package. No cut was tried in the packaged game.
-  - The tree maker's twenty starts were read with this engine; the trees are the repository's own. A parameter's step is scaled by its range over all starts, so one changed tree changes every reading. The explorer's opening pictures are drawn anew: the same 59 trees, their twigs finer.
+  - The zip named 0.8.0, built from `3f3a3b41e` (sha256 `daffe27fb46eb26a1a16d18c6202616dde3eca21701d39b5fbde3d6dd6add6e0`), opens in the Blank project: the cherry of 0.7.0 bears fruit and the sawn oak falls. Packaged as a Linux game the project opens its level at once, and the oak and the cherry stand soon after, the cherry from a JSON file inside the package. No cut was tried in the packaged game.
+  - The tree maker's twenty starts were read with this engine, and again on `3f3a3b41e` with the cure in, where only the engine's number changed; the trees are the repository's own. A parameter's step is scaled by its range over all starts, so one changed tree changes every reading. The explorer's opening pictures are drawn anew: the same 59 trees, their twigs finer.
 
 ## Friction
 
