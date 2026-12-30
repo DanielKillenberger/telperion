@@ -11,6 +11,8 @@ When a trunk's leading bud gives way and a second shoot takes over beside it, a 
 
 **The teak is not such a species (25 Dec 2026).** For some hours this spec said it was, because the photographed trunk was read as parting at about 4 m into two equal leaders. Enlarged, a seam runs between two stems down to the ground: it is a tree of two stems from one foot. The owner pointed out that stems were built before, and they were: `basitony` (`basitony-multistem`) and its companions (`multi-stem-shrub-root-crown-and-basal-renewal`). No version or sweep of the teak had used them. They are being tried on the teak now.
 
+**The beech is not such a species either (30 Dec 2026).** The parameter was built again on current master for a beech whose crown would not close, with R5 and R7 in it. It closed the crown only together with a rule that keeps forks off the lower trunk, and a beech with other values in existing rows closes its crown without it: [FREE-BEECH.md](../../evidence/a-beech-s-limbs-are-measured-against-scanned-beeches/FREE-BEECH.md). The code is `fork-trial.diff` beside that paper.
+
 ## What the trial found
 
 Branch `a-forked-trunk-keeps-two-equal-stems` (c84be0ba6), `.flow/evidence/a-forked-trunk-keeps-two-equal-stems/R1.md` and `LIMBS.md`, 24 Dec 2026:
