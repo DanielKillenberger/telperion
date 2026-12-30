@@ -39,10 +39,14 @@ pub(in crate::forest) const FLAG_TRUNK_COLLARS: u32 = 16;
 const FLAG_DEAD: u32 = 0x4000_0000;
 const FLAG_RELIEF_RUN: u32 = 0x8000_0000;
 pub(super) const FLAG_FIBRE: u32 = 0x2000_0000;
+/// The span closes an end a blade cut: a face across the last ring, and no point.
+pub(super) const FLAG_SAWN: u32 = 0x1000_0000;
+/// A span that such an end's saw comes near to.
+const FLAG_BY_SAW: u32 = 0x0800_0000;
 /// The bits between a segment's limb and its flags, which no packer sets.
-pub(in crate::forest) const FLAGS_UNUSED: u32 = 0x1F00_0000;
+pub(in crate::forest) const FLAGS_UNUSED: u32 = 0x0700_0000;
 /// The largest limb below the flags; the shader reads its low 16 bits.
-const MAX_LOCAL_LIMB: u32 = 0x001F_FFFF;
+const MAX_LOCAL_LIMB: u32 = 0x0007_FFFF;
 
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -369,7 +373,9 @@ pub(crate) fn pack_tree_curve(
         let fillet = curve.fillet(run.first);
         let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
-        let closed = closed(run, src);
+        let cut = sawn(curve, run_idx, src);
+        let sawn = cut.is_some();
+        let closed = cut.or_else(|| closed(curve, run_idx, src));
         let src = closed.as_deref().unwrap_or(src);
         let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y, sites, fillet, false);
         if kept.len() < 2 {
@@ -400,11 +406,15 @@ pub(crate) fn pack_tree_curve(
             flags |= FLAG_RELIEF_RUN;
         }
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
+        let first = segments.len();
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
                 p0: base + k,
                 flags,
             });
+        }
+        if sawn {
+            by_the_saw(&points, &mut segments[first..]);
         }
     }
     directory.append(&mut points, &mut segments);
@@ -438,9 +448,8 @@ fn drawn(run: &CurveRun) -> (usize, usize) {
 /// wider than a shoot does, whose own emitter closes it: a strip is drawn to it
 /// from the last ring, or one would see into the wood there. A whole trunk's top
 /// lies in its crown.
-fn closed(run: &CurveRun, points: &[CurvePoint]) -> Option<Vec<CurvePoint>> {
-    /// The shader draws no span of no length.
-    const PAST: f64 = 1e-3;
+fn closed(curve: &Curve, k: usize, points: &[CurvePoint]) -> Option<Vec<CurvePoint>> {
+    let run = &curve.runs[k];
     let end = *points.last()?;
     let faced = run.cut || run.section.is_some();
     let least = if faced {
@@ -453,12 +462,74 @@ fn closed(run: &CurveRun, points: &[CurvePoint]) -> Option<Vec<CurvePoint>> {
     }
     let mut out = points.to_vec();
     out.push(CurvePoint {
-        centre: end.centre + end.normal.cross(end.binormal) * PAST,
-        along: end.along + PAST,
         radius: 0.0,
-        ..end
+        ..past(&end)
     });
     Some(out)
+}
+
+/// The place just past `end` on its limb: the shader draws no span of no length.
+fn past(end: &CurvePoint) -> CurvePoint {
+    const PAST: f64 = 1e-3;
+    CurvePoint {
+        centre: end.centre + end.normal.cross(end.binormal) * PAST,
+        along: end.along + PAST,
+        ..*end
+    }
+}
+
+/// `points` as `closed` gives them, where a blade cut run `k`: the shader draws
+/// a face there (`FLAG_SAWN`) on the saw's plane, whose normal the point past
+/// the end carries for its frame's.
+fn sawn(curve: &Curve, k: usize, points: &[CurvePoint]) -> Option<Vec<CurvePoint>> {
+    /// A thinner twig's end is not told from a cut one.
+    const THINNEST: f64 = 0.005;
+    let run = &curve.runs[k];
+    let mut end = *points.last()?;
+    if !run.cut || run.root || run.section.is_some() || end.radius < THINNEST {
+        return None;
+    }
+    let face = curve.faces.binary_search_by_key(&(k as u32), |f| f.at);
+    let face = face.ok().map(|f| &curve.faces[f]).filter(|f| f.is_flat())?;
+    let (normal, way) = (face.plane.normal, end.normal.cross(end.binormal));
+    let cos = Some(normal.dot(way)).filter(|cos| *cos > 0.1)?.min(1.0);
+    // Where the limb's middle meets the plane: the wood has sprung a little
+    // since the cut.
+    let on = (face.plane.offset - normal.dot(end.centre)) / cos;
+    let on = on.clamp(-end.radius, end.radius);
+    end.centre = end.centre + way * on;
+    end.along += on;
+    // The last ring slides along the limb onto that plane, so none stands where
+    // it may reach back to.
+    let reach = 1.5 * end.radius * (1.0 - cos * cos).sqrt() / cos + 1e-3;
+    let clear = points.partition_point(|p| p.along < end.along - reach);
+    let mut out = points[..clear.clamp(1, points.len() - 1)].to_vec();
+    let last = CurvePoint {
+        normal,
+        radius: 0.0,
+        ..past(&end)
+    };
+    out.extend([end, last]);
+    Some(out)
+}
+
+/// Marks the span that closes a sawn run's `own` and those the saw's plane may
+/// cut into or whose bark it lies near (`forest_curve.wgsl`).
+fn by_the_saw(points: &[CurvePointGpu], own: &mut [CurveSegmentGpu]) {
+    let Some((last, before)) = own.split_last_mut() else {
+        return;
+    };
+    last.flags |= FLAG_SAWN | FLAG_BY_SAW;
+    let along = |p: u32| f32::from_bits(points[p as usize][4]);
+    let stoutest = before
+        .iter()
+        .map(|s| points[s.p0 as usize][3] & 0x7fff_ffff);
+    let stoutest = stoutest.map(f32::from_bits).fold(0.0, f32::max);
+    // A ring twice as wide reaches so far along a limb at `FLATTEST`.
+    let near = along(last.p0) - 0.1 - 10.0 * stoutest;
+    for span in before.iter_mut().filter(|s| along(s.p0 + 1) > near) {
+        span.flags |= FLAG_BY_SAW;
+    }
 }
 
 fn pack_full_curve(
@@ -518,12 +589,16 @@ fn pack_full_curve(
         let fillet = curve.fillet(run.first);
         let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
-        let closed = closed(run, src);
+        let cut = sawn(curve, run_idx, src);
+        let sawn = cut.is_some();
+        let closed = cut.or_else(|| closed(curve, run_idx, src));
         let src = closed.as_deref().unwrap_or(src);
         let shoot = !links.is_empty()
             && !run.root
             && run.section.is_none()
             && !run.dead
+            // A shoot's rim is not the one its face would have.
+            && !sawn
             && (run.trunk || run.parent != u32::MAX || run.independent_stem());
         let mut kept = simplify_run(src, tol, lock_y, sites, fillet, shoot);
         if !pins[run_idx].is_empty() {
@@ -575,6 +650,7 @@ fn pack_full_curve(
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
         // Detail is private. A continuing axis still needs a closed
         // last ring even when it has no socket and no free bud.
+        let first = segments.len();
         for (k, pair) in kept.windows(2).enumerate() {
             let mut flags = flags;
             let (a, b) = (&src[pair[0]], &src[pair[1]]);
@@ -598,6 +674,9 @@ fn pack_full_curve(
                 p0: base + k as u32,
                 flags,
             });
+        }
+        if sawn {
+            by_the_saw(&points, &mut segments[first..]);
         }
     }
     let tail = points.len();

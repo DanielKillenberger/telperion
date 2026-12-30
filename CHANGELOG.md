@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Sawn wood in the forest shows its inside
+
+**A stump or a limb you sawed now ends in a flat face of light wood in the forest view.** Until now its bark was drawn together to a point. You change no code.
+
+- **The face lies as the saw went**, however the limb leans, on every limb from a centimetre across. It has even rings; the marks of the saw and the true width of each year show in Tree Studio alone.
+- **A limb the wind broke keeps the end it had.**
+- **The simpler models for far views end on the saw's plane too**, here and in the ones other engines get. They ended square to the limb.
+
 ### Trees in Unreal bear their fruit
 
 **Cherries, coconuts, pods and cones now show in Unreal in the season they show in the browser.** This is for the Unreal plugin. Until now it drew the flowers alone. You change no code.

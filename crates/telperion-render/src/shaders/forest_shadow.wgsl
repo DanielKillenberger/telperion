@@ -77,15 +77,18 @@ fn wood(
     let radius = charts.child.z;
     var rest = position;
     let slot = carving_slot(tree_id);
-    if (slot != CARVING_NONE) { rest += normal * carved_offset(slot, position, radius); }
+    // Bark flush with a cut's face stays so.
+    let flush = unpack_low(normal.y);
+    if (slot != CARVING_NONE && flush < 1.0) { rest += normal * carved_offset(slot, position, radius); }
     if (light.caster.x > 0.0) {
         let detail = tree.wind_meta.w * tree.shadow_meta.x;
-        // A felling cut's face (negative radius) casts nothing of its own.
-        if (detail <= 0.0 || radius < 0.0) {
+        let resolved = smoothstep(0.0, light.caster.x, 2.0 * abs(radius));
+        // A felling cut's face (negative radius) casts nothing of its own. A
+        // sawn end's does, and the bark it is flush with is as wide.
+        if (detail <= 0.0 || (radius < 0.0 && tree.fell.w > 0.0)) {
             return vec4<f32>(0.0, 0.0, -1.0, 1.0);
         }
-        let resolved = smoothstep(0.0, light.caster.x, 2.0 * radius);
-        rest -= normal * radius * (1.0 - resolved * detail);
+        rest -= normal * max(radius, 0.0) * (1.0 - resolved * detail) * (1.0 - flush);
     }
     var local_pos = rest;
     if (fell_turns(position.y, local_limb, tree.fell)) {

@@ -1,6 +1,7 @@
 //! A felled tree's cut as `forest_curve.wgsl` emits it
 //! (`forest-physical-felling`): level through a leaning trunk.
 use super::*;
+use telperion_core::tree::CutTool;
 
 /// The bit of a vertex's limb word that turns it with the fallen tree
 /// (`forest_fell.wgsl`).
@@ -321,7 +322,7 @@ fn no_cut_crosses_a_grown_trunks_last_span() {
 /// near and far.
 #[test]
 fn stout_wood_that_ends_is_closed() {
-    use telperion_core::{mesh::GrowthSession, tree::CutTool, Solid};
+    use telperion_core::{mesh::GrowthSession, Solid};
     let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, 2.0, 0.0], [0.0, -1.0, 0.0])]);
     for (id, sawn) in [
         ("date-palm", false),
@@ -364,39 +365,89 @@ fn stout_wood_that_ends_is_closed() {
     }
 }
 
-/// The ribs of its roots stand out of a stump sawn below their height, but not
-/// out of the point that closes it, or one would see into the stump.
+/// The run of an oak of 25 years cut level at `high` that `is` the one asked.
+fn cut_oak(
+    high: f64,
+    tool: CutTool,
+    is: impl Fn(&CurveRun, CurvePoint) -> bool,
+) -> (Curve, CurvePoint) {
+    use telperion_core::{mesh::GrowthSession, presets, Solid};
+    let mut tree = GrowthSession::begin(presets::by_identity("oregon-white-oak").unwrap()).unwrap();
+    tree.grow_to(25.0).unwrap();
+    let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, high, 0.0], [0.0, -1.0, 0.0])]);
+    tree.cut_with(&above, &tool).unwrap();
+    let mut curve = tree.drawn(25.0).unwrap().curve;
+    let end = |r: &CurveRun| *curve.run_points(r).last().unwrap();
+    let k = curve.runs.iter().position(|r| is(r, end(r)));
+    let k = k.expect("the end");
+    let (own, end) = (curve.runs[k], end(&curve.runs[k]));
+    curve.runs = vec![own];
+    curve.faces.retain(|f| f.at == k as u32);
+    curve.faces[0].at = 0;
+    (curve, end)
+}
+
+/// Where a vertex stands from `end`: along `up` and across it.
+fn from_end(v: &[f32], end: CurvePoint, up: Vec3) -> (f64, f64) {
+    let at = Vec3::new(v[0].into(), v[1].into(), v[2].into()) - end.centre;
+    (at.dot(up), at.cross(up).length())
+}
+
+/// What a saw cut ends in a face on the saw's own plane, however the limb leans,
+/// on a stump whose roots' ribs stand out over it as on a leaning limb. The
+/// bark's last ring and the face's have the same corners, so nothing shows
+/// between them.
 #[test]
-fn a_stump_lower_than_its_roots_ribs_is_closed() {
-    use telperion_core::{mesh::GrowthSession, tree::CutTool, Solid};
+fn a_sawn_end_is_a_face_flush_with_its_bark() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
     };
-    let mut tree =
-        GrowthSession::begin(telperion_core::presets::by_identity("oregon-white-oak").unwrap())
-            .unwrap();
-    tree.grow_to(25.0).unwrap();
-    let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.15, 0.0], [0.0, -1.0, 0.0])]);
-    tree.cut_with(&above, &CutTool::CHAINSAW).unwrap();
-    let mut stump = tree.drawn(25.0).unwrap().curve;
-    let rise = |c: &telperion_core::surface::TrunkCollar| c.rise > 0.3 && c.amplitude > 0.01;
-    assert!(stump.collars.iter().any(rise), "no rib rises past the cut");
-    stump.runs.truncate(1);
-    let end = *stump.run_points(&stump.runs[0]).last().unwrap();
-    let up = end.normal.cross(end.binormal);
-    let floats = felled(&gpu, &stump, 0.0);
-    let from_axis = |past: bool| {
-        let vertices = floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
-        let from_end =
-            vertices.map(|v| Vec3::new(v[0].into(), v[1].into(), v[2].into()) - end.centre);
-        let these = from_end.filter(move |v| (v.dot(up) > 5e-4) == past);
-        these.map(|v| v.cross(up).length()).collect::<Vec<_>>()
+    let stump = cut_oak(0.15, CutTool::CHAINSAW, |r, _| r.trunk);
+    let ribs = |c: &telperion_core::surface::TrunkCollar| c.rise > 0.3 && c.amplitude > 0.01;
+    assert!(stump.0.collars.iter().any(ribs), "no rib rises past it");
+    let limb = cut_oak(2.2, CutTool::CHAINSAW, |r, end| {
+        r.cut && !r.trunk && end.radius > 0.03 && end.normal.cross(end.binormal).y < 0.9
+    });
+    for (curve, end) in [stump, limb] {
+        let floats = felled(&gpu, &curve, 0.0);
+        let up = curve.faces[0].plane.normal;
+        assert!(up.y > 0.999, "a level saw");
+        let (mut face, mut rim) = (Vec::new(), Vec::new());
+        for v in floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
+            let (along, _) = from_end(v, end, up);
+            assert!(along < 1e-4, "{along} m past the saw");
+            let at = [v[0], v[1], v[2]].map(f32::to_bits);
+            if v[8] < 0.0 {
+                let y = f64::from(v[4]);
+                assert!((f64::from(v[3]) - up.x).abs() < 1e-3 && (y - up.y).abs() < 1e-2);
+                face.push(at);
+            } else if v[4].to_bits() & 127 == 127 {
+                rim.push(at);
+            }
+        }
+        assert!(face.len() >= 8, "a face of {} corners", face.len());
+        assert_eq!(rim, face, "the bark's last ring is the face's");
+    }
+}
+
+/// Wood that wind broke has no face but ends in a point, under the ribs of roots
+/// that rise past it too, or one would see into it.
+#[test]
+fn the_point_that_closes_an_end_stands_under_every_rib() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
     };
-    let (point, wall) = (from_axis(true), from_axis(false));
-    let ribs = wall.iter().filter(|&&r| r > end.radius + 0.01);
-    assert!(ribs.count() > 0, "no rib stands out");
+    let (curve, end) = cut_oak(0.15, CutTool::BREAK, |r, _| r.trunk);
+    let up = end.normal.cross(end.binormal);
+    let floats = felled(&gpu, &curve, 0.0);
+    let vertices = floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
+    assert!(vertices.clone().all(|v| v[8] >= 0.0), "a face of cut wood");
+    let (point, wall): (Vec<_>, Vec<_>) = vertices
+        .map(|v| from_end(v, end, up))
+        .partition(|v| v.0 > 5e-4);
+    assert!(wall.iter().any(|v| v.1 > end.radius + 0.01), "no rib");
     assert!(point.len() >= 3, "{} vertices close it", point.len());
-    assert!(point.iter().all(|&r| r < 1e-5), "a hole: {point:?}");
+    assert!(point.iter().all(|v| v.1 < 1e-5), "a hole: {point:?}");
 }
 
 /// A trunk of one span that ends in a point has no span before it.

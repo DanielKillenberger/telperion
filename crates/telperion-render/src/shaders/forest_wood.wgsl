@@ -117,6 +117,12 @@ fn mesh_lift(world: vec3f, position: vec3f, hold: f32, charts: BarkCharts, tree:
     return lift * (1.0 - hold);
 }
 
+// How far a carving moves it. Bark flush with a cut's face stays so.
+fn carved_lift(slot: u32, position: vec3f, radius: f32, hold: f32) -> f32 {
+    if (hold >= 1.0) { return 0.0; }
+    return carved_offset(slot, position, radius);
+}
+
 // How far this bark is a stack of layers (`layers.wgsl`).
 fn forest_layered(furrow: f32, mat: ForestMaterialGpu) -> f32 {
     var share = 0.0;
@@ -182,7 +188,7 @@ fn vertex(
     let slot = carving_slot(tree_id);
     var offset = 0.0;
     if (slot != CARVING_NONE && !is_clay()) {
-        offset = carved_offset(slot, position, radius);
+        offset = carved_lift(slot, position, radius, unpack_low(normal.y));
         world_pos += world_nrm * offset;
     }
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
@@ -246,7 +252,7 @@ fn depth_vertex(
     world_pos += world_nrm * mesh_lift(world_pos, position, unpack_low(normal.y), charts, tree);
     let slot = carving_slot(tree_id);
     if (slot != CARVING_NONE && !is_clay()) {
-        world_pos += world_nrm * carved_offset(slot, position, radius);
+        world_pos += world_nrm * carved_lift(slot, position, radius, unpack_low(normal.y));
     }
     return DepthVarying(u.view_projection * vec4<f32>(world_pos, 1.0), tree.pos_yaw.w);
 }
