@@ -88,7 +88,7 @@ impl Standing {
     pub(super) fn prepare(
         &mut self,
         gpu: &Gpu,
-        pipelines: &CurvePipelines,
+        pipelines: &mut CurvePipelines,
         limit: u64,
         pages: &[CurvePage],
         gpu_table: &ForestGpuTable,

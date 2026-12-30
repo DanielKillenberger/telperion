@@ -1850,12 +1850,14 @@ impl Crown<'_> {
                 stands,
                 along,
                 wood,
-                middle: a.lerp(b, 0.5) - tree.nodes[on.first as usize].position,
+                middle: a.lerp(b, 0.5) - tree.nodes[0].position,
                 weight: span.weight,
                 pair_retention: span.pair_retention,
             });
         }
         let twigs = spans.iter().filter(|s| twig(&tree, s).is_some()).count();
+        // The saw moves the first joint where it goes through the length below it.
+        let foot = drawn.nodes[foot as usize].parent.unwrap_or(foot);
         Ok(Whole {
             lengths,
             twigs,
