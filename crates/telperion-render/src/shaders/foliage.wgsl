@@ -445,7 +445,7 @@ fn cut_samples(in: Varying, alpha: f32) -> u32 {
         let raw = textureSampleGrad(leaf_atlas_b, leaf_clamp, vec2f(at.x, 0.5 + 0.5 * at.y),
             i32(u.atlas_layers.y), across[0] * half, across[1] * half).z;
         let field = leaf_edge_cut(at, raw, unit.seed_edge, unit.ragged, u.phenology.x);
-        let share = leaf_alpha_eval(field, 0.0, at, width, false);
+        let share = leaf_alpha_eval(field, 0.0, at, vec2f(0.0), false);
         let bar = 0.25 * (f32((k + (own >> 30u)) & 3u) + rest);
         held |= select(0u, 1u << k, share > bar);
     }
