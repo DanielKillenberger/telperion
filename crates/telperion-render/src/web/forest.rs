@@ -70,7 +70,7 @@ impl LiveForest {
         let surface = gpu.create_surface(wgpu::SurfaceTarget::Canvas(canvas))?;
         let config = gpu.surface_config(&surface, width, height)?;
         surface.configure(&gpu.device, &config);
-        let mut forest = ForestRenderer::new(gpu, canvas_format(&config));
+        let forest = ForestRenderer::new(gpu, canvas_format(&config));
         let colour = forest_colour(&forest, width, height);
         let camera = Camera {
             position: Vec3::new(3.0, 5.5, 42.0),

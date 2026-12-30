@@ -131,3 +131,8 @@
 29 Dec 2026. Two earlier jobs held or awaited the card at 07:30. Acquisition took 88 s. Request the quiet interval from release of the previous holder when a shared drawing check is still active.
 
 29 Dec 2026. The first build after joining the new lobed leaves took two minutes to reach the old ray call in fallen litter. The dry blade now uses the core outline type and passes the outline to the ray too. A compile of the stacked forest against both heads catches this change even when Git sees no overlapping lines.
+
+30 Dec 2026. The first WebAssembly check after joining the new leaf keys
+took 5 min 05 s while the release checks shared five CPU cores among the
+builders. It passed. Reuse the same target for the page and reserve the
+cold measurement until the host can give it eight cores.
