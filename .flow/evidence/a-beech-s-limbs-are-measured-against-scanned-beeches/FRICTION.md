@@ -40,3 +40,5 @@
 - 30 Dec 2026, the same: `tune`'s `whole` view cut the tops off tall trees, so a roof could not be judged on it. Eight minutes went into waiting for the card for the first pictures.
 - 30 Dec 2026, the same: about nine minutes were lost to measuring runs that hit their time or memory limit and printed nothing. A script that prints each setting as it is done would have kept the results.
 - 30 Dec 2026, the same: an instruction that changed the direction lay unread for 14 minutes, because the inbox was read only between rounds.
+- 30 Dec 2026, the boughs: sweeping the suspects row by row gave two half answers. Growing the same rows alone and in the wood named the rule in one run. Comparing the two places should come first when a fault shows only in one.
+- 30 Dec 2026, the same: rows chosen on four seeds lost a metre on fresh ones again. Sets of eight seeds take the same minute and would mislead less.
