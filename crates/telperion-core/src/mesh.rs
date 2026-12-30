@@ -674,7 +674,7 @@ impl GrowthSession {
     }
 
     /// The tree whose wood, leaves and flowers `drawn(at)` returns, its cuts
-    /// among them, for a caller that draws its own. No mesh is built.
+    /// among them, for a caller that draws its own. Neither its wood nor its leaves are meshed.
     pub fn tree(&self, at: f64) -> Result<crate::tree::Tree> {
         let season = self.standing_at(at)?;
         let (family_at, mut tree) = self.tree_at_season(season, pipeline::Detail::FULL, None)?;

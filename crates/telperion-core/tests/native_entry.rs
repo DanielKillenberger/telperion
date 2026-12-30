@@ -3,7 +3,7 @@
 //! data at any age through `mesh::GrowthSession`.
 use std::fmt::Write;
 use telperion_core::mesh::GrowthSession;
-use telperion_core::{mesh, params, presets::Preset, Solid};
+use telperion_core::{params, presets::Preset};
 
 const SEED: u32 = 7;
 
@@ -83,8 +83,10 @@ fn different_seeds_grow_different_trees() {
     assert_ne!(a.1, b.1, "leaves differ by seed");
 }
 
+#[cfg(feature = "cuts")]
 #[test]
 fn a_session_hands_out_the_tree_it_draws_with_its_cuts() {
+    use telperion_core::{mesh, Solid};
     let mut family = Preset::OregonWhiteOak.parameters();
     family.skeleton.seed = SEED;
     family.age = 20.0;
