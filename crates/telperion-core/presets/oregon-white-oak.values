@@ -152,10 +152,9 @@
 # Q. garryana is "Trees or shrubs, deciduous" (Flora of North America),
 # and only wood as slender as its twigs bears them: "Twigs ... 2-4 mm
 # diam." (FNA), a 2 mm radius, 0.007 of the 40-year root's 0.29 m.
-# A joint every 20 mm of a year's growth: fitted by eye on photographs of
-# winter twigs, no source gives Q. garryana's.
+# A joint every 20 mm of a year's growth, the family's default: fitted by
+# eye on photographs of winter twigs, no source gives Q. garryana's.
 /canopy/shootRadius = 0.014
-/skeleton/twigs/twig/internodeLength = 0.02
 
 # The age the harness opens the tree at (fn-198 host decision 5); the
 # engine grows the tree to it.

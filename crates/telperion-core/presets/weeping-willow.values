@@ -58,9 +58,8 @@
 /canopy/forwardLean = 0.88
 /canopy/sizeVariation = 0.2
 /canopy/shootRadius = 0.014
-# A joint every 20 mm of a year's growth: fitted by eye, no source gives
-# Salix babylonica's.
-/skeleton/twigs/twig/internodeLength = 0.02
+# A joint every 20 mm of a year's growth, the family's default: fitted by
+# eye, no source gives Salix babylonica's.
 /material/leafFrontRed = 0.064
 /material/leafFrontGreen = 0.142
 /material/leafFrontBlue = 0.021

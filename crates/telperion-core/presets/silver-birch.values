@@ -59,10 +59,10 @@
 # 83, which is where the leaf spacing below was re-read and left alone.
 /skeleton/twigs/twig/diameter = 0.003
 
-# A joint every 20 mm of a year's growth: "90% of the internodes in wild
-# type lines were 1.5 cm to 2.5 cm in length", one-year-old stems of Betula
-# pendula (Liu et al. 2019, https://pmc.ncbi.nlm.nih.gov/articles/PMC6801603/).
-/skeleton/twigs/twig/internodeLength = 0.02
+# A joint every 20 mm of a year's growth, the family's default: "90% of the
+# internodes in wild type lines were 1.5 cm to 2.5 cm in length", one-year-old
+# stems of Betula pendula (Liu et al. 2019,
+# https://pmc.ncbi.nlm.nih.gov/articles/PMC6801603/).
 
 # The weeping birch's own curtain: a full hang, shoots running metres
 # unbranched instead of the twig's own quarter (their length is stated
