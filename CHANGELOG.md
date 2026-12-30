@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Leaves in Unreal keep their outline
+
+**A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.
+
+- **`FoliageLodPixelError` is now 1 instead of 6.4.** It is how many pixels a coarser leaf may be off. At 6.4 a beech's leaves were diamonds from 1.6 m away, and an oak's had lost their lobes at 5 m.
+- **It costs frame time**: with one beech or oak 5 m away a frame takes 9 to 13 % longer, with 16 beeches 9.6 %.
+- **To have the time back, set it higher.** 3 costs less, but a beech's leaves show corners from 5 m away. 6.4 is the setting until now. A tree you saved with a value of its own keeps it.
+
 ### Fruit, twigs and needles stay on the tree through the winter
 
 You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before.

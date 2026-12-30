@@ -31,8 +31,8 @@ namespace
     }
 
     /**
-     * How many pixels a level may stand off the finest. A masked blade keeps its outline in every level and is off
-     * in its bend alone. A needle, a scale or a petal has its outline in the vertices, where a pixel is seen.
+     * How many pixels a level may stand off the finest. A broad leaf's is the game's to set. A mask only takes away,
+     * so what a coarser level cuts off the outline is gone there too.
      */
     float PixelBudget(const FTelperionElementSource& Source)
     {
@@ -342,14 +342,15 @@ float FTelperionElementSource::RadiusM() const
     return FMath::Max(static_cast<float>(ExtentCm(View).Size()) * TelperionCoords::CmToMeters, 0.02f);
 }
 
-float FTelperionElementSource::MeasuredRadiusM() const
+float FTelperionElementSource::MeasuredRadiusM(const FTelperionMeshLod& Finest) const
 {
     // A flower's bounds are allowed for where its mesh is drafted (`PadScale`).
     if (!Frames)
     {
         return RadiusM();
     }
-    const FVector Extent = ExtentCm(View);
+    // A coarser leaf has wider vertices of its own, which the mesh's box does not hold.
+    const FVector Extent = BoxOf(Finest).GetExtent();
     return static_cast<float>((Extent + FVector(WindRoomCm(Extent))).Size()) * TelperionCoords::CmToMeters;
 }
 
@@ -362,7 +363,7 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
     }
     const FElementVertices Verts(Source);
     const TelperionElementLodView& Levels = Source.Levels;
-    const float RadiusM = Source.RadiusM(), MeasuredM = Source.MeasuredRadiusM();
+    const float RadiusM = Source.RadiusM();
     float CoarsestDeviationM = 0.008f;
     float PrevScreenSize = 100.0f, Area = 0.0f;
     const float ReachM = static_cast<float>(ElementReachCm(Source.View)) * TelperionCoords::CmToMeters;
@@ -385,7 +386,7 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
         if (bCoarser)
         {
             CoarsestDeviationM = FMath::Max3(Level.deviation_m, FMath::Abs(Grown - 1.0f) * ReachM, 1e-4f);
-            ScreenSize = FMath::Clamp(ScreenSizeAt(MeasuredM, CoarsestDeviationM, PixelBudget(Source)),
+            ScreenSize = FMath::Clamp(ScreenSizeAt(Source.MeasuredRadiusM(Lods[0]), CoarsestDeviationM, PixelBudget(Source)),
                 0.005f, FMath::Min(PrevScreenSize * 0.85f, 2.0f));
         }
         FTelperionMeshLod Lod;
