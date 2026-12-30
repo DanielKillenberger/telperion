@@ -92,7 +92,8 @@ pub(super) struct Cover {
 impl Cover {
     /// Empty views that hold every point within `reach` of the vertical axis
     /// through `centre` and as far above and below it, the first of them
-    /// `turn` of the way to the second.
+    /// `turn` of the way to the second. Leaves of no size at one place have no
+    /// reach; their view is a micrometre wide.
     pub(super) fn new(centre: Vec3, reach: f64, turn: f64, look: Look) -> Self {
         let asked = if look.bare { look.side } else { 0 };
         let views = (0..look.views)
@@ -112,7 +113,7 @@ impl Cover {
         Self {
             views,
             centre,
-            scale: look.side as f64 / (2.0 * reach),
+            scale: look.side as f64 / (2.0 * reach.max(1e-6)),
             look,
         }
     }

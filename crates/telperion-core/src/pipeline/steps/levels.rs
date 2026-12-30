@@ -320,4 +320,24 @@ mod tests {
             "{put:?} {meant:?}"
         );
     }
+
+    #[test]
+    fn leaves_of_no_size_at_one_place_have_finite_groups() {
+        let tree = spruce().foliage;
+        let element = &tree.element;
+        for count in [1, 3] {
+            let mut none = tree.instances.clone();
+            let [turn, at, last] = none.leaves[0];
+            // The scale is the last word's high half.
+            none.leaves = vec![[turn, at, last & 0xFFFF]; count];
+            none.sky_visibility.truncate(count);
+            none.validate().unwrap();
+            let crown = crown_levels(element, coarsest(element), &none, asked(9, 4));
+            for piece in crown.levels.iter().flat_map(|l| &l.pieces) {
+                let [x, y, z] = [piece.at.x, piece.at.y, piece.at.z];
+                let all = [x, y, z].into_iter().chain(piece.by);
+                assert!(all.into_iter().all(f64::is_finite), "{piece:?}");
+            }
+        }
+    }
 }
