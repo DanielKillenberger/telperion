@@ -63,10 +63,18 @@ So: yes, with a new section and points on the curve, and no second chain.
 
 ### How a blade gets its points
 
-- The number of pieces is a real number, `sqrt(bend · pixels a metre / (8 · half a pixel))`, and doubles as the trunks' sides do. New points start on the drawn line and slide to the curve.
-- The fold comes in by its depth in pixels, from none.
-- A frond's leaflet is the same kind of curve, starting on the midrib. Pairs double too, and a new pair grows from zero length while its neighbours narrow, so that the frond keeps the area it covers.
-- Every choice is by distance alone, so standing still changes nothing and turning the head changes nothing.
+The curve goes through three knots or more, by the same rule at any distance. The pieces of a blade have one length, by how much the curve bends and how many pixels a metre spans, and a last short one closes on the tip. As the eye nears, the points slide down the curve and a new one leaves the tip. Doubling the pieces, as the trunks' sides do, was built first and took 1.02 M triangles for grass and reeds where this takes 0.34 to 0.54 M.
+
+- The drawn middle line may lie 0.35 pixels off in the middle of the view, which is half a pixel in its corners. An edge counts a third as much.
+- The wind's bend is added to the blade's own at a right angle, for a blade bends down and outward. It counts by the strongest gust, so that a gust changes no count.
+- The fold comes in from one pixel of depth on.
+- Every choice is by distance alone, so standing still changes nothing and turning the head changes nothing but which blades are left out.
+
+### The frond and its leaflets
+
+The fern is the engine's male fern at its smaller growth (`male-fern.json`, the parameters), grown and read once as points (`male-fern.bin`, 15 KB). A test grows it again and refuses a file that differs. The dead fronds are left out, and a midrib is a curve through five of its points, within 3 cm of the grown one. The fold of a far frond is a guess, not read from the grown fern.
+
+Far away a frond is one blade as wide as its leaflets reach. Once every second pair would stand 8 pixels from the next, some 9 m off, that blade draws in to the midrib and leaves those pairs standing, each leaflet as wide as two; then the pairs between grow from no length while the others narrow. A step before these, with a fourth of the pairs, was built and taken out: its leaflets were as wide as long, and the fern read as a round-leaved plant. The whole plant goes by one distance.
 
 ### Beds
 
@@ -81,6 +89,23 @@ Plants stand in beds of 8 m, and a picture draws the beds it holds, those side b
 
 Stop after 2 and tell the host if the triangles are over 0.6 M or the frame is slower.
 
+### Measured
+
+The creek walk on the MacBook at 2560x1440, two walks of 660 pictures each:
+
+| | Time a picture | Triangles sent | Card's memory |
+|---|---|---|---|
+| Before | 87.9 to 88.1 ms | 28.02 M | 3,924 to 3,926 MB |
+| Unseen plants left out | 85.3 to 85.5 ms | 23.87 M | 3,899 to 3,957 MB |
+| Grass and reeds from curves | 85.7 to 85.9 ms | 24.04 M | 3,940 to 3,983 MB |
+| Ferns too | 85.6 to 86.1 ms | 24.14 M | 3,947 to 3,981 MB |
+
+The card's own count of the floor's triangles at 12 places of the walk, on another machine at the same size: grass 0.23 to 0.36 M, ferns 0.09 to 0.44 M, reeds up to 0.14 M, together 0.65 M in the mean and 0.90 M at most. The old floor sent 3.55 M in every picture. The most is over the stop of 0.6 M, where some ten ferns stand close with all their leaflets; it stands because the frame is faster than before (host, 30 Dec 2026).
+
+The creek walk was filmed at 30 pictures a second, before and after, for 255 pictures in still air and 5 seconds in wind. No picture differs from the one before it by more than its neighbours do, but for 2 %, along the near plants and along the far bank. The jump test also runs with the strongest gust, where it found a fault: a leaflet that had just come was pulled long by the wind. The wind now bends as much of a leaflet as has come.
+
+The new fern is lower than the old one, which stood on tall stalks, so the far bank shows more light grass between its ferns.
+
 ## Open Questions
 
-- **Do limbs get points on their curve too?** A spec of its own, a draft first, with how far a limb's line is off today in pixels (host).
+None. Whether limbs get points on their curve is a spec of its own, `limbs-lie-on-their-curve`, a draft.

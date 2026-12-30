@@ -1,7 +1,7 @@
 // The forest floor's undergrowth (fn-393): meadow grass tufts, fern
 // rosettes and reed clumps swaying in the frame's wind, and mossy granite
-// stones. Grass and reeds come as the points forest_blade.wgsl drew from
-// their curves, ferns and stones as one shared mesh each, drawn instanced. A plant shrinks away
+// stones. The plants come as the points forest_blade.wgsl drew from their
+// curves, the stones as one shared mesh drawn instanced. A plant shrinks away
 // over its kind's fade band and leaves clip space past it, so the far floor
 // costs almost nothing; the ground's own paint carries it there. All of it
 // is lit by the same sun, two shadow cascades, sky, haze and tone curve as
@@ -86,52 +86,6 @@ fn growth_push(sway: Sway, height: f32) -> vec3<f32> {
 /// The shear a normal turns by: the push's derivative up the plant.
 fn growth_shear(sway: Sway) -> vec2<f32> {
     return sway.along * (3.0 * sway.bend) + sway.across * (2.0 * sway.flutter);
-}
-
-fn growth_empty() -> GrowthVarying {
-    var out: GrowthVarying;
-    out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
-    out.world = vec3<f32>(0.0);
-    out.normal = vec3<f32>(0.0, 1.0, 0.0);
-    out.rise = 0.0;
-    out.hint = 0.0;
-    out.shade = 0.0;
-    out.tint = 0.0;
-    return out;
-}
-
-/// A plant placed, shrunk over its fade band, leant and swayed.
-@vertex
-fn vertex(in: GrowthVertex) -> GrowthVarying {
-    let base = in.pos_scale.xyz;
-    let dist = length(base - u.eye.xyz);
-    if (dist >= kind.fade.y) {
-        return growth_empty();
-    }
-    let grown = 1.0 - smoothstep(kind.fade.x, kind.fade.y, dist);
-    let scale = in.pos_scale.w;
-    let s = sin(in.rot_tint.x);
-    let c = cos(in.rot_tint.x);
-    var local = in.position * scale;
-    local.y *= grown;
-    local.x += in.rot_tint.y * max(local.y, 0.0);
-    let height = max(local.y, 0.0);
-
-    let sway = growth_sway(base, in.rise, in.hint);
-    let world = base + growth_turn(local, s, c) + growth_push(sway, height);
-
-    var out: GrowthVarying;
-    out.clip = u.view_projection * vec4<f32>(world, 1.0);
-    out.world = world;
-    // Inverse transpose of the local lean and horizontal wind shear.
-    let turned = growth_turn(in.normal, s, c);
-    let shear = vec2<f32>(c, -s) * in.rot_tint.y + growth_shear(sway);
-    out.normal = vec3<f32>(turned.x, turned.y - dot(turned.xz, shear), turned.z);
-    out.rise = in.rise;
-    out.hint = in.hint;
-    out.shade = in.rot_tint.z;
-    out.tint = in.rot_tint.w;
-    return out;
 }
 
 /// A blade's point as forest_blade.wgsl wrote it: grown, leant and turned.

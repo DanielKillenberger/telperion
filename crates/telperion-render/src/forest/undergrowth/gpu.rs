@@ -1,5 +1,4 @@
-//! The undergrowth on the device: the pipelines it is drawn through, each
-//! kind's uniform, the plants tessellated from their curves for every view
+//! The undergrowth on the device: each kind's uniform, the plants tessellated from their curves for every view
 //! (`curve_arena/floor.rs`), and the layers still drawn as one shared mesh.
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
@@ -7,32 +6,21 @@ use wgpu::util::DeviceExt;
 use super::{
     beds::{self, Bed, Sight},
     blades::{self, Kind},
+    fern,
     mesh::{self, GrowthMesh},
+    pipelines::{UndergrowthPipelines, STRIDE},
     UndergrowthData,
 };
 use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
     forest::{
-        batch::ForestBatch,
-        curve_arena::{CurvePointGpu, FloorJobs, ForestCurveArena, VERTEX_BYTES},
+        curve_arena::{CurvePointGpu, FloorJobs, ForestCurveArena},
         reflection::WATER_PLANE,
         ForestStats,
     },
-    later::{Later, Module},
-    pass::{depth_pipeline, Stage, Surface},
-    scene::DEPTH_FORMAT,
-    shaders,
 };
 
-const VERTEX_ATTRS: [wgpu::VertexAttribute; 4] =
-    wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32];
-const INSTANCE_ATTRS: [wgpu::VertexAttribute; 2] =
-    wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4];
-/// A drawn blade's point (`write_blade` in shaders/forest_blade.wgsl).
-const BLADE_ATTRS: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x2, 4 => Float32];
-const CASTER_ATTRS: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
-const STRIDE: u64 = 32;
 /// The kinds, in the order of `UndergrowthData::layers`.
 const TUFTS: usize = 0;
 const FRONDS: usize = 1;
@@ -102,203 +90,6 @@ fn kinds() -> [KindUniform; 4] {
     ]
 }
 
-/// The pipelines every layer shares, compiled once: plants and stones lit
-/// into the frame and at one sample into the creek's mirror, and stones
-/// into the near shadow cascade.
-pub(crate) struct UndergrowthPipelines {
-    kind_layout: wgpu::BindGroupLayout,
-    plant: Later<wgpu::RenderPipeline>,
-    blade: Later<wgpu::RenderPipeline>,
-    blade_mirror: Later<wgpu::RenderPipeline>,
-    stone: Later<wgpu::RenderPipeline>,
-    stone_mirror: Later<wgpu::RenderPipeline>,
-    stone_caster: Later<wgpu::RenderPipeline>,
-}
-
-fn layouts(attributes: &[wgpu::VertexAttribute]) -> [Option<wgpu::VertexBufferLayout<'_>>; 2] {
-    [
-        Some(wgpu::VertexBufferLayout {
-            array_stride: STRIDE,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes,
-        }),
-        Some(wgpu::VertexBufferLayout {
-            array_stride: STRIDE,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &INSTANCE_ATTRS,
-        }),
-    ]
-}
-
-/// What a drawn blade's points come in.
-fn blade_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 1] {
-    [Some(wgpu::VertexBufferLayout {
-        array_stride: VERTEX_BYTES,
-        step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: &BLADE_ATTRS,
-    })]
-}
-
-#[allow(clippy::too_many_arguments)]
-fn lit(
-    gpu: &Gpu,
-    layout: &wgpu::PipelineLayout,
-    module: &Module,
-    curved: bool,
-    surface: Surface,
-    stage: Stage,
-    cull: Option<wgpu::Face>,
-    label: &'static str,
-) -> Later<wgpu::RenderPipeline> {
-    let (layout, module) = (layout.clone(), module.clone());
-    Later::render(
-        gpu,
-        label,
-        Box::new(move |told| {
-            let (blade, mesh) = (blade_layout(), layouts(&VERTEX_ATTRS));
-            told(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some(stage.vertex),
-                    compilation_options: Default::default(),
-                    buffers: if curved { &blade } else { &mesh },
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(stage.fragment),
-                    compilation_options: Default::default(),
-                    targets: &[Some(surface.format.into())],
-                }),
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: cull,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: wgpu::MultisampleState {
-                    count: surface.samples,
-                    ..Default::default()
-                },
-                multiview_mask: None,
-                cache: None,
-            })
-        }),
-    )
-}
-
-impl UndergrowthPipelines {
-    pub(crate) fn new(
-        gpu: &Gpu,
-        scene_layout: &wgpu::BindGroupLayout,
-        shadow_layout: &wgpu::BindGroupLayout,
-        batch: &ForestBatch,
-        surface: Surface,
-    ) -> Self {
-        let module = Module::new(gpu, "forest undergrowth", shaders::forest_undergrowth);
-        let kind_layout = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("undergrowth kind"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            });
-        let layout = gpu
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("forest undergrowth"),
-                bind_group_layouts: &[Some(scene_layout), Some(&kind_layout), Some(shadow_layout)],
-                immediate_size: 0,
-            });
-        let mirror = Surface {
-            format: surface.format,
-            samples: 1,
-        };
-        let stage = |vertex, fragment| Stage { vertex, fragment };
-        let back = Some(wgpu::Face::Back);
-        let plant_stage = stage("vertex", "fragment");
-        let blade_stage = stage("blade_vertex", "fragment");
-        let blade_mirror_stage = stage("blade_vertex", "mirror_fragment");
-        let stone_stage = stage("stone_vertex", "stone_fragment");
-        let stone_mirror_stage = stage("stone_vertex", "stone_mirror_fragment");
-        Self {
-            plant: lit(
-                gpu,
-                &layout,
-                &module,
-                false,
-                surface,
-                plant_stage,
-                None,
-                "undergrowth",
-            ),
-            blade: lit(
-                gpu,
-                &layout,
-                &module,
-                true,
-                surface,
-                blade_stage,
-                None,
-                "undergrowth blades",
-            ),
-            blade_mirror: lit(
-                gpu,
-                &layout,
-                &module,
-                true,
-                mirror,
-                blade_mirror_stage,
-                None,
-                "undergrowth blades mirror",
-            ),
-            stone: lit(
-                gpu,
-                &layout,
-                &module,
-                false,
-                surface,
-                stone_stage,
-                back,
-                "undergrowth stones",
-            ),
-            stone_mirror: lit(
-                gpu,
-                &layout,
-                &module,
-                false,
-                mirror,
-                stone_mirror_stage,
-                back,
-                "undergrowth stones mirror",
-            ),
-            stone_caster: depth_pipeline(
-                gpu,
-                &[Some(batch.shadow_light_layout())],
-                &batch.shadow_module,
-                "stone",
-                &layouts(&CASTER_ATTRS),
-                "undergrowth stones shadow",
-            ),
-            kind_layout,
-        }
-    }
-}
-
 /// One layer drawn as a shared mesh: its instances, bed by bed, up to `far`
 /// metres away.
 struct Layer {
@@ -317,6 +108,8 @@ struct Blades {
     kind: Kind,
     first: u32,
     sway: f32,
+    /// The largest plant's scale.
+    most: f32,
     beds: Vec<Bed>,
     group: wgpu::BindGroup,
 }
@@ -324,7 +117,6 @@ struct Blades {
 /// Every layer uploaded, ready to draw.
 pub(crate) struct UndergrowthGpu {
     blades: Vec<Blades>,
-    fronds: Layer,
     stones: Layer,
     kinds: Vec<Owned>,
 }
@@ -401,12 +193,19 @@ impl UndergrowthGpu {
                 far: looks[i].fade[1],
             })
         };
+        let (fern, leaflets) = fern::fern();
         let mut blades = Vec::new();
         let mut pages = Vec::new();
-        for (i, shape) in [(TUFTS, blades::tuft()), (REEDS, blades::reed())] {
+        let shapes = [
+            (TUFTS, blades::tuft(), [0.0; 2]),
+            (FRONDS, fern, leaflets),
+            (REEDS, blades::reed(), [0.0; 2]),
+        ];
+        for (i, shape, leaflets) in shapes {
             let [near, far, ..] = looks[i].fade;
             let kind = Kind {
                 blades: shape,
+                leaflets,
                 fade: [near, far],
                 mirrored: i == REEDS,
             };
@@ -417,13 +216,13 @@ impl UndergrowthGpu {
                 kind,
                 first,
                 sway: looks[i].root[3],
+                most: placed.iter().map(|p| p.pos_scale[3]).fold(0.0, f32::max),
                 beds,
                 group: group(i),
             });
         }
         let growth = Self {
             blades,
-            fronds: layer(FRONDS, &mesh::frond())?,
             stones: layer(STONES, &mesh::stone())?,
             kinds: uniforms,
         };
@@ -432,22 +231,28 @@ impl UndergrowthGpu {
 
     /// Bytes the undergrowth holds on the device beside its curves.
     pub(crate) fn bytes(&self) -> u64 {
-        let layers = [&self.fronds, &self.stones].map(|layer| {
-            let instances = layer.instances.as_ref().map_or(0, |(b, _)| b.size());
-            layer.vertices.size() + layer.indices.size() + instances
-        });
-        let kinds = self.kinds.iter().map(|kind| kind.size());
-        layers.into_iter().chain(kinds).sum()
+        let stones = &self.stones;
+        let instances = stones.instances.as_ref().map_or(0, |(b, _)| b.size());
+        let kinds = self.kinds.iter().map(|kind| kind.size()).sum::<u64>();
+        stones.vertices.size() + stones.indices.size() + instances + kinds
     }
 
     /// What each kind of blade draws in this wind: the beds `eye` or, where it
-    /// is mirrored, the creek's eye holds.
-    pub(crate) fn jobs(&self, eye: Sight, creek: Option<Sight>, wind: f32) -> Vec<FloorJobs> {
+    /// is mirrored, the creek's eye holds. A metre at one spans `pixels`.
+    pub(crate) fn jobs(
+        &self,
+        eye: Sight,
+        creek: Option<Sight>,
+        pixels: f32,
+        wind: f32,
+    ) -> Vec<FloorJobs> {
         let sights: Vec<Sight> = [eye].into_iter().chain(creek).collect();
         let jobs = self.blades.iter().map(|blades| {
             let kind = &blades.kind;
             let sights = &sights[..if kind.mirrored { sights.len() } else { 1 }];
-            let runs = beds::runs(sights, &blades.beds, kind.fade[1]);
+            let runs = beds::runs(sights, &blades.beds, kind.fade[1], |away| {
+                kind.steps(away, blades.most, pixels)
+            });
             kind.jobs(blades.first, &runs, wind * blades.sway)
         });
         jobs.collect()
@@ -466,7 +271,7 @@ impl UndergrowthGpu {
         pass.set_vertex_buffer(0, layer.vertices.slice(..));
         pass.set_vertex_buffer(1, instances.slice(..));
         pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for run in beds::runs(std::slice::from_ref(sight), &layer.beds, layer.far) {
+        for (run, ()) in beds::runs(std::slice::from_ref(sight), &layer.beds, layer.far, |_| ()) {
             stats.draw_calls += 1;
             let triangles = (layer.index_count / 3).saturating_mul(run.len() as u32);
             stats.triangles = stats.triangles.saturating_add(triangles);
@@ -519,8 +324,6 @@ impl UndergrowthGpu {
         pass.set_bind_group(2, shadow, &[]);
         pass.set_pipeline(&pipelines.blade);
         let drawn = self.draw_blades(|_| true, curves, pass, stats);
-        pass.set_pipeline(&pipelines.plant);
-        Self::draw_layer(&self.fronds, sight, pass, stats);
         pass.set_pipeline(&pipelines.stone);
         Self::draw_layer(&self.stones, sight, pass, stats);
         drawn

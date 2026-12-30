@@ -35,25 +35,35 @@ impl Sight {
         }
     }
 
+    /// How far the middle of `bed` is from the eye.
+    fn away(&self, bed: &Bed) -> f32 {
+        let apart = (0..3).map(|k| (bed.centre[k] - self.eye[k]).powi(2));
+        apart.sum::<f32>().sqrt()
+    }
+
     fn holds(&self, bed: &Bed, far: f32) -> bool {
         let [x, y, z] = bed.centre;
-        let away = (0..3)
-            .map(|k| (bed.centre[k] - self.eye[k]).powi(2))
-            .sum::<f32>();
-        away.sqrt() < far + bed.radius
+        self.away(bed) < far + bed.radius
             && (self.planes.iter()).all(|p| p[0] * x + p[1] * y + p[2] * z + p[3] > -bed.radius)
     }
 }
 
-/// The runs of plants that any of `sights` holds, beds side by side in one.
-pub(super) fn runs(sights: &[Sight], beds: &[Bed], far: f32) -> Vec<Range<u32>> {
-    let mut runs: Vec<Range<u32>> = Vec::new();
+/// The runs of plants that any of `sights` holds, beds side by side in one
+/// where `like` finds the same for how near they come to the first.
+pub(super) fn runs<T: PartialEq>(
+    sights: &[Sight],
+    beds: &[Bed],
+    far: f32,
+    like: impl Fn(f32) -> T,
+) -> Vec<(Range<u32>, T)> {
+    let mut runs: Vec<(Range<u32>, T)> = Vec::new();
     let seen = |bed: &&Bed| sights.iter().any(|sight| sight.holds(bed, far));
     for bed in beds.iter().filter(seen) {
         let end = bed.first + bed.count;
+        let this = like((sights[0].away(bed) - bed.radius).max(0.0));
         match runs.last_mut() {
-            Some(run) if run.end == bed.first => run.end = end,
-            _ => runs.push(bed.first..end),
+            Some((run, last)) if run.end == bed.first && *last == this => run.end = end,
+            _ => runs.push((bed.first..end, this)),
         }
     }
     runs
@@ -122,7 +132,7 @@ mod tests {
             };
             let sights = [Sight::new(&camera, (2560, 1440))];
             let mut drawn = vec![false; plants.len()];
-            for run in runs(&sights, &beds, far) {
+            for (run, ()) in runs(&sights, &beds, far, |_| ()) {
                 drawn[run.start as usize..run.end as usize].fill(true);
             }
             let (mut held, mut out) = (0, 0);

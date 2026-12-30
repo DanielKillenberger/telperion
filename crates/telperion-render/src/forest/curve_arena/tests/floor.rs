@@ -1,6 +1,6 @@
 //! The floor's plants as the card draws them, against their own curves.
 use super::*;
-use crate::forest::undergrowth::{blades, UndergrowthInstance};
+use crate::forest::undergrowth::{blades, fern, UndergrowthInstance};
 
 const VIEW: (u32, u32) = (2560, 1440);
 const FLOATS: usize = FOREST_WOOD_VERTEX_FLOATS as usize;
@@ -15,12 +15,23 @@ fn eye(away: f64) -> Camera {
     }
 }
 
-/// One blade as drawn: its points' places from the plant's foot, those of its
-/// middle line alone, and how far up it each stands.
+/// One blade as drawn: the two edges of each of its rows, from the plant's
+/// foot, how far along the blade that is and how far up the plant.
 struct Drawn {
     edges: Vec<[[f32; 3]; 2]>,
+    along: Vec<f32>,
     rise: Vec<f32>,
-    triangles: u32,
+}
+
+impl Drawn {
+    /// Its edge at `t`, along its straight pieces, in a gust of that `sway`.
+    fn edge(&self, t: f32, side: usize, sway: f32) -> [f32; 3] {
+        let k = self.along.partition_point(|&along| along < t).max(1);
+        let k = k.min(self.along.len() - 1);
+        let u = (t - self.along[k - 1]) / (self.along[k] - self.along[k - 1]);
+        let [a, b] = [k - 1, k].map(|k| laid(self.edges[k][side], self.rise[k], sway));
+        std::array::from_fn(|c| a[c] + (b[c] - a[c]) * u)
+    }
 }
 
 struct Bench {
@@ -31,10 +42,11 @@ struct Bench {
 }
 
 impl Bench {
-    fn new(shape: Vec<blades::Blade>) -> Option<Self> {
+    fn new((shape, leaflets): (Vec<blades::Blade>, [f32; 2])) -> Option<Self> {
         let gpu = pollster::block_on(Gpu::request(None)).ok()?;
         let kind = blades::Kind {
             blades: shape,
+            leaflets,
             fade: [58., 96.],
             mirrored: false,
         };
@@ -53,12 +65,12 @@ impl Bench {
         })
     }
 
-    /// Every blade of the one plant as an eye `away` metres off has it
+    /// The blades of the one plant, those that have come, as an eye `away` metres off has it
     /// in a wind that lays it over by `sway`.
     fn drawn(&mut self, away: f64, sway: f32) -> Vec<Drawn> {
         let (gpu, arena) = (&self.gpu, &mut self.arena);
         loop {
-            let jobs = vec![self.kind.jobs(self.first, &[0..1], sway)];
+            let jobs = vec![self.kind.jobs(self.first, &[(0..1, blades::STEPS)], sway)];
             arena.prepare_floor(gpu, jobs, &eye(away), VIEW).unwrap();
             let mut encoder = gpu.encoder(&Default::default());
             arena.clear_cursor(&mut encoder);
@@ -86,31 +98,34 @@ impl Bench {
         indices.iter().for_each(|&i| used[i as usize] = true);
         assert!(used[args[7] as usize..].iter().all(|&used| used));
 
-        // A blade is its rows from its foot up to its one tip.
-        let mut blades = Vec::new();
-        let mut rows: Vec<&[f32]> = Vec::new();
-        for point in floats.chunks_exact(FLOATS).skip(args[7] as usize) {
-            assert!(point.iter().all(|f| f.is_finite()), "{point:?}");
-            rows.push(point);
-            if point[8] < 1. {
-                continue;
+        // A blade's triangles name its own points alone, those one after another.
+        let mut ends: Vec<(u32, u32)> = Vec::new();
+        for tri in indices.chunks_exact(3) {
+            let (low, high) = (tri.iter().min().unwrap(), tri.iter().max().unwrap());
+            match ends.last_mut() {
+                Some((_, end)) if low <= end => *end = (*end).max(*high),
+                _ => ends.push((*low, *high)),
             }
+        }
+        let point = |i: usize| &floats[i * FLOATS..(i + 1) * FLOATS];
+        let place = |p: &[f32]| [p[0], p[1], p[2]];
+        let blade = |&(low, high): &(u32, u32)| {
+            let rows: Vec<&[f32]> = (low..=high).map(|i| point(i as usize)).collect();
+            assert!(rows.iter().flat_map(|p| p.iter()).all(|f| f.is_finite()));
             let across = rows.iter().take_while(|p| p[8] == rows[0][8]).count();
-            let place = |p: &[f32]| [p[0], p[1], p[2]];
-            blades.push(Drawn {
-                edges: rows
-                    .chunks(across)
+            let (from, to) = (rows[0][8], rows[rows.len() - 1][8]);
+            Drawn {
+                edges: (rows.chunks(across))
                     .map(|row| [place(row[0]), place(row[row.len() - 1])])
                     .collect(),
+                along: (rows.chunks(across))
+                    .map(|row| (row[0][8] - from) / (to - from))
+                    .collect(),
                 rise: rows.chunks(across).map(|row| row[0][8]).collect(),
-                triangles: (2 * (rows.len() / across) as u32 - 1) * (across as u32 - 1),
-            });
-            rows.clear();
-        }
-        assert!(rows.is_empty() && blades.len() == self.kind.blades.len());
-        let triangles: u32 = blades.iter().map(|blade| blade.triangles).sum();
-        assert_eq!(triangles * 3, args[0]);
-        blades
+            }
+        };
+        assert!(ends.len() <= self.kind.blades.len());
+        ends.iter().map(blade).collect()
     }
 }
 
@@ -128,7 +143,7 @@ fn apart(a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
-/// Where the strongest gust holds a point `t` up its blade (`growth_push`).
+/// Where the strongest gust holds a point `t` up its plant (`growth_push`).
 fn laid(p: [f32; 3], t: f32, sway: f32) -> [f32; 3] {
     let bend = 1.2 * sway * t * t;
     let height = p[1].max(0.);
@@ -139,67 +154,112 @@ fn laid(p: [f32; 3], t: f32, sway: f32) -> [f32; 3] {
     ]
 }
 
-/// The point of a drawn edge at `t`, along its straight pieces, in that gust.
-fn on_line(blade: &Drawn, t: f32, side: usize, sway: f32) -> [f32; 3] {
-    let k = blade.rise.partition_point(|&rise| rise < t).max(1);
-    let k = k.min(blade.rise.len() - 1);
-    let u = (t - blade.rise[k - 1]) / (blade.rise[k] - blade.rise[k - 1]);
-    let [a, b] = [k - 1, k].map(|k| laid(blade.edges[k][side], blade.rise[k], sway));
-    std::array::from_fn(|c| a[c] + (b[c] - a[c]) * u)
+fn plants() -> [(Vec<blades::Blade>, [f32; 2]); 2] {
+    [blades::tuft(), blades::reed()].map(|shape| (shape, [0.; 2]))
+}
+
+/// What the picture holds; past its edge a pixel spans less.
+fn seen(p: [f64; 2]) -> bool {
+    p[0].abs() < 1280. && p[1].abs() < 720.
 }
 
 #[test]
 fn a_drawn_blade_lies_within_half_a_pixel_of_its_curve() {
-    for shape in [blades::tuft, blades::reed] {
-        let Some(mut bench) = Bench::new(shape()) else {
+    for shape in plants() {
+        let Some(mut bench) = Bench::new(shape) else {
             return;
         };
         let aways = [0.8, 1.5, 3., 10., 40.];
         for (away, sway) in aways.into_iter().flat_map(|away| [(away, 0.), (away, 0.3)]) {
             let camera = eye(away);
-            for (blade, drawn) in shape().iter().zip(bench.drawn(away, sway)) {
-                let mut most = 0f64;
-                for i in 0..=256 {
+            let drawn = bench.drawn(away, sway);
+            assert_eq!(drawn.len(), bench.kind.blades.len());
+            for (blade, drawn) in bench.kind.blades.iter().zip(&drawn) {
+                for (i, side) in (0..=256).flat_map(|i| [(i, 0), (i, 1)]) {
                     let t = i as f32 / 256.;
                     let knot = blade.at(t);
-                    for (side, out) in [-1., 1.].into_iter().enumerate() {
-                        let wide = knot.side.iter().map(|c| c * c).sum::<f32>().sqrt();
-                        let own: [f32; 3] = std::array::from_fn(|c| {
-                            knot.at[c] + out * knot.half * knot.side[c] / wide
-                        });
-                        let line = on_line(&drawn, t, side, sway);
-                        let own = pixel(&camera, laid(own, t, sway));
-                        // What the picture holds; past its edge a pixel spans less.
-                        if own[0].abs() < 1280. && own[1].abs() < 720. {
-                            most = most.max(apart(own, pixel(&camera, line)));
-                        }
-                    }
+                    let wide = knot.side.iter().map(|c| c * c).sum::<f32>().sqrt();
+                    let out = [-1., 1.][side] * knot.half / wide;
+                    let own = std::array::from_fn(|c| knot.at[c] + out * knot.side[c]);
+                    let own = pixel(&camera, laid(own, t, sway));
+                    let off = apart(own, pixel(&camera, drawn.edge(t, side, sway)));
+                    assert!(
+                        !seen(own) || off < 0.5,
+                        "{off} pixels off at {away} m, {sway}"
+                    );
                 }
-                assert!(most < 0.5, "{most} pixels off at {away} m, sway {sway}");
             }
+        }
+    }
+}
+
+#[test]
+fn a_ferns_midribs_and_leaflets_lie_within_half_a_pixel_of_theirs() {
+    let Some(mut bench) = Bench::new(fern::fern()) else {
+        return;
+    };
+    let mut before = 0;
+    for away in [40., 20., 10., 5., 3., 1.5] {
+        let camera = eye(away);
+        let drawn = bench.drawn(away, 0.);
+        assert!(drawn.len() >= before, "{} at {away} m", drawn.len());
+        before = drawn.len();
+        // They come until the eye is some 2 m off; then all are whole.
+        let whole = away < 2.;
+        assert!(!whole || drawn.len() == bench.kind.blades.len());
+        for (blade, drawn) in bench.kind.blades.iter().zip(&drawn) {
+            let midrib = matches!(blade.part, blades::Part::Midrib { .. });
+            for t in (0..=64).map(|i| i as f32 / 64.).filter(|_| whole || midrib) {
+                let [a, b] = [0, 1].map(|side| drawn.edge(t, side, 0.));
+                let line = std::array::from_fn(|c| 0.5 * (a[c] + b[c]));
+                let own = pixel(&camera, blade.at(t).at);
+                let off = apart(own, pixel(&camera, line));
+                assert!(!seen(own) || off < 0.5, "{off} pixels off at {away} m");
+            }
+        }
+    }
+}
+
+/// As the eye nears step by step no point of a drawn edge moves by more than
+/// `most` pixels in one, in still air and while the strongest gust holds it.
+fn nears(shape: (Vec<blades::Blade>, [f32; 2]), [far, near]: [f64; 2], most: f64) {
+    let Some(mut bench) = Bench::new(shape) else {
+        return;
+    };
+    for sway in [0., 0.3] {
+        let mut away = far;
+        let mut before = bench.drawn(away, sway);
+        while away > near {
+            away *= 0.99875;
+            let camera = eye(away);
+            let now = bench.drawn(away, sway);
+            assert!(now.len() >= before.len());
+            for (i, new) in now.iter().enumerate() {
+                // One that just came did so out of its own foot.
+                let old = before.get(i);
+                for k in 0..=32 {
+                    let (t, side) = (k as f32 / 32., k % 2);
+                    let old = old.unwrap_or(new).edge(old.map_or(0., |_| t), side, sway);
+                    let new = new.edge(t, side, sway);
+                    let moved = apart(pixel(&camera, old), pixel(&camera, new));
+                    assert!(
+                        moved < most,
+                        "blade {i} {moved} pixels at {t}, {away} m off, {sway}"
+                    );
+                }
+            }
+            before = now;
         }
     }
 }
 
 #[test]
 fn no_blade_jumps_as_the_eye_nears() {
-    let Some(mut bench) = Bench::new(blades::tuft()) else {
-        return;
-    };
-    let mut away = 12.;
-    let mut before = bench.drawn(away, 0.);
-    while away > 0.8 {
-        away *= 0.99875;
-        let camera = eye(away);
-        let now = bench.drawn(away, 0.);
-        for (old, new) in before.iter().zip(&now) {
-            for (i, side) in (0..=64).flat_map(|i| [(i, 0), (i, 1)]) {
-                let t = i as f32 / 64.;
-                let [a, b] = [old, new].map(|blade| pixel(&camera, on_line(blade, t, side, 0.)));
-                let moved = apart(a, b);
-                assert!(moved < 0.05, "{moved} pixels at {t}, {away} m off");
-            }
-        }
-        before = now;
-    }
+    nears((blades::tuft(), [0.; 2]), [12., 0.8], 0.05);
+}
+
+/// Its leaflets grow by some 0.1 pixel a step, out of the frond or the midrib.
+#[test]
+fn no_frond_or_leaflet_jumps_as_the_eye_nears() {
+    nears(fern::fern(), [24., 1.5], 0.3);
 }

@@ -1,24 +1,28 @@
 //! The forest floor's undergrowth (fn-393): meadow tufts, fern rosettes,
 //! reed beds and stones, at every place the caller scattered that a view
-//! holds. Grass and reeds are drawn from their curves, as finely as the view
-//! needs; ferns and stones are one shared mesh each. The plants sway in the
+//! holds. Grass, ferns and reeds are drawn from their curves, as finely as the
+//! view needs; the stones are one shared mesh. The plants sway in the
 //! frame's wind and fade out with distance; everything is lit by the same
 //! sun, two shadow cascades, sky and haze as the trees, the stones cast
 //! into the near cascade, and the reeds and stones stand in the creek's
 //! mirror. With no undergrowth set the forest draws exactly as before.
 mod beds;
 pub(in crate::forest) mod blades;
+pub(in crate::forest) mod fern;
 mod gpu;
 mod mesh;
+mod pipelines;
 
 pub(crate) use beds::Sight;
-pub(crate) use gpu::{UndergrowthGpu, UndergrowthPipelines};
+pub(crate) use gpu::UndergrowthGpu;
+pub(crate) use pipelines::UndergrowthPipelines;
 
 use bytemuck::{Pod, Zeroable};
 
 use crate::{
     device::{RenderError, Result},
     forest::{reflection::MirrorPlan, ForestRenderer},
+    select::frame::pixels_per_metre,
     Camera,
 };
 
@@ -132,11 +136,9 @@ impl ForestRenderer {
             return Ok(());
         };
         let creek = mirror.map(|plan| Sight::new(&plan.camera, plan.size));
-        let jobs = growth.jobs(
-            Sight::new(camera, size),
-            creek,
-            self.scene.row().wind_strength as f32,
-        );
+        let pixels = pixels_per_metre(f64::from(size.1.max(1)), camera.field_of_view) as f32;
+        let wind = self.scene.row().wind_strength as f32;
+        let jobs = growth.jobs(Sight::new(camera, size), creek, pixels, wind);
         self.curve_arena
             .prepare_floor(&self.gpu, jobs, camera, size)
     }
@@ -189,7 +191,8 @@ mod tests {
     }
 
     /// The creek walk at 2560x1440: each kind's blades take what the view
-    /// needs, not what the floor has (105,000 tufts and 11,000 reeds).
+    /// needs, not what the floor has: 105,000 tufts, 13,000 ferns and 11,000
+    /// reeds, 3.55 M triangles when each was one mesh.
     #[test]
     fn the_creeks_blades_take_few_triangles_wherever_the_walk_is() {
         use crate::forest::landscape::{landscape_specs, landscape_undergrowth, terrain_height};
@@ -215,13 +218,12 @@ mod tests {
                 far: 1500.,
             };
             forest.render(&camera, 2560, 1440).unwrap();
-            let drawn = [0, 1].map(|kind| {
+            let drawn = [0, 1, 2].map(|kind| {
                 let target = forest.curve_arena.floor_target(kind);
                 target.map_or(0, |(.., triangles)| triangles)
             });
-            println!("{step}: {drawn:?}");
-            most = most.max(drawn[0] + drawn[1]);
+            most = most.max(drawn.iter().sum());
         }
-        assert!((50_000..600_000).contains(&most), "{most} triangles");
+        assert!((50_000..1_200_000).contains(&most), "{most} triangles");
     }
 }

@@ -20,6 +20,26 @@ pub(in crate::forest) struct Knot {
     pub side: [f32; 3],
 }
 
+/// What a blade is of its plant.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::forest) enum Part {
+    /// All there is of it: a strand of grass.
+    Whole,
+    /// A frond's midrib, `radius` thick where it starts, as wide as its
+    /// leaflets reach until these stand apart.
+    Midrib { radius: f32 },
+    /// A leaflet, which `comes` first or second as the eye nears.
+    Leaflet { comes: u8 },
+}
+
+/// The pixels a frond's pairs must stand apart for more of them to come.
+const PAIR_PIXELS: f32 = 8.0;
+/// How much an edge's bend counts beside the middle line's: it may lie a pixel
+/// off where that lies a third.
+const EDGE: f32 = 0.35;
+/// The steps leaflets come in: every second pair, and then those between.
+pub(in crate::forest) const STEPS: usize = 2;
+
 /// A curve with a width along it and a fold across it.
 #[derive(Debug)]
 pub(in crate::forest) struct Blade {
@@ -30,6 +50,7 @@ pub(in crate::forest) struct Blade {
     /// How far up the plant it stands and its shade, from its foot to its tip.
     pub rise: [f32; 2],
     pub hint: [f32; 2],
+    pub part: Part,
 }
 
 /// The knot past the end `a` of a line whose next are `b` and `c`: it bends on
@@ -74,21 +95,28 @@ impl Blade {
         }
     }
 
-    /// The greatest second derivative of its middle line and its two edges: a
-    /// chord over `1 / n` of it lies this over `8 n²` off at most.
+    /// The greatest second derivative of its middle line, and of its edges as
+    /// far as `EDGE` counts them: a chord over `1 / n` of the middle line lies
+    /// this over `8 n²` off at most.
     pub(in crate::forest) fn bend(&self) -> f32 {
-        const STEPS: usize = 64;
-        let h = 1.0 / STEPS as f32;
+        const SAMPLES: usize = 64;
+        let h = 1.0 / SAMPLES as f32;
         let line = |i: usize, out: f32| -> [f32; 3] {
             let knot = self.at(i as f32 * h);
             std::array::from_fn(|k| knot.at[k] + out * knot.half * knot.side[k])
         };
         let mut most = 0.0f32;
-        for out in [-1.0, 0.0, 1.0] {
-            for i in 1..STEPS {
+        // A frond's edge stands for its leaflets' tips: its midrib alone counts.
+        let lines: &[f32] = match self.part {
+            Part::Midrib { .. } => &[0.0],
+            _ => &[-1.0, 0.0, 1.0],
+        };
+        for &out in lines {
+            let share = if out == 0.0 { 1.0 } else { EDGE };
+            for i in 1..SAMPLES {
                 let [a, b, c] = [line(i - 1, out), line(i, out), line(i + 1, out)];
                 let off = (0..3).map(|k| (a[k] - 2.0 * b[k] + c[k]).powi(2));
-                most = most.max(off.sum::<f32>().sqrt() / (h * h));
+                most = most.max(share * off.sum::<f32>().sqrt() / (h * h));
             }
         }
         most
@@ -97,7 +125,11 @@ impl Blade {
 
 /// One kind of plant, as its blades have it.
 pub(in crate::forest) struct Kind {
+    /// Its leaflets last, in the order they come.
     pub blades: Vec<Blade>,
+    /// How far apart a frond's pairs of leaflets stand and how wide one is, in
+    /// metres; nothing where it has none.
+    pub leaflets: [f32; 2],
     /// Metres off at which a plant begins to shrink, and at which it is gone.
     pub fade: [f32; 2],
     /// Whether it stands in the creek's mirror, whose eye sees others.
@@ -112,7 +144,28 @@ impl Kind {
         knots.map(away).fold(0.0, f32::max)
     }
 
-    /// The kind's own rows and then `plants`, a row each, and where these start.
+    /// How many of its blades are drawn while no more than `steps` of its
+    /// leaflets' have come.
+    fn drawn(&self, steps: usize) -> u32 {
+        let shown = |blade: &&Blade| match blade.part {
+            Part::Leaflet { comes } => usize::from(comes) < steps,
+            _ => true,
+        };
+        self.blades.iter().filter(shown).count() as u32
+    }
+
+    /// The most steps of leaflets any plant has `away` metres off, up to
+    /// `most` in scale, where a metre at one spans `pixels`.
+    pub(in crate::forest) fn steps(&self, away: f32, most: f32, pixels: f32) -> usize {
+        let near = (away - self.reach() * most).max(0.05);
+        let apart = self.leaflets[0] * most * pixels / near;
+        let come = |step: &usize| apart * (1 << (STEPS - 1 - step)) as f32 > PAIR_PIXELS;
+        (0..STEPS).filter(come).count()
+    }
+
+    /// The kind's own rows and then `plants`, a row each, and where these
+    /// start. A row for each step of the leaflets comes first, which tells how
+    /// many blades it draws.
     pub(in crate::forest) fn rows(
         &self,
         plants: &[UndergrowthInstance],
@@ -120,15 +173,26 @@ impl Kind {
         let f = f32::to_bits;
         let count = self.blades.len() as u32;
         let [near, far] = self.fade.map(f);
+        let [apart, wide] = self.leaflets.map(f);
         let mirrored = u32::from(self.mirrored);
-        let mut rows = vec![[1, count, near, far, f(self.reach()), mirrored, 0, 0]];
-        let mut knots = 1 + count;
+        let first = STEPS as u32 + 1;
+        let kind = |steps| {
+            let (drawn, reach) = (self.drawn(steps), f(self.reach()));
+            [first, drawn, near, far, reach, mirrored, apart, wide]
+        };
+        let mut rows: Vec<CurvePointGpu> = (0..=STEPS).map(kind).collect();
+        let mut knots = first + count;
         for blade in &self.blades {
             let (rise, hint) = (blade.rise.map(f), blade.hint.map(f));
             let length = blade.knots.len() as u32;
+            let part = match blade.part {
+                Part::Whole => 0,
+                Part::Midrib { .. } => 1,
+                Part::Leaflet { comes } => 2 + u32::from(comes),
+            };
             rows.push([
                 knots,
-                length,
+                length | part << 8,
                 f(blade.bend()),
                 f(blade.fold),
                 rise[0],
@@ -138,10 +202,16 @@ impl Kind {
             ]);
             knots += length;
         }
-        for Knot { at, half, side } in self.blades.iter().flat_map(|blade| &blade.knots) {
-            let [x, y, z] = at.map(f);
-            let [sx, sy, sz] = side.map(f);
-            rows.push([x, y, z, f(*half), sx, sy, sz, 0]);
+        for blade in &self.blades {
+            let radius = match blade.part {
+                Part::Midrib { radius } => radius,
+                _ => 0.0,
+            };
+            for Knot { at, half, side } in &blade.knots {
+                let [x, y, z] = at.map(f);
+                let [sx, sy, sz] = side.map(f);
+                rows.push([x, y, z, f(*half), sx, sy, sz, f(radius)]);
+            }
         }
         rows.extend(plants.iter().map(|plant| {
             let [x, y, z, scale] = plant.pos_scale.map(f);
@@ -151,23 +221,22 @@ impl Kind {
         (rows, knots)
     }
 
-    /// A job for each of the `runs` of plants, which start at row `first`, and
-    /// how many blades they are of. The wind lays a tip over by `sway` of its
-    /// height.
+    /// A job for each of the `runs` of plants, which start at row `first`, with
+    /// as many steps of leaflets as each names, and how many blades they are
+    /// of. The wind lays a tip over by `sway` of its height.
     pub(in crate::forest) fn jobs(
         &self,
         first: u32,
-        runs: &[Range<u32>],
+        runs: &[(Range<u32>, usize)],
         sway: f32,
     ) -> (Vec<CurveJobGpu>, u32) {
-        let count = self.blades.len() as u32;
         let mut blades = 0;
-        let jobs = runs.iter().map(|run| {
+        let jobs = runs.iter().map(|(run, steps)| {
             let job = CurveJobGpu {
                 first_seg: sway.to_bits(),
-                seg_count: run.len() as u32 * count,
+                seg_count: run.len() as u32 * self.drawn(*steps),
                 out_offset: blades,
-                tree_id: 0,
+                tree_id: *steps as u32,
                 first_point: BLADE_JOB | (first + run.start),
             };
             blades += job.seg_count;
@@ -237,6 +306,7 @@ impl Strand {
             fold: 0.35,
             rise: [0.0, 1.0],
             hint: [0.8 * self.hint, 1.1 * self.hint],
+            part: Part::Whole,
         }
     }
 }

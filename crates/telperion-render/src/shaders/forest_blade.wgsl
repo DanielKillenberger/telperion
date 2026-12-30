@@ -1,6 +1,7 @@
-// A floor plant's blades (`undergrowth/blades.rs`): grass, reeds. Each is a
-// curve with a width along it and a fold across it, given by knots, and drawn
-// by as many pieces as the eye can tell from the curve. A job is one bed: its
+// A floor plant's blades (`undergrowth/blades.rs`): grass, reeds, a fern's
+// fronds and their leaflets. Each is a curve with a width along it and a fold
+// across it, given by knots, and drawn by as many pieces as the eye can tell
+// from the curve. A job is one bed: its
 // `first_point` names the row of its first plant, its `tree_id` the row of its
 // kind, its `first_seg` how strongly the wind bends them, for a blade has no
 // segment, and its count is every plant's every blade.
@@ -13,6 +14,13 @@ const BLADE_PIECES: u32 = 64u;
 // The second derivative of `growth_push` (forest_undergrowth.wgsl) up a blade
 // at the strongest gust, by its height and the wind's sway.
 const SWAY_BEND: f32 = 3.9;
+// How many pixels a frond's pairs of leaflets stand apart when more of them
+// begin to come; at twice that they have (`PAIR_PIXELS` in blades.rs).
+const PAIR_PIXELS: f32 = 8.0;
+// What a blade is of its plant; a leaflet's part tells its step too.
+const WHOLE: u32 = 0u;
+const MIDRIB: u32 = 1u;
+const LEAFLET: u32 = 2u;
 
 struct BladeKind {
     blades: u32,    // the row of its first
@@ -20,6 +28,8 @@ struct BladeKind {
     fade: vec2f,    // metres off at which a plant begins to shrink, and is gone
     reach: f32,     // how far a plant of scale one can be from its foot
     mirrored: bool, // drawn in the creek too, whose eye sees others
+    apart: f32,     // how far a frond's pairs stand from each other
+    wide: f32,      // and how wide a leaflet is
 }
 
 struct Plant {
@@ -35,6 +45,7 @@ struct Plant {
 struct Blade {
     knots: u32, // the row of its first
     count: u32, // three or more
+    part: u32,
     bend: f32,  // the greatest second derivative of its lines
     fold: f32,  // how deep, over half its width
     rise: vec2f,
@@ -59,7 +70,7 @@ fn row_f(row: u32, word: u32) -> f32 {
 fn blade_kind(row: u32) -> BladeKind {
     let at = row * POINT_WORDS;
     return BladeKind(points[at], points[at + 1u], vec2f(row_f(row, 2u), row_f(row, 3u)),
-        row_f(row, 4u), points[at + 5u] != 0u);
+        row_f(row, 4u), points[at + 5u] != 0u, row_f(row, 6u), row_f(row, 7u));
 }
 
 fn load_plant(job: CurveJob, i: u32, fade: vec2f) -> Plant {
@@ -77,7 +88,7 @@ fn load_plant(job: CurveJob, i: u32, fade: vec2f) -> Plant {
 
 fn load_blade(row: u32) -> Blade {
     let at = row * POINT_WORDS;
-    return Blade(points[at], points[at + 1u], row_f(row, 2u), row_f(row, 3u),
+    return Blade(points[at], points[at + 1u] & 0xFFu, points[at + 1u] >> 8u, row_f(row, 2u), row_f(row, 3u),
         vec2f(row_f(row, 4u), row_f(row, 5u)), vec2f(row_f(row, 6u), row_f(row, 7u)));
 }
 
@@ -122,6 +133,61 @@ fn plant_place(plant: Plant, p: vec3f) -> vec3f {
     return rotate_y(at, plant.turn.x, plant.turn.y);
 }
 
+// How far a frond's leaflets have come. Far off a frond is one blade as wide as
+// they reach. As its pairs come to stand apart that blade draws in to its
+// midrib and leaves them standing, every second one first and each as wide as
+// two; then come the pairs between, from no length.
+struct Come {
+    steps: vec2f,
+    wide: f32,  // how many times as wide as itself a leaflet is
+    pixel: f32, // what a pixel spans at the plant, in its own metres
+}
+
+fn leaflets_come(kind: BladeKind, plant: Plant) -> Come {
+    // One distance for the whole plant, that its parts agree.
+    let near = max(distance(plant.foot, cfg.eye.xyz) - kind.reach * plant.scale, cfg.eye.w);
+    let pixel = near / (plant.scale * cfg.forward.w);
+    let steps = saturate(vec2f(2.0, 1.0) * kind.apart / (pixel * PAIR_PIXELS) - 1.0);
+    let filled = kind.apart * (2.0 - steps.y);
+    return Come(steps, max(filled / max(kind.wide, 1e-6), 1.0), pixel);
+}
+
+// What is drawn of a blade: from which share of its way on, how long and how
+// wide of its own, how much of the way from its leaflets to its midrib, and the
+// least that is wide on either side, that no leaflet hangs in the air.
+struct Shown {
+    start: f32,
+    long: f32,
+    wide: f32,
+    bare: f32,
+    least: f32,
+}
+
+fn blade_shown(blade: Blade, kind: BladeKind, plant: Plant) -> Shown {
+    if (blade.part == WHOLE) { return Shown(0.0, 1.0, 1.0, 0.0, 0.0); }
+    let come = leaflets_come(kind, plant);
+    if (blade.part == MIDRIB) { return Shown(0.0, 1.0, 1.0, come.steps.x, 0.5 * come.pixel); }
+    // The first leaflets stand from the frond's edge out, and a little inside it.
+    let start = (1.0 - come.steps.x) * (1.0 - 0.5 * come.steps.x);
+    if (blade.part == LEAFLET) { return Shown(start, 1.0, come.wide, 0.0, 0.0); }
+    let long = come.steps[blade.part - LEAFLET];
+    return Shown(0.0, long, come.wide * long, 0.0, 0.0);
+}
+
+fn shown_at(blade: Blade, shown: Shown, t: f32) -> Knot {
+    var knot = blade_at(blade, mix(shown.start, 1.0, t));
+    if (blade.part == WHOLE) { return knot; }
+    if (blade.part == MIDRIB) {
+        let radius = max(row_f(blade.knots, 7u) * (1.0 - t), shown.least);
+        knot.half = mix(knot.half, radius, shown.bare);
+        return knot;
+    }
+    let root = load_knot(blade, 0u).at;
+    knot.at = mix(root, knot.at, shown.long);
+    knot.half *= shown.wide;
+    return knot;
+}
+
 // How a blade is drawn: by pieces of one length, `asked` to its whole, a last
 // short one closing on the tip, and by how much of its fold. As the eye nears
 // its points slide down the curve and a new one leaves the tip.
@@ -132,19 +198,23 @@ struct BladeCut {
 }
 
 // `sway` is how far the wind lays the tip over, a share of its height.
-fn cut_blade(blade: Blade, plant: Plant, sway: f32) -> BladeCut {
+fn cut_blade(blade: Blade, shown: Shown, plant: Plant, mirrored: bool, sway: f32) -> BladeCut {
+    if (shown.start >= 1.0 || shown.long <= 0.0) { return BladeCut(0.0, 0u, 0.0); }
     let foot = plant.foot + plant_place(plant, load_knot(blade, 0u).at);
     let tip = plant_place(plant, load_knot(blade, blade.count - 1u).at);
     let way = plant.foot + tip - foot;
+    // The half metre `in_view` adds is room for the wind.
+    if (!mirrored && !in_view(foot + 0.5 * way, length(way))) { return BladeCut(0.0, 0u, 0.0); }
     let near = saturate(dot(cfg.eye.xyz - foot, way) / max(dot(way, way), 1e-9));
     let metre = endpoint_r_px(foot + way * near, 1.0);
     let pixels = plant.scale * metre;
     let part = blade.rise.y - blade.rise.x;
     // A blade bends down and outward, the wind across that.
-    let bend = length(vec2f(blade.bend * pixels,
+    let bend = length(vec2f(blade.bend * max(shown.long, shown.wide) * pixels,
         SWAY_BEND * sway * part * part * max(tip.y, 0.0) * metre));
-    let asked = clamp(sqrt(bend / (8.0 * BLADE_ERROR)), 1.0, f32(BLADE_PIECES));
-    let deep = blade.fold * load_knot(blade, 0u).half * pixels;
+    let whole = sqrt(bend / (8.0 * BLADE_ERROR)) * (1.0 - shown.start);
+    let asked = clamp(whole, 1.0, f32(BLADE_PIECES));
+    let deep = blade.fold * shown_at(blade, shown, 0.5).half * pixels;
     return BladeCut(asked, u32(ceil(asked)), saturate(deep - 1.0));
 }
 
@@ -153,7 +223,9 @@ fn count_blade(job: CurveJob, i: u32) -> u32 {
     let plant = load_plant(job, i / kind.count, kind.fade);
     if (plant.grown <= 0.0) { return 0u; }
     if (!kind.mirrored && !in_view(plant.foot, kind.reach * plant.scale)) { return 0u; }
-    let cut = cut_blade(load_blade(kind.blades + i % kind.count), plant, bitcast<f32>(job.first_seg));
+    let blade = load_blade(kind.blades + i % kind.count);
+    let cut = cut_blade(blade, blade_shown(blade, kind, plant), plant, kind.mirrored, bitcast<f32>(job.first_seg));
+    if (cut.pieces == 0u) { return 0u; }
     let across = select(2u, 3u, cut.fold > 0.0);
     let triangles = (2u * cut.pieces - 1u) * (across - 1u);
     return (across * cut.pieces + 1u) | (triangles << 16u);
@@ -186,17 +258,19 @@ fn emit_blade(job: CurveJob, i: u32, v_dst: u32, i_dst: u32) {
     let kind = blade_kind(job.tree_id);
     let plant = load_plant(job, i / kind.count, kind.fade);
     let blade = load_blade(kind.blades + i % kind.count);
-    let cut = cut_blade(blade, plant, bitcast<f32>(job.first_seg));
+    let shown = blade_shown(blade, kind, plant);
+    let cut = cut_blade(blade, shown, plant, kind.mirrored, bitcast<f32>(job.first_seg));
     let across = select(2u, 3u, cut.fold > 0.0);
     let n = cut.pieces;
     for (var k = emit_lane; k <= n; k += emit_lanes) {
         let t = min(f32(k) / cut.asked, 1.0);
-        let here = blade_at(blade, t);
+        let here = shown_at(blade, shown, t);
         let step = 0.5 / cut.asked;
-        let way = blade_at(blade, t + step).at - blade_at(blade, t - step).at;
+        let way = shown_at(blade, shown, t + step).at - shown_at(blade, shown, t - step).at;
         let side = normalize(here.side);
         let up = normalize(cross(side, way));
-        let rise = mix(blade.rise.x, blade.rise.y, t);
+        // The wind bends as much of a leaflet as has come.
+        let rise = mix(blade.rise.x, blade.rise.y, t * shown.long * (1.0 - shown.start));
         let hint = mix(blade.hint.x, blade.hint.y, t);
         let row = v_dst + across * k;
         if (k == n) {
