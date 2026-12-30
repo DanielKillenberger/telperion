@@ -1013,7 +1013,8 @@ fn emit_ring_vertices(
             uv_angle = eu.x;
             root_perim = eu.y;
         }
-        let r_eff = r + (buttress.x + relief.x) * r_match;
+        // The point that closes an end stays one under every relief.
+        let r_eff = select(r + (buttress.x + relief.x) * r_match, 0.0, base_r == 0.0);
         let nr_eff = max(r_eff, 1e-5);
         let w = r_eff * prof;
         let nw = nr_eff * prof;
@@ -1026,7 +1027,7 @@ fn emit_ring_vertices(
         let pos = p.centre + rad * w;
         var vertex = array(pos, nrm);
         var chart = vec3f(p.along, uv_angle, uv_radius);
-        if (fillet != 0u) {
+        if (fillet != 0u && base_r > 0.0) {
             if (fell_face == 0.0) { chart = contact_charts(chart, contact); }
             vertex = weld(pos, p.centre, nrm, contact);
         }

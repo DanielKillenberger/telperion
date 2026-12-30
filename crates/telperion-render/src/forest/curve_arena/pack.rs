@@ -291,9 +291,14 @@ pub(crate) fn trunk_top(
     segments: &[CurveSegmentGpu],
 ) -> Option<[f32; 2]> {
     let trunk = |s: &&CurveSegmentGpu| s.flags & (FLAG_TRUNK | FLAG_SURFACE_ROOT) == FLAG_TRUNK;
-    let last = segments.iter().filter(trunk).last()?.p0 as usize;
+    let mut down = segments.iter().filter(trunk).rev().map(|s| s.p0 as usize);
+    let last = down.next()?;
     let closes = points.get(last + 1)?[3] & 0x7fff_ffff == 0;
-    let span = points.get(last - usize::from(closes)..last + 2)?;
+    let first = match down.next() {
+        Some(before) if closes && before + 1 == last => before,
+        _ => last,
+    };
+    let span = points.get(first..last + 2)?;
     let y = span.iter().map(|point| f32::from_bits(point[1]));
     Some([
         y.clone().fold(f32::MAX, f32::min),
@@ -462,7 +467,7 @@ fn pack_full_curve(
     links: &[u32],
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     let mut points = Vec::new();
-    let mut segments = Vec::new();
+    let mut segments: Vec<CurveSegmentGpu> = Vec::new();
     let mut directory = super::sites::Directory::default();
     let collar_rise = pack_collars(curve, &mut points, true);
     // Preserve the real bearer station even on a dead-straight span.
@@ -579,7 +584,14 @@ fn pack_full_curve(
             let collar = lock_y > 0. && a.centre.y.min(b.centre.y) < lock_y;
             let weld =
                 pair[1] + 1 < src.len() && fillet.is_some_and(|f| f.overlaps(a.along, b.along));
-            if shoot && b.radius <= SHOOT_MAX_RADIUS && !collar && !weld {
+            // What closes an end has the sides of the span it closes.
+            let own = match segments.last() {
+                Some(before) if closed.is_some() && pair[1] + 1 == src.len() => {
+                    super::sites::is_shoot(before.flags)
+                }
+                _ => b.radius <= SHOOT_MAX_RADIUS && !collar && !weld,
+            };
+            if shoot && own {
                 flags |= super::sites::SHOOT;
             }
             segments.push(CurveSegmentGpu {

@@ -21,7 +21,7 @@ fn trunk(centres: &[Vec3]) -> Curve {
             radius: 0.2 - 0.02 * k as f64,
             along,
             normal: Vec3::new(span.y, -span.x, 0.0).normalized(),
-            binormal: Vec3::Z,
+            binormal: -Vec3::Z,
             sky_visibility: 1.0,
         }
     };
@@ -343,13 +343,69 @@ fn stout_wood_that_ends_is_closed() {
         };
         let ends = curve.runs.iter().filter(|r| stout(r)).count();
         assert!(ends > 2, "{id}: {ends} stout ends");
-        for full in [false, true] {
-            let (points, segments) = pack_tree_curve(&curve, full, &[]);
-            let closed = segments.iter().filter(|s| {
-                let [last, end] = [0, 1].map(|k| points[s.p0 as usize + k][3] & 0x7fff_ffff);
-                end == 0 && f64::from(f32::from_bits(last)) >= WOOD_CURVE_MIN_RADIUS
-            });
-            assert_eq!(closed.count(), ends, "{id}, whole {full}");
+        let far = pack_tree_curve(&curve, false, &[]);
+        let near = pack_tree_curve(&curve, true, &[]);
+        let close = pack_detail_tree_curve(&curve, &[]);
+        for (view, (points, segments)) in [("far", far), ("near", near), ("close", close)] {
+            let mut closed = 0;
+            for pair in segments.windows(2) {
+                let p = pair[1].p0 as usize;
+                let [last, end] = [0, 1].map(|k| points[p + k][3] & 0x7fff_ffff);
+                if end == 0 && f64::from(f32::from_bits(last)) >= WOOD_CURVE_MIN_RADIUS {
+                    closed += 1;
+                    // Drawn as a shoot it would have fewer sides at the rim
+                    // than the limb it closes, whose relief asks for more.
+                    let [a, b] = [0, 1].map(|k| super::super::sites::is_shoot(pair[k].flags));
+                    assert_eq!(a, b, "{id}, {view}: the strip at point {p}");
+                }
+            }
+            assert_eq!(closed, ends, "{id}, {view}");
         }
     }
+}
+
+/// The ribs of its roots stand out of a stump sawn below their height, but not
+/// out of the point that closes it, or one would see into the stump.
+#[test]
+fn a_stump_lower_than_its_roots_ribs_is_closed() {
+    use telperion_core::{mesh::GrowthSession, tree::CutTool, Solid};
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut tree =
+        GrowthSession::begin(telperion_core::presets::by_identity("oregon-white-oak").unwrap())
+            .unwrap();
+    tree.grow_to(25.0).unwrap();
+    let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.15, 0.0], [0.0, -1.0, 0.0])]);
+    tree.cut_with(&above, &CutTool::CHAINSAW).unwrap();
+    let mut stump = tree.drawn(25.0).unwrap().curve;
+    let rise = |c: &telperion_core::surface::TrunkCollar| c.rise > 0.3 && c.amplitude > 0.01;
+    assert!(stump.collars.iter().any(rise), "no rib rises past the cut");
+    stump.runs.truncate(1);
+    let end = *stump.run_points(&stump.runs[0]).last().unwrap();
+    let up = end.normal.cross(end.binormal);
+    let floats = felled(&gpu, &stump, 0.0);
+    let from_axis = |past: bool| {
+        let vertices = floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
+        let from_end =
+            vertices.map(|v| Vec3::new(v[0].into(), v[1].into(), v[2].into()) - end.centre);
+        let these = from_end.filter(move |v| (v.dot(up) > 5e-4) == past);
+        these.map(|v| v.cross(up).length()).collect::<Vec<_>>()
+    };
+    let (point, wall) = (from_axis(true), from_axis(false));
+    let ribs = wall.iter().filter(|&&r| r > end.radius + 0.01);
+    assert!(ribs.count() > 0, "no rib stands out");
+    assert!(point.len() >= 3, "{} vertices close it", point.len());
+    assert!(point.iter().all(|&r| r < 1e-5), "a hole: {point:?}");
+}
+
+/// A trunk of one span that ends in a point has no span before it.
+#[test]
+fn a_trunk_of_one_span_has_a_top() {
+    let mut points = [trunk(&[Vec3::ZERO, Vec3::Y]).points[0].pack(); 2];
+    points[1][1] = 1f32.to_bits();
+    points[1][3] = 0;
+    let flags = 2;
+    let segments = [CurveSegmentGpu { p0: 0, flags }];
+    assert_eq!(trunk_top(&points, &segments), Some([0.0, 1.0]));
 }
