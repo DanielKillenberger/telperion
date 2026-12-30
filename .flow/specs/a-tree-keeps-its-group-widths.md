@@ -26,3 +26,12 @@ Who asked: the host, 30 Dec 2026, from the measurement of late near leaves.
 
 - The page keeps the widths, not the worker: a tree that stands is grown again by whichever worker is free.
 - A passing year is solved on fewer samples, so it leaves no widths.
+
+## Result
+
+Read in headless Chromium on a MacBook, 43 trees, each made six times, with and without the kept widths by turns; the middle of three counts.
+
+- **R1:** the detail is byte for byte the same on 43 of 43.
+- **R2:** the median tree takes 238 ms instead of 330 ms, all 43 together 14.2 s instead of 22.3 s. No tree takes longer. A tree saves 22 % to 60 %. The slowest, an old one on the ridge, takes 1.32 s instead of 1.96 s.
+- **R3:** held by `known_widths_give_the_same_groups_and_are_the_ones_used`, the same for twigs, and the tests of `forest/tree/widths.rs`.
+- **R4:** 52 numbers a tree, 0.43 MB for 1,024.
