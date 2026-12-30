@@ -23,7 +23,11 @@ const LIGHT = [['with', 'with the sun'], ['against', 'against the sun'], ['overh
 /* The steps that may miss it, by name, and how far each (host, 25 Dec 2026).
  * A top of one shoot moves by a pixel more in so small a crown. */
 const YOUNG = { top: 3 };
-const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-white-oak at 12, bare': YOUNG,
+const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG,
+  // One long twig, thinner than a pixel, tops it, and chance says which picture
+  // catches it. The owner's, 30 Dec 2026: "Yes, 5 pixels for this tree only".
+  // It goes with `a-bare-tree-s-top-is-held-to-its-real-tip`.
+  'oregon-white-oak at 12, bare': { top: 5 },
   // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Its shoots hang loose, and the tree itself strays by more than that when it
@@ -66,9 +70,8 @@ const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-p
   .filter(([presetId, age]) => !only.length || only.includes(presetId) || only.includes(`${presetId}@${age}`)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07, tile: 4096 }));
 for (const name of grown ? only : []) if (!GROWN.some(tree => name === tree.presetId || name === `${tree.presetId}@${tree.age}`)) throw Error(`${name} is none of the grown trees`);
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
-// The shipped seed: three bare oaks in ten have a topmost twig that a step draws
-// four pixels off, seven before the trees of 27 Dec 2026, and the next seed is
-// one of them.
+// The shipped seed: ten bare oaks in twenty, this one among them, have a topmost
+// twig that a step draws four to ten pixels off (30 Dec 2026).
 const WINTER = [{ presetId: 'oregon-white-oak', age: 12, bare: true }];
 const SMALL = [
   // The step that shows best what was wrong on 25 Dec 2026, a spruce drawn too
