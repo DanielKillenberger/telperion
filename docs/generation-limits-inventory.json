@@ -8394,49 +8394,49 @@
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws each leaflet's own blade as before; the row's dormant state, not a limit."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( ALONG )",
     "classification": "numeric",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: the least places asked along a closed part; finer lobes or teeth ask more. A sampling step, not a count of anything grown."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/seam.rs",
     "site": ". max ( OUTWARD )",
     "classification": "numeric",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: the least places asked from a rib outwards; finer lobes or teeth ask more. A sampling step, not a count of anything grown."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/seam.rs",
     "site": ". max ( count ( teeth , leaf [ 8 ] ) )",
     "classification": "numeric",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: the finer of lobes and teeth sets the sampling step; it changes neither."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( 1e - 12 )",
     "classification": "numeric",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: guards a division where a seam already lies on its ribs; not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( 1e - 12 )",
     "classification": "numeric",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: guards a division where a margin already stands on its seam; not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/seam.rs",
     "site": ". min ( 0 . 9 * held )",
     "classification": "algorithm",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: a seam lies within what the margin leaves of the blade; a place across it, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/seam.rs",
     "site": "for _ in 0 . . 8 {",
     "classification": "numeric",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: halves a thirty-second of the blade's width eight times to find its drawn margin; a tolerance, not a count of anything grown."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
     "reason": "joined-leaflets-stand-on-their-notch: the seam between two leaflets is open at their stalks and wholly closed a little past them; a share, not a count."
@@ -8448,73 +8448,73 @@
     "reason": "joined-leaflets-stand-on-their-notch: a join that ends behind the stalks joins nothing past them; a length, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "joined-leaflets-keep-their-cut-margins-whole: a margin takes the whole way to its seam at most, and less where the leaflet is narrower than that; a share, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". min ( MARGIN )",
     "classification": "algorithm",
     "reason": "joined-leaflets-stand-on-their-notch: the seam closes over as much of the blade as lies behind its stalk, or a tenth of it, the shorter; a length, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the margin's teeth fade to nothing over the first tenth of the join and stay there; it shapes a margin, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a row below the fork has eased none of the way to its free outline; it shapes a blade, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a row past the easing's reach is wholly its segment's own outline; it shapes a blade, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". min ( 1 . - self . join )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a segment eases to its own outline over the join's length or what is left past it, the shorter; a length, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". min ( s . len ( ) - 1 )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the base and tip sections hold one vertex, which stands at every column of the grid; an index, not a limit."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": "if out < = 0 . {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the joined part hangs as one, so a finger's own bend starts at the fork; no limit."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: ribs that stand farther apart than the least pleat add none to the section's own fold; a depth, not a count."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a leaf whose every segment is a spine still names its sections by its first; an index, not a limit."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": ". max ( 1e - 12 )",
     "classification": "numeric",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: two segments that point opposite ways have no shared run to divide by; a tolerance."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/fan.rs",
     "site": "for i in ( self . end . . blades ) . chain ( 0 . . self . end ) {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: every joined segment once, from the one that ends the petiole round to the one before it; no population is cut."

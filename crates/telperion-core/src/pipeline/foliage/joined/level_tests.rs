@@ -1,6 +1,7 @@
 //! How far a joined leaf's coarser levels stand from the leaf.
 use super::*;
 use crate::pipeline::foliage::{build_element, complete, levels::distance_to_triangle};
+use crate::rng::Rng;
 use std::collections::HashSet;
 
 /// How far the farthest corner that level `k` draws stands off the finest.

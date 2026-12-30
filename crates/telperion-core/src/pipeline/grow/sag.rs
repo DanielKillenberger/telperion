@@ -1,7 +1,7 @@
 //! Pass 5 integrated Euler-Bernoulli cantilever sag (`sag/turn.rs` hanging-settle map)
 //! and pre-vs-post-sag moment/stress delta measurement.
 
-use super::arena::{Arena, Segment};
+use super::arena::Arena;
 use super::mechanics::stress_of_section;
 use super::rng::{
     add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, Mat3, MAT3_ID, V3,
@@ -9,6 +9,7 @@ use super::rng::{
 use super::traits::{Traits, GRAVITY};
 use super::unfolded::Hung;
 use crate::math::{sort_by, Transcendental};
+use crate::memory::reserve;
 
 /// Hardware-sqrt `hypot` for normal finite magnitudes, falling back to `hypot_fixed`
 /// near overflow/underflow limits (`<= 1 ULP`, deterministic IEEE `f64`).
@@ -109,8 +110,14 @@ pub fn try_sag_tree_at_load(
 pub(super) fn hung(arena: &Arena, traits: &Traits) -> crate::Result<Vec<Hung>> {
     let mut scratch = SagScratch::default();
     sag_into(&mut scratch, arena, traits, 0.0, None)?;
-    let limbs = arena.segs.iter().enumerate().filter(|(_, s)| s.alive());
-    let limb = |(i, s): (usize, &Segment)| {
+    let limbs = || arena.segs.iter().zip(0..).filter(|(s, _)| s.alive());
+    let (count, mut order, mut out) = (limbs().count(), Vec::new(), Vec::new());
+    reserve(&mut order, count, "limbs before a cut")?;
+    reserve(&mut out, count, "limbs before a cut")?;
+    order.extend(limbs().map(|(s, i)| (s.key, i)));
+    order.sort_unstable();
+    out.extend(order.into_iter().map(|(_, i): (u64, usize)| {
+        let s = &arena.segs[i];
         let way = sub(s.tip_v3(), s.base_v3());
         let (beyond, own) = (scratch.w_dist[i], scratch.w_local[i]);
         let lever = lever(scratch.q_dist_tip[i], way, beyond, own);
@@ -120,9 +127,7 @@ pub(super) fn hung(arena: &Arena, traits: &Traits) -> crate::Result<Vec<Hung>> {
             length: s.length as f32,
             order: s.order,
         }
-    };
-    let mut out: Vec<Hung> = limbs.map(limb).collect();
-    sort_by(&mut out, |a, b| a.key.cmp(&b.key));
+    }));
     Ok(out)
 }
 

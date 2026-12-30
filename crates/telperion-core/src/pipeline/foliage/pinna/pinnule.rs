@@ -33,7 +33,7 @@ const FOOT: f64 = 0.06;
 /// How far across its blade a web's foot is read as.
 const FOOTING: f64 = 0.1;
 /// How far a margin's surface coordinate goes on a seam, which is no free
-/// edge (`joined::SEAM`).
+/// edge (`joined::seam::SEAM`).
 const SEAM: f64 = 0.75;
 
 /// The rows every blade of one leaflet is drawn by, and its spacing.
