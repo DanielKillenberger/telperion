@@ -148,7 +148,7 @@ You change no code, and no shipped tree changes. A palm you saved with both `flo
 
 You change no code, and no tree changes. This is for Rust.
 
-- **New: `GrowthSession::tree(at)`** returns the `Tree` that `drawn(at)` builds its meshes from, its cuts among them, for a program that draws its own bark and leaves. It meshes neither wood nor leaves, so it is quick. [From Rust](docs/native-entry.md#rust).
+- **New: `GrowthSession::tree(at)`** returns the `Tree` that `drawn(at)` builds its meshes from, its cuts among them, for a program that draws its own bark and leaves. It builds none of the tree's meshes, so it is quick. [From Rust](docs/native-entry.md#rust).
 - **The check that classifies the generator's limits reads paths on Windows**, where it failed for every file.
 
 ## 0.7.0

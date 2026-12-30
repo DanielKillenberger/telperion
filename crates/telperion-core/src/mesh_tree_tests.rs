@@ -2,11 +2,12 @@
 use super::*;
 use crate::{presets::Preset, Occluder, Solid};
 
-/// A tree of ten years beside a wall, all its wood above a third of its
+/// A tree of ten years with prickles on its bark, beside a wall, all its wood above a third of its
 /// height taken off, that may grow on to twelve.
 fn pruned(preset: Preset) -> GrowthSession {
     let mut family = preset.parameters();
     family.age = 12.0;
+    family.traits.form.prickle_density = 300.0;
     let mut session = GrowthSession::begin(family).unwrap();
     session.set_occluders(vec![Occluder {
         solid: Solid::cuboid([0.0; 3], 0.0, [2.0, 4.0, 0.0], [0.25, 4.0, 10.0], 0.0),
@@ -21,9 +22,9 @@ fn pruned(preset: Preset) -> GrowthSession {
     session
 }
 
-/// Wood, leaves and flowers built from `tree(at)` as it was handed out are
-/// those of `drawn(at)`, to the bit.
-fn agrees(session: &GrowthSession, at: f64, what: &str) {
+/// Wood, leaves, flowers and prickles built from `tree(at)` as it was handed
+/// out are those of `drawn(at)`, to the bit, which is returned.
+fn agrees(session: &GrowthSession, at: f64, what: &str) -> TreeMesh {
     let season = session.standing_at(at).unwrap();
     let (family, bare) = session
         .tree_at_season(season, pipeline::Detail::FULL, None)
@@ -31,9 +32,11 @@ fn agrees(session: &GrowthSession, at: f64, what: &str) {
     let inputs = pipeline::Inputs::grown(&family, &bare);
     let tree = session.tree(at).unwrap();
     let built = pipeline::outputs(&tree, &inputs, drawn_at(&family, at)).unwrap();
-    let text = |m: TreeMesh| format!("{:?}", (m.curve, m.foliage, m.organ, m.thorns));
-    let same = text(assembled(built).unwrap()) == text(session.drawn(at).unwrap());
+    let drawn = session.drawn(at).unwrap();
+    let text = |m: &TreeMesh| format!("{:?}", (&m.curve, &m.foliage, &m.organ, &m.thorns));
+    let same = text(&assembled(built).unwrap()) == text(&drawn);
     assert!(same, "{what} at {at}: not the tree that is drawn");
+    drawn
 }
 
 #[test]
@@ -45,8 +48,14 @@ fn a_sessions_tree_is_the_one_its_meshes_are_built_from() {
     ] {
         let mut session = pruned(preset);
         let what = format!("{preset:?}");
-        agrees(&session, 10.0, &what);
-        agrees(&session, 10.3, &what);
+        let drawn = agrees(&session, 10.0, &what);
+        let prickles = drawn.thorns.map_or(0, |t| t.radii.len());
+        assert!(prickles > 0, "{what} bears no prickle");
+        let blooms = drawn.organ.is_some();
+        assert!(blooms || preset != Preset::YoshinoCherry, "no blossom");
+        // The winter after belongs to this tree, the one before to the last.
+        agrees(&session, 10.5, &what);
+        assert!(session.tree(9.5).is_err() && session.drawn(9.5).is_err());
         session.grow_to(12.0).unwrap();
         agrees(&session, 12.0, &what);
         assert!(session.tree(10.0).is_err(), "{what}: a year long past");
