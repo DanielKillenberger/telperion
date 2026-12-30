@@ -22,7 +22,8 @@ Rows close the crown or keep the height, not both. The host's bar was .70 at 30 
 `/traits/form/sideAxisReach`: how far a side axis grows in a year, as a share of what it could were nothing above it. 1 is today, to the byte.
 
 - **It acts from the second year on.** With the birth-year ratio free (1.23 times today's half) or held, the tree is the same: .65 at 30.8 m. The later years make the crown.
-- **Forms tried and left** (`closed-crown-trial.diff`): the share raised to the axis' order was no better. Halving its weight in the carbon sharing too gave 36 m and half the leaf. Letting it decide whether a tip lives changed nothing.
+- **Forms tried and left** (`closed-crown-trial.diff`): the share raised to the axis' order was no better. Halving its weight in the carbon sharing too gave 36 m and half the leaf.
+- **It also counts when a tip is asked whether it can still grow.** With or without that the beech is the same. It stayed, so that a tip lives by the length it really grows.
 - **It is not `apicalControl`.** Forest, 100 years, seeds 41 to 46; the other rows are the candidate's:
 
 | `apicalControl` | Row at 1: tall / in a cubic metre | Row at .31 |

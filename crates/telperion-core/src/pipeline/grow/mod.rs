@@ -137,7 +137,7 @@ mod opposite_attachment_tests;
 mod parenchyma_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod rings_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 mod side_axis_tests;
 #[cfg(test)]
 mod side_light_tests;
