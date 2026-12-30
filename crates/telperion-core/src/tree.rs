@@ -415,12 +415,13 @@ pub(crate) struct Seen {
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a
-/// fraction into its last, and its stem's days from the whole age to
-/// budburst and of a shoot's elongation and a leaf's expansion
-/// (`telperion_space::unfold::Season`).
+/// fraction into its last, how often its buds have opened by then, and its
+/// stem's days from the whole age to budburst and of a shoot's elongation and
+/// a leaf's expansion (`telperion_space::unfold::Season`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Year {
     pub age: f64,
+    pub springs: u32,
     pub budburst: f64,
     pub elongation: f64,
     pub expansion: f64,
