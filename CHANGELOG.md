@@ -13,6 +13,10 @@
 - **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
 - **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
 
+### A leaf seen from close by has no see-through patches
+
+**Narrow leaves no longer let the sky through in pale squares, and the middle of a fan palm's leaf is solid.** You saw it on the Chinese windmill palm, the frangipani, the teak and the rubber tree when you stood close. You change no code. From 20 metres on a crown covers what it did, to within 0.6 %. In a forest the nearest leaves can still be pale at their tips.
+
 ### Joined leaflets with teeth, lobes or a drip tip are whole
 
 This is for a leaf you make with `leafletJoin` above 0. You change no code, and every named tree is the same as before.
@@ -37,13 +41,24 @@ You change no code, and every named tree is the same as before.
 
 ### Fruit, twigs and needles stay on the tree through the winter
 
-You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before.
+You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before, but for the Yoshino cherry: its birthday is in spring.
 
 - **What stands on 31 December stands on 1 January.** Until now a spruce lost nine of ten cones that night, and a tenth of its twigs with their needles. Ripe fruit now hangs on the twig it grew on until it falls.
-- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. In spring some old twigs still go at once.
+- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.
 - **Bare boughs no longer rise when the leaves fall.** They stand as the leaves bent them until the next ones come.
 - **Play Year in the Studio grows the tree again from its seed**, in under a second for every named tree. The one you see stays until then.
 - **In C, `telperion_session_build_mesh` refuses an autumn or winter day** once the session has grown the spring after it. `telperion_session_build_seasonal_mesh` still draws it. [What to change](docs/migration-next.md).
+
+### Twigs of one branch differ in strength
+
+You change no code. The same seed grows a slightly different tree, a saved one too.
+
+- **A branch bears a few long, stout shoots among many short, thin ones**, and their ends are not all one width. All used to be nearly alike. Strength follows the light a shoot grows into, its place on its branch and its own draw. One that stands upright or grows out beyond the crown strays little from its species' length, so trees stay about as tall and as wide as they were, young ones too.
+- **A tree carries the same leaf area on about as much wood**, within 5 % of what it had. The Japanese maple has 5 to 7 % more leaves and the weeping willow 7 to 8 %, each a little smaller.
+- **A twig whose foot only grazes a cut stays**, on the tree you see and on the one grown again. The live cut took it and the regrown tree had it back.
+- **A slim tree keeps its breadth from afar.** In a forest a distant Italian cypress was drawn up to a third too narrow in the middle and too wide at its tip, so its bark showed through. Leaf groups are now sized height by height.
+- **A tree fills up evenly as you walk up to it in a forest.** Most of the change used to come in the first tenth of the way; a birch's largest step falls from 22 % of the picture to 15 %.
+- **Line of sight allows for leaves that crowd.** `telperion/sight` took the leaves in each cell of its grid as spread evenly, and so hid a little too much. Behind a birch at half its height the mean error falls from 0.070 to 0.064. Making a sight object takes 0.05 to 0.1 s longer for most trees, once a model, and less time than before for a palm; a question takes as long as before.
 
 ### Play starts at once in Unreal
 
@@ -82,13 +97,15 @@ You change no code, and no tree changes until you ask for it.
 - **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
 - **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
 
-### Trunks can bear prickles
+### Trunks and canes can bear prickles
 
 You change no code, and no tree changes until you ask for it.
 
 - **New: `/traits/form/prickleDensity`** is how many cones of cork a square metre of young bark bears, as on a kapok or a silk floss tree. About 300 looks like a lightly armed silk floss trunk, 500 to 800 like a heavily armed one.
 - **`prickleLength`, `prickleHook` and `prickleLife`** beside it say how far an old one stands out in metres, how far their points bend back, and how many years one lasts. Each keeps growing while it lives, so large ones stand among small ones.
 - **They age with the bark.** As a trunk widens, its prickles move apart and new ones grow on the new bark between them. In the end they wear down and drop, so an old trunk is nearly bare while its young limbs are still armed.
+- **New: `prickleEarly`**, from 0 to 1, puts them on young shoots too, as on a dog rose or a blackberry. At 1 they come with the shoot, are full grown in its first season, and older bark brings no more. A cane 7 mm thick with 100 to a metre takes a `prickleDensity` of about 4,500.
+- **On thin wood a prickle is narrow**, so that its foot is no wider than the cane, and it grows to three times the cane's radius at the most.
 - **Studio, three.js and glTF files carry them.** In three.js they are one more instanced mesh, named `prickles`; `tree.cut` and the wind take them along. A stored tree output has none until you build it again.
 - **Unreal does not draw them yet.**
 

@@ -369,8 +369,9 @@ fn vertex(
     if (thorn) {
         let pixels = lod_eye().w / max(dot(at - lod_eye().xyz, lod_forward()), 1e-4);
         let size = thorn_length(words) * thorn_shown(words, pixels) * grown;
-        world = vec4f(at + frame * (position * size), 1.0);
-        facing = frame * normal;
+        let across = vec3f(thorn_across(words), 1.0, 1.0);
+        world = vec4f(at + frame * (position * across * size), 1.0);
+        facing = frame * normalize(normal / across);
         expanded = position;
     }
     // INSPECT let rest = world.xyz;
@@ -444,7 +445,7 @@ fn cut_samples(in: Varying, alpha: f32) -> u32 {
         let raw = textureSampleGrad(leaf_atlas_b, leaf_clamp, vec2f(at.x, 0.5 + 0.5 * at.y),
             i32(u.atlas_layers.y), across[0] * half, across[1] * half).z;
         let field = leaf_edge_cut(at, raw, unit.seed_edge, unit.ragged, u.phenology.x);
-        let share = leaf_alpha_eval(field, 0.0, at, width, false);
+        let share = leaf_alpha_eval(field, 0.0, at, vec2f(0.0), false);
         let bar = 0.25 * (f32((k + (own >> 30u)) & 3u) + rest);
         held |= select(0u, 1u << k, share > bar);
     }

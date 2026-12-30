@@ -80,8 +80,17 @@ fn prickles_thin_out_with_distance_until_none_is_left() {
     assert_eq!(seen[3], 0, "{seen:?}");
 }
 
+/// How much light two pictures differ by, in all.
+fn light(a: &Still, b: &Still) -> f64 {
+    let pixels = a.rgba.chunks_exact(4).zip(b.rgba.chunks_exact(4));
+    let most = |(a, b): (&[u8], &[u8])| (0..3).map(|c| a[c].abs_diff(b[c])).max();
+    pixels.filter_map(most).map(f64::from).sum()
+}
+
 /// One that grows a hair longer looks a hair longer, far off as near: none
-/// comes or goes for it.
+/// comes or goes for it. Which pixels a small thing's edge takes is chance, so
+/// it is asked of six lengths: 0.065 of the light they make turns, and 0.13
+/// where each is drawn or not by a draw of its own length.
 #[test]
 fn a_far_prickle_does_not_flicker_as_it_grows() {
     let Some(gpu) = common::gpu() else { return };
@@ -91,11 +100,15 @@ fn a_far_prickle_does_not_flicker_as_it_grows() {
         family.traits.form.prickle_length *= longer;
         trunk(&gpu, &family, false, 5.0)
     };
-    let (now, soon) = (of(1.0), of(1.01));
-    let (seen, turned) = (apart(&smooth, &now), apart(&now, &soon));
-    println!("{turned} of {seen} pixels turned");
-    assert!(seen > 100, "{seen} pixels show prickles");
-    assert!(turned * 12 < seen, "{turned} of {seen} pixels turned");
+    let (mut seen, mut turned) = (0.0, 0.0);
+    for longer in [1.0, 1.007, 1.014, 1.021, 1.028, 1.035] {
+        let (now, soon) = (of(longer), of(longer * 1.01));
+        assert!(apart(&smooth, &now) > 100, "no prickle shows");
+        seen += light(&smooth, &now);
+        turned += light(&now, &soon);
+    }
+    println!("{turned} of {seen} turned: {}", turned / seen);
+    assert!(turned < 0.09 * seen, "{turned} of {seen} turned");
 }
 
 /// A tree of a landscape comes with no prickles and takes them with its near

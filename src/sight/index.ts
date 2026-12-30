@@ -112,8 +112,7 @@ function around({ cell, origin, side, bytes }: Crown, { nodes, next }: Limbs): F
  * as many cells as a cube of `cells` a side holds, a byte each. */
 export function createSight(tree: SightTree, cells = 64): Sight {
   const { structure, foliage } = tree;
-  if (!structure) throw Error("sight: the tree has no structure; build it with { structure: true, foliage: true }");
-  if (!foliage) throw Error("sight: the tree has no foliage; build it with { structure: true, foliage: true }");
+  if (!structure || !foliage) throw Error(`sight: the tree has no ${structure ? "foliage" : "structure"}; build it with { structure: true, foliage: true }`);
   if (!Number.isInteger(cells) || cells < 3 || cells > 256) throw RangeError("sight: cells is a whole number from 3 to 256");
   if (!structure.values.every(Number.isFinite)) throw RangeError("sight: the tree's structure has a point that is not finite");
   return new Sight(crown(structure, drawnPieces(tree), cells), limbs(structure));

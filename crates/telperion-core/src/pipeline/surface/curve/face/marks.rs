@@ -58,6 +58,7 @@ fn scaled(v: Place, by: f64) -> Place {
 }
 
 /// Three even numbers for a cell, the same `cut_tool.wgsl` draws.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(super) fn dice(cell: Place, seed: u32) -> [f64; 3] {
     let spread = |v: u32| v.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
     let whole = |v: f64| v as i32 as u32;

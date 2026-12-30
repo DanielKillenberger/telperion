@@ -21,6 +21,7 @@ pub struct CambialSite {
     pub fold: f32,
 }
 impl CambialSite {
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn on(sites: &[Self], first: u32) -> &[Self] {
         let tail = &sites[sites.partition_point(|s| s.first < first)..];
         &tail[..tail.partition_point(|s| s.first == first)]

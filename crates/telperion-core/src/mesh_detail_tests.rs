@@ -242,3 +242,57 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
         "the detail floor removed the arms below the crowns"
     );
 }
+
+/// A shoot's own strength says whether a floor leaves it one line, and the
+/// line keeps the shoot's width at its foot and at its end.
+#[test]
+fn a_shoot_drawn_as_one_line_keeps_its_strength() {
+    use crate::tree::NodeKind::Twig;
+    let mut f = family("silver-birch");
+    f.age = 12.;
+    let mut session = GrowthSession::begin(f.clone()).unwrap();
+    session.grow_to(f.age).unwrap();
+    // The shoots off limbs, in one order at any floor: each its foot's
+    // width, whether it is one stretch of wood, its end's width and its limb.
+    let shoots = |floor: f64| {
+        let detail = Detail {
+            min_wood_radius: floor,
+            foliage_prefix: 1.,
+        };
+        let season = session.season_at(f.age).unwrap();
+        let (_, tree) = session.tree_at_season(season, detail, None).unwrap();
+        let nodes = &tree.nodes;
+        let of = |i: usize| &nodes[nodes[i].parent.unwrap() as usize];
+        let first = |i: &usize| nodes[*i].kind == Twig && of(*i).kind != Twig;
+        let mut runs = std::collections::HashMap::new();
+        for node in nodes {
+            runs.entry(node.branch).or_insert((0, 0.)).0 += 1;
+            runs.get_mut(&node.branch).unwrap().1 = node.radius;
+        }
+        let shoots = (1..nodes.len()).filter(first).map(|i| {
+            let (joints, end) = runs[&nodes[i].branch];
+            (nodes[i].start_radius, joints == 1, end, of(i).branch)
+        });
+        shoots.collect::<Vec<_>>()
+    };
+    let (full, lines) = (shoots(0.), shoots(1.));
+    assert!(lines.len() == full.len() && lines.iter().all(|line| line.1));
+    let mut feet: Vec<f64> = lines.iter().map(|line| line.0).collect();
+    feet.sort_by(f64::total_cmp);
+    let floor = feet[feet.len() / 2];
+    println!("{} shoots, half under {:.2} mm", feet.len(), 1e3 * floor);
+    for ((full, line), at) in full.iter().zip(&lines).zip(shoots(floor)) {
+        assert!(line.0 <= full.0 + 1e-12 && line.2 <= full.2 + 1e-12);
+        assert_eq!(at.1, line.0 < floor || full.1, "{full:?} {line:?} {at:?}");
+    }
+    // Lines off one limb differ in width as its shoots do.
+    let mut limbs = std::collections::BTreeMap::<u32, Vec<f64>>::new();
+    for line in &lines {
+        limbs.entry(line.3).or_default().push(line.0);
+    }
+    for feet in limbs.values().filter(|feet| feet.len() > 3) {
+        assert!(feet
+            .iter()
+            .any(|foot| *foot > 1.1 * feet[0] || *foot < feet[0] / 1.1));
+    }
+}

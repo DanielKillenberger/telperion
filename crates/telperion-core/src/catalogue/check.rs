@@ -8,6 +8,7 @@ pub(super) const GROUP_LIMIT: usize = 256;
 
 /// Refuses the first row `site` judges in `s` whose value is off its bounds.
 /// An unset option is not judged.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub fn check<S>(rows: &[Checked<S>], s: &S, site: Site) -> Result<()> {
     let mut judged = [None; GROUP_LIMIT];
     for (slot, row) in judged.iter_mut().zip(rows) {
