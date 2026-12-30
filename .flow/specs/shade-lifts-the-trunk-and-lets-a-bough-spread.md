@@ -69,7 +69,8 @@ Since `a-clear-trunk-comes-from-the-tree-s-neighbours`, shade at the side raises
 |---|---|
 | A glimpse of a leaf's hang; a baobab's trunk folds | Cause cured, old bar passes |
 | Acacia flattens; walk from beech to spruce; fruit in spring; four baobabs differ | Old bar, fails; the host decides |
-| Leaves on a cut limb's wood; a dead limb's rings; a stump below its face; a new leader's needles; a struck bough whips | The original trees; `a-cut-holds-on-every-seed` cures the causes, and this branch joins it |
+| Leaves on a cut limb's wood; a dead limb's rings; a stump below its face; a new leader's needles | The original trees; `a-cut-holds-on-every-seed` cures the causes, and this branch joins it |
+| A struck bough whips | One blow for every bough moved stout ones by 5 cm, on 3 of 24 oaks too little to see a twig lag. Struck in proportion now, on 24 oaks, bar of 1 cm unchanged; the least lag is 2 cm |
 | A twig follows a bearer of three rings | Fails by one rounding step, 2e-18 m, since the cure of `relax`; the host decides |
 | A narrowing cherry shoot | Leaves out a saw that is its bearer's: it was matched to the wrong cut on 1 of 12 |
 | Limbs beside a birch's trunk 5, not 4; the beech's coarse wood under 12,100 points, not 11,500 | Readings of a changed tree, accepted by the host |
