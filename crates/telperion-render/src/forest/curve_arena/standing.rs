@@ -65,12 +65,17 @@ fn used(held: &Camera, now: &Camera, nearest: f64) -> f64 {
 /// The slack each group is made again with, `None` where it stands as it is.
 /// A picture that must make every group gives slack to one alone, so it costs
 /// what making the whole wood for one view does.
-fn renewals(groups: &[(f64, f64)]) -> Vec<Option<f64>> {
+fn renewals(groups: &[(f64, f64)], woodland: bool) -> Vec<Option<f64>> {
     let furthest = (0..groups.len()).max_by(|&a, &b| groups[a].0.total_cmp(&groups[b].0));
     let all = groups.iter().all(|&(used, slack)| used > slack);
+    // The woodland carries more wood than the eye can see. Keep a
+    // narrower margin and reuse a group through very small changes
+    // of viewpoint. A group past its margin is always made at once.
+    let margin = if woodland { 0.07 } else { SLACK };
+    let step = if woodland { 0.024 } else { 0. };
     let renew = |(i, &(used, slack)): (usize, &(f64, f64))| {
-        let next = Some(i) == furthest && used > 0.0;
-        (next || used > slack).then_some(if all && !next { 0.0 } else { SLACK })
+        let next = Some(i) == furthest && used > step;
+        (next || used > slack).then_some(if all && !next { 0.0 } else { margin })
     };
     groups.iter().enumerate().map(renew).collect()
 }
@@ -115,7 +120,7 @@ impl Standing {
             .collect();
         for ((group, trees), renewed) in (self.groups.iter_mut())
             .zip(&members)
-            .zip(renewals(&standing))
+            .zip(renewals(&standing, gpu_table.woodland))
         {
             if let Some(slack) = renewed {
                 group.held = Some((*view.camera, slack));
@@ -204,7 +209,7 @@ mod tests {
                     .iter()
                     .map(|h| h.map_or((f64::INFINITY, 0.0), |(c, s)| (used(&c, &now, 20.0), s)))
                     .collect();
-                let renewed = renewals(&standing);
+                let renewed = renewals(&standing, false);
                 for (h, slack) in held.iter_mut().zip(&renewed) {
                     if let Some(slack) = slack {
                         *h = Some((now, *slack));
@@ -218,6 +223,15 @@ mod tests {
                 renewed.iter().flatten().count()
             })
             .collect()
+    }
+
+    #[test]
+    fn woodland_reuses_small_steps_but_not_exhausted_margins() {
+        assert!(renewals(&[(0.01, 0.07); GROUPS], true)
+            .iter()
+            .all(Option::is_none));
+        let renew = renewals(&[(0.01, 0.), (0.04, 0.07), (0.08, 0.07)], true);
+        assert_eq!(renew, [Some(0.07), None, Some(0.07)]);
     }
 
     #[test]

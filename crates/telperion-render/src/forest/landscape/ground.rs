@@ -291,6 +291,26 @@ impl Shade {
             .map(move |&i| (i, (trees[i].position.x - x).hypot(trees[i].position.z - z)))
     }
 
+    /// Persistent shade around a place, separate from a trunk's contact
+    /// shadow. Sum projected crown areas weighted by interception and
+    /// distance, excluding the strongest so no single tree makes a grove.
+    /// The fixed terrain uses the planting's age estimates, like the canopy.
+    pub(super) fn closure(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
+        let (mut total, mut strongest) = (0.0, 0.0_f64);
+        for (i, distance) in self.reaches(trees, x, z) {
+            if distance < self.cell {
+                let tree = &trees[i];
+                let weight = 1.0 - smoothstep(0.5 * self.cell, self.cell, distance);
+                let area = weight * tree.canopy_density() * tree.crown_radius_m().powi(2);
+                total += area;
+                strongest = strongest.max(area);
+            }
+        }
+        // Beyond the first crown, the equivalent of a 3–6 m opaque
+        // crown radius takes the floor from grass to deep litter.
+        smoothstep(9.0, 36.0, total - strongest)
+    }
+
     /// Broad shade occupies 0..0.48. Only root collars can lift it to
     /// 0.82, leaving the top of the range for the distant wooded apron.
     pub(super) fn at(&self, trees: &[LandscapeTree], x: f64, z: f64) -> f64 {
@@ -342,7 +362,10 @@ pub fn landscape_terrain(trees: &[LandscapeTree]) -> TerrainMesh {
             let meadow_cover = meadow(x, z, slope) * (1.0 - far_wood);
             // Trees shade the floor below 0.82, so the far woods' whole
             // shade alone reaches the shader's unbroken-woodland paint.
-            let trunk_shade = shade.at(trees, x, z);
+            // Even a gap under a closed canopy retains a little sky
+            // occlusion. Open-grown collars still shade individual plants.
+            let closure = shade.closure(trees, x, z);
+            let trunk_shade = closure * shade.at(trees, x, z).max(0.05);
             let canopy_shade = 1.0 - (1.0 - trunk_shade) * (1.0 - far_wood);
             mesh.positions
                 .push([x as f32, height(col, row) as f32, z as f32]);
@@ -368,6 +391,26 @@ pub fn landscape_terrain(trees: &[LandscapeTree]) -> TerrainMesh {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_grove_accumulates_litter_gradually_but_a_lone_tree_does_not() {
+        let mut trees = super::super::landscape_specs(1);
+        let mut tree = trees[0];
+        let (x, z) = (tree.position.x, tree.position.z);
+        let cover = |trees: &[LandscapeTree]| Shade::new(trees).closure(trees, x, z);
+        trees[0].age = 25.0;
+        assert_eq!(cover(&trees), 0.0);
+        trees[0].age = 68.0;
+        assert_eq!(cover(&trees), 0.0);
+        tree.position.x += 6.0;
+        tree.age = 38.0;
+        trees.push(tree);
+        assert!(cover(&trees) > 0.0 && cover(&trees) < 1.0);
+        trees[1].age = 68.0;
+        assert_eq!(cover(&trees), 1.0);
+        trees[1].position.x += MAX_CROWN_RADIUS_M;
+        assert_eq!(cover(&trees), 0.0);
+    }
 
     #[test]
     fn collar_shade_fades_into_the_canopy_within_one_mesh_cell() {

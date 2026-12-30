@@ -186,21 +186,11 @@ impl PlanarReflection {
         &self.sky
     }
 
-    /// Stands the mirror up for a frame of `viewport`, sized to half of it,
-    /// or stands it down for this frame.
-    fn ready(&mut self, gpu: &Gpu, viewport: (u32, u32), wanted: bool) {
-        self.active = wanted;
-        if !wanted {
-            return;
-        }
-        let mut mw = (viewport.0 / 2).max(1);
-        let mut mh = (viewport.1 / 2).max(1);
-        if mw > 960 || mh > 540 {
-            let scale = (960.0 / f64::from(mw)).min(540.0 / f64::from(mh));
-            mw = ((f64::from(mw) * scale).round() as u32).max(1);
-            mh = ((f64::from(mh) * scale).round() as u32).max(1);
-        }
-        let size = (mw, mh);
+    /// The mirror plan is made at display size. Water looks up a
+    /// reflection from fragment coordinates in the actual raster.
+    fn ready(&mut self, gpu: &Gpu, viewport: (u32, u32), size: Option<(u32, u32)>) {
+        self.active = size.is_some();
+        let Some(size) = size else { return };
         if self.target.as_ref().is_none_or(|t| t.size != size) {
             self.target = Some(make_target(
                 gpu,

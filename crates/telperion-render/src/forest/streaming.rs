@@ -733,6 +733,27 @@ mod tests {
     }
 
     #[test]
+    fn woodland_compaction_returns_spare_layers_and_keeps_the_picture() {
+        let Some(mut forest) = forest() else { return };
+        forest.scene.bank_side = 1.;
+        let mut family = Family::default();
+        family.age = 12.;
+        let mesh = mesh::drawn(&family).unwrap();
+        for i in 0..3 {
+            family.material.plate_scale += 0.01;
+            family.material.vein_scale += 0.01;
+            forest.add_tree_streaming(&mesh, &family, place(i)).unwrap();
+        }
+        let before = image(&mut forest);
+        let bytes = forest.atlas.bytes();
+        forest.compact_growth_arenas();
+        assert!(forest.atlas.bytes() < bytes);
+        assert_eq!(forest.atlas.live_layers(), [3, 3]);
+        assert!(image(&mut forest) == before);
+        assert!(!forest.atlas.trim(&forest.gpu));
+    }
+
+    #[test]
     fn compact_growth_arenas_closes_holes_without_changing_pixels() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();

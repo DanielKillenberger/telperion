@@ -186,6 +186,18 @@ pub(crate) fn fit_near_light(
     forest_bounds: Bounds,
     half_extent_m: f64,
 ) -> (Light, Bounds) {
+    fit_near_grid(row, camera, forest_bounds, half_extent_m, 1)
+}
+
+/// Whole texels preserve the shadow lattice as the crop moves. In a still
+/// stand the crop can stay put for several steps without changing the scale.
+pub(super) fn fit_near_grid(
+    row: &SceneRow,
+    camera: &Camera,
+    forest_bounds: Bounds,
+    half_extent_m: f64,
+    step_texels: u32,
+) -> (Light, Bounds) {
     let (az, el) = (row.sun_azimuth.to_radians(), row.sun_elevation.to_radians());
     let back = Vec3::new(el.cos() * az.sin(), el.sin(), el.cos() * az.cos());
     let reference = if back.y.abs() > 0.999 {
@@ -214,7 +226,8 @@ pub(crate) fn fit_near_light(
 
     let half = half_extent_m.max(1.0);
     let texel_size = (2.0 * half) / f64::from(RESOLUTION);
-    let snap = |v: f64| (v / texel_size).round() * texel_size;
+    let step = texel_size * f64::from(step_texels.max(1));
+    let snap = |v: f64| (v / step).round() * step;
     let (cx, cy, cz) = (
         snap(right.dot(focus)),
         snap(up.dot(focus)),

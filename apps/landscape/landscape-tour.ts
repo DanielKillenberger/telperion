@@ -1,4 +1,4 @@
-import { presetById } from "telperion/presets";
+import { presetById, type Family } from "telperion/presets";
 import { WebForestRenderer } from "@telperion/render/bindings";
 import { wire } from "telperion/internal/wire";
 import {
@@ -25,11 +25,13 @@ export interface LandscapeTreeSpec {
   readonly age: number;
   readonly stand: StandId;
   readonly safeRootReachM?: number;
+  /** Keep this tree's individual twigs even outside the near mesh pool. */
+  readonly fullWood?: boolean;
 }
 
 /** Smoothly retracts surface roots on sloped valley sites so none float > 3 cm above terrain. */
 export function applySlopeRootRetraction(
-  family: ReturnType<typeof presetById>,
+  family: Family,
   spec: LandscapeTreeSpec,
 ): void {
   if (spec.safeRootReachM === undefined) return;

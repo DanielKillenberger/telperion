@@ -3,7 +3,7 @@
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
-use super::{mesh, UndergrowthData, UndergrowthInstance};
+use super::{mesh, patches, UndergrowthData, UndergrowthInstance};
 use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
@@ -16,6 +16,7 @@ use crate::{
 
 const VERTEX_ATTRS: [wgpu::VertexAttribute; 4] =
     wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32];
+const PLANT_ATTRS: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32, 6 => Float32x3];
 const INSTANCE_ATTRS: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4];
 const CASTER_ATTRS: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
@@ -34,7 +35,7 @@ const NAMES: [&str; 4] = [
 /// What one kind is drawn as (`64` bytes): `fade` = `(fade_start_m,
 /// fade_end_m, translucency, kind)`, `root` = root colour and sway, `tip` =
 /// tip colour and the water's height, `accent` = the tips' warm colour
-/// (a stone's moss).
+/// (a stone's moss). Its fourth component marks multisampled grass ribbons.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 struct KindUniform {
@@ -92,18 +93,32 @@ fn kinds() -> [KindUniform; 4] {
 /// into the frame and at one sample into the creek's mirror, and stones
 /// into the near shadow cascade.
 pub(crate) struct UndergrowthPipelines {
+    multisampled: bool,
     kind_layout: wgpu::BindGroupLayout,
     plant: Later<wgpu::RenderPipeline>,
+    ribbon: Later<wgpu::RenderPipeline>,
     plant_mirror: Later<wgpu::RenderPipeline>,
     stone: Later<wgpu::RenderPipeline>,
     stone_mirror: Later<wgpu::RenderPipeline>,
+    stone_depth: Later<wgpu::RenderPipeline>,
     stone_caster: Later<wgpu::RenderPipeline>,
 }
 
-fn layouts(attributes: &[wgpu::VertexAttribute]) -> [Option<wgpu::VertexBufferLayout<'_>>; 2] {
+// Only multisampled grass needs the distance from the blade axis.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct PlantVertex {
+    vertex: mesh::UndergrowthVertex,
+    edge: [f32; 3],
+}
+
+fn layouts(
+    attributes: &[wgpu::VertexAttribute],
+    stride: u64,
+) -> [Option<wgpu::VertexBufferLayout<'_>>; 2] {
     [
         Some(wgpu::VertexBufferLayout {
-            array_stride: STRIDE,
+            array_stride: stride,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes,
         }),
@@ -129,6 +144,12 @@ fn lit(
         gpu,
         label,
         Box::new(move |told| {
+            let plants = matches!(stage.vertex, "vertex" | "ribbon");
+            let buffers = if stage.vertex == "ribbon" {
+                layouts(&PLANT_ATTRS, size_of::<PlantVertex>() as u64)
+            } else {
+                layouts(&VERTEX_ATTRS, STRIDE)
+            };
             told(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&layout),
@@ -136,9 +157,9 @@ fn lit(
                     module: &module,
                     entry_point: Some(stage.vertex),
                     compilation_options: Default::default(),
-                    buffers: &layouts(&VERTEX_ATTRS),
+                    buffers: &buffers,
                 },
-                fragment: Some(wgpu::FragmentState {
+                fragment: (stage.fragment != "depth_only").then_some(wgpu::FragmentState {
                     module: &module,
                     entry_point: Some(stage.fragment),
                     compilation_options: Default::default(),
@@ -157,6 +178,7 @@ fn lit(
                 }),
                 multisample: wgpu::MultisampleState {
                     count: surface.samples,
+                    alpha_to_coverage_enabled: plants && surface.samples > 1,
                     ..Default::default()
                 },
                 multiview_mask: None,
@@ -208,6 +230,7 @@ impl UndergrowthPipelines {
         let stone_stage = stage("stone_vertex", "stone_fragment");
         let stone_mirror_stage = stage("stone_vertex", "stone_mirror_fragment");
         Self {
+            multisampled: surface.samples > 1,
             plant: lit(
                 gpu,
                 &layout,
@@ -216,6 +239,15 @@ impl UndergrowthPipelines {
                 plant_stage,
                 None,
                 "undergrowth",
+            ),
+            ribbon: lit(
+                gpu,
+                &layout,
+                &module,
+                surface,
+                stage("ribbon", "fragment"),
+                None,
+                "undergrowth ribbons",
             ),
             plant_mirror: lit(
                 gpu,
@@ -244,12 +276,21 @@ impl UndergrowthPipelines {
                 back,
                 "undergrowth stones mirror",
             ),
+            stone_depth: lit(
+                gpu,
+                &layout,
+                &module,
+                surface,
+                stage("stone_vertex", "depth_only"),
+                back,
+                "woodland stones and litter depth",
+            ),
             stone_caster: depth_pipeline(
                 gpu,
                 &[Some(batch.shadow_light_layout())],
                 &batch.shadow_module,
                 "stone",
-                &layouts(&CASTER_ATTRS),
+                &layouts(&CASTER_ATTRS, STRIDE),
                 "undergrowth stones shadow",
             ),
             kind_layout,
@@ -259,12 +300,14 @@ impl UndergrowthPipelines {
 
 /// One layer on the device: its shared mesh, its kind and its instances.
 struct Layer {
+    ribbon: bool,
     vertices: Owned,
     indices: Owned,
     index_count: u32,
     kind: Owned,
     group: wgpu::BindGroup,
     instances: Option<(Owned, u32)>,
+    patches: Vec<patches::Patch>,
 }
 
 /// Every layer uploaded, ready to draw.
@@ -292,6 +335,7 @@ impl UndergrowthGpu {
         gpu: &Gpu,
         pipelines: &UndergrowthPipelines,
         data: &UndergrowthData,
+        litter: Option<&mesh::GrowthMesh>,
     ) -> Result<Self> {
         let limits = gpu.device.limits();
         let counts = data
@@ -311,13 +355,33 @@ impl UndergrowthGpu {
                     }),
             )
         };
-        let meshes = [mesh::tuft(), mesh::frond(), mesh::reed(), mesh::stone()];
-        let mut layers = Vec::with_capacity(4);
-        for (i, (shape, kind)) in meshes.iter().zip(kinds()).enumerate() {
-            let placed: &[UndergrowthInstance] = data.layers()[i];
-            let instances = (counts[i] > 0).then(|| {
+        let (tuft, frond) = if litter.is_some() {
+            (mesh::woodland_tuft(), mesh::woodland_herb())
+        } else {
+            (mesh::tuft(), mesh::frond())
+        };
+        let meshes = [tuft, frond, mesh::reed(), mesh::stone()];
+        let mut layers = Vec::with_capacity(5);
+        let mut add = |shape: &mesh::GrowthMesh,
+                       kind: KindUniform,
+                       placed: &[UndergrowthInstance],
+                       name: &str,
+                       count| {
+            // Only the woodland grasses. Overlapping herb leaflets
+            // can tie at equal depth, so retain their planting order.
+            let mut grouped;
+            let mut patches = Vec::new();
+            let placed = if litter.is_some() && matches!(layers.len(), 0 | REEDS) {
+                grouped = placed.to_vec();
+                let radius = if layers.len() == REEDS { 2. } else { 1. };
+                patches = patches::group(&mut grouped, kind.fade[1], radius);
+                &grouped[..]
+            } else {
+                placed
+            };
+            let instances = (count > 0).then(|| {
                 let bytes = bytemuck::cast_slice(placed);
-                (init(NAMES[i], bytes, wgpu::BufferUsages::VERTEX), counts[i])
+                (init(name, bytes, wgpu::BufferUsages::VERTEX), count)
             });
             let uniform = init(
                 "undergrowth kind",
@@ -332,12 +396,24 @@ impl UndergrowthGpu {
                     resource: uniform.as_entire_binding(),
                 }],
             });
+            let upload = |bytes| init("undergrowth mesh", bytes, wgpu::BufferUsages::VERTEX);
+            let ribbon = kind.accent[3] > 0.;
+            let vertices = if ribbon {
+                let edges = mesh::woodland_edges(shape);
+                assert_eq!(shape.vertices.len(), edges.len());
+                let plants: Vec<_> = shape
+                    .vertices
+                    .iter()
+                    .zip(edges)
+                    .map(|(&vertex, edge)| PlantVertex { vertex, edge })
+                    .collect();
+                upload(bytemuck::cast_slice(&plants))
+            } else {
+                upload(bytemuck::cast_slice(&shape.vertices))
+            };
             layers.push(Layer {
-                vertices: init(
-                    "undergrowth mesh",
-                    bytemuck::cast_slice(&shape.vertices),
-                    wgpu::BufferUsages::VERTEX,
-                ),
+                ribbon,
+                vertices,
                 indices: init(
                     "undergrowth mesh indices",
                     bytemuck::cast_slice(&shape.indices),
@@ -347,7 +423,37 @@ impl UndergrowthGpu {
                 kind: uniform,
                 group,
                 instances,
+                patches,
             });
+        };
+        for (i, (shape, mut kind)) in meshes.iter().zip(kinds()).enumerate() {
+            if i == 0 && litter.is_some() {
+                // Beyond the bank, let the ground carry the colour of
+                // fine grass before even the seed heads drop below a pixel.
+                kind.fade[..2].copy_from_slice(&[19., 28.]);
+                kind.accent[3] = if pipelines.multisampled { 1. } else { 0. };
+            }
+            add(shape, kind, data.layers()[i], NAMES[i], counts[i]);
+        }
+        if let Some(bed) = litter.filter(|m| !m.indices.is_empty()) {
+            fit(&limits, "litter vertices", bed.vertices.len())?;
+            let bytes = bed.indices.len() as u64 * 4;
+            let limit = limits.max_buffer_size.min(u64::from(u32::MAX) * 4);
+            if bytes > limit {
+                return Err(RenderError::Oversize {
+                    buffer: "litter indices",
+                    bytes,
+                    limit,
+                });
+            }
+            // The scattered pieces already lie in world space.
+            let identity = UndergrowthInstance {
+                pos_scale: [0., 0., 0., 1.],
+                rot_tint: [0., 1., 0., 0.],
+            };
+            let mut kind = kinds()[STONES];
+            kind.fade[3] = 4.;
+            add(bed, kind, &[identity], "litter bed", 1);
         }
         Ok(Self { layers })
     }
@@ -364,7 +470,12 @@ impl UndergrowthGpu {
             .sum()
     }
 
-    fn draw_layer(layer: &Layer, pass: &mut wgpu::RenderPass<'_>, stats: &mut ForestStats) {
+    fn draw_layer(
+        layer: &Layer,
+        pass: &mut wgpu::RenderPass<'_>,
+        stats: &mut ForestStats,
+        view: Option<&patches::PatchView>,
+    ) {
         let Some((instances, count)) = layer.instances.as_ref() else {
             return;
         };
@@ -372,16 +483,24 @@ impl UndergrowthGpu {
         pass.set_vertex_buffer(0, layer.vertices.slice(..));
         pass.set_vertex_buffer(1, instances.slice(..));
         pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..layer.index_count, 0, 0..*count);
-        stats.draw_calls += 1;
-        let triangles = (layer.index_count / 3).saturating_mul(*count);
-        stats.triangles = stats.triangles.saturating_add(triangles);
+        let mut send = |range: std::ops::Range<u32>| {
+            let triangles = (layer.index_count / 3).saturating_mul(range.end - range.start);
+            pass.draw_indexed(0..layer.index_count, 0, range);
+            stats.draw_calls += 1;
+            stats.triangles = stats.triangles.saturating_add(triangles);
+        };
+        if let Some(view) = view.filter(|_| !layer.patches.is_empty()) {
+            patches::draw(&layer.patches, view, send);
+        } else {
+            send(0..*count);
+        }
     }
 
     /// Draws every layer lit into the frame, plants then stones, under the
     /// scene's group and the forest's two shadow cascades.
-    pub(crate) fn draw(
+    pub(in crate::forest) fn draw(
         &self,
+        view: &patches::PatchView,
         pipelines: &UndergrowthPipelines,
         pass: &mut wgpu::RenderPass<'_>,
         scene: &wgpu::BindGroup,
@@ -391,13 +510,28 @@ impl UndergrowthGpu {
         pass.set_bind_group(0, scene, &[]);
         pass.set_bind_group(2, shadow, &[]);
         for (i, layer) in self.layers.iter().enumerate() {
-            let pipeline = if i == STONES {
+            let pipeline = if i >= STONES {
                 &pipelines.stone
+            } else if layer.ribbon {
+                &pipelines.ribbon
             } else {
                 &pipelines.plant
             };
             pass.set_pipeline(pipeline);
-            Self::draw_layer(layer, pass, stats);
+            Self::draw_layer(layer, pass, stats, Some(view));
+        }
+    }
+
+    /// Feed stones and curled blades to the same occlusion trace as the terrain.
+    pub(crate) fn draw_depth(
+        &self,
+        pipelines: &UndergrowthPipelines,
+        pass: &mut wgpu::RenderPass<'_>,
+        stats: &mut ForestStats,
+    ) {
+        pass.set_pipeline(&pipelines.stone_depth);
+        for layer in &self.layers[STONES..] {
+            Self::draw_layer(layer, pass, stats, None);
         }
     }
 
@@ -413,14 +547,14 @@ impl UndergrowthGpu {
         pass.set_bind_group(0, scene, &[]);
         pass.set_bind_group(2, shadow, &[]);
         pass.set_pipeline(&pipelines.plant_mirror);
-        Self::draw_layer(&self.layers[REEDS], pass, stats);
+        Self::draw_layer(&self.layers[REEDS], pass, stats, None);
         pass.set_pipeline(&pipelines.stone_mirror);
-        Self::draw_layer(&self.layers[STONES], pass, stats);
+        Self::draw_layer(&self.layers[STONES], pass, stats, None);
     }
 
-    /// Whether the floor carries any shadow-casting stones.
-    pub(crate) fn has_stones(&self) -> bool {
-        self.layers[STONES].instances.is_some()
+    /// Stones and the pieces of litter both cast into the near map.
+    pub(crate) fn has_casters(&self) -> bool {
+        self.layers[STONES..].iter().any(|l| l.instances.is_some())
     }
 
     /// Draws the stones depth-only into a shadow map under this light.
@@ -430,16 +564,17 @@ impl UndergrowthGpu {
         pass: &mut wgpu::RenderPass<'_>,
         light: &wgpu::BindGroup,
     ) {
-        let layer = &self.layers[STONES];
-        let Some((instances, count)) = layer.instances.as_ref() else {
-            return;
-        };
         pass.set_pipeline(&pipelines.stone_caster);
         pass.set_bind_group(0, light, &[]);
-        pass.set_vertex_buffer(0, layer.vertices.slice(..));
-        pass.set_vertex_buffer(1, instances.slice(..));
-        pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..layer.index_count, 0, 0..*count);
+        for layer in &self.layers[STONES..] {
+            let Some((instances, count)) = layer.instances.as_ref() else {
+                continue;
+            };
+            pass.set_vertex_buffer(0, layer.vertices.slice(..));
+            pass.set_vertex_buffer(1, instances.slice(..));
+            pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..layer.index_count, 0, 0..*count);
+        }
     }
 }
 

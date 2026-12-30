@@ -1,0 +1,352 @@
+{
+  "light": {
+    "casterStride": 1,
+    "groundBlue": 0.065,
+    "groundDryBlue": 0.075,
+    "groundDryGreen": 0.15,
+    "groundDryRed": 0.145,
+    "groundGreen": 0.12,
+    "groundRed": 0.1,
+    "groundVariation": 0.5,
+    "hazeDistance": 315,
+    "shadowFilterTexels": 2,
+    "shadowNormalOffset": 1,
+    "skyGlow": 0.24,
+    "skyHorizonBlue": 0.465,
+    "skyHorizonGreen": 0.415,
+    "skyHorizonRed": 0.34,
+    "skyZenithBlue": 0.25,
+    "skyZenithGreen": 0.165,
+    "skyZenithRed": 0.07,
+    "sunAzimuth": 202,
+    "sunBlue": 2.24,
+    "sunElevation": 13,
+    "sunGreen": 3.8,
+    "sunRed": 5.3,
+    "volumetricAnisotropy": 0.77,
+    "volumetricFog": 0.235,
+    "volumetricHeight": 50,
+    "windDirection": 62,
+    "windGust": 0.36,
+    "windStrength": 0.44
+  },
+  "tuftScale": 0.47,
+  "scotsPineSeeds": [
+    83007,
+    83038,
+    83045,
+    83051,
+    83069,
+    83073,
+    83084,
+    83098,
+    83100,
+    83104,
+    83108,
+    83110,
+    83119,
+    83120,
+    83121
+  ],
+  "nearTrees": {
+    "83005": {
+      "form": {
+        "neighbourCloseness": 0.81,
+        "twigReachM": 1.36
+      },
+      "family": "london-plane",
+      "surface": {
+        "flareRadius": 2.1,
+        "flareFalloff": 0.041,
+        "flareDepth": 0.003
+      },
+      "material": {
+        "barkMoss": 0.52,
+        "lichenStrength": 0.35,
+        "lichenCoverage": 0.19,
+        "barkGrainStrength": 0.16,
+        "cavityStrength": 0.31,
+        "interiorDarkening": 0.78,
+        "skyOcclusionStrength": 0.65,
+        "canopyNormal": 0.4,
+        "leafChromaVariation": 0.52,
+        "veinContrast": 0.69,
+        "bladeGrainScale": 60,
+        "bladeGrainStrength": 0.11
+      }
+    },
+    "83007": {
+      "surface": {
+        "flareRadius": 2.25,
+        "flareFalloff": 0.051
+      },
+      "material": {
+        "barkMoss": 0.79,
+        "lichenStrength": 0.41,
+        "lichenCoverage": 0.22,
+        "lichenScale": 0.048
+      }
+    },
+    "83014": {
+      "surface": {
+        "flareRadius": 2.4,
+        "flareFalloff": 0.054
+      },
+      "material": {
+        "barkMoss": 0.94,
+        "barkRed": 0.247,
+        "barkGreen": 0.209,
+        "barkBlue": 0.155,
+        "crestStrength": 0.87,
+        "crestRed": 0.19,
+        "crestGreen": 0.157,
+        "crestBlue": 0.115,
+        "weatheringStrength": 0.46,
+        "weatheringRed": 0.085,
+        "weatheringGreen": 0.08,
+        "weatheringBlue": 0.07,
+        "lichenStrength": 0.66,
+        "lichenCoverage": 0.31,
+        "lichenScale": 0.066,
+        "lichenRed": 0.44,
+        "lichenGreen": 0.45,
+        "lichenBlue": 0.29,
+        "skyOcclusionStrength": 0.65,
+        "canopyNormal": 0.43,
+        "interiorDarkening": 0.76
+      }
+    },
+    "83035": {
+      "surface": {
+        "flareRadius": 2.26,
+        "flareFalloff": 0.042
+      },
+      "material": {
+        "barkMoss": 0.75,
+        "lichenCoverage": 0.14,
+        "lichenStrength": 0.37,
+        "lichenScale": 0.051,
+        "canopyNormal": 0.37,
+        "interiorDarkening": 0.59,
+        "skyOcclusionStrength": 0.62
+      }
+    }
+  },
+  "pathFields": [
+    "x",
+    "z",
+    "headingDegrees",
+    "targetRiseAt12m"
+  ],
+  "path": [
+    [
+      30.6561,
+      57,
+      210,
+      0.31
+    ],
+    [
+      29.12,
+      55.29,
+      208.8,
+      0.05
+    ],
+    [
+      28.32,
+      53.35,
+      204.8,
+      0.09
+    ]
+  ],
+  "portraitTurnRightDegrees": [
+    4.8,
+    3.65,
+    2.2
+  ],
+  "fullWoodSeeds": [
+    83035
+  ],
+  "swordFernRetainDetail": true,
+  "swordFernFirstSeed": 85209,
+  "swordFernXZ": [
+    [
+      27.75,
+      51.6
+    ],
+    [
+      27.36,
+      51.85
+    ],
+    [
+      27.69,
+      52.24
+    ],
+    [
+      27.06,
+      51.48
+    ],
+    [
+      26.35,
+      50.1
+    ],
+    [
+      26.18,
+      50.53
+    ],
+    [
+      28.83,
+      51.8
+    ],
+    [
+      28.69,
+      51.41
+    ],
+    [
+      27.11,
+      47.82
+    ],
+    [
+      26.72,
+      48.18
+    ],
+    [
+      26.3,
+      47.8
+    ],
+    [
+      29.31,
+      48.6
+    ],
+    [
+      30.21,
+      49.7
+    ],
+    [
+      29.67,
+      50.3
+    ],
+    [
+      25.95,
+      46.1
+    ],
+    [
+      25.34,
+      45.6
+    ],
+    [
+      28.16,
+      52.18
+    ],
+    [
+      27.97,
+      52.52
+    ],
+    [
+      27.58,
+      52.69
+    ],
+    [
+      27.62,
+      50.83
+    ],
+    [
+      26.85,
+      50.58
+    ],
+    [
+      27.14,
+      49.56
+    ],
+    [
+      27.41,
+      48.34
+    ],
+    [
+      27.21,
+      48.68
+    ],
+    [
+      27.97,
+      46.28
+    ],
+    [
+      26.25,
+      46.77
+    ],
+    [
+      26.16,
+      45.28
+    ],
+    [
+      25.82,
+      45.21
+    ],
+    [
+      25.19,
+      43.16
+    ],
+    [
+      25.8,
+      43.73
+    ],
+    [
+      25.01,
+      43.71
+    ],
+    [
+      28.05,
+      45.84
+    ],
+    [
+      28.52,
+      45.34
+    ],
+    [
+      28.19,
+      45.18
+    ]
+  ],
+  "litter": [
+    "european-beech",
+    "oregon-white-oak",
+    "silver-birch",
+    "scots-pine"
+  ],
+  "palette": {
+    "shade": {
+      "leafFrontRed": 0.022,
+      "leafFrontGreen": 0.058,
+      "leafFrontBlue": 0.014,
+      "leafBackRed": 0.033,
+      "leafBackGreen": 0.08,
+      "leafBackBlue": 0.021,
+      "transmissionRed": 0.2,
+      "transmissionGreen": 0.455,
+      "transmissionBlue": 0.069
+    },
+    "glade": {
+      "leafFrontRed": 0.148,
+      "leafFrontGreen": 0.223,
+      "leafFrontBlue": 0.038,
+      "leafBackRed": 0.186,
+      "leafBackGreen": 0.266,
+      "leafBackBlue": 0.054,
+      "transmissionRed": 0.213,
+      "transmissionGreen": 0.37,
+      "transmissionBlue": 0.052
+    },
+    "knoll": {
+      "leafFrontRed": 0.021,
+      "leafFrontGreen": 0.044,
+      "leafFrontBlue": 0.024,
+      "leafBackRed": 0.038,
+      "leafBackGreen": 0.071,
+      "leafBackBlue": 0.043,
+      "transmissionRed": 0.177,
+      "transmissionGreen": 0.375,
+      "transmissionBlue": 0.105,
+      "hueRangeLow": -0.019,
+      "hueRangeHigh": 0.019
+    }
+  }
+}

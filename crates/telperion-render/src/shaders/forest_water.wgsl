@@ -64,6 +64,35 @@ fn terrain_ripple(place: vec2<f32>, time: f32, texel: f32, current: f32) -> vec3
     return vec3<f32>(slope, focus);
 }
 
+// A reflected sky hole must leave one soft spot, not four separate
+// highlights. Move the binomial weights (1,4,6,4,1) with the rippled ray.
+// Each linear read takes a pair of neighbours in both dimensions.
+fn creek_reflection(uv: vec2f, blur: f32) -> vec3f {
+    let size = vec2f(textureDimensions(reflection_tex));
+    let pos = uv * size - 0.5;
+    let f = fract(pos);
+    let origin = floor(pos) + 0.5;
+    // Pull the outer weights back into the centre pair near the shore.
+    let spread = smoothstep(0.0, 1.65, blur) / 16.0;
+    let left = 5.0 - 4.0 * f;
+    let right = 1.0 + 4.0 * f;
+    let centre = 1.0 - 6.0 * spread;
+    let weights = array<vec2f,3>(left * spread, vec2f(centre), right * spread);
+    let offsets = array<vec2f,3>(
+        -1.0 - (1.0 - f) / left,
+        (f + (4.0 - 14.0 * f) * spread) / centre,
+        2.0 + f / right);
+    var seen = vec3f(0.0);
+    for (var y = 0; y < 3; y++) {
+        for (var x = 0; x < 3; x++) {
+            let p = (origin + vec2f(offsets[x].x, offsets[y].y)) / size;
+            let sample = textureSampleLevel(reflection_tex, reflection_sampler, p, 0.0).rgb;
+            seen += sample * (weights[x].x * weights[y].y);
+        }
+    }
+    return seen;
+}
+
 /// What the creek mirrors along `mirrored`: the valley's own reflected
 /// picture where one was drawn this frame, read at this pixel and nudged by
 /// the ripples by at most 0.018 of the frame, `calm` less near the shore
@@ -78,10 +107,12 @@ fn terrain_mirror(clip: vec2<f32>, slope: vec2<f32>, mirrored: vec3<f32>, shade:
     let reach = length(nudge);
     let held = nudge * min(1.0, 0.018 / max(reach, 1e-6));
     let uv = clamp(screen + held, vec2<f32>(0.005), vec2<f32>(0.995));
-    // Filter fine canopy gaps in the half-resolution reflection only
-    // at distant grazing angles. Keep a single sharp tap near the bank.
+    // Filter fine canopy gaps in the half-resolution reflection.
+    // The calm edge can still take a single sharp sample.
     var seen: vec3<f32>;
-    if (blur > 0.0) {
+    if (u.ground_colour.w != 0.0 && blur > 0.0) {
+        seen = creek_reflection(uv, blur);
+    } else if (blur > 0.0) {
         // Rotate the kernel off the texel grid to avoid repeating square gaps.
         let texel = vec2<f32>(blur) / vec2<f32>(textureDimensions(reflection_tex));
         let d = vec2<f32>(0.75, 0.35) * texel;
@@ -145,7 +176,15 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let riffle = smoothstep(0.34, 0.68, run + 0.15 * (channel - 0.5));
     let current = riffle * (0.64 + 0.36 * channel);
     let wave = terrain_ripple(world.xz, time, texel, current);
-    let slope = wave.xy;
+    // Short waves break up the reflected disc even in sheltered pools.
+    // Retire the band before a ripple is too small to resolve.
+    let wooded = u.ground_colour.w != 0.0;
+    let wrinkles = terrain_pass(2.5 * texel / 0.115);
+    var slope = wave.xy;
+    if (wooded && wrinkles > 0.0) {
+        let small = creek_field((world.xz + vec2f(0.043, 0.16) * time) / 0.115);
+        slope += small.xy * (0.016 * wrinkles);
+    }
     let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
     let grazing = 1.0 - clamp(dot(n, to_eye), 0.0, 1.0);
     let g2 = grazing * grazing;
@@ -154,11 +193,24 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     mirrored.y = abs(mirrored.y);
     let range_m = length(u.eye.xyz - world);
     let far = smoothstep(25.0, 160.0, range_m);
-    let calm = smoothstep(0.1, 1.2, -from_water) * (1.0 - 0.7 * far);
-    let blur = smoothstep(14.0, 48.0, range_m) * smoothstep(0.45, 0.9, grazing);
-    let mirror = terrain_mirror(clip, slope, mirrored, shade, calm, blur);
+    let pool = smoothstep(0.1, 1.2, -from_water);
+    let calm = select(pool, 0.46 + 0.54 * pool, wooded) * (1.0 - 0.7 * far);
+    let shoal = select(0.0, 1.0 - smoothstep(0.35, 2.5, -from_water), wooded);
+    var blur = smoothstep(14.0, 48.0, range_m) * smoothstep(0.45, 0.9, grazing);
+    if (wooded) {
+        // Wind ripples broaden the reflected ray across the open channel.
+        blur = max(blur, smoothstep(0.0, 2.8, -from_water) * (1.55 + 0.61 * current));
+    }
+    var mirror = terrain_mirror(clip, slope, mirrored, shade, calm, blur);
+    if (wooded) {
+        // The brightest gaps are sky, not foliage. Hold their warmth.
+        let light = dot(mirror, vec3f(0.2126, 0.7152, 0.0722));
+        let canopy = 1.0 - smoothstep(0.14, 0.86, light);
+        mirror = mix(mirror, vec3f(light), 0.42 * canopy) * (1.0 - 0.29 * canopy);
+    }
 
-    let depth = min(0.22, max(-from_water, 0.0) * 0.32) + channel * (0.53 + 0.74 * run);
+    let depth = (min(0.22, max(-from_water, 0.0) * 0.32) + channel * (0.53 + 0.74 * run))
+        * (1.0 - 0.48 * shoal);
     let ray = refract(-to_eye, n, 1.0 / 1.333);
     let path = depth / max(-ray.y, 0.45);
     let bed_place = world.xz + ray.xz * path;
@@ -170,20 +222,36 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let convergence = clamp(wave.z * min(depth * 1.35, 0.72), -0.48, 0.71);
     let caustic = 1.0 / (1.0 - convergence);
     let bed_lit = bed * (0.92 * ambient(up) + u.sun.rgb * (overhead * sun_seen * caustic));
-    let through = exp(-path * vec3<f32>(2.12, 0.92, 0.79));
-    let body = WATER_BODY * (ambient(n) + u.sun.rgb * (0.3 * sun_seen));
+    // Over a bed of fallen leaves the water carries tannins. The short
+    // path across a shoal still shows the colour of the sand and gravel.
+    let extinction = select(vec3f(2.12, 0.92, 0.79), vec3f(1.36, 1.24, 2.55), wooded);
+    let through = exp(-path * extinction);
+    let pigment = select(WATER_BODY, vec3f(0.033, 0.042, 0.013), wooded);
+    let body = pigment * (ambient(n) + u.sun.rgb * (0.3 * sun_seen));
     let refracted = bed_lit * through + body * (vec3<f32>(1.0) - through);
 
     let to_sun = max(dot(mirrored, u.sun_direction.xyz), 1e-4);
-    let tight = mix(2300.0, 320.0, smoothstep(0.018, 0.18, texel));
-    let glint = pow(to_sun, tight) * (tight * 0.011) + pow(to_sun, 90.0) * 0.1;
     let gold = vec3<f32>(1.0, 0.9, 0.68);
-    let surface = mix(refracted, mirror, fresnel) + u.sun.rgb * gold * (glint * sun_seen);
+    var surface: vec3f;
+    if (wooded) {
+        // The mirror already contains the sun. Roll off its hottest texels
+        // as one colour and leave headroom for isolated, shadowed glints.
+        let reflected = mirror * fresnel;
+        let peak = max(reflected.r, max(reflected.g, reflected.b));
+        let held = reflected / (1.0 + max(peak - 0.8, 0.0) * 0.32);
+        let tight = mix(5200.0, 320.0, smoothstep(0.01, 0.16, texel));
+        let glint = pow(to_sun, tight) * (tight * 0.000135) + pow(to_sun, 110.0) * 0.045;
+        surface = refracted * (1.0 - fresnel) + held + u.sun.rgb * gold * (glint * sun_seen);
+    } else {
+        let tight = mix(2300.0, 320.0, smoothstep(0.018, 0.18, texel));
+        let glint = pow(to_sun, tight) * (tight * 0.011) + pow(to_sun, 90.0) * 0.1;
+        surface = mix(refracted, mirror, fresnel) + u.sun.rgb * gold * (glint * sun_seen);
+    }
 
     // Froth only where an eddy gathers at the edge, never a line along it.
     let bank = -from_water;
     let film = smoothstep(0.0, 0.21, bank) * (1.0 - smoothstep(0.24, 0.94, bank));
-    if (film <= 0.0) {
+    if (wooded || film <= 0.0) {
         return surface;
     }
     let swirl = world.xz + 2.7 * slope + vec2<f32>(0.0, time * 0.35);

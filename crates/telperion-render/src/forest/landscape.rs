@@ -8,6 +8,9 @@
 //! the open valley knoll, the pale-barked glade, the shade-tolerant mid
 //! slope, the evergreen ridge - and the caller binds each stand to the
 //! family it grows there.
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) mod creek;
+mod duff;
 mod flight;
 mod floor;
 mod gift;

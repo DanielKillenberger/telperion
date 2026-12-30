@@ -176,6 +176,21 @@ test("a far tree is shown every fourth year and a near one every year, on the sa
   expect(mixed.metrics.treesMature).toBe(3);
 });
 
+test("a foreground tree keeps its wood at maturity without requesting a Hero mesh", async () => {
+  const pool = fakePool();
+  const metrics = growthMetrics();
+  const trees = row([43, 43]);
+  trees[1] = { ...trees[1], fullWood: true };
+  const growth = new ForestGrowth(pool, trees, [[1], [0]], metrics, new Map());
+  growth.attach(fakeForest([0, 0]).renderer);
+  growth.growTo(43, "jump");
+  await present(growth, metrics, () => metrics.treesMature === 2);
+  for (const id of [0, 1]) {
+    expect(pool.log.find(step => step.id === id && step.age === 43)?.pack)
+      .toEqual({ fullWood: id === 1, passing: false, hero: false });
+  }
+});
+
 test("workers that outrun the screen leave years unpacked, never unsimulated", async () => {
   const pool = fakePool();
   const metrics = growthMetrics();

@@ -198,7 +198,13 @@ impl WoodOutput {
             return Ok(());
         }
 
-        let _ = shared.reserve(gpu, total_active_segments, view.carved_near, limit)?;
+        shared.reserve(
+            gpu,
+            total_active_segments,
+            view.carved_near,
+            limit,
+            gpu_table.woodland,
+        )?;
 
         // Any dirty frame re-packs all active slots from shared cursor = [0, 0]
         // into the single shared vertex/index buffer pair.

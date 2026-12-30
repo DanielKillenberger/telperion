@@ -37,6 +37,7 @@ pub(super) struct ShadowFootprint<'a> {
     pub camera: &'a Camera,
     pub planes: [[f32; 4]; 6],
     pub ppm: f64,
+    pub stable: bool,
     pub world_texel: f64,
     pub near_texel: Option<f64>,
     pub stride: f64,
@@ -95,7 +96,9 @@ impl ShadowFootprint<'_> {
         };
         [
             count(world),
-            self.near_texel.map_or(0.0, |texel| count(texel.max(pixel))),
+            self.near_texel.map_or(0.0, |texel| {
+                count(if self.stable { texel } else { texel.max(pixel) })
+            }),
         ]
     }
 }
@@ -219,14 +222,14 @@ impl ShadowState {
         contact_posed: bool,
         grid_pulsing: bool,
         light: Light,
-        wide: bool,
+        base_only: bool,
         near: Option<&NearViews>,
     ) -> bool {
         // The wide cascade stays still and cached under steady ambient wind
         // (its ~20 cm texels hide gentle sway while near cascade animates
         // close shadows); only an explicit gust pulse (`grid_pulsing`) animates
         // wide casters. Tight/near passes follow wind, pulses and contact pushes.
-        let wind = (grid_pulsing || (!wide && (row.wind_strength > 0.0 || contact_posed)))
+        let wind = (grid_pulsing || (!base_only && (row.wind_strength > 0.0 || contact_posed)))
             .then_some((
                 wind_revision,
                 wind_time,
@@ -237,7 +240,7 @@ impl ShadowState {
         let reached = |tree: &ForestTree| {
             near.is_none_or(|views| {
                 intersects_near_frustum(tree.world_bounds, &light)
-                    && views.meets_shadow(tree.world_bounds, &light)
+                    && (base_only || views.meets_shadow(tree.world_bounds, &light))
             })
         };
         let blossoms = trees.iter().enumerate().filter(|(_, tree)| reached(tree));
@@ -252,7 +255,7 @@ impl ShadowState {
                 (
                     i,
                     r.shadow_meta[if near.is_some() { 3 } else { 2 }],
-                    if wide {
+                    if base_only {
                         0.0
                     } else {
                         tree.detail_blend * r.shadow_meta[0]
@@ -264,9 +267,9 @@ impl ShadowState {
                     } else {
                         r.wind_meta[2]
                     },
-                    // The wide map holds every tree's base crown, whole: a near
+                    // The cached map holds every tree's base crown, whole: a near
                     // tree trading it for its detail page changes nothing here.
-                    if wide {
+                    if base_only {
                         [1.0, 0.0]
                     } else {
                         [r.base_min_scale[3], r.base_ext_scale[3]]
@@ -315,19 +318,26 @@ impl ShadowState {
         trees: &[ForestTree],
         hero_pool: &HeroPool,
         wood_light: &Owned,
-        wide: bool,
+        base_only: bool,
         near: bool,
     ) -> Result<()> {
         let plan = self.key.as_ref().expect("shadow plan before packs");
         let motion = caster_motion(plan.wind);
-        let map = f32::from(near) - f32::from(wide);
+        // A negative map uses the whole base crown. The near map
+        // keeps its own finer caster count even with the base crown.
+        let map = match (near, base_only) {
+            (true, true) => -2.,
+            (true, false) => 1.,
+            (false, true) => -1.,
+            (false, false) => 0.,
+        };
         let uniform = ForestLightUniform {
             matrix: plan.light.view_projection,
             caster: [0.0, motion, 0.0, 0.0],
             centre: [0.0; 4],
         };
         ForestBatch::write_shadow_light(gpu, wood_light, &uniform);
-        if !wide
+        if !base_only
             && plan
                 .casters
                 .iter()
@@ -373,7 +383,11 @@ impl ShadowState {
 
         let key = PackKey {
             revision: plan.revision,
-            detail_revision: if wide { 0 } else { hero_pool.detail_revision() },
+            detail_revision: if base_only {
+                0
+            } else {
+                hero_pool.detail_revision()
+            },
             counts: plan
                 .casters
                 .iter()

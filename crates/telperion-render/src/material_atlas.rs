@@ -303,6 +303,19 @@ impl MaterialAtlas {
         bark || leaf
     }
 
+    /// After a stand has grown, return the unused tail of each array.
+    /// Keep the indices of the live layers, including any holes among them.
+    pub fn trim(&mut self, gpu: &Gpu) -> bool {
+        self.bark.reserved = 0;
+        self.leaf.reserved = 0;
+        let bark = self.bark.refit(gpu, self.bark.slots.len().max(1) as u32);
+        let leaf = self.leaf.refit(gpu, self.leaf.slots.len().max(1) as u32);
+        if leaf {
+            self.cutout = Self::cutout_group(gpu, &self.leaf);
+        }
+        bark || leaf
+    }
+
     /// Count potential surfaces without claiming slots. The shoot can turn
     /// a single blade into a compound leaf or a spray, so compare its plan
     /// inputs here. Assignment still uses the actual grown anatomy.

@@ -70,7 +70,10 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     assert_eq!(pool.len(), 2);
     // A mesh at hand keeps its leaf's sections: Hero and Mid share a bucket.
     for id in [0, 1] {
-        let element = &sources[id].resolve().expect("at hand").foliage.element;
+        let item = sources[id]
+            .resolve(id, &gpu.device.limits())
+            .expect("at hand");
+        let element = item.element.as_ref().unwrap();
         assert!(element.anatomy.is_some());
         let mid = with.arena.intern_element(element).expect("interned");
         let hero = pool.detail_foliage_span(id).expect("in leaf");
@@ -142,7 +145,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     // A streamed tree is never made ready from its source: looked up as one
     // it refuses rather than generating anything.
     let streaming = HeroSource::Streaming { full_wood: false };
-    assert!(streaming.resolve().is_err());
+    assert!(streaming.resolve(0, &wgpu::Limits::default()).is_err());
     // A full pool of protected slots evicts nothing for a submitted detail.
     assert_eq!(pool.slot_for(7, &[0, 2], |_| true), None);
     let index = pool.slot_for(7, &[0], |_| true).expect("2 goes for 7");
@@ -182,4 +185,33 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     pool.clear();
     assert!(pool.is_empty());
     assert_eq!(pool.bytes(), 0);
+}
+
+#[test]
+fn retained_detail_survives_repeated_promotions() {
+    let mut family = Preset::SilverBirch.parameters();
+    family.age = 6.0;
+    let mesh = Arc::new(mesh::drawn(&family).unwrap());
+    let limits = wgpu::Limits::default();
+    let source = HeroSource::prepared(mesh.clone(), &limits).unwrap();
+    let original = HeroSource::Mesh(mesh);
+    assert_eq!(original.flowers(), source.flowers());
+    let expected = original.resolve(7, &limits).unwrap();
+    let HeroSource::Prepared { bytes, .. } = &source else {
+        unreachable!()
+    };
+    let packet = PacketBytes::Here(bytes.clone());
+    for _ in 0..2 {
+        let item = source.resolve(7, &limits).unwrap();
+        assert_eq!(item.tree_id, 7);
+        assert!(item.detail.is(&packet));
+        assert_eq!(item.detail.counts(), expected.detail.counts());
+        for range in expected.detail.arrays() {
+            expected.detail.with(range.clone(), &mut vec![], |a| {
+                item.detail.with(range, &mut vec![], |b| assert!(a == b));
+            });
+        }
+        assert!(item.element.as_ref().unwrap().anatomy.is_some());
+        assert!(!item.whole());
+    }
 }

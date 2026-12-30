@@ -78,6 +78,9 @@ pub(crate) struct Hdr {
     layered: Option<wgpu::BindGroupLayout>,
     /// The sunlit air's programs, stated by the first scene with fog.
     veil: crate::later::OnDemand<veil::Veil>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    filter: crate::later::OnDemand<(wgpu::BindGroupLayout, Later<wgpu::RenderPipeline>)>,
+    backing: Option<display::Picture>,
     targets: Option<Targets>,
     depth_generation: u64,
     pub(super) resolved_for_glow: std::sync::atomic::AtomicBool,
@@ -183,11 +186,13 @@ impl Hdr {
                     ],
                 })
         });
-        let make = |group: &wgpu::BindGroupLayout,
-                    fragment: &'static str,
-                    target: Surface,
-                    write_depth: bool,
-                    label: &'static str| {
+        let device = gpu.clone();
+        let make = move |group: &wgpu::BindGroupLayout,
+                         fragment: &'static str,
+                         target: Surface,
+                         write_depth: bool,
+                         label: &'static str| {
+            let gpu = &device;
             let pipeline_layout =
                 gpu.device
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -283,6 +288,25 @@ impl Hdr {
                 let gpu = gpu.clone();
                 crate::later::OnDemand::new(Box::new(move || veil::Veil::new(&gpu, output.samples)))
             },
+            #[cfg(any(test, target_arch = "wasm32"))]
+            filter: {
+                let gpu = gpu.clone();
+                crate::later::OnDemand::new(Box::new(move || {
+                    let layout =
+                        gpu.device
+                            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                                label: Some("forest display"),
+                                entries: &[entry(0, picture)],
+                            });
+                    let surface = Surface {
+                        samples: 1,
+                        ..output
+                    };
+                    let filter = make(&layout, "display_size", surface, false, "forest display");
+                    (layout, filter)
+                }))
+            },
+            backing: None,
             targets: None,
             depth_generation: 0,
             resolved_for_glow: std::sync::atomic::AtomicBool::new(false),
@@ -438,6 +462,8 @@ impl Hdr {
         // overlay is still to be drawn over them.
         let target = target.into();
         debug_assert!(!overlay || target.depth.is_some());
+        let canvas = target.resolve.unwrap_or(target.colour);
+        let target = self.backing.as_ref().map_or(target, |p| p.target(target));
         let picture = target.resolve.filter(|_| !overlay);
         let store = match picture {
             Some(_) => wgpu::StoreOp::Discard,
@@ -465,6 +491,10 @@ impl Hdr {
             &[],
         );
         pass.draw(0..3, 0..1);
+        drop(pass);
+        if let Some(backing) = &self.backing {
+            backing.finish(encoder, canvas);
+        }
     }
 
     /// Bytes the picture and its glow hold on the device.
@@ -491,6 +521,7 @@ impl Hdr {
                 .map(|i| texels(targets::mip_size(targets.size, i)))
                 .sum::<u64>()
             + targets.params.size()
+            + self.backing.as_ref().map_or(0, |p| texels(p.size) / 2)
     }
 }
 
@@ -529,6 +560,7 @@ fn open<'encoder>(
     })
 }
 
+mod display;
 mod targets;
 #[cfg(test)]
 mod tests;

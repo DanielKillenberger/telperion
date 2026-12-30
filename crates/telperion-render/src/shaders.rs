@@ -106,7 +106,7 @@ pub(crate) fn guide() -> String {
 }
 
 pub(crate) fn scene() -> String {
-    lit(wgsl!("shaders/scene.wgsl"))
+    lit(wgsl!("shaders/litter.wgsl", "shaders/scene.wgsl"))
 }
 
 /// The flat ground of a forest.
@@ -381,6 +381,7 @@ pub(crate) fn forest_terrain() -> String {
     lit(wgsl!(
         "shaders/forest_sunlight.wgsl",
         "shaders/forest_water.wgsl",
+        "shaders/litter.wgsl",
         "shaders/forest_terrain.wgsl"
     ))
 }

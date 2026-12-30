@@ -325,6 +325,9 @@ impl ForestRenderer {
     /// forest holds them, holes or none. Keep the pipelines, material and element
     /// tables, wind states, and tree identities intact.
     pub fn compact_growth_arenas(&mut self) {
+        if self.scene.bank_side != 0. && self.atlas.trim(&self.gpu) {
+            self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
+        }
         self.arrange(|forest| {
             let (gpu, trees) = (Some(&forest.gpu), &mut forest.trees);
             let wood = trees.iter_mut().filter_map(|t| t.wood_far.as_mut());

@@ -1,9 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { discardMismatchedHeroes, LandscapeWorkerPool, type Neighborhood } from "./landscape-pool";
+import { discardMismatchedHeroes, heroRequestLimit, LandscapeWorkerPool, type Neighborhood } from "./landscape-pool";
 import type { WorkerRequest, WorkerResponse } from "./landscape-worker";
 
 const crown = { center: [0, 1, 0], radius: 1, half_height: 1, leaf_area: 2, extinction_k: 0.5 } as const;
 const workers: TestWorker[] = [];
+
+it("stages the next two standing meshes, including completed uploads still waiting", () => {
+  const queue = [0, 1, 2, 3, 6];
+  expect(queue.map(n => heroRequestLimit(false, 6, n))).toEqual([2, 1, 0, 0, 0]);
+  expect(queue.map(n => heroRequestLimit(true, 6, n))).toEqual([6, 6, 6, 6, 0]);
+});
+
 class TestWorker {
   messages: WorkerRequest[] = [];
   onmessage!: (event: { data: WorkerResponse }) => void;

@@ -337,6 +337,9 @@ impl ForestRenderer {
         self.frame_index = self.frame_index.wrapping_add(1);
         let scopes = self.gpu.scopes();
         self.atlas.bake(&self.gpu);
+        // A denser raster changes shading samples, never the tree selection.
+        let display = viewport;
+        let viewport = self.hdr.backing_size(display);
         self.hdr.ready(&self.gpu, viewport, self.grade());
         let (depth, depth_gen) = self.hdr.depth_source();
         self.scene.ready_ssao(&self.gpu, viewport, depth, depth_gen);
@@ -352,7 +355,7 @@ impl ForestRenderer {
 
         let world_row = *self.scene.row();
 
-        let (lod, size) = self.lod.frame(camera, viewport);
+        let (lod, size) = self.lod.frame(camera, display);
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
         let (mut tiers, mut prefixes, mut casters, mut heroes, mut stats) =
             self.classify_forest(&lod, size);
@@ -374,7 +377,7 @@ impl ForestRenderer {
         let has_stones = self
             .undergrowth
             .as_ref()
-            .is_some_and(|growth| growth.has_stones());
+            .is_some_and(|growth| growth.has_casters());
         let forest_bounds = match (self.bounds, self.terrain.as_ref().map(|t| t.bounds)) {
             (Some(tb), Some(gb)) => union_bounds(tb, gb),
             (Some(tb), None) => tb,
@@ -384,7 +387,26 @@ impl ForestRenderer {
                 max: telperion_core::math::Vec3::new(1.0, 1.0, 1.0),
             },
         };
-        let near = if wide_shadow && (!self.trees.is_empty() || has_stones) {
+        let contact_posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let grid_pulsing = self.shadow.grid.pulsing(self.wind_time);
+        // Match the three ways a leaf can move in forest_leaf.wgsl. A tree
+        // pushed by contact can carry a live pose even at zero wind strength.
+        self.gpu_table.woodland = self.scene.bank_side != 0.;
+        self.gpu_table.still_air = self.gpu_table.woodland
+            && world_row.wind_strength == 0.
+            && !grid_pulsing
+            && !contact_posed;
+        let has_near = wide_shadow && (!self.trees.is_empty() || has_stones);
+        let stable = self.gpu_table.still_air && has_near;
+        let near = if stable {
+            Some(super::csm::fit_near_grid(
+                &world_row,
+                camera,
+                forest_bounds,
+                NEAR_HALF_EXTENT_M,
+                256,
+            ))
+        } else if has_near {
             Some(fit_near_light(
                 &world_row,
                 camera,
@@ -394,7 +416,7 @@ impl ForestRenderer {
         } else {
             None
         };
-        let mirror_plan = self.classify_mirror(camera, viewport);
+        let mirror_plan = self.classify_mirror(camera, display);
         let view = |camera: &Camera, size| {
             crate::select::frame::planes(&camera.view_projection(crate::pass::aspect_of(size)))
         };
@@ -416,6 +438,7 @@ impl ForestRenderer {
             ShadowFootprint {
                 camera,
                 planes: seen,
+                stable,
                 ppm: crate::select::frame::pixels_per_metre(1080.0, camera.field_of_view),
                 world_texel: light.texel_size,
                 near_texel: near.map(|(nl, _)| nl.texel_size),
@@ -424,8 +447,6 @@ impl ForestRenderer {
         );
 
         // 4. Both cascades use the same resident wood and leaf ranks.
-        let contact_posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
-        let grid_pulsing = self.shadow.grid.pulsing(self.wind_time);
         let fruit: Vec<_> = heroes
             .iter()
             .copied()
@@ -442,7 +463,9 @@ impl ForestRenderer {
                        buffer: &crate::buffer::Owned,
                        light: Light,
                        is_near: bool| {
-            let wide = wide_shadow && !is_near;
+            // Both maps can use the whole resident crowns in still air.
+            // Their footprint on the near map still uses its finer texels.
+            let base_only = wide_shadow && (!is_near || stable);
             let map = state.plan(
                 &self.trees,
                 &self.gpu_table,
@@ -454,7 +477,7 @@ impl ForestRenderer {
                 contact_posed,
                 grid_pulsing,
                 light,
-                wide,
+                base_only,
                 is_near.then_some(&near_views),
             );
             if map {
@@ -466,7 +489,7 @@ impl ForestRenderer {
                     &self.trees,
                     &self.hero_pool,
                     buffer,
-                    wide,
+                    base_only,
                     is_near,
                 ) {
                     *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =

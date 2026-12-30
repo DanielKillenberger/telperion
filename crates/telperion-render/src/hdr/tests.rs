@@ -440,3 +440,62 @@ fn volumetric_sunlight_is_repeatable_and_dormant_at_zero() {
 }
 
 mod fog_edges;
+
+#[test]
+fn landscape_resolution_filters_a_graded_edge_in_linear_light() {
+    let Some(gpu) = pollster::block_on(Gpu::request(None)).ok() else {
+        return;
+    };
+    let (display, backing) = ((255, 63), (320, 80));
+    let grade = Grade {
+        exact: true,
+        cinema: false,
+    };
+    for samples in [1, pass::MULTISAMPLE] {
+        let surface = output(&gpu, crate::STILL_FORMAT, samples);
+        let mut hdr = Hdr::new(&gpu, surface);
+        assert_eq!(hdr.backing_size(display), display);
+        hdr.set_backing(&gpu, backing);
+        assert_eq!(hdr.backing_size(display), backing);
+        hdr.ready(&gpu, backing, grade);
+        let canvas = Frame::from_surface(
+            &gpu,
+            Surface {
+                samples: 1,
+                ..surface
+            },
+            "display",
+            display,
+        );
+        let raster = Frame::from_surface(&gpu, surface, "raster", backing);
+        let mut target = raster.target();
+        *target.resolve.as_mut().unwrap_or(&mut target.colour) = canvas.target().colour;
+        let fill = fill_pipeline(&gpu, FORMAT, surface.samples, !0);
+        let mut encoder = gpu.encoder(&Default::default());
+        {
+            let mut pass = open(
+                &mut encoder,
+                "edge",
+                hdr.scene().colour,
+                None,
+                wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                None,
+                wgpu::StoreOp::Store,
+                None,
+            );
+            pass.set_pipeline(&fill);
+            pass.set_scissor_rect(160, 0, 160, 80);
+            pass.set_blend_constant(wgpu::Color::WHITE);
+            pass.draw(0..3, 0..1);
+        }
+        hdr.present(&mut encoder, target, false, None);
+        gpu.submit([encoder.finish()]);
+        let still = readback(&gpu, &canvas, display.0, display.1, Default::default()).unwrap();
+        for row in still.rgba.chunks_exact(255 * 4) {
+            assert_eq!(row[0], 0);
+            // Equal energy from black and white at the central pixel.
+            assert!(row[127 * 4].abs_diff(188) <= 1, "{}", row[127 * 4]);
+            assert_eq!(row[254 * 4], 255);
+        }
+    }
+}

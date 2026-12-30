@@ -212,8 +212,12 @@ pub struct Scene {
     /// How much of the low sun's forward scatter the haze takes, written
     /// into `atmosphere.w` (fn-393): one over a forest's sculpted valley,
     /// nought everywhere else, which leaves every other frame as it was.
-    pub(crate) diagnostic: crate::DiagnosticMode,
     scatter: f32,
+    /// Sign of the bank carrying the woodland floor, zero elsewhere.
+    pub(crate) bank_side: f32,
+    pub(crate) diagnostic: crate::DiagnosticMode,
+    /// Additional displacement of the projection, in pixels.
+    pub(crate) pixel_offset: [f32; 2],
     /// The sky as light, which every group over a frame block binds
     /// beside it and the frame bakes again when its row changed.
     pub(crate) ibl: Ibl,
@@ -484,7 +488,9 @@ impl Scene {
             foliage_prefix: 1.0,
             organ_prefix: 1.0,
             diagnostic: Default::default(),
+            pixel_offset: [0.; 2],
             scatter: 0.0,
+            bank_side: 0.0,
             ibl,
             ssao,
             layout,

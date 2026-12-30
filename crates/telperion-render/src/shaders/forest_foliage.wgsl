@@ -217,8 +217,8 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let ss = leaf_occlusion(in.clip.xy, world, subpixel);
     let sun_dot = dot(geometric, sun);
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
-    let incident = u.sun.rgb * (min(forest_sunlight(world, receiver, in.clip.xy), ss.y)
-        * tree_within(unit.lit, eye, sun));
+    let visible_sun = u.sun.rgb * min(forest_sunlight(world, receiver, in.clip.xy), ss.y);
+    let incident = visible_sun * tree_within(unit.lit, eye, sun);
 
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, unit.withered);
@@ -305,11 +305,18 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let sun_ground = u.sun.rgb * max(sun.y, 0.0);
     let bounce_tint = leaf_bounce(mat.leaf_front.rgb, mat.canopy.y, LEAF_TISSUE);
     let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
+    let near = abs(u.ground_colour.w) * (1.0 - smoothstep(15.0, 23.0, distance(world, u.eye.xyz)));
+    let pocket = smoothstep(0.08, 0.82, unit.crown_depth);
+    let access = mix(1.0, (1.0 - 0.64 * pocket) * ss.x, near);
     let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, mat.canopy.y, shape.w) * ss.x
         + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, false, unit.withered) * (1.0 - 0.72 * dry) * surf_var.y;
-    let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,mat.canopy.z);
+    // Where the eye sees the sun through a sheet, take the shadow map's
+    // visibility once. The crown average otherwise darkens even a lit vein.
+    let beam = near * smoothstep(0.76, 0.98, -dot(eye,sun));
+    let through = leaf_scatter(n, eye, sun, mix(incident, visible_sun, beam),
+        behind * (1.0 - near), transmittance, mat.canopy.z);
 
     let rough = coat.y;
     let polish = mat.leaf_colour_detail.w;
@@ -328,8 +335,9 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     let diffuse = leaf_fill(sky_mean, 1.0, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
-    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
-        environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
+    var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded * access,through,
+        environment * access,underside * access,mirrors,front,margin,rough,refl_filter) + diffuse * access
+        + colour * bank_fill(world, n, ss.x) * (0.42 - 0.21 * pocket);
     return vec4<f32>(tone(forest_haze(world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 

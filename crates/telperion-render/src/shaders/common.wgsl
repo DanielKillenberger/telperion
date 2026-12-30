@@ -21,7 +21,7 @@ struct Uniforms {
     clay: vec4<f32>,
     light_view_projection: mat4x4<f32>,
     shadow_filter: vec4<f32>, // radius in texels, inverse map edge; w the leaves' overlap
-    shadow_offset: vec4<f32>, // normal displacement in metres
+    shadow_offset: vec4<f32>, // normal displacement (m), inverse viewport, fog sample phase
     sun: vec4<f32>,
     /// The direction towards the sun, unit.
     sun_direction: vec4<f32>,
@@ -35,7 +35,7 @@ struct Uniforms {
     /// The scene row: the sky it stands under and the ground it stands on.
     sky_zenith: vec4<f32>,
     sky_horizon: vec4<f32>,
-    ground_colour: vec4<f32>,
+    ground_colour: vec4<f32>, // rgb albedo, w woodland bank side (0 off)
     /// The material row: bark colour with its roughness in `w`, the leaf's two
     /// faces with the interior darkening amount in the front's `w`, and the
     /// hue and brightness offsets one leaf may take (low, high, low, high).
@@ -177,11 +177,6 @@ const SKY_ROUGHEST = 3.0;
 /// no material, no depth term and no tone map.
 fn is_clay() -> bool {
     return u.clay.w > 0.5;
-}
-
-/// Interleaved gradient noise in `[0, 1)` jitters the first sample along each fog ray.
-fn shadow_ign(p: vec2<f32>) -> f32 {
-    return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
 }
 
 /// Depth-aware 4-tap bilateral upsample of half-res GTAO (`.x`, indirect only)

@@ -171,6 +171,16 @@ pub struct ForestRenderer {
 }
 
 impl ForestRenderer {
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn set_backing(&mut self, size: (u32, u32)) {
+        self.hdr.set_backing(&self.gpu, size);
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn set_pixel_offset(&mut self, offset: [f32; 2]) {
+        self.scene.pixel_offset = offset;
+    }
+
     /// Freeze selection at the last drawn pose (or the first draw if new).
     /// Projection, lighting and animation keep following the live frame.
     pub fn set_lod_frozen(&mut self, frozen: bool) {
@@ -451,6 +461,26 @@ impl ForestRenderer {
             family,
             placement,
             HeroSource::Mesh(Arc::new(mesh.clone())),
+            crate::material_atlas::anatomy(&mesh.foliage.element)?,
+        )
+    }
+
+    /// Hold the tree's encoded detail in host memory. Use only where a
+    /// synchronous placement is cheap and rebuilding on promotion is not.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn add_prepared_tree(
+        &mut self,
+        mesh: TreeMesh,
+        family: &Family,
+        placement: TreePlacement,
+    ) -> Result<usize> {
+        let mesh = Arc::new(mesh);
+        let source = HeroSource::prepared(Arc::clone(&mesh), &self.gpu.device.limits())?;
+        self.add_tree_inner(
+            &mesh,
+            family,
+            placement,
+            source,
             crate::material_atlas::anatomy(&mesh.foliage.element)?,
         )
     }

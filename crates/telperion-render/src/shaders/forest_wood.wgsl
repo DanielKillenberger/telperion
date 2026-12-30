@@ -503,7 +503,9 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     var mean = vec3f(0.0);
     if (resolved < 1.0) {
         let skin = mix(pigment.base, carved_colour(pigment.base, carve), carve.amount) * pigment.mottle;
-        mean = wood_thin(whole, skin, crown_occ, mat.leaf_front.rgb, shadow, ss.x, ibl_diffuse(whole.xyz));
+        // Integrate the same strip of sky over a shoot as over its bearer.
+        mean = wood_thin(whole, skin, crown_occ, mat.leaf_front.rgb, shadow, ss.x, ibl_diffuse(whole.xyz))
+            + skin * bank_fill(in.world, whole.xyz, ss.x);
         if (resolved <= 0.0) {
             return vec4f(tone(forest_haze(in.world, mean)), 1.0);
         }
@@ -537,8 +539,26 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let n_lit = finish.normal;
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
     let lit = max(dot(n, u.sun_direction.xyz), 0.0) * map_shadow;
-    let amb = wood_ambient_ibl(n_lit, crown_occ, mat.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n_lit))
+    var amb = wood_ambient_ibl(n_lit, crown_occ, mat.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n_lit))
         + bark_bounce(finish.pigment, n_lit, n, bark.visibility, lit, carried);
+    if (u.ground_colour.w != 0.0) {
+        // A strip of open sky follows the water. Its light rakes across
+        // the relief even where the crown blocks the beam itself.
+        let near = 1.0 - smoothstep(15.0, 27.0, distance(u.eye.xyz, in.world));
+        let creek = vec3f(-u.ground_colour.w, 0.45, 0.0);
+        let open = max(dot(n_lit, creek), 0.0);
+        let ridge = saturate(cavity - 0.87 * recess);
+        let light = amb * (0.60 + 0.63 * open) + u.sky_horizon.rgb * (0.31 * open);
+        // Sample the existing wide shadow at the patch of floor facing
+        // this side of the bole, rather than assuming it is in the sun.
+        let bank = in.world - vec3f(0.0, above, 0.0) + n * (radius + 0.68);
+        let reach = forest_wide_sunlight(bank, vec3f(0, 1, 0), 1.0);
+        let low = (1.0 - smoothstep(0.0, 3.8, above)) * (1.0 - 0.55 * n_lit.y);
+        let floor = u.sun.rgb * max(0.0, u.sun_direction.y) * u.ground_colour.rgb;
+        let returned = floor * vec3f(1.0, 0.70, 0.44) * low * (0.26 + 0.38 * reach);
+        let foot = mix(0.46, 1.0, smoothstep(0.0, 0.35 * radius + 0.12, above));
+        amb = mix(amb, (light + returned) * mix(0.38, 1.0, ridge) * foot * sqrt(ss.x), near);
+    }
     let occlusion = bark_recess_loss(recess, cosine);
     let sun = u.sun.rgb * cosine * sun_seen * (1.0 - mat.bark_tint.w * occlusion);
     let reflected = ibl_specular(reflect(-to_eye, n_lit), finish.rough);

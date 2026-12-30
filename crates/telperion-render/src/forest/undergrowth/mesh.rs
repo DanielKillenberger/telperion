@@ -7,6 +7,9 @@ use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
 
+mod woodland;
+pub(crate) use woodland::{woodland_edges, woodland_herb, woodland_tuft};
+
 /// One shared mesh vertex (`32` bytes): its place, how far up the plant it
 /// stands (0 at the root, 1 at the tip; a stone's height share), its normal
 /// and a shade hint for variation.
@@ -392,6 +395,40 @@ mod tests {
             .map(|v| v.pos[1])
             .fold(f32::MAX, f32::min);
         assert!((low - base).abs() < 0.02, "base {low}, wanted {base}");
+    }
+
+    #[test]
+    fn woodland_ribbons_are_whole_and_rooted() {
+        let grass = woodland_tuft();
+        sound(&grass, -0.05);
+        sound(&woodland_herb(), -0.04);
+        assert_eq!(grass.triangles(), tuft().triangles());
+        assert!(grass
+            .vertices
+            .iter()
+            .any(|v| v.color_hint < 0. && v.pos[1] > 0.6));
+    }
+
+    #[test]
+    fn woodland_edges_recover_each_ribbon_centre_and_leave_tips_fixed() {
+        let tuft = woodland_tuft();
+        let edges = woodland_edges(&tuft);
+        assert_eq!(edges.len(), tuft.vertices.len());
+        for (i, vertex) in tuft.vertices.iter().enumerate() {
+            if vertex.height_frac == 1. {
+                assert_eq!(edges[i], [0.; 3]);
+            } else {
+                let opposite = if i > 0 && tuft.vertices[i - 1].height_frac == vertex.height_frac {
+                    i - 1
+                } else {
+                    i + 1
+                };
+                assert_ne!(edges[i], [0.; 3]);
+                let reflected = add(vertex.pos, edges[i], -2.);
+                let diff = add(reflected, tuft.vertices[opposite].pos, -1.);
+                assert!(diff.iter().all(|v| v.abs() < 1e-6));
+            }
+        }
     }
 
     #[test]

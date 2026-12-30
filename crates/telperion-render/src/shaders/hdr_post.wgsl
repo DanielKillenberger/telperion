@@ -206,3 +206,32 @@ fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> Com
     let d = textureLoad(depth_samples_tex, xy, sample);
     return CompositeOut(finished(scene, in.uv), d);
 }
+
+/// Mitchell–Netravali cubic (B = C = 1/3) at the four nearest texel centres.
+/// The graded source and canvas have sRGB views. All taps and both weighted
+/// sums here are in linear display light.
+fn display_weights(f: f32) -> vec4f {
+    let d = abs(vec4f(-1.0, 0.0, 1.0, 2.0) - f);
+    let inner = (21.0 * d - 36.0) * d * d + 16.0;
+    let outer = ((36.0 - 7.0 * d) * d - 60.0) * d + 32.0;
+    return select(outer, inner, d < vec4f(1.0)) / 18.0;
+}
+
+@fragment
+fn display_size(in: PostVarying) -> @location(0) vec4f {
+    let size = textureDimensions(source_tex);
+    let centre = in.uv * vec2f(size) - 0.5;
+    let start = vec2i(floor(centre)) - 1;
+    let wx = display_weights(fract(centre.x));
+    let wy = display_weights(fract(centre.y));
+    var result = vec3f(0.0);
+    for (var y = 0; y < 4; y++) {
+        var row = vec3f(0.0);
+        for (var x = 0; x < 4; x++) {
+            let pixel = clamp(start + vec2i(x, y), vec2i(0), vec2i(size) - 1);
+            row += wx[x] * textureLoad(source_tex, pixel, 0).rgb;
+        }
+        result += wy[y] * row;
+    }
+    return vec4f(result, 1.0);
+}

@@ -52,7 +52,13 @@ fn march(pixel: vec2u, z: f32) {
     let phase = (1.0 - g*g) / (12.56637 * pow(max(0.001, 1.0 + g*g - 2.0*g*mu), 1.5));
 
     let step_m = min(z * length(ray), veil_reach()) / 24.0;
-    let jitter = shadow_ign(vec2f(pixel));
+    // One sample per quarter of the interval across neighbouring rays.
+    // Rotate each quartet independently: a regular gradient repeats on
+    // screen when the distant shadows line up with the march steps.
+    let tile = pixel / 2u;
+    let rotation = vary(tile.x | (tile.y << 16u)).x;
+    let lane = ((pixel.x ^ pixel.y) & 1u) * 2u + (pixel.y & 1u);
+    let jitter = fract(rotation + 0.25 * f32(lane) + u.shadow_offset.w);
     var p = u.eye.xyz + dir * (0.5 * step_m);
     let offset = dir * ((jitter - 0.5) * step_m);
     let drift = vec3f(0.12, 0.0, -0.08) * u.wind.w;
@@ -63,15 +69,25 @@ fn march(pixel: vec2u, z: f32) {
         let fbm = fruit_noise(v, 0.0) + 0.5 * fruit_noise(2.13*v, 0.0);
         let density = exp(-max(0.0, p.y) / u.volumetric.y) * (1.0 + 0.22 * fbm);
         let next = transmission * exp(-density * step_m * u.volumetric.x * 0.022);
-        direct += (transmission - next) * veil_visibility(p + offset);
+        // A small gap in the bank canopy can fall between all 24 probes.
+        // Split visibility alone into two strata and move the pair along
+        // each successive interval. Keep the same density and extinction.
+        var visible: f32;
+        if (u.ground_colour.w != 0.0) {
+            let phase_in_step = fract(jitter + f32(i) * 0.618034);
+            let first = p + dir * ((phase_in_step - 1.0) * 0.5 * step_m);
+            visible = 0.5 * (veil_visibility(first) + veil_visibility(first + dir * (0.5 * step_m)));
+        } else {
+            visible = veil_visibility(p + offset);
+        }
+        direct += (transmission - next) * visible;
         transmission = next;
         p += dir * step_m;
     }
-    // Compress the broad sun lobe and retain contrast in partially occluded
-    // shafts. Visibility is the fraction of scattered energy in direct sun.
+    // Each step already weighted the light by its own shadow. A dark
+    // stretch of the ray must not dim the light gathered elsewhere.
     let opacity = 1.0 - transmission;
-    let visibility = direct / max(opacity, 1e-6);
-    let shaft = direct * visibility * visibility * (phase / (1.0 + 0.55 * phase));
+    let shaft = direct * (phase / (1.0 + 0.55 * phase));
     textureStore(veil_out, pixel, vec4f(shaft, opacity, z, 0.0));
 }
 

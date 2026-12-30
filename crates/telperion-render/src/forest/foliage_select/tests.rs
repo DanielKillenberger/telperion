@@ -267,6 +267,66 @@ fn foliage_selector_culls_leaves_outside_six_frustum_planes() {
     assert_eq!(reported_inst, side_total);
     assert_eq!(side_still.stats.instances, side_total);
     assert!(reported_tris > 0);
+
+    // The same eye must reselect the moment the air moves. A stale cache
+    // here drops leaves just outside the frame before they can blow in.
+    // Compare with the same grouping policy. The woodland can merge
+    // broad sheets even before the tighter calm frustum takes effect.
+    forest.scene.bank_side = 1.;
+    let mut row = *forest.scene();
+    row.wind_strength = 0.6;
+    forest.set_scene(row);
+    let gust = forest.render(&side_cam, w, h).expect("wind before calm");
+    row.wind_strength = 0.;
+    forest.set_scene(row);
+    let calm = forest.render(&side_cam, w, h).expect("calm edge");
+    assert!(calm.stats.instances < side_total);
+    assert!(calm.stats.instances < gust.stats.instances);
+    row.wind_strength = 0.6;
+    forest.set_scene(row);
+    forest.set_wind_time(0.5);
+    let windy = forest.render(&side_cam, w, h).expect("windy edge");
+    assert_eq!(windy.stats.instances, gust.stats.instances);
+    forest.scene.bank_side = 0.;
+    let ordinary = forest.render(&side_cam, w, h).expect("original grouping");
+    assert_eq!(ordinary.stats.instances, side_total);
+}
+
+#[test]
+fn woodland_groups_distant_leaves_but_keeps_the_skyline() {
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.,
+        ..Default::default()
+    });
+    forest.coarser = 1.;
+    let mut count = |z, y, side| {
+        forest.scene.bank_side = side;
+        let camera = Camera {
+            position: Vec3::new(0., y, z),
+            target: Vec3::new(0., 4.5, 0.),
+            field_of_view: FIELD_OF_VIEW,
+            near: 0.2,
+            far: 400.,
+        };
+        forest.render(&camera, 1280, 720).expect("crown");
+        forest
+            .foliage_selector
+            .steady
+            .read_level_counts(forest.gpu())
+            .iter()
+            .sum::<u32>()
+    };
+    let ordinary = count(54., 5., 0.);
+    let grouped = count(54., 5., 1.);
+    assert!(grouped > 0 && grouped < ordinary, "{grouped} of {ordinary}");
+    // The same crown seen high against the sky, then from close by.
+    for (z, y) in [(54., -20.), (25., 5.)] {
+        assert_eq!(count(z, y, 0.), count(z, y, 1.));
+    }
 }
 
 #[test]

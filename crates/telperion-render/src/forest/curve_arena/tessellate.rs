@@ -178,6 +178,7 @@ impl SharedCurveOutput {
         total_active_segments: u64,
         carved_near: bool,
         storage_hard_limit: u64,
+        woodland: bool,
     ) -> Result<bool> {
         let (est_verts, est_indices) = if total_active_segments <= 4_096 {
             (total_active_segments * 48, total_active_segments * 144)
@@ -207,13 +208,25 @@ impl SharedCurveOutput {
 
         let prev_v_cap = self.out_vertices.as_ref().map(|h| h.region().capacity());
         let prev_i_cap = self.out_indices.as_ref().map(|h| h.region().capacity());
+        // In a dense wood the spare space of each standing group adds up.
+        // Keep 3% spare on these allocations. Never shrink an existing
+        // buffer, and let demand grow past this reserve as usual.
+        let room = |bytes: u64, held: Option<u64>| {
+            if woodland {
+                (bytes + bytes / 32)
+                    .max(held.unwrap_or(0))
+                    .min(storage_hard_limit)
+            } else {
+                storage_hard_limit
+            }
+        };
         buffer::reserve_clamped(
             gpu,
             &mut self.out_vertices,
             "forest curve out_vertices",
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_SRC,
             target_verts * VERTEX_BYTES,
-            storage_hard_limit,
+            room(target_verts * VERTEX_BYTES, prev_v_cap),
         )?;
         buffer::reserve_clamped(
             gpu,
@@ -221,7 +234,7 @@ impl SharedCurveOutput {
             "forest curve out_indices",
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_SRC,
             target_indices * INDEX_BYTES,
-            storage_hard_limit,
+            room(target_indices * INDEX_BYTES, prev_i_cap),
         )?;
         let changed = self.out_vertices.as_ref().map(|h| h.region().capacity()) != prev_v_cap
             || self.out_indices.as_ref().map(|h| h.region().capacity()) != prev_i_cap;

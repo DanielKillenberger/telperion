@@ -103,3 +103,16 @@ fn forest_sunlight(world: vec3f, normal: vec3f, screen_xy: vec2f) -> f32 {
 fn floor_sunlight(world: vec3f, normal: vec3f) -> f32 {
     return forest_shadow(world, normal, clamp(dot(normal, u.sun_direction.xyz), 0.0, 1.0));
 }
+
+// The opening over the stream is a second source of sky in the deep
+// wood. The opposite bank returns warmer light to surfaces facing it.
+// Both vanish in contact shadows. Neither depends on direct visibility
+// of the sun from this point.
+fn bank_fill(world: vec3f, n: vec3f, open: f32) -> vec3f {
+    if (u.ground_colour.w == 0.0) { return vec3f(0.0); }
+    let near = 1.0 - smoothstep(12.0, 22.0, distance(world, u.eye.xyz));
+    let facing = saturate(0.5 - 0.5 * u.ground_colour.w * n.x);
+    let sky = u.sky_horizon.rgb * (0.26 + 0.24 * n.y + 0.16 * facing);
+    let bank = u.sun.rgb * vec3f(1.0, 0.86, 0.55) * (0.012 + 0.021 * facing);
+    return (sky + bank) * (near * open * smoothstep(0.08, 0.62, open));
+}

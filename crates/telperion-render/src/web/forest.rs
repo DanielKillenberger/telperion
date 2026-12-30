@@ -30,6 +30,7 @@ use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::par
 
 /// Trunk carvings on placed trees and the valley's gift clearings.
 mod carving;
+mod creek;
 /// Picking, cutting and felling trees.
 mod felling;
 /// The near trees' sway, stepped in a worker.
@@ -50,6 +51,7 @@ const MAX_IN_FLIGHT_FRAMES: u32 = 2;
 struct LiveForest {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    entry_pixels: Option<f64>,
     colour: Option<wgpu::TextureView>,
     forest: ForestRenderer,
     camera: Camera,
@@ -69,7 +71,7 @@ impl LiveForest {
         let surface = gpu.create_surface(wgpu::SurfaceTarget::Canvas(canvas))?;
         let config = gpu.surface_config(&surface, width, height)?;
         surface.configure(&gpu.device, &config);
-        let mut forest = ForestRenderer::new(gpu, canvas_format(&config));
+        let forest = ForestRenderer::new(gpu, canvas_format(&config));
         let colour = forest_colour(&forest, width, height);
         let camera = Camera {
             position: Vec3::new(3.0, 5.5, 42.0),
@@ -81,6 +83,7 @@ impl LiveForest {
         Ok(Self {
             surface,
             config,
+            entry_pixels: None,
             colour,
             forest,
             camera,
@@ -91,16 +94,33 @@ impl LiveForest {
         })
     }
 
-    fn resize(&mut self, width: u32, height: u32) {
+    fn resize(&mut self, width: u32, height: u32) -> std::result::Result<(), JsError> {
         let limit = self.forest.gpu().device.limits().max_texture_dimension_2d;
-        let (width, height) = (width.clamp(1, limit), height.clamp(1, limit));
-        if (width, height) == (self.config.width, self.config.height) {
-            return;
+        let display = (width.clamp(1, limit), height.clamp(1, limit));
+        if display == (self.config.width, self.config.height) {
+            return Ok(());
         }
-        (self.config.width, self.config.height) = (width, height);
+        self.attach(display, self.entry_pixels.unwrap_or(1.0))?;
+        (self.config.width, self.config.height) = display;
         self.surface
             .configure(&self.forest.gpu().device, &self.config);
+        Ok(())
+    }
+
+    fn attach(&mut self, (w, h): (u32, u32), pixels: f64) -> std::result::Result<(), JsError> {
+        let scale = |n| (f64::from(n) * pixels.sqrt()).round() as u32;
+        let (width, height) = (scale(w), scale(h));
+        if pixels > 1.0 {
+            let limit = self.forest.gpu().device.limits().max_texture_dimension_2d;
+            if width.max(height) > limit {
+                return Err(JsError::new(&format!(
+                    "Forest backing needs {width} × {height}, device limit {limit}"
+                )));
+            }
+            self.forest.set_backing((width, height));
+        }
         self.colour = forest_colour(&self.forest, width, height);
+        Ok(())
     }
 
     fn texture(&mut self) -> Result<wgpu::SurfaceTexture> {
@@ -200,6 +220,8 @@ impl WebForestRenderer {
 
     /// Generates one tree from `family_json` and places it at `(x, y, z)`
     /// rotated by `yaw_rad` around Y, returning `{"index","leaves","woodPoints"}`.
+    /// For small plants, `retain_detail` trades host memory and placement
+    /// time for avoiding growth and packing during close-up promotion.
     #[wasm_bindgen(js_name = addTree)]
     pub fn add_tree(
         &self,
@@ -208,6 +230,7 @@ impl WebForestRenderer {
         y: f64,
         z: f64,
         yaw_rad: f64,
+        retain_detail: Option<bool>,
     ) -> std::result::Result<String, JsValue> {
         let family = parsed(family_json).map_err(JsValue::from)?;
         let built = mesh::drawn(&family).map_err(|e| js_val(e.into()))?;
@@ -215,10 +238,12 @@ impl WebForestRenderer {
         let wood_points = built.curve.points.len();
         let placement = TreePlacement::new(Vec3::new(x, y, z), yaw_rad);
         let mut live = self.borrow()?;
-        let index = live
-            .forest
-            .add_tree_with_recipe(&built, family, placement)
-            .map_err(js_val)?;
+        let index = if retain_detail.unwrap_or(false) {
+            live.forest.add_prepared_tree(built, &family, placement)
+        } else {
+            live.forest.add_tree_with_recipe(&built, family, placement)
+        }
+        .map_err(js_val)?;
         Ok(json!({
             "index": index,
             "leaves": leaves,
@@ -287,6 +312,15 @@ impl WebForestRenderer {
                 far: 2500.0,
             };
         }
+    }
+
+    #[wasm_bindgen(js_name = setPixelOffset)]
+    pub fn set_pixel_offset(&self, x: f32, y: f32) -> std::result::Result<(), JsValue> {
+        if !(x.abs() <= 0.5 && y.abs() <= 0.5) {
+            return Err(JsError::new("The offset must lie within the pixel").into());
+        }
+        self.borrow()?.forest.set_pixel_offset([x, y]);
+        Ok(())
     }
 
     /// Applies `scene_json` (partial or full `SceneRow` fields on top of
@@ -372,10 +406,24 @@ impl WebForestRenderer {
     }
 
     /// Reconfigures the canvas surface and attachments for `(width, height)`.
-    pub fn resize(&self, width: u32, height: u32) {
-        if let Ok(mut live) = self.borrow() {
-            live.resize(width, height);
+    pub fn resize(&self, width: u32, height: u32) -> std::result::Result<(), JsValue> {
+        self.borrow()?.resize(width, height).map_err(Into::into)
+    }
+
+    /// Choose once behind the opening still. The canvas and streaming
+    /// queries continue to use display pixels at every window size.
+    #[wasm_bindgen(js_name = selectEntryPixels)]
+    pub fn select_entry_pixels(&self, pixels: f64) -> std::result::Result<(), JsValue> {
+        let mut live = self.borrow()?;
+        if live.entry_pixels.is_some() || ![1.0, 1.25, 1.5].contains(&pixels) {
+            return Err(JsError::new("Expected one forest entry choice of 1, 1.25 or 1.5").into());
         }
+        if pixels > 1.0 {
+            let display = (live.config.width, live.config.height);
+            live.attach(display, pixels)?;
+        }
+        live.entry_pixels = Some(pixels);
+        Ok(())
     }
 
     /// Draws one frame onto the canvas and returns per-frame forest statistics JSON.

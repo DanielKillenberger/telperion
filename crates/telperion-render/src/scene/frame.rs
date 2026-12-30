@@ -35,7 +35,9 @@ pub(crate) struct FrameInput<'a> {
     pub foliage_prefix: f32,
     /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
     pub scatter: f32,
+    pub bank_side: f32,
     pub diagnostic: crate::DiagnosticMode,
+    pub pixel_offset: [f32; 2],
     /// Hero Bayer 4x4 screen-door crossfade threshold in (0, 1); 0 when dormant.
     pub hero_fade: f32,
     /// How much of a forest tree's flowers their groups far off still stand
@@ -117,6 +119,9 @@ impl Scene {
         light: &Light,
     ) {
         let mut input = self.frame_input(row);
+        // Sample the same fraction of a mirror texel. The water reads it
+        // upside down, so a displacement up the frame goes down the mirror.
+        input.pixel_offset[1] = -input.pixel_offset[1];
         input.wind_frame = [0.; 4]; // mirror wood comes from the static arena
         write_tree_uniforms(
             gpu,
@@ -159,7 +164,9 @@ impl Scene {
             twig_slots: self.twig_slots,
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
+            bank_side: self.bank_side,
             diagnostic: self.diagnostic,
+            pixel_offset: self.pixel_offset,
             hero_fade: 0.0,
             organ_hidden: 0.0,
             far_wind_sway: [0.0; 3],
@@ -172,6 +179,27 @@ impl Scene {
     /// the sun's shadow pass. Strength is zeroed in `View::Leaf`.
     pub fn wind_uniforms(&self, view: View) -> [[f32; 4]; 4] {
         wind_uniforms(&self.row, self.motion, self.wind_time, view)
+    }
+}
+
+/// Translate clip coordinates by the requested fraction of a pixel (+Y up).
+/// Rays travel the opposite way through the shifted image plane. Leave the
+/// camera itself, light maps, and decisions about detail at the same pose.
+fn offset_projection(u: &mut Uniforms, offset: [f32; 2]) {
+    if offset == [0.; 2] {
+        return;
+    }
+    let x = 2. * offset[0] * u.shadow_offset[1];
+    let y = 2. * offset[1] * u.shadow_offset[2];
+    // Each quarter-pixel projection samples a different fourth of a fog
+    // step. A stationary camera always sees the same stratification.
+    u.shadow_offset[3] = 0.5 * offset[0] + offset[1];
+    for column in u.view_projection.chunks_exact_mut(4) {
+        column[0] += x * column[3];
+        column[1] += y * column[3];
+    }
+    for i in 0..3 {
+        u.ray_forward[i] -= x * u.ray_right[i] + y * u.ray_up[i];
     }
 }
 
@@ -195,6 +223,7 @@ pub(crate) fn write_tree_uniforms(
     view: View,
 ) -> crate::ibl::Key {
     let mut uniforms = build_uniforms(input, camera, viewport, light, view);
+    offset_projection(&mut uniforms, input.pixel_offset);
     // Of the air the bake reads the glow and the valley's sky; the haze's
     // distance and the ground's reach are the frame's alone.
     let [glow, _, _, valley] = uniforms.atmosphere;
@@ -350,7 +379,12 @@ fn build_uniforms(
             row.sky_horizon_blue,
             1.0,
         ),
-        ground_colour: colour(row.ground_red, row.ground_green, row.ground_blue, 1.0),
+        ground_colour: colour(
+            row.ground_red,
+            row.ground_green,
+            row.ground_blue,
+            f64::from(input.bank_side),
+        ),
         bark: colour(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
         bark_detail: colour(
             m.ridge_scale,
@@ -782,6 +816,31 @@ mod tests {
     }
 
     #[test]
+    fn pixel_offset_moves_projection_and_rays_together_and_is_exact_at_zero() {
+        let mut u = Uniforms::zeroed();
+        u.shadow_offset = [0., 1. / 512., 1. / 256., 0.];
+        u.view_projection[0] = -0.;
+        u.view_projection[11] = -1.;
+        u.view_projection[15] = 2.;
+        u.ray_right = [2., 0., 0., 0.5];
+        u.ray_up = [0., 1., 0., 100.];
+        u.ray_forward = [-0., 0., -1., 3.];
+        let before = u;
+        offset_projection(&mut u, [0., 0.]);
+        assert_eq!(bytemuck::bytes_of(&u), bytemuck::bytes_of(&before));
+        offset_projection(&mut u, [0.25, -0.25]);
+        assert_eq!(u.view_projection[8..10], [-1. / 1024., 1. / 512.]);
+        assert_eq!(u.view_projection[12..14], [1. / 512., -1. / 256.]);
+        assert_eq!(u.ray_forward, [-1. / 512., 1. / 512., -1., 3.]);
+        let phases = [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]].map(|offset| {
+            let mut shifted = before;
+            offset_projection(&mut shifted, offset);
+            shifted.shadow_offset[3]
+        });
+        assert_eq!(phases, [-0.375, -0.125, 0.125, 0.375]);
+    }
+
+    #[test]
     fn mature_radius_uniform_packs_height_maturation_and_matches_wgsl_layout() {
         let row = SceneRow::default();
         let band_shares = BandShares::default();
@@ -823,7 +882,9 @@ mod tests {
                 twig_slots: Default::default(),
                 foliage_prefix: 1.0,
                 scatter: 0.0,
+                bank_side: 0.0,
                 diagnostic: Default::default(),
+                pixel_offset: [0.; 2],
                 hero_fade: 0.0,
                 organ_hidden: 0.0,
                 far_wind_sway: [0.0; 3],
