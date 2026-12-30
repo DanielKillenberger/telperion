@@ -55,3 +55,17 @@ A tree that bears fruit in the browser bears it in Unreal too. Today Unreal draw
 - A cluster so near the ground that its fruit has no room is hidden in the browser on those days. In Unreal it stays, small, at its seat.
 - A tree that bears fruit has larger bounds, since its fruit swings.
 - Just after petal fall our own renderer leaves out most stalks whose fruit is still tiny; Unreal draws all the core says stand. That is a fault of our renderer and is not fixed here.
+
+## Leaves that flash for one frame (measured beside this work, 30 Dec 2026)
+
+Walking 8 m towards a crown at 1 cm a frame, 1280 by 720, some spots change brightness for a single frame at the shipped leaf detail of 1 pixel. The count is of small blocks of the picture whose difference from the finest detail jumps by more than 10 of 255 levels and back again in the next frame, over the whole walk.
+
+| | As shipped | Shadow cache off | No shadows | Finer leaf shadows |
+|---|---|---|---|---|
+| European beech, 40 years | 343 | 175 | 14 | 343 |
+| Oregon white oak, 40 years | 12 | 2 | 0 | 12 |
+
+- The strong flashes are in the shadows, and part of them comes from shadow pages the engine keeps from earlier frames (`r.Shadow.Virtual.Cache`). Fainter flashes, 5 to 10 levels, stay without shadows: 4,781 on the beech as shipped, 5,769 without.
+- `r.Shadow.NaniteLODBias=0`, the engine's setting for finer shadow detail, was applied and changed no count. No setting tried removes the flashes and keeps the shadows.
+- Unknown: what in the shadow changes for that one frame, and what turning the cache off costs. The machine was busy and the same setting took 5.3 ms in one run and 8.4 ms in the next.
+- One walk for each setting, so chance between runs is not measured.
