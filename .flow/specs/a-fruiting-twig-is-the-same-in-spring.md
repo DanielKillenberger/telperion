@@ -15,7 +15,7 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
 - **One cause.** A tree remembers how long each shoot off a limb was, and lays its twigs again by that. It lays them from where the limb stands and points now, and a limb leans a little differently each year.
   - A shoot's width was worked out from its length and from how far out in the crown it stands *now*. So most shoots off a limb came out a little thinner or thicker, some by over 2 %.
   - A fork leads by how steeply its joint rises, and a whip's joints follow how it hangs. So the forks came out longer or shorter, and at some joints there was one more or none.
-- **Twigs that are missing in spring** went with their limb, all but 40 of 34,526. Seven in ten hung on a limb that was shed at New Year, three in ten on one that stands but has no leafy shoot left. The 40 are forks, no longer laid by the cause above.
+- **Twigs that are missing in spring** went with their limb, all but 40 of 34,526. Seven in ten hung on a limb that was shed when the buds opened, three in ten on one that stands but has no leafy shoot left. The 40 are forks, no longer laid by the cause above.
 - **Four trees keep under 85 % of their twigs**, three beeches of 12 years and one birch. All their missing twigs went with limbs.
 
 ## Acceptance Criteria
@@ -61,7 +61,7 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
 
 **A leaf at the saw.** `a_cut_tree_loads_as_it_was_seen` compares one birch cut on screen and loaded again. With the rounding it keeps 21,835 leaves and loads 21,834. The leaf stands .06 mm from the saw. The screen parts leaves by places stored to about a tenth of a millimetre, the grower by exact ones, so a leaf that near goes either way. It is so on master: of 65 cuts of nine birches one leaf differs in 2 there and in 4 here, each within .06 mm.
 
-What is left is the bar of 85 %. Four of the 240 trees miss it, and every twig they lack went with its limb at New Year, so it measures how many limbs a year sheds and not whether twigs last.
+What is left is the bar of 85 %. Four of the 240 trees miss it, and every twig they lack went with its limb when the buds opened, so it measures how many limbs a year sheds and not whether twigs last.
 
 ## Friction
 
