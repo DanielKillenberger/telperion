@@ -161,8 +161,11 @@ fn a_cut_leaves_nothing_drawn_inside_it() {
         let deep = |seed| deepest((preset, age, seed)).0;
         over_seeds(&format!("a cut {preset:?}"), 24, STEP, deep).holds(24, STEP);
     }
-    // It had flowers on bark the saw took at a slant, 5 mm past the face.
-    assert!(deepest((Preset::YoshinoCherry, 26., 40)).0 <= STEP);
+    // The last had flowers on bark the saw took at a slant, 5 mm past the face.
+    let flowering = (Preset::YoshinoCherry, 26., 40);
+    for tree in TREES[..2].iter().chain([&flowering]) {
+        assert!(deepest(*tree).0 <= STEP);
+    }
     let mut side = Vec::new();
     // On an uncut limb that all but touches the cut, a side twig may be footed
     // past it, hidden in that limb's own wood.
