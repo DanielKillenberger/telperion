@@ -82,7 +82,11 @@ The crate `telperion-core`. It is not on crates.io, and its names carry no promi
 
 1. **The family.** `Preset::SilverBirch.parameters()`, or `params::parse(&serde_json::Value)`. A preset's id in place of the parameters is refused by name. Set `family.skeleton.seed` and `family.age`, in whole years.
 2. **Build once.** `mesh::build(&family)` returns a `TreeMesh`: the wood as indexed meshes (`SurfaceMesh`) and as curves, the leaves and flowers as an element with its instances, and the bounds of all of it. `mesh::drawn` leaves out the indexed wood, for a renderer that surfaces the curves itself. `pipeline::build(&family, Request)` returns the grown skeleton and, beside it, only what the request names, the structure and the occupancy grid among them.
-3. **Or grow year by year.** `mesh::GrowthSession::begin(family)` holds the tree between years; `family.age` is the greatest age it can reach. `grow_to(age)` grows it, `drawn(at)` returns it at any `at` within the last year grown, and `cut`, `set_occluders` and `set_external_canopies` change what grows next.
+3. **Or grow year by year.** `mesh::GrowthSession::begin(family)` holds the tree between years; `family.age` is the greatest age it can reach. `grow_to(age)` grows it, `drawn(at)` returns its meshes, `tree(at)` the `Tree` they are built from, for a program that draws its own bark and leaves (it builds none of the tree's meshes), and `cut`, `set_occluders` and `set_external_canopies` change what grows next.
+
+   **Which `at` they take.** The tree stands as it is from the day its buds open until they open again, and any other day is refused. After `grow_to(10.0)` an oak takes 10.5, the winter that follows its tenth summer, and refuses 9.5: that winter still shows the tree of nine.
+
+   **What time of year a whole age is.** `/bloom/displayPhase` and `/bloom/seasonAdvance` add up to it, as a share of the year from 1 January. Their defaults, 0.5 and 0, make it high summer, in full leaf. The Yoshino cherry's 0.26 is its blossom time, and `seasonAdvance` 0.5 makes an oak's a winter day.
 
 `colliders::fit(&curve, Fit)` fits capsules to the trunk and the main limbs, `mesh::rigged(&family)` returns the mesh with its `MotionHierarchy`, and `crates/telperion-export` writes a tree as a glTF 2.0 file.
 
@@ -90,5 +94,6 @@ The crate `telperion-core`. It is not on crates.io, and its names carry no promi
 
 - **Parameters, never a name.** `a_native_entry_takes_parameters_and_a_seed_and_returns_the_trees_data_at_any_age` (`crates/telperion-core/tests/native_entry.rs`) grows the oak from parameter text; `a_preset_id_is_refused_and_its_parameters_build` is in `crates/telperion-wasm/src/generate/tests.rs`.
 - **A year is a state.** The same test holds the oak at 20 on the way to 40 to the oak grown to 20 alone, to the bit.
+- **A session's tree is the one it draws**, cuts among them: `a_sessions_tree_is_the_one_its_meshes_are_built_from` (`crates/telperion-core/src/mesh_tree_tests.rs`) builds the meshes from it again, to the bit.
 - **The same tree on native and Wasm.** `native/wasm node buffers byte-identical` (`tests/parity.test.ts`), for the built-in species' structure through `pipeline::build`.
 - **A tree past the machine is refused by name**, with the amount it needed. No count stands for memory: `a_wood_the_machine_cannot_hold_is_refused_with_its_bytes` (`pipeline/surface.rs`), `a_request_the_machine_refuses_is_recorded_with_its_stage` (`telperion-wasm`'s `live.rs`) and `generation_limit_guard`.

@@ -86,8 +86,9 @@ pub(super) fn outputs(
             let mut prepared = stage::prepare(tree, &inputs.plan, prepare, prepare.leaves)?;
             // Here the element is drawn; the taper before it only measures.
             let mates = prepared.axis.mates();
+            let sheet = inputs.plan.canopy.leaflet_join > 0.;
             let drawn = |e| match request.leaves_drawn {
-                true => super::foliage::complete(e, mates),
+                true => super::foliage::complete(e, mates, sheet),
                 false => e,
             };
             prepared.element = prepared.element.map(drawn);

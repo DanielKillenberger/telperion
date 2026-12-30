@@ -541,11 +541,9 @@ impl GrowthSession {
     ) -> Result<(crate::tree::Tree, pipeline::Outputs)> {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
-            season: Some(family_at.bloom.phase(at)),
-            age: Some(at),
             detail,
             clustered,
-            ..pipeline::Request::drawn()
+            ..drawn_at(&family_at, at)
         };
         let outputs = pipeline::from_tree(&family_at, &mut tree, request, 0.0)?;
         Ok((tree, outputs))
@@ -675,6 +673,16 @@ impl GrowthSession {
         self.drawn_with_detail(at, pipeline::Detail::FULL)
     }
 
+    /// The tree whose wood, leaves and flowers `drawn(at)` returns, its cuts
+    /// among them, for a caller that draws its own. It builds none of the
+    /// tree's meshes, and refuses the dates `drawn` refuses.
+    pub fn tree(&self, at: f64) -> Result<crate::tree::Tree> {
+        let season = self.standing_at(at)?;
+        let (family_at, mut tree) = self.tree_at_season(season, pipeline::Detail::FULL, None)?;
+        pipeline::dressed(&family_at, &mut tree, drawn_at(&family_at, at))?;
+        Ok(tree)
+    }
+
     /// `drawn` at a generation-time level of detail, read off the grown
     /// skeleton this session holds: refining a coarse tree to full detail
     /// grows nothing again (R2), and the trunk and limbs are the same wood.
@@ -707,6 +715,15 @@ impl GrowthSession {
     }
 }
 
+/// What the renderer's tree at `at` is asked for with.
+fn drawn_at(family: &Family, at: f64) -> pipeline::Request {
+    pipeline::Request {
+        season: Some(family.bloom.phase(at)),
+        age: Some(at),
+        ..pipeline::Request::drawn()
+    }
+}
+
 #[cfg(feature = "geometry")]
 #[path = "mesh_cut.rs"]
 mod cut;
@@ -723,6 +740,9 @@ mod detail_tests;
 #[cfg(test)]
 #[path = "mesh_rigged_tests.rs"]
 mod rigged_tests;
+#[cfg(test)]
+#[path = "mesh_tree_tests.rs"]
+mod tree_tests;
 
 // A retained session moves to the worker thread that refines it.
 const _: fn() = || {

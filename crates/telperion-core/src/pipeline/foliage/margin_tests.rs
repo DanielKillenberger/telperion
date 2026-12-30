@@ -37,9 +37,34 @@ fn hand(veins: f32, depth: f32, blunt: f32) -> Outline {
     ]
 }
 
+// One test a row: together they stood near the time a test may take.
 #[test]
-fn no_step_along_a_row_jumps() {
-    // A row, its ends, and the leaves it is walked on.
+fn no_step_along_the_veins_jumps() {
+    no_step_jumps(9, [1.0, 11.0]);
+}
+
+#[test]
+fn no_step_along_the_lobes_depth_jumps() {
+    no_step_jumps(5, [0.0, 1.0]);
+}
+
+#[test]
+fn no_step_along_the_lobes_bluntness_jumps() {
+    no_step_jumps(10, [0.0, 1.0]);
+}
+
+#[test]
+fn no_step_along_the_notch_jumps() {
+    no_step_jumps(11, [0.0, 0.3]);
+}
+
+#[test]
+fn no_step_along_the_drip_tip_jumps() {
+    no_step_jumps(12, [0.0, 0.35]);
+}
+
+/// Walks a row from end to end on every leaf it is walked on.
+fn no_step_jumps(row: usize, [low, high]: [f32; 2]) {
     let oak = [
         0.0, 0.5, 0.7, 0.8, 4.0, 0.6, 0.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0,
     ];
@@ -52,27 +77,18 @@ fn no_step_along_a_row_jumps() {
         both,
         pointed(2.0),
     ];
-    let rows = [
-        (9, [1.0, 11.0]),
-        (5, [0.0, 1.0]),
-        (10, [0.0, 1.0]),
-        (11, [0.0, 0.3]),
-        (12, [0.0, 0.35]),
-    ];
-    for (row, [low, high]) in rows {
-        for mut leaf in hands.into_iter().chain((row != 9).then_some(oak)) {
-            const STEPS: usize = 1_000;
-            let mut last: Option<Vec<bool>> = None;
-            for step in 0..=STEPS {
-                leaf[row] = low + (high - low) * step as f32 / STEPS as f32;
-                let now = drawn(&leaf);
-                if let Some(last) = last {
-                    let moved = last.iter().zip(&now).filter(|(a, b)| a != b).count();
-                    let share = moved as f64 / area(&now);
-                    assert!(share < 0.02, "row {row} at {}: {share} moved", leaf[row]);
-                }
-                last = Some(now);
+    for mut leaf in hands.into_iter().chain((row != 9).then_some(oak)) {
+        const STEPS: usize = 1_000;
+        let mut last: Option<Vec<bool>> = None;
+        for step in 0..=STEPS {
+            leaf[row] = low + (high - low) * step as f32 / STEPS as f32;
+            let now = drawn(&leaf);
+            if let Some(last) = last {
+                let moved = last.iter().zip(&now).filter(|(a, b)| a != b).count();
+                let share = moved as f64 / area(&now);
+                assert!(share < 0.02, "row {row} at {}: {share} moved", leaf[row]);
             }
+            last = Some(now);
         }
     }
 }
