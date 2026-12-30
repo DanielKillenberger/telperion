@@ -2008,22 +2008,23 @@ pub(super) fn append_carried_twigs(
             shears: shears.as_mut(),
             ended: &mut ended,
         };
-        let then = walk.as_mut().and_then(|then| then.at(i, limb));
+        let then = walk.as_mut().and_then(|then| then.at(i));
         // A limb there was not last summer had no leaf then, in today's light.
         let now = [bearer.leaf * spread, bearer.level];
-        let had = then.as_ref().map(|(by, _, leaf)| [*leaf, by.level]);
+        let had = then.map(|(then, _)| then.bore());
         let [leaf, lit] = match leafing.map(|_| had.unwrap_or([0., bearer.level])) {
             Some(had) => [0, 1].map(|i| had[i] + leaf_in * (now[i] - had[i])),
             None => now,
         };
-        let (by, lengths, crown) = match (then, last) {
-            (Some((by, lengths, _)), Some(Autumn { reach, .. })) => {
+        let laid_then = then.filter(|(then, _)| then.laid());
+        let (by, lengths, crown) = match (laid_then, last) {
+            (Some((then, lengths)), Some(Autumn { reach, .. })) => {
                 let crown = Crown {
                     age: age.saturating_sub(1),
                     reach: *reach,
                     ..crown
                 };
-                (by, Some(lengths), crown)
+                (then.by(limb), Some(lengths), crown)
             }
             _ => {
                 let light = (bearer.level, light.gradient(limb.middle));

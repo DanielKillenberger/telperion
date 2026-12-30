@@ -27,10 +27,12 @@ pub struct Flowered {
 
 /// What of a limb's twigs a year changes, as they were laid: packed, for a tree
 /// of a hundred years has a hundred thousand limbs.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Bore {
     /// The limb's place in the arena.
     pub seg: u32,
+    /// Zero where a saw took some of the limb: its twigs are laid out anew in
+    /// spring, and only its leaf is remembered.
     pub radius: f32,
     /// The leaf it drew, in square metres.
     pub leaf: f32,
@@ -46,9 +48,13 @@ pub struct Bore {
 /// The widest wood a shoot's leaf is read to give it, in metres (`Crown::lay`).
 pub(super) const WIDEST: f64 = 0.0038;
 
+/// A share from 0 to 1, in 16 bits.
+fn packed(share: f64) -> u16 {
+    (share.clamp(0., 1.) * f64::from(u16::MAX)).round() as u16
+}
+
 impl Bore {
     fn of(seg: usize, by: &LaidBy, leaf: f64) -> Self {
-        let share = |x: f64| (x.clamp(0., 1.) * f64::from(u16::MAX)).round() as u16;
         let slope = |x: f64| (x * 2. * CELL * f64::from(i16::MAX)).round() as i16;
         let shoots = by.shoots.min(usize::from(u16::MAX / 2)) as u16;
         Self {
@@ -56,14 +62,37 @@ impl Bore {
             radius: by.limb.radius as f32,
             leaf: leaf as f32,
             gradient: by.gradient.map(slope),
-            level: share(by.level),
-            pipe: share(by.pipe / WIDEST),
+            level: packed(by.level),
+            pipe: packed(by.pipe / WIDEST),
             shoots: 2 * shoots + u16::from(by.limb.ends),
         }
     }
 
+    /// What a limb the saw left some of still bears.
+    fn cut(b: &Bearer, share: f64, spread: f64) -> Self {
+        Self {
+            seg: b.seg as u32,
+            leaf: (b.limb.leaf * share * spread) as f32,
+            level: packed(b.level),
+            ..Self::default()
+        }
+    }
+
+    /// The leaf it drew and the light that grew in.
+    pub(super) fn bore(&self) -> [f64; 2] {
+        [
+            self.leaf.into(),
+            f64::from(self.level) / f64::from(u16::MAX),
+        ]
+    }
+
+    /// Whether its twigs stand as they were laid.
+    pub(super) fn laid(&self) -> bool {
+        self.radius > 0.
+    }
+
     /// What `limb` laid its twigs by then.
-    fn by(&self, limb: &Limb) -> LaidBy {
+    pub(super) fn by(&self, limb: &Limb) -> LaidBy {
         let share = |x: u16| f64::from(x) / f64::from(u16::MAX);
         LaidBy {
             limb: Limb {
@@ -124,9 +153,9 @@ pub(super) struct Walk<'a> {
 }
 
 impl<'a> Walk<'a> {
-    /// What the twigs of `limb`, the `seg`th, were laid by, how long they were
-    /// and the leaf they drew. It is asked in the arena's order.
-    pub(super) fn at(&mut self, seg: usize, limb: &Limb) -> Option<(LaidBy, &'a [f32], f64)> {
+    /// The `seg`th limb and how long its twigs were. It is asked in the arena's
+    /// order.
+    pub(super) fn at(&mut self, seg: usize) -> Option<(&'a Bore, &'a [f32])> {
         while let Some((first, rest)) = self.bore.split_first() {
             if first.seg as usize > seg {
                 break;
@@ -135,7 +164,7 @@ impl<'a> Walk<'a> {
             let (own, others) = self.lengths.split_at(shoots);
             (self.bore, self.lengths) = (rest, others);
             if first.seg as usize == seg {
-                return Some((first.by(limb), own, first.leaf.into()));
+                return Some((first, own));
             }
         }
         None
@@ -153,18 +182,19 @@ impl Autumn {
     ) -> Result<Self> {
         let cut = arena.uncut();
         let bearers = bearing(arena, light, traits)?;
-        let bears = |b: &&Bearer| {
-            // What a saw left of a limb is laid out anew in spring.
-            !b.limb.bare && cut.is_none_or(|cut| cut.limb(b.limb.key).is_none())
-        };
-        let twigs = || bearers.limbs.iter().filter(bears);
+        let whole = |b: &Bearer| cut.is_none_or(|cut| cut.limb(b.limb.key).is_none());
+        let twigs = || bearers.limbs.iter().filter(|b| !b.limb.bare);
         let mut bore = room(twigs().count())?;
-        let limbs = twigs().map(|b| {
+        let limbs = twigs().filter_map(|b| {
+            if !whole(b) {
+                bore.push(Bore::cut(b, arena.trim_share(b.seg), bearers.spread));
+                return None;
+            }
             let leaf = b.limb.leaf * bearers.spread_whole;
             let gradient = light.gradient(b.limb.middle);
             let by = LaidBy::new(traits, b.limb, (b.level, gradient), leaf);
             bore.push(Bore::of(b.seg, &by, b.leaf * bearers.spread));
-            (b.seg, by)
+            Some((b.seg, by))
         });
         let reach = cut.map_or_else(|| crown_reach(&arena.segs, pose), |cut| cut.reach);
         let wood = summer_limbs(arena, pose, age, traits, &ask.canopy)?;

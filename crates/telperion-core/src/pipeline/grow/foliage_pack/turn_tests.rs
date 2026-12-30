@@ -5,7 +5,7 @@ use crate::{
     mesh::GrowthSession,
     pipeline::{
         clothe, drawn,
-        grow::{budburst::opening, SeasonPose},
+        grow::{budburst::opening, environment_tests::beyond, SeasonPose},
         stage, Detail, Inputs, Request,
     },
     presets::Preset,
@@ -90,4 +90,50 @@ fn an_evergreen_s_leaves_do_not_blink_as_its_buds_open() {
             assert!(moved < 0.01, "{moved} of the leaves blink at {day}");
         }
     }
+}
+
+/// The leaf area of each limb of `session` `at` an age, in whole shoots.
+fn by_limb(session: &mut GrowthSession, at: f64) -> BTreeMap<u64, f64> {
+    session.grow_to(at).unwrap();
+    let season = session.season_pose(at).unwrap();
+    let leaves = leaves(session, season);
+    let (_, tree) = session.tree_at_season(season, Detail::FULL, None).unwrap();
+    let limbs = tree.carried.unwrap().bearers.into_iter();
+    let shoots = |limb| (0..500).map(move |slot| key_mix(limb, TAG_LEAF, slot, 0));
+    limbs
+        .map(|b| (b.seg_key, shoots(b.seg_key)))
+        .map(|(limb, keys)| (limb, keys.filter_map(|key| leaves.get(&key)).sum()))
+        .collect()
+}
+
+#[test]
+fn a_limb_sawn_in_summer_keeps_its_leaves_as_the_buds_open() {
+    let mut sums = [0.; 3];
+    for seed in 1..=12 {
+        let mut f = Preset::ScotsPine.parameters();
+        (f.age, f.skeleton.seed) = (14., seed);
+        let mut session = GrowthSession::begin(f.clone()).unwrap();
+        let turn = 12. + opening(&f.bloom) - f.bloom.phase(0.);
+        let whole = by_limb(&mut session, turn - 0.5);
+        session.cut(&beyond(0.4)).unwrap();
+        let closed = by_limb(&mut session, turn - 1e-6);
+        let open = by_limb(&mut session, turn + 1e-6);
+        // The limbs the saw left some of, and that live on.
+        let sawn = |limb: &&u64| (0.05..0.95).contains(&(closed[*limb] / whole[*limb]));
+        for limb in closed
+            .keys()
+            .filter(sawn)
+            .filter(|limb| open.contains_key(limb))
+        {
+            let had = [&whole, &closed, &open].map(|of| of[limb]);
+            sums = [0, 1, 2].map(|i| sums[i] + had[i]);
+        }
+    }
+    let [whole, closed, open] = sums;
+    println!("{whole:.0} shoots whole, {closed:.0} as sawn, {open:.0} as the buds open");
+    assert!(closed > 100., "{closed} shoots on sawn limbs");
+    // A shoot the saw went through counts for a whole one before the buds
+    // open, though some of its leaves are gone.
+    let kept = open / closed;
+    assert!((0.75..1.05).contains(&kept), "{closed} became {open}");
 }

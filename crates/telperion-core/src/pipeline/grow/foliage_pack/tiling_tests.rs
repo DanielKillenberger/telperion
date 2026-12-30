@@ -178,11 +178,13 @@ fn fixed_slot_transforms_move_continuously_with_roundness() {
     }
 }
 
-/// The leaf that such a limb draws, in shoots, on the mean of many.
-fn mean_leaf(many: u64, round: f64, lengths: &[f64], leaf: usize, flat: f64) -> f64 {
+/// The leaf that such a limb draws, in shoots, and that of one of its shoots,
+/// each on the mean of many limbs.
+fn mean_leaf(many: u64, round: f64, lengths: &[f64], leaf: usize, flat: f64) -> [f64; 2] {
     let (_, sites) = limbs(0..many, round, lengths, leaf, 1., flat, None, false);
     let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
-    scales.map(|s| s * s).sum::<f64>() / many as f64
+    let drawn = scales.map(|s| s * s).sum::<f64>();
+    [drawn / many as f64, drawn / sites.len() as f64]
 }
 
 #[test]
@@ -196,7 +198,7 @@ fn a_poor_twig_bears_shorter_shoots_before_it_stands_bare() {
                 sites.len()
             );
         }
-        let drawn = mean_leaf(80_000, 1., &[4.], leaf, 0.);
+        let [drawn, _] = mean_leaf(80_000, 1., &[4.], leaf, 0.);
         assert!((drawn / leaf as f64 - 1.).abs() < 1e-3, "drawn {drawn}");
     }
 }
@@ -309,8 +311,12 @@ fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
             (0., 2, 1.),
         ] {
             let told = format!("{leaf} shoots' leaf on {lengths:?}, round {round}, flat {flat}");
-            let drawn = mean_leaf(80_000 / leaf as u64, round, lengths, leaf, flat);
+            let [drawn, mean] = mean_leaf(80_000 / leaf as u64, round, lengths, leaf, flat);
             assert!((drawn / leaf as f64 - 1.).abs() < 0.005, "{told}: {drawn}");
+            assert!(
+                mean < 1. + 0.15 * 0.15 / 3. + 0.005,
+                "{told}: they grew to {mean}"
+            );
             for key in 0..20 {
                 let (_, sites) = limbs(key..key + 1, round, lengths, leaf, 1., flat, None, false);
                 let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
