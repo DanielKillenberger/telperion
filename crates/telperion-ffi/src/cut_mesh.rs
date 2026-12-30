@@ -229,6 +229,19 @@ fn point(p: [f32; 3]) -> Vec3 {
     Vec3::new(p[0].into(), p[1].into(), p[2].into())
 }
 
+/// The capsules of a whole tree down to its twigs, which its pieces share out.
+pub(crate) fn fine_capsules(
+    curve: &Curve,
+    run_to_limb: &[u32],
+) -> FfiResult<Vec<TelperionCapsule>> {
+    let fit = Fit {
+        min_radius: stems::FINEST,
+        max_order: u32::MAX,
+        ..Fit::default()
+    };
+    fitted(curve, fit, |run| run_to_limb[run as usize])
+}
+
 /// The capsules on either side, those the cut goes through on both.
 fn capsules(curve: &Curve, all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 2] {
     let mut out = [Vec::new(), Vec::new()];
@@ -240,10 +253,12 @@ fn capsules(curve: &Curve, all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<Telp
         let share = match end {
             None if cut.parting.kept[capsule.run_id as usize] == f64::NEG_INFINITY => 0.0,
             None => 1.0,
+            // By the way along the limb: one that bends back can cross the
+            // plane of its cut again further out.
             Some(end) => {
-                let (saw, way) = (&end.saw, b - a);
-                let before = (saw.centre - a).dot(saw.axis);
-                let share = before / way.dot(saw.axis);
+                let [from, to] = [a, b].map(|end| curve.seat(capsule.run_id, end));
+                let before = end.along - from;
+                let share = before / (to - from);
                 if share.is_finite() {
                     share.clamp(0.0, 1.0)
                 } else {
@@ -496,15 +511,7 @@ pub(crate) fn cut_in_two(
     let fine = before.and_then(|cut| cut.fine.as_deref());
     let fine = match fine {
         Some(fine) => capsules(curve, fine, &cut),
-        None => {
-            let fit = Fit {
-                min_radius: stems::FINEST,
-                max_order: u32::MAX,
-                ..Fit::default()
-            };
-            let all = fitted(curve, fit, |run| run_to_limb[run as usize])?;
-            capsules(curve, &all, &cut)
-        }
+        None => capsules(curve, &fine_capsules(curve, run_to_limb)?, &cut),
     };
     let [fine, fallen] = fine;
     let order = orders(curve).map_err(map_core_error)?;

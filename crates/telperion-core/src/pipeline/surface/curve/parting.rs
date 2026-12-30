@@ -442,7 +442,7 @@ impl Parting {
 impl Curve {
     /// How far along the wood what hangs on run `limb` at `at` is; nowhere on a
     /// run of no length.
-    pub(crate) fn seat(&self, limb: u32, at: Vec3) -> f64 {
+    pub fn seat(&self, limb: u32, at: Vec3) -> f64 {
         self.foot(limb, at).map_or(f64::NAN, |foot| foot.along)
     }
 

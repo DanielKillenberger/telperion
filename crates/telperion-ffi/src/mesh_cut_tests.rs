@@ -359,6 +359,46 @@ fn a_foot_hidden_in_the_stump_is_parted_like_any_limb() {
     assert!((stump.mass_kg + log.mass_kg - all.mass_kg).abs() < 1e-6 * all.mass_kg);
 }
 
+/// A bough of this oak bends back and crosses the plane of its cut once more,
+/// 3 m from the trunk. Each half has the colliders along its own wood alone,
+/// those of the limbs beyond the cut too, and so when the stump is cut again.
+#[test]
+fn a_bough_that_bends_back_is_parted_once() {
+    let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+    let grown = Grown::new("oregon-white-oak", &[], 60);
+    let mut standing = grown.seasonal();
+    // Capsules know no levels.
+    standing.wood_levels = Vec::new();
+    let (mut parted, mut borne) = (0, 0);
+    for height in [4.9, 4.5] {
+        let level = saw([0., height, 0.], [0., -1., 0.]);
+        let [stump, piece] = cut(&standing, &grown, &level).unwrap();
+        let fell = piece.cut.as_ref().unwrap().fell.as_ref();
+        let kept = &fell.unwrap().parting.kept;
+        // How far past the end of the wood that stands the middle of one is.
+        let past = |c: &TelperionCapsule| {
+            let middle = (vec(c.a) + vec(c.b)) * 0.5;
+            stump.curve.seat(c.run_id, middle) - kept[c.run_id as usize]
+        };
+        for c in &stump.capsules {
+            assert!(past(c) < 0.0, "{height}: {c:?} stays, {} m past", past(c));
+        }
+        for c in &piece.capsules {
+            assert!(past(c) > 0.0, "{height}: {c:?} falls, {} m past", past(c));
+            borne += usize::from(kept[c.run_id as usize] == f64::NEG_INFINITY);
+            let own = stump.capsules.iter().filter(|o| o.run_id == c.run_id);
+            for o in own {
+                let reach = f64::from(c.radius + o.radius);
+                let apart = between(vec(c.a), vec(c.b), vec(o.a), vec(o.b));
+                assert!(reach - apart < 5e-3, "{height}: {c:?} is in {o:?}");
+                parted += 1;
+            }
+        }
+        standing = stump;
+    }
+    assert!(parted > 0 && borne > 0);
+}
+
 /// A limb of one ring has a ball for its collider, which has no way to be pulled
 /// in along. It fits its half too, or is left out, and what grew on it then grows
 /// on what it grew on.

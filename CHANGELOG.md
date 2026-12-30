@@ -22,6 +22,12 @@
 - **A thorny limb ends in a point.** This alone changes a tree that was never cut.
 - **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` gives the counts and names seeds that show it.
 
+### A sawn bough leaves no collider behind in Unreal
+
+**A bough you saw off is no longer thrown aside by a collider that stayed with the stump.** It happened where a bough bends back past the height of the saw: on an old oak sawn at 4.5 m one collider stayed 3 m from the trunk, where no wood was left. This is for the Unreal plugin and for C. You change no code.
+
+- **Two boughs that pass close by each other may still push apart as they separate**, by up to 65 mm on that oak. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
+
 ### Trees fill in as you walk to them in the landscape page
 
 **A tree some 40 metres ahead no longer gains its twigs and small leaves all at once.** They come in over the last third of the way there. You change no code, and no tree changes.
