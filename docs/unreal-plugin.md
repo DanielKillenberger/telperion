@@ -361,8 +361,8 @@ An evergreen keeps one piece.
 
 Walking towards several trees in full bloom can fill the graphics card's memory for a
 moment, because Unreal's list for virtual shadow maps is made anew at each new size.
-Frames stall, and the memory comes back when you stand still. A game that meets this can
-set `r.Shadow.Virtual.NonNanite.MaxCulledInstanceAllocationSize=16777216` and
+Frames stall, and the memory comes back when nothing in view changes any more. A game
+that meets this can set `r.Shadow.Virtual.NonNanite.MaxCulledInstanceAllocationSize=16777216` and
 `r.Shadow.Virtual.NonNanite.CulledInstanceAllocationFactor=4`. They hold for the whole
 game; Unreal logs one error in a development build, and in a much larger scene shadows
 could go missing. The changelog of 0.8.0 has the figures.

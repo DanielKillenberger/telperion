@@ -297,7 +297,7 @@ This is for Rust.
 
 #### Known in Unreal: trees in full bloom can fill the graphics card's memory
 
-**Walking towards several trees in full bloom can fill the graphics card's memory for a moment.** The game does not break off, but single frames stall. The memory comes back when you stand still. We measured nine cherries of 40 years in a packaged game on a 10 GB card under Linux: the game held up to 7.0 GB, and the longest frame took 0.8 s. The cause is a list that Unreal makes for its shadows. We have not measured Windows or earlier versions.
+**Walking towards several trees in full bloom can fill the graphics card's memory for a moment.** The game does not break off, but single frames stall. The memory comes back when nothing in view changes any more. We measured nine cherries of 40 years in a packaged game on a 10 GB card under Linux: the game held up to 7.0 GB, and the longest frame took 0.8 s. The cause is a list that Unreal makes for its shadows. We have not measured Windows or earlier versions.
 
 If your game meets this, set these two console variables. With them the same walk held at most 3.9 GB:
 
