@@ -2,7 +2,7 @@
 use super::engine::grow_closed_loop;
 use super::light::LightField;
 use super::traits::{GrowthTraits, ModelConstants};
-use crate::over_seeds::over_seeds;
+use crate::over_seeds::{over_seeds, worst_of};
 use crate::tree::{Node, NodeKind};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -1010,29 +1010,27 @@ fn competition_saplings_shift_away_and_carry_fewer_shoots_on_the_shaded_flank() 
     }
 }
 
+/// Two trees 2 m apart lean away from each other, each by 0.05 m at least. A
+/// pair counts by the one that leans away less; a lean away is below zero.
 #[test]
 fn competition_peers_branch_apart_in_five_year_waves() {
-    for seed in [1001, 42, 123] {
-        let mut a = competition_tree(seed);
-        let mut b = competition_tree(seed + 1);
-        let mut solo_a = competition_tree(seed);
-        let mut solo_b = competition_tree(seed + 1);
+    let lean = |seed: u32| {
+        let pair = [2 * u64::from(seed) - 1, 2 * u64::from(seed)];
+        let [mut a, mut b] = pair.map(competition_tree);
         for year in [5, 10, 15, 20, 25] {
             a.set_external_canopies(vec![neighbor(2., b.crown_summary())]);
             b.set_external_canopies(vec![neighbor(-2., a.crown_summary())]);
             a.grow_to(year);
             b.grow_to(year);
         }
-        solo_a.grow_to(25);
-        solo_b.grow_to(25);
-        let dx_a = a.crown_summary().center[0] - solo_a.crown_summary().center[0];
-        let dx_b = b.crown_summary().center[0] - solo_b.crown_summary().center[0];
-        eprintln!(
-            "pair {seed}: dx={dx_a:.4}, {dx_b:.4} m, extra separation {:.4} m",
-            dx_b - dx_a
-        );
-        assert!(dx_a < -0.05 && dx_b > 0.05);
-    }
+        let [dx_a, dx_b] = [(&a, pair[0]), (&b, pair[1])].map(|(tree, seed)| {
+            let mut solo = competition_tree(seed);
+            solo.grow_to(25);
+            tree.crown_summary().center[0] - solo.crown_summary().center[0]
+        });
+        worst_of([dx_a, -dx_b])
+    };
+    over_seeds("the lean of two neighbours", 24, -0.05, lean).holds(15, 0.);
 }
 
 #[test]

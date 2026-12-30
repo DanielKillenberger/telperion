@@ -20,11 +20,13 @@ Host, 30 Dec 2026, after a trial on eleven trees: "Yes, build it. … No new row
 - **R5** One bad summer, six tenths of the earnings, costs about that year's growth. Over 24 oaks at 40 years at least 20 are less than a year behind five years on, and none is more than 3.4 years behind (host).
 - **R6** A shaded limb goes as soon as before, and no dead wood gathers. The limbs that die, and the years they die in, are the same whether their tips rest or not (host).
 - **R7** No existing bar moves (host).
-- **R8** Every shipped tree is measured at its shipped age before and after. Those that move by more than 5 % are listed for a new reading; no row changes here (host).
+- **R8** Every shipped tree is measured at its shipped age before and after. Those that move by more than 5 % are listed for a new reading; no row changes here. One that looks worse is cured (host).
+
+- **R9** A branch end of a frangipani keeps its rosette by how strongly it can still grow, not by how long its last shoot was. Over 24 seeds most side branches that grow end in one (host: "yes, the cure goes in").
 
 ## Boundaries
 
-- The beech that ends at 56 years and the old pine without a flat top are not cured here. Their findings are in the evidence of this spec.
+- The beech that ends at 56 years and the old pine without a flat top are not cured here. What is known of both is in the parked `an-old-tree-ages-from-its-leader-down`.
 - No row of any species changes. The heights of the tall conifers were fitted to the old wall and need a new reading.
 - The first shoot of a dormant bud on old wood is not held by its surplus. It is short, and from its second year on the bud is a tip like any other.
 - Ageing (`paAgingRate`, `crownArrest`) still ends a tip whose shoot falls below the shortest the engine grows, 1 cm.
@@ -38,6 +40,8 @@ Host, 30 Dec 2026, after a trial on eleven trees: "Yes, build it. … No new row
 **How resting ends.** What a tip's leaves cost has two parts: their own, and that of the wood that carries them. A tip that pays for both grows. One that pays for its leaves but not all of the wood rests. One that does not even pay for its leaves is given up at once, as before; a tip in deep shade still dies in its first summer (`shade_retires_lower_apices_even_with_existing_leaves`). A first form let every losing tip rest until it was bare, and that test turned it down. The grower gives up a side limb after two years of debt (`limb_account`), and nothing changes there. The main stem is outside that account, so the bare tip is its end.
 
 **Who leads after a cut.** A tip can now live without growing. When a trunk is cut, the lead goes to a living tip of the nearest whorl below. On one spruce of 39 the only living tip there was a small twig that had rested for two years, 0.3 m above a strong whorl, and the tree stalled. Before, that twig would have been dead. So the lead now goes to the nearest whorl with a tip that grew in the last year, and to a resting tip only where no other is left.
+
+**Rosettes on branches.** `branchRosette` gave an end its crown of leaves by its vigour times the length of its last shoot. With shorter shoots a frangipani lost half its rosettes, 151 to 81 on 24 seeds, though its ends lived. A frangipani's branch bears its leaves at the end whatever it grew last year, so the length no longer counts. Now 231 stand on it, more than before, because the length had hidden rosettes on master too.
 
 **Rejected:** a loss that ends a tip at once (one bad summer then stops the tree), and a slope fitted to each species (a new row for something the carbon account already says).
 

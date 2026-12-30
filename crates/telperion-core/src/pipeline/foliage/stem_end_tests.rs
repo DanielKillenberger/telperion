@@ -2,6 +2,7 @@
 //! lives or its shoot is still opening.
 use super::rosette::placed;
 use crate::{
+    over_seeds::over_seeds,
     pipeline::{
         branching::leaf_bases,
         grow::{
@@ -77,6 +78,28 @@ fn a_dead_stem_end_bears_no_tuft() {
             "seed {seed}: no dead end at the foot, {bare:?}"
         );
     }
+}
+
+/// A side branch that can still grow keeps its tuft, however short its last
+/// shoot was: the frangipani's branches end in leaves all over its crown.
+#[test]
+fn most_side_branches_that_grow_end_in_a_tuft() {
+    let f = frangipani();
+    let bare = over_seeds(
+        "side branches of a frangipani without a tuft",
+        24,
+        0.4,
+        |seed| {
+            let mut tree = begin(&f, seed.into());
+            tree.grow_to(25);
+            let g = tree.snapshot();
+            let (tree, _) = summer(&g, &f);
+            let growing = (0..g.arena.segs.len() as u32).filter(|&i| grows(&g.arena, i));
+            let stems = tree.stem_apices().len() - tree.ended.len();
+            1. - tree.branch_crowns.len() as f64 / (growing.count() - stems) as f64
+        },
+    );
+    bare.holds(24, 0.4);
 }
 
 /// Every cane of a clump is a stem, the leading one or not.

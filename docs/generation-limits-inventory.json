@@ -2155,13 +2155,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". clamp ( 0 . , 1 . )",
-    "classification": "numeric",
-    "reason": "Normalize realized shoot length as a share for terminal bud competence."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": "if canopy . branch_rosette > 0 . & & has_rosette_or_bases & & ! stem & & grows & & traits . shoot_max_m > 0 . {",
+    "site": "if canopy . branch_rosette > 0 . & & has_rosette_or_bases & & ! stem & & grows {",
     "classification": "algorithm",
     "reason": "A living non-stem bud can recruit a rosette only with positive extension potential and drawable organs."
   },

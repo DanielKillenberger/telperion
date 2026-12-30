@@ -49,30 +49,45 @@ In `a_shaded_limb_goes_as_soon_with_its_tips_resting` the limbs that die are the
 
 | | Height | Spread | Leaves drawn |
 |---|---|---|---|
-| Red frangipani, 25 y | 3.30 to 2.98 (-10 %) | 2.63 to 2.37 (-10 %) | 3,960 to 1,992 (-50 %) |
+| Red frangipani, 25 y | 3.30 to 2.98 (-10 %) | 2.63 to 2.37 (-10 %) | 3,960 to 5,952 (+50 %) |
 | American witch hazel, 18 y | 3.88 to 3.44 (-11 %) | 1.53 to 1.39 (-9 %) | 588 to 323 (-45 %) |
 | Common hawthorn, 25 y | 5.98 to 5.62 (-6 %) | 7.44 to 7.39 (-1 %) | 215,350 to 197,020 (-9 %) |
 
-The frangipani's leaf area falls by a sixth only; an end keeps its rosette by how long its shoot is, so shorter shoots leave fewer rosettes. The witch hazel is shown in autumn, with few leaves left. The next largest are the London plane (+2.4 % height) and the teak (-2.1 % spread).
+The witch hazel is shown in autumn, with few leaves left. The next largest are the London plane (+2.4 % height) and the teak (-2.1 % spread).
+
+**The frangipani's rosettes.** The first form of this change left it with half its leaves. An end kept its rosette by its vigour times the length of its last shoot, and shoots are shorter now. The ends had not died, so the length was the wrong measure, and it went. The means of 24 seeds at 25 years, with the fewest and the most:
+
+| | Before | First form | Now |
+|---|---|---|---|
+| Height | 3.58 m | 3.05 m | 3.05 m |
+| Spread | 2.72 m | 2.46 m | 2.52 m |
+| Ends with a rosette | 151 (124 to 176) | 81 (62 to 113) | 231 (166 to 353) |
+| Leaves | 3,619 | 1,951 | 5,537 |
 
 The rows of the tall conifers were fitted to the old wall and need reading again as well: sequoia, cedar, sugi, redwood, and the pine past 100 years.
 
 ![Before and now, side by side](before-and-now.jpg)
 
-From the top, always before and then now: Scots pine at 160 years, birch, sequoia and cedar at 120, seeds 2, 3 and 4, the whole tree and its top; below them the frangipani, the witch hazel and the hawthorn. The frangipani looks worse, thinner in its crown. The witch hazel looks the same, and the hawthorn has another shape.
+From the top, always before and then now: Scots pine at 160 years, birch, sequoia and cedar at 120, seeds 2, 3 and 4, the whole tree and its top; below them the frangipani, the witch hazel and the hawthorn. The frangipani's crown is fuller than before, the witch hazel looks the same, and the hawthorn has another shape.
 
-## Six tests of today are red
+## Four tests of today are red
 
-GitHub ran every suite on this branch: 17 checks pass, and in the other five exactly these six tests fail. All six pass on `dd7f66232`. Five of them judge one named tree, or the first 16.
+All four pass on `dd7f66232`. Two of them judge the mean or the spread of a few trees, and two one named tree.
 
 | Test | What it finds | The same question asked of more |
 |---|---|---|
-| `across_seed_diversity...` | Heights of 16 Japanese maples vary by 5.6 %, bar 6.0 | Over 64 trees: 5.8 % before, 5.5 % now. The bar held for the first 16 seeds alone |
-| `competition_peers_branch_apart...` | One of two neighbours leans away by 0.044 m, bar 0.05 | Over 27 pairs the mean lean is the same: 0.138 and 0.140 m before, 0.143 and 0.137 now |
+| `across_seed_diversity...` | Heights of 16 Japanese maples vary by 5.6 %, bar 6.0 | Over 64 trees 5.9 % before, 5.6 % now. Before, two of four blocks of 16 kept the bar: 6.0, 5.5, 6.1, 5.3. Now none: 5.6, 5.0, 5.8, 5.4 |
+| `crown_arrest_walk...` | The top of an arrested acacia is flatter than that of one left to grow by 0.22, bar 0.25, the mean of 8 trees | Over 24 trees 0.224 before, 0.209 now. Before, one of three blocks of 8 kept the bar: 0.26, 0.20, 0.22 |
 | `stems_start_beside_each_other...` | Two boughs of an oak cut at 6.7 m overlap by 21 mm, bar 5 | The same oak cut at 23 heights: 6 overlap before, by up to 121 mm; 16 now, by up to 122 mm |
 | `a_sawn_dead_limb_shows_its_own_rings...` | The severed piece and its stub show a ring more or less | Of the 24 longest dead limbs 17 differ before, 19 now |
-| `points_once_refused_for_their_plate...` | Points 3 and 10 of 12 no longer cut their roots to the wood | Both were dead stumps before. They live now, and their roots fit |
-| `crown_arrest_walk...` | The top of an arrested acacia is flatter than that of one left to grow by 0.22, bar 0.25 | The arrested top is as flat as before, 0.68. The other one is flatter, 0.46 for 0.42, because its leader slows |
+
+- **Maple and acacia move by the ceiling alone.** Without it, and with the resting left in, both read as before. The tallest quarter of the maples loses 0.8 % of its height, the shortest nothing, so they stand closer together. The arrested acacias are as flat as before, 0.671; those left to grow are flatter, 0.463 for 0.448, because their leaders slow. Both bars are the owner's to move, and none was moved.
+- **The oak's stems and the dead limb's rings are faults master has too.** They are looked into on a branch of their own.
+
+Two more were red and are not any longer:
+
+- `competition_peers_branch_apart...` asked three named pairs. It asks 24 now, at the same 0.05 m for each tree of a pair: 20 pairs kept it before, 21 do now. At the rate before, chance alone leaves fewer than 15 one time in a hundred, and 15 is what the test asks. None may lean the wrong way.
+- `points_once_refused_for_their_plate...` has two new points in place of 3 and 10, which were dead stumps before and now live with roots that fit. The new ones were refused by the engine from before that cure, as the test needs.
 
 ## Two forms that were tried and dropped
 
