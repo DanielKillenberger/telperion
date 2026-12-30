@@ -34,6 +34,9 @@ sky without spending four samples on every pixel.
   capacity when only the record cache grows. Store the selected
   leaf in 20 bytes, retaining its wind limb, mesh morph and all
   ten bits of the group transition in the main view and mirror.
+  Reserve an extra eighth on the first streamed selection in the
+  single-sample woodland. Turn into a denser stand and check the
+  first larger draw against its requested count and the frame limit.
 - **R6** Measure the whole windy walk and turn at 2560 × 1440 on the
   RTX 3080. Aim for 15.5 ms. Keep median time at most 16.7 ms, at
   most 5% above 20 ms and the driver peak at most 1500 decimal MB.

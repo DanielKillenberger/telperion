@@ -335,8 +335,8 @@ pub(crate) struct FoliagePassState {
     /// What is the same all over each of the first of them; those past its end
     /// are drawn without.
     records: Option<Owned>,
-    /// Bytes for the record cache. Fading and mirrored leaves use none.
-    record_budget: u64,
+    /// Samples in the recorded draw. Fading and mirrored leaves use no records.
+    record_samples: u32,
     out_gen: u64,
     global_cursor: Owned,
     feedback: FoliageFeedback,
@@ -371,7 +371,7 @@ impl FoliagePassState {
             scratch: FoliageScratch::new(),
             out_packed: None,
             records: None,
-            record_budget: 0,
+            record_samples: 0,
             out_gen: 0,
             global_cursor,
             feedback: FoliageFeedback::new(gpu),
@@ -393,11 +393,7 @@ impl FoliagePassState {
     /// computes the same record in its vertex shader.
     pub(super) fn recorded(gpu: &Gpu, samples: u32) -> Self {
         Self {
-            record_budget: if samples == 1 {
-                RECORDS_TOTAL / 2
-            } else {
-                RECORDS_TOTAL
-            },
+            record_samples: samples,
             ..Self::new(gpu)
         }
     }
@@ -582,7 +578,7 @@ impl FoliagePassState {
 
     /// How many leaves it can hold records of.
     pub(super) fn record_room(&self) -> u32 {
-        match (&self.records, self.record_budget != 0) {
+        match (&self.records, self.record_samples != 0) {
             (Some(records), true) => (records.size() / RECORD_BYTES) as u32,
             _ => 0,
         }
@@ -594,14 +590,19 @@ impl FoliagePassState {
     fn make_room(&mut self, gpu: &Gpu, hard_limit: u64) -> bool {
         let drawn = self.feedback.demand_instances();
         if self.records.is_some()
-            && (self.record_budget == 0 || drawn <= u64::from(self.record_room()))
+            && (self.record_samples == 0 || drawn <= u64::from(self.record_room()))
         {
             return false;
         }
-        let most = hard_limit.min(self.record_budget) / RECORD_BYTES;
+        let budget = match self.record_samples {
+            0 => 0,
+            1 => RECORDS_TOTAL / 2,
+            _ => RECORDS_TOTAL,
+        };
+        let most = hard_limit.min(budget) / RECORD_BYTES;
         #[cfg(test)]
         let most = self.test_records.unwrap_or(most);
-        let wanted = match self.record_budget != 0 {
+        let wanted = match self.record_samples != 0 {
             true => (drawn + drawn / 8).max(FIRST_RECORDS).min(most),
             // A binding holds one at least.
             false => 1,
@@ -965,11 +966,18 @@ impl FoliagePassState {
         if needed_bytes > cur_cap {
             // Reserve once for the first wave of streamed crowns. A fixed
             // mesh already has its leaves when the first picture is drawn.
-            let reserve = if self.record_budget != 0
+            let reserve = if self.record_samples != 0
                 && cur_cap == 0
                 && trees.iter().any(|tree| tree.hero_source.is_streaming())
             {
-                (needed_bytes * 2 / 5).div_ceil(256) * 256
+                // The full bound above still grows before the draw.
+                // Only the spare space on the first allocation changes.
+                let spare = if gpu_table.woodland && self.record_samples == 1 {
+                    needed_bytes / 8
+                } else {
+                    needed_bytes * 2 / 5
+                };
+                spare.div_ceil(256) * 256
             } else {
                 0
             };
@@ -1090,7 +1098,7 @@ impl FoliagePassState {
     }
 
     pub(super) fn records(&self) -> bool {
-        self.record_budget != 0 && self.active_candidates > 0
+        self.record_samples != 0 && self.active_candidates > 0
     }
 
     pub(super) fn record(&self, pass: &mut wgpu::ComputePass<'_>) {

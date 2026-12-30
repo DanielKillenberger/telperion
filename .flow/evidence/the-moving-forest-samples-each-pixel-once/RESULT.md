@@ -364,3 +364,39 @@ drawing checks passed. Load 17.2–19.8, median 17.327 ms, p95 19.626,
 7/391 frames above 20 ms. Driver/renderer peaks 1601/1307 MB. The
 earlier window gave 93 reversals and the whole bank 1409. Mean
 vegetation fell 9.396 → 8.941 ms, selection 1.826 → 1.780 ms.
+
+### First reserve and a denser stand
+
+Use the full per-view bound plus 12.5% once for the single-sample
+streaming woodland. Keep 40% for other streamed views. A fixed mesh
+retains no extra reserve. Later growth uses the same full bound and
+readback high water. Eight focused tests and both guards passed.
+
+Use the first sixteen cached trees, two stands of eight at x = 16
+and 36 m plus 1.5 m per tree, y = 1 m, z = 17 and 22 m alternating.
+Keep their yaw and omit ferns. Start at the same creek opening.
+After five frames change the heading from 210° to 178° in one tick.
+Read the main cursor's unclamped request and sum the instance words
+of the actual indirect leaf draws after submission. Compare every
+frame. In the 40% control, capacity grew from 242,726 to 321,587
+leaves. First denser draw 213,377 of 213,377, GPU 6.043 ms and
+page submission 3.0 ms. Neither time includes reading the counters.
+
+With 12.5% spare, capacity at the start of the measured turn was
+again 242,726 and grew to 321,587. All twelve frames matched the
+control's counts, including 213,377 requested and drawn on the
+turn. That frame took 8.659 ms on the GPU and 6.7 ms to submit.
+The slowest GPU frame was 9.467 ms. This exercises growth, not a
+guarantee of the cost of allocation on every device.
+
+On the full path, the main allocation fell from 104.97 to 84.35 MB
+and did not grow. Under load 13.4–13.8 the GPU median was 17.498 ms,
+p95 19.390, 7 of 391 over 20 ms. Driver peak 1574 MB, renderer
+1286 MB. Opening, bend and turned view matched exactly. At frame
+301, 20 pixels differed by more than eight codes, greatest channel
+difference 30, mean maximum difference 0.0056. No visible change
+on inspection. Earlier window 93 reversals, whole bank 1409.
+Mean pass costs in ms were vegetation 8.981, selection 1.812,
+near shadow 1.291, wood tessellation 1.094, mirror 0.852, depth
+0.833, wind 0.687, post 0.788, gaps 0.589. These means do not
+sum to a median. Timing awaits a quiet comparison.
