@@ -121,6 +121,18 @@
   },
   {
     "path": "crates/telperion-core/src/mesh.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Dead wood of a spring that is grown and not shown yet has not begun to wear; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh.rs",
+    "site": "if ! ( at > 0 . & & at . is_finite ( ) ) | | ! ( unfolds | | self . stands ( at ) ) {",
+    "classification": "algorithm",
+    "reason": "Refuses a time at which the session's tree does not stand; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh.rs",
     "site": "if ! age . is_finite ( ) | | age . fract ( ) ! = 0 . 0 | | age < 1 . 0 | | age > f64 : : from ( u32 : : MAX ) {",
     "classification": "parameter",
     "reason": "Explicit input validation rejecting invalid horizon age by name in GrowthSession::begin (fn-387)."
@@ -130,12 +142,6 @@
     "site": "if ! age . is_finite ( ) | | age < = 0 . 0 | | age < floor | | age > f64 : : from ( self . horizon ) {",
     "classification": "parameter",
     "reason": "Explicit input validation rejecting out-of-range age by name in GrowthSession::grow_to (fn-387)."
-  },
-  {
-    "path": "crates/telperion-core/src/mesh.rs",
-    "site": "if committed = = 0 | | ! at . is_finite ( ) | | at < = f64 : : from ( committed - 1 ) | | at > f64 : : from ( committed ) {",
-    "classification": "parameter",
-    "reason": "Explicit input validation rejecting out-of-year clock by name in GrowthSession::season_at (fn-387)."
   },
   {
     "path": "crates/telperion-core/src/mesh_pick.rs",
@@ -511,12 +517,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": "if grown < = 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "A bloom whose presence has not grown in draws nothing: the share by degree, not a limit."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": "if life < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "A window of no length flowers never, as the row states."
@@ -877,9 +877,33 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "const SIZES : usize = 12 ;",
+    "classification": "numeric",
+    "reason": "How many sizes of its growth a fruit is asked at whether it is clear of its neighbours. It drops no fruit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "for k in 0 . . SIZES {",
+    "classification": "numeric",
+    "reason": "Asks one pair of fruits at each of those sizes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
     "site": "for _ in 0 . . ROUNDS {",
     "classification": "numeric",
     "reason": "Relaxes the stalks of one cluster; it ends when none moves."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "for _ in 0 . . ROUNDS {",
+    "classification": "numeric",
+    "reason": "Relaxes the stalks of one cluster; it ends when none moves."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "if apart . length_squared ( ) > room * room * ( 1 . + 1e - 9 ) {",
+    "classification": "numeric",
+    "reason": "Two flowers clear of each other by their radii alone push none; the tolerance only spares the square root."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/clumping.rs",
@@ -1177,6 +1201,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". clamp ( 0 . 05 , 0 . 95 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
@@ -1381,12 +1411,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
-    "site": ". max ( 10 . 0 * v [ 11 ] )",
-    "classification": "algorithm",
-    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". min ( 0 . 35 )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
@@ -1400,6 +1424,12 @@
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
@@ -1442,6 +1472,54 @@
   {
     "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
     "site": ". min ( stalk ( v ) + 0 . 047 - s )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( 10 . 0 * v [ 11 ] . max ( v [ 12 ] ) )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( v [ 12 ] )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". max ( widest + 0 . 25 * ( 1 . 0 - widest ) )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 12 / long )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 2 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 0 . 2 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": ". min ( 1 . 5 )",
+    "classification": "algorithm",
+    "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/margin.rs",
+    "site": "if v [ 12 ] > LEAST_TIP {",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
@@ -1513,7 +1591,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
-    "site": ". max ( 10 . * basal ( p ) )",
+    "site": ". max ( 10 . * basal ( p ) . max ( drip ( p ) ) )",
     "classification": "algorithm",
     "reason": "Shapes the drawn outline of one leaf from its own rows: a share, a taper or a ray held to the range its formula is defined on. It limits no generated population."
   },
@@ -4002,8 +4080,20 @@
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/autumn.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A light level, and a shoot's wood as a share of the widest it is read to have, are written as 16 bits of the most they can be."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/autumn.rs",
+    "site": ". min ( usize : : from ( u16 : : MAX / 2 ) )",
+    "classification": "numeric",
+    "reason": "Last summer's count of a limb's shoots is written in 15 bits. A limb bears some tens at most; one of more would show 32,767 of them until spring is over."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( r_least , limb . radius . min ( 0 . 0038 ) . max ( r_least ) )",
+    "site": ". clamp ( r_least , limb . radius . min ( WIDEST ) . max ( r_least ) )",
     "classification": "numeric",
     "reason": "A shoot's base radius stays between a living tip's and its bearer's, so no shoot thickens outward (smooth-organic-twigs R2)."
   },
@@ -4093,7 +4183,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". min ( 0 . 0038 )",
+    "site": ". min ( WIDEST )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -7975,6 +8065,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
+    "site": ". max ( finer * 1 . 001 )",
+    "classification": "numeric",
+    "reason": "a-joined-leaf-s-far-levels-stay-at-the-leaf: a coarser level's deviation stays above the finer one's so the ladder orders strictly; a thousandth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "Bisects the size at which a coarser flower or leaf hides the sky its finest level hides; it limits no generated population."
@@ -8287,6 +8383,72 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( ALONG )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: the least places asked along a closed part; finer lobes or teeth ask more. A sampling step, not a count of anything grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( OUTWARD )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: the least places asked from a rib outwards; finer lobes or teeth ask more. A sampling step, not a count of anything grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( count ( teeth , leaf [ 8 ] ) )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: the finer of lobes and teeth sets the sampling step; it changes neither."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: guards a division where a seam already lies on its ribs; not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: guards a division where a margin already stands on its seam; not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( 0 . 9 * held )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: a seam lies within what the margin leaves of the blade; a place across it, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": "for _ in 0 . . 8 {",
+    "classification": "numeric",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: halves a thirty-second of the blade's width eight times to find its drawn margin; a tolerance, not a count of anything grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-stand-on-their-notch: the seam between two leaflets is open at their stalks and wholly closed a little past them; a share, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-stand-on-their-notch: a join that ends behind the stalks joins nothing past them; a length, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-keep-their-cut-margins-whole: a margin takes the whole way to its seam at most, and less where the leaflet is narrower than that; a share, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( MARGIN )",
+    "classification": "algorithm",
+    "reason": "joined-leaflets-stand-on-their-notch: the seam closes over as much of the blade as lies behind its stalk, or a tenth of it, the shorter; a length, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the margin's teeth fade to nothing over the first tenth of the join and stay there; it shapes a margin, not a count."
@@ -8344,6 +8506,12 @@
     "site": "for i in ( self . end . . blades ) . chain ( 0 . . self . end ) {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: every joined segment once, from the one that ends the petiole round to the one before it; no population is cut."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "a-joined-leaf-s-far-levels-stay-at-the-leaf: a sector whose tips stand at its fork divides by no nought; a picometre, and such a sector draws nothing past the fork."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
@@ -10153,6 +10321,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "How far the prickles of a young shoot's skin have formed in its first season; it bounds no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
     "site": "const CELL : f64 = 0 . 1 ;",
     "classification": "algorithm",
     "reason": "The length of limb whose bark is counted by itself, so that a prickle keeps its place as the tree grows. A finer count bears as many."
@@ -10162,6 +10336,12 @@
     "site": "for cell in 0 . . ( length / CELL ) . ceil ( ) as u64 {",
     "classification": "algorithm",
     "reason": "Visits a limb's whole length, however long it is."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/prickles.rs",
+    "site": "for cell in 0 . . ( length / CELL ) . ceil ( ) as u64 {",
+    "classification": "algorithm",
+    "reason": "Visits a leafy shoot's whole length, however long it is."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/limb_ends.rs",
@@ -10174,6 +10354,12 @@
     "site": ". min ( ( 1 . - s ) / ( 1 . - row ) )",
     "classification": "algorithm",
     "reason": "Finds where on one leaf a far mesh's first and last strip lie, to choose the section it keeps. It limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/budburst.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of their length a year's shoots have between bud burst and full length; it limits no population."
   },
   {
     "path": "crates/telperion-wasm/src/cut.rs",

@@ -367,8 +367,8 @@ fn drawn(
     let full = e.anatomy.as_mut().unwrap();
     // Margin cuts belong to the original lamina. At full division each
     // pinnule carries its own outline in geometry, with a shorter UV span.
-    let [_, _, _, _, lobes, rays, teeth, .., basal] = &mut full.outline;
-    for depth in [lobes, rays, teeth, basal] {
+    let [_, _, _, _, lobes, rays, teeth, .., basal, tip] = &mut full.outline;
+    for depth in [lobes, rays, teeth, basal, tip] {
         *depth *= (1. - d) as f32;
     }
     let borne = 2. * (q - 1.) * count as f64;

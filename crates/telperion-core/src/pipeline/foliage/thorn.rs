@@ -6,7 +6,8 @@
 //! +Z. Its foot widens into a low cone that ends under the bark, so no edge
 //! shows where it stands. The surface coordinate says how far up it a vertex
 //! is, 0 at the bark and 1 at the point: a renderer runs from the bark's own
-//! colour there to the cork's.
+//! colour there to the cork's. On wood thinner than its foot it is drawn
+//! narrower along X, across the limb (`Thorns::across`), as a rose's is.
 use super::{bloom, packed::Reference, Element, Instances, Level};
 use crate::{
     math::{Transcendental, Vec3},
@@ -23,9 +24,11 @@ use crate::{
 use std::f64::consts::TAU;
 
 /// How far up each ring stands and its radius, both in lengths, from the low
-/// cone's edge under the bark to the last below the point.
+/// cone's edge under the bark to the last below the point. The edge lies so
+/// deep that round bark hides it, and not so deep that the longest prickle
+/// thin wood bears comes out behind.
 const RINGS: [(f64, f64); 6] = [
-    (-0.7, 0.78),
+    (-0.35, 0.64),
     (0.0, PRICKLE_FOOT),
     (0.12, 0.37),
     (0.35, 0.22),

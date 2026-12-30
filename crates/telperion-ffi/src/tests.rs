@@ -962,9 +962,8 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
             ),
             TelperionStatus::Ok
         );
-        let mid_age = 13.0 + (spring.bloom_opens + 0.5 * spring.bloom_lasts) as f64;
         assert_eq!(
-            telperion_session_build_mesh(stag_sess, mid_age, 0.0, 1.0, 0, &mut stag_mid),
+            telperion_session_build_mesh(stag_sess, 14.0, 0.0, 1.0, 0, &mut stag_mid),
             TelperionStatus::Ok
         );
         let mut fol_stag = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();

@@ -1,7 +1,7 @@
 //! A tree held to be cut (`cut_hold`), and what its last cut did, as buffers:
 //! each wood chunk's triangles by where they go, the placements that fall, and
 //! the faces the cut bared, one mesh with one table of what their shaders read.
-use crate::{status, ENGINE};
+use crate::{engine, status};
 use serde_json::{json, Value};
 use telperion_core::{
     math::sort_by,
@@ -319,16 +319,14 @@ impl Faces {
 }
 
 /// Runs `act` on the held tree.
-fn held(act: impl FnOnce(&mut Held, &Value) -> Result<Value>) -> u32 {
-    ENGINE.with(|e| {
-        let e = &mut *e.borrow_mut();
-        let request = serde_json::from_slice(&e.input).unwrap_or(Value::Null);
-        let result = match &mut e.held {
-            Some(held) => act(held, &request),
-            None => Err(Error::InvalidInput("no tree is held to be cut")),
-        };
-        status(e, result)
-    })
+fn held(act: &dyn Fn(&mut Held, &Value) -> Result<Value>) -> u32 {
+    let e = &mut *engine();
+    let request = serde_json::from_slice(&e.input).unwrap_or(Value::Null);
+    let result = match &mut e.held {
+        Some(held) => act(held, &request),
+        None => Err(Error::InvalidInput("no tree is held to be cut")),
+    };
+    status(e, result)
 }
 
 /// Grows the family in the request buffer and holds it to be cut, until
@@ -337,39 +335,36 @@ fn held(act: impl FnOnce(&mut Held, &Value) -> Result<Value>) -> u32 {
 pub extern "C" fn cut_hold() -> u32 {
     #[cfg(any(target_arch = "wasm32", test))]
     crate::live::begin();
-    ENGINE.with(|e| {
-        let e = &mut *e.borrow_mut();
-        e.held = None;
-        let request = serde_json::from_slice(&e.input);
-        let request = request.map_err(|_| Error::InvalidInput("malformed JSON request"));
-        let result = request
-            .and_then(|family| Held::of(&family))
-            .map(|(held, made)| {
-                e.held = Some(held);
-                made
-            });
-        status(e, result)
-    })
+    let e = &mut *engine();
+    e.held = None;
+    let request = serde_json::from_slice(&e.input);
+    let request = request.map_err(|_| Error::InvalidInput("malformed JSON request"));
+    let result = request
+        .and_then(|family| Held::of(&family))
+        .map(|(held, made)| {
+            e.held = Some(held);
+            made
+        });
+    status(e, result)
 }
 /// Cuts the held tree as the request says: `{"region": planes, "tool": tool}`.
 #[no_mangle]
 pub extern "C" fn cut_make() -> u32 {
-    held(Held::cut)
+    held(&Held::cut)
 }
 /// Makes the faces of that cut, `fine` ones or the coarsest.
 #[no_mangle]
 pub extern "C" fn cut_face(fine: bool) -> u32 {
-    held(|held, _| held.face(fine))
+    held(&|held, _| held.face(fine))
 }
 /// One buffer of the last cut (`Held::buffer`), and its length in elements.
 #[no_mangle]
 pub extern "C" fn cut_ptr(field: u32, chunk: u32) -> *const u8 {
-    ENGINE
-        .with(|e| (e.borrow().held.as_ref()).map_or(std::ptr::null(), |h| h.buffer(field, chunk).0))
+    (engine().held.as_ref()).map_or(std::ptr::null(), |h| h.buffer(field, chunk).0)
 }
 #[no_mangle]
 pub extern "C" fn cut_len(field: u32, chunk: u32) -> usize {
-    ENGINE.with(|e| (e.borrow().held.as_ref()).map_or(0, |h| h.buffer(field, chunk).1))
+    (engine().held.as_ref()).map_or(0, |h| h.buffer(field, chunk).1)
 }
 
 #[cfg(test)]

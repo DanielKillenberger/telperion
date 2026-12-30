@@ -53,9 +53,14 @@ fn drawn(u: f64, favour: f64, lead: f64) -> f64 {
 pub(super) fn of_primary(u: f64, place: f64, (there, level): (f64, f64), leads: f64) -> Strength {
     let lit = 1. + LIGHT * ((STORED + there) / (STORED + level) - 1.);
     let s = drawn(u, lit * (1. + PLACE * (2. * place - 1.)), lead(leads));
+    of_length(REACH * s)
+}
+
+/// The strength of a shoot off a limb that came out `long`.
+pub(super) fn of_length(long: f64) -> Strength {
     Strength {
-        long: REACH * s,
-        broad: s.sqrt(),
+        long,
+        broad: (long / REACH).sqrt(),
     }
 }
 

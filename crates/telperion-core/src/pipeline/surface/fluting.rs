@@ -70,7 +70,8 @@ pub(crate) struct SurfaceExtra {
 /// derivative `dw/dr` (`1/m`). Strictly `0.0` on slender branches (`r <= 0.06 m`)
 /// and slender surface roots (`r <= 0.10 m`), relaxing gently to a subtle
 /// `0.35×` organic gnarl on thick exposed root shoulders (`r > 0.10 m`).
-#[inline]
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(crate) fn cambial_weight_and_deriv(radius: f64, is_root: bool) -> (f64, f64) {
     if is_root {
         const ROOT_LO: f64 = 0.10;

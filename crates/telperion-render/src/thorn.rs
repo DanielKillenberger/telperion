@@ -23,10 +23,12 @@ const LEAST: f64 = 1e-9;
 
 /// The high half of a prickle's last word: a half float of 4 and more, which no
 /// floret is large enough for, counted on from there. The remainder is how long
-/// it is and how thick its limb, each to an even share of a doubling.
+/// it is and how thick its limb is in its own lengths, each to an even share of a
+/// doubling. No limb is thinner than a third of a prickle on it (the grower's
+/// `STANDS`), and the codes reach 680 lengths: a trunk of 7 m under one of 1 cm.
 const MARK: u32 = 0x4400;
 const LENGTHS: Codes = Codes(1e-4, 18.0, 256);
-const RADII: Codes = Codes(1e-3, 4.0, 56);
+const LIMBS: Codes = Codes(1.0 / 3.0, 5.0, 56);
 
 /// The least value coded, the codes to a doubling, and how many there are.
 struct Codes(f64, f64, u32);
@@ -39,7 +41,7 @@ impl Codes {
 }
 
 fn word(length: f64, radius: f64) -> u32 {
-    MARK + RADII.code(radius) * LENGTHS.2 + LENGTHS.code(length)
+    MARK + LIMBS.code(radius / length) * LENGTHS.2 + LENGTHS.code(length)
 }
 
 /// What a tree bears on its wood besides leaves: its flowers as they are, or

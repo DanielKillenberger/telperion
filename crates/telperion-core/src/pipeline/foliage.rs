@@ -64,8 +64,8 @@ pub(crate) use bloom::{
 };
 #[cfg(feature = "geometry")]
 pub use bloom::{
-    packing_box as bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Develops,
-    Section,
+    packing_box as bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Clusters,
+    Develops, OrganPlace, OrganYear, Section, Stage, Stages, Stretch, STAGE_SAMPLES,
 };
 pub use bloom_params::BloomParams;
 pub(crate) use bloom_params::{limb_share, recruited};

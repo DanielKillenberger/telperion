@@ -71,7 +71,8 @@ seen by somebody before it is published.
   given both stands whole in flower and close by in fruit. A fruit takes its
   species' own time: `fruit` has when the tree flowers, when it hangs ripe (`at`)
   and when the last have fallen (`until`). With the harvest alone the flowers are
-  set back by the start's own time, and the look says that this is a guess. Fruit and cones are asked of every tree: `start` is refused without them or the
+  set back by the start's own time, and the look says that this is a guess. Name the colour of a ripe
+  cone too: one left unsaid is a cherry's red. Fruit and cones are asked of every tree: `start` is refused without them or the
   reason why the tree shows none, `season` or `unseen`. A tree that bears
   nothing though it was asked to, as every palm does, is told at that look, and
   ends as not reached whatever else its maker says of it. One that bore at another
@@ -93,6 +94,12 @@ seen by somebody before it is published.
 - **Lone shoots.** `shoots` is the share of the outline too thin to be a mass.
   It is held to what the start has, or the whippier of two starts, since a tree
   between two may throw whips neither has.
+- **A start fitted by hand.** Foliage is fitted close up, on a young tree. Limb
+  angles are fitted only on a grown one, and the two never on the same tree of ten
+  years: a hinoki whose limbs were set beside its shoots at that age looked right
+  close by and grew into a bare skeleton. To give an older start new
+  foliage, keep its limb and form rows, and bring over only the shoot's own rows
+  and how twigs reach and hang.
 - **Weeping.** A tree told to weep (`twig_hang_deg`) is held to that before its
   limb angles: half of what leaves its trunk hangs too.
 - **Made new.** Here a species never starts from the build of its own earlier
@@ -111,7 +118,7 @@ seen by somebody before it is published.
   repeats for about 16 seconds, 8 after a move, and three times that for a heavy tree;
   after 190 seconds of its own time, waits for the card not counted, no further look is begun;
   the first three rounds may take twice as long on a busy computer, but for a heavy tree. It stays near
-  the start and hardly moves what the agent moved, nor how twigs carry the leaves. A size may leave what the known
+  the start and hardly moves what the agent moved, nor how twigs carry the leaves, nor a leafy shoot's length and leaf. A size may leave what the known
   trees span by half that range, any other parameter by a tenth. It opens no structure the tree lacks: what
   a leaf is made of, and any row whose first step from zero changes the trunk or
   the number of leaves by more than half, as a palm's rosette does to an oak, is
@@ -123,6 +130,10 @@ seen by somebody before it is published.
   the agent names, as they come out in the drawn picture. A bark told to be kept
   (`keep_bark`) stays as its start has it: neither its colour nor its size is
   fitted, and no bark row can be moved.
+- **Twigs told to be kept** (`keep_twigs`) stay as their start has them: how long
+  they are, how they hang, and the leafy shoots on them. It is for a start whose
+  foliage was fitted close up. A solver asked for a closed crown draws twigs and
+  shoots out to close it, which looks right from afar and like strings close by.
 - **Physiology** (`/traits/wood`) is never moved, since the maker holds no
   source for it. It comes whole from the start the agent names as the nearest
   timber (`wood`), and `start` without one is refused; a leaf's own rows among
@@ -158,6 +169,11 @@ the aims with what was reached, the gaps and the time each part took.
 The first `serve` starts a host for this build and this folder, and every later
 one joins it, so the starts are read once and memory is paid once. It leaves ten
 minutes after its last agent.
+
+A start whose file in `_starts/` changes, comes or goes is read again when the next
+tree is begun; the host need not be stopped for it. A tree under way keeps the
+starts it began with, unless its agent is lost: whoever takes it up goes on with
+those of today.
 
 - **Memory.** The script holds it to `TREE_MAKER_MEMORY` (6 GB), and it runs on
   `TREE_MAKER_THREADS` (8). Agents that grow at the same moment share threads

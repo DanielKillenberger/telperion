@@ -218,12 +218,13 @@ namespace
         return static_cast<int32>(Standing);
     }
 
-    /** The leaves the core itself keeps at that moment of the year. */
+    /** The leaves the core itself keeps at that moment of the year. The session has grown the summer that ends
+        at Age, whose leaves these are, so the autumn and winter asked about are the ones after it. */
     int32 StandingInCore(const TelperionSession* Session, int32 Age, double Fraction)
     {
         TelperionMesh* Raw = nullptr;
         TelperionFoliageView View{};
-        telperion_session_build_mesh(Session, Age - 1 + Fraction, 0.0f, 1.0f, 0u, &Raw);
+        telperion_session_build_mesh(Session, Age + Fraction, 0.0f, 1.0f, 0u, &Raw);
         const FTelperionMesh Mesh(Raw);
         return Mesh.IsValid() && telperion_mesh_foliage(Mesh.Get(), &View) == TELPERION_OK ? int32(View.leaf_count) : -1;
     }
@@ -363,6 +364,10 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
         {
             CheckBlossoms(Stage, { Family });
         }
+    }
+    if (Wanted(TEXT("Fruit")))
+    {
+        CheckFruit(Stage, { TEXT("yoshino-cherry"), 7, 12 });
     }
     if (Wanted(TEXT("Autumn")))
     {

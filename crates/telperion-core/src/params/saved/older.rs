@@ -204,6 +204,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/prickleLength", 0.04),
     ("/traits/form/prickleHook", 0.0),
     ("/traits/form/prickleLife", 25.0),
+    ("/traits/form/prickleEarly", 0.0),
     ("/traits/form/deadWoodYearsPerCm", 0.0),
     ("/traits/form/neighbourHeight", 0.5),
     // Every older tree takes the wood of a broadleaf branch.
@@ -248,6 +249,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     // Round side lobes are answered with the older leaf (`keep_the_rays`).
     ("/element/lobeBluntness", 0.0),
     ("/element/cordation", 0.0),
+    ("/element/acumination", 0.0),
     ("/element/scaleAppress", 0.0),
 ];
 

@@ -12,9 +12,11 @@ pub const FIELD_OF_VIEW: f64 = 38.0;
 /// fills the frame and the wheel is how a hand pulls back to orbit it. The
 /// owner judged the old orbit stand-off too far away (2026-09-09).
 pub const FRAME_MARGIN: f64 = 1.15;
-/// The near plane for a subject the size of a tree. Anything small enough that
-/// a tenth of a metre would clip it draws its own near plane from its reach.
-const NEAR: f64 = 0.1;
+/// The near plane for a subject the size of a tree: a twig that passes a hand's
+/// breadth before the eye stays whole, and depth is still told apart to a
+/// fraction of a pixel's width a hundred metres off. Anything small enough that
+/// it would be clipped draws its own near plane from its reach.
+const NEAR: f64 = 0.02;
 
 /// A pose the renderer can draw from. Metres, Y up, right-handed.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -215,8 +217,8 @@ fn reach_along(
     }
 }
 
-/// A leaf is looked at from centimetres away; a near plane fixed at a tenth
-/// of a metre would clip the whole subject out of the frame.
+/// A leaf is looked at from centimetres away; the near plane of a tree could
+/// clip the whole subject out of the frame.
 fn near_of(reach: f64) -> f64 {
     NEAR.min(reach / 2.0)
 }
@@ -678,7 +680,7 @@ mod tests {
             "a stated distance is the distance"
         );
         assert!(
-            camera.near <= 0.1,
+            camera.near <= NEAR,
             "a close-up keeps a near plane it can see past"
         );
     }

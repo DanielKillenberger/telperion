@@ -14,7 +14,7 @@ impl Setting {
     fn wire(&self) -> Value {
         json!({"from": self.from, "flowers": self.flowers, "fruit": self.fruit,
             "bark": self.wanted.bark, "leaves": self.wanted.leaves,
-            "bark_kept": self.bark_kept, "age": self.age,
+            "bark_kept": self.bark_kept, "twigs_kept": self.twigs_kept, "age": self.age,
             "heavy": self.heavy, "barren": self.barren, "bare": self.bare})
     }
 
@@ -29,6 +29,7 @@ impl Setting {
                 leaves: held("leaves"),
             },
             bark_kept: told["bark_kept"] == true,
+            twigs_kept: told["twigs_kept"] == true,
             age: told["age"].as_f64()?,
             heavy: told["heavy"] == true,
             barren: told["barren"] == true,

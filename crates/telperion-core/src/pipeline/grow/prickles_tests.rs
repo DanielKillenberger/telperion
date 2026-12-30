@@ -3,7 +3,7 @@ use crate::{
     mesh::GrowthSession,
     pipeline::{grow::SeasonPose, skeleton, Detail, GrowInput},
     presets::{Family, Preset},
-    tree::Tree,
+    tree::{NodeKind, Tree},
     Solid,
 };
 use std::collections::HashMap;
@@ -216,13 +216,24 @@ fn a_saw_takes_the_bark_and_what_stands_on_it() {
 }
 
 /// Its time is the year's own, whichever way the years are played: over no
-/// birthday and no midwinter does one lose a year or come back.
+/// birthday, no midwinter and no bud burst does one lose a year or come back.
+/// The new bark of a year is there once its buds open, with all it bore since
+/// the birthday.
 #[test]
 fn a_prickle_ages_with_the_calendar_in_both_ways_to_play_the_years() {
     let mut f = bark(2000., 13., 5);
     f.traits.form.prickle_life = 3.;
     (f.bloom.display_phase, f.bloom.season_advance) = (0.5, 0.);
-    let mut session = GrowthSession::begin(f).unwrap();
+    // The year is grown when its buds open, or at its birthday to unfold.
+    let grown = |at: f64| crate::pipeline::grow::springs(at, &f.bloom);
+    let days = (0..1000).map(|day| 10. + 0.001 * f64::from(day));
+    let burst = days.map(|at| (at, grown(at) < grown(at + 0.001)));
+    let burst = burst
+        .filter(|(_, bursts)| *bursts)
+        .map(|(at, _)| at + 0.0005);
+    let burst: Vec<_> = burst.collect();
+    assert_eq!(burst.len(), 1, "{burst:?}");
+    let mut sessions = [(); 2].map(|()| GrowthSession::begin(f.clone()).unwrap());
     let low = |mut tree: Tree| {
         let trunk = tree.nodes[1].branch;
         let mut each = std::mem::take(&mut tree.prickles.each);
@@ -233,14 +244,16 @@ fn a_prickle_ages_with_the_calendar_in_both_ways_to_play_the_years() {
         tree.prickles.each = each;
         stand(&tree)
     };
-    for at in [9.5, 10., 10.5, 11., 11.5, 12.] {
+    for at in [9.5, 10., 10.5, burst[0], 11., 11.5, burst[0] + 1., 12.] {
         let mut sides = [Vec::new(), Vec::new()];
         for off in [-0.001, 0., 0.001] {
             let at = at + off;
-            session.grow_to(at).unwrap();
-            let growth = SeasonPose::growth_unfold(at, session.committed());
-            let seasons = [session.season_pose(at).unwrap(), growth];
-            for (side, season) in sides.iter_mut().zip(seasons) {
+            let [year, growth] = &mut sessions;
+            year.grow_to(at).unwrap();
+            let years = growth.unfold_to(at).unwrap();
+            let unfolds = SeasonPose::growth_unfold(at, years);
+            let seasons = [(&*year, year.season_pose(at).unwrap()), (growth, unfolds)];
+            for (side, (session, season)) in sides.iter_mut().zip(seasons) {
                 let (_, tree) = session.tree_at_season(season, Detail::FULL, None).unwrap();
                 side.push(low(tree));
             }
@@ -252,7 +265,12 @@ fn a_prickle_ages_with_the_calendar_in_both_ways_to_play_the_years() {
                 assert!(pair[0].len() > 50, "{} in {at}", pair[0].len());
                 for (a, b) in [(&pair[0], &pair[1]), (&pair[1], &pair[0])] {
                     for (turn, &(_, size)) in a {
-                        let other = b.get(turn).map_or(0., |o| o.1);
+                        let other = b.get(turn).map(|o| o.1);
+                        if other.is_none() && way == 0 && at.fract() == burst[0].fract() {
+                            assert!(size < 0.75 / 3., "one of {size} in {at}");
+                            continue;
+                        }
+                        let other = other.unwrap_or_default();
                         assert!(
                             (size - other).abs() < 0.09,
                             "way {way}, year {at}: {size} and {other}"
@@ -275,6 +293,10 @@ fn no_density_is_worked_through_for_nothing() {
     f.traits.form.prickle_density = 1e25;
     f.traits.form.prickle_life = 1e-20;
     assert!(grown(&f).prickles.is_empty());
+    // Nor on a shoot, which is a season old.
+    f.traits.form.prickle_early = 1.;
+    assert!(grown(&f).prickles.is_empty());
+    f.traits.form.prickle_early = 0.;
     // A moment's worth would fit, but the place in the count does not.
     f.traits.form.prickle_density = 1e19;
     f.traits.form.prickle_life = 3e-15;
@@ -419,4 +441,71 @@ fn a_slanted_saw_through_flutes_takes_what_its_bark_bore() {
         assert!(near.len() > 40, "{preset:?}: {}", near.len());
         assert_eq!(stay, near.len(), "{preset:?}");
     }
+}
+
+/// A rose's cane: a bush of leafy shoots, its prickles `early` its shoots' own.
+fn cane(density: f64, early: f64, seed: u32) -> Tree {
+    let mut f = bark(density, 6., seed);
+    (f.traits.form.prickle_early, f.traits.form.prickle_length) = (early, 0.008);
+    grown(&f)
+}
+
+/// How many of a tree's prickles stand on its leafy shoots, and on how many
+/// square metres of their skin.
+fn on_leafy(tree: &Tree) -> (usize, f64) {
+    let leafy = |n: usize| n >= tree.crossover && tree.nodes[n].kind == NodeKind::Twig;
+    let skin = (1..tree.nodes.len()).filter(|&n| leafy(n)).map(|n| {
+        let node = &tree.nodes[n];
+        std::f64::consts::PI * (node.start_radius + node.radius) * tree.grown[n]
+    });
+    let each = tree.prickles.each.iter();
+    let count = each.filter(|p| leafy(p.node as usize)).count();
+    (count, skin.sum())
+}
+
+/// A shoot's skin bears what the row says of it, by degree, and a tree whose
+/// prickles are all cork bears none there.
+#[test]
+fn a_leafy_shoot_bears_the_prickles_of_its_skin() {
+    let of = |early: f64| {
+        let trees = [1, 2, 3].map(|seed| on_leafy(&cane(1500., early, seed)));
+        let (count, skin) = trees.iter().fold((0, 0.), |(a, b), t| (a + t.0, b + t.1));
+        count as f64 / skin
+    };
+    let [none, half, all] = [0., 0.5, 1.].map(of);
+    println!("{half} and {all} on a square metre");
+    assert_eq!(none, 0.);
+    // Its foot, in the wood it leaves, and wood too thin bear none.
+    assert!((900.0..1600.).contains(&all), "{all} on a square metre");
+    assert!((0.4..0.6).contains(&(half / all)), "{half} of {all}");
+}
+
+/// The more of them are the shoot's own, the fewer the later rings bring: a
+/// trunk's old bark keeps none of a skin that is long gone.
+#[test]
+fn later_bark_brings_none_where_all_come_with_the_shoot() {
+    let on_trunk = |early: f64| {
+        let mut f = bark(300., 30., 3);
+        f.traits.form.prickle_early = early;
+        let tree = grown(&f);
+        let low = |p: &&super::Prickle| {
+            let node = &tree.nodes[p.node as usize];
+            node.branch == tree.nodes[1].branch && node.position.y < 1.
+        };
+        tree.prickles.each.iter().filter(low).count()
+    };
+    let [cork, half, skin] = [0., 0.5, 1.].map(on_trunk);
+    assert!(cork > half && half > 0, "{cork}, {half}");
+    assert_eq!(skin, 0);
+}
+
+/// Those of a shoot's skin move no wood and stand the same in every build.
+#[test]
+fn a_canes_prickles_repeat_and_move_no_wood() {
+    let [bare, a, again, b] = [(0., 1), (1500., 1), (1500., 1), (1500., 2)]
+        .map(|(density, seed)| cane(density, 1., seed));
+    assert_eq!(bare.nodes, a.nodes);
+    assert_eq!(a.prickles, again.prickles);
+    let (a, b) = (stand(&a), stand(&b));
+    assert!(a.keys().filter(|turn| b.contains_key(turn)).count() * 100 < a.len());
 }

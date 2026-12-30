@@ -182,6 +182,7 @@ const HELD: &[&str] = &[
     // The pine alone stated it, until its bark became layers.
     "/material/plateFurrowWidth",
     "/canopy/maxInstances",
+    "/element/acumination",
     "/element/card",
     "/element/cordation",
     "/element/curl",
@@ -252,6 +253,7 @@ const HELD: &[&str] = &[
     "/traits/form/prickleLength",
     "/traits/form/prickleHook",
     "/traits/form/prickleLife",
+    "/traits/form/prickleEarly",
     "/traits/wood/coarseRootRatio",
     "/traits/wood/fineRootRatio",
     "/traits/wood/growthResp",

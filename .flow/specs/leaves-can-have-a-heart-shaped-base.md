@@ -78,7 +78,7 @@ The plane varies from straight to clearly notched. Lime rests on four sheets of 
 - Where a palmate leaf is cut to its stalk, a neck no wider than a vein holds its veins on it, from the first value on.
 
 **Known weak spots.**
-- Leaflets joined to each other (`leafletJoin` above 0) still stand on the bottom of their lobes. Moved to the notch, their far levels break. A known gap: `parked/joined-leaflets-stand-on-their-notch` (host, 29 Dec 2026).
+- Leaflets joined to each other (`leafletJoin` above 0) still stand on the bottom of their lobes. Moved to the notch, their far levels break. A known gap: `joined-leaflets-stand-on-their-notch` (host, 29 Dec 2026).
 - At 0.3 the notch of a palmate leaf is about 0.16 to 0.20 deep, less than the row says.
 - How far apart the two lobes hang, and how open the notch is, follow from the leaf's width. No row sets them.
 - With a `baseFullness` near its most, 8, the base is a neck before it is broad: up to 0.04 with the widest place at 0.4, up to about 0.2 with it at 0.95.

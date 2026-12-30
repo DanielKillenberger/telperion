@@ -140,6 +140,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.35
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 5,
         "baseFullness": 0.85,
         "card": false,
@@ -419,6 +420,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.24,
           "phyllotaxisRad": 2.39996323,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -635,6 +637,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.14
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 12,
         "baseFullness": 0.6,
         "card": false,
@@ -914,6 +917,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.25,
           "phyllotaxisRad": 2.39996323,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -1130,6 +1134,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.05
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 5,
         "baseFullness": 0.2,
         "card": false,
@@ -1409,6 +1414,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.02,
           "phyllotaxisRad": 1.25663706,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -1625,6 +1631,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.35
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 4,
         "baseFullness": 0.2,
         "card": false,
@@ -1904,6 +1911,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.3,
           "phyllotaxisRad": 0.94,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -2120,6 +2128,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.24
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 12,
         "baseFullness": 0.72,
         "card": false,
@@ -2399,6 +2408,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.24,
           "phyllotaxisRad": 1.5707963267948966,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -2615,6 +2625,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.37
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 6,
         "baseFullness": 0.75,
         "card": false,
@@ -2894,6 +2905,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.11,
           "phyllotaxisRad": 2.65,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -3110,6 +3122,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": -0.35
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 10,
         "baseFullness": 0.3,
         "card": false,
@@ -3389,6 +3402,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.2,
           "phyllotaxisRad": 2.51,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -3605,6 +3619,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": -0.83
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 18,
         "baseFullness": 0.68,
         "card": false,
@@ -3884,6 +3899,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.08,
           "phyllotaxisRad": 2.39996323,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -4100,6 +4116,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.225
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 13,
         "baseFullness": 0.85,
         "card": false,
@@ -4379,6 +4396,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.01,
           "phyllotaxisRad": 2.39996323,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -4595,6 +4613,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": -0.12
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 7,
         "baseFullness": 0.37,
         "card": false,
@@ -4874,6 +4893,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.26,
           "phyllotaxisRad": 2.51327412,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -5090,6 +5110,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.18
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 8,
         "baseFullness": 0.75,
         "card": false,
@@ -5412,6 +5433,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.3,
           "phyllotaxisRad": 1.67,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,
@@ -5628,6 +5650,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "upward": 0.17
       },
       "element": {
+        "acumination": 0,
         "axialSegments": 6,
         "baseFullness": 0.75,
         "card": false,
@@ -5953,6 +5976,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "phototropism": 0.3,
           "phyllotaxisRad": 2.4,
           "prickleDensity": 0,
+          "prickleEarly": 0,
           "prickleHook": 0,
           "prickleLength": 0.04,
           "prickleLife": 25,

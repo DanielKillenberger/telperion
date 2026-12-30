@@ -1,0 +1,279 @@
+diff --git a/crates/telperion-core/src/catalogue/tests.rs b/crates/telperion-core/src/catalogue/tests.rs
+index 05d7fc609..1a650ab68 100644
+--- a/crates/telperion-core/src/catalogue/tests.rs
++++ b/crates/telperion-core/src/catalogue/tests.rs
+@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
+ #[test]
+ fn every_wire_row_has_one_entry() {
+     let paths: Vec<_> = entries().map(|e| e.path()).collect();
+-    assert_eq!(paths.len(), 524);
++    assert_eq!(paths.len(), 525);
+     let mut seen = std::collections::BTreeSet::new();
+     for path in &paths {
+         assert!(seen.insert(*path), "{path} is declared twice");
+@@ -211,10 +211,11 @@ fn every_row_has_its_own_rank_on_the_wire() {
+     // how far a leaf's base grows back past its stalk 526, and how far its tip runs out 535.
+     // How readily a forked shoot's side buds open is 527,
+     // how tall a tree's neighbours are 534 and how far a side axis grows in a year 536.
++    // How far a fork repeats its parent is 537.
+     // 528 through 533 are kept for other open work.
+     // Retired `/canopy/divergence` vacated 24, the two rows of a trunk kept bare to a height 343
+     // and 390, and `/traits/form/limbLift` 371.
+-    let expected: Vec<u16> = (0..=536)
++    let expected: Vec<u16> = (0..=537)
+         .filter(|r| {
+             !(13..=15).contains(r) && !(528..=533).contains(r) && ![24, 343, 371, 390].contains(r)
+         })
+diff --git a/crates/telperion-core/src/params/saved/older.rs b/crates/telperion-core/src/params/saved/older.rs
+index c0a1c81ea..a673190ec 100644
+--- a/crates/telperion-core/src/params/saved/older.rs
++++ b/crates/telperion-core/src/params/saved/older.rs
+@@ -207,6 +207,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
+     ("/traits/form/deadWoodYearsPerCm", 0.0),
+     ("/traits/form/neighbourHeight", 0.5),
+     ("/traits/form/sideAxisReach", 1.0),
++    ("/traits/form/forkStanding", 0.0),
+     // Every older tree takes the wood of a broadleaf branch.
+     ("/traits/wood/limbMoeShare", 0.86),
+     ("/traits/wood/creepRatio", 0.95),
+diff --git a/crates/telperion-core/src/pipeline/grow/arena.rs b/crates/telperion-core/src/pipeline/grow/arena.rs
+index bb8ec0d74..1fd5f8fa7 100644
+--- a/crates/telperion-core/src/pipeline/grow/arena.rs
++++ b/crates/telperion-core/src/pipeline/grow/arena.rs
+@@ -1,7 +1,7 @@
+ //! Flat parent-first `Vec<Segment>` arena paired with flat `Vec<Cohort>` sidecar
+ //! (`BENCH-V2-DESIGN.md` §4: zero per-segment heap allocations).
+ 
+-use super::propose::continuation_key;
++use super::propose::{continuation_key, sister_key};
+ use super::rng::{flank_at, from_f32, short_way, to_f32, V3};
+ use super::traits::Traits;
+ use crate::math::Transcendental;
+@@ -138,11 +138,25 @@ impl Segment {
+         f64::from(self.recruitment) * v * gain
+     }
+ 
++    /// Born beside `parent`'s leader at a fork, not from a bud on its wood.
++    pub(super) fn forked_from(&self, parent: &Segment) -> bool {
++        self.key == sister_key(parent.key, self.birth_year)
++    }
++
+     #[inline]
+-    pub(super) fn early_release(&self, reiter: &[f64], reit: f64, traits: &Traits) -> f64 {
++    pub(super) fn early_release(
++        &self,
++        segs: &[Segment],
++        reiter: &[f64],
++        reit: f64,
++        traits: &Traits,
++    ) -> f64 {
+         if self.parent == u32::MAX {
+-            traits.basal_bud_release
+-        } else if reit > 0. && reiter.get(self.parent as usize).copied().unwrap_or(0.) == 0. {
++            return traits.basal_bud_release;
++        }
++        let parent = self.parent as usize;
++        let first = reit > 0. && reiter.get(parent).copied().unwrap_or(0.) == 0.;
++        if first && !segs.get(parent).is_some_and(|p| self.forked_from(p)) {
+             traits.basal_bud_release * reit
+         } else {
+             0.
+diff --git a/crates/telperion-core/src/pipeline/grow/convert.rs b/crates/telperion-core/src/pipeline/grow/convert.rs
+index d1f1af0a4..2ff9d01a4 100644
+--- a/crates/telperion-core/src/pipeline/grow/convert.rs
++++ b/crates/telperion-core/src/pipeline/grow/convert.rs
+@@ -641,6 +641,7 @@ pub(super) fn limb_wood(
+                 && has_reiter
+                 && arena.seg_reiter(i) > 0.0
+                 && arena.seg_reiter(s.parent as usize) == 0.0
++                && !s.forked_from(&segs[s.parent as usize])
+             {
+                 is_basal_birth[i] = true;
+                 station_count[s.parent as usize] += 1;
+diff --git a/crates/telperion-core/src/pipeline/grow/propose.rs b/crates/telperion-core/src/pipeline/grow/propose.rs
+index 092717907..76f25be3c 100644
+--- a/crates/telperion-core/src/pipeline/grow/propose.rs
++++ b/crates/telperion-core/src/pipeline/grow/propose.rs
+@@ -23,6 +23,11 @@ const TAG_EPI_KEY: u64 = 0x4550_494B;
+ 
+ /// Only the original apical bud has this lineage. A dormant bud can
+ /// break at the same order as its parent without continuing its axis.
++/// The key of the shoot that takes over beside the one that bears `parent`.
++pub(crate) fn sister_key(parent: u64, year: impl Into<u64>) -> u64 {
++    key_mix(parent, year.into(), TAG_RELAY_SIS, 0)
++}
++
+ pub(crate) fn continuation_key(parent: u64, year: impl Into<u64>) -> u64 {
+     key_mix(parent, year.into(), TAG_CONT_KEY, 0)
+ }
+@@ -464,7 +469,8 @@ pub fn build_proposal_with_reiter(
+     if s_scale <= 0.0 {
+         return;
+     }
+-    let track_reiter = record && (traits.basitony > 0.0 || !reiter.is_empty());
++    let track_reiter =
++        record && (traits.basitony > 0.0 || !reiter.is_empty() || traits.fork_standing > 0.0);
+     let Proposal {
+         extras,
+         meta_segs,
+@@ -673,7 +679,7 @@ pub fn build_proposal_with_reiter(
+                 // arbitrarily small as their recruitment rises from zero.
+                 let length = share * l_new;
+                 if length > 0.0 {
+-                    let key = key_mix(s.key, u64::from(year), TAG_RELAY_SIS, 0);
++                    let key = sister_key(s.key, year);
+                     let skew = unit_f64(key) - 0.5;
+                     let phi = phi0 + std::f64::consts::PI + skew;
+                     let angle = mc.relay_sis_angle_frac * ins * (1.0 + 0.45 * skew);
+@@ -692,7 +698,10 @@ pub fn build_proposal_with_reiter(
+                         path_len: s.path_len + length,
+                     });
+                     if record {
+-                        let pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
++                        // It stands where its parent does, by as much as the fork repeats it.
++                        let stands = traits.fork_standing * stem_weight;
++                        let step = mc.relay_pa_frac * pa_step_eff;
++                        let pa = (s.pa + (1.0 - stands) * step).min(1.0);
+                         meta_segs.push(CommittedNewSeg {
+                             parent: cand.seg_idx,
+                             key,
+@@ -710,7 +719,7 @@ pub fn build_proposal_with_reiter(
+                             is_epicormic: false,
+                         });
+                         if track_reiter {
+-                            meta_reiter.push(0.0);
++                            meta_reiter.push(stands);
+                         }
+                     }
+                     total_new_shoots += u64::from(init_shoots);
+@@ -731,7 +740,7 @@ pub fn build_proposal_with_reiter(
+                 let (m_exp, l_lat, t_start) = super::bough::release(arrest, m_exp, l_lat, t_start);
+                 let pa_lat = super::bough::advance(pa_lat, 1.0, arrest);
+                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
+-                    let early = s.early_release(reiter, cand_reit, traits);
++                    let early = s.early_release(segs, reiter, cand_reit, traits);
+                     let t_start = t_start * (1. - early);
+                     let expected = m_exp
+                         * (1. + early)
+diff --git a/crates/telperion-core/src/pipeline/grow/sag.rs b/crates/telperion-core/src/pipeline/grow/sag.rs
+index 36d1b6462..05419d3d9 100644
+--- a/crates/telperion-core/src/pipeline/grow/sag.rs
++++ b/crates/telperion-core/src/pipeline/grow/sag.rs
+@@ -381,6 +381,10 @@ fn sag_into(
+     refill(headings, n, [0.0, 0.0, 1.0], needed)?;
+     refill(sides, n, [1.0, 0.0, 0.0], needed)?;
+     refill(rots, n, MAT3_ID, needed)?;
++    let mut forked = Vec::new();
++    if traits.fork_standing > 0.0 {
++        refill(&mut forked, n, false, needed)?;
++    }
+ 
+     for i in 0..n {
+         let s = &segs[i];
+@@ -427,6 +431,11 @@ fn sag_into(
+         let q_tip_turned = mat_vec(&r_parent, q_dist_tip[i]);
+ 
+         let reit = arena.seg_reiter(i);
++        // A stem of the foot rights itself; one of a fork keeps the way it took.
++        if let Some(p) = forked.get(s.parent as usize) {
++            forked[i] = reit > 0.0 && (*p || s.forked_from(&arena.segs[s.parent as usize]));
++        }
++        let rights = if forked.get(i) == Some(&true) { 0.0 } else { reit };
+         let was = before.and_then(|before| before.hung(s.key));
+         // One that is given the lead stands as it did until the next year.
+         let order = was.map_or(s.order, |was| was.order);
+@@ -477,7 +486,7 @@ fn sag_into(
+                 if grew {
+                     let ring = 2.0 * traits.reaction_strain * 1e-6 * s.length;
+                     let lift = ring * (1.0 / was - 1.0 / radius_now);
+-                    let off = traits.held_pitch(s, laid, base_pos[2], reit)
++                    let off = traits.held_pitch(s, laid, base_pos[2], rights)
+                         - grown[2].clamp(-1.0, 1.0).asin_fixed();
+                     let up = unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3]);
+                     turn = add(turn, scale(up, righted(off, lift)));
+diff --git a/crates/telperion-core/src/pipeline/grow/sinks.rs b/crates/telperion-core/src/pipeline/grow/sinks.rs
+index dcfc59d38..18f58db49 100644
+--- a/crates/telperion-core/src/pipeline/grow/sinks.rs
++++ b/crates/telperion-core/src/pipeline/grow/sinks.rs
+@@ -203,7 +203,7 @@ pub fn build_sink_candidates(
+                 };
+                 let (m_full, n_bl) = if pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
+                     let m_base = m_lat_cap
+-                        * (1. + s.early_release(&arena.reiter, reit, traits))
++                        * (1. + s.early_release(segs, &arena.reiter, reit, traits))
+                         * traits.crown_lateral_keep(relay, stem_weight, tip[2]);
+                     let m_eff = if opp > 0.0 {
+                         m_base * (1.0 + opp)
+diff --git a/crates/telperion-core/src/pipeline/grow/subshrub_tests.rs b/crates/telperion-core/src/pipeline/grow/subshrub_tests.rs
+index ebf97bf24..c70876908 100644
+--- a/crates/telperion-core/src/pipeline/grow/subshrub_tests.rs
++++ b/crates/telperion-core/src/pipeline/grow/subshrub_tests.rs
+@@ -219,8 +219,8 @@ fn basal_release_only_applies_at_the_start_of_reiteration() {
+     let mut regrowth = tree.arena.segs[0];
+     // A cut axis can retain order zero through both renewal and continuation.
+     regrowth.parent = 0;
+-    assert_eq!(regrowth.early_release(&[0.], 1., &t), 1.);
+-    assert_eq!(regrowth.early_release(&[1.], 1., &t), 0.);
++    assert_eq!(regrowth.early_release(&[], &[0.], 1., &t), 1.);
++    assert_eq!(regrowth.early_release(&[], &[1.], 1., &t), 0.);
+ }
+ 
+ #[cfg(feature = "geometry")]
+diff --git a/crates/telperion-core/src/pipeline/grow/traits.rs b/crates/telperion-core/src/pipeline/grow/traits.rs
+index a5cc5f5f4..b0bd6fa21 100644
+--- a/crates/telperion-core/src/pipeline/grow/traits.rs
++++ b/crates/telperion-core/src/pipeline/grow/traits.rs
+@@ -83,6 +83,7 @@ impl GrowthTraits {
+             neighbour_closeness: f.neighbour_closeness,
+             neighbour_height: f.neighbour_height,
+             side_axis_reach: f.side_axis_reach,
++            fork_standing: f.fork_standing,
+             primary_radius_m: f.primary_radius_m,
+             secondary_growth: f.secondary_growth,
+             cauline_frac: f.cauline_frac,
+@@ -293,6 +294,7 @@ pub struct Traits {
+     pub neighbour_closeness: f64,
+     pub neighbour_height: f64,
+     pub side_axis_reach: f64,
++    pub fork_standing: f64,
+     pub primary_radius_m: f64,
+     pub secondary_growth: f64,
+     pub cauline_frac: f64,
+diff --git a/crates/telperion-core/src/pipeline/grow/traits_form.rs b/crates/telperion-core/src/pipeline/grow/traits_form.rs
+index 8e722c0a0..48bb4519d 100644
+--- a/crates/telperion-core/src/pipeline/grow/traits_form.rs
++++ b/crates/telperion-core/src/pipeline/grow/traits_form.rs
+@@ -142,6 +142,12 @@ crate::catalogue::rows! {
+             wire: 536, check: value(Site::Traits, 57, "sideAxisReach"), growth: Growth::Same,
+             blend: Blend::Linear, dial: TRAIT,
+         },
++        /// How far the shoot that takes over beside a lost leader repeats the axis it came from (`sympodialAbort` makes such forks). At 0 it is a side branch, weaker and held under the leader. At 1 a fork of the trunk makes two trunks, equal in standing. Side branches gain nothing by it.
++        #[cfg_attr(feature = "json", serde(default))]
++        pub fork_standing: f64 = "forkStanding" "share" Bounds::closed(0.0, 1.0) => [Grow] {
++            wire: 537, check: value(Site::Traits, 58, "forkStanding"), growth: Growth::Same,
++            blend: Blend::Linear, dial: TRAIT,
++        },
+         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
+         pub primary_radius_m: f64 = "primaryRadiusM" "m" Bounds::closed(0.001, 1.0) => [Grow] {
+             wire: 344, check: value(Site::Traits, 24, "primaryRadiusM"), growth: Growth::Same,
+@@ -360,6 +366,7 @@ impl Default for FormTraits {
+             neighbour_closeness: 0.1,
+             neighbour_height: crate::ranges::default_neighbour_height(),
+             side_axis_reach: crate::ranges::default_side_axis_reach(),
++            fork_standing: 0.0,
+             primary_radius_m: 0.006,
+             secondary_growth: 1.0,
+             cauline_frac: 1.0,
+diff --git a/crates/telperion-core/src/suite/sweep.rs b/crates/telperion-core/src/suite/sweep.rs
+index 57920ed5e..ee1ad9816 100644
+--- a/crates/telperion-core/src/suite/sweep.rs
++++ b/crates/telperion-core/src/suite/sweep.rs
+@@ -242,6 +242,8 @@ const HELD: &[&str] = &[
+     "/traits/form/neighbourHeight",
+     // No shipped preset holds its side axes back yet.
+     "/traits/form/sideAxisReach",
++    // No shipped preset forks into equal stems yet.
++    "/traits/form/forkStanding",
+     // No shipped preset keeps its dead limbs yet.
+     "/traits/form/deadWoodYearsPerCm",
+     // fn-384 Rung 2B: closed-loop physiology rows held constant across the 7

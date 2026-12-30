@@ -270,6 +270,7 @@ fn drawn(w: u32, key: u32, row: u32) -> u32 {
 }
 
 /// Fractional organ count drawn deterministically under `(key, row)`.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub fn organs(count: f64, key: u32, row: u32) -> u32 {
     drawn(word(count), key, row)
 }

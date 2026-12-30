@@ -34,6 +34,23 @@ pub struct Thorns {
 impl Thorns {
     /// The colour of its cork: linear red, green and blue.
     pub const CORK: [f32; 3] = [0.29, 0.255, 0.22];
+
+    /// How wide one `length` metres long stands across a limb of `radius`, as a
+    /// share of its form: its foot is as wide as it is long until the wood is
+    /// too thin for that. A renderer narrows it along X by this.
+    pub fn across(length: f64, radius: f64) -> f64 {
+        let wide = length / (0.7 * radius);
+        1.0 / (1.0 + wide * wide).sqrt()
+    }
+
+    /// The same of each that stands, in the order of its placements.
+    pub fn widths(&self) -> impl Iterator<Item = f32> + '_ {
+        let placed = &self.foliage.instances;
+        let stood = placed.leaves.iter().zip(&self.radii);
+        stood.map(|(&leaf, &radius)| {
+            Self::across(placed.reference.scale(leaf) * self.length, radius.into()) as f32
+        })
+    }
 }
 
 /// Everything a renderer needs for one tree: the wood as curves, which the
@@ -109,6 +126,14 @@ impl From<foliage::Bounds> for Bounds {
         }
     }
 }
+
+fn refused(at: f64) -> Error {
+    Error::InvalidValue {
+        field: "age",
+        value: format!("{at}"),
+    }
+}
+
 pub(crate) fn union(a: Option<Bounds>, b: Option<Bounds>) -> Option<Bounds> {
     a.into_iter().chain(b).reduce(Bounds::with)
 }
@@ -208,6 +233,8 @@ pub struct GrowthSession {
     family: Family,
     horizon: u32,
     inner: pipeline::grow::GrowthSession,
+    /// The age it was last grown to, at which a cut finds its twigs.
+    at: f64,
     /// The summer wood a pointer picks from, made on the first pick after
     /// a year or a cut and let go by the next (`pick_wood`).
     wood: Option<pick::WoodPickSnapshot>,
@@ -266,6 +293,11 @@ impl RestingSession {
         self.session.committed()
     }
 
+    /// The whole age at which the tree is seen as it stands.
+    pub fn age(&self) -> u32 {
+        self.session.age()
+    }
+
     /// Bytes the tree takes as it waits.
     pub fn held(&self) -> usize {
         self.session.inner.held() + self.small.as_ref().map_or(0, pipeline::grow::Small::held)
@@ -279,13 +311,24 @@ impl RestingSession {
             store: "carried tree",
             needed: self.session.inner.held() as u64,
         })?;
-        pipeline::grow::carry::write(&self.session.inner, small)
+        let mut state = pipeline::grow::carry::write(&self.session.inner, small)?;
+        let at = self.session.at.to_le_bytes();
+        state.try_reserve(at.len()).map_err(|_| Error::Memory {
+            store: "carried tree",
+            needed: at.len() as u64,
+        })?;
+        state.extend(at);
+        Ok(state)
     }
 
-    /// The tree of `family` that `carried` wrote.
-    pub fn taken(family: Family, state: &[u8]) -> Result<Self> {
+    /// The tree of `family` that `carried` wrote. One written before it wrote
+    /// the day too is cut as on the day of the family's age.
+    pub fn taken(family: Family, mut state: &[u8]) -> Result<Self> {
         let mut session = GrowthSession::begin(family)?;
-        let small = pipeline::grow::carry::read(&mut session.inner, state)?;
+        let small = pipeline::grow::carry::read(&mut session.inner, &mut state)?;
+        if let Some(at) = state.first_chunk() {
+            session.at = f64::from_le_bytes(*at);
+        }
         Ok(Self {
             session,
             small: Some(small),
@@ -312,6 +355,7 @@ impl GrowthSession {
             family,
             horizon: age as u32,
             inner,
+            at: age,
             wood: None,
         })
     }
@@ -357,7 +401,8 @@ impl GrowthSession {
         self.wood = None;
         let grain = self.grain();
         let input = pipeline::GrowInput::of(&self.family)?;
-        let setting = pipeline::grow::Setting::of(&input);
+        let mut setting = pipeline::grow::Setting::of(&input);
+        setting.keeps = self.family.season(self.at).keeps;
         let family = &self.family;
         let outline = pipeline::DrawnLimbs { family, region };
         self.inner
@@ -387,8 +432,35 @@ impl GrowthSession {
         &self.family
     }
 
-    /// Advance the session incrementally to `ceil(age)` whole years.
+    /// The whole age at which the tree is seen as it stands: its years grown,
+    /// and one more where its birthday is in winter.
+    pub fn age(&self) -> u32 {
+        self.committed() + 1 - pipeline::grow::springs(1.0, &self.family.bloom)
+    }
+
+    /// Advance the session to the tree that stands at `age`. A year is grown
+    /// when its buds open, so until then last summer's tree stands. Returns
+    /// the whole years grown.
     pub fn grow_to(&mut self, age: f64) -> Result<u32> {
+        let years = pipeline::grow::springs(age, &self.family.bloom);
+        self.advance(age, years, true)
+    }
+
+    /// `grow_to` for a forest whose trees are drawn only at the ages they are
+    /// grown to: it keeps of last summer what that day needs, and refuses to
+    /// draw a spring day it keeps nothing for.
+    pub fn step_to(&mut self, age: f64) -> Result<u32> {
+        let years = pipeline::grow::springs(age, &self.family.bloom);
+        self.advance(age, years, self.family.season(age).keeps)
+    }
+
+    /// Advance the session to `ceil(age)` whole years, for `drawn_growth`
+    /// and the full phenology, which show a year's shoots all year long.
+    pub fn unfold_to(&mut self, age: f64) -> Result<u32> {
+        self.advance(age, age.ceil() as u32, true)
+    }
+
+    fn advance(&mut self, age: f64, years: u32, keep: bool) -> Result<u32> {
         let committed = self.inner.committed();
         let floor = f64::from(committed.saturating_sub(1));
         if !age.is_finite() || age <= 0.0 || age < floor || age > f64::from(self.horizon) {
@@ -397,9 +469,10 @@ impl GrowthSession {
                 value: format!("{age}"),
             });
         }
-        let target = age.ceil() as u32;
         self.wood = None;
-        self.inner.try_grow_to(target)?;
+        let remember = pipeline::grow::remember(&self.family);
+        self.inner.grow_on(years, remember.filter(|_| keep))?;
+        self.at = age;
         Ok(self.inner.committed())
     }
 
@@ -408,24 +481,41 @@ impl GrowthSession {
         self.inner.mark_pending_creep_for_test();
     }
 
+    /// Refuses an age at which the tree neither stands as it is nor is in
+    /// the year it has grown last.
     fn validate_at(&self, at: f64) -> Result<u32> {
         let committed = self.inner.committed();
-        if committed == 0
-            || !at.is_finite()
-            || at <= f64::from(committed - 1)
-            || at > f64::from(committed)
-        {
-            return Err(Error::InvalidValue {
-                field: "age",
-                value: format!("{at}"),
-            });
+        let grown = f64::from(committed);
+        let unfolds = at > grown - 1. && at <= grown;
+        if !(at > 0. && at.is_finite()) || !(unfolds || self.stands(at)) {
+            return Err(refused(at));
         }
         Ok(committed)
     }
 
+    /// Whether the tree has the years that one of the age `at` has.
+    fn stands(&self, at: f64) -> bool {
+        pipeline::grow::springs(at, &self.family.bloom) == self.inner.committed()
+    }
+
     fn season_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
-        self.validate_at(at)?;
-        Ok(self.family.season(at))
+        let committed = self.validate_at(at)?;
+        let mut season = self.family.season(at);
+        let springs = pipeline::grow::springs(at, &self.family.bloom);
+        if springs != committed {
+            // The year's shoots are grown and still in their buds.
+            (season.shoot_elong, season.keeps) = (0., true);
+            season.passed = (season.passed + f64::from(springs) - f64::from(committed)).max(0.);
+        }
+        Ok(season)
+    }
+
+    /// The pose at `at` of the tree as it stands there.
+    fn standing_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
+        match at > 0. && at.is_finite() && self.stands(at) {
+            true => Ok(self.family.season(at)),
+            false => Err(refused(at)),
+        }
     }
 
     /// Annual phenology pose (`shoot_elong`, `leaf_keep`, `leaf_scale`, `colouring`)
@@ -451,13 +541,19 @@ impl GrowthSession {
         detail: pipeline::Detail,
         owners: Option<&mut Vec<(u32, f64)>>,
     ) -> Result<(Family, crate::tree::Tree)> {
+        // Before its first spring it has no summer to remember.
+        let forgot = self.inner.committed() > 0 && self.inner.arena().autumn.is_none();
+        if season.keeps && forgot && pipeline::grow::remember(&self.family).is_some() {
+            return Err(Error::InvalidInput(
+                "a spring day of a tree stepped past it",
+            ));
+        }
         let committed = self.inner.committed();
         let mut family_at = self.family.clone();
         family_at.age = f64::from(committed);
         let mut grow_in = pipeline::GrowInput::of(&family_at)?;
         grow_in.min_wood_radius = detail.min_wood_radius;
-        let leaf_load = season.leaf_keep * season.leaf_scale;
-        let sagged = self.inner.try_sag_at(leaf_load)?;
+        let sagged = self.inner.try_sag_at(season.load)?;
         let tree = pipeline::grow::tree_from_parts_with_env(
             self.inner.arena(),
             self.inner.last_light(),
@@ -480,15 +576,25 @@ impl GrowthSession {
         detail: pipeline::Detail,
         clustered: f64,
     ) -> Result<TreeMesh> {
+        assembled(self.placed(at, season, detail, clustered)?.1)
+    }
+
+    /// The tree at `at` with all it bears in its place, and what is drawn of it.
+    pub(crate) fn placed(
+        &self,
+        at: f64,
+        season: pipeline::grow::SeasonPose,
+        detail: pipeline::Detail,
+        clustered: f64,
+    ) -> Result<(crate::tree::Tree, pipeline::Outputs)> {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
-            season: Some(family_at.bloom.phase(at)),
-            age: Some(at),
             detail,
             clustered,
-            ..pipeline::Request::drawn()
+            ..drawn_at(&family_at, at)
         };
-        assembled(pipeline::from_tree(&family_at, &mut tree, request, 0.0)?)
+        let outputs = pipeline::from_tree(&family_at, &mut tree, request, 0.0)?;
+        Ok((tree, outputs))
     }
 
     /// Build a full CPU wood `TreeMesh` and per-limb `MotionHierarchy` at continuous age `at`,
@@ -501,7 +607,7 @@ impl GrowthSession {
     ) -> Result<(TreeMesh, crate::motion::MotionHierarchy)> {
         detail.validate()?;
         validate_wood_radial_cap(wood_radial_cap)?;
-        let season = self.season_at(at)?;
+        let season = self.standing_at(at)?;
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
@@ -521,13 +627,17 @@ impl GrowthSession {
     /// keeps the full summer leaf cohort (`SeasonPose::summer()`) alongside peak-bloom
     /// flowers (midpoint of `[opens, opens + lasts]` when the species blooms) so a GPU
     /// shader can sweep spring bloom, summer flush, and autumn senescence without
-    /// rebuilding the mesh on CPU.
+    /// rebuilding the mesh on CPU. Its twigs stand as they do at `at`.
     pub fn mesh_with_detail_full_phenology(
         &self,
         at: f64,
         detail: pipeline::Detail,
         wood_radial_cap: Option<u32>,
-    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
+    ) -> Result<(
+        TreeMesh,
+        crate::motion::MotionHierarchy,
+        Option<crate::foliage::Clusters>,
+    )> {
         self.full_phenology(at, detail, wood_radial_cap, None)
     }
 
@@ -541,13 +651,13 @@ impl GrowthSession {
     ) -> Result<(
         TreeMesh,
         crate::motion::MotionHierarchy,
-        Vec<f32>,
+        Option<crate::foliage::Clusters>,
         GrowthMetadata,
     )> {
         let mut growth = GrowthMetadata::default();
-        let (mesh, rig, draws) =
+        let (mesh, rig, clusters) =
             self.full_phenology(at, detail, wood_radial_cap, Some(&mut growth))?;
-        Ok((mesh, rig, draws, growth))
+        Ok((mesh, rig, clusters, growth))
     }
 
     fn full_phenology(
@@ -556,13 +666,18 @@ impl GrowthSession {
         detail: pipeline::Detail,
         wood_radial_cap: Option<u32>,
         mut growth: Option<&mut GrowthMetadata>,
-    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
+    ) -> Result<(
+        TreeMesh,
+        crate::motion::MotionHierarchy,
+        Option<crate::foliage::Clusters>,
+    )> {
         detail.validate()?;
         validate_wood_radial_cap(wood_radial_cap)?;
-        self.validate_at(at)?;
+        let pipeline::grow::SeasonPose { passed, keeps, .. } = self.season_at(at)?;
         let mut owners = Vec::new();
         let summer = pipeline::grow::SeasonPose {
-            passed: pipeline::grow::year_passed(at),
+            passed,
+            keeps,
             ..pipeline::grow::SeasonPose::summer()
         };
         let (family_at, mut tree) =
@@ -605,14 +720,24 @@ impl GrowthSession {
             pipeline::from_tree_tracking(&family_at, &mut tree, request, 0.0, growth)?;
         let missing = Error::InvalidInput("rigged mesh needs its motion hierarchy");
         let rig = outputs.motion.take().ok_or(missing)?;
-        let opening_draws = std::mem::take(&mut outputs.organ_opening_draws);
-        Ok((assembled(outputs)?, rig, opening_draws))
+        let clusters = outputs.clusters.take();
+        Ok((assembled(outputs)?, rig, clusters))
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` with full four-season
     /// phenology (autumn colouring, deciduous leaf fall, bare winter, spring budburst).
     pub fn drawn(&self, at: f64) -> Result<TreeMesh> {
         self.drawn_with_detail(at, pipeline::Detail::FULL)
+    }
+
+    /// The tree whose wood, leaves and flowers `drawn(at)` returns, its cuts
+    /// among them, for a caller that draws its own. It builds none of the
+    /// tree's meshes, and refuses the dates `drawn` refuses.
+    pub fn tree(&self, at: f64) -> Result<crate::tree::Tree> {
+        let season = self.standing_at(at)?;
+        let (family_at, mut tree) = self.tree_at_season(season, pipeline::Detail::FULL, None)?;
+        pipeline::dressed(&family_at, &mut tree, drawn_at(&family_at, at))?;
+        Ok(tree)
     }
 
     /// `drawn` at a generation-time level of detail, read off the grown
@@ -631,16 +756,28 @@ impl GrowthSession {
         clustered: f64,
     ) -> Result<TreeMesh> {
         detail.validate()?;
-        let season = self.season_at(at)?;
+        let season = self.standing_at(at)?;
         self.drawn_with_season(at, season, detail, clustered)
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` for smooth multi-year
     /// `grow in` time-lapse playback (extending new shoots without seasonal leaf strobing).
     pub fn drawn_growth(&self, at: f64) -> Result<TreeMesh> {
-        let committed = self.validate_at(at)?;
+        let committed = self.inner.committed();
+        if committed == 0 || at.ceil() != f64::from(committed) {
+            return Err(refused(at));
+        }
         let season = pipeline::grow::SeasonPose::growth_unfold(at, committed);
         self.drawn_with_season(f64::from(committed), season, pipeline::Detail::FULL, 0.0)
+    }
+}
+
+/// What the renderer's tree at `at` is asked for with.
+fn drawn_at(family: &Family, at: f64) -> pipeline::Request {
+    pipeline::Request {
+        season: Some(family.bloom.phase(at)),
+        age: Some(at),
+        ..pipeline::Request::drawn()
     }
 }
 
@@ -660,6 +797,9 @@ mod detail_tests;
 #[cfg(test)]
 #[path = "mesh_rigged_tests.rs"]
 mod rigged_tests;
+#[cfg(test)]
+#[path = "mesh_tree_tests.rs"]
+mod tree_tests;
 
 // A retained session moves to the worker thread that refines it.
 const _: fn() = || {

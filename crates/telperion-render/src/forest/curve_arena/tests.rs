@@ -1155,7 +1155,8 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     let z_tube = 0.10 * ppm / 1.17;
     let (tris_rib, w_rib, nz_rib) = measure_half_width(z_ribbon);
     let (tris_tube, w_tube, nz_tube) = measure_half_width(z_tube);
-    assert_eq!(tris_rib, 4, "3-vertex curved ribbon emits 4 triangles");
+    // The branch's own span and the one that closes its end.
+    assert_eq!(tris_rib, 2 * 4, "3-vertex curved ribbon emits 4 triangles");
     assert!(
         tris_tube >= 16,
         "tube starts at >=8 sides (16 tris), got {tris_tube}"
@@ -1247,7 +1248,8 @@ fn check_shared_ring(gpu: &Gpu, bounds: Bounds, ppm: f64, trunk: bool) {
         }
     }
     let (f_pts, f_segs) = pack_detail_tree_curve(&fluted_two_seg, &[0]);
-    assert_eq!(f_segs.len(), 2, "two segments");
+    // A limb that ends this wide has a third that closes it.
+    assert_eq!(f_segs.len(), 2 + usize::from(!trunk), "two segments");
     let (f_page, f_span) = paged(gpu, 0, &f_pts, &f_segs);
     let mut ft = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(&mut ft, 0, bounds);
@@ -1923,7 +1925,8 @@ fn a_fine_shoots_bend_survives_the_detail_pack() {
     );
     let curve = Curve::of_runs(points, vec![run(0, 2, 0.05), run(2, 4, radius)]);
     let (_, segments) = pack_detail_tree_curve(&curve, &[]);
-    assert_eq!(segments.len(), 1 + 3);
+    // The bearer ends wide and has a second span that closes it.
+    assert_eq!(segments.len(), 2 + 3);
 }
 
 #[test]

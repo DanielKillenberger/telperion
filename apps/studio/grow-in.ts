@@ -107,8 +107,8 @@ export function ageLabel(at: number, horizon: number): string {
   return `year ${shown} of ${horizon}`;
 }
 
-/** The growing tree the stage holds between requests, for "play the
- *  year" to go on from, and the parameters it grows, as their wire text:
+/** The growing tree the stage holds between requests, for the next to go on
+ *  from, and the parameters it grows, as their wire text:
  *  two families are the same tree when their text is. */
 export interface Held {
   growth: Growth | null;
@@ -151,14 +151,18 @@ export const ordered = (cuts: readonly CutEvent[]): CutEvent[] => [...cuts].sort
 
 /** Whether the held growth can go on to be drawn at `at` under these
  *  obstacles and cuts, rather than being grown again from its seed. It
- *  cannot once `at` lies a year or more back, the obstacles differ, a cut
- *  it made was changed, removed or lies ahead of `at`, or a cut still to
- *  make belongs to a year it has already grown past. */
-export function reusable(held: Held, key: string, obstacles: string, cuts: readonly CutEvent[], at: number, before: boolean): boolean {
+ *  cannot once it has grown past `at`, where last summer's tree stands
+ *  until its buds open or, `unfolding`, the year's shoots show all year;
+ *  nor where the obstacles differ, a cut it made was changed, removed or
+ *  lies ahead of `at`, or a cut still to make belongs to a year it has
+ *  already grown past. */
+export function reusable(
+  held: Held, key: string, obstacles: string, cuts: readonly CutEvent[], at: number, before: boolean, unfolding = false,
+): boolean {
   const { growth, scene } = held;
   if (!growth || !scene || held.family !== key || scene.obstacles !== obstacles) return false;
   const committed = growth.committed();
-  if (committed > 0 && at <= committed - 1) return false;
+  if ((unfolding ? Math.ceil(at) : at) < committed) return false;
   const made = scene.applied;
   if (made.length > cuts.length || made.some((text, i) => text !== JSON.stringify(cuts[i]))) return false;
   const last = cuts[made.length - 1];
@@ -196,7 +200,7 @@ async function drawScene(grower: Grower, held: Held, kind: Kind, family: Family,
     : kind === "grow" ? growInAges(horizon).filter((at) => at > (scene.from ?? 0)) : yearAges(horizon);
   const [key, standing] = [wire(family), JSON.stringify(obstacles)];
   try {
-    if ((kind === "grow" && scene.from === undefined) || !reusable(held, key, standing, cuts, ages[0], before)) {
+    if ((kind === "grow" && scene.from === undefined) || !reusable(held, key, standing, cuts, ages[0], before, kind === "grow")) {
       release(held);
       const growth = grower.beginGrowth(family);
       Object.assign(held, { growth, family: key, scene: { obstacles: standing, applied: [] } });
@@ -238,28 +242,19 @@ export interface Grower {
   beginGrowth(family: Family): Growth;
 }
 
-/** One request: the tree built at once, letting any growth go; or grown
- *  in from year 1; or its last year played, on the held growth when it
- *  is this tree's and grown whole, else on a new one. Any new growth
- *  abandons the one held. Under the open sky and at the tree's own age
+/** One request: the tree built at once, or grown in from year 1, or its
+ *  last year played, from the tree of the summer before. Each abandons the
+ *  growth held. Under the open sky and at the tree's own age
  *  this is the path it always was; a scene's obstacles, cuts or place on
  *  the timeline take `drawScene`. */
 export async function draw(grower: Grower, held: Held, kind: Kind, family: Family, pace: Pace, scene?: Scene): Promise<Submitted | null> {
   if (scene && (!isOpen(scene.environment) || scene.seek || scene.from !== undefined)) {
     return drawScene(grower, held, kind, family, pace, scene);
   }
-  if (kind === "build") {
-    release(held);
-    return grower.setTree(family);
-  }
-  const whole = held.growth !== null && held.growth.committed() === held.growth.horizon();
-  const key = wire(family);
-  if (kind === "grow" || held.family !== key || held.scene !== null || !whole) {
-    release(held);
-    held.growth = grower.beginGrowth(family);
-    held.family = key;
-  }
-  const growth = held.growth!;
+  release(held);
+  if (kind === "build") return grower.setTree(family);
+  const growth = grower.beginGrowth(family);
+  Object.assign(held, { growth, family: wire(family) });
   const horizon = growth.horizon();
   return drawEach(
     growth,

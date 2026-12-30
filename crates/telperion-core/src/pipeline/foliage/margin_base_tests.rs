@@ -9,7 +9,9 @@ fn depth(s: f32, side: f32, v: &Outline) -> f32 {
 /// blade gets: it lies as deep inside its edge as before `cordation`.
 #[test]
 fn a_pointed_crest_is_as_it_was_without_a_notch() {
-    let leaf = [0.0, 0.68, 0.7, 0.8, 1.0, 1.0, 0.42, 0.0, 0.0, 7.0, 0.0, 0.0];
+    let leaf = [
+        0.0, 0.68, 0.7, 0.8, 1.0, 1.0, 0.42, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0,
+    ];
     let place = |x: f32, y: f32| ((x + 0.5) / 1024.0, 2.0 * (y + 0.5) / 1024.0 - 1.0);
     let (s, side) = place(696.0, 512.0);
     assert_eq!(depth(s, side, &leaf), 0.692_082_76);
@@ -23,7 +25,7 @@ fn a_divided_leaf_stands_on_its_stalk_without_a_knob() {
         for open in [0.9, 0.97, 1.0] {
             for back in [0.004, 0.015, 0.03, 0.05, 0.08, 0.1, 0.2] {
                 let leaf = [
-                    0.0, 0.5, 0.7, 0.8, 0.0, open, 1.0, 0.0, 0.0, veins, 0.0, back,
+                    0.0, 0.5, 0.7, 0.8, 0.0, open, 1.0, 0.0, 0.0, veins, 0.0, back, 0.0,
                 ];
                 for k in 1..60 {
                     let s = back + k as f32 * 0.002;
@@ -33,7 +35,9 @@ fn a_divided_leaf_stands_on_its_stalk_without_a_knob() {
             }
         }
     }
-    let mut one = [0.0, 0.5, 0.7, 0.8, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.03];
+    let mut one = [
+        0.0, 0.5, 0.7, 0.8, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.03, 0.0,
+    ];
     for back in [0.03, 0.05, 0.08] {
         one[11] = back;
         let below = 0.5 * (back + stalk(&one));

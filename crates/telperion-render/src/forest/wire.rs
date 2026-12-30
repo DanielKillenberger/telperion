@@ -28,7 +28,7 @@ use crate::{
 /// The committed summer's full detail (`detail`), even while the session is
 /// still growing.
 pub(crate) fn refine_hero(session: &GrowthSession) -> Result<Vec<u8>> {
-    let age = session.committed().clamp(1, session.horizon());
+    let age = session.age().clamp(1, session.horizon());
     let full = session.drawn_to_pack(f64::from(age), Detail::FULL, WOOD_CURVE_MIN_RADIUS)?;
     encode_detail(&HeroMesh::packed(Arc::new(full))?)
 }
@@ -58,7 +58,7 @@ pub(crate) fn pack_session(
     session: &GrowthSession,
     how: PackedAs,
 ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
-    let age = f64::from(session.committed().clamp(1, session.horizon()));
+    let age = f64::from(session.age().clamp(1, session.horizon()));
     let detail = match how.passing && !how.full_wood && !how.hero {
         true => PASSING,
         false => Detail::FULL,
@@ -275,7 +275,7 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
             ))
         }
     };
-    let mut outline = [0.0; 11];
+    let mut outline = [0.0; 12];
     for value in &mut outline {
         *value = r.f32()?;
     }
@@ -645,6 +645,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     let blade = Anatomy {
         span: [r.f32()?, r.f32()?, r.f32()?, r.f32()?],
         outline: [
+            r.f32()?,
             r.f32()?,
             r.f32()?,
             r.f32()?,

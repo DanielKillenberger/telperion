@@ -264,7 +264,8 @@ fn counted(
         all *= shares;
         within *= shares;
     }
-    let rods = stalk + 2. * radius * p.rachis_length + shares * bare(&fine, radius, join);
+    let rods =
+        stalk + 2. * radius * p.rachis_length + shares * bare(&fine, radius, joined::past(base, p));
     let side = (all + rods) / e.surface();
     if let Some(a) = &mut e.anatomy {
         a.share = LeafShare {
@@ -355,7 +356,7 @@ fn webbed(
     let mut e = joined::sheet(base, p, segments)?;
     let mut rods = vec![connector.to_vec()];
     rods.push(costa(connector, hastula, p.rachis_length).collect());
-    let bare = |reach: &f64| p.leaflet_join * leaf.length < *reach;
+    let bare = |reach: &f64| joined::past(base, p) * leaf.length < *reach;
     if let Some(reach) = reach(leaf, connector[0].x).filter(bare) {
         let each = segments.iter();
         rods.extend(each.map(|s| petiolule(connector, s, hastula, reach).collect()));

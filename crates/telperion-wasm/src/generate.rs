@@ -53,11 +53,12 @@ pub(crate) struct Output {
     pub(crate) motion: Option<Motion>,
 }
 /// Prickles as the binding hands them on: their mesh, how far up it each of its
-/// vertices is, its levels, and where each stands.
+/// vertices is, its levels, where each stands and how wide across its limb.
 pub(crate) struct Prickles {
     pub(crate) positions: Vec<f32>,
     pub(crate) up: Vec<f32>,
     pub(crate) levels: Vec<u32>,
+    pub(crate) widths: Vec<f32>,
     pub(crate) instances: foliage::Instances,
 }
 /// The field's grid as the binding hands it on, one entry a cell in the
@@ -109,7 +110,7 @@ fn flat(points: &[Vec3]) -> Vec<f32> {
 thread_local! {
     /// The last leaf's outline and roundness, and its mask: a tree built
     /// again, a year older or with another seed, draws the same leaf.
-    static MASK: RefCell<([f32; 12], Vec<u8>)> = const { RefCell::new(([0.0; 12], Vec::new())) };
+    static MASK: RefCell<([f32; 13], Vec<u8>)> = const { RefCell::new(([0.0; 13], Vec::new())) };
 }
 /// An element's levels as the metadata names them.
 fn ladder(element: &foliage::Element) -> Value {
@@ -117,9 +118,9 @@ fn ladder(element: &foliage::Element) -> Value {
     element.levels.iter().map(level).collect()
 }
 
-fn mask(outline: &[f32; 11], roundness: f32) -> Vec<u8> {
-    let mut leaf = [roundness; 12];
-    leaf[..11].copy_from_slice(outline);
+fn mask(outline: &[f32; 12], roundness: f32) -> Vec<u8> {
+    let mut leaf = [roundness; 13];
+    leaf[..12].copy_from_slice(outline);
     MASK.with(|held| {
         let mut held = held.borrow_mut();
         if held.0 != leaf {
@@ -361,11 +362,13 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             ..
         } = &thorns.foliage.element;
         prickle_levels = ladder(&thorns.foliage.element);
+        let widths = thorns.widths().collect();
         prickle_runs = thorns.runs;
         out.prickles = Some(Prickles {
             positions: flat(positions),
             up: coords.chunks_exact(2).map(|c| c[0]).collect(),
             levels: level_indices.clone(),
+            widths,
             instances: thorns.foliage.instances,
         });
     }

@@ -4,7 +4,7 @@
 //! its positions, coords and run table once the mesh step is done.
 use super::curve::{Curve, Traced};
 use super::*;
-use crate::math::ranked;
+use crate::math::whole;
 use crate::tree::Section;
 use std::sync::OnceLock;
 
@@ -699,11 +699,8 @@ pub(crate) fn distances(tree: &Tree) -> Result<Vec<f64>> {
 pub(super) fn rank(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>> {
     let all = widths(at, scratch)?;
     let n_paths = at.paths.runs.len();
-    let by_width = |of: &[(usize, f64)]| {
-        let order = ranked(of.iter().zip(0..).map(|(path, i)| (-path.1, i)));
-        order.into_iter().map(|i| of[i]).collect::<Vec<_>>()
-    };
-    let mut ordered = by_width(&all[..n_paths]);
+    let mut ordered = reserved(all.len())?;
+    by_width(&all[..n_paths], &mut ordered)?;
     // The shared collar table precedes the first run even when another
     // independent stem has grown wider than the original leader.
     if !at.tree.basal_feet.is_empty() {
@@ -711,8 +708,17 @@ pub(super) fn rank(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>
             ordered[..=i].rotate_right(1);
         }
     }
-    ordered.extend(by_width(&all[n_paths..]));
+    by_width(&all[n_paths..], &mut ordered)?;
     Ok(ordered)
+}
+
+/// Adds `of` to `out`, widest first.
+fn by_width(of: &[(usize, f64)], out: &mut Vec<(usize, f64)>) -> Result<()> {
+    let mut order = reserved(of.len())?;
+    order.extend(of.iter().zip(0..).map(|(path, i)| (whole(-path.1), i)));
+    order.sort_unstable();
+    out.extend(order.into_iter().map(|(_, i): (u64, usize)| of[i]));
+    Ok(())
 }
 
 /// Every path with its run's largest sample radius, in path order.

@@ -1,6 +1,6 @@
 use super::{fruit, scales_tests::cone, season, years, BloomParams, WoodBloom};
 use crate::{
-    pipeline::{build, Request},
+    pipeline::{build, grow, Request},
     presets::Preset,
     tree::{LimbEnd, Tree},
 };
@@ -129,20 +129,22 @@ fn on_limbs(tree: &Tree) -> BTreeMap<u64, &WoodBloom> {
 }
 
 /// A pine at three ages: a cone keeps its piece of limb, its size and its turn
-/// from one year into the next, and goes when its own time is over.
+/// from one year's wood to the next's, when the buds open, and goes when its
+/// own time is over.
 #[test]
 fn a_cone_keeps_its_place_from_year_to_year() {
     for persistence in STAYS {
-        let end = 1. - 1e-9;
+        let bursts = grow::opening(&cone()) - cone().opens;
+        let [end, spring] = [-1e-9, 1e-9].map(|to| (bursts + to).rem_euclid(1.));
         for age in [14., 15.] {
             let (old, p) = pine(age, persistence, end);
-            let (new, _) = pine(age + 1., persistence, 0.);
+            let (new, _) = pine(age + 1., persistence, spring);
             let (was, is) = (on_limbs(&old), on_limbs(&new));
             assert_eq!(persistence > 1., !was.is_empty());
             let grows = |tree: &Tree| -> usize {
                 let tips = tree.blooms.iter().map(|b| {
                     let key = tree.nodes[b.node as usize].identity.birth_order();
-                    super::twig_share(p.stay(), key)
+                    crate::pipeline::foliage::bloom_params::twig_share(p.stay(), key)
                 });
                 tips.filter(|&share| share > 0.).count()
             };
@@ -200,7 +202,7 @@ fn cones_move_to_the_limbs_by_degree() {
             .iter()
             .map(|b| tree.nodes[b.node as usize].identity.birth_order());
         let twigs = tips
-            .filter(|&key| super::twig_share(p.stay(), key) > 0.)
+            .filter(|&key| crate::pipeline::foliage::bloom_params::twig_share(p.stay(), key) > 0.)
             .count();
         [twigs as f64, on_limbs(&tree).len() as f64]
     };

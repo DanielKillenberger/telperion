@@ -211,9 +211,13 @@ impl Lamina {
     /// lies, and whether that is within the cut margin.
     fn places(&self, place: &mut dyn FnMut(f64, [f32; 2], bool)) {
         let round = self.p.section_roundness;
+        // Laid flat it keeps the notch and the tip its roundness left it.
+        let open = outline::open(&self.p);
         let flat = Self {
             p: ElementParams {
                 section_roundness: 0.,
+                cordation: self.p.cordation * open,
+                acumination: self.p.acumination * open,
                 margin_roll: 0.,
                 cross_segments: FINE,
                 ..self.p

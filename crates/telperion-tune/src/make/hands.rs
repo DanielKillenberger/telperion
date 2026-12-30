@@ -8,7 +8,7 @@ use std::time::Instant;
 use telperion_core::{mesh::TreeMesh, Family};
 use telperion_maker::starts::Start;
 use telperion_maker::sweep::Row;
-use telperion_maker::{Grower, Hands, Near, Scene, Shelf};
+use telperion_maker::{Grower, Hands, Near, Scene};
 
 use super::card::{Card, Turn};
 use super::room::Room;
@@ -22,7 +22,7 @@ pub struct Shop {
     pub species: PathBuf,
     pub room: Room,
     pub card: Card,
-    pub shelf: Shelf,
+    pub starts: shelf::Live,
 }
 
 /// The seconds since this process first asked.
