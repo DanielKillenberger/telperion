@@ -458,6 +458,11 @@ impl ForestRenderer {
                         .is_some_and(|o| o.casts_fruit())
             })
             .collect();
+        let walking = self.samples() == 1
+            && !contact_posed
+            && !grid_pulsing
+            && world_row.wind_strength > 0.
+            && world_row.wind_strength <= 0.5;
         let prepare = |state: &mut super::shadow_pack::ShadowState,
                        buffer: &crate::buffer::Owned,
                        light: Light,
@@ -503,8 +508,18 @@ impl ForestRenderer {
             light,
             false,
         );
-        let near_light = near.map(|(nl, _)| nl);
-        let near_map = if let Some(nl) = near_light {
+        let fitted = near.map(|(nl, _)| nl);
+        let held = self.near_shadow_state.walking_light(
+            walking.then_some((*camera, viewport)),
+            fitted,
+            self.revision,
+            self.wind_time,
+            &world_row,
+        );
+        let near_light = held.or(fitted);
+        let near_map = if held.is_some() {
+            false
+        } else if let Some(nl) = near_light {
             prepare(
                 &mut self.near_shadow_state.state,
                 &self.near_shadow_state.batch_light_uniform,

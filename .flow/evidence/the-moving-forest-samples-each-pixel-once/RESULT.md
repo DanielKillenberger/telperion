@@ -147,3 +147,26 @@ shortfall on both was 6.61 MB vertices and 1.61 MB indices at frame
 by 0.47 MB at frame 358. These are requests, not a measure of visible
 loss. See the existing open buffer growth spec. Do not trim the reserve
 on this evidence.
+
+### Alternate near shadows during a short step
+
+On 30 December the host chose the protected grouping after comparing
+both banks at full size. The pale facets on the original low crowns
+ruled out keeping it. After the budget check, inspect the alternating
+dark and bright branch on the upper right at five seconds and the red
+limb at the left at two seconds. Both occur in both versions.
+
+Run the same 391-frame test for each change below. At this load the
+timings and driver peaks are provisional. Check pass counts as well
+as total time. Both repository guards and the one-step map test pass.
+
+| Cumulative change | GPU median / p95 ms | Over 20 ms | Driver / renderer MB | Load | Bank / earlier window |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Protected | 19.190 / 20.251 | 37 | 1653 / 1399 | 10.9–11.4 | 975 / 88 |
+| Alternate near map | 17.943 / 20.146 | 30 | 1704 / 1383 | 65.9–76.2 | 976 / 90 |
+
+The near map ran 241 times instead of 391. Its mean cost fell from
+2.074 to 1.279 ms. The first and fully turned views were identical.
+At frames 190 and 301 respectively, 0.009% and 0.007% of pixels
+changed by over eight codes in any channel. The water and the
+turn still read the same by eye. No extra target.

@@ -164,6 +164,7 @@ struct PackKey {
 #[derive(Default)]
 pub(super) struct ShadowState {
     key: Option<ShadowKey>,
+    walking: Option<(Camera, (u32, u32))>,
     reused: bool,
     pub(super) wood_packs: Vec<WoodDraws>,
     pub(super) foliage_packs: BTreeMap<(u32, u32), FoliageBatchSlot>,
@@ -189,6 +190,43 @@ impl ShadowState {
         self.key = None;
         self.reused = true;
         self.dirty = false;
+    }
+    /// Carry the fitted light with its map for at most one short step.
+    /// A turn, pause, interaction or changed scene starts a fresh pair.
+    pub(super) fn walking_light(
+        &mut self,
+        view: Option<(Camera, (u32, u32))>,
+        light: Option<Light>,
+        revision: u64,
+        time: f32,
+        row: &SceneRow,
+    ) -> Option<Light> {
+        let prior = self.walking.take();
+        let (camera, size) = view?;
+        let next = light?;
+        self.walking = view;
+        let (old, previous_size) = prior?;
+        let key = self.key.as_ref()?;
+        let (_, then, direction, strength, gust) = key.wind?;
+        let step = (camera.position - old.position).length();
+        if revision != key.revision
+            || next.direction != key.light.direction
+            || (direction, strength, gust) != (row.wind_direction, row.wind_strength, row.wind_gust)
+            || time <= then
+            || time - then > 0.035
+            || size != previous_size
+            || camera.field_of_view != old.field_of_view
+            || camera.near != old.near
+            || camera.far != old.far
+            || step == 0.
+            || step > 0.05
+            || camera.turned_from(&old) > 0.01
+        {
+            return None;
+        }
+        self.walking = None;
+        self.reused = true;
+        Some(key.light)
     }
     pub(super) fn cached(&self) -> bool {
         self.reused
@@ -515,6 +553,79 @@ mod tests {
         assert_eq!(caster_motion(Some((3, 1.5, 35.0, 0.6, 0.5))), 0.6);
         assert_eq!(caster_motion(Some((3, 1.5, 35.0, 0.0, 0.5))), -1.0);
         assert_eq!(caster_motion(None), 0.0);
+    }
+
+    #[test]
+    fn a_short_step_borrows_the_map_with_its_transform_only_once() {
+        let mut near = ShadowState::new();
+        let row = SceneRow {
+            wind_strength: 0.44,
+            ..Default::default()
+        };
+        let light = crate::shadow::light(&row, &[]);
+        let mut shifted = light;
+        shifted.view_projection[12] += 0.01;
+        let table = ForestGpuTable::new(&wgpu::Limits::default());
+        let view = |x, turn| {
+            Some((
+                Camera {
+                    position: Vec3::new(x, 1.6, 0.),
+                    target: Vec3::new(x + turn, 1.6, 5.),
+                    field_of_view: 38.,
+                    near: 0.2,
+                    far: 400.,
+                },
+                (2560, 1440),
+            ))
+        };
+        assert_eq!(
+            near.walking_light(view(0., 0.), Some(light), 1, 1., &row),
+            None
+        );
+        near.plan(
+            &[],
+            &table,
+            &[],
+            1,
+            1,
+            1.,
+            &row,
+            false,
+            false,
+            light,
+            false,
+            None,
+        );
+        assert_eq!(
+            near.walking_light(view(0.02, 0.), Some(shifted), 1, 1.016, &row),
+            Some(light)
+        );
+        assert_eq!(
+            near.walking_light(view(0.04, 0.), Some(shifted), 1, 1.032, &row),
+            None
+        );
+        near.plan(
+            &[],
+            &table,
+            &[],
+            1,
+            2,
+            1.032,
+            &row,
+            false,
+            false,
+            shifted,
+            false,
+            None,
+        );
+        assert_eq!(
+            near.walking_light(view(0.06, 1.), Some(light), 1, 1.048, &row),
+            None
+        );
+        assert_eq!(
+            near.walking_light(view(0.08, 1.), Some(light), 2, 1.064, &row),
+            None
+        );
     }
 
     #[test]
