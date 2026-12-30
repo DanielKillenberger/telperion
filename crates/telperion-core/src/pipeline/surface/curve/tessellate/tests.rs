@@ -1096,6 +1096,7 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
     // The near mesh has a ring on each joint, and one at each foot of it.
     let marks: Vec<f64> = joints
         .marks(&a, &b)
+        .into_iter()
         .filter(|t| *t > 0.1 && *t < 1.)
         .collect();
     let stands = |t: &f64| sample(*t).point.radius / a.radius;
