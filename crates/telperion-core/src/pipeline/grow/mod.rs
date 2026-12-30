@@ -85,6 +85,10 @@ mod tests;
 #[cfg(all(test, feature = "geometry"))]
 mod uncapped_tests;
 
+#[cfg(test)]
+pub(crate) use budburst::opening;
+#[cfg(feature = "geometry")]
+pub(crate) use budburst::{dated, flowered};
 pub(crate) use budburst::{remember, springs};
 #[cfg(feature = "geometry")]
 pub(crate) use convert::flowering_share;

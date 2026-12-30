@@ -458,11 +458,13 @@ impl GrowthSession {
     }
 
     fn season_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
-        self.validate_at(at)?;
+        let committed = self.validate_at(at)?;
         let mut season = self.family.season(at);
-        if !self.stands(at) {
+        let springs = pipeline::grow::springs(at, &self.family.bloom);
+        if springs != committed {
             // The year's shoots are grown and still in their buds.
             season.shoot_elong = 0.;
+            season.passed = (season.passed + f64::from(springs) - f64::from(committed)).max(0.);
         }
         Ok(season)
     }
@@ -473,15 +475,6 @@ impl GrowthSession {
             true => Ok(self.family.season(at)),
             false => Err(refused(at)),
         }
-    }
-
-    /// The age `at` counted in the tree's own years: one seen on its birthday
-    /// in winter has the years of last summer.
-    fn dated(&self, at: f64) -> Option<f64> {
-        Some(match at.fract() == 0. {
-            true => f64::from(self.inner.committed()),
-            false => at,
-        })
     }
 
     /// Annual phenology pose (`shoot_elong`, `leaf_keep`, `leaf_scale`, `colouring`)
@@ -535,15 +528,27 @@ impl GrowthSession {
         detail: pipeline::Detail,
         clustered: f64,
     ) -> Result<TreeMesh> {
+        assembled(self.placed(at, season, detail, clustered)?.1)
+    }
+
+    /// The tree at `at` with all it bears in its place, and what is drawn of it.
+    pub(crate) fn placed(
+        &self,
+        at: f64,
+        season: pipeline::grow::SeasonPose,
+        detail: pipeline::Detail,
+        clustered: f64,
+    ) -> Result<(crate::tree::Tree, pipeline::Outputs)> {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
-            age: self.dated(at),
+            age: Some(at),
             detail,
             clustered,
             ..pipeline::Request::drawn()
         };
-        assembled(pipeline::from_tree(&family_at, &mut tree, request, 0.0)?)
+        let outputs = pipeline::from_tree(&family_at, &mut tree, request, 0.0)?;
+        Ok((tree, outputs))
     }
 
     /// Build a full CPU wood `TreeMesh` and per-limb `MotionHierarchy` at continuous age `at`,
@@ -560,7 +565,7 @@ impl GrowthSession {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
-            age: self.dated(at),
+            age: Some(at),
             motion: true,
             detail,
             wood_radial_cap,
@@ -614,10 +619,10 @@ impl GrowthSession {
     ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
         detail.validate()?;
         validate_wood_radial_cap(wood_radial_cap)?;
-        self.validate_at(at)?;
+        let passed = self.season_at(at)?.passed;
         let mut owners = Vec::new();
         let summer = pipeline::grow::SeasonPose {
-            passed: at - f64::from(self.inner.committed()) + 1.,
+            passed,
             ..pipeline::grow::SeasonPose::summer()
         };
         let (family_at, mut tree) =
@@ -649,7 +654,7 @@ impl GrowthSession {
         };
         let request = pipeline::Request {
             season: Some(bloom_season),
-            age: self.dated(at),
+            age: Some(at),
             motion: true,
             detail,
             wood_radial_cap,

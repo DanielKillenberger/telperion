@@ -4,7 +4,7 @@
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena, Segment, FLAG_SEVERED, FLAG_STOOL};
-use super::budburst::{closed, elongation, outlasts, springs};
+use super::budburst::{closed, dated, elongation, outlasts, springs};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
@@ -253,15 +253,11 @@ pub struct SeasonPose {
     pub load: f64,
     /// Autumn colouring progress (`0.0` green -> `1.0` full autumn tint).
     pub colouring: f64,
-    /// How much of the shown year is gone, by which dead wood has worn.
+    /// How much of a year is gone since the tree's last spring began, by which
+    /// dead wood has worn.
     pub passed: f64,
     /// Whether what hangs is last year's fruit, the year's buds being open.
     pub outlasting: bool,
-}
-
-/// How much of the year that ends at the next whole age is gone at `at`.
-fn year_passed(at: f64) -> f64 {
-    1.0 - (at.ceil() - at)
 }
 
 impl SeasonPose {
@@ -293,13 +289,11 @@ impl SeasonPose {
             ((tau - p.senescence) / p.senescence_duration).clamp(0., 1.)
         };
         let emergence = ramp(p.budburst, p.budburst + 0.10);
-        // While the buds are closed last summer's tree stands, all of it, and
-        // has worn on since.
-        let late = at < at.ceil() && springs(at, p) < at.ceil() as u32;
         let leaf_keep = emergence + retained * (1. - emergence);
         let leaf_scale = 1. - 0.82 * (1. - retained) * (1. - expansion);
         Self {
-            shoot_elong: match late || closed(p, tau) {
+            // While the buds are closed last summer's tree stands, all of it.
+            shoot_elong: match closed(p, tau) {
                 true => 1.,
                 false => elongation(p, tau),
             },
@@ -312,7 +306,7 @@ impl SeasonPose {
                 false => leaf_keep * leaf_scale,
             },
             colouring,
-            passed: year_passed(at) + f64::from(u8::from(late)),
+            passed: dated(at, p) - f64::from(springs(at, p)) + 1.,
             outlasting: outlasts(p, tau),
         }
     }

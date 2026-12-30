@@ -15,7 +15,7 @@ const EVE: f64 = 0.999;
 
 /// `preset` with one flower and its fruit on every tip that can flower, which
 /// hangs until the next year's flowers open.
-fn fruiting(preset: Preset, age: f64, phase: f64) -> Family {
+pub(super) fn fruiting(preset: Preset, age: f64, phase: f64) -> Family {
     let mut f = preset.parameters();
     f.age = age;
     f.supernatural.enabled = false;
@@ -27,14 +27,14 @@ fn fruiting(preset: Preset, age: f64, phase: f64) -> Family {
     f
 }
 
-fn grown(f: &Family) -> (Tree, TreeMesh) {
+pub(super) fn grown(f: &Family) -> (Tree, TreeMesh) {
     let built = build(f, Request::drawn()).unwrap();
     let mesh = crate::mesh::assembled(built.outputs).unwrap();
     (built.skeleton.tree, mesh)
 }
 
 /// Where each flowering tip stands, by its key.
-fn tips(tree: &Tree) -> BTreeMap<u64, Vec3> {
+pub(super) fn tips(tree: &Tree) -> BTreeMap<u64, Vec3> {
     let at = |n: u32| &tree.nodes[n as usize];
     let tips = tree.blooms.iter().map(|b| at(b.node));
     tips.map(|n| (n.identity.birth_order(), n.position))
@@ -43,12 +43,12 @@ fn tips(tree: &Tree) -> BTreeMap<u64, Vec3> {
 
 /// The wood without its light: a crown's leaves shade the bark until the end of
 /// the year they fell in.
-fn shape(mesh: &TreeMesh) -> Vec<(Vec3, f64)> {
+pub(super) fn shape(mesh: &TreeMesh) -> Vec<(Vec3, f64)> {
     let points = mesh.curve.points.iter();
     points.map(|p| (p.centre, p.radius)).collect()
 }
 
-fn organs(mesh: &TreeMesh) -> usize {
+pub(super) fn organs(mesh: &TreeMesh) -> usize {
     mesh.organ.as_ref().map_or(0, |o| o.instances.len())
 }
 

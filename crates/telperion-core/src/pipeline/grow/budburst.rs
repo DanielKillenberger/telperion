@@ -1,34 +1,52 @@
-//! A year is grown when its buds open. Until then the tree of last summer
-//! stands, with every twig and fruit it had, through autumn and winter.
+//! The one calendar of a tree's life: how often its buds have opened by an age,
+//! in which year it last flowered, and how old its wood is by then. A year is
+//! grown when its buds open. Until then the tree of last summer stands, with
+//! every twig and fruit it had, through autumn and winter.
 use super::autumn::Remember;
 use crate::{family::Family, foliage::BloomParams};
 
-/// The share of its length up to which a new shoot is still in its bud.
-const IN_BUD: f64 = 0.01;
+/// How far into the time a new shoot takes to lengthen it leaves its bud, a
+/// hundredth of its length long.
+const OUT_OF_BUD: f64 = 0.05891;
+
+/// When a new shoot sets out, and when it has its length.
+fn lengthens(p: &BloomParams) -> (f64, f64) {
+    (p.budburst - 0.04, p.budburst + 0.14)
+}
 
 /// The share of their length the year's shoots have at the time `phase` of it.
 pub(super) fn elongation(p: &BloomParams, phase: f64) -> f64 {
-    let (from, to) = (p.budburst - 0.04, p.budburst + 0.14);
+    let (from, to) = lengthens(p);
     let t = ((phase - from) / (to - from)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
 
-/// Whether the buds of the calendar year are still closed at `phase` of it.
-pub(super) fn closed(p: &BloomParams, phase: f64) -> bool {
-    elongation(p, phase) <= IN_BUD
+/// The last moment of the calendar year at which its buds are closed.
+pub(crate) fn opening(p: &BloomParams) -> f64 {
+    let (from, to) = lengthens(p);
+    from + OUT_OF_BUD * (to - from)
 }
 
-/// Whether what flowered last year may still hang at `phase` of this one, when
-/// its buds are open and its flowers are not.
+/// Whether the buds of the calendar year are still closed at `phase` of it.
+pub(super) fn closed(p: &BloomParams, phase: f64) -> bool {
+    phase <= opening(p)
+}
+
+/// Whether what flowered last year still hangs at `phase` of this one, whose
+/// flowers are not open yet.
 #[cfg(feature = "geometry")]
-pub(super) fn outlasts(p: &BloomParams, phase: f64) -> bool {
-    let open = !closed(p, phase) && phase < p.opens;
-    open && p.fruits() && 1. + phase - p.opens < p.falls()
+fn hangs(p: &BloomParams, phase: f64) -> bool {
+    phase < p.opens && p.fruits() && 1. + phase - p.opens < p.falls()
 }
 
 #[cfg(not(feature = "geometry"))]
-pub(super) fn outlasts(_: &BloomParams, _: f64) -> bool {
+fn hangs(_: &BloomParams, _: f64) -> bool {
     false
+}
+
+/// Whether last year's fruit may hang at `phase` on a tree whose buds are open.
+pub(super) fn outlasts(p: &BloomParams, phase: f64) -> bool {
+    !closed(p, phase) && hangs(p, phase)
 }
 
 /// What a tree of `family` is to remember of a summer when its buds open: the
@@ -37,23 +55,29 @@ pub(crate) fn remember(family: &Family) -> Option<Remember> {
     let bloom = &family.bloom;
     let tips = super::convert::flowering_share(&family.supernatural, bloom.flowering);
     let along = bloom.lateral_flowering.max(bloom.old_wood_flowering) > 0.;
-    // The buds are open from here on, a day or two late.
-    let opened = bloom.budburst - 0.02;
-    (outlasts(bloom, opened) && (along || tips > 0.)).then_some(Remember { along })
+    (hangs(bloom, opening(bloom)) && (along || tips > 0.)).then_some(Remember { along })
 }
 
-/// How often the buds of a tree have opened by the age `at`: its years, less
-/// the one that ends at the next whole age while the buds of that are closed.
+/// How often the buds of a tree have opened by the age `at`: once in every
+/// calendar year of its life, the one `at` lies in counted once they are open.
+/// A tree of whole years has had as many springs, or one less where its
+/// birthday is in winter.
 pub(crate) fn springs(at: f64, p: &BloomParams) -> u32 {
-    let year = at.ceil();
-    let (now, start) = (p.phase(at), p.phase(0.));
-    let turned = now < start;
-    let opened = match (at < year, closed(p, start)) {
-        (false, _) => !closed(p, now),
-        // A year from winter to winter has its spring in it.
-        (true, true) => turned || !closed(p, now),
-        // One from summer to summer has the turn of the year before it.
-        (true, false) => turned && !closed(p, now),
-    };
-    (year as u32).saturating_sub(u32::from(!opened))
+    let (now, birthday) = (p.phase(at), p.phase(0.));
+    let year = at.floor() as u32 + u32::from(now < birthday);
+    year.saturating_sub(u32::from(closed(p, now)))
+}
+
+/// The age `at` counted from the tree's first spring on, in which its wood and
+/// its fronds are dated: a year less where its birthday is in winter.
+pub(crate) fn dated(at: f64, p: &BloomParams) -> f64 {
+    at - f64::from(u8::from(closed(p, p.phase(0.))))
+}
+
+/// The year of its life in which a tree of so many `springs` last flowered, at
+/// the time `now` of the calendar year.
+#[cfg(feature = "geometry")]
+pub(crate) fn flowered(springs: u32, p: &BloomParams, now: f64) -> i64 {
+    let year = i64::from(springs) + i64::from(closed(p, now));
+    year - i64::from(now < p.opens)
 }

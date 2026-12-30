@@ -121,6 +121,12 @@
   },
   {
     "path": "crates/telperion-core/src/mesh.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Dead wood of a spring that is grown and not shown yet has not begun to wear; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh.rs",
     "site": "if ! ( at > 0 . & & at . is_finite ( ) ) | | ! ( unfolds | | self . stands ( at ) ) {",
     "classification": "algorithm",
     "reason": "Refuses a time at which the session's tree does not stand; it limits no generated population."
