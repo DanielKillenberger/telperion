@@ -61,6 +61,38 @@ async function open(kind) {
   } };
 }
 
+/** A visitor reports the name of the tree on the screen, with the keyboard alone. */
+async function reports({ page, dialog, shot }, name) {
+  const item = page.getByRole("button", { name: "Report this name", exact: true });
+  const asking = page.locator("dialog.report-name"), reason = dialog.getByLabel("What is wrong with it?");
+  const press = async at => { await at.focus(); await page.keyboard.press("Enter"); };
+  await press(page.locator('[data-opens="menu"]'));
+  assert((await item.boundingBox()).height >= 43.5);
+  await press(item);
+  await asking.getByText(name).waitFor();
+  await page.keyboard.press("Escape");
+  await asking.waitFor({ state: "detached" });
+  assert(await item.evaluate(el => el === document.activeElement), "the focus comes back");
+  await page.keyboard.press("Enter");
+  await reason.fill("It insults a person.");
+  await shot("report");
+  const send = async () => {
+    await page.waitForTimeout(3500);
+    await press(dialog.getByRole("button", { name: "Send report", exact: true }));
+  };
+  await page.route("**/report", route => route.fulfill({ status: 503, json: { error: "Reports are not available yet" } }));
+  await send();
+  await dialog.getByRole("alert").filter({ hasText: "not available yet" }).waitFor();
+  assert.equal(await reason.inputValue(), "It insults a person.");
+  await shot("report-refused");
+  await page.unroute("**/report");
+  await send();
+  await dialog.getByText("We got your report").waitFor();
+  await shot("report-thanks");
+  await page.keyboard.press("Enter");
+  await asking.waitFor({ state: "detached" });
+}
+
 async function walk(kind) {
   const { context, page, errors, dialog, shot, click } = await open(kind);
   const phone = kind === "phone", name = `Crooked beech ${Date.now()}`;
@@ -246,6 +278,7 @@ async function walk(kind) {
   await friend.page.goto(link);
   await friend.page.getByText(name).first().waitFor();
   await stands(friend.page);
+  await reports(friend, name);
   assert.deepEqual(friend.errors, []);
   await friend.context.close();
 

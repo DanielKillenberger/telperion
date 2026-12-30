@@ -16,6 +16,8 @@ import { useFurther } from "./further";
 import { fromKept, isKept } from "./kept";
 import { card, dataUrl, whole } from "./picture";
 import { useClaimed, type Explore } from "./session";
+import { ReportName } from "../ReportName";
+import { reportable, type NamedTree } from "../report-name";
 import { photograph, useEdits } from "./edits";
 import { useFlight } from "./flight";
 import { Opening } from "./Opening";
@@ -111,6 +113,9 @@ export function Screens(p: ScreensProps) {
   live.current = params;
   const named = useMemo(() => open ? nameOf(params) : null, [open, params.family, params.library]);
   const [claimed, again] = useClaimed(params, open && !named);
+  const shown = reportable(params.library, open, claimed, named);
+  // The tree whose name is being reported, whatever the canvas shows since.
+  const [reported, report] = useState<NamedTree | null>(null);
   const row = inOrder(sheet.tiles.filter(Boolean)).filter(tile => !tile.note), at = row.findIndex(tile => (tile.find?.key ?? tile.key) === find?.key);
   const beside = (tile?: Tile) => at < 0 || !tile ? undefined
     : () => { void explore.load(tile).then(next => next && p.show(next, true)); };
@@ -217,6 +222,7 @@ export function Screens(p: ScreensProps) {
         <button disabled={!p.standing} onClick={() => { p.closeMenu(); void around(of => explore.beside(of, view)); }}>
           <Icon name="sides"/>Ages and siblings</button>
       </>}
+      {shown && <button className="report-open" onClick={() => report(shown)}>Report this name</button>}
     </>, p.tools)}
     {open && !p.still && <FindView window={stageWindow} key={find.key} phone={p.phone} picture={veil ? undefined : pictured()} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
       age={params.family.age} claimed={claimed} named={named} moved={!!find.moved} trouble={explore.trouble}
@@ -228,6 +234,7 @@ export function Screens(p: ScreensProps) {
       picture={picture} claimed={({ id, name, author, at }, { notes, sources, citations }) => live.current === claiming && p.adopt({
         ...params, preset: toFamily(params), library: { id, name, author, licence: LICENCE, provenance: { notes, sources, citations }, found: at },
       })}/>}
+    {reported && <ReportName tree={reported} close={() => report(null)}/>}
     {explore.keptOpen && <KeptDialog kept={explore.kept} close={() => explore.showKept(false)} open={one => p.show(fromKept(one), false, one)}
       drop={one => { const find = fromKept(one); explore.keepIt(find, { ...find.params, seed: one.seed }, null); }}/>}
   </>;
