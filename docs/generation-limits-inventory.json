@@ -10440,12 +10440,6 @@
     "reason": "A leaf past the last joint belongs to the last joint."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
-    "site": "if straight | | b < 2 | | b + 1 = = path . len ( ) {",
-    "classification": "algorithm",
-    "reason": "A bend needs a node before it and one after it; the first and the last stretch of a shoot are taken straight."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",

@@ -16,17 +16,16 @@
 
 ## The birch at 8 years, seen from 71 m
 
-GitHub's `three birch` is red: the step of 0.28 m groups has its outline 2.5 pixels off the full tree's, 2.38 allowed; master reads 2.1. Read on a graphics card for 25 trees, seeds 0 to 24, of which 13 to 24 were fixed before any was drawn:
+The outline of the step of 0.28 m groups may lie 2.38 pixels off the full tree's. Read on a graphics card for seeds 0 to 24, worst of eight sides, against master dd7f66232 with the conifers' crowns in both. "Turned" is the full tree beside itself, turned by 0.01 radian:
 
-| | Master | Joints |
-|---|---|---|
-| Trees whose outline misses the bar | 18 of 25 | the same 18 and the shipped one |
-| Worst of eight sides, mean of the trees | 2.41 px | 2.49 px |
-| Mean of eight sides, mean of the trees | 1.96 px | 2.01 px |
+| | Turned | Step | Added by the step | Over the bar, turned / step |
+|---|---|---|---|---|
+| Master | 1.64 px | 2.49 px | 0.85 (± 0.07) | 5 / 18 of 25 |
+| Joints | 1.61 px | 2.45 px | 0.83 (± 0.05) | 5 / 20 of 25 |
 
-- **The test was past its bar on most birches before the joints.** Master's trees run from 1.66 to 3.26 pixels, and which of them the test draws decides it. On the card the shipped tree fails on master too, by its top, 4 pixels off for 3.
-- **The joints add 0.05 pixels to the mean of the eight sides,** standard error 0.02, higher on 17 of 25: small, and perhaps not chance. On the twelve fresh trees it is 0.04 with an error of 0.025, and the worst side, which the test asks, 0.03 with an error of 0.06.
-- One tree changes by 0.2 pixels either way when its leaves move (standard deviation), as the shipped one did. Test, seed and bar are as they were.
+- **Master misses the bar on most birches,** and which one the test draws decides it. The tree it draws passes, at 2.1 pixels on GitHub.
+- **The joints change the step's worst side by -0.04 pixels** (± 0.05). The mean of the eight sides is 0.044 higher (± 0.016): small, and perhaps not chance.
+- Three quarters of the parts of the outline that lie off are within 1.5 pixels and one in a hundred is past 6: leaves that moved, none that went.
 
 ## Tests that ask in a new form
 
