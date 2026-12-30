@@ -170,7 +170,8 @@ impl Unfolded {
 
     /// The bytes it holds beyond its own.
     pub(super) fn held(&self) -> usize {
-        let limb = |l: &Uncut| size_of_val(&*l.joints) + size_of_val(&*l.held);
+        let limb =
+            |l: &Uncut| size_of_val(&*l.joints) + size_of_val(&*l.onward) + size_of_val(&*l.held);
         let limbs = self.limbs.iter().map(limb).sum::<usize>();
         let whole = size_of_val(&*self.leaf) + size_of_val(&*self.hung);
         whole + size_of_val(&*self.limbs) + limbs

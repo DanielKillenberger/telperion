@@ -89,7 +89,6 @@ pub use curve::{
 pub(crate) use fluting::SurfaceExtra;
 #[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
 pub(crate) use outline::{entered, outline};
-#[cfg(feature = "geometry")]
 pub(crate) use paths::Paths;
 #[cfg(feature = "geometry")]
 use rings::Resweep;

@@ -15,10 +15,10 @@ pub(super) struct Run {
 pub(crate) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
+    #[cfg(feature = "geometry")]
     /// How far from where it grew each run's joint is drawn
     /// (`samples::Standing::shift`). Read once the relief stands;
     /// the strands added to it later move no joint.
-    #[cfg(feature = "geometry")]
     pub shifts: std::sync::OnceLock<Vec<crate::math::Vec3>>,
     pub nodes: Vec<usize>,
     /// Endpoints of straight bearing edges. Bark relief may add girth at these
@@ -34,19 +34,16 @@ pub(crate) struct Paths {
 }
 impl Paths {
     /// The runs `tree`'s wood is drawn as, known by its nodes.
-    #[cfg(feature = "geometry")]
     pub(crate) fn of(tree: &Tree) -> Result<Self> {
         paths_with(tree, true)
     }
 
     /// The run node `node` lies on, past its foot.
-    #[cfg(feature = "geometry")]
     pub(crate) fn run_of(&self, node: usize) -> usize {
         self.node_to_path[node]
     }
 
     /// The nodes of run `id`, from the one it starts at on its bearer.
-    #[cfg(feature = "geometry")]
     pub(crate) fn path(&self, id: usize) -> &[usize] {
         &self.nodes[self.runs[id].start..self.runs[id].end]
     }
