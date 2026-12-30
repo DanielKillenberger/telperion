@@ -18,7 +18,7 @@ The host ordered the trial on 30 Dec 2026. **No engine build starts before the h
 - **R3:** The cover changes by degree along any blend of two species, with no step and no branch for conifers.
 - **R4:** Every shipped preset and every start of the tree maker is shown before and after at 40 years and at its own age, and the host judges them. A preset whose picture changes is accepted only when it is as good as before or better. Where the drawn leaf should stay as large as it is, the preset's row is restated as its old value times its cover.
 - **R5:** Hinoki, sugi, red cedar and giant sequoia at 40 years, three seeds, stand within the leaf area over ground published for them where there is one, or the report says by how much they miss it.
-- **R6:** Leaf triangles and frame time of the trees that gain most stand beside the Norway spruce, measured when the host says the machine is quiet. A near hinoki costs at most twice the spruce (host, 29 Dec 2026), or the host is shown both. Growing the shipped presets takes no longer than today.
+- **R6:** Leaf triangles and frame time of the trees that gain most stand beside the Norway spruce, measured when the host says the machine is quiet. A near hinoki costs at most twice the spruce (host), or the host is shown both. Growing the shipped presets takes no longer than today.
 - **R7:** Measuring the cover costs under a tenth of a second for each species, or it is kept with the shoot. The wasm stays under its size.
 
 ## Boundaries
