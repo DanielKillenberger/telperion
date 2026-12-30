@@ -8,11 +8,25 @@
 | Leaves | 289,285, same | 31,670, same | 4,864, same |
 | Points of wood | 59,877, same | 34,121, same | 57,781, same |
 
-- **Browser engine:** 1,940,913 to 1,948,539 bytes.
+- **Browser engine:** 1,940,972 to 1,948,726 bytes, against master 7000c2a55.
 - **Card, eight near trees:** 5.08 to 5.31 ms at full detail, 1.9 % more at a quarter of it. Nothing is added past the tier that draws a scar.
 - **Leaves at a joint, of 81 looked at:** beech 79, oak 60, maple 58, birch 44, willow 30. The rest are over what a joint takes and stand where they stood.
 - **A birch cut again in a later year keeps its leaves** on 19 of 24 trees, 19 asked. With the leaves over the cap sent to the next free joint it was 7 of 24, so they stay.
 - **The build's time** is in the pull request, taken on a quiet machine.
+
+## The birch at 8 years, seen from 71 m
+
+GitHub's `three birch` is red: the step of 0.28 m groups has its outline 2.5 pixels off the full tree's, 2.38 allowed; master reads 2.1. Read on a graphics card for 25 trees, seeds 0 to 24, of which 13 to 24 were fixed before any was drawn:
+
+| | Master | Joints |
+|---|---|---|
+| Trees whose outline misses the bar | 18 of 25 | the same 18 and the shipped one |
+| Worst of eight sides, mean of the trees | 2.41 px | 2.49 px |
+| Mean of eight sides, mean of the trees | 1.96 px | 2.01 px |
+
+- **The test was past its bar on most birches before the joints.** Master's trees run from 1.66 to 3.26 pixels, and which of them the test draws decides it. On the card the shipped tree fails on master too, by its top, 4 pixels off for 3.
+- **The joints add 0.05 pixels to the mean of the eight sides,** standard error 0.02, higher on 17 of 25: small, and perhaps not chance. On the twelve fresh trees it is 0.04 with an error of 0.025, and the worst side, which the test asks, 0.03 with an error of 0.06.
+- One tree changes by 0.2 pixels either way when its leaves move (standard deviation), as the shipped one did. Test, seed and bar are as they were.
 
 ## Tests that ask in a new form
 
