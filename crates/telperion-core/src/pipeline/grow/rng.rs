@@ -20,8 +20,7 @@ pub fn key_mix(a: u64, b: u64, c: u64, d: u64) -> u64 {
     splitmix64(h ^ splitmix64(d))
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), inline)]
-#[cfg_attr(target_arch = "wasm32", inline(never))]
+#[inline]
 pub fn unit_f64(key: u64) -> f64 {
     // Top 53 bits in [0, 1).
     let bits = splitmix64(key) >> 11;
@@ -83,7 +82,6 @@ pub fn from_f32(a: [f32; 3]) -> V3 {
 }
 
 /// Orthonormal fallback vector perpendicular to unit vector `h`.
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub fn any_perp(h: V3) -> V3 {
     let ref_v = if h[2].abs() < 0.9 {
         [0.0, 0.0, 1.0]

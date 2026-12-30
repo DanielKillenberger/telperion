@@ -326,14 +326,12 @@ impl Arena {
         &self.cohorts[start..end]
     }
 
-    #[cfg_attr(not(target_arch = "wasm32"), inline)]
-    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    #[inline]
     pub fn seg_leaf_area(&self, idx: usize) -> f64 {
         self.seg_cohorts(idx).iter().map(|c| c.leaf_area).sum()
     }
 
-    #[cfg_attr(not(target_arch = "wasm32"), inline)]
-    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    #[inline]
     pub fn seg_fine_vol(&self, idx: usize) -> f64 {
         self.seg_cohorts(idx).iter().map(|c| c.wood_vol).sum()
     }

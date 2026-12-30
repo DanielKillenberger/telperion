@@ -242,13 +242,11 @@ fn mix64(mut z: u64) -> u64 {
 pub mod contract {
     use super::mix64;
 
-    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn child(key: u64, part: u64) -> u64 {
         let step = mix64(part.wrapping_add(0x6a09_e667_f3bc_c909));
         mix64(key.rotate_left(23) ^ step)
     }
 
-    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn draw(key: u64) -> u64 {
         mix64(key ^ 0xd1b5_4a32_d192_ed03) >> 11
     }

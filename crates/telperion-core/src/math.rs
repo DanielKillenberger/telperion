@@ -186,7 +186,6 @@ pub(crate) fn ranked_whole(mut keyed: Vec<(u64, usize)>) -> Vec<usize> {
     keyed.into_iter().map(|k| k.1).collect()
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub fn smoothstep(low: f64, high: f64, x: f64) -> f64 {
     if high <= low {
         return if x < low { 0.0 } else { 1.0 };
