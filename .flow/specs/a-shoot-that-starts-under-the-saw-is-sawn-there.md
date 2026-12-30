@@ -26,6 +26,7 @@ Measured in the core on 30 Dec 2026, on the oak of 25 years and seed 1 whose cut
 - Builder: nothing hangs on a foot. What it bore falls.
 - Builder: a later cut that leaves the bearer as it stands leaves its feet too, even one that reaches into the stump and through a foot.
 - Review, declined: on the stump a foot keeps the wind limb of its shoot. So does every sawn stub in the C library; only a fallen piece is told where its limbs were parted.
+- Review, declined: a shoot may have a joint less than 0.1 mm before the cut and bend there from steep to almost level. Its slant is then read before the joint, and its end could reach past the face. That takes a cut within 0.1 mm of a sharp bend; the shoot would show an open edge there, where before this change it stood out whole.
 
 ## Acceptance Criteria
 
