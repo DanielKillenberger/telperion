@@ -59,6 +59,30 @@ At the widest groups all of 12 cypresses were short at their middle, by 11 to 29
 
 Making the groups takes 226 ms for a birch of 128,460 leaves (211 before), 83 ms for an oak (70), 107 ms for a beech (94) and 554 ms for a spruce (613), once a tree.
 
+## A birch one walks up to
+
+A near tree has two values that the renderer moves together, how full its crown is and how far its detail is in. `a_birch_one_walks_up_to_takes_no_step` moved the second alone, from a crown already full, and read 0.244 of the picture on master and 0.258 here at the first moment, over 12 birches 0.265 and 0.276 in the mean. No walk shows that state. Moved together, the arrival is 0.005 to 0.008. What was real is that a crown that fills up evenly changes its groups' width, the fourth root of its share, nearly all at the start. It now fills up by the fourth power of the way (30 Dec 2026):
+
+| Largest change in a twentieth of the way | Even share | Even width |
+|---|---|---|
+| The test's own birch, limit 0.16 | 0.217 | 0.148 |
+| 12 birches | 0.197 to 0.266 | 0.125 to 0.165 |
+| The same, over 0.16 | 12 of 12 | 3 of 12 (0.163, 0.165, 0.165) |
+| Oregon white oak, Norway spruce, Sargent cherry in bloom | 0.081, 0.039, 0.061 | the same |
+
+On the way out each reads what it does on the way in. Cover on the 12 birches is 0.97 to 1.025 of the far tree's.
+
+Time of the card for a stand of eight near trees, 1280 x 720 on an RTX 3080, median of six medians of 15 frames in turns: a tenth in 2.01 and 1.92 ms, a quarter 2.60 and 2.19, half 3.55 and 3.47, three quarters 4.15 and 4.13, all the way 5.62 and 5.57.
+
+Two places set the two values apart. Change of the picture at a quarter, half, three quarters and 0.95 of the way, the birch:
+
+| | Even share | Even width |
+|---|---|---|
+| A tree leaves the near tier while its detail is still in | 0.18, 0.02, 0.07, 0.20 | 0.04, 0.02, 0.07, 0.20 |
+| A tree is grown again on its way in, and its detail is in at once | 0.25, 0.23, 0.23, 0.12 | 0.26, 0.20, 0.23, 0.12 |
+
+Both steps were there before.
+
 ## Scots pine, whole tree in view (seed 1, against `6322978c9`)
 
 The largest change of the seven: 4379 forks before, 5116 now (+17 %; seed 2 from 3391 to 4217, +24 %), as longer shoots have more joints; the 17832 shoots off its limbs are the same in number.
