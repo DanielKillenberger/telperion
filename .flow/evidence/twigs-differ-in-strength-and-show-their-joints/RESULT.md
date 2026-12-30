@@ -81,7 +81,7 @@ Two places set the two values apart. Change of the picture at a quarter, half, t
 | A tree leaves the near tier while its detail is still in | 0.18, 0.02, 0.07, 0.20 | 0.04, 0.02, 0.07, 0.20 |
 | A tree is grown again on its way in, and its detail is in at once | 0.25, 0.23, 0.23, 0.12 | 0.26, 0.20, 0.23, 0.12 |
 
-Both steps were there before.
+Both steps were there before. A birch of 6 years, the kind that is grown again in play, is grown again at 0.42, 0.39, 0.23 and 0.06, the same with either law; on its way in it changes by at most 0.13 with both.
 
 ## Scots pine, whole tree in view (seed 1, against `6322978c9`)
 
