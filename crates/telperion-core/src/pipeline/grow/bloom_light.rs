@@ -5,7 +5,7 @@
 use super::arena::Arena;
 use super::light::LightField;
 use super::trait_curves::smoothstep;
-use crate::{tree::Tree, Error, Result};
+use crate::{math::ranked, tree::Tree, Error, Result};
 
 /// The shares of the light on the plant's well-lit shoots at which a shoot
 /// forms no flower bud, and from which it forms as many as any. Apple needs
@@ -46,7 +46,7 @@ impl Lit {
             limbs[i] = light.sample(s.midpoint_v3());
             leaves.push((limbs[i], arena.seg_leaf_area(i)));
         }
-        let mark = well_lit(&mut leaves);
+        let mark = well_lit(&leaves);
         Ok(Self { limbs, mark })
     }
 
@@ -78,10 +78,13 @@ pub(super) fn on_nodes(
 
 /// The least light on the best-lit `WELL_LIT` of the leaves, of each limb's
 /// light and leaf area.
-pub(super) fn well_lit(leaves: &mut [(f64, f64)]) -> f64 {
-    leaves.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
-    let mut left = WELL_LIT * leaves.iter().map(|l| l.1).sum::<f64>();
-    let marks = leaves.iter().find(|l| {
+pub(super) fn well_lit(leaves: &[(f64, f64)]) -> f64 {
+    // The best lit first; of those lit alike, the one with the most leaf.
+    let leafy = ranked(leaves.iter().zip(0..).map(|(l, i)| (-l.1, i)));
+    let lit = ranked(leafy.iter().zip(0..).map(|(&i, n)| (-leaves[i].0, n)));
+    let sorted = || lit.iter().map(|&n| leaves[leafy[n]]);
+    let mut left = WELL_LIT * sorted().map(|l| l.1).sum::<f64>();
+    let marks = sorted().find(|l| {
         left -= l.1;
         left <= 0.0
     });

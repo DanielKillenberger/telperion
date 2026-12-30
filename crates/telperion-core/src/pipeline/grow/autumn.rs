@@ -10,7 +10,7 @@ use super::light::{LightField, CELL};
 use super::sag::SaggedPose;
 use super::traits::Traits;
 use super::twigs::{bearing, crown_reach, lengths, Bearer, LaidBy, Limb};
-use crate::{foliage::CanopyParams, tree::Tree, Error, Result};
+use crate::{foliage::CanopyParams, math::ranked_whole, tree::Tree, Error, Result};
 use std::sync::Arc;
 
 /// A limb last year's flowers could stand on.
@@ -254,17 +254,20 @@ fn flowered(arena: &Arena, light: &LightField, along: bool) -> Result<Vec<Flower
             *end = false;
         }
     }
-    let segs = || arena.segs.iter().enumerate();
-    let flower = || segs().filter(|(i, s)| s.alive() && (ends[*i] || along));
-    let mut all = room(flower().count())?;
-    all.extend(flower().map(|(i, s)| Flowered {
-        key: s.key,
-        lit: lit.share(i) as f32,
-        radius: (s.section / std::f64::consts::PI).sqrt() as f32,
-        buds: s.dormant_buds as f32,
-        ended: ends[i],
+    let segs = arena.segs.iter().enumerate();
+    let flower = segs.filter(|(i, s)| s.alive() && (ends[*i] || along));
+    let order = ranked_whole(flower.map(|(i, s)| (s.key, i)).collect());
+    let mut all = room(order.len())?;
+    all.extend(order.into_iter().map(|i| {
+        let s = &arena.segs[i];
+        Flowered {
+            key: s.key,
+            lit: lit.share(i) as f32,
+            radius: (s.section / std::f64::consts::PI).sqrt() as f32,
+            buds: s.dormant_buds as f32,
+            ended: ends[i],
+        }
     }));
-    all.sort_unstable_by_key(|b| b.key);
     Ok(all)
 }
 
