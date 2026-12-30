@@ -14,9 +14,17 @@ const tree = buildThreeTree(engine.build(family, outputs), family); // the opene
 
 **Without `open`, `build` takes a tree saved with 0.7.0 and says nothing, but draws another leaf where the leaf has lobes.** Lobes can now end pointed or round, and a file that does not say which gets pointed ones. An oak then has pointed lobes and 16 % more leaves. `open` knows that the old lobes were round. If you already open your trees, as 0.7.0 asked for older ones, there is nothing to do.
 
+A tree saved with 0.8.0 does not open in 0.7.0, which refuses parameters it does not know. Update every place that reads your trees, a server too, before you save new ones.
+
 If you write a lobed leaf by hand, with `lobeCount` above 0 and `palmate` at 0, set `element.lobeBluntness` to 1 to keep it round.
 
 The TypeScript type `Family` asks for 27 new numbers, in `canopy`, `element`, `bloom` and `traits.form`. An object you wrote out in full no longer compiles: start from `presetById(...)` or `engine.open(...)` and change what you like. When the code runs, `build` takes the defaults for those you leave out. `Diagnostics` has a required `prickleReference`, which you notice only where you write such an object yourself, as in a test.
+
+## If you store what `build` returns
+
+**Build stored outputs again**, from the family opened with `engine.open`. `output.maps.leaf` holds 24 numbers, where it held 20, and the engine refuses the old 20: the `ready` of a tree that `buildThreeTree` makes from such an output rejects. The same goes for a `maps.leaf` you kept for `bakeMaps` or `engine.bake`. `output.maps.bark` has its 16 numbers as before.
+
+If you read the leaf's `outline` (`FoliageAnatomy`) for a shader of your own: it has twelve numbers, where it had eight. The new four stand at the end: `mainVeins`, `lobeBluntness`, `cordation`, `acumination`. Code that types it with eight no longer compiles.
 
 ## If you cut trees in three.js
 
@@ -93,12 +101,14 @@ float share = FruitPlaces.w > 0.0 ? TelperionPlaceOf(FruitTex, FruitPlaces, int(
 
 A material that reads neither the season nor float 6 needs no change.
 
-## If you draw a tree's autumn or winter through C
+## If you draw through C
 
 A year's shoots now grow when its buds open, not on 1 January or after midsummer. `telperion_session_build_mesh` shows a tree as it stands at an age, so **it refuses an autumn or winter day whose next spring the session has already grown**, which `telperion_session_step_year` does.
 
 - For the seasons of the year a session has just grown, call `telperion_session_build_seasonal_mesh`. It takes any time of that year, as before. The Unreal plugin already does.
 - An age of `0` still means the tree as it stands now.
+
+`telperion_mesh_organ_opening_draws` can give up to 2 on a palm that flowers all year, where every flower was under 1. Do not clamp or refuse those. A shared stalk is still -1.
 
 ## What looks different
 

@@ -33,6 +33,9 @@ The pull request that raises the version to 0.8.0 takes minutes. The package has
 - **The beech's plainer leaf (#533) stood in no entry.** It has one now, and so have the Studio's wind (#546), the tree maker (#526, #531, #535, #561) and #575.
 - The order is what must change, what looks different, what is new, what it costs, and what is not in the npm package, which 0.7.0 had last too.
 
+- **The zip cannot be built from `dd7f66232` (R5).** `TelperionFruit.cpp` calls `GetTransientPackage()` without including `UObject/Package.h`, which the target of a packaged game refuses. The script stopped, left no zip and removed its work folder. Script and page agree otherwise. The include is the host's to place; the zip is tried again after it.
+- **An output stored with 0.7.0 is refused**: 20 numbers in `maps.leaf` where 24 are wanted, in words that still say twenty. The guide says to build it again.
+
 ## Outcome
 
 - **R1:** the packed file in an empty project, built with vite and drawn in headless Chromium on the card, because the session's browser draws in software and never came back from the page's loop. The first tree, the forest of 300 spruces, an oak felled at 1.2 m (a piece of 695 kg and one of light twigs, which fell; an empty list where the plane met no wood) and trees saved with 0.7.0, opened. Four pictures looked at, no error of Telperion's in the console.

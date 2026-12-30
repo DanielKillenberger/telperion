@@ -34,6 +34,7 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 **If you give a tree kept as JSON straight to `build`, put `engine.open` before it.** `build` still takes a whole tree saved with 0.7.0, and says nothing, but a leaf with lobes comes out wrong: an oak's lobes are pointed instead of round, and it bears 16 % more leaves. `open` keeps the leaf. A Japanese maple and a weeping willow differ too, by 1 %; the other eight trees of the package come out the same either way. [What to change](docs/migration-0.8.0.md#trees-you-saved).
 
 - **The TypeScript type `Family` asks for 27 new numbers**, so an object you wrote out in full no longer compiles. Start from `presetById` or `engine.open`.
+- **An output of `build` that you stored has to be built again.** Its `maps.leaf` has 24 numbers now, where it had 20, and the engine refuses the old ones. [What to change](docs/migration-0.8.0.md#if-you-store-what-build-returns).
 
 #### Play starts at once in Unreal
 
@@ -46,7 +47,7 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 
 #### Trees in Unreal bear their fruit
 
-**Cherries, coconuts, pods and cones now show in Unreal in the season they show in the browser.** This is for the Unreal plugin. Until now it drew the flowers alone. **You change something only if your flowers have a material of your own that reads the season.**
+**Cherries, coconuts, pods and cones now show in Unreal in the season they show in the browser.** This is for the Unreal plugin. Until now it drew the flowers alone. **You change something only if your flowers have a material of your own that reads the season or the length of the stalks.**
 
 - **Fruit grows, ripens and falls as you move the season**, and its stalk bends under it. A cut or fallen piece keeps its fruit.
 - **Cones hang closed and green, open when they are ripe**, and stay for as many years as the family says. A family states its cones' colour with `/material/fruitRed`, `fruitGreen` and `fruitBlue`; the default is a cherry's red.
@@ -286,7 +287,7 @@ This is for a single tree in Telperion's own renderer; a forest looks as before 
 
 #### You can report an offensive tree name
 
-Open a tree that somebody added or claimed, and choose the report under **Tree actions**. You can add a reason. A report changes and hides nothing by itself, and nothing is kept about who sent it.
+Open a tree that somebody added or claimed, and choose the report under **Tree actions**. You can add a reason. A report changes and hides nothing by itself, and does not say who sent it. So that nobody sends too many, a scrambled trace of the sender's address is kept apart from it for a while.
 
 ## 0.7.0
 
