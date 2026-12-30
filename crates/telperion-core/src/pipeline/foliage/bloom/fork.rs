@@ -181,7 +181,7 @@ pub(super) fn bend(
 }
 
 /// `v` turned as `from` turns to `to`.
-fn turned(v: Vec3, from: Vec3, to: Vec3) -> Vec3 {
+pub(super) fn turned(v: Vec3, from: Vec3, to: Vec3) -> Vec3 {
     let cross = from.cross(to);
     if cross.length_squared() < 1e-24 {
         return v;

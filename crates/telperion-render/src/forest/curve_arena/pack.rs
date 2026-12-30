@@ -22,6 +22,8 @@ fn next_curve_page_gen() -> u64 {
 /// Matches `COARSE.min_wood_radius` (`14 mm`) while allowing `Detail::FULL`
 /// trees in tests/benchmarks to skip tens of thousands of fine shoot twigs.
 pub(crate) const WOOD_CURVE_MIN_RADIUS: f64 = 0.014;
+/// The widest end of a span that is drawn as a shoot, and closed as one.
+const SHOOT_MAX_RADIUS: f64 = 0.025;
 pub(super) const SIMPLIFY_ERROR_M: f64 = 0.004;
 pub(super) const DETAIL_SIMPLIFY_ERROR_M: f64 = 0.002;
 pub(super) const MAX_SPAN_M: f64 = 2.5;
@@ -282,16 +284,26 @@ pub(super) fn interpolate(
 /// The heights a packed trunk's last span runs between, low then high.
 /// A cut may not cross that span: the tessellator draws the wood between a
 /// cut and the top of the span it crosses from the trunk's next span
-/// (`fell_segment` in `forest_curve.wgsl`), and this one has none.
+/// (`fell_segment` in `forest_curve.wgsl`), and this one has none. The strip
+/// that closes a stout end (`closed`) counts with the span it closes.
 pub(crate) fn trunk_top(
     points: &[CurvePointGpu],
     segments: &[CurveSegmentGpu],
 ) -> Option<[f32; 2]> {
     let trunk = |s: &&CurveSegmentGpu| s.flags & (FLAG_TRUNK | FLAG_SURFACE_ROOT) == FLAG_TRUNK;
-    let last = segments.iter().filter(trunk).last()?.p0 as usize;
-    let y = |p: usize| points.get(p).map(|point| f32::from_bits(point[1]));
-    let (a, b) = (y(last)?, y(last + 1)?);
-    Some([a.min(b), a.max(b)])
+    let mut down = segments.iter().filter(trunk).rev().map(|s| s.p0 as usize);
+    let last = down.next()?;
+    let closes = points.get(last + 1)?[3] & 0x7fff_ffff == 0;
+    let first = match down.next() {
+        Some(before) if closes && before + 1 == last => before,
+        _ => last,
+    };
+    let span = points.get(first..last + 2)?;
+    let y = span.iter().map(|point| f32::from_bits(point[1]));
+    Some([
+        y.clone().fold(f32::MAX, f32::min),
+        y.fold(f32::MIN, f32::max),
+    ])
 }
 
 /// The packed trunk's axis, foot to top, as `[x, y, z]` in the tree's own
@@ -357,6 +369,8 @@ pub(crate) fn pack_tree_curve(
         let fillet = curve.fillet(run.first);
         let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
+        let closed = closed(run, src);
+        let src = closed.as_deref().unwrap_or(src);
         let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y, sites, fillet, false);
         if kept.len() < 2 {
             continue;
@@ -420,13 +434,40 @@ fn drawn(run: &CurveRun) -> (usize, usize) {
     (first + usize::from(run.fibre && run.count > 2), end)
 }
 
+/// `points` with one more just past the last, where `run` ends in a face or
+/// wider than a shoot does, whose own emitter closes it: a strip is drawn to it
+/// from the last ring, or one would see into the wood there. A whole trunk's top
+/// lies in its crown.
+fn closed(run: &CurveRun, points: &[CurvePoint]) -> Option<Vec<CurvePoint>> {
+    /// The shader draws no span of no length.
+    const PAST: f64 = 1e-3;
+    let end = *points.last()?;
+    let faced = run.cut || run.section.is_some();
+    let least = if faced {
+        WOOD_CURVE_MIN_RADIUS
+    } else {
+        SHOOT_MAX_RADIUS
+    };
+    if run.root || (run.trunk && !faced) || end.radius < least {
+        return None;
+    }
+    let mut out = points.to_vec();
+    out.push(CurvePoint {
+        centre: end.centre + end.normal.cross(end.binormal) * PAST,
+        along: end.along + PAST,
+        radius: 0.0,
+        ..end
+    });
+    Some(out)
+}
+
 fn pack_full_curve(
     curve: &Curve,
     run_to_limb: &[u32],
     links: &[u32],
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     let mut points = Vec::new();
-    let mut segments = Vec::new();
+    let mut segments: Vec<CurveSegmentGpu> = Vec::new();
     let mut directory = super::sites::Directory::default();
     let collar_rise = pack_collars(curve, &mut points, true);
     // Preserve the real bearer station even on a dead-straight span.
@@ -477,6 +518,8 @@ fn pack_full_curve(
         let fillet = curve.fillet(run.first);
         let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
+        let closed = closed(run, src);
+        let src = closed.as_deref().unwrap_or(src);
         let shoot = !links.is_empty()
             && !run.root
             && run.section.is_none()
@@ -541,7 +584,14 @@ fn pack_full_curve(
             let collar = lock_y > 0. && a.centre.y.min(b.centre.y) < lock_y;
             let weld =
                 pair[1] + 1 < src.len() && fillet.is_some_and(|f| f.overlaps(a.along, b.along));
-            if shoot && b.radius <= 0.025 && !collar && !weld {
+            // What closes an end has the sides of the span it closes.
+            let own = match segments.last() {
+                Some(before) if closed.is_some() && pair[1] + 1 == src.len() => {
+                    super::sites::is_shoot(before.flags)
+                }
+                _ => b.radius <= SHOOT_MAX_RADIUS && !collar && !weld,
+            };
+            if shoot && own {
                 flags |= super::sites::SHOOT;
             }
             segments.push(CurveSegmentGpu {

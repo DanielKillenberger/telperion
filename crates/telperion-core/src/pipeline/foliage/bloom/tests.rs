@@ -12,7 +12,7 @@ const STALKS: usize = PEDICELS + (2 * (3 + 5 + RINGS) + SIDES / 2 * RINGS) as us
 const PEDICELS: usize = (SIDES / 2 * (4 + 4 + 5) + SIDES * 7) as usize;
 
 /// A stem of `count` nodes a metre apart, each a tip bloom of `share`.
-fn stem(count: u32, share: f64) -> Tree {
+pub(super) fn stem(count: u32, share: f64) -> Tree {
     let mut nodes = vec![Node::root()];
     let mut blooms = Vec::new();
     for i in 1..=count {
