@@ -951,3 +951,43 @@ With the remaining card time, check each pose again on the same stopped page tic
 The second review found that the ordinary valley still received a 14 cm noise band in the waterline distance before the water shader ran. Apply it only on the woodland floor, before multiplying by the shoreline mask as before.
 
 29 Dec 2026. Compare the actual WGSL waterline expressions on the same GPU, with the terrain noise functions and a scalar replacing the woodland uniform. On a 256 × 256 grid use (0.043x − 4, 0.063y + 37) in metres. For row-major index i, water cover is ((47i) mod 257) / 256 and footprint in metres is 0.001 × (1 + (11i mod 160)). Before the fix the current valley differed from the base `cbdbaf723` at 50,975 of 65,536 samples, up to 0.15333 m. After the fix, zero differences against the base in ordinary mode and zero against `ac198b0e8` in woodland mode. This checks the scalar distance, not the entire reflection. The release WebGPU module passed the eight-tree live run including asynchronous promotions during growth. Two generation guards and 25 focused renderer checks passed including shader size and validation. The timing measurements above precede the uniform guard.
+
+## Cold creek entry
+
+30 Dec 2026. The draft uses the [planting](../../../crates/telperion-render/src/forest/landscape/creek.json)
+and [scene](../../../apps/landscape/creek.json) on the landscape page.
+The original creek.json above remains the historical input to those comparisons.
+The new stand uses the current family rows, 25 m neighbourhoods of up to
+eight competitors, and the close plane and birch. No other tree borrows
+their growth. The valley remains the default.
+
+Two CPU-only browser runs on three shared cores took about 152 and 116 s
+through 8,615 years and 153 final packs. The repeated packets matched byte
+for byte. The second run accumulated 94.74 worker-seconds awaiting growth
+and 168.16 awaiting packs. These count dispatch to reply including scheduling,
+overlap each other, and exclude drawing. They are not eight-core results.
+The 153 base packets took 258,260,058 bytes, 201,437,739 with gzip and
+183,133,510 with Brotli quality 5 per tree. The latter needs 29.30 s at
+50 Mbit/s before 1,112,870 bytes of replay data, page or close detail.
+
+An earlier separate trial kept eleven individuals and reused sixteen others
+at the remaining positions. It loaded 28.50 MB in total. The first eight-core
+run timed out in a throttled process group. The host then measured 6.78, 6.71
+and 7.31 s on eight cores without that throttle. That trial used prepared
+packets, concurrent delivery and nine near meshes, and a different renderer
+revision. It does not meet the requirement for individual trees.
+
+Near first has a dependency. Tracing the nine previously requested close
+meshes backwards through each year's recorded neighbours reaches all 153
+seeds and 6,884 of their 8,615 years. Only their display packs can simply
+wait. A replay of the second run's observed job durations, with the same
+year barriers and the pool's alternating worker assignments, put all trees
+at 114.27 s on three workers (observed last packet 114.87 s), 77.09 on
+seven and 74.39 on eight. Postponing all but the nine packs gave
+41.64 / 23.76 / 21.55 s to those nine and 98.24 / 55.01 / 45.47 to all.
+These are scheduling estimates under load. They leave out re-growing trees
+released before packing, or the memory needed to hold them. They do not
+predict a quiet machine or prove that an incomplete bank can be shown.
+
+Local checks on the draft. The creek planting check, shader and compile-size
+guards, generation-limit guard, TypeScript check and both creek tests passed.

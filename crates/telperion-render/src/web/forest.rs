@@ -30,6 +30,7 @@ use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::par
 
 /// Trunk carvings on placed trees and the valley's gift clearings.
 mod carving;
+mod creek;
 /// Picking, cutting and felling trees.
 mod felling;
 /// The near trees' sway, stepped in a worker.

@@ -97,6 +97,20 @@ The host asks that each fallen blade keep its family’s size and outline, inclu
 
 - At the accepted picture of 29 Dec, keep the same light, sampling and planting. The host asks to save at least one millisecond without a visible change. Measure candidates, compare full-size differences, then test three walks in one quiet turn. The [grass cost study](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#paying-for-the-grass) includes discarded candidates.
 
+### Opening the creek, 30 Dec 2026
+
+The owner chose the creek for the landscape. Keep the existing route as
+the default until the owner sees the new view. The draft opts in with
+`/landscape?creek`. Grow all 153 individuals under their neighbours and
+start at eye height facing the bend, including on portrait screens. A
+visitor may walk when the full picture and its near detail have settled.
+
+Measure a cold visit at 50 Mbit/s on eight cores against 10 seconds and
+35 MB. Record the first complete picture and last tree separately, and
+separate network, growth, packing and placement costs where they overlap.
+Reusing individuals remains a measurement only. See the [cold entry
+evidence](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#cold-creek-entry).
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.

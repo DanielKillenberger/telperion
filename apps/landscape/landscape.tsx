@@ -56,10 +56,11 @@ function parseInitialParams() {
   const params = new URLSearchParams(window.location.search);
   const phone = phoneScreen();
   const forest = forestStart(Number(params.get("density")), phone);
-  const bench = params.get("bench") === "1";
-  const raw = params.get("gift");
+  const creek = params.has("creek");
+  const bench = !creek && params.get("bench") === "1";
+  const raw = creek ? null : params.get("gift");
   const gift = raw && /^[0-9a-f-]{36}$/.test(raw) ? raw : null;
-  return { ...forest, bench, gift, phone };
+  return { ...forest, bench, gift, phone, creek };
 }
 
 interface BenchFrameSample {
@@ -96,7 +97,7 @@ function LandscapeViewer() {
   if (initialRef.current === null) {
     initialRef.current = parseInitialParams();
   }
-  const { density: initialDensity, workers, phone } = initialRef.current;
+  const { density: initialDensity, workers, phone, creek } = initialRef.current;
   const smallest = phone ? 8 : 64;
   const benchEnabled = initialRef.current.bench;
   const finderGift = initialRef.current.gift;
@@ -120,7 +121,7 @@ function LandscapeViewer() {
   const buildTokenRef = useRef<number>(0);
   const growthRef = useRef(growthMetrics());
   const loadingRef = useRef<boolean>(true);
-  const tourPlayingRef = useRef(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const tourPlayingRef = useRef(!creek && !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const tourTimeRef = useRef(opening);
   const durationRef = useRef<number>(DEFAULT_DURATION_S);
   const resumeBlendRef = useRef<ResumeBlend | null>(null);
@@ -133,7 +134,7 @@ function LandscapeViewer() {
 
   // Planted gift trees, fetched once; a valley that cannot reach them grows without.
   const giftsRef = useRef<Promise<readonly ValleyGift[]> | null>(null);
-  giftsRef.current ??= fetchGifts(AbortSignal.timeout(4000), finderGift !== null);
+  giftsRef.current ??= creek ? Promise.resolve([]) : fetchGifts(AbortSignal.timeout(4000), finderGift !== null);
 
   const [error, setError] = useState<string | null>(null);
   const [density, setDensity] = useState<LandscapeDensity>(initialDensity);
@@ -245,9 +246,14 @@ function LandscapeViewer() {
       try {
         const args = [pool, count, isCurrent, report, specIdsRef.current] as const;
         const gifts = giftsRef.current!;
-        const done = benchEnabled
-          ? await loadValleyForest(await renderer, ...args, gifts)
-          : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined, gifts);
+        const done = creek
+          ? await (await import("./creek")).growCreek(Promise.resolve(renderer), pool, isCurrent,
+              specIdsRef.current, growthRef.current, current => report({
+                label: "Growing the wood", current, total: 100,
+              }))
+          : benchEnabled
+            ? await loadValleyForest(await renderer, ...args, gifts)
+            : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined, gifts);
         if (done && isCurrent()) loadingRef.current = false;
       } catch (e) {
         if (isCurrent()) {
@@ -255,7 +261,7 @@ function LandscapeViewer() {
         }
       }
     },
-    [benchEnabled, failFatal],
+    [benchEnabled, creek, failFatal],
   );
 
   const pauseForFreeFly = useCallback(() => {
@@ -299,13 +305,14 @@ function LandscapeViewer() {
     let stopWatching: (() => void) | undefined;
 
     const resizeCanvas = () => {
-      sizeCanvas(canvas, MAX_PIXEL_RATIO, MAX_CANVAS_PIXELS);
+      sizeCanvas(canvas, MAX_PIXEL_RATIO, creek ? 2560 * 1440 : MAX_CANVAS_PIXELS);
       if (readyRef.current) rendererRef.current?.resize(canvas.width, canvas.height);
     };
 
     const start = async () => {
       try {
-        await loadModule();
+        const [, bank] = await Promise.all([loadModule(), creek ? import("./creek") : undefined]);
+        if (bank) performance.mark("creek-module");
         if (disposed) return;
         const len = WebForestRenderer.landscapeDuration();
         durationRef.current = len;
@@ -323,6 +330,7 @@ function LandscapeViewer() {
           return;
         }
         rendererRef.current = created;
+        if (bank) performance.mark("creek-device");
         stopWatching = watchDevice(canvas, () => failFatal("the GPU device was lost"));
         const nearWind = new NearWind(created, (err) => failFatal(err.message));
         nearWindRef.current = nearWind;
@@ -331,7 +339,13 @@ function LandscapeViewer() {
         // Request at 110 normalized px, start the detail glide at 121, full at 275.
         created.setTierPolicy(16, 220, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
-        if (Object.keys(sceneRowRef.current).length) {
+        if (bank) {
+          const pose = bank.creekPose(canvas.height > canvas.width);
+          cameraRef.current = cameraFromPose(pose);
+          created.setScene(JSON.stringify(bank.creekLight));
+          created.setWindField(true);
+          applyPose(created, pose);
+        } else if (Object.keys(sceneRowRef.current).length) {
           created.setScene(JSON.stringify(sceneRowRef.current));
           created.setWindField(windField);
           syncCamera(cameraRef.current);
@@ -362,6 +376,8 @@ function LandscapeViewer() {
         let skippedFrames = 0;
         // One pose of the near trees a picture, not one a tick.
         let askedWind = false;
+        let settledSince = 0;
+        let entering = creek;
         let heroUploads = 0;
         const recentRafMs: number[] = [];
 
@@ -380,7 +396,7 @@ function LandscapeViewer() {
           }
 
           try {
-            if (MOVE_KEYS.some((k) => keysRef.current.has(k))) {
+            if (!entering && MOVE_KEYS.some((k) => keysRef.current.has(k))) {
               pauseForFreeFly();
               const moved = flyStep(cameraRef.current, keysRef.current, dtSec, "look");
               if (moved !== cameraRef.current) syncCamera(moved);
@@ -546,7 +562,18 @@ function LandscapeViewer() {
               skippedFrames += 1;
             } else {
               // Growing can report progress before WebGPU has drawn even the ground.
-              if (totalFrames - skippedFrames === 1) setPresented(true);
+              if (!creek && totalFrames - skippedFrames === 1) setPresented(true);
+              if (entering && !loadingRef.current) {
+                const busy = hadPending || inFlightRef.current.size || ready.length ||
+                  active.wantedHeroes().length;
+                // Let the final near meshes finish their 0.6 second detail glide.
+                settledSince = busy ? 0 : settledSince || now;
+                if (settledSince && now - settledSince >= 600) {
+                  entering = false;
+                  performance.mark("creek-ready");
+                  setPresented(true);
+                }
+              }
               askedWind = false;
               growthRef.current.growthStepsPresented = growthRef.current.growthStepsApplied;
               presentedDtMs = Math.max(0.1, now - lastPresentedMs);
@@ -641,11 +668,11 @@ function LandscapeViewer() {
       stopWatching?.();
       setPresented(false);
     };
-  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, pageActive, error]);
+  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, creek, pageActive, error]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || (creek && !presented)) return;
     return bindGroveInput(
       canvas,
       () => cameraRef.current,
@@ -657,7 +684,7 @@ function LandscapeViewer() {
       keysRef.current,
       "look",
     );
-  }, [pauseForFreeFly, syncCamera]);
+  }, [pauseForFreeFly, syncCamera, creek, presented]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -674,7 +701,7 @@ function LandscapeViewer() {
         e.preventDefault();
         setHudHidden((prev) => !prev);
       } else if (
-        e.code === "Space" &&
+        !creek && e.code === "Space" &&
         tag !== "BUTTON" &&
         tag !== "A" &&
         tag !== "INPUT" &&
@@ -688,7 +715,7 @@ function LandscapeViewer() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleTour, inspection.setFrozen, inspection.setMode]);
+  }, [creek, toggleTour, inspection.setFrozen, inspection.setMode]);
 
   const selectDensity = (next: LandscapeDensity) => {
     if (!readyRef.current || !rendererRef.current) return;
@@ -720,9 +747,17 @@ function LandscapeViewer() {
     <><Header current="Landscape">
       {finderGift && <a href={"/tree/gift/" + encodeURIComponent(finderGift)}>Gift tree</a>}
     </Header><div className="ls-root">
-      <canvas ref={canvasRef} className="ls-canvas" />
+      <canvas ref={canvasRef} className="ls-canvas" data-walkable={creek && presented || undefined} />
+      {creek && !error && !presented && (
+        <div className="valley-wait" role="status">
+          <div><h1>By the creek</h1>
+            <p>{progress && progress.total === 100 ? progress.current < 100
+              ? `Growing the wood · ${progress.current}%` : "Finishing the nearest trees…" : "Preparing the creek…"}</p>
+          </div>
+        </div>
+      )}
 
-      {!error && (
+      {!creek && !error && (
         <LandscapeHud
           debug={debug} inspection={inspection}
           hud={hud}

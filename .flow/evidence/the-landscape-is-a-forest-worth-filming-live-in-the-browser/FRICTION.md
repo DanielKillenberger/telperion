@@ -136,3 +136,9 @@
 took 5 min 05 s while the release checks shared five CPU cores among the
 builders. It passed. Reuse the same target for the page and reserve the
 cold measurement until the host can give it eight cores.
+
+30 Dec 2026. The CPU-only growth and packing checks took 152 s and 116 s
+on three shared cores, longer than one graphics slot before counting the
+draw. Measure the real eight-core entry separately. The CPU check exports
+the packets for the download comparison so that a network trial does not
+repeat growth.
