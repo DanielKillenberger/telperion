@@ -8,7 +8,7 @@ mod measured;
 mod motion;
 use generate::{generate, Output};
 use serde_json::{json, Value};
-use std::cell::RefCell;
+use std::cell::{RefCell, RefMut};
 use telperion_core::{params, Error, Result};
 use telperion_materials::{cpu, BarkBakeInputs, LeafBakeInputs};
 
@@ -45,11 +45,17 @@ struct Engine {
     /// A tree held to be cut (`cut_hold`).
     held: Option<cut::Held>,
 }
-thread_local! { static ENGINE: RefCell<Engine> = RefCell::new(Engine::default()); }
+thread_local! { static ENGINE: &'static RefCell<Engine> = Box::leak(Box::default()); }
+/// The engine, until the answer drops. It lives as long as the module, so that
+/// each call takes it here and not in a closure compiled for that call.
+#[inline(never)]
+fn engine() -> RefMut<'static, Engine> {
+    ENGINE.with(|e| *e).borrow_mut()
+}
 fn status(e: &mut Engine, result: Result<Value>) -> u32 {
     match result {
         Ok(v) => {
-            e.metadata = v.to_string().into_bytes();
+            e.metadata = bytes(&v);
             0
         }
         Err(err) => {
@@ -64,10 +70,11 @@ fn status(e: &mut Engine, result: Result<Value>) -> u32 {
     }
 }
 fn refuse(e: &mut Engine, code: u32, message: &str) -> u32 {
-    e.metadata = json!({"error": message, "code": code})
-        .to_string()
-        .into_bytes();
+    e.metadata = bytes(&json!({"error": message, "code": code}));
     code
+}
+fn bytes(v: &Value) -> Vec<u8> {
+    serde_json::to_vec(v).expect("a value is written whole")
 }
 fn reserve<T: Default + Clone>(v: &mut Vec<T>, len: usize) -> Result<()> {
     v.clear();
@@ -77,16 +84,14 @@ fn reserve<T: Default + Clone>(v: &mut Vec<T>, len: usize) -> Result<()> {
     Ok(())
 }
 fn alloc(len: u32, most: usize, too_large: &'static str) -> u32 {
-    ENGINE.with(|e| {
-        let mut e = e.borrow_mut();
-        e.input.clear();
-        let result = if len as usize > most {
-            Err(Error::InvalidInput(too_large))
-        } else {
-            reserve(&mut e.input, len as usize)
-        };
-        status(&mut e, result.map(|_| json!(null)))
-    })
+    let mut e = engine();
+    e.input.clear();
+    let result = if len as usize > most {
+        Err(Error::InvalidInput(too_large))
+    } else {
+        reserve(&mut e.input, len as usize)
+    };
+    status(&mut e, result.map(|_| json!(null)))
 }
 #[no_mangle]
 pub extern "C" fn request_alloc(len: u32) -> u32 {
@@ -99,48 +104,42 @@ pub extern "C" fn saved_alloc(len: u32) -> u32 {
 }
 #[no_mangle]
 pub extern "C" fn request_ptr() -> *const u8 {
-    ENGINE.with(|e| e.borrow().input.as_ptr())
+    engine().input.as_ptr()
 }
 #[no_mangle]
 pub extern "C" fn metadata_ptr() -> *const u8 {
-    ENGINE.with(|e| e.borrow().metadata.as_ptr())
+    engine().metadata.as_ptr()
 }
 #[no_mangle]
 pub extern "C" fn metadata_len() -> usize {
-    ENGINE.with(|e| e.borrow().metadata.len())
+    engine().metadata.len()
 }
 #[no_mangle]
 pub extern "C" fn preset(id: u32) -> u32 {
-    ENGINE.with(|e| {
-        let mut e = e.borrow_mut();
-        status(&mut e, params::preset(id).map(|f| params::metadata(&f)))
-    })
+    let mut e = engine();
+    status(&mut e, params::preset(id).map(|f| params::metadata(&f)))
 }
 /// The saved tree in the request buffer as today's parameters, whole.
 #[no_mangle]
 pub extern "C" fn open_saved() -> u32 {
-    ENGINE.with(|e| {
-        let mut e = e.borrow_mut();
-        match params::saved::read(&e.input) {
-            Ok(family) => status(&mut e, Ok(params::saved::stated(&family))),
-            Err(why) => refuse(&mut e, 1, &why),
-        }
-    })
+    let mut e = engine();
+    match params::saved::read(&e.input) {
+        Ok(family) => status(&mut e, Ok(params::saved::stated(&family))),
+        Err(why) => refuse(&mut e, 1, &why),
+    }
 }
 /// Generated catalogue carries explicit identities and stable numeric ABI IDs.
 #[no_mangle]
 pub extern "C" fn catalogue() -> u32 {
-    ENGINE.with(|e| {
-        let mut e = e.borrow_mut();
-        let entries: Vec<_> = params::CATALOGUE
-            .iter()
-            .map(|&(abi_id, id, name, note)| {
-                json!({"abiId": abi_id, "id": id, "name": name, "note": note,
+    let mut e = engine();
+    let entries: Vec<_> = params::CATALOGUE
+        .iter()
+        .map(|&(abi_id, id, name, note)| {
+            json!({"abiId": abi_id, "id": id, "name": name, "note": note,
                 "family": params::metadata(&params::preset(abi_id).expect("catalogue identity"))})
-            })
-            .collect();
-        status(&mut e, Ok(json!(entries)))
-    })
+        })
+        .collect();
+    status(&mut e, Ok(json!(entries)))
 }
 /// The phytomers the last grown tree kept, in the measurement build alone
 /// (`scripts/wasm-ceiling.mjs`); it reads no engine state, so it answers
@@ -180,33 +179,29 @@ pub extern "C" fn measured_words_len(kind: u32) -> usize {
 }
 #[no_mangle]
 pub extern "C" fn release() {
-    ENGINE.with(|e| {
-        let mut e = e.borrow_mut();
-        e.output = Output::default();
-        e.held = None;
-        e.input.clear();
-        e.revision = e.revision.wrapping_add(1);
-    });
+    let mut e = engine();
+    e.output = Output::default();
+    e.held = None;
+    e.input.clear();
+    e.revision = e.revision.wrapping_add(1);
 }
 #[no_mangle]
 pub extern "C" fn build() -> u32 {
     #[cfg(any(target_arch = "wasm32", test))]
     live::begin();
-    ENGINE.with(|e| {
-        let mut e = e.borrow_mut();
-        e.output = Output::default();
-        telperion_core::memory::stage::at(telperion_core::memory::stage::BEFORE);
-        e.revision = e.revision.wrapping_add(1);
-        let result = serde_json::from_slice(&e.input)
-            .map_err(|_| Error::InvalidInput("malformed JSON request"))
-            .and_then(generate);
-        let result = result.map(|(output, mut meta)| {
-            e.output = output;
-            meta["revision"] = json!(e.revision);
-            meta
-        });
-        status(&mut e, result)
-    })
+    let mut e = engine();
+    e.output = Output::default();
+    telperion_core::memory::stage::at(telperion_core::memory::stage::BEFORE);
+    e.revision = e.revision.wrapping_add(1);
+    let result = serde_json::from_slice(&e.input)
+        .map_err(|_| Error::InvalidInput("malformed JSON request"))
+        .and_then(generate);
+    let result = result.map(|(output, mut meta)| {
+        e.output = output;
+        meta["revision"] = json!(e.revision);
+        meta
+    });
+    status(&mut e, result)
 }
 /// Bakes the two maps of a bark or a leaf `edge` texels a side, from the f32
 /// inputs in the request buffer: sixteen are a bark's, twenty a leaf's (the
@@ -215,15 +210,13 @@ pub extern "C" fn build() -> u32 {
 /// the other, down to one texel. The last tree built stays as it is.
 #[no_mangle]
 pub extern "C" fn bake(edge: u32) -> u32 {
-    ENGINE.with(|e| {
-        let mut e = e.borrow_mut();
-        let baked = maps(&e.input, edge);
-        let result = baked.map(|maps| {
-            e.maps = maps;
-            json!(null)
-        });
-        status(&mut e, result)
-    })
+    let mut e = engine();
+    let baked = maps(&e.input, edge);
+    let result = baked.map(|maps| {
+        e.maps = maps;
+        json!(null)
+    });
+    status(&mut e, result)
 }
 fn maps(input: &[u8], edge: u32) -> Result<[Vec<u8>; 2]> {
     if !edge.is_power_of_two() || edge < 4 {
@@ -256,16 +249,14 @@ fn maps(input: &[u8], edge: u32) -> Result<[Vec<u8>; 2]> {
 /// One of the two maps last baked, and its length in bytes.
 #[no_mangle]
 pub extern "C" fn map_ptr(n: usize) -> *const u8 {
-    ENGINE.with(|e| {
-        e.borrow()
-            .maps
-            .get(n)
-            .map_or(std::ptr::null(), |m| m.as_ptr())
-    })
+    engine()
+        .maps
+        .get(n)
+        .map_or(std::ptr::null(), |m| m.as_ptr())
 }
 #[no_mangle]
 pub extern "C" fn map_len(n: usize) -> usize {
-    ENGINE.with(|e| e.borrow().maps.get(n).map_or(0, Vec::len))
+    engine().maps.get(n).map_or(0, Vec::len)
 }
 const EMPTY: (*const u8, usize) = (std::ptr::null(), 0);
 /// One output buffer by slot, as bytes and its length in elements; any
@@ -379,12 +370,12 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
 }
 #[no_mangle]
 pub extern "C" fn buffer_ptr(n: u32) -> *const u8 {
-    ENGINE.with(|e| slot(&e.borrow().output, n).0)
+    slot(&engine().output, n).0
 }
 /// Elements, not bytes, in one output buffer (`buffer_ptr`).
 #[no_mangle]
 pub extern "C" fn buffer_len(n: u32) -> usize {
-    ENGINE.with(|e| slot(&e.borrow().output, n).1)
+    slot(&engine().output, n).1
 }
 /// One field of wood chunk `chunk`, as bytes: 0 its positions, three f32 a
 /// vertex; 1 its normals, two i16 a vertex, octahedral; 2 its indices, u16
@@ -416,12 +407,12 @@ fn chunk_field(o: &Output, chunk: u32, field: u32) -> (*const u8, usize) {
 }
 #[no_mangle]
 pub extern "C" fn chunk_ptr(chunk: u32, field: u32) -> *const u8 {
-    ENGINE.with(|e| chunk_field(&e.borrow().output, chunk, field).0)
+    chunk_field(&engine().output, chunk, field).0
 }
 /// Elements, not bytes, in one field of one wood chunk (`chunk_ptr`).
 #[no_mangle]
 pub extern "C" fn chunk_len(chunk: u32, field: u32) -> usize {
-    ENGINE.with(|e| chunk_field(&e.borrow().output, chunk, field).1)
+    chunk_field(&engine().output, chunk, field).1
 }
 /// One field of step `step`: of its foliage 0 the positions, three f32 a
 /// vertex, 1 the normals, four i8, 2 the indices, u32, 3 the coords, two f32,
@@ -458,56 +449,54 @@ fn step_field(o: &Output, step: u32, field: u32) -> (*const u8, usize) {
 }
 #[no_mangle]
 pub extern "C" fn step_ptr(step: u32, field: u32) -> *const u8 {
-    ENGINE.with(|e| step_field(&e.borrow().output, step, field).0)
+    step_field(&engine().output, step, field).0
 }
 /// Elements, not bytes, in one field of one step (`step_ptr`).
 #[no_mangle]
 pub extern "C" fn step_len(step: u32, field: u32) -> usize {
-    ENGINE.with(|e| step_field(&e.borrow().output, step, field).1)
+    step_field(&engine().output, step, field).1
 }
 /// Runs `act` on the motion of build `revision` with the bytes last written
 /// to the request buffer. A handle whose build the engine no longer holds,
 /// or that was built without motion, is refused by name.
-fn moving(revision: u32, act: impl FnOnce(&mut motion::Motion, &[u8]) -> Result<()>) -> u32 {
-    ENGINE.with(|e| {
-        let e = &mut *e.borrow_mut();
-        let held = e.output.motion.as_mut().filter(|_| e.revision == revision);
-        let result = match held {
-            Some(motion) => act(motion, &e.input),
-            None => Err(Error::InvalidInput(
-                "this tree's motion is gone: its engine has built or released since",
-            )),
-        };
-        match result {
-            Ok(()) => 0,
-            Err(error) => status(e, Err(error)),
-        }
-    })
+fn moving(revision: u32, act: &mut dyn FnMut(&mut motion::Motion, &[u8]) -> Result<()>) -> u32 {
+    let e = &mut *engine();
+    let held = e.output.motion.as_mut().filter(|_| e.revision == revision);
+    let result = match held {
+        Some(motion) => act(motion, &e.input),
+        None => Err(Error::InvalidInput(
+            "this tree's motion is gone: its engine has built or released since",
+        )),
+    };
+    match result {
+        Ok(()) => 0,
+        Err(error) => status(e, Err(error)),
+    }
 }
 /// The wind the limbs of build `revision` stand in from the next
 /// `motion_advance` on (`Motion::set_wind`).
 #[no_mangle]
 pub extern "C" fn motion_wind(revision: u32, strength: f64, degrees: f64, gust: f64) -> u32 {
-    moving(revision, |m, _| m.set_wind(strength, degrees, gust))
+    moving(revision, &mut |m, _| m.set_wind(strength, degrees, gust))
 }
 /// Replaces the contacts on build `revision` with those packed in the
 /// request buffer (`request_alloc`, `Motion::set_contacts`).
 #[no_mangle]
 pub extern "C" fn motion_contacts(revision: u32) -> u32 {
-    moving(revision, |m, packed| m.set_contacts(packed))
+    moving(revision, &mut |m, packed| m.set_contacts(packed))
 }
 /// Steps the limbs of build `revision` to `seconds`; slot 33 then holds
 /// their poses.
 #[no_mangle]
 pub extern "C" fn motion_advance(revision: u32, seconds: f32) -> u32 {
-    moving(revision, |m, _| m.advance(seconds))
+    moving(revision, &mut |m, _| m.advance(seconds))
 }
 /// Whether the limbs of build `revision` stand at rest: 1, or 0 while they
 /// move; 2 with the refusal in the metadata where the handle is stale.
 #[no_mangle]
 pub extern "C" fn motion_settled(revision: u32) -> u32 {
     let mut settled = false;
-    let refused = moving(revision, |m, _| {
+    let refused = moving(revision, &mut |m, _| {
         settled = m.settled();
         Ok(())
     });
