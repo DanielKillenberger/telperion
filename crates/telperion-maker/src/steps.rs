@@ -116,6 +116,10 @@ impl<H: Hands> Maker<'_, H> {
     pub async fn learnt(&self, making: &mut Making) -> Result<(), Stop> {
         let (at, from) = (self.hands.now(), making.set.from.clone());
         let named = |s: &&Start| from.iter().any(|(id, _)| *id == s.id);
+        // A tree taken up again may come from starts that have all gone since.
+        if !self.shelf.starts.iter().any(|s| named(&s)) {
+            starts::named(&self.shelf.starts, starts::first(&from))?;
+        }
         let mut learnt = Ok(());
         for start in self.shelf.starts.iter().filter(named) {
             learnt = self.hands.learn(start, &self.shelf.rows).await;
@@ -212,6 +216,7 @@ impl<H: Hands> Maker<'_, H> {
         aims::lay(&mut aims, &args["seen"])?;
         making.aims = aims;
         making.set.bark_kept = args["keep_bark"] == true;
+        making.set.twigs_kept = args["keep_twigs"] == true;
         making.girth = self.part(args, "bark", first)?.trunk(self.hands).await;
         making.set.from.clone_from(&from);
         self.learnt(making).await?;
@@ -254,6 +259,10 @@ impl<H: Hands> Maker<'_, H> {
         if let Some(row) = touched.filter(|_| set.bark_kept) {
             let why = format!("the bark is kept as its start has it, so {row} stays");
             return Err(refuse("bark-kept", why));
+        }
+        if let Some(row) = moves::twig(&moves).filter(|_| set.twigs_kept) {
+            let why = format!("the twigs are kept as their start has them, so {row} stays");
+            return Err(refuse("twigs-kept", why));
         }
         let (family, moved) = moves::made(&from.family, rows, &moves)?;
         let looks = moves::looks(&moves);

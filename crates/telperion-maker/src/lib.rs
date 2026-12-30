@@ -89,6 +89,8 @@ pub struct Setting {
     /// Whether its bark stays as the start named for it has it: no colour is
     /// fitted, no length and no row moved.
     pub bark_kept: bool,
+    /// Whether its twigs and leafy shoots stay as its start has them.
+    pub twigs_kept: bool,
     /// The years it is grown to.
     pub age: f64,
     /// Whether its trees are read without their finest twigs.
