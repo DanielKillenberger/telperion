@@ -382,15 +382,17 @@ impl Curve {
                     to: if end < 1. { a.along + end * ds } else { all.to },
                     ..all
                 });
-            // Where two marks overlap, a ring behind the last one is left out.
-            let mut last = start.max(0.);
+            // Where two marks touch or overlap, a ring on or behind the last one
+            // is left out.
+            let mut last = start * pieces as f64 / end;
             let mut nodes = joints
                 .map_or(Vec::new(), |joints| joints.marks(a, b, rho.max(rho1)))
                 .into_iter()
                 .filter(|&t| {
                     let x = t * pieces as f64 / end;
-                    let stands = t > last && t < end && (x - x.round()).abs() > 1e-4;
-                    last = if stands { t } else { last };
+                    let stands =
+                        t > 0. && t < end && x - last > 1e-4 && (x - x.round()).abs() > 1e-4;
+                    last = if stands { x } else { last };
                     stands
                 })
                 .peekable();

@@ -326,7 +326,8 @@ fn joint_ring(n:u32,rings:u32) -> f32 {
 }
 
 // The place on the span of the first of its marks' rings from `number` on that
-// lies past `start`, and the number after it.
+// lies past `start`, and the number after it. One that stands on `start` too, as
+// where two marks touch, is left out whichever way it is rounded.
 fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> vec2f {
     if (js.law.high<=0.0) {return vec2f(1.0,0.0);}
     let ds=max(b.along-a.along,1e-9);
@@ -348,7 +349,7 @@ fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> v
         let t=(joint.at+joint_ring(i%js.rings,js.rings)*half-along)/ds;
         let x=t*f32(n)/end;
         i++;
-        if (t<=max(start,0.0) || t>=end || abs(x-round(x))<=1e-4) {continue;}
+        if (x-max(start,0.0)*f32(n)/end<=1e-4 || t>=end || abs(x-round(x))<=1e-4) {continue;}
         return vec2f(t,f32(i));
     }
     return vec2f(1.0,0.0);
