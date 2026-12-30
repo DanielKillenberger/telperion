@@ -86,32 +86,28 @@ fn an_eye_within_a_limb_sees_none_of_it_and_one_outside_sees_it_whole() {
     }
 }
 
-/// A limb is drawn in pieces of 32 stretches. Where it runs out so thin just
-/// past the first that the rest is a flat ribbon, the tube before it is closed;
-/// where that comes later, an eye in the second piece looks back at no lid.
+/// A limb is drawn in pieces of 32 points, each from the last of the one before.
+/// Where it is so thin just past such a point that it goes on as a flat ribbon,
+/// the ribbon's piece closes the tube, whichever of the two comes first; where
+/// it thins out later, an eye in the second piece looks back at no lid.
 #[test]
 fn a_tube_is_closed_only_where_the_next_piece_is_a_ribbon() {
     let Some(gpu) = common::gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.set_figure(false);
-    let thin_from = |points: usize| {
-        let mut radii = vec![0.03; points];
-        radii[points - 1] = 0.001;
-        radii
+    let mut seen = |thick: std::ops::Range<usize>, points: usize, x: f64, way: f64| {
+        let radius = |k| if thick.contains(&k) { 0.03 } else { 0.001 };
+        renderer
+            .submit(&limb(&(0..points).map(radius).collect::<Vec<_>>()))
+            .unwrap();
+        renderer.set_view(View::Bare);
+        let eye = look(Vec3::new(x, 2., 0.), Vec3::new(way, 0., 0.), 0.01);
+        shown([0.02, 0.9].map(|s| draw(&mut renderer, &eye, bark(s))))
     };
-    for (mut radii, x, within) in [(thin_from(33), 4.5, false), (thin_from(63), 0.15, true)] {
-        for end in [1.0, -1.0] {
-            renderer.submit(&limb(&radii)).unwrap();
-            renderer.set_view(View::Bare);
-            let eye = look(Vec3::new(x * end, 2., 0.), Vec3::new(-end, 0., 0.), 0.01);
-            let seen = shown([0.02, 0.9].map(|s| draw(&mut renderer, &eye, bark(s))));
-            assert!(
-                if within { seen == 0 } else { seen >= 12 },
-                "{x} {end}: {seen}"
-            );
-            radii.reverse();
-        }
-    }
+    let (ends, starts) = (seen(0..32, 33, 4.5, -1.), seen(31..43, 43, -2.5, 1.));
+    assert!(ends >= 12 && starts >= 12, "from outside: {ends}, {starts}");
+    let back = [seen(0..62, 63, 0.15, -1.), seen(1..63, 63, -0.15, 1.)];
+    assert_eq!(back, [0, 0], "from within");
 }
 
 #[test]
