@@ -165,6 +165,8 @@ pub(crate) struct ForestTree {
     pub(crate) far_wind: FarWindState,
     pub(crate) hero_source: HeroSource,
     pub(crate) last_tier: ForestTier,
+    /// Whether the last picture left it out of view.
+    pub(crate) unseen: bool,
     pub(crate) active_prefix: f32,
     /// 1080p-normalized projected height from the last classification
     /// (`0` when culled), which the hysteresis, glide and streaming read.
@@ -405,6 +407,7 @@ impl ForestTree {
             far_wind,
             hero_source,
             last_tier: ForestTier::Culled,
+            unseen: true,
             active_prefix,
             norm_px: 0.0,
             slot_share: 1.0,

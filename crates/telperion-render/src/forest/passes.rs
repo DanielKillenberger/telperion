@@ -786,6 +786,7 @@ impl ForestRenderer {
         for (i, ((tree, &tier), &norm_px)) in
             self.trees.iter_mut().zip(&tiers).zip(&norms).enumerate()
         {
+            tree.unseen = tree.last_tier == ForestTier::Culled;
             tree.last_tier = tier;
             tree.norm_px = norm_px;
             if tier == ForestTier::Hero {
