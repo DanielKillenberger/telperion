@@ -154,6 +154,16 @@ impl Diagnostics {
         }
     }
 }
+/// What a cut took of a shoot, which its leaves stand by until the year is out.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Onward {
+    /// The node the cut gave it.
+    pub node: u32,
+    /// The first node of the piece the saw met.
+    pub from: u32,
+    /// The joints the shoot had from there to its tip.
+    pub joints: Vec<Vec3>,
+}
 #[derive(Debug, Default, Clone, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct Tree {
@@ -250,10 +260,13 @@ pub struct Tree {
     #[cfg_attr(feature = "json", serde(skip))]
     pub bearing: Vec<u32>,
     /// The nodes cuts gave twigs, and shoots still growing out, in node order:
-    /// how many metres the wood went on from there to its next ring, how thick
-    /// it was at that, and how many metres it went on to its tip.
+    /// how many metres the wood went on from there to its next ring, and how
+    /// thick it was at that.
     #[cfg_attr(feature = "json", serde(skip))]
-    pub past: Vec<(u32, [f64; 3])>,
+    pub past: Vec<(u32, [f64; 2])>,
+    /// What cuts of this year took of twigs and limbs, in node order.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub onward: Vec<Onward>,
     /// Free tips of bearing wood marked during expansion, before the sweep.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) leafy_ends: Vec<bool>,

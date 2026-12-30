@@ -118,7 +118,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             let (mut chord, mut radius) = (node.position - parent.position, node.radius);
             if let Ok(at) = tree.past.binary_search_by_key(&(i as u32), |p| p.0) {
                 // A cut leaves it the shoot it was.
-                let [on, end, _] = tree.past[at].1;
+                let [on, end] = tree.past[at].1;
                 chord = chord * (1.0 + on / chord.length().max(1e-12));
                 radius = end;
             }

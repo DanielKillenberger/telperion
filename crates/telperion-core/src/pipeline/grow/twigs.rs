@@ -30,7 +30,7 @@ use super::CUTS;
 use crate::math::{whole, Transcendental, Vec3};
 use crate::memory;
 use crate::pipeline::SLIVER_M;
-use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
+use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, Onward, ShootState, Tree};
 use crate::{Error, Result};
 
 const TAG_TWIG: u64 = 0x5457_4947;
@@ -648,13 +648,20 @@ pub(super) fn push_twig_chain(
                 pos = prev_pos.lerp(pos, met);
             }
             let is_cut = step < whole;
-            let mut past = [whole - step, rad, 0.0];
+            let past = [whole - step, rad];
+            let mut onward = Vec::new();
             let mut bears = pts[idx].bears * dried.leafy;
             if is_cut {
                 // The internode bears by its length, its bend included.
                 let on = ends[end..].windows(2);
                 let on = on.map(|e| norm(sub(e[1].0, e[0].0))).sum::<f64>();
-                past[2] = past[0] + on + onward(pts, idx, (most, crook));
+                onward.push(prev_pos + (pos - prev_pos) * (whole / step));
+                onward.extend(ends[end + 1..].iter().map(|e| to_yup(stops.at(e.0))));
+                let mut next = Vec::with_capacity(2);
+                for idx in idx + 1..pts.len() {
+                    ends_of(pts, idx, (most, crook), &mut next);
+                    onward.extend(next.iter().map(|e| to_yup(stops.at(e.0))));
+                }
                 let all = bent + whole + on - dried.bare;
                 bears = stops.bears(bears, all, ((bent + step) / all).min(1.0));
                 if let (true, Some(span)) = (end > 0 && bears > 0.0, spans.last_mut()) {
@@ -724,6 +731,11 @@ pub(super) fn push_twig_chain(
             if is_cut {
                 stops.ended.extend(held.map(|end| (node_idx, end)));
                 tree.past.push((node_idx, past));
+                tree.onward.push(Onward {
+                    node: node_idx,
+                    from: node_idx,
+                    joints: onward,
+                });
                 return Ok(());
             }
             // A fork leaves a joint where its bend begins, and a tip at
@@ -758,21 +770,6 @@ fn ends_of(pts: &[Joint], idx: usize, (most, crook): (f64, f64), out: &mut Vec<(
         out.clear();
         out.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
     }
-}
-
-/// The metres of a shoot past the nodes of its joint `idx`.
-fn onward(pts: &[Joint], idx: usize, bends: (f64, f64)) -> f64 {
-    let mut ends = Vec::with_capacity(2);
-    ends_of(pts, idx, bends, &mut ends);
-    let (mut at, mut long) = (ends[ends.len() - 1].0, 0.0);
-    for next in idx + 1..pts.len() {
-        ends_of(pts, next, bends, &mut ends);
-        for end in &ends {
-            long += norm(sub(end.0, at));
-            at = end.0;
-        }
-    }
-    long
 }
 
 /// What the shoots of one bearer share.

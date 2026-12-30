@@ -12,6 +12,7 @@ use super::traits::{ModelConstants, Traits};
 use super::trim::TwigEnd;
 use super::twigs::{bearing, crown_reach, Limb, SegSpan};
 use crate::math::Vec3;
+use crate::pipeline::surface::Paths;
 use crate::tree::{Node, Tree};
 use crate::Result;
 use std::sync::Arc;
@@ -60,6 +61,8 @@ pub struct Uncut {
     pub side: V3,
     pub flank: (f64, f64),
     pub joints: Vec<V3>,
+    /// The joints its shoot went on through past its tip.
+    pub onward: Vec<V3>,
     /// Its radius at the last, and whether that was a cut face already.
     pub radius: f64,
     pub sawn: bool,
@@ -184,6 +187,7 @@ impl Leaves<'_> {
         met: &dyn Fn(usize) -> bool,
     ) -> Result<Arc<Unfolded>> {
         let mut first = self.first.clone();
+        let mut paths = None;
         for bearer in bearing(arena, self.light, self.traits)?.limbs {
             let (i, limb) = (bearer.seg, bearer.limb);
             let Some(span) = limbs.spans[i].filter(|_| met(i)) else {
@@ -195,6 +199,16 @@ impl Leaves<'_> {
             let (from, last) = (limbs.first[i] as usize, limbs.tip[i] as usize);
             let foot = nodes[from].parent.map_or(from, |foot| foot as usize);
             let joints = std::iter::once(foot).chain(from..=last);
+            if paths.is_none() {
+                paths = Some(Paths::of(&limbs.tree)?);
+            }
+            let paths = paths.as_ref().unwrap();
+            let run = paths.path(paths.run_of(last));
+            let past = run
+                .iter()
+                .rposition(|&n| n == last)
+                .map_or(run.len(), |k| k + 1);
+            let onward = run[past..].iter().map(|&n| to_zup(nodes[n].position));
             let s = &arena.segs[i];
             let uncut = Uncut {
                 limb,
@@ -204,6 +218,7 @@ impl Leaves<'_> {
                 side: self.pose.sides[i],
                 flank: (s.flank_at_birth(), s.flank_turned()),
                 joints: joints.map(|n| to_zup(nodes[n].position)).collect(),
+                onward: onward.collect(),
                 radius: nodes[last].radius,
                 sawn: limbs.faces.contains(&(last as u32)),
                 held: arena.seg_twig_ends(i).to_vec(),

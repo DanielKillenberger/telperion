@@ -325,7 +325,7 @@ pub fn place_carried_sprays(
         } else {
             base_p_eff + spray_flatten * (1.0 - base_p_eff)
         };
-        let rows = &mut seat::Rows::default();
+        let rows = &mut seat::Rows::on(b.spans.iter().map(|s| s.node));
         let phi_bearer = if opp > 0.0 {
             unit_f64(key_mix(b.seg_key, TAG_LEAF, 777, 0)) * std::f64::consts::TAU
         } else {

@@ -1,7 +1,7 @@
 //! The joint of its shoot a leaf stands at.
 use crate::math::{Transcendental, Vec3};
 use crate::pipeline::surface::{distances, twig_joint::Shoot, Paths};
-use crate::tree::Tree;
+use crate::tree::{NodeKind, Tree};
 use crate::Result;
 use std::ops::Range;
 
@@ -38,12 +38,26 @@ const TUFT: u32 = 2;
 #[derive(Default)]
 pub(super) struct Rows {
     joints: Vec<(f64, u32)>,
-    /// The shoots, each with its share of `joints`.
-    of: Vec<(usize, Range<usize>)>,
+    /// The shoots, each with its share of `joints`, and of one a saw went through
+    /// how many of its nodes stand as they did and the places past them.
+    of: Vec<(usize, Range<usize>, usize, Vec<(Vec3, f64)>)>,
     /// The shoot and the place of the last leaf, and whether its joint had
     /// room, where that leaf still waits for the other of its pair: the two
     /// stand together.
     alone: Option<(usize, f64, bool)>,
+    /// The nodes the limb's own wood ends at: its leaves stand at joints of that,
+    /// never of the wood it goes on from, which a saw may leave without it.
+    own: Vec<usize>,
+}
+
+impl Rows {
+    pub fn on(own: impl Iterator<Item = u32>) -> Self {
+        let own = own.map(|node| node as usize).collect();
+        Self {
+            own,
+            ..Self::default()
+        }
+    }
 }
 
 /// Where a leaf stands: its node, its place, and how far it turns about the
@@ -103,6 +117,7 @@ impl<'a> Seats<'a> {
             self.set_out(rows, run, path);
             rows.of.len() - 1
         });
+        let line = (rows.of[known].2, &*rows.of[known].3);
         let joints = &mut rows.joints[rows.of[known].1.clone()];
         if joints.is_empty() {
             return Some(own);
@@ -146,53 +161,86 @@ impl<'a> Seats<'a> {
             } else {
                 node
             },
-            at: p.lerp(self.on(path, b, at), self.share),
+            at: p.lerp(self.on(path, line, at), self.share),
             turn: turn * std::f64::consts::TAU * self.share,
             joint: true,
         })
     }
 
-    /// The place `along` the shoot through `path`, on its way to node `b` of
-    /// it. Between two straight internodes the wood is drawn as a bend.
-    fn on(&self, path: &[usize], b: usize, along: f64) -> Vec3 {
-        let nodes = &self.tree.nodes;
-        let [from, to] = [path[b - 1], path[b]].map(|n| nodes[n].position);
-        let long = self.along[path[b]] - self.along[path[b - 1]];
-        let t = ((along - self.along[path[b - 1]]) / long.max(1e-9)).clamp(0., 1.);
-        let straight = self.paths.as_ref().is_some_and(|p| p.is_straight(path[b]));
-        if straight || b < 2 || b + 1 == path.len() {
-            return from.lerp(to, t);
-        }
-        let way = to - from;
-        let into = (from - nodes[path[b - 2]].position).normalized();
-        let out = (nodes[path[b + 1]].position - to).normalized();
-        let bow = (into * (1. - t) - out * t) * way.length();
-        from + way * (t * t * (3. - 2. * t)) + bow * (t * (1. - t))
+    /// The place `along` the shoot through `path`, whose nodes past the first
+    /// `stand` a saw left elsewhere than the places `were`. It lies on the wood
+    /// as that is drawn, whose bends `surface::frames` eases from one straight
+    /// internode into the next.
+    fn on(&self, path: &[usize], (stand, were): (usize, &[(Vec3, f64)]), along: f64) -> Vec3 {
+        let (nodes, last) = (&self.tree.nodes, stand + were.len() - 1);
+        let place = |k: usize| match k < stand {
+            true => (nodes[path[k]].position, self.along[path[k]]),
+            false => were[k - stand],
+        };
+        // Past the cut a twig goes on in straight internodes, and a limb in none.
+        let twig = nodes[path[path.len() - 1]].kind == NodeKind::Twig;
+        let straight = |k: usize| match (path.get(k), &self.paths) {
+            (Some(&node), Some(paths)) => paths.is_straight(node),
+            _ => twig,
+        };
+        let way = |k: usize| place(k).0 - place(k - 1).0;
+        let tangent = |k: usize| {
+            let on = match k {
+                0 => way(1),
+                k if k == last || straight(k) => way(k),
+                k if straight(k + 1) => way(k + 1),
+                k => {
+                    let (before, after) = (way(k), way(k + 1));
+                    before.normalized() * after.length() + after.normalized() * before.length()
+                }
+            };
+            on.normalized()
+        };
+        let b = (1..last).find(|&k| place(k).1 >= along).unwrap_or(last);
+        let [(from, start), (_, end)] = [b - 1, b].map(place);
+        let t = ((along - start) / (end - start).max(1e-9)).clamp(0., 1.);
+        let bow = (tangent(b - 1) * (1. - t) - tangent(b) * t) * way(b).length();
+        from + way(b) * (t * t * (3. - 2. * t)) + bow * (t * (1. - t))
     }
 
     /// Finds the joints of the shoot through `path` that stand clear of its
     /// bearer. A twig a saw went through has them where it had them.
     fn set_out(&self, rows: &mut Rows, run: usize, path: &[usize]) {
         let (tree, [foot, last]) = (self.tree, [path[0], path[path.len() - 1]]);
-        let past = tree.past.binary_search_by_key(&(last as u32), |p| p.0);
-        let past = past.map_or(0., |at| tree.past[at].1[2]);
+        let met = tree.onward.binary_search_by_key(&(last as u32), |o| o.node);
+        let met = met.ok().map(|at| &tree.onward[at]);
+        let stand = met.map_or(path.len(), |o| {
+            path.partition_point(|&n| n < o.from as usize)
+        });
+        let mut end = (
+            tree.nodes[path[stand - 1]].position,
+            self.along[path[stand - 1]],
+        );
+        let were = met.map_or(&[][..], |o| &o.joints).iter().map(|&p| {
+            end = (p, end.1 + p.distance(end.0));
+            end
+        });
+        let were: Vec<_> = were.collect();
         // Where the saw took more than is known, its joints go on.
-        let known = !tree.nodes[last].cut || past > 0.;
-        let past = if known { past } else { tree.joints.year };
+        let known = !tree.nodes[last].cut || met.is_some();
+        let past = if known { 0. } else { tree.joints.year };
         let shoot = Shoot {
             foot: self.along[foot],
-            end: self.along[last] + past,
+            end: were.last().map_or(self.along[last], |w| w.1) + past,
             whole: known,
         };
         let hidden = tree.nodes[foot].radius.min(0.8 * (shoot.end - shoot.foot));
         let first = rows.joints.len();
-        let from = shoot.foot + hidden;
+        let own = rows.own.iter().filter(|n| path.binary_search(n).is_ok());
+        let own = own.map(|&n| self.along[tree.nodes[n].parent.unwrap() as usize]);
+        let own = own.reduce(f64::min).unwrap_or(0.);
+        let from = (shoot.foot + hidden).max(own);
         tree.joints.between(shoot, from, shoot.end, &mut |j| {
             if !j.ring {
                 rows.joints.push((j.at, 0));
             }
         });
-        rows.of.push((run, first..rows.joints.len()));
+        rows.of.push((run, first..rows.joints.len(), stand, were));
     }
 }
 
