@@ -68,3 +68,15 @@ describe('release.yml triggers', () => {
     expect(text).toMatch(/^\s+DIST_TAG: next$/m);
   });
 });
+
+it('requires the README check after building on both routes to npm', () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const action = read('.github/actions/package/action.yml');
+  expect(action).toMatch(/run: npm run build[\s\S]+\n +npm run test:readme\n/);
+  expect(JSON.parse(read('package.json')).scripts['test:readme']).toBe('node scripts/test-readme.mjs');
+  const job = read('.github/workflows/tests.yml').split(/^  package:$/m)[1].split(/^  \w/m)[0];
+  expect(job).toMatch(/uses: \.\/\.github\/actions\/package\n[\s\S]+npm pack/);
+  expect(text).toContain("if [ \"$conclusions\" = skipped ] && [ \"$suite\" != package ]");
+  expect(text).toContain('package ^package$');
+  expect(text.split(/^  prerelease:$/m)[1]).toMatch(/uses: \.\/\.github\/actions\/package\n[\s\S]+npm publish/);
+});
