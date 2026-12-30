@@ -8,38 +8,46 @@ Gap to scans the search never saw; lower is closer. "Real" is one half of the sc
 
 | | Before | After | Real | Each alone: before, after, real | Height: before, after, real |
 |---|---|---|---|---|---|
-| Poplar, grown | 1.90 | **0.89** or 0.75 | 0.45 | 2.13, 1.02 or 0.92, 0.80 | 24.8, 24.4 or 25.2, 26.2 m |
-| Poplar, young | 1.91 | **1.19** or 1.35 | 0.93 | 1.93, 1.36 or 1.45, 1.12 | 18.5, 15.5 or 17.9, 22.2 m |
+| Poplar, grown | 1.95 | **0.82** | 0.47 | 2.19, 0.96, 0.78 | 24.8, 24.9, 27.1 m |
+| Poplar, young | 1.53 | **1.10** | 0.83 | 1.84, 1.32, 1.13 | 18.5, 15.1, 18.2 m |
 | Lime, grown | 1.48 | **1.06** | 0.64 | 1.57, 1.26, 0.87 | 14.0, 15.6, 17.1 m |
 | Lime, young | 1.48 | **0.85** | 0.66 | 1.53, 1.09, 0.91 | 9.9, 10.8, 15.2 m |
 | Plane, grown | 1.00 | 0.86 | 0.59 | 1.16, 0.99, 0.95 | 14.2, 16.8, 20.5 m |
 | Plane, young | 1.06 | 1.09 | 0.66 | 1.27, 1.29, 1.06 | 9.8, 11.3, 15.8 m |
 
+The poplar is judged by 24 trees nobody had read before its last two climbs. The lime and the plane are judged by the older half.
+
 ## Lombardy poplar
 
-![Grown poplars: unseen scans, before, first climb, full climb](poplar-grown.jpg)
+![Ten seeds each, in leaf and bare: today, narrow climb, leafy climb](poplar-seeds.jpg)
 
-![In leaf and bare: before, first climb, full climb at two seeds](poplar-leaf.jpg)
+![Close, in leaf and bare, seeds 11 and 16: today, narrow climb, leafy climb](poplar-leaf.jpg)
 
-Today's poplar is a bottlebrush: tufts on a pole. After ten minutes' climb it has long steep limbs up a visible trunk ([poplar.rows.json](poplar.rows.json)). A longer climb ([poplar-column.rows.json](poplar-column.rows.json)) is closer when grown and more of a column, as the scans are, but it can part into separate stems, and it is worse when young. I would take the first; both are for a person to judge.
+![Grown poplars: fresh scans, today, narrow climb, leafy climb](poplar-grown.jpg)
 
-**Does the top part?** The top, from 60 to 95 % of the height, is cut across at each metre. It is parted where the wood stands in clumps with clear air between, each at least a tenth of it.
+Today's poplar is a bottlebrush: tufts on a pole. The proposed one, the leafy climb ([poplar.rows.json](poplar.rows.json)), is a narrow column of steep limbs up one trunk, closed low down as well. The narrow climb ([poplar-narrow.rows.json](poplar-narrow.rows.json)) is the other choice: taller, better when young, thinner.
 
-| Grown trees | Today | First climb | Full climb | Real |
-|---|---|---|---|---|
-| Parted in two or more for longer than any real tree (44 % of the top) | 0 of 10 | 0 of 10 | **4 of 10** (seeds 11, 13, 16, 18) | |
-| Parted in three or more for a third of the top | 0 of 10 | 0 of 10 | 2 of 10 (seeds 13, 16) | 0 of 22 |
+| Against the fresh trees | Today | First climb | Narrow climb | Leafy climb | Real |
+|---|---|---|---|---|---|
+| Gap, grown | 1.95 | 0.91 | **0.78** | 0.82 | 0.47 |
+| Gap, young | 1.53 | 1.26 | **0.93** | 1.10 | 0.83 |
+| Height, grown | 24.8 | 24.4 | 27.3 | 24.9 | 27.1 m |
+| Crown half width over height at a quarter, half, three quarters, grown | .055 .065 .063 | .083 .105 .084 | .057 .078 .080 | .054 .076 .071 | .056 .077 .072 |
+| Wood in the crown, cells of a half-metre cube | 48 | 29 | 30 | 26 | 26 |
+| Leaf over ground, grown | 20.6 | 14.0 | 15.1 | **20.0** | none found |
+| Leaf in a cubic metre of crown, grown | 1.27 | 1.18 | 1.13 | **1.69** | none found |
+| Leaf, grown | 156 | 329 | 258 | 238 | m² |
 
-By eye it is five of ten: 11, 13, 15, 16 and 19 send up long separate arms with sky between. Real tops do fork: 10 of 22 are parted somewhere, but their stems stand close.
+- **First climb:** one top at every seed, but too wide and open in its lower half.
+- **Second climb, refused.** It scored 0.75 on the older half, but at 4 of 10 seeds its top stood parted into separate stems for longer than any real one's.
+- **Narrow climb:** starts from the first, may not part its top, and counts crown width at three heights four times over. Its crown has the real width, but with `branchReadiness` down from 10.2 to 5.5 it carries less leaf over ground and in a cubic metre than today's tree, and seed 16 is thin low down.
+- **Leafy climb:** the same, started from the narrow one, and less leaf than today's tree costs. The crown keeps the real width, seed 16 closes, and the wood is as full as real wood.
+- **What the leaf cost:** 2.4 m of height, a more pointed top, and a worse young tree. One of the two has to give with these rows.
+- **Not reached by either.** The outline is still a little of a spindle, widest at mid height with a clear foot. Our trees stand too straight over their foot and carry more limbs a metre (1.0, real 0.7).
+- **Limits hold:** 3 cm of leafy twig a leaf, today 16; 85 % of the wood under 5 mm, today 94; no top of eighteen parts for longer than the most parted fitted scan's, 44 % of it.
+- **Cost of the leafy climb.** 81,000 leaves instead of 33,000, and 1.1 s to grow with leaves instead of 0.6.
 
-![Ten seeds each, in leaf and bare: today, first climb, full climb](poplar-seeds.jpg)
-
-- Wood in the crown: 48 of a cube's 125 cells before, 29 after, real 27. Shoots rise as steeply as real ones.
-- **Not reached.** Real crowns are as wide near the top as low; ours is a spindle, widest at a third of its height. Our limbs are straighter than any real one. The young tree is 7 m too short.
-- **Both twig limits hold.** 3 cm of leafy twig a leaf against 16 today; 88 % of the wood under 5 mm (full climb 84) against 94.
-- **Cost.** Three times the leaves (33,000 to 111,000; full climb 147,000) and, with leaves, 2.0 s to grow (2.7) instead of 0.5.
-
-Each seed 11 to 19, grown: before 2.22 2.04 2.53 2.22 2.13 1.77 1.73 2.47 1.67; first 1.01 1.09 0.85 1.05 0.99 0.86 1.13 1.02 1.06; full 1.08 0.98 1.05 0.92 0.96 0.91 0.90 0.91 0.78. Young: 1.93 2.32 1.71 2.15 3.10 1.86 2.42 1.68 1.91; 1.36 1.50 1.24 1.34 1.24 1.37 1.40 1.43 1.24; 1.47 1.62 1.45 1.46 1.35 1.20 1.72 1.42 1.29.
+Each seed 11 to 19, grown: today 2.26 2.08 2.58 2.27 2.19 1.84 1.74 2.55 1.68; first 1.03 1.08 0.85 1.05 1.02 0.92 1.13 1.03 1.03; narrow 1.12 0.79 0.85 0.79 0.94 0.93 0.86 0.94 0.90; leafy 1.12 0.80 1.01 0.93 1.01 1.04 0.96 0.93 0.93. Young: 1.84 2.04 1.44 1.89 2.94 1.72 1.91 1.33 1.59; 1.36 1.25 1.39 1.40 1.39 1.71 1.31 1.31 1.26; 1.22 1.06 1.04 1.08 1.26 1.53 1.15 1.10 1.05; 1.35 1.11 1.38 1.20 1.34 1.29 1.31 1.38 1.32.
 
 ## Small-leaved lime
 
@@ -47,10 +55,13 @@ Each seed 11 to 19, grown: before 2.22 2.04 2.53 2.22 2.13 1.77 1.73 2.47 1.67; 
 
 ![In leaf and bare: before, after at two seeds](lime-leaf.jpg)
 
+**These rows are the proposal, and not ready to ship:** the crown's edge is hairy with long loose twigs. #541 changes those twigs, so the lime is fitted again after it.
+
 Today's lime is an upside-down cone, packed solid. The new one is an egg on clear limbs ([lime.rows.json](lime.rows.json)).
 
 - Wood in the crown: 53 cells before, 33 after, real 27. It grows in a third of the time, 0.7 s with leaves against 2.0.
 - **Both twig limits hold.** 7.7 cm of leafy twig a leaf against 10.1 today; 85 % of the wood under 5 mm against 91.
+- **Leaf.** Leaf over ground 5.8 and 0.65 m² in a cubic metre of crown, middle of ten; today's lime has 10.1 and 1.18. Both fell, and both are still about twice what was measured: 3.0 (1.3 to 5.2) on 21 street limes of 40 to 60 years in Bayreuth ([Cailliau 2016](https://www.klimatologie.uni-bayreuth.de/pool/pdf/theses/Cailliau_2016.pdf), table 8), which over their crown volume is about 0.29. So the crown is not hollow and needs no new climb for its leaf.
 - **A refused step.** The first full climb drew the crown's edge as hair: long unforked whips, hanging so that low shoots matched the real ones. Shorter, forked twigs scored better on the unseen trees too (grown 1.20 to 1.06).
 - **Not reached.** Low shoots rise 20 degrees where real ones hang at -3 ([SHADE.md](SHADE.md)). Real limes are widest low and taper; ours are widest at mid height. The trunk is too thick for the height: 62 against 47 cm.
 
@@ -66,14 +77,14 @@ Each seed, grown: before 1.67 1.55 1.70 1.58 1.57 1.45 1.36 1.66 1.58; after 1.5
 
 **Not ready, for two reasons.**
 
-- **Twigs the scans cannot see.** It has 21 cm of twig a leaf, and 76 % of its 11.0 km of wood is under 5 mm thick; today's plane has 3 % of 6.3 km. Points in the scans lie 18 to 37 mm apart, so nothing punished them. The next climb has two limits, both at today's value: twig for each leaf, and the share of wood under 5 mm.
+- **Twigs the scans cannot see.** It has 21 cm of twig a leaf, and 76 % of its 11.0 km of wood is under 5 mm thick; today's plane has 3 % of 6.3 km. Points in the scans lie 18 to 37 mm apart, so nothing punished them. The next climb cannot break the limits below.
 - **Height.** 16.8 m against 20.5. It was traded for crown width, by `apicalControl` and `apicalRelaxHeightM`. By hand, .55 and 28 with `lateralAngleTarget` .4985 give 20.9 m at three seeds, with less twig in the crown. Not climbed yet.
 
 It waits for the coming change to twig strength and length (#541), as the host decided. That climb starts from those three rows, frees `shootOrthotropy` (multiplied by 8 inside the engine, so a small number lifts limbs a lot), and judges limb angle near, middle and far from the trunk together with crown width, so that one is not bought with the other.
 
 **What no row reached:** low shoots that hang and low limbs that lie level; a young crown that is a cone. A grown real plane is widest low, ours high.
 
-**Leaf.** Today's and the new plane carry 540 to 590 m² at a trunk of 70 cm. Street planes that thick in Bayreuth carry about 640 (crown shade 304 m², leaf area index 2.1, [Cailliau 2016](https://www.klimatologie.uni-bayreuth.de/pool/pdf/theses/Cailliau_2016.pdf)); free-grown young ones in Munich have an index of 2.1 ([Rötzer and others 2026](https://www.gs.tum.de/fileadmin/w00bik/grk-ugi/Documents/Rotzer_et_al_2026.pdf)). So the leaf is right and the twig under it is too much. No source gave twig length.
+**Leaf.** Today's and the new plane carry 540 to 590 m² at a trunk of 70 cm. Street planes that thick in Bayreuth carry about 640 (crown shade 304 m², leaf area index 2.1, [Cailliau 2016](https://www.klimatologie.uni-bayreuth.de/pool/pdf/theses/Cailliau_2016.pdf)); free-grown young ones in Munich have an index of 2.1 ([Rötzer and others 2026](https://www.gs.tum.de/fileadmin/w00bik/grk-ugi/Documents/Rotzer_et_al_2026.pdf)). So the leaf is right and the twig under it is too much. Read inside the crown's outline, today's plane has 5.5 over ground and 0.73 in a cubic metre, the new one 3.9 and 0.45; Cailliau's planes of 60 to 80 years have 2.1 and about 0.11. No source gave twig length.
 
 **Is a free-standing tree thin like the beech?** No, as far as the reader can tell: limb over trunk 0.32, real 0.37 (the beech 0.26 against 0.42).
 
@@ -83,6 +94,9 @@ Each seed, grown: before 1.28 1.02 1.47 1.00 1.16 1.25 1.07 1.07 1.14; after 1.5
 
 - **Gap.** Each figure's distance between our set and the scans, over how far the scans spread; then the mean over families of figures.
 - **Halves.** Scans were halved before the first look. The search saw one half. Our trees are read as points like a scan, at nine seeds no search used.
+- **Fresh trees.** Once a half has been read several times it is no longer unseen. Then both old halves are fitted, and trees nobody has read judge (`fresh.py`): 24 poplars, read for two climbs. 24 limes and 24 planes are named and not downloaded.
+- **Limits.** Twig for each leaf and the share of wood under 5 mm may not pass what nineteen of twenty of today's trees stay under (`limits.py`). A set of rows that breaks one ranks below every set that keeps them, and is never written out. Tried on known trees: today's plane, lime and poplar keep them in 21 of 22 draws of three seeds; the refused plane and the refused poplar in none of 12.
+- **Leaf.** A leafless scan cannot tell a hollow crown. So what a crown lacks in leaf over ground and in a cubic metre is added to the gap: against a measured value where one was found (lime 3.0 and 0.29, plane 2.1 and 0.11), else against the middle one of today's trees (poplar).
 - **Size.** The scans have no age. Two bands by trunk; one set of rows serves both, and each band's age is found with it.
 - **Neighbours.** Plane and lime: no other scanned tree within 10 m, ours grow in the open. The poplars stand in rows; ours have `neighbourCloseness` 0.2.
 - **Pruning.** Low limbs are cut for traffic. The lowest limb and the crown's lowest fifth are shown and carry no weight.
@@ -91,16 +105,22 @@ Each seed, grown: before 1.28 1.02 1.47 1.00 1.16 1.25 1.07 1.07 1.14; after 1.5
 
 ## Weaknesses
 
-- **The unseen half has been read several times**, by five sets of planes, three of limes and two of poplars. I stopped or changed climbs by eye and by the fitted half, yet it is no longer fresh.
+- **For lime and plane the unseen half is worn**: read for three sets of limes and five of planes. Their fresh trees wait for the next climb.
+- **The fresh planes are less free.** No unread plane stands 10 m clear, so these stand 8 m clear of the next.
+- **The poplar's leaf is held to today's tree, not to a real one.** No measured leaf was found for a Lombardy poplar. A leaf over ground of 20 is far above any broadleaf value in these sources; it is high because the outline of a column is small. If the real value is lower, the narrow climb is the better tree.
+- **Measured leaf comes from photographs taken under the crown**, which read dense crowns low, and the leaf in a cubic metre is my sum from the study's means, over a crown volume drawn more simply than ours.
+- **Leaf is taken as even along the leafy twig** in our trees. Against every drawn leaf at one seed each it reads up to 7 % low on the new poplars, 10 on the new lime, 15 on the new plane and 28 on today's poplar, so today's floor is a little too easy.
+- **A limit judges the middle tree of three**, so a lone tree of a set can still pass it. Only the parted top looks at the worst tree.
 - **The proof was made anew for lime and poplar on their first climbed trees.** On the shipped ones the reader failed. So "before" for these two is read less well than "after".
 - **At several seeds the reader finds no trunk at 1.3 m**, before the climb above all, and that counts as the worst value. Part of the "size" gain is this.
 - **Winding is not judged for lime and poplar.** Their wander rows are held; both may be too straight.
 - **Twig limits were set by eye** for the lime (reach, fork, droop), after the whips.
 - Ten scans a half is few, all from one city, on pruned streets. A tenth of a gap is not worth much.
-- **Young trees were looked at in leaf at one seed each.** The young lime has some long loose twigs at the crown's edge; the young poplar is slender and well short.
-- **The count of parted tops was made after the climbs**, with thresholds set by hand, and no search used it.
+- **Young trees were looked at in leaf at few seeds:** four poplars, one lime.
+- **What counts as parted was set by hand** and misses some tops the eye calls parted.
+- **Which poplar figures count was proved on the first climb's trees**, not anew on the last one's.
 - **The poplars' `neighbourCloseness` was set by hand**, not measured.
 
 ## Run it
 
-`fetch.py` gets single clouds, `split.py` halves them, `clouds.py` makes them readable, `climb.py scans | prove | climb | table` and `pictures.py` do the rest, `shade.py` reads the shoots, `tops.py` the twig limits and the parted tops. A species' file names its rows; the starts are the shipped starts without retired rows. The exporter is the beech's `beech_wood.rs`, copied to `crates/telperion-core/examples/` for the build and not kept there.
+`fetch.py` gets single clouds, `split.py` halves them, `clouds.py` makes them readable, `climb.py scans | prove | climb | table` and `pictures.py` do the rest, `shade.py` reads the shoots, `limits.py` holds what no climb may break. A species' file names its rows; the starts are the shipped starts without retired rows. The exporter is `climb_wood.rs`, the beech's with twig and leaf counted, copied to `crates/telperion-core/examples/` for the build and not kept there.

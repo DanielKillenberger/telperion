@@ -32,6 +32,7 @@ def ours(species, point, seed, age):
     path = f"{stem}-{seed}-{age}.f32"
     p = Grown(path).points(seed)
     os.remove(path)
+    os.remove(path[:-3] + "twig")
     return p
 
 

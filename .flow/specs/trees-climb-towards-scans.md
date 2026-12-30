@@ -33,4 +33,7 @@ A species' form is fitted to laser scans of real trees by a search that runs on 
 - 29 Dec 2026, host: the first climbed plane is refused; in leaf it was a thicket. No result is reported before it was seen in leaf in the real renderer, and how full a crown is of wood is a figure of its own.
 - 29 Dec 2026, host: every climb of a broadleaf holds two limits, neither above today's preset of that species: twig length for each leaf, and the share of wood under 5 mm. Scans cannot see twigs that thin.
 - 29 Dec 2026, host: the plane is climbed again after #541, with `shootOrthotropy` free, judging limb angle (near, middle and far third) together with crown width.
+- 30 Dec 2026, host: the poplar's first climb over its second, whose top parts into columns. It is climbed again with the parted top as a limit and crown width counted more. The lime rows stay the proposal and are fitted again after #541.
+- 30 Dec 2026, host: the twig limits are built into the search, and trees nobody has read are set aside for the next climbs.
+- 30 Dec 2026, host: leaf over ground and leaf in a cubic metre of crown join the score of every climb, against a measured value where one is found, else no lower than today's tree.
 - Result and proposed rows: `.flow/evidence/trees-climb-towards-scans/RESULT.md`.

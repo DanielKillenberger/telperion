@@ -81,6 +81,7 @@ def ours(job):
     path = f"{stem}-{seed}-{age}.f32"
     tree = C.Grown(path)
     os.remove(path)
+    os.remove(path[:-3] + "twig")
     return shoots(tree, seed)
 
 
