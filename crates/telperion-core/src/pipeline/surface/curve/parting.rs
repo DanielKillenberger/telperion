@@ -157,10 +157,8 @@ impl Curve {
                 at = self.runs[at as usize].parent;
             }
             while let Some(run) = line.pop() {
-                let first = self.points[self.runs[run].first as usize].along;
-                let bearer = self.runs[run].parent as usize;
                 let stood = before.get(run).copied().unwrap_or(f64::INFINITY);
-                out.kept[run] = if out.kept.get(bearer).is_some_and(|&kept| kept < first) {
+                out.kept[run] = if self.goes(run, region, &out) {
                     f64::NEG_INFINITY
                 } else {
                     let end = self.entry(run, region).filter(|end| end.along < stood);
@@ -171,6 +169,29 @@ impl Curve {
         }
         sort_by(&mut out.ends, |a, b| a.run.cmp(&b.run));
         out
+    }
+
+    /// Whether `run` goes whole with what `cut` took of its bearer. One that
+    /// joins it past the cut may start on this side all the same, within a
+    /// bearer that leans: where it comes through the bearer's own face it is
+    /// cut there.
+    fn goes(&self, run: usize, region: &Solid, cut: &Parting) -> bool {
+        let first = self.points[self.runs[run].first as usize].along;
+        let bearer = self.runs[run].parent;
+        let Some(&kept) = cut.kept.get(bearer as usize).filter(|&&k| k < first) else {
+            return false;
+        };
+        if kept == f64::NEG_INFINITY {
+            return true;
+        }
+        let Some(face) = cut.ends.iter().rev().find(|end| end.run == bearer) else {
+            // An earlier cut ended the bearer, and left of this what it left.
+            return false;
+        };
+        self.entry(run, region).is_none_or(|end| {
+            let through = end.centre.distance(face.centre) < face.radius;
+            end.met <= first || end.plane != face.plane || !through
+        })
     }
 
     /// Where a run first enters `region`.

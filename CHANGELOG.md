@@ -174,6 +174,10 @@ You change no code, and every tree you have looks as before. Nine new rows under
 - **A flower can be double**: `petalody` is the share of its stamens that have grown into petals.
 - **A wing lets no light through yet**, so it looks dark against the sun.
 
+### Fewer shoots stick out of a sawn face
+
+**A shoot that starts inside the trunk just under the saw is now sawn there.** It used to fall whole, and its inner end stood out of the fallen piece's face, 3.6 cm in the oak where we saw it. You change no code. A shoot that starts just over the saw can still stand out a little, by its own thickness.
+
 ### A limb the saw only grazes falls when a cut tree is opened again
 
 This is for a tree that is cut and saved: in C, Unreal and Rust. You change no code, and the cuts you stored stay as they are.
