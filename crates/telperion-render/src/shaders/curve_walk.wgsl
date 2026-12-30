@@ -398,6 +398,7 @@ struct Walk {
     run: u32,
     dead: u32,           // DEAD where the cluster's wood is
     face: u32,           // the run's first point, which its cut face is known by
+    ends: u32,           // whether the run starts (1) and ends (2) here
 };
 
 // Record flags: the ring's polygon, the strip to the previous polygon, the
@@ -437,8 +438,8 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
 
 // The pending ring, now that whether a tube stretch follows it is known: its
 // polygon where a tube stretch meets it (stitched to the previous one, capped
-// where its tube ends), its three ribbon vertices where a ribbon stretch
-// meets it (joined to the previous ring's). As the CPU reference's `emit`,
+// where its tube ends, but not where the run goes on in the next cluster), its
+// three ribbon vertices where a ribbon stretch meets it (joined to the previous ring's). As the CPU reference's `emit`,
 // counted here and written by `emit_ring`. `base`: the cluster's first
 // ring, vertex, tube index and ribbon index.
 fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base: vec4<u32>) {
@@ -475,8 +476,8 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
         }
     }
     if (polygon) {
-        if (!before) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
-        if (!after) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
+        if (!before && (!first || ((*w).ends & 1u) != 0u)) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
+        if (!after && (has_next || ((*w).ends & 2u) != 0u)) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after && (flags >> SAW_SHIFT) != 0u && (flags & FACE) != 0u) { // CUT
             // From the bark's end to the face's own edge, or to one point. // CUT
             let edge = face_ring((*w).run); // CUT
@@ -586,6 +587,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 | select(0u, RELIEF_ELIGIBLE, c.relief);
     w.dead = select(0u, DEAD, c.dead);
     w.run = c.run;
+    w.ends = c.flags & 3u;
     w.run_flags |= c.saw << SAW_SHIFT; // CUT
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);

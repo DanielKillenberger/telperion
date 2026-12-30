@@ -294,7 +294,7 @@ impl Curve {
     /// One cluster's vertices and triangles, ring by ring. A stretch between
     /// two tube rings is a tube's strip; any other a ribbon's quad. A ring
     /// keeps the forms its stretches need: its polygon where a tube stretch
-    /// meets it, closed by a cap where its tube ends, and its two ribbon
+    /// meets it, closed by a cap where its limb's tube ends, and its two ribbon
     /// vertices where a ribbon stretch meets it. A vertex of wood other than
     /// a trunk's below the ground is set onto it, its normal as it was
     /// (fn-301, surface clearance).
@@ -343,13 +343,17 @@ impl Curve {
                 self.across(&ring.point, viewer, out);
                 if i > 0 && !before {
                     let (a, b) = (previous.1, ribbon_start);
-                    out.ribbons.extend([a, a + 1, b, b, a + 1, b + 1]);
+                    out.ribbons.extend([a, b, a + 1, b, b + 1, a + 1]);
                     out.ribbons
-                        .extend([a + 1, a + 2, b + 1, b + 1, a + 2, b + 2]);
+                        .extend([a + 1, b + 1, a + 2, b + 1, b + 2, a + 2]);
                 }
             }
             if before || after {
-                for (open, away) in [(!before, -1.0), (!after, 1.0)] {
+                let ends = [
+                    !before && (i > 0 || plan.closed[0]),
+                    !after && (i + 1 < rings.len() || plan.closed[1]),
+                ];
+                for (open, away) in ends.into_iter().zip([-1.0, 1.0]) {
                     if open && ring.point.radius >= plan.open_under {
                         let mut end = ring.point;
                         if away > 0. {
@@ -827,8 +831,9 @@ fn cap(out: &mut Tessellation, p: &CurvePoint, start: u32, sides: u32, away: f64
         p.sky_visibility,
     );
     for k in 0..sides {
-        out.indices
-            .extend([centre, start + k, start + (k + 1) % sides]);
+        let (at, next) = (start + k, start + (k + 1) % sides);
+        let [first, last] = if away < 0.0 { [next, at] } else { [at, next] };
+        out.indices.extend([centre, first, last]);
     }
 }
 

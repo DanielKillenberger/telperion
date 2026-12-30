@@ -1,0 +1,37 @@
+---
+id: no-view-shows-the-inside-of-wood
+title: No view shows the inside of wood
+---
+
+## Goal
+
+Wherever the camera stands, wood looks solid: no view shows the hollow inside of a limb.
+
+Who asked: the host, 29 Dec 2026, after a black hexagon stood in the Studio beside a beech that was growing.
+
+## Background, measured on 30 Dec 2026
+
+- The hexagon was the inside of a twig about ten centimetres before the camera, cut open by the near plane at 0.1 m. In one stopped scene of the Studio (European beech, seed 7, played from 20 to 25 years) only the near plane was changed: at 0.1 m the hexagon stands there, at 0.02 and 0.002 m the same twig runs whole through the picture, and at 1.5 m, the control, everything near is gone.
+- Nothing kept the inside from being drawn: both faces of all wood were. Tubes went round one way and the flat ribbons of far twigs the other, so neither could be left out.
+- A limb is drawn in pieces, and each piece had a lid at both ends, which an eye within the limb looked at.
+
+## Acceptance Criteria
+
+- **R1** An eye within a limb sees none of it, in the Studio's renderer and in the forest's, and a limb is as whole as before from outside: beside it, at its ends, and as a ribbon far off. A test that fails without the change.
+- **R2** A limb six centimetres before the camera stays whole with the near plane a whole tree is looked at with. A test that fails at the old plane.
+- **R3** Sawn, chopped and torn ends look closed from above, beside and below.
+- **R4** Shadows are the same, and a far tree does not flicker more.
+
+## Boundaries
+
+- Where a limb passes within two centimetres of the camera, or half a metre in the landscape, whose own near plane stays, it still ends at the plane: one sees past it, not into it.
+- Depth keeps its direction. A reversed one would tell far surfaces apart better, but every pass would change.
+
+## Decision Context
+
+**Built, 30 Dec 2026.**
+- Wood's back faces are not drawn. Ribbons, the near lids and the butt of a felled tree go round as the tubes do now, in the shaders and in the core's own reference. The shadow passes still draw both faces.
+- A limb has lids at its own two ends alone. The exported and far steps keep theirs, because two of their pieces may be coarse to different degrees.
+- The near plane of a whole tree is 0.02 m. The shaders already take two centimetres as the least distance.
+
+**Measured.** Twelve views of a beech, an oak and a birch: pictures with and without back faces differ by less than half a pixel's worth of light in all. Nine of ten views of standing and felled forest trees likewise; in the tenth a limb is cut by the near plane. Over twelve frames of a slow glide at 15, 40 and 90 metres, as many pixels turn at 0.02 m as at 0.1 m, on the bare oak and on its stump. Through a lens of two degrees, which no page has, the stump at 90 m turns 8 % more.
