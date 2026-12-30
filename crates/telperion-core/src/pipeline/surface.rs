@@ -81,6 +81,8 @@ pub use curve::{
 };
 #[cfg(feature = "geometry")]
 pub(crate) use fluting::SurfaceExtra;
+#[cfg(feature = "geometry")]
+pub(crate) use outline::ROUNDED_M;
 #[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
 pub(crate) use outline::{entered, outline};
 #[cfg(feature = "geometry")]
@@ -88,7 +90,7 @@ use rings::Resweep;
 #[cfg(all(feature = "geometry", target_os = "linux", target_arch = "x86_64"))]
 use rings::Swept;
 #[cfg(feature = "geometry")]
-pub(crate) use rings::{drawn_from_with_extra, rings_with_extra, Rings, Sweep};
+pub(crate) use rings::{distances, drawn_from_with_extra, rings_with_extra, Rings, Sweep};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use section::root_oval_load;
 #[cfg(feature = "geometry")]

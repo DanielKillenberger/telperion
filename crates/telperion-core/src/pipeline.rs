@@ -32,6 +32,8 @@ use foliage::{plan, Element, Instances};
 pub(crate) use input::grown_envelope;
 pub(crate) use input::{GrowInput, Inputs, PlanInput};
 use surface::SurfaceMesh;
+#[cfg(feature = "geometry")]
+pub(crate) use surface::{distances, ROUNDED_M};
 
 /// How stages independent of each other are run. `Concurrent` falls back to
 /// one stage at a time where the target has no threads.

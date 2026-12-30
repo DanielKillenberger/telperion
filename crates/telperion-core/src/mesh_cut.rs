@@ -2,7 +2,7 @@
 //! already: what a cut takes is told from the mesh it has, and the wood it bares
 //! from the years the grower wrote down. Nothing grows, sags or is meshed anew,
 //! so a cut takes milliseconds and what it leaves stands where it stood.
-use super::{pick, GrowthSession, TreeMesh, WoodPickPiece};
+use super::{pick::DrawnWood, GrowthSession, TreeMesh};
 use crate::math::Vec3;
 use crate::surface::{BarkEdge, Curve, CutEnd, LimbEnd, PartedChunk, Parting, Saw, Stems};
 use crate::tree::{CutFace, CutTool, Grain};
@@ -19,7 +19,7 @@ pub struct StandingTree {
     flowers: Vec<Option<u32>>,
     /// The run each prickle stands on, or none once it fell.
     prickles: Vec<Option<u32>>,
-    pieces: Vec<WoodPickPiece>,
+    drawn: DrawnWood,
     /// How far along the wood each run still stands.
     kept: Vec<f64>,
 }
@@ -83,7 +83,7 @@ impl StandingTree {
         });
         let runs = mesh.thorns.as_ref().map_or(&[][..], |t| &t.runs);
         Ok(Self {
-            pieces: pick::pieces(&tree, &owners),
+            drawn: DrawnWood::drawn(&tree, &owners)?,
             leaves: leaves.into_iter().map(Some).collect(),
             flowers,
             prickles: runs.iter().copied().map(Some).collect(),
@@ -100,7 +100,7 @@ impl StandingTree {
         let made = (tool, self.session.grain());
         let Some(cut) = self
             .session
-            .ends(&self.pieces, curve, &self.kept, region, made)?
+            .ends(&self.drawn, curve, &self.kept, region, made)?
         else {
             return Ok(None);
         };
@@ -185,15 +185,15 @@ impl GrowthSession {
     ) -> Result<Option<LimbCut>> {
         let made = (tool, self.grain());
         if let Some(wood) = &self.wood {
-            return self.ends(wood.pieces(), curve, kept, region, made);
+            return self.ends(wood, curve, kept, region, made);
         }
-        let wood = pick::WoodPickSnapshot::of(self)?;
-        self.ends(wood.pieces(), curve, kept, region, made)
+        let wood = DrawnWood::of(self)?;
+        self.ends(&wood, curve, kept, region, made)
     }
 
     fn ends(
         &self,
-        pieces: &[WoodPickPiece],
+        wood: &DrawnWood,
         curve: &Curve,
         kept: &[f64],
         region: &Solid,
@@ -205,7 +205,7 @@ impl GrowthSession {
         if parting.ends.is_empty() {
             return Ok(None);
         }
-        let faces = self.faces(pieces, region, &parting.ends, made);
+        let faces = self.faces((wood, curve), &parting.ends, made);
         let limbs = curve.ended(&parting.ends, faces);
         let shaped = |(end, saw): (&LimbEnd, &Saw)| {
             Some(CutEnd {
@@ -227,43 +227,16 @@ impl GrowthSession {
     /// The years each end shows: those of the piece of wood that stands there.
     fn faces(
         &self,
-        pieces: &[WoodPickPiece],
-        region: &Solid,
+        (wood, curve): (&DrawnWood, &Curve),
         ends: &[LimbEnd],
         made: (&CutTool, Grain),
     ) -> Vec<CutFace> {
-        let entered = |p: &&WoodPickPiece| {
-            let [a, b] = drawn(p);
-            let entry = region.entered(a, b);
-            entry.is_some_and(|(share, _)| share > 0.0)
+        let face = |end: &LimbEnd| {
+            let segment = wood.under(curve, end.run, end.along);
+            self.inner.face_on(segment, end.plane, made)
         };
-        let mut crossed: Vec<&WoodPickPiece> = pieces.iter().filter(entered).collect();
-        // A tree cut before stands a little beside its mesh.
-        if crossed.is_empty() {
-            crossed.extend(pieces);
-        }
-        // Where two limbs stand side by side their girth tells them apart.
-        let off = |end: &LimbEnd, p: &WoodPickPiece| {
-            let [a, b] = drawn(p);
-            let along = b - a;
-            let share = (end.centre - a).dot(along) / along.dot(along).max(f64::MIN_POSITIVE);
-            let at = a + along * share.clamp(0.0, 1.0);
-            at.distance(end.centre) + (p.radius - end.radius).abs()
-        };
-        ends.iter()
-            .map(|end| {
-                let near = crossed.iter();
-                let piece = near.min_by(|a, b| off(end, a).total_cmp(&off(end, b)));
-                let segment = piece.map_or(0, |p| p.segment);
-                self.inner.face_on(segment, end.plane, made)
-            })
-            .collect()
+        ends.iter().map(face).collect()
     }
-}
-
-/// The ends of a piece of wood.
-fn drawn(piece: &WoodPickPiece) -> [Vec3; 2] {
-    [piece.a, piece.b].map(|[x, y, z]| Vec3::new(x, y, z))
 }
 
 impl GrowthSession {

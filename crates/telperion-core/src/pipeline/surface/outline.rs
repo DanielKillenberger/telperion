@@ -48,6 +48,10 @@ pub(crate) fn outline(
     Ok(places.iter().map(read).collect())
 }
 
+/// A place no farther past a joint, in metres, is on the joint: that much is
+/// rounding. It belongs to the wood below.
+pub(crate) const ROUNDED_M: f64 = 1e-9;
+
 /// Where each limb that goes through one of `near` first enters `region`, by the
 /// rule the standing tree is parted by (`Curve::parting`): the node it is on the
 /// way to there, and the share of the way from the node before. A side limb is

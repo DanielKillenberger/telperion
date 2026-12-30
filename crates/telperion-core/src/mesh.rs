@@ -237,7 +237,7 @@ pub struct GrowthSession {
     at: f64,
     /// The summer wood a pointer picks from, made on the first pick after
     /// a year or a cut and let go by the next (`pick_wood`).
-    wood: Option<pick::WoodPickSnapshot>,
+    wood: Option<pick::DrawnWood>,
 }
 
 /// A session that waits between its years, as most of a growing forest does,

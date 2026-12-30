@@ -2,6 +2,8 @@
 //! pointer's ray meets the tree as it is drawn, and a cut is made on the tree
 //! as it is drawn, so the place met is the place to cut.
 use super::GrowthSession;
+use crate::surface::Curve;
+use crate::tree::{BudFate, Tree};
 use crate::{math::Vec3, pipeline, Error, Result};
 
 /// Where a ray met a growing tree's summer wood.
@@ -96,8 +98,19 @@ impl WoodPickSnapshot {
             distance,
         }))
     }
+}
 
-    pub(super) fn of(session: &GrowthSession) -> Result<Self> {
+/// The wood of a tree as it is drawn, and how far along it each piece lies.
+#[derive(Debug, Clone)]
+pub(super) struct DrawnWood {
+    pub pick: WoodPickSnapshot,
+    /// Where each piece begins and ends, in metres along the wood from the root,
+    /// as `CurvePoint::along` counts, and how much sooner it may be drawn.
+    along: Vec<[f64; 3]>,
+}
+
+impl DrawnWood {
+    pub fn of(session: &GrowthSession) -> Result<Self> {
         let committed = session.inner.committed();
         let mut family = session.family.clone();
         family.age = f64::from(committed);
@@ -111,37 +124,83 @@ impl WoodPickSnapshot {
             session.inner.traits(),
             &input,
         )?;
-        Ok(Self {
-            pieces: pieces(&tree, &owners),
-        })
+        Self::drawn(&tree, &owners)
     }
-}
 
-/// The drawn pieces of `tree`, whose nodes `owners` names the segments of.
-pub(super) fn pieces(tree: &crate::tree::Tree, owners: &[(u32, f64)]) -> Vec<WoodPickPiece> {
-    let mut pieces = Vec::new();
-    for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
-        let drawn = &tree.nodes[node];
-        let Some(parent) = drawn.parent else { continue };
-        // A dead limb's foot only says where on its bearer it stands.
-        if segment == u32::MAX || tree.is_dead_foot(node) {
-            continue;
+    /// The drawn wood of `tree`, whose nodes `owners` names the segments of.
+    pub fn drawn(tree: &Tree, owners: &[(u32, f64)]) -> Result<Self> {
+        let reach = pipeline::distances(tree)?;
+        let (mut pieces, mut along) = (Vec::new(), Vec::new());
+        for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
+            let drawn = &tree.nodes[node];
+            let Some(parent) = drawn.parent else { continue };
+            // A dead limb's foot only says where on its bearer it stands.
+            if segment == u32::MAX || tree.is_dead_foot(node) {
+                continue;
+            }
+            // A segment's joints follow one another, from its foot on.
+            let (before, reached) = owners[node - 1];
+            let foot = tree.cane_foot(node);
+            let a = foot.unwrap_or(tree.nodes[parent as usize].position);
+            let b = drawn.position;
+            pieces.push(WoodPickPiece {
+                a: [a.x, a.y, a.z],
+                b: [b.x, b.y, b.z],
+                radius: drawn.radius,
+                segment,
+                from: if before == segment { reached } else { 0.0 },
+                to,
+            });
+            // A side limb is drawn from a foot within its bearer.
+            let bearer = &tree.nodes[parent as usize];
+            let within = match drawn.shoot.bud_fate {
+                BudFate::Lateral => bearer.radius,
+                _ => 0.0,
+            };
+            along.push([reach[parent as usize], reach[node], within]);
         }
-        // A segment's joints follow one another, from its foot on.
-        let (before, reached) = owners[node - 1];
-        let foot = tree.cane_foot(node);
-        let a = foot.unwrap_or(tree.nodes[parent as usize].position);
-        let b = drawn.position;
-        pieces.push(WoodPickPiece {
-            a: [a.x, a.y, a.z],
-            b: [b.x, b.y, b.z],
-            radius: drawn.radius,
-            segment,
-            from: if before == segment { reached } else { 0.0 },
-            to,
-        });
+        let pick = WoodPickSnapshot { pieces };
+        Ok(Self { pick, along })
     }
-    pieces
+
+    /// The segment whose rings the limb `run` of `curve` shows, `at` metres along
+    /// the wood. Of the pieces that lie as far from the root it is the one that
+    /// ends on that limb's line, as thick as it is there. A twig has none and
+    /// shows those of the limb it stands on.
+    pub fn under(&self, curve: &Curve, mut run: u32, mut at: f64) -> u32 {
+        loop {
+            let limb = &curve.runs[run as usize];
+            let line = curve.run_points(limb);
+            let off = |piece: &WoodPickPiece, end: f64| {
+                let above = line.partition_point(|p| p.along < end);
+                let above = above.clamp(1, line.len() - 1);
+                let [a, b] = [&line[above - 1], &line[above]];
+                let share = (end - a.along) / (b.along - a.along).max(1e-12);
+                let share = share.clamp(0.0, 1.0);
+                let [x, y, z] = piece.b;
+                let radius = a.radius + (b.radius - a.radius) * share;
+                let on = a.centre.lerp(b.centre, share);
+                let off = on.distance(Vec3::new(x, y, z)) + (radius - piece.radius).abs();
+                (off, off < radius)
+            };
+            let pieces = self.pick.pieces.iter().zip(&self.along);
+            let there = pieces.filter_map(|(piece, &[from, to, within])| {
+                // Where two pieces join it is the lower one.
+                let before = (from + pipeline::ROUNDED_M - at).max(0.0);
+                let holds = before < within.max(f64::MIN_POSITIVE);
+                (holds && at <= to + pipeline::ROUNDED_M).then(|| {
+                    let (off, on) = off(piece, to);
+                    ((!on, before > 0.0), off, piece.segment)
+                })
+            });
+            let own = there.min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+            match own {
+                Some(((false, _), _, segment)) => return segment,
+                _ if limb.parent == u32::MAX => return own.map_or(0, |(.., segment)| segment),
+                _ => (run, at) = (limb.parent, line[0].along),
+            }
+        }
+    }
 }
 
 /// Where the ray `o + t d`, `t >= 0`, passes nearest the piece `a..b`: the
@@ -179,9 +238,9 @@ impl GrowthSession {
     /// None before the first year.
     fn drawn_wood(&mut self) -> Result<Option<&WoodPickSnapshot>> {
         if self.inner.committed() > 0 && self.wood.is_none() {
-            self.wood = Some(WoodPickSnapshot::of(self)?);
+            self.wood = Some(DrawnWood::of(self)?);
         }
-        Ok(self.wood.as_ref())
+        Ok(self.wood.as_ref().map(|wood| &wood.pick))
     }
 
     /// The wood a ray meets first, living or dead, as the committed year draws it in
