@@ -555,3 +555,42 @@ seam even with exact position bits. The mirror uses wood_arena,
 which shares the input layout but is not this tessellator's output.
 No separate side table, reduced precision test or renderer change
 was authorized below the 90 MB threshold. Stop at the counts.
+
+### Allocation priority trial, withdrawn 30 December 2026
+
+Use the highest reachable level's adjusted index count as the
+descending priority for selection dispatch. Resolve ties by bucket
+and page. Leave the draw loop untouched. The single-sample woodland
+alone sorted temporary CPU references. Reuse the slot word that
+duplicates its level count minus one. No new GPU storage. Both guards
+passed. Alternate A (current) and B (priority) on the card, separate
+browser per run. These are GPU timestamp medians over 391 frames
+each on the same 1440p walk and turn with wind, under load.
+
+| Run | Whole ms | Vegetation ms | Selection ms | p95 ms | Over 20 | Driver / renderer MB | Load |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1 | 17.144 | 9.334 | 1.808 | 19.292 | 6 | 1574 / 1286 | 12.1–12.7 |
+| B1 | 17.409 | 9.504 | 1.794 | 19.851 | 13 | 1530 / 1286 | 11.2–12.3 |
+| A2 | 17.199 | 9.308 | 1.881 | 19.292 | 3 | 1574 / 1286 | 11.7–12.6 |
+| B2 | 17.330 | 9.492 | 1.752 | 19.793 | 9 | 1664 / 1279 | 11.7–13.3 |
+
+Pooled medians A → B in ms were 17.159 → 17.396 whole,
+9.321 → 9.499 vegetation and 1.837 → 1.773 selection.
+All four gave 93 reversals. In the separate counter replay the
+recorded share of triangles rose from 29.48% to 65.26%, but the
+hit rate for four-triangle blades fell from 96.12% to 2.97%.
+At equal slot counts on 346 consecutive pairs, half the sum of
+absolute changes in hits by slot position averaged 3023 → 2992,
+maximum 46943 → 34957. This is an indicator of redistribution,
+not a test of the identity of each blade. The level lists matched
+on 368/391 frames between counter runs. Async differences remain.
+
+Compare every display pixel. The A runs matched at opening and
+bend, as did the B runs. A versus B changed 1592 and 2083 pixels
+there, 9 and 3 by over eight codes. The turn matched throughout.
+At the end A1 and A2 differed by 19957 pixels, A1 versus B by
+21993 and A2 versus B by 2037. Both B runs matched. Differences
+were sparse on inspection. The two paths compute the leaf in
+different shader stages. Exact equality failed independently of
+the uncertain end pose. Neither pair gained 0.2 ms. Remove the
+trial and retain only this measurement.
