@@ -86,6 +86,8 @@ private:
     void Ask(double Day);
     void Send(UTexture2D* Texture);
     void TakeNext();
+    /** Whether a fast season, which took long steps, stopped between two of them: then the day itself is laid. */
+    bool Halted() const;
     /** The day to lay next, where one is wanted. */
     TOptional<double> Wanted() const;
 

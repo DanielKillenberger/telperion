@@ -101,12 +101,18 @@ void CheckFruit(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
     Stage.Check(Rest.Days == 0 && Rest.Fastest == 0.0f, FString::Printf(
         TEXT("  once the season stands, so does the fruit (%d days, %d after the last step)"), Rest.Days, Still.Days));
 
-    // Stopped after long steps, it hangs on the day it stopped on and not between two far apart.
-    const FFruitWalk Halted = Walk(Stage, *Tree, 0.1, 0.4, 60);
-    const FFruitWalk Settled = Walk(Stage, *Tree, 0.4, 0.4, 240);
-    const float Share = PlacesOf(*Tree).B;
-    Stage.Check(Halted.Hops + Settled.Hops == 0 && (Share == 0.0f || Share == 1.0f), FString::Printf(
-        TEXT("  stopped after a fast season, it settles on the day itself (%d hops, %.2f of the way)"), Halted.Hops + Settled.Hops, Share));
+    // Stopped after long steps, it hangs on the day it stopped on and not between two far apart,
+    // whether or not the next of them is still on its way.
+    int32 Between = 0, Hopped = 0;
+    for (int32 k = 0; k < 8; ++k)
+    {
+        const double Stop = 0.4 + 0.007 * k;
+        Hopped += Walk(Stage, *Tree, 0.1, Stop, 60 + 3 * k).Hops + Walk(Stage, *Tree, Stop, Stop, 150).Hops;
+        const float Share = PlacesOf(*Tree).B;
+        Between += Share > 0.0f && Share < 1.0f ? 1 : 0;
+    }
+    Stage.Check(Between + Hopped == 0, FString::Printf(
+        TEXT("  stopped after a fast season, it settles on the day itself (%d of 8 times between two days, %d hops)"), Between, Hopped));
 
     // The trunk cut through: what falls and what stands both keep their places, each its own.
     Tree->SetSeason(0.42f);

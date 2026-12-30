@@ -197,10 +197,15 @@ struct FTelperionFruitGlide::FJob
 FTelperionFruitGlide::FTelperionFruitGlide(const FTelperionFruitDraft& Draft, const FTelperionFruitGlide* Before)
     : Fruit(Draft.Fruit), Days{ Draft.Season, Draft.Season }, Now(Draft.Season)
 {
-    if (Before)
+    if (Before && Fruit->Bears())
     {
         Outrun = Before->Next ? Before->Next : Before->Outrun;
     }
+}
+
+bool FTelperionFruitGlide::Halted() const
+{
+    return Rested > RestSeconds && FMath::Abs(Days[1] - Days[0]) > 1.5 * Step && Days[1] != Now;
 }
 
 TOptional<double> FTelperionFruitGlide::Wanted() const
@@ -215,8 +220,7 @@ TOptional<double> FTelperionFruitGlide::Wanted() const
     {
         return Now + Way * Lead;
     }
-    // A fast season took long steps. Where it stopped, the fruit is laid for the day itself.
-    if (Rested > RestSeconds && High - Low > 1.5 * Step && Days[1] != Now)
+    if (Halted())
     {
         return Now;
     }
@@ -294,7 +298,7 @@ bool FTelperionFruitGlide::Tick(double Season, float DeltaTime, UTexture2D* Text
     Rested = Moved == 0.0 ? Rested + DeltaTime : 0.0f;
     if (Next && Next->bDone.load())
     {
-        if (Next->Texels.IsEmpty())
+        if (Next->Texels.IsEmpty() || (Halted() && Next->Day != Now))
         {
             Next.Reset();
         }
