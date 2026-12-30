@@ -47,6 +47,8 @@ crate::catalogue::rows! {
 }
 
 impl Default for Family {
+    /// Four kilobytes of code, so compiled once and not into each caller.
+    #[inline(never)]
     fn default() -> Self {
         Self {
             age: 100.0,
