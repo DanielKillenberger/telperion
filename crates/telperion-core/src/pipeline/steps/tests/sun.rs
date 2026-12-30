@@ -108,13 +108,24 @@ fn the_sun_reaches_a_spruces_steps_as_the_spruce() {
 
 #[test]
 fn the_sun_reaches_a_pines_steps_as_the_pine() {
-    // With the sun behind the eye a pine's steps are 8 % too bright, of the tenth
-    // allowed, so about seven of ten pines keep the bar: 68 of 96 before shoots
-    // differed in strength and 69 since, and of the 24 asked here 19 and 16.
-    let (kind, age) = (Preset::ScotsPine, Some(12.0));
-    let pine = |f: Family| off(&in_the_sun(&aged(kind, age, f.skeleton.seed)));
-    let pine = each_seed((kind, age), 24, pine);
-    over_seeds("a pine's steps in the sun", 24, 1.0, pine).holds(15, 2.1);
+    // The mean of 24 pines has the pine's own sun within a tenth (owner, 30 Dec
+    // 2026). With the sun behind the eye it is 8 % too bright, and one pine
+    // strays by 2 to 3 % about that: a third of them miss the bar by themselves.
+    // The survey says how many keep it, and holds each to 2.1 times it.
+    let pine = |seed: u32| in_the_sun(&aged(Preset::ScotsPine, Some(12.0), seed));
+    let pines: Vec<_> = (1..=24).into_par_iter().map(pine).collect();
+    let one = |seed: u32| off(&pines[seed as usize - 1]);
+    let survey = over_seeds("a pine's steps in the sun", 24, 1.0, one);
+    let suns = [0, 1].map(|sun| {
+        let all: Vec<_> = pines.iter().map(|said| mean(&said[sun].1)).collect();
+        mean(&all)
+    });
+    println!("the sun beyond and behind 24 pines: {suns:.4?} of the pines' own");
+    assert!(
+        suns.iter().all(|sun| (sun - 1.0).abs() <= 0.1),
+        "{suns:.4?}"
+    );
+    survey.holds(0, 2.1);
 }
 
 #[test]
@@ -130,14 +141,18 @@ fn as_much_sun_as(preset: Preset, age: f64) {
     assert!(off(&said) <= 1.0, "{said:.2?}");
 }
 
+fn mean(shares: &[f64]) -> f64 {
+    shares.iter().sum::<f64>() / shares.len() as f64
+}
+
 /// How far the sun on the steps is off that on the tree, 1 at the bar: a tenth
 /// for the mean of the steps, a fifth for each.
 fn off(said: &[(String, Vec<f64>)]) -> f64 {
     worst_of(said.iter().flat_map(|(name, shares)| {
         println!("{name}: {shares:.2?}");
-        let mean = shares.iter().sum::<f64>() / shares.len() as f64;
         let each = shares.iter().map(|share| (share - 1.0).abs() / 0.2);
-        each.chain([(mean - 1.0).abs() / 0.1]).collect::<Vec<_>>()
+        each.chain([(mean(shares) - 1.0).abs() / 0.1])
+            .collect::<Vec<_>>()
     }))
 }
 

@@ -7,7 +7,7 @@ title: A pine's sun test asks the mean of its trees
 
 `the_sun_reaches_a_pines_steps_as_the_pine` fails when a pine's coarse steps take more or less sun than the pine, and not by chance.
 
-Who asked: the host, 30 Dec 2026. Parked: it changes what is promised, so the owner decides.
+Who asked: the host, 30 Dec 2026. The owner decided the same day, because it changes what is promised. Built in #600, as a commit of its own.
 
 ## What is known
 
@@ -46,12 +46,25 @@ A tree's reading is the mean of its steps. The mean over the trees, on the proce
 - **R2:** No pine goes past 2.1 times today's bar, as now.
 - **R3:** With either fault of the table put back the test fails.
 - **R4:** It grows no more trees than now.
+- **R5:** The test's output says how many single pines keep the old bar. That number fails nothing.
 
-## What the owner decides
+## Decision Context
 
-Today's promise is that most single pines are right, each step within a fifth. R1 promises that pines are right on the mean, and leaves a single step to R2 alone. A change that made half the pines too bright and half too dark would pass R1; R2 would catch it only where one goes far.
+- Owner, 30 Dec 2026: "Judge the average of the 24 (recommended)". The question said that the test then no longer promises that most single pines are right.
+- Before, the test promised that most single pines are right, each step within a fifth. Now it promises that pines are right on the mean, and leaves a single step to R2 alone. A change that made half the pines too bright and half too dark would pass R1. R2 would catch it only where one goes far. R5 keeps such a drift in sight.
+- Not chosen: 12 of 24 single pines, the number of the survey's own rule for 70 of 96. At master's 59 of 96 it would still fail by chance nine times in a hundred.
 
-The other way keeps the promise and takes the rule's number, 12 of 24. At master's rate of 59 of 96 it still fails by chance nine times in a hundred.
+## Evidence
+
+The test on ff44a1328, 30 Dec 2026:
+
+| | Sun beyond | Sun behind | Single pines on the old bar | Test |
+| --- | --- | --- | --- | --- |
+| As it is | .949 | 1.082 | 14 of 24, worst 1.55 | passes, 39 s |
+| Fault: the sun a group lets through is counted from its own leaves alone | .457 | .926 | 0 of 24 | fails at the mean |
+| Fault: a group lets all the sun through | 1.323 | 1.200 | 0 of 24 | fails at the mean |
+
+- **Weakness:** the sun behind stands at 1.082 of an allowed 1.10. The pines are truly that much too bright (`a-pine-s-finest-steps-hold-back-as-much-sun-as-the-tree`), so a change that makes them 2 % brighter fails the test, and rightly.
 
 ## Boundaries
 
@@ -59,4 +72,4 @@ The other way keeps the promise and takes the rule's number, 12 of 24. At master
 
 ## Open Questions
 
-None beyond the decision above.
+None.
