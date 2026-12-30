@@ -278,7 +278,7 @@ fn curve_source(sites: bool, burls: bool) -> String {
     specialize(
         format!(
             "const CAMBIAL_SITES: bool = {sites};\n{}\n{}\n{}\n{}\n{}",
-            wgsl!("shaders/collar.wgsl"),
+            wgsl!("shaders/collar.wgsl", "shaders/section.wgsl"),
             wgsl!("shaders/ribbon.wgsl"),
             wgsl!("shaders/curve.wgsl"),
             wgsl!("shaders/curve_walk.wgsl"),
@@ -301,6 +301,7 @@ pub(crate) fn forest_curve() -> String {
     let source = wgsl!(
         "shaders/ribbon.wgsl",
         "shaders/collar.wgsl",
+        "shaders/section.wgsl",
         "shaders/forest_fell.wgsl",
         "shaders/cambium.wgsl",
         "shaders/fillet.wgsl",
@@ -338,6 +339,8 @@ pub(crate) fn forest_finish(bark: Bark) -> String {
                 "shaders/bark_storage.wgsl",
                 "shaders/forest_sunlight.wgsl",
                 "shaders/forest_wind.wgsl",
+                "shaders/section.wgsl",
+                "shaders/strip_read.wgsl",
                 "shaders/forest_wood.wgsl"
             )
         ),

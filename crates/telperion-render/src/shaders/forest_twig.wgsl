@@ -187,16 +187,34 @@ fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32)
     // together, so each reports its place across the unsplit stroke.
     let whole = max(drawn.z + (aside - drawn.y), 1e-12);
     let faced = ribbon_facing(p, tg, eye);
+    // One pair shares the tree, limb, material radius and length.
+    let b = v_dst + 16u * emit_lane;
+    let compact = cfg.strips.x != 0u;
+    if (compact) {
+        store_axis(b, p.centre);
+        store_axis(b + 3u, faced.side);
+        store_axis(b + 6u, faced.crest);
+        out_vertices[b + 13u] = strip_codes(strip_code((-drawn.x + aside) / whole),
+            strip_code((drawn.x + aside) / whole), 0u);
+        out_vertices[b + 14u] = bitcast<f32>(select(job.tree_id, strip_meta(twig.limb, twig.sky), emit_lane != 0u));
+        let radius = select(twig.radius, dead_wood(twig.radius), dead);
+        out_vertices[b + 15u] = select(radius, p.along, emit_lane != 0u);
+    }
     for (var k = 0u; k < 2u; k++) {
         let edge = 2.0 * f32(k) - 1.0;
         let out = faced.side * edge;
         let n = normalize(faced.crest * 0.25 + out);
         let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
+        if (compact) {
+            out_vertices[b + 9u + k] = edge * drawn.x + aside;
+            out_vertices[b + 11u + k] = angle;
+            continue;
+        }
         strip_lane = strip_code((edge * drawn.x + aside) / whole);
         write_vertex(v_dst + 2u * emit_lane + k, p.centre + faced.side * (edge * drawn.x + aside), n, p.along, angle,
             twig.radius, true, job.tree_id, twig.limb, p.sky_vis);
     }
-    if (emit_lane != 0u) { return; }
+    if (emit_lane != 0u || compact) { return; }
     var order = array<u32, 6>(0u, 2u, 1u, 2u, 3u, 1u);
     for (var k = 0u; k < 6u; k++) { out_indices[i_dst + k] = v_dst + order[k]; }
 }

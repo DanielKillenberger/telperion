@@ -66,6 +66,14 @@ pub(crate) struct ForestCurveArena {
     storage_hard_limit: u64,
 }
 
+pub(crate) struct WoodDraw<'a> {
+    pub vertices: &'a wgpu::BindGroup,
+    pub indices: &'a wgpu::Buffer,
+    pub args: &'a wgpu::Buffer,
+    pub triangles: u32,
+    pub strips: bool,
+}
+
 impl ForestCurveArena {
     pub(crate) fn new(gpu: &Gpu) -> Self {
         let mut arena = Self::with_limits(&gpu.device.limits());
@@ -435,6 +443,20 @@ impl ForestCurveArena {
         self.outputs_mut().for_each(WoodOutput::submitted);
     }
 
+    pub(crate) fn wood_draws(&self, crossfade: bool) -> impl Iterator<Item = WoodDraw<'_>> {
+        self.outputs().flat_map(move |out| {
+            out.draw_targets(crossfade)
+                .map(move |(_, indices, args, triangles)| WoodDraw {
+                    vertices: out.shared.read.as_ref().expect("prepared output"),
+                    indices,
+                    args,
+                    triangles,
+                    strips: out.shared.packed,
+                })
+        })
+    }
+
+    #[cfg(test)]
     pub(crate) fn draw_targets(
         &self,
         crossfade: bool,
@@ -563,6 +585,7 @@ fn frame_config(view: &WoodView<'_>, slack: f32) -> CurveFrameConfig {
         max_indices: 0,
         max_trees: 0,
         slack,
+        strips: [0; 4],
         bands: view.bands,
     }
 }

@@ -925,3 +925,58 @@ ready flag off on another resize released at 1014 ms and recorded
 a timeout. Nine entry tests passed, as did the feedback and retry
 checks and both shader and generation guards. No visitor creek
 route is included in this comparison.
+
+### Standing strip storage, 30 December 2026
+
+The two sides of a gathered twig take 128 bytes per span instead
+of 200. The sides and crest of a rounded strip take 144 instead of
+312. The end frames are local to each segment, even where two
+tangents differ. Both draws reuse fixed indices. A conventional
+tube remains indexed, and the near output shared with the shadow
+still carries ordinary vertices. Standing pages now take up to
+two more indirect draws each in depth and colour. Their depth
+vertices also have to read and reconstruct corners.
+
+| Loaded walk, 391 frames | GPU median / p95 ms | Over 20 ms | Renderer / driver peak MB | Load |
+| --- | ---: | ---: | ---: | ---: |
+| Before joining | 17.107 / 19.272 | 2 | 1273 / 1522 | 14.9–16.1 |
+| Joined | 17.132 / 19.319 | 3 | 1319 / 1624 | 18.5–19.4 |
+| Joined, strip ends | 17.489 / 19.804 | 11 | 1219 / 1521 | 27.3–30.0 |
+
+These separate headless WebGPU processes ran with desktop activity.
+They do not settle the budget. Mean depth went from 0.84 to 1.25 ms.
+The instrumented walk found no clipped spans on 391 frames. It
+used coarser spans on 21 frames, including 2761 on frame 313.
+Peak output capacity was 321.41 MB against 263.87 MB requested.
+
+Before changing storage, peak gathered output went from 105.50 to
+114.18 MB and inputs from 18.16 to 19.06 MB. All outputs together
+requested 339.63 then 348.38 MB at peak. Their reserved capacity
+peaked at 392.47 then 403.89 MB. These peaks are not simultaneous.
+Only 45.28 MB of the 101.38 MB driver increase appears in overall
+renderer peaks. The rest includes allocation overhead and transient
+usage outside that count. It cannot be assigned to finer twigs.
+
+With identical sampling at rest on frames 0, 190, 301 and 345 the
+2048² shadow and 480 × 270 reflection agreed byte for byte. The
+mean absolute difference of the worst colour channel per pixel
+was 0.00137, 0.00151, 0.00122 and 0.00459 on a scale to 255.
+55, 40, 23 and 132 pixels differed by more than eight codes.
+Inspected the worst pairs. No visible joint or missing span.
+The strip draws change tie order, so colour is not byte-identical.
+
+The ordinary walk starts after a wall-clock wait. Its number of
+earlier submissions varies, so the eight-position sample sequence
+can start at different offsets. The original comparisons had mean
+worst-channel differences of 0.963, 1.646, 1.739 and 1.191. Even
+the original layout against itself gave 1.661, 1.646, 1.738 and
+1.190. Reset both sequences with one explicit offset before the
+same 16 warm draws and set the same clock, wind and turn. The four
+moving pairs now give 0.00121, 0.00172, 0.00185 and 0.00515, with
+47, 49, 41 and 131 pixels above eight. This isolates phase as the
+large difference. Reconstructing the corners and resolving depth
+ties in a different draw order can still move individual pixels.
+
+The short-capacity test covers all 300 spans across the scan block
+boundary in both layouts before and after growth. Both guard suites,
+the busy feedback case and the projected blade test also passed.

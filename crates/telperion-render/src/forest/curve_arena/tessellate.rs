@@ -21,7 +21,7 @@ use crate::{
 const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 const SEGMENT_WORK_BYTES: u64 = 16;
-const BLOCK_BYTES: u64 = 16;
+const BLOCK_BYTES: u64 = 32;
 /// The slices of dense segments listed after the segments' own records, and
 /// the indirect dispatch that emits them.
 const DENSE_SLICES: u64 = 4096;
@@ -32,7 +32,7 @@ const SMALL_ACTIVE_SEGS: u64 = 25_000;
 /// times a twig's: an old oak's at arm's length are 0.4 and 1.8 million.
 const CARVED_ROOM: (u64, u64) = (500_000, 3_000_000);
 
-/// Uniform parameters read by `forest_curve.wgsl` (`160` bytes, 16-byte aligned).
+/// Uniform parameters read by `forest_curve.wgsl` (16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(super) struct CurveFrameConfig {
@@ -47,6 +47,7 @@ pub(super) struct CurveFrameConfig {
     pub max_indices: u32,
     pub max_trees: u32,
     pub slack: f32,
+    pub strips: [u32; 4],
     pub bands: [[f32; 4]; crate::carving::MAX_CARVINGS],
 }
 
@@ -66,6 +67,8 @@ pub(super) struct SlotCacheKey {
 /// Single shared transient vertex/index output pair + atomic write cursor for
 /// the base and detail curve pages of one `WoodOutput`.
 pub(super) struct SharedCurveOutput {
+    pub(super) packed: bool,
+    pub(super) read: Option<wgpu::BindGroup>,
     cursor: Owned,
     out_vertices: Option<Held>,
     out_indices: Option<Held>,
@@ -91,6 +94,8 @@ impl SharedCurveOutput {
             },
         );
         Self {
+            packed: false,
+            read: None,
             cursor,
             out_vertices: None,
             out_indices: None,
@@ -252,6 +257,21 @@ impl SharedCurveOutput {
         let changed = self.out_vertices.as_ref().map(|h| h.region().capacity()) != prev_v_cap
             || self.out_indices.as_ref().map(|h| h.region().capacity()) != prev_i_cap;
         if changed {
+            self.read = Some(
+                gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("wood vertices and strip ends"),
+                    layout: &crate::forest::batch::wood_layout(gpu),
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: self
+                            .out_vertices
+                            .as_ref()
+                            .unwrap()
+                            .buffer()
+                            .as_entire_binding(),
+                    }],
+                }),
+            );
             self.out_gen = self.out_gen.wrapping_add(1);
         }
         self.last_max_v = (self.out_vertices.as_ref().unwrap().region().capacity() / VERTEX_BYTES)
@@ -264,6 +284,7 @@ impl SharedCurveOutput {
     }
 
     pub(super) fn reset_caps(&mut self) {
+        self.read = None;
         self.out_vertices = None;
         self.out_indices = None;
         self.out_gen = self.out_gen.wrapping_add(1);
@@ -536,6 +557,7 @@ impl TessellateSlot {
         cfg.block_count = block_count;
         cfg.row_groups = row_groups;
         cfg.job_count = jobs.len() as u32;
+        cfg.strips[0] = shared.packed as u32;
         cfg.max_vertices = max_vertices;
         cfg.max_indices = max_indices;
         cfg.max_trees = max_trees.max(1);

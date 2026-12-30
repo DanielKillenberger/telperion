@@ -37,6 +37,21 @@ impl ForestBatch {
         }
     }
 
+    fn draw_curves(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        draw: &crate::forest::curve_arena::WoodDraw<'_>,
+    ) {
+        pass.set_bind_group(3, draw.vertices, &[]);
+        pass.set_index_buffer(draw.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed_indirect(draw.args, 0);
+        if draw.strips {
+            pass.set_index_buffer(self.strip_indices.slice(..), wgpu::IndexFormat::Uint16);
+            pass.draw_indexed_indirect(draw.args, 32);
+            pass.draw_indexed_indirect(draw.args, 52);
+        }
+    }
+
     /// Draws one GPU-tessellated wood page depth-only for the SSAO prepass.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_wood_depth_indirect(
@@ -45,19 +60,15 @@ impl ForestBatch {
         scene_group: &wgpu::BindGroup,
         table_group: &wgpu::BindGroup,
         shadow_group: &wgpu::BindGroup,
-        wood_vertices: &wgpu::Buffer,
-        wood_indices: &wgpu::Buffer,
-        indirect_args: &wgpu::Buffer,
+        draw: crate::forest::curve_arena::WoodDraw<'_>,
         shedding: bool,
         crossfade: bool,
     ) {
         pass.set_bind_group(0, scene_group, &[]);
         pass.set_bind_group(1, table_group, &[]);
         pass.set_bind_group(2, shadow_group, &[]);
-        pass.set_vertex_buffer(0, wood_vertices.slice(..));
-        pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.set_pipeline(&self.wood(shedding).depth[crossfade as usize]);
-        pass.draw_indexed_indirect(indirect_args, 0);
+        self.draw_curves(pass, &draw);
     }
 
     /// Draws one GPU-tessellated wood page through an indirect argument buffer.
@@ -68,23 +79,18 @@ impl ForestBatch {
         scene_group: &wgpu::BindGroup,
         table_group: &wgpu::BindGroup,
         shadow_group: &wgpu::BindGroup,
-        wood_vertices: &wgpu::Buffer,
-        wood_indices: &wgpu::Buffer,
-        indirect_args: &wgpu::Buffer,
-        triangles: u32,
+        draw: crate::forest::curve_arena::WoodDraw<'_>,
         shedding: bool,
         crossfade: bool,
     ) -> FrameStats {
         pass.set_bind_group(0, scene_group, &[]);
         pass.set_bind_group(1, table_group, &[]);
         pass.set_bind_group(2, shadow_group, &[]);
-        pass.set_vertex_buffer(0, wood_vertices.slice(..));
-        pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.set_pipeline(&self.wood(shedding).lit[crossfade as usize]);
-        pass.draw_indexed_indirect(indirect_args, 0);
+        self.draw_curves(pass, &draw);
         FrameStats {
-            draw_calls: 1,
-            triangles,
+            draw_calls: if draw.strips { 3 } else { 1 },
+            triangles: draw.triangles,
             instances: 1,
         }
     }

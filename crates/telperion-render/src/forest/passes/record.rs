@@ -217,21 +217,17 @@ impl ForestRenderer {
             if let Some(table_group) = self.batch_state.table_group() {
                 let shadow_group = self.csm.group();
                 for crossfade in [false, true] {
-                    for (verts, indices, indirect_args, _) in
-                        self.curve_arena.draw_targets(crossfade)
-                    {
+                    for draw in self.curve_arena.wood_draws(crossfade) {
+                        stats.draw_calls += if draw.strips { 3 } else { 1 };
                         self.batch.draw_wood_depth_indirect(
                             &mut depth_p,
                             scene_white,
                             table_group,
                             shadow_group,
-                            verts,
-                            indices,
-                            indirect_args,
+                            draw,
                             self.gpu_table.exfoliating(),
                             crossfade,
                         );
-                        stats.draw_calls += 1;
                     }
                 }
             }
@@ -330,18 +326,13 @@ impl ForestRenderer {
                         fallback_tris = fallback_tris.saturating_add(drawn.triangles);
                     }
                 }
-                for (verts, indices, indirect_args, tris) in
-                    self.curve_arena.draw_targets(crossfade)
-                {
+                for draw in self.curve_arena.wood_draws(crossfade) {
                     let drawn = self.batch.draw_wood_indirect(
                         &mut pass,
                         scene_group,
                         table_group,
                         shadow_group,
-                        verts,
-                        indices,
-                        indirect_args,
-                        tris,
+                        draw,
                         self.gpu_table.exfoliating(),
                         crossfade,
                     );

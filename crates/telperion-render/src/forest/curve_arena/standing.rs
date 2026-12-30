@@ -101,7 +101,13 @@ impl Standing {
         view: &WoodView<'_>,
     ) -> Result<()> {
         self.groups.resize_with(GROUPS, || Group {
-            out: WoodOutput::new(gpu),
+            out: {
+                let mut out = WoodOutput::new(gpu);
+                // The near output also serves the tight shadow as a
+                // conventional mesh. Only standing groups use strip ends.
+                out.shared.packed = true;
+                out
+            },
             held: None,
         });
         let mut members: [Vec<(CurveSpan, Bounds)>; GROUPS] = Default::default();

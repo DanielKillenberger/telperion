@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::{buffer::Owned, device::Gpu};
 
-pub(super) const DRAW_ARGS_BYTES: u64 = 32;
+pub(super) const DRAW_ARGS_BYTES: u64 = 80;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum CopyState {
@@ -14,7 +14,7 @@ enum CopyState {
     Mapping,
 }
 
-/// Async staging readback of `draw_args` (`[drawn_indices, ..., demand_verts, demand_indices]`).
+/// Read back mesh demand and the three indirect draws (mesh, rounded, gathered).
 pub(super) struct CurveFeedback {
     staging: Owned,
     copy: CopyState,
@@ -146,10 +146,10 @@ impl CurveFeedback {
             self.staging.unmap();
             return false;
         };
-        let words: [u32; 8] = bytemuck::pod_read_unaligned(&view[..32]);
+        let words: [u32; 20] = bytemuck::pod_read_unaligned(&view[..80]);
         drop(view);
         self.staging.unmap();
-        self.last_drawn_indices = words[0];
+        self.last_drawn_indices = words[0] + 12 * words[9] + 6 * words[14];
         let i_base = u64::from(words[2]);
         let demand_v = u64::from(words[5]);
         let demand_i = u64::from(words[6]);
@@ -203,7 +203,9 @@ mod tests {
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("test draw_args"),
-                contents: bytemuck::cast_slice(&[60u32, 1, 0, 0, 0, 120, 360, 0]),
+                contents: bytemuck::cast_slice(&[
+                    60u32, 1, 0, 0, 0, 120, 360, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                ]),
                 usage: wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
             });
         let mut fb = CurveFeedback::new(&gpu);

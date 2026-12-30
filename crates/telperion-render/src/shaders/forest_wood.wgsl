@@ -1,5 +1,5 @@
-// Batched Mid/Far forest wood pass: reads shared 40-byte WoodArena vertices,
-// reads raw per-vertex tree_id from word 9, applies 1-cantilever quadratic trunk
+// Batched wood reads conventional vertices or reconstructs strip corners
+// from their two ends. Apply single-cantilever quadratic trunk
 // sway and rigid yaw/translation, and shades filtered bark with sun, sky
 // hemisphere, shadow map, and aerial perspective.
 
@@ -147,7 +147,27 @@ fn vertex(
     @location(4) limb: u32,
     @location(5) local_limb: u32,
 ) -> Varying {
-    let tree_id = limb;
+    return shade_corner(WoodCorner(position, normal, raw_coord, raw_radius, limb, local_limb),
+        // INSPECT vertex_id,
+    );
+}
+
+@vertex
+fn curve_vertex(@builtin(vertex_index) id: u32, @builtin(instance_index) instance: u32) -> Varying {
+    return shade_corner(read_corner(id, instance),
+        // INSPECT id,
+    );
+}
+
+fn shade_corner(v: WoodCorner,
+    // INSPECT vertex_id: u32,
+) -> Varying {
+    let position = v.position;
+    let normal = v.normal;
+    let raw_coord = v.chart;
+    let raw_radius = v.radius;
+    let local_limb = v.limb;
+    let tree_id = v.tree;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     let charts = bark_placed(bark_charts(raw_coord, raw_radius, tree_material(tree).bark_shoot.w), bark_place(tree.wind_sway.z));
     let coord = charts.child.xy;
@@ -218,15 +238,14 @@ struct DepthVarying {
 };
 
 @vertex
-fn depth_vertex(
-    @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) raw_coord: vec2<f32>,
-    @location(3) raw_radius: f32,
-    @location(4) limb: u32,
-    @location(5) local_limb: u32,
-) -> DepthVarying {
-    let tree_id = limb;
+fn depth_vertex(@builtin(vertex_index) id: u32, @builtin(instance_index) instance: u32) -> DepthVarying {
+    let v = read_corner(id, instance);
+    let position = v.position;
+    let normal = v.normal;
+    let raw_coord = v.chart;
+    let raw_radius = v.radius;
+    let local_limb = v.limb;
+    let tree_id = v.tree;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     let charts = bark_placed(bark_charts(raw_coord, raw_radius, tree_material(tree).bark_shoot.w), bark_place(tree.wind_sway.z));
     let radius = charts.child.z;

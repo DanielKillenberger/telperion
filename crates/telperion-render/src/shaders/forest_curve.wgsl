@@ -1,7 +1,8 @@
 // Shared GPU view-evaluated forest wood tessellation: evaluates active Mid/Far
 // tree curve segments continuously from camera position, frustum planes, and
-// pixels_per_metre, emitting 44-byte vertices and u32 indices via parallel
-// prefix scan into one shared transient buffer pair for indirect drawing.
+// pixels_per_metre. Each page packs rounded and gathered strip ends ahead
+// of its 44-byte tube vertices. Near pages keep conventional vertices for
+// their shadow pass. All pages share a vertex and index pair per output.
 
 struct CurveFrameConfig {
     eye: vec4<f32>,         // xyz = camera world pos, w = near plane
@@ -15,6 +16,7 @@ struct CurveFrameConfig {
     max_indices: u32,
     max_trees: u32,
     slack: f32, // how far past the view wood is kept, a share of its distance; below zero all is
+    strips: vec4u,
     bands: array<vec4f,16>,
 };
 
@@ -72,7 +74,11 @@ struct SegmentWork {
 @group(0) @binding(0) var<storage, read_write> work: array<SegmentWork>;
 // The slices counted, as an indirect dispatch.
 @group(1) @binding(6) var<storage, read_write> dense: array<atomic<u32>, 3>;
-@group(1) @binding(7) var<storage, read_write> scan_blocks: array<vec4u>;
+struct Block {
+    mesh: vec4u,  // vertices, indices, two tube ranks
+    ends: vec2u,  // rounded and gathered strips
+}
+@group(1) @binding(7) var<storage, read_write> scan_blocks: array<Block>;
 @group(1) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
 @group(1) @binding(9) var<storage, read_write> out_vertices: array<f32>;
 @group(1) @binding(10) var<storage, read_write> out_indices: array<u32>;
@@ -632,16 +638,30 @@ fn strip_candidates(rec: vec2u) -> vec2u {
 }
 
 var<workgroup> scan: array<vec4u, 256>;
+var<workgroup> strips: array<vec2u, 256>;
+
+fn strip_counts(vertices: u32) -> vec2u {
+    return select(vec2u(0), vec2u(vec2<bool>(vertices == RIBBON_VERTS, vertices == TWIG_VERTS)), cfg.strips.x != 0u);
+}
+
+// Keep capacity and feedback in units of whole eleven-word vertices.
+// Round up once per stream, never once per span.
+fn strip_room(counts: vec2u) -> vec2u {
+    return (counts * vec2u(36, 32) + 10u) / 11u;
+}
 
 fn scan_shared(local: u32) {
     for (var offset = 1u; offset < 256u; offset *= 2u) {
         workgroupBarrier();
         var add = vec4u(0u);
+        var ends = vec2u(0);
         if (local >= offset) {
             add = scan[local - offset];
+            ends = strips[local - offset];
         }
         workgroupBarrier();
         scan[local] += add;
+        strips[local] += ends;
     }
     workgroupBarrier();
 }
@@ -653,42 +673,52 @@ fn scan_local(
 ) {
     let tid = index_of(group, local);
     var v = vec4u(0u);
+    var pair = vec2u(0);
     if (tid < cfg.segment_count) {
         let rec = work[tid].counts_job;
         v = vec4u(rec.x & 0xFFFFu, rec.x >> 16u, strip_candidates(rec));
     }
+    pair = strip_counts(v.x);
+    if (any(pair != vec2u(0))) { v = vec4u(0); }
+    strips[local] = pair;
     scan[local] = v;
     scan_shared(local);
     if (tid < cfg.segment_count) {
         let prefix = scan[local] - v;
         // At most 255 preceding segments, each at most 65535
         // vertices or triangles. The top bytes hold the two ranks.
-        work[tid].offsets = prefix.xy | (prefix.zw << vec2u(24u));
+        work[tid].offsets = select(prefix.xy | (prefix.zw << vec2u(24u)),
+            strips[local] - pair, any(pair != vec2u(0)));
     }
     let block = group.x + group.y * cfg.row_groups;
     if (local == 255u && block < cfg.block_count) {
-        scan_blocks[block] = scan[255] * vec4u(1, 3, 1, 1);
+        scan_blocks[block] = Block(scan[255] * vec4u(1, 3, 1, 1), strips[255]);
     }
 }
 
 @compute @workgroup_size(256)
 fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
     var carry = vec4u(0u);
+    var pairs = vec2u(0);
     for (var base = 0u; base < cfg.block_count; base += 256u) {
         let i = base + local;
         var v = vec4u(0u);
+        var pair = vec2u(0);
         if (i < cfg.block_count) {
-            v = scan_blocks[i];
+            v = scan_blocks[i].mesh;
+            pair = scan_blocks[i].ends;
         }
+        strips[local] = pair;
         scan[local] = v;
         scan_shared(local);
         if (i < cfg.block_count) {
-            scan_blocks[i] = scan[local] - v + carry;
+            scan_blocks[i] = Block(scan[local] - v + carry, strips[local] - pair + pairs);
         }
         // The few dense segments of a view hold at most 196,605 indices
         // each, so a 256x256 tile fits u32. Saturate beyond the maximum bindable
         // buffer so a refused frame cannot wrap back into a live range.
         carry = min(carry + scan[255], vec4u(0x3fffffffu));
+        pairs += strips[255];
         workgroupBarrier();
     }
     if (local == 0u) {
@@ -697,26 +727,52 @@ fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
         let i_base = atomicLoad(&shared_cursor[1]);
         let v_avail = select(0u, cfg.max_vertices - v_base, v_base < cfg.max_vertices);
         let i_avail = select(0u, cfg.max_indices - i_base, i_base < cfg.max_indices);
-        let need = carry.xy - min(carry.xy, vec2u(v_avail, i_avail));
-        let requested = max((need.x + 9u) / 10u, (need.y + 35u) / 36u);
-        let reduce = min(carry.z + carry.w, requested);
-        // Later pages start after the actual mesh. Feedback still
-        // sees the original demand so that full tubes return on growth.
-        let used = carry.xy - reduce * vec2u(10u, 36u);
+        let room = strip_room(pairs);
+        let demand = carry.xy + vec2u(room.x + room.y, 0);
+        let need = demand - min(demand, vec2u(v_avail, i_avail));
+        // Replacing a tube frees at least twelve whole vertices when
+        // its two ends take 36 words. The near mesh still frees ten.
+        let compact = cfg.strips.x != 0u;
+        let saved = select(vec2u(10, 36), vec2u(12, 48), compact);
+        let n = (need + saved - 1u) / saved;
+        let reduce = min(carry.z + carry.w, max(n.x, n.y));
+        let ends = pairs + vec2u(select(0u, reduce, compact), 0);
+        let sizes = strip_room(ends);
+        let mesh = carry.xy - reduce * select(vec2u(10, 36), vec2u(16, 48), compact);
+        let used = mesh + vec2u(sizes.x + sizes.y, 0);
+        // Two fixed index patterns. Base vertex carries the stream's
+        // starting vertex and leaves three low bits for its corner.
+        // No indirect first-instance feature is required.
+        let first = min(ends.x, min(v_avail, cfg.max_vertices) * 11u / 36u);
+        let remaining = v_avail - min(v_avail, sizes.x);
+        let second = min(ends.y, remaining * 11u / 32u);
+        atomicStore(&draw_args[8], 12u);
+        atomicStore(&draw_args[9], first);
+        atomicStore(&draw_args[10], 0u);
+        atomicStore(&draw_args[11], 0x10000000u + 8u * v_base);
+        atomicStore(&draw_args[12], 0u);
+        atomicStore(&draw_args[13], 6u);
+        atomicStore(&draw_args[14], second);
+        atomicStore(&draw_args[15], 12u);
+        atomicStore(&draw_args[16], 0x40000000u + 8u * (v_base + sizes.x));
+        atomicStore(&draw_args[17], 0u);
+        atomicStore(&draw_args[18], v_base + sizes.x);
+        atomicStore(&draw_args[19], v_base + sizes.x + sizes.y);
         atomicStore(&shared_cursor[0], min(0x3fffffffu, v_base + used.x));
         atomicStore(&shared_cursor[1], min(0x3fffffffu, i_base + used.y));
         // Block zero has no predecessors. Reuse its rank fields to
         // tell every block how many thin and then wider tubes to flatten.
         let thin = min(carry.z, reduce);
-        scan_blocks[0].z = thin;
-        scan_blocks[0].w = reduce - thin;
-        let capped_idx = select(0u, min(used.y, i_avail), v_avail > 0u);
+        scan_blocks[0].mesh.z = thin;
+        scan_blocks[0].mesh.w = reduce - thin;
+        scan_blocks[0].ends = pairs;
+        let capped_idx = select(0u, min(used.y, i_avail), v_avail > sizes.x + sizes.y);
         atomicStore(&draw_args[0], capped_idx);
         atomicStore(&draw_args[1], select(0u, 1u, capped_idx > 0u));
         atomicStore(&draw_args[2], i_base);
         atomicStore(&draw_args[3], 0u);
         atomicStore(&draw_args[4], 0u);
-        atomicStore(&draw_args[5], carry.x);
+        atomicStore(&draw_args[5], demand.x);
         atomicStore(&draw_args[6], carry.y);
         atomicStore(&draw_args[7], v_base);
     }
@@ -732,14 +788,26 @@ fn scan_add(
         return;
     }
     let index = group.x + group.y * cfg.row_groups;
-    let block = scan_blocks[index];
+    let block = scan_blocks[index].mesh;
+    let kind = strip_counts(work[tid].counts_job.x & 0xffffu);
+    if (any(kind != vec2u(0))) {
+        let prefix = select(scan_blocks[index].ends, vec2u(0), index == 0u);
+        let rank = prefix + work[tid].offsets;
+        work[tid].offsets = vec2u(select(rank.x, rank.y, kind.y != 0u), 0);
+        return;
+    }
     let local_off = work[tid].offsets;
     let before = select(block.zw, vec2u(0), index == 0u) + (local_off >> vec2u(24u));
-    let reduce = scan_blocks[0].zw;
+    let reduce = scan_blocks[0].mesh.zw;
     let full = block.xy + (local_off & vec2u(0xFFFFFFu)) * vec2u(1, 3);
     let saved = min(before, reduce);
-    work[tid].offsets = full - (saved.x + saved.y) * vec2u(10, 36);
+    let compact = cfg.strips.x != 0u;
+    work[tid].offsets = full - (saved.x + saved.y) * select(vec2u(10, 36), vec2u(16, 48), compact);
     if (any((before < reduce) & (strip_candidates(work[tid].counts_job) != vec2u(0)))) {
+        if (compact) {
+            // Append the reduced tubes after the original rounded strips.
+            work[tid].offsets = vec2u(scan_blocks[0].ends.x + saved.x + saved.y, 0);
+        }
         work[tid].counts_job.x = RIBBON_VERTS | ((RIBBON_INDICES / 3u) << 16u);
     }
 }
@@ -832,6 +900,21 @@ fn ribbon_facing(p: Point, tg: vec3f, local_eye: vec3f) -> Facing {
     return out;
 }
 
+fn store_axis(b: u32, v: vec3f) {
+    out_vertices[b] = v.x;
+    out_vertices[b + 1u] = v.y;
+    out_vertices[b + 2u] = v.z;
+}
+
+fn strip_meta(limb: u32, sky: f32) -> u32 {
+    return (limb & 65535u) | (u32(round(saturate(sky) * 255.0)) << 16u) | fell_hinged;
+}
+
+fn strip_codes(a: u32, b: u32, c: u32) -> f32 {
+    let excess = u32(round(127.0 * saturate(abs(ring_valley))));
+    return bitcast<f32>(a | (b << 8u) | (c << 16u) | (excess << 24u));
+}
+
 fn emit_ribbon_end(
     p: Point,
     detail_scale: f32,
@@ -877,6 +960,22 @@ fn emit_ribbon_end(
         ring_valley = whole.y;
         fraction = saturate(drawn_r / max(whole.x, 1e-12));
         centre -= side * max(whole.x - drawn_r, 0.0);
+    }
+    if (cfg.strips.x != 0u) {
+        let b = v_at + 18u * emit_lane;
+        store_axis(b, centre);
+        store_axis(b + 3u, side);
+        store_axis(b + 6u, facing);
+        out_vertices[b + 9u] = drawn_r;
+        out_vertices[b + 10u] = select(material_r, dead_wood(material_r), dead);
+        out_vertices[b + 11u] = p.along;
+        out_vertices[b + 12u] = bitcast<f32>(tree_id);
+        let flags = u32(clear) | (u32(fell_floor > -1e30) << 1u) | (u32(fell_ceiling < 1e30) << 2u);
+        out_vertices[b + 13u] = bitcast<f32>(strip_meta(local_limb, p.sky_vis) | (flags << 24u));
+        store_axis(b + 14u, vec3f(a_left, a_mid, a_right));
+        out_vertices[b + 17u] = strip_codes(strip_code(-1.0), strip_code(fraction - 1.0),
+            strip_code(2.0 * fraction - 1.0));
+        return;
     }
     strip_lane = strip_code(-1.0);
     write_vertex(v_at + 0u, centre - side * drawn_r, n_left, p.along, a_left, material_r, clear, tree_id, local_limb, p.sky_vis);
@@ -1157,16 +1256,24 @@ fn emit_segment(tid: u32) {
     let v_off = off.x;
     let i_off = off.y;
     let i_base = atomicLoad(&draw_args[2]);
-    let v_base = atomicLoad(&draw_args[7]);
-    if (v_base >= cfg.max_vertices
+    let v_base = atomicLoad(&draw_args[19]);
+    let pair = strip_counts(v_cnt);
+    let compact = any(pair != vec2u(0));
+    if (!compact && (v_base >= cfg.max_vertices
         || i_base >= cfg.max_indices
         || v_off + v_cnt > cfg.max_vertices - v_base
-        || i_off + i_cnt > cfg.max_indices - i_base)
+        || i_off + i_cnt > cfg.max_indices - i_base))
     {
         atomicMin(&draw_args[0], i_off);
         return;
     }
-    let v_dst = v_base + v_off;
+    var v_dst = v_base + v_off;
+    if (compact) {
+        let twig = pair.y != 0u;
+        if (v_off >= atomicLoad(&draw_args[select(9u, 14u, twig)])) { return; }
+        let start = atomicLoad(&draw_args[select(7u, 18u, twig)]);
+        v_dst = start * VERTEX_FLOATS + v_off * select(36u, 32u, twig);
+    }
     let i_dst = i_base + i_off;
 
     let job = jobs[count_rec.y & 0x003FFFFFu];
@@ -1234,8 +1341,8 @@ fn emit_segment(tid: u32) {
         let pixels=ribbon_pixels(ends[emit_lane]);
         let full = smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px / max(detail_scale, 1e-3));
         emit_ribbon_end(p, detail_scale, taper, full, is_fine, pixels,
-            tg,local_eye,local_forward,v_dst+3u*emit_lane,clear,job.tree_id,local_limb);
-        if (emit_lane!=0u) {return;}
+            tg,local_eye,local_forward,select(v_dst+3u*emit_lane, v_dst, compact),clear,job.tree_id,local_limb);
+        if (emit_lane!=0u || compact) {return;}
         out_indices[i_dst + 0u] = v_dst + 0u;
         out_indices[i_dst + 1u] = v_dst + 3u;
         out_indices[i_dst + 2u] = v_dst + 1u;

@@ -72,3 +72,13 @@ readback to finish without another synchronization point.
 leaf instances. The test-only four-blade fixture did not have it.
 One guard compile, about 90 seconds. Matched the empty list on
 the other constant-scale fixtures. No assertion changed.
+
+30 Dec 2026. Two minutes of contention for the shared card during
+the first strip trials with concurrent drawing gates. Time the final
+walk in the reserved slot and keep loaded results provisional.
+
+30 Dec 2026. One four-pose canvas readback returned zeroes because
+the probe awaited queue completion before requesting the swapchain
+texture. The shadow and reflection were valid. About 25 seconds of
+card time lost. Read the canvas in the submission tick and reject
+blank inputs before comparing.

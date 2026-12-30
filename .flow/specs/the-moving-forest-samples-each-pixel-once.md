@@ -55,6 +55,12 @@ sky without spending four samples on every pixel.
   Repeat on resize and rebuild, never during a walk. Measure the
   added time against the ten-second opening goal.
 
+- **R9** Share the sides and crest of each standing strip at each
+  end. Keep its own tangent, position, packed normal, coverage,
+  chart and cut. Compare four matched views, the near shadow,
+  the mirror and the walk before judging time and memory.
+  Account separately for joining the finer twigs and closed wood.
+
 ## Boundaries
 
 Keep one renderer, native resolution and the lighter phone settings.

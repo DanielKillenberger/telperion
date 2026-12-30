@@ -27,6 +27,14 @@ use crate::{
 const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
     0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32, 5 => Uint32
 ];
+pub(super) fn wood_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+    gpu.device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("wood vertices and strip ends"),
+            entries: &[storage_entry(0, wgpu::ShaderStages::VERTEX, true)],
+        })
+}
+
 /// Shared batched compute, vegetation, and shadow pipelines compiled once per `ForestRenderer`.
 pub(crate) struct ForestBatch {
     /// Every leaf placed and shaded at once.
@@ -39,6 +47,7 @@ pub(crate) struct ForestBatch {
     foliage_draw_layout: wgpu::BindGroupLayout,
     shadow_foliage_batch_layout: wgpu::BindGroupLayout,
     shadow_light_layout: wgpu::BindGroupLayout,
+    strip_indices: wgpu::Buffer,
     plain: Plain,
     alternate: Option<Box<Plain>>,
     pub(super) shadow_wood: crate::later::Later<wgpu::RenderPipeline>,
@@ -250,6 +259,17 @@ impl ForestBatch {
         Self {
             #[cfg(test)]
             test_one_round: surface.samples == 1,
+            strip_indices: {
+                use wgpu::util::DeviceExt;
+                gpu.device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("rounded and gathered wood strips"),
+                        usage: wgpu::BufferUsages::INDEX,
+                        contents: bytemuck::cast_slice(&[
+                            0u16, 3, 1, 3, 4, 1, 1, 4, 2, 4, 5, 2, 0, 2, 1, 2, 3, 1,
+                        ]),
+                    })
+            },
             grid,
             pack_foliage,
             pack_foliage_layout,
@@ -566,11 +586,7 @@ impl Plain {
                              groups: &[Option<&wgpu::BindGroupLayout>],
                              module: &crate::later::Module,
                              surface: Surface| {
-            let buffers = [Some(wgpu::VertexBufferLayout {
-                array_stride: FOREST_WOOD_VERTEX_FLOATS * 4,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &WOOD_ATTRS,
-            })];
+            let buffers = [];
             Wood {
                 depth: [
                     if surface.samples == 1 {
@@ -595,6 +611,10 @@ impl Plain {
                     )
                 }),
                 lit: [Stage::LIT, LIT_FADE].map(|stage| {
+                    let stage = Stage {
+                        vertex: "curve_vertex",
+                        ..stage
+                    };
                     lit_pipeline(
                         gpu,
                         groups,
@@ -608,7 +628,13 @@ impl Plain {
                 }),
             }
         };
-        let wood_groups = [Some(scene_layout), Some(table_layout), Some(shadow_layout)];
+        let wood_layout = wood_layout(gpu);
+        let wood_groups = [
+            Some(scene_layout),
+            Some(table_layout),
+            Some(shadow_layout),
+            Some(&wood_layout),
+        ];
         let wood_plain = wood_pipeline(gpu, &wood_groups, wood_mod, surface);
         let wood_peeling: crate::later::OnDemand<_> = if let Some(module) = peeling_module {
             let gpu = gpu.clone();
@@ -616,6 +642,7 @@ impl Plain {
                 scene_layout.clone(),
                 table_layout.clone(),
                 shadow_layout.clone(),
+                wood_layout,
             ];
             crate::later::OnDemand::new(Box::new(move || {
                 wood_pipeline(&gpu, &layouts.each_ref().map(Some), &module, surface)
