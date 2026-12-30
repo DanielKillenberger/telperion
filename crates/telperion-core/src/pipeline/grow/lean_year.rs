@@ -239,6 +239,7 @@ impl Turn<'_> {
             let share = (self.traits.leaf_years - age).clamp(0.0, 1.0);
             share * f64::from(c.shoot_count) >= 1.0
         });
+        // A tip at a loss renews fewer than its piece of wood would.
         let renewed = || {
             let share = self.traits.renewed_share(
                 summer.p_mid[i],
@@ -247,7 +248,8 @@ impl Turn<'_> {
                 self.r_ls,
                 self.n_sap,
             );
-            share * f64::from(shoots) >= 1.0
+            !arena.segs[i].terminal_alive()
+                && share * f64::from(shoots) >= 1.0
                 && shoot_room(arena, i, summer, self.traits, self.mc) > 0
         };
         stays || renewed()

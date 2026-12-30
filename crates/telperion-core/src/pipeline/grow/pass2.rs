@@ -467,6 +467,8 @@ pub fn run_pass2b_turnover(
         ranges: vec![(0u32, 0u16); n],
     };
     let mut lost_shoots = vec![0u32; n];
+    // The share of its leaves each tip at a loss still renews.
+    let mut resting: Vec<Option<f64>> = vec![None; n];
     let mut l_litter = 0.0f64;
 
     for i in 0..n {
@@ -491,9 +493,11 @@ pub fn run_pass2b_turnover(
             let cost = traits.break_even_c(path_sap, r_ls, n_sap) - summer.shared_renewal[i];
             // In a year of loss a tip rests while it pays for its leaves and has
             // some. A loss that lasts takes them all, as fewer are renewed than
-            // fall, and with them the tip.
+            // fall and no new shoot opens, and with them the tip.
             let keeps = traits.renewed_share(earned, cost, path_sap, r_ls, n_sap);
-            let spent = keeps <= 0. || (earned <= cost && arena.seg_shoots(i) == 0);
+            let at_a_loss = earned <= cost;
+            resting[i] = at_a_loss.then_some(keeps);
+            let spent = keeps <= 0. || (at_a_loss && arena.seg_shoots(i) == 0);
             let l_cap =
                 traits.extension_m(arena.segs[i].extension_with_reiter(reit, traits, mc), g_tip);
             // An apex that bears a rosette can replace its leaves without
@@ -613,6 +617,7 @@ pub fn run_pass2b_turnover(
                 r_ls,
                 n_sap,
             );
+            let share = share.min(resting[i].unwrap_or(1.0));
             let draw = unit_f64(key_mix(
                 arena.segs[i].key,
                 u64::from(year),
@@ -623,6 +628,9 @@ pub fn run_pass2b_turnover(
         } else {
             0
         };
+        if resting[i].is_some() {
+            n_cap_by_seg[i] = n_surv + want;
+        }
         n_rep[i] = want;
         total_rep_shoots += u64::from(want);
         rep_leaf[i] = sl + f64::from(want) * a_f;

@@ -1,7 +1,8 @@
 //! A leader as it nears what it can carry, and a tip in a year of loss.
 use super::arena::{Arena, Segment, FLAG_TERMINAL_ALIVE};
-use super::pass2::{run_pass2a_summer, run_pass2b_turnover};
-use super::{GrowthSession, ModelConstants};
+use super::light::LightField;
+use super::pass2::{run_pass2a_summer, run_pass2b_turnover, SummerAssimilate};
+use super::{GrowthSession, ModelConstants, Traits};
 use crate::over_seeds::{over_seeds, worst_of, UNDER_ONE};
 use crate::presets::Preset;
 use std::collections::HashSet;
@@ -16,17 +17,27 @@ fn height(tree: &GrowthSession) -> f64 {
     living.map(|s| s.tip_v3()[2]).fold(0., f64::max)
 }
 
-/// What a square metre of leaf at the end of `i` earned and cost that year.
-fn balance(tree: &GrowthSession, i: usize) -> (f64, f64) {
-    let (t, mc, s) = (
-        tree.traits(),
-        ModelConstants::default(),
-        &tree.arena().segs[i],
-    );
-    let (r, n) = (t.r_ls(height(tree), &mc), t.n_sap(tree.committed(), &mc));
-    let (tip, light) = (s.tip_v3(), tree.last_light());
-    let earned = t.gross_per_m2(light.sample(tip), tip[2], s.path_len, &mc);
-    (earned, t.break_even_c(s.path_len / (r * 1e4), r, n))
+/// What a square metre of leaf at each living end of `arena` earned and cost in
+/// `year`, which had the light `light`, and which end it is.
+fn balances(
+    arena: &mut Arena,
+    light: &LightField,
+    t: &Traits,
+    year: u32,
+) -> (SummerAssimilate, Vec<(usize, f64, f64)>) {
+    let mc = ModelConstants::default();
+    let living = arena.segs.iter().filter(|s| s.alive());
+    let height = living.map(|s| s.tip_v3()[2]).fold(0., f64::max);
+    let (r, n) = (t.r_ls(height, &mc), t.n_sap(year, &mc));
+    let summer = run_pass2a_summer(arena, light, r, n, t, &mc);
+    let balance = |i: usize| {
+        let (tip, path) = (arena.segs[i].tip_v3(), arena.segs[i].path_len);
+        let earned = t.gross_per_m2(light.sample(tip), tip[2], path, &mc);
+        let cost = t.break_even_c(summer.path_sap_tip[i], r, n) - summer.shared_renewal[i];
+        (i, earned, cost)
+    };
+    let ends = living_tips(arena).into_iter().map(balance).collect();
+    (summer, ends)
 }
 
 /// A birch ends its growth in height by degrees. The steepest fall from one
@@ -48,26 +59,49 @@ fn a_leader_slows_before_it_stops() {
     fall.holds(8, 0.4);
 }
 
-/// In its first 20 years the top of a tree earns twice its cost and more, so
-/// nothing holds a young leader back.
+/// In its first 20 years no top of a tree is held back by its surplus. It earns
+/// twice its cost, or its carbon lets it grow less than its surplus would. It is
+/// asked as the grower asks it: of the tree before the year's growth, in that
+/// year's light.
 #[test]
 fn a_young_leader_grows_as_fast_as_it_is_fed() {
+    let mc = ModelConstants::default();
     for preset in [Preset::SilverBirch, Preset::NorwaySpruce, Preset::ScotsPine] {
-        let name = format!("{preset:?}: twice the cost over the earnings");
-        let held = over_seeds(&name, 8, 1., |seed| {
+        let name = format!("{preset:?}: what it grows of what its surplus allows");
+        let held = over_seeds(&name, 8, 0.99, |seed| {
             let mut tree = session(preset, seed);
             worst_of((1..=20).map(|year| {
+                let mut before = tree.arena().clone();
                 tree.grow_to(year);
+                let (t, light) = (*tree.traits(), tree.last_light());
+                let (summer, ends) = balances(&mut before, light, &t, year);
+                let high = |end: &(usize, f64, f64)| before.segs[end.0].tip[2];
+                let top = ends.iter().max_by(|a, b| high(a).total_cmp(&high(b)));
+                let &(i, earned, cost) = top.unwrap();
+                let share = t.opened_share(earned, cost);
+                if share == 1. {
+                    return 0.;
+                }
+                let vigour = before.segs[i].extension_with_reiter(before.seg_reiter(i), &t, &mc);
+                let full = t.extension_m(vigour, summer.tip_g(i, &before, &t, &mc));
                 let segs = &tree.arena().segs;
-                let ends = (0..segs.len()).filter(|&i| segs[i].alive() && segs[i].terminal_alive());
-                let top = ends
-                    .max_by(|&a, &b| segs[a].tip[2].total_cmp(&segs[b].tip[2]))
-                    .unwrap();
-                let (earned, cost) = balance(&tree, top);
-                2. * cost / earned
+                let new = |s: &&Segment| {
+                    let bearer = segs.get(s.parent as usize).map(|p| p.key);
+                    bearer == Some(before.segs[i].key) && u32::from(s.birth_year) == year
+                };
+                let long = |s: &Segment| {
+                    let along = (0..3).map(|k| f64::from(s.tip[k] - s.base[k]).powi(2));
+                    along.sum::<f64>().sqrt()
+                };
+                let grown = segs.iter().filter(new).map(long).fold(0., f64::max);
+                println!(
+                    "{preset:?} {seed}, year {year}: {grown:.3} m of {full:.3}, share {share:.3}"
+                );
+                assert!(grown > 0.);
+                grown / (share * full)
             }))
         });
-        held.holds(8, 1.);
+        held.holds(8, 0.99);
     }
 }
 
@@ -142,14 +176,9 @@ fn a_tip_at_a_loss_rests_on_its_leaves() {
     let (r, n) = (t.r_ls(height(&tree), &mc), t.n_sap(41, &mc));
     let left = |bare: bool| {
         let mut arena = tree.arena().clone();
-        let summer = run_pass2a_summer(&mut arena, light, r, n, &t, &mc);
-        let loses = |&i: &usize| {
-            let s = &arena.segs[i];
-            let earned = t.gross_per_m2(light.sample(s.tip_v3()), s.tip_v3()[2], s.path_len, &mc);
-            earned <= t.break_even_c(summer.path_sap_tip[i], r, n) - summer.shared_renewal[i]
-        };
-        let mut losing = living_tips(&arena);
-        losing.retain(loses);
+        let (summer, ends) = balances(&mut arena, light, &t, 41);
+        let losing = ends.iter().filter(|(_, earned, cost)| earned <= cost);
+        let losing: Vec<_> = losing.map(|end| end.0).collect();
         for s in losing.iter().map(|&i| &arena.segs[i]).filter(|_| bare) {
             let from = s.cohort_start as usize;
             for c in &mut arena.cohorts[from..from + s.cohort_len as usize] {
@@ -167,6 +196,39 @@ fn a_tip_at_a_loss_rests_on_its_leaves() {
         of > 100 && 2 * leafy > of && bare == 0,
         "{leafy}, {bare} of {of}"
     );
+}
+
+/// A tip that stays at a loss ends, though the wood it ends pays for itself:
+/// its leaves go by its own balance, a part of them each year.
+#[test]
+fn a_loss_that_lasts_ends_the_tip() {
+    let mc = ModelConstants::default();
+    let mut tree = session(Preset::SilverBirch, 1);
+    tree.grow_to(40);
+    let (t, light) = (*tree.traits(), tree.last_light());
+    let mut arena = tree.arena().clone();
+    let (mut summer, ends) = balances(&mut arena, light, &t, 41);
+    // Each earns what its leaves cost and half of their wood's part, and the
+    // middle of the piece it ends earns twice its cost.
+    let (r, n) = (t.r_ls(height(&tree), &mc), t.n_sap(41, &mc));
+    let own = t.break_even_c(0., r, n);
+    for &(i, earned, _) in ends.iter().filter(|end| end.1 > own) {
+        summer.shared_renewal[i] = 0.;
+        summer.path_sap_tip[i] = (earned - own) / (0.5 * t.path_unit_cost(n));
+        summer.p_mid[i] = 2. * summer.c_be_mid[i];
+    }
+    let (first, mut left) = (living_tips(&arena).len(), Vec::new());
+    for year in 41..61 {
+        let end = run_pass2b_turnover(&mut arena, &summer, light, r, n, year, &t, &mc);
+        let (a_f, v_f) = (t.fine_shoot_leaf_m2, t.fine_shoot_wood_vol(r));
+        arena.commit_flat_cohorts(&end.cohorts, &end.n_rep, year as u16, a_f, v_f);
+        let tips = living_tips(&arena);
+        let full = |&i: &usize| end.n_cap_by_seg[i] <= arena.seg_shoots(i);
+        assert!(tips.iter().all(full), "no new shoot opens on one");
+        left.push(tips.len());
+    }
+    println!("of {first} tips at a loss live on, year by year: {left:?}");
+    assert!(left[0] > 100 && left[19] == 0, "{left:?}");
 }
 
 /// A limb in the dark is given up in the year it always was: whether its tips

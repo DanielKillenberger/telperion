@@ -7566,6 +7566,12 @@
     "reason": "Non-negative complement `(1 - crown_arrest)` in crown-arrest stem damping threshold."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". min ( resting [ i ] . unwrap_or ( 1 . 0 ) )",
+    "classification": "algorithm",
+    "reason": "A tip at a loss renews its leaves by its own balance, not by that of the wood it ends. No length or population is capped."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",

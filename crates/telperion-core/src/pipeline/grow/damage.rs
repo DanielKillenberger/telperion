@@ -321,7 +321,7 @@ fn leading(
 
 /// Hands each cut axis on. A sprout on the wood within one wound reach of
 /// the end repeats the axis (`FLAG_SEVERED`). The nearest wood below the end
-/// whose laterals still bear an apex that grew in the last year hands the
+/// whose laterals still bear an apex that grew in the last `year` hands the
 /// axis's order to the lowest-order of them, then the highest: a whorl
 /// branch's own tip, never a side twig on it a few millimetres higher. A tip
 /// that rests takes the lead only where none that grew is left. The laterals of
@@ -331,10 +331,14 @@ fn leading(
 /// An end is that of its own axis. An heir that is cut ends the axis it was
 /// handed, whose order comes with the end: it is handed on from below the
 /// branch the heir stood on.
-fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTreeSet<u64>) {
-    let last = segs.iter().map(|s| s.birth_year).max();
+fn hand_on(
+    segs: &mut [Segment],
+    ends: &[(usize, Option<u8>)],
+    heirs: &mut BTreeSet<u64>,
+    year: u32,
+) {
     let (apex, resting) = leading(segs, heirs, |_| true);
-    let (_, growing) = leading(segs, heirs, |s| Some(s.birth_year) == last);
+    let (_, growing) = leading(segs, heirs, |s| u32::from(s.birth_year) == year);
     for &(end, lead) in ends {
         let (mut at, mut path) = (end, 0.0f64);
         let (mut top, mut rests) = (u32::MAX, u32::MAX);
@@ -602,7 +606,7 @@ pub(super) fn sever<'a>(
     }
     remember(arena, &leaf);
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
-    hand_on(&mut arena.segs, &handed, &mut ended.heirs);
+    hand_on(&mut arena.segs, &handed, &mut ended.heirs, year);
     out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))
 }
@@ -684,7 +688,7 @@ mod tests {
         segs[5].flags = 0;
         segs[6].tip[2] = 0.95;
         let mut heirs = BTreeSet::from([6]);
-        hand_on(&mut segs, &[(1, Some(0))], &mut heirs);
+        hand_on(&mut segs, &[(1, Some(0))], &mut heirs, 0);
         let orders: Vec<u8> = segs.iter().map(|s| s.order).collect();
         assert_eq!(orders, [0, 1, 0, 1, 2, 1, 0]);
         assert_eq!(segs[1].flags & FLAG_SEVERED, 0);
@@ -698,7 +702,7 @@ mod tests {
         (segs[3].flags, segs[5].flags, segs[6].flags) = (FLAG_ALIVE, 0, 0);
         segs[1].flags = FLAG_ALIVE | FLAG_TERMINAL_ALIVE;
         segs[1].tip[2] = 0.8;
-        hand_on(&mut segs, &[(0, None), (1, None)], &mut BTreeSet::new());
+        hand_on(&mut segs, &[(0, None), (1, None)], &mut BTreeSet::new(), 0);
         assert_eq!((segs[1].order, segs[4].order), (0, 0));
     }
 
@@ -715,7 +719,7 @@ mod tests {
         // The trunk was cut 1.2 m above the whorl.
         segs[2].flags = FLAG_ALIVE;
         segs[2].length = 1.2;
-        hand_on(&mut segs, &[(2, None), (3, None)], &mut BTreeSet::new());
+        hand_on(&mut segs, &[(2, None), (3, None)], &mut BTreeSet::new(), 0);
         assert_eq!(segs[3].order, 0);
         assert_eq!(segs[0].flags & FLAG_SEVERED, 0);
         // So does a branch's leader years later, when nothing else is cut.
@@ -726,8 +730,36 @@ mod tests {
             ..segs[3]
         });
         segs[3].flags = FLAG_ALIVE;
-        hand_on(&mut segs, &[(3, None)], &mut BTreeSet::new());
+        hand_on(&mut segs, &[(3, None)], &mut BTreeSet::new(), 0);
         assert_eq!(segs[0].flags & FLAG_SEVERED, 0);
+    }
+
+    /// After a year in which no tip grew, the lead goes to the nearest whorl,
+    /// not to a lower one that grew more recently than it.
+    #[test]
+    fn after_a_year_at_rest_the_nearest_whorl_leads() {
+        let trunk = tree();
+        let on = |key, parent, z: f32, order, birth_year| Segment {
+            key,
+            parent,
+            tip: [0., 0., z],
+            order,
+            birth_year,
+            ..trunk[0]
+        };
+        let mut segs = vec![
+            on(1, u32::MAX, 1., 0, 0),
+            on(2, 0, 2., 0, 0),
+            on(3, 0, 1.2, 1, 3),
+            on(4, 1, 2.2, 1, 2),
+        ];
+        segs[0].flags = FLAG_ALIVE;
+        segs[1].flags = FLAG_ALIVE;
+        for (year, leader) in [(4, 3), (3, 2)] {
+            let mut segs = segs.clone();
+            hand_on(&mut segs, &[(1, None)], &mut BTreeSet::new(), year);
+            assert_eq!(segs[leader].order, 0, "cut in year {year}");
+        }
     }
 
     #[test]
