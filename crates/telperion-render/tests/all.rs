@@ -55,6 +55,7 @@ mod grain;
 mod headless;
 mod headless_family;
 mod height_bark;
+mod inside_of_wood;
 mod inspect;
 mod leaf_detail;
 mod leaf_felt;
