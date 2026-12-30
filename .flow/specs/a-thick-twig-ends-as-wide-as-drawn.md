@@ -18,7 +18,7 @@ It shows on trees with stout twigs, near a fork: a twig of 2 cm on laurelin of s
 
 ## How it works
 
-Before any wood goes, the cut asks how each twig it ends is drawn there, as it does for limbs. An end that is drawn more than a micrometre off its plain wood keeps its width and its place beside that wood. All others keep nothing more than before.
+Before any wood goes, the cut asks how each twig it ends is drawn there, as it does for limbs. An end that is drawn a micrometre or more off its plain wood keeps its width and its place beside that wood. So does an end whose drawn twig met another side of the cut than its wood does, however near. All others keep nothing more than before.
 
 It must be asked first. A cut goes through limbs and then through twigs. Asked after the limbs, telperion's twig stood on a bearer that had already lost its end, and still missed.
 
@@ -35,7 +35,7 @@ How near the worst end of a tree comes to the bar of the width test, which is 1:
 | Yoshino cherry, seed 7002 at 2.5 m | 1.41 | under 1 |
 
 - **Time of the grower's part of a cut**, sawn at 0.7 of the height: oak of 60 years 79 ms before, 94 now; beech of 40 years 122 before, 154 now. A cut that ends no twig takes as long as before.
-- **What a saved tree keeps more**, at the same cuts: 24 records on the oak and 35 on the beech, of 184 bytes in memory, for 203 and 418 twigs.
+- **What a saved tree keeps more**, at the same cuts: 25 records on the oak and 36 on the beech, of 184 bytes in memory, for 203 and 418 twigs.
 
 ## Not cured here
 
