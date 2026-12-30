@@ -1,6 +1,7 @@
 //! How a tree is drawn at a few places along its limbs, read from the samples
 //! its runs are swept over.
-use super::{curve::HAIR, rings, samples, shoulders, Sample, SurfaceExtra, SurfaceParams};
+use super::curve::HAIR;
+use super::{rings, samples, shoulders, Sample, SurfaceExtra, SurfaceParams};
 use crate::math::sort_by;
 use crate::pipeline::{grow::Solid, SLIVER_M};
 use crate::tree::{CutPlace, SawPlane, Seen, Tree};
@@ -78,8 +79,9 @@ pub(crate) fn entered(
         let nodes = &paths.nodes[run.start..run.end];
         // A cane on ground of its own is borne by none, as in the drawn curve.
         let borne = run.parent != usize::MAX && !tree.grounded_cane(nodes[1]);
-        let at = first_entry(&line, region, borne)?;
-        let k = (1..nodes.len()).find(|&k| distance[nodes[k]] >= at)?;
+        let within = borne.then(|| tree.nodes[nodes[0]].radius);
+        let at = first_entry(&line, region, within)?;
+        let k = (1..nodes.len()).find(|&k| distance[nodes[k]] + ROUNDED_M >= at)?;
         let [below, on] = [nodes[k - 1], nodes[k]];
         let (mut from, mut longer) = (distance[below], 1.0);
         if k == 1 && !run.trunk {
@@ -94,15 +96,14 @@ pub(crate) fn entered(
 }
 
 /// How far along `line` first goes into `region`, but for a cut that already
-/// ended it. A limb `borne` by another may have its foot in there and stay.
-fn first_entry(line: &[Sample], region: &Solid, borne: bool) -> Option<f64> {
+/// ended it. A limb whose foot is hidden `within` metres of another's middle may
+/// have it in there and stay.
+fn first_entry(line: &[Sample], region: &Solid, within: Option<f64>) -> Option<f64> {
     let (first, end) = (line.first()?, line.last()?.d);
     let foot = first.d + HAIR;
-    let out = if borne {
-        region.past_foot(line.iter().map(|s| (s.p, s.d)), first.r)
-    } else {
-        first.d
-    };
+    let out = within.map_or(first.d, |within| {
+        region.past_foot(line.iter().map(|s| (s.p, s.d)), within)
+    });
     let into = line.windows(2).find_map(|pair| {
         let [a, b] = [&pair[0], &pair[1]];
         if a.d < out {

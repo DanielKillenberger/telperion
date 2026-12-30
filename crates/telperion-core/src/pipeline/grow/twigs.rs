@@ -1537,6 +1537,7 @@ impl Crown<'_> {
                 continue;
             };
             stops.foot = par_node;
+            stops.hidden = tree.nodes[par_node as usize].radius;
             let pos = tree.nodes[par_node as usize].position;
             let p = [pos.x, -pos.z, pos.y];
             let bn = unit_or(cross(h, sd), any_perp(h));
@@ -1788,6 +1789,7 @@ impl Crown<'_> {
             traits: self.traits,
             seg: 0,
             foot: on.last,
+            hidden: 0.0,
             held: &was.held,
             shears: None,
             ended: &mut Vec::new(),
@@ -1899,6 +1901,7 @@ pub(super) fn lengths(
             traits,
             seg: i as u32,
             foot: on.last,
+            hidden: 0.0,
             held: arena.seg_twig_ends(i),
             shears: None,
             ended: &mut Vec::new(),
@@ -2006,6 +2009,7 @@ pub(super) fn append_carried_twigs(
             traits,
             seg: i as u32,
             foot: on.last,
+            hidden: 0.0,
             held: arena.seg_twig_ends(i),
             shears: shears.as_mut(),
             ended: &mut ended,

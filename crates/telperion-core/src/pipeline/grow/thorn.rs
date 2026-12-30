@@ -242,6 +242,7 @@ pub(super) fn end_limbs(
             traits,
             seg: i as u32,
             foot: last,
+            hidden: 0.0,
             held: arena.seg_twig_ends(i),
             shears: shears.as_mut(),
             ended: &mut *ended,
