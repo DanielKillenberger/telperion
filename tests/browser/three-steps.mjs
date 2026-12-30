@@ -35,6 +35,8 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG,
   'oregon-white-oak at 40, groups of 0.80 m, shipped seed': { top: 3 },
   'silver-birch at 40, groups of 1.13 m, shipped seed': { outline: 2.3 },
   'yoshino-cherry at 40, groups of 0.28 m, shipped seed': { top: 3 },
+  // The owner's, 30 Dec 2026: "Yes, 4 pixels for this one cherry step in WebGPU". The other nine miss by 1.
+  'yoshino-cherry at 40, webgpu, groups of 0.28 m, shipped seed': { top: 4 },
   // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Its shoots hang loose, and the tree itself strays by more than that when it
