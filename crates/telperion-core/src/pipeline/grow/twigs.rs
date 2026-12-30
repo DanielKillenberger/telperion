@@ -2121,7 +2121,8 @@ pub(super) fn append_carried_twigs(
         // What is left of the leaf it would bear, had no cut of an earlier year
         // ended a twig of it: its stubs hang no more than they have room for,
         // and ever less as the limb grows over them.
-        let leaf = if drawn && bearer.leaf < limb.leaf {
+        let ends = was.map_or(arena.seg_twig_ends(i), |was| &was.held);
+        let leaf = if drawn && !ends.is_empty() {
             let (has, had) = match (&whole, was) {
                 (Some(whole), Some(was)) => {
                     let (mut alone, last) = was.tree();

@@ -4,7 +4,8 @@
 use super::Solid;
 use crate::mesh::{GrowthSession, TreeMesh};
 use crate::over_seeds::{over_seeds, worst_of};
-use crate::presets::Preset;
+use crate::pipeline::Detail;
+use crate::presets::{Family, Preset};
 
 /// The ages a tree is cut at, and the metres above ground.
 const CUTS: [(f64, f64); 4] = [(6., 0.5), (6., 1.), (15., 3.), (30., 3.)];
@@ -24,22 +25,25 @@ fn mean_leaf(tree: &TreeMesh) -> Option<f64> {
 
 /// How many times the leaves of the whole tree a square metre of leaf is drawn
 /// as, at the worst of the five years after a cut and of a second cut then.
-fn crowding(preset: Preset, seed: u32, (age, height): (f64, f64)) -> f64 {
-    let mut family = preset.parameters();
+fn crowding(mut family: Family, floor: f64, seed: u32, (age, height): (f64, f64)) -> f64 {
+    let detail = Detail {
+        min_wood_radius: floor,
+        ..Detail::FULL
+    };
     (family.age, family.skeleton.seed) = (age + 5., seed);
     let mut tree = GrowthSession::begin(family).unwrap();
     tree.grow_to(age).unwrap();
-    let whole = mean_leaf(&tree.drawn(age).unwrap()).unwrap();
+    let whole = mean_leaf(&tree.drawn_with_detail(age, detail).unwrap()).unwrap();
     let above = |y| Solid::from_world([0.; 3], 0., &[([0., y, 0.], [0., -1., 0.])]);
     tree.cut(&above(height)).unwrap();
     let mut drawn = Vec::new();
     for year in 1..=5 {
         let at = age + f64::from(year);
         tree.grow_to(at).unwrap();
-        drawn.push(tree.drawn(at).unwrap());
+        drawn.push(tree.drawn_with_detail(at, detail).unwrap());
     }
     tree.cut(&above(0.9 * height)).unwrap();
-    drawn.push(tree.drawn(age + 5.).unwrap());
+    drawn.push(tree.drawn_with_detail(age + 5., detail).unwrap());
     worst_of(drawn.iter().filter_map(mean_leaf).map(|leaf| whole / leaf))
 }
 
@@ -47,8 +51,30 @@ fn crowding(preset: Preset, seed: u32, (age, height): (f64, f64)) -> f64 {
 /// those low in its crown are small by nature; the fault went to several hundred.
 /// A cherry had it too, on 1 tree in 160 and none of the first 12.
 fn holds(preset: Preset) {
-    let of = |seed| worst_of(CUTS.map(|cut| crowding(preset, seed, cut)));
-    over_seeds(&format!("{preset:?}"), 12, 3., of).holds(12, 3.);
+    keeps(&format!("{preset:?}"), &preset.parameters(), 0.);
+}
+
+/// The same of any family, its wood under `floor` metres drawn as chords.
+fn keeps(name: &str, family: &Family, floor: f64) {
+    let of = |seed| worst_of(CUTS.map(|cut| crowding(family.clone(), floor, seed, cut)));
+    over_seeds(name, 12, 3., of).holds(12, 3.);
+}
+
+#[test]
+fn a_cut_birch_that_keeps_its_leaves_two_years_bears_them_of_their_size() {
+    let mut family = Preset::SilverBirch.parameters();
+    family.traits.wood.leaf_years = 2.;
+    keeps("a birch of leaves for two years", &family, 0.);
+}
+
+/// There a cut may end a twig's chord and take no foliage.
+#[test]
+fn a_cut_birch_of_little_detail_bears_leaves_of_its_size() {
+    keeps(
+        "a birch of chords",
+        &Preset::SilverBirch.parameters(),
+        0.014,
+    );
 }
 
 #[test]
