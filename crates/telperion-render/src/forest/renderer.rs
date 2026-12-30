@@ -276,7 +276,7 @@ impl ForestRenderer {
             surface,
         );
         let foliage_selector =
-            ForestFoliageSelector::new(&gpu, scene.layout(), batch.table_layout());
+            ForestFoliageSelector::new(&gpu, scene.layout(), batch.table_layout(), surface.samples);
         let (batch_light_uniform, batch_light_group) =
             batch.create_shadow_light_buffer(&gpu, "forest batch wood shadow light");
         let near_shadow_state = NearShadowState::new(&gpu, &batch);

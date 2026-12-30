@@ -76,13 +76,13 @@ in all six pairs. The round one turned, with mean RGB absolute change
 0.244–0.261 backlit and 0.459–0.516 in side light on a 0–255 scale.
 The largest mean shift was +0.101. All twelve pairs inspected.
 
-**Open, 30 December.** The unchanged skyline and near count requirements
+**First reproduction, 30 December.** The unchanged skyline and near count requirements
 conflict with the first direct use of a 12 px sphere everywhere in the
 woodland. On the oak, skyline count was 931 against 1315 and nearby
 2487 against 2508. The low, distant view still grouped, 1091 against
 2508. The old rule passed these checks. The new projected-size fixture
 with four blades showed counts [1, 1] on the old shader, [1, 0] on
-the new one against [1, 4] expected. The cause of the zero is unknown.
+the new one against [1, 4] expected. The trace below explains the zero.
 No threshold or equality relaxed. Pending host decision.
 
 ### The four blades
@@ -200,10 +200,46 @@ Compare the bytes themselves. Measurements are in decimal MB.
 | Pose | Allocated | Written extent | Unique | Repeats at most |
 | --- | ---: | ---: | ---: | ---: |
 | Opening after warmup | 88.312 | 88.312 | 86.121 | 2.191 |
-| After turn | 96.149 | 94.635 | 92.076 | 2.559 |
+| After turn | 96.154 | 94.635 | 92.076 | 2.559 |
 
 The standing points and the detail points have different sampling,
 links and limb assignments. Sharing even all repeated rows would
 save less than 3 MB before addressing them, below the 10 MB cutoff.
 Keep both layouts. The main selected-leaf allocation alone measures
 125.96 MB at the opening. Check it alongside projected group demand.
+
+### Expanded leaf records
+
+Probe the dispatch limit and the real buffer allocation together
+in the browser before changing the renderer. Compare the driver
+peak and median while moving. Retain every selected placement.
+The shader works out a record on demand past the cached prefix.
+These runs use different CPU loads and allocation histories.
+
+| Record cache MB | GPU median / p95 ms | Above 20 ms | Driver peak / moving MB | Load |
+| --- | ---: | ---: | ---: | ---: |
+| 95 | 17.439 / 19.510 | 2 | 1644 / 1586 | 39.4–41.1 |
+| Off | 18.197 / 20.415 | 45 | 1658 / 1488 | 31.5–33.2 |
+| 47.532 | 17.403 / 19.568 | 7 | 1617 / 1542 | 27.6–31.3 |
+
+Without caching, selection saved 0.687 ms but vegetation cost
+1.546 ms more. Try half the budget for one-sample forests. The
+four-sample path can use the record twice and keeps the full cache.
+
+The first focused run also caught the initial 40% streaming reserve
+on a fixed oak (9106 drawn of 12789). The first draw already had
+its leaves. Apply that reserve only when a tree streams. The same
+capacity test, the cached versus recomputed leaf comparison, the
+four-blade count and the unchanged skyline and close equality pass.
+Both repository guards pass.
+
+Compiled at 47.5 MB, load 28.5–31.1, the same 391 frames gave
+17.618 ms median, 20.018 ms p95 and 21 frames over 20 ms (5.37%).
+Peak driver 1573 MB, median during motion 1524 MB, renderer peak
+1331 MB. Mean selection 1.776 ms and vegetation 9.354 ms.
+The bank and earlier window gave 1406 and 90 reversals. Against
+95 MB, the number of pixels changing by over eight codes in any
+channel at frames 0, 190, 301, 345 was 0, 0, 12, 0. No difference
+visible at the bend or on the turn. All three budget checks are
+still open. Next, attribute extra triangles to the trees and the
+protected ranges, then check wood shading and depth.

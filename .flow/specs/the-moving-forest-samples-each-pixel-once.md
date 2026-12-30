@@ -26,6 +26,10 @@ sky without spending four samples on every pixel.
 - **R5** During a slow walk retain alternate near shadow maps at full
   detail with their fitted light. Keep the highlights in a smaller
   reflection. Compare the changes separately and together.
+  Measure repeated curve points before sharing them. Limit the
+  expanded leaf cache when there is no second leaf draw. A leaf past
+  the cache still draws, and the same picture needs no extra leaf
+  capacity when only the record cache grows.
 - **R6** Measure the whole windy walk and turn at 2560 × 1440 on the
   RTX 3080. Aim for 15.5 ms. Keep median time at most 16.7 ms, at
   most 5% above 20 ms and the driver peak at most 1500 decimal MB.

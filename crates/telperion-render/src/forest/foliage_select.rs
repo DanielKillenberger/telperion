@@ -59,6 +59,7 @@ impl ForestFoliageSelector {
         gpu: &Gpu,
         scene: &wgpu::BindGroupLayout,
         tables: &wgpu::BindGroupLayout,
+        samples: u32,
     ) -> Self {
         let limits = gpu.device.limits();
         let storage_hard_limit = limits
@@ -67,7 +68,7 @@ impl ForestFoliageSelector {
             & !3;
         Self {
             pipelines: FoliageSelectPipelines::new(gpu, scene, tables),
-            steady: FoliagePassState::recorded(gpu),
+            steady: FoliagePassState::recorded(gpu, samples),
             fade: FoliagePassState::new(gpu),
             storage_hard_limit,
         }
