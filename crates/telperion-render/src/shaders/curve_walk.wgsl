@@ -619,6 +619,13 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         if (shoot && c.largest*pixels>4.0*error) {level=0u;}
         let step = 1u << level;
         let last = c.count - 1u;
+        let law=JointLaw(cfg.joints.x,cfg.joints.y,cfg.joints.z,cfg.joints.w,
+            select(0.0,cfg.bark_relief_b.w,fine && shoot));
+        var whole:Joints;
+        if (law.high>0.0) {
+            whole=joints_of(law,bitcast<f32>(word(c.run_first*POINT_WORDS+4u)),
+                bitcast<f32>(word((c.run_first+c.run_count-1u)*POINT_WORDS+4u)),!c.cut);
+        }
         var len=0.0;
         var ka = 0u;
         // cap: ka moves on by step each pass, to last.
@@ -681,9 +688,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             }
             let stop=1.0-select(abs(len),0.0,reverse)/max(distance(a.centre,b.centre),1e-9);
             var mark=next_mark(socket,0u,n,stop);
-            let apart=select(0.0,cfg.bark_relief_b.w,fine && shoot);
-            let whole=Joints(-EVERYWHERE,EVERYWHERE,apart);
-            let joints=joints_on(a,b,start,stop,select(0.0,apart,max(rho,rho1)>2.0));
+            var joints=joints_on(whole,a,b,start,stop);
+            if (max(rho,rho1)<=2.0) {joints.law.high=0.0;}
             var node=joint_mark(joints,a,b,start,n,stop,0u);
             var j=0u;
             while (j<n || mark.x<1.0 || node.x<1.0) {
@@ -717,12 +723,11 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 }
                 if (write && (t>start || (t==0.0 && c.first+ka!=c.run_first))) {
                     let own=r.p.radius*pixels_at(r.p.centre)*(0.5/error);
-                    let on=select(whole.apart,joints.apart,t>0.0);
-                    let lo=select(whole.lo,joints.lo,t>0.0);
-                    let hi=select(whole.hi,joints.hi,t>0.0);
-                    let rise=joint_rise(Joints(lo,hi,on),own,r.p);
-                    r.p.radius+=rise.x;
-                    r.slope+=rise.y;
+                    var on=joints;
+                    if (t==0.0) {on=whole;}
+                    var raised=r.p;
+                    r.slope+=joint_raise(on,own,1.0,&raised);
+                    r.p=raised;
                 }
                 push(&w,r,held,write,base);
                 held=true;
@@ -735,9 +740,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     endpoint.sides=max(endpoint.sides,relief_steps(TAU*b.radius,spacing,8.0,256u)); // CUT
                 } // CUT
                 if (write && (c.flags&2u)==0u) {
-                    let rise=joint_rise(whole,rho1,endpoint.p);
-                    endpoint.p.radius+=rise.x;
-                    endpoint.slope+=rise.y;
+                    var raised=endpoint.p;
+                    endpoint.slope+=joint_raise(whole,rho1,1.0,&raised);
+                    endpoint.p=raised;
                 }
                 if (abs(len)>=1e-8 && w.pending.tube) {
                     let bands=tip_bands(rho1,len);

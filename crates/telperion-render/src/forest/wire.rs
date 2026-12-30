@@ -10,7 +10,7 @@ use telperion_core::{
     math::Vec3,
     mesh::{Foliage, GrowthSession, TreeMesh},
     motion::MotionRig,
-    surface::{Bounds, Curve, CurveCluster, CurvePoint, CurveRun, TrunkCollar, LEVELS},
+    surface::{Bounds, Curve, CurveCluster, CurvePoint, CurveRun, Joints, TrunkCollar, LEVELS},
     tree::{Section, SectionRing},
     Detail,
 };
@@ -94,7 +94,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 22;
+const VERSION: u32 = 23;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -503,7 +503,10 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
     w.u32(c.flute_seed);
     w.f64(c.height);
     w.f64(c.stood_crown);
-    w.f64(c.joints);
+    let j = c.joints;
+    for v in [j.apart, j.year, j.turn, j.paired, j.high] {
+        w.f64(v);
+    }
 
     w.len(c.points.len())?;
     for p in &c.points {
@@ -684,7 +687,13 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     let flute_seed = r.u32()?;
     let height = r.f64()?;
     let stood_crown = r.f64()?;
-    let joints = r.f64()?;
+    let joints = Joints {
+        apart: r.f64()?,
+        year: r.f64()?,
+        turn: r.f64()?,
+        paired: r.f64()?,
+        high: r.f64()?,
+    };
 
     let n_points = r.count(92)?;
     let mut points = Vec::with_capacity(n_points);

@@ -50,7 +50,10 @@ fn a_leaf_stands_where_its_shoot_has_a_joint() {
             // stretches the wood up to its first own node by as much.
             let sunk = along < points[1].along;
             let most = 1e-4 + if sunk { points[0].radius } else { 0. };
-            assert!(far < 1e-4 && off < most, "{preset:?}: {far} {off} of {most}");
+            assert!(
+                far < 1e-4 && off < most,
+                "{preset:?}: {far} {off} of {most}"
+            );
         }
     }
 }

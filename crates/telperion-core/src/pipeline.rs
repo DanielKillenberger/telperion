@@ -32,7 +32,7 @@ use foliage::{plan, Element, Instances};
 pub(crate) use input::grown_envelope;
 pub(crate) use input::{GrowInput, Inputs, PlanInput};
 #[cfg(feature = "geometry")]
-pub use surface::Joints;
+pub(crate) use surface::Joints;
 use surface::SurfaceMesh;
 
 /// How stages independent of each other are run. `Concurrent` falls back to

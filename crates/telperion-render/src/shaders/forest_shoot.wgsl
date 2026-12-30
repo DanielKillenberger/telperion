@@ -10,10 +10,27 @@ struct ShootPlan {
     len:f32,
     reverse:bool,
     stop:f32,
+    // The shoot's joints, those on this span, and whether its two ends show
+    // them: the run's own do not.
+    whole:Joints,
     joints:Joints,
-    // The spacing at the two ends, zero where the run itself ends.
-    ends:vec2f,
+    ends:vec2<bool>,
     rho:vec2f,
+}
+
+// The joints of the run that holds segment `local`, whose segments follow one
+// another point by point.
+fn run_joints(job:CurveJob,local:u32,tail:u32,law:JointLaw) -> Joints {
+    var head=local;
+    while (head>0u && job_segment(job,head-1u).p0+1u==job_segment(job,head).p0) {head--;}
+    var to=local+1u;
+    while (to<job.seg_count && job_segment(job,to-1u).p0+1u==job_segment(job,to).p0) {to++;}
+    let foot=job_segment(job,head).p0;
+    let end=job_segment(job,to-1u).p0+1u;
+    let links=tail+points[tail+2u]*POINT_WORDS;
+    let link=points[links+(foot-job_segment(job,0u).p0-head)];
+    return joints_of(law,bitcast<f32>(points[foot*POINT_WORDS+4u]),
+        bitcast<f32>(points[end*POINT_WORDS+4u]),link>>30u!=3u);
 }
 
 fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
@@ -55,9 +72,14 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         if ((seg.flags&FLAG_TRUNK)==0u) {
             plan.amp=shoot_strength(a,b,min(rho0,rho1));
             let tail=(job_segment(job,job.seg_count-1u).p0+2u)*POINT_WORDS;
-            let apart=bitcast<f32>(points[tail+3u]);
-            plan.joints=joints_on(a,b,contact_end(plan.socket),plan.stop,apart);
-            plan.ends=vec2f(select(apart,0.0,first),select(apart,0.0,last));
+            let law=JointLaw(bitcast<f32>(points[tail+3u]),bitcast<f32>(points[tail+4u]),
+                bitcast<f32>(points[tail+5u]),bitcast<f32>(points[tail+6u]),
+                bitcast<f32>(points[tail+7u]));
+            if (law.high>0.0 && min(a.radius,b.radius)<0.018) {
+                plan.whole=run_joints(job,local,tail,law);
+                plan.joints=joints_on(plan.whole,a,b,contact_end(plan.socket),plan.stop);
+                plan.ends=vec2(!first,!last);
+            }
             plan.rho=vec2f(rho0,rho1);
         }
         let sag=bend+3.0*abs(a.radius-b.radius)+0.5*shoot_sag(a,b,plan.amp);
@@ -108,11 +130,6 @@ fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:For
     }
 }
 
-// A point between two spans is shaped the same from both its sides.
-fn end_rise(apart:f32,rho:f32,scale:f32,p:Point) -> vec2f {
-    return joint_rise(Joints(-EVERYWHERE,EVERYWHERE,apart),rho,p)*vec2f(1.0,scale);
-}
-
 fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
               scale:f32,tree:ForestTreeGpu,
               v_dst:u32,i_dst:u32,id:u32,limb:u32,clear:bool) {
@@ -149,20 +166,15 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
                 if(t<=start) {socket=plan.socket;}
                 else if(plan.amp>0.0) {form=shoot_shape(a,b,t,start,plan.stop,plan.amp,&p,&slope);}
                 if(t>start) {
-                    let rise=joint_rise(plan.joints,mix(plan.rho.x,plan.rho.y,t),p);
-                    p.radius+=rise.x;
-                    slope+=rise.y;
+                    slope+=joint_raise(plan.joints,mix(plan.rho.x,plan.rho.y,t),scale,&p);
                 }
                 slope*=scale;
-            } else {
-                let rise=end_rise(plan.ends.x,plan.rho.x,scale,p);
-                p.radius+=rise.x;
-                slope+=rise.y;
+            } else if (plan.ends.x) {
+                // A point between two spans is shaped the same from both.
+                slope+=scale*joint_raise(plan.whole,plan.rho.x,scale,&p);
             }
         } else if(plan.bands==1u) {
-            let rise=end_rise(plan.ends.y,plan.rho.y,scale,p);
-            p.radius+=rise.x;
-            slope+=rise.y;
+            if (plan.ends.y) {slope+=scale*joint_raise(plan.whole,plan.rho.y,scale,&p);}
         } else {
             var pole=0.0;
             p=tip_point(a,b,sa/scale,sb/scale,true,plan.len,i-end,plan.bands,plan.reverse,&slope,&pole);

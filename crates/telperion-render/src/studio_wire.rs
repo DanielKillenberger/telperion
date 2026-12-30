@@ -208,6 +208,7 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
         ));
     }
     let c = &mesh.curve;
+    let j = &c.joints;
     if !c.cambial_fluting.is_finite()
         || !(0.0..=1.0).contains(&c.cambial_fluting)
         || !c.spiral_grain.is_finite()
@@ -215,7 +216,10 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
         || !c.furrow_depth.is_finite()
         || !c.height.is_finite()
         || !c.stood_crown.is_finite()
-        || !(0.0..1e9).contains(&c.joints)
+        || ![j.apart, j.year, j.turn, j.paired, j.high]
+            .iter()
+            .all(|v| v.is_finite())
+        || j.high > 0.0 && !(j.apart > 0.0 && j.year > 0.0)
     {
         return Err(RenderError::InvalidInput(
             "non-finite curve scalars in studio packet".into(),

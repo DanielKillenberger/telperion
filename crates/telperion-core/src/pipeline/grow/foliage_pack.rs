@@ -448,7 +448,10 @@ pub fn place_carried_sprays(
             let standing = |sc: f64| match sawn && shoot.seats().next().is_some() {
                 true => {
                     let on = (end - start).normalized() * (axis_length * sc);
-                    shoot.seats().filter(|seat| !fell(p + on * seat.along)).count()
+                    shoot
+                        .seats()
+                        .filter(|seat| !fell(p + on * seat.along))
+                        .count()
                 }
                 false => leaves,
             };

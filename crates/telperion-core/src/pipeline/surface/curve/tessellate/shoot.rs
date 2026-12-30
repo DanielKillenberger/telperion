@@ -336,7 +336,9 @@ impl Marked {
             let share = ((joint.at - a.along) / ds).clamp(0., 1.);
             let radius = a.radius + (b.radius - a.radius) * share;
             let half = joint.half(radius);
-            let shown = twig_joint::MARKS.into_iter().filter(move |_| joint.shows(radius));
+            let shown = twig_joint::MARKS
+                .into_iter()
+                .filter(move |_| joint.shows(radius));
             shown.map(move |mark| (joint.at + mark * half - a.along) / ds)
         })
     }

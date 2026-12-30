@@ -113,7 +113,10 @@ pub(crate) fn joints(
 ) -> crate::pipeline::Joints {
     let traits = &crown.traits;
     let scale = if crown.scale > 1e-6 { crown.scale } else { 1. };
-    let round = plan.element.section_roundness.max(plan.element.active_appression());
+    let round = plan
+        .element
+        .section_roundness
+        .max(plan.element.active_appression());
     let year = traits.extension_m(1., traits.twig_reach_m / 0.85) * super::strength::longest();
     crate::pipeline::Joints {
         apart: twig.internode_length * scale,
@@ -121,8 +124,7 @@ pub(crate) fn joints(
         turn: twig.turn,
         paired: plan.canopy.opposite_leaves.clamp(0., 1.),
         // Closer than a scar is long, joints are no longer told apart.
-        high: (1. - round / 0.1).clamp(0., 1.)
-            * smoothstep(0.003, 0.006, twig.internode_length),
+        high: (1. - round / 0.1).clamp(0., 1.) * smoothstep(0.003, 0.006, twig.internode_length),
     }
 }
 

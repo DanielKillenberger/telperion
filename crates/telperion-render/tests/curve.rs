@@ -569,3 +569,44 @@ fn spreading_stool_matches_cpu_on_device() {
         compare(&renderer, &mesh.curve, &camera, SIZE, report.scale)
     );
 }
+
+/// Twigs an arm's length off, whose joints the device counts and raises as the
+/// reference does: single leaves on a beech and a birch, pairs on a maple.
+#[test]
+fn a_twigs_joints_stand_where_the_reference_has_them_on_the_device() {
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    for id in ["european-beech", "silver-birch", "japanese-maple"] {
+        let mut family = Preset::from_id(id).unwrap().parameters();
+        family.age = 12.;
+        let mesh = mesh::drawn(&family).unwrap();
+        let curve = mesh.curve.clone();
+        assert!(curve.joints.high > 0.9);
+        renderer.submit(&mesh).unwrap();
+        let twigs: Vec<_> = curve
+            .runs
+            .iter()
+            .filter(|r| r.count > 6 && !r.root && !r.trunk && r.largest_radius < 0.004)
+            .collect();
+        assert!(twigs.len() > 8);
+        for twig in twigs.iter().step_by(twigs.len() / 4) {
+            let at = curve.run_points(twig)[twig.count as usize / 2].centre;
+            let out = Vec3::new(at.x, 0., at.z).normalized();
+            let camera = Camera {
+                position: at + out * 0.4,
+                target: at,
+                field_of_view: 38.,
+                near: 0.05,
+                far: 500.,
+            };
+            let size = (960, 720);
+            // The second frame has the room the first one asked for.
+            for _ in 0..2 {
+                render(&mut renderer, &camera, size.0, size.1).unwrap();
+            }
+            let report = renderer.curve_report().unwrap();
+            assert_eq!((report.overrun, report.scale), (0, 1.), "{id}");
+            println!("{id}: {}", compare(&renderer, &curve, &camera, size, 1.));
+        }
+    }
+}

@@ -10,7 +10,7 @@ use crate::{device::Gpu, Camera};
 use telperion_core::{
     math::Vec3,
     surface::{
-        Curve, CurvePoint, Demand, PackedPoint, TrunkCollar, Viewer, CLUSTER_WORDS,
+        Curve, CurvePoint, Demand, Joints, PackedPoint, TrunkCollar, Viewer, CLUSTER_WORDS,
         MAX_TRUNK_COLLARS, RIBBON, SECTION_FLOATS,
     },
 };
@@ -121,8 +121,8 @@ pub(crate) struct CurveGpu {
     demand: Demand,
     shape: [f32; 4],
     bark_relief: [f32; 7],
-    /// How far apart the joints of its shoots stand (`Curve::joints`).
-    joints: f32,
+    /// The joints of its shoots (`Curve::joints`).
+    joints: Joints,
     pub(crate) carving: [f32; 3],
     collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
@@ -318,7 +318,7 @@ impl CurveGpu {
                 curve.furrow_depth as f32,
             ],
             bark_relief: curve.bark_relief,
-            joints: curve.joints as f32,
+            joints: curve.joints,
             collars: curve
                 .collars
                 .iter()
@@ -379,7 +379,7 @@ impl CurveGpu {
             curve.furrow_depth as f32,
         ];
         self.bark_relief = curve.bark_relief;
-        self.joints = curve.joints as f32;
+        self.joints = curve.joints;
         self.collars.clear();
         self.collars
             .extend(curve.collars.iter().copied().take(MAX_TRUNK_COLLARS));
@@ -715,9 +715,9 @@ impl CurveGpu {
         }
     }
 
-    fn config(&self, t: &Target, v: &Viewer) -> [u32; 192] {
+    fn config(&self, t: &Target, v: &Viewer) -> [u32; 196] {
         let f = |x: f64| (x as f32).to_bits();
-        let mut c = [0u32; 192];
+        let mut c = [0u32; 196];
         c[..4].copy_from_slice(&[f(v.eye.x), f(v.eye.y), f(v.eye.z), f(v.near)]);
         let d = v.forward;
         c[4..8].copy_from_slice(&[f(d.x), f(d.y), f(d.z), f(v.pixels_per_metre)]);
@@ -764,8 +764,10 @@ impl CurveGpu {
             br[4].to_bits(),
             br[5].to_bits(),
             br[6].to_bits(),
-            self.joints.to_bits(),
+            f(self.joints.high),
         ]);
+        let j = self.joints;
+        c[192..].copy_from_slice(&[j.apart, j.year, j.turn, j.paired].map(f));
         c
     }
 }

@@ -91,7 +91,10 @@ impl<'a> Seats<'a> {
         }
         let [low, high] = row.stretch;
         let on = ((along - low) / (high - low).max(1e-9)).clamp(0., 1.) * row.joints.len() as f64;
-        let Some(&joint) = row.joints.get((on as usize).min(row.joints.len().max(1) - 1)) else {
+        let Some(&joint) = row
+            .joints
+            .get((on as usize).min(row.joints.len().max(1) - 1))
+        else {
             return own;
         };
         let k = path.partition_point(|&n| self.along[n] < joint);

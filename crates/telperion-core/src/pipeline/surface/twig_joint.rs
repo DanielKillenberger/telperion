@@ -108,7 +108,11 @@ impl Joints {
         }
         if n < GROUP {
             let at = foot + (f64::from(n) - 1.) * SCALES;
-            let ring = Joint { at, side: 0., ring: true };
+            let ring = Joint {
+                at,
+                side: 0.,
+                ring: true,
+            };
             return Some((y > 0).then_some(ring));
         }
         let long = self.year.min(shoot.end - foot);
@@ -184,7 +188,12 @@ impl Joints {
 impl Joint {
     /// Half its length on a shoot of `radius`, in metres.
     pub fn half(&self, radius: f64) -> f64 {
-        0.0008 + if self.ring { 0. } else { 0.5 * radius.min(0.004) }
+        0.0008
+            + if self.ring {
+                0.
+            } else {
+                0.5 * radius.min(0.004)
+            }
     }
 
     /// Whether wood of `radius` still shows it.
@@ -220,7 +229,11 @@ mod tests {
     };
 
     fn joints(long: f64, whole: bool) -> Vec<f64> {
-        let shoot = Shoot { foot: 3., end: 3. + long, whole };
+        let shoot = Shoot {
+            foot: 3.,
+            end: 3. + long,
+            whole,
+        };
         let all = LAW.between(shoot, 0., 9.).filter(|j| !j.ring);
         all.map(|j| j.at - 3.).collect()
     }
@@ -249,7 +262,11 @@ mod tests {
 
     #[test]
     fn a_long_shoot_has_a_group_of_rings_between_its_years() {
-        let shoot = Shoot { foot: 1., end: 2.5, whole: true };
+        let shoot = Shoot {
+            foot: 1.,
+            end: 2.5,
+            whole: true,
+        };
         let all: Vec<_> = LAW.between(shoot, 0., 9.).collect();
         assert!(all.len() as u64 <= LAW.most(1.5, 2));
         assert!(all.windows(2).all(|w| w[1].at > w[0].at));
@@ -267,7 +284,11 @@ mod tests {
     #[test]
     fn a_shoot_however_short_has_a_joint_to_bear_leaves() {
         for long in [0.02, 0.05, 0.3, 0.58] {
-            let shoot = Shoot { foot: 3., end: 3. + long, whole: true };
+            let shoot = Shoot {
+                foot: 3.,
+                end: 3. + long,
+                whole: true,
+            };
             let mut seats = Vec::new();
             let [from, end] = LAW.seats(&shoot, 0, 0., &mut seats);
             assert_eq!([from, end], [3., 3. + long]);
@@ -280,11 +301,18 @@ mod tests {
     #[test]
     fn a_mark_is_a_few_millimetres_long_and_fades_as_the_wood_thickens() {
         for ring in [false, true] {
-            let joint = Joint { at: 1., side: 0., ring };
+            let joint = Joint {
+                at: 1.,
+                side: 0.,
+                ring,
+            };
             for r in [0.0008, 0.002, 0.006] {
                 let half = joint.half(r);
                 assert!((0.0015..0.007).contains(&(2. * half)));
-                assert!(joint.rise(&LAW, r, 1. + half).iter().all(|v| v.abs() < 1e-9));
+                assert!(joint
+                    .rise(&LAW, r, 1. + half)
+                    .iter()
+                    .all(|v| v.abs() < 1e-9));
                 assert!(joint.rise(&LAW, r, 1.)[0] > 0.05 * r);
                 for off in [-0.6, 0.2, 0.9].map(|x| 1. + x * half) {
                     let rise = |at| joint.rise(&LAW, r, at)[0];

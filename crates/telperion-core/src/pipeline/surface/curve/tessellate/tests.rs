@@ -1094,9 +1094,15 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
         assert_eq!(r.form, [0.; 2]);
     }
     // The near mesh has a ring on each joint, and one at each foot of it.
-    let marks: Vec<f64> = joints.marks(&a, &b).filter(|t| *t > 0.1 && *t < 1.).collect();
+    let marks: Vec<f64> = joints
+        .marks(&a, &b)
+        .filter(|t| *t > 0.1 && *t < 1.)
+        .collect();
     let stands = |t: &f64| sample(*t).point.radius / a.radius;
-    let peaks = marks.iter().filter(|t| (stands(t) - 1.25).abs() < 1e-9).count();
+    let peaks = marks
+        .iter()
+        .filter(|t| (stands(t) - 1.25).abs() < 1e-9)
+        .count();
     assert_eq!((marks.len(), peaks), (20, 4));
     let r = sample(0.55);
     let drift = r.point.centre.distance(plan::hermite(&a, &b, 0.55).centre);
@@ -1125,7 +1131,10 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
     // One leaf's scar stands on its own side, and its bark still faces out.
     let mut one = joints;
     one.law.paired = 0.;
-    let peak = *marks.iter().find(|t| (stands(t) - 1.25).abs() < 1e-9).unwrap();
+    let peak = *marks
+        .iter()
+        .find(|t| (stands(t) - 1.25).abs() < 1e-9)
+        .unwrap();
     let scar = |t| shaped(t, Some(one));
     let across = |t| scar(t).point.centre - shaped(t, None).point.centre;
     assert!((across(peak).length() - 0.125 * a.radius).abs() < 1e-9);

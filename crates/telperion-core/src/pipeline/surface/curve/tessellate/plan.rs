@@ -477,7 +477,10 @@ impl Curve {
             }
             if self.joints.high > 0. && !run.root && !run.trunk && span[last].radius < SMOOTH[1] {
                 let long = span[last].along - span[0].along;
-                let ends = [c.first == run.first, c.first + c.count == run.first + run.count];
+                let ends = [
+                    c.first == run.first,
+                    c.first + c.count == run.first + run.count,
+                ];
                 d.joints += self.joints.most(long, ends.map(u64::from).iter().sum());
             }
             let mut worst = 0.0_f64;
