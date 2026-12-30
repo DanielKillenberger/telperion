@@ -3,7 +3,7 @@
 //! is whatever stands behind, never the far wall. From outside every limb is
 //! as whole as it was: a tube, its two ends, and a twig too thin for one.
 use crate::common;
-use crate::ramp::{draw, ramp, side};
+use crate::ramp::{draw, limb, ramp, side};
 use telperion_core::{material::MaterialParams, math::Vec3, Family};
 use telperion_render::{
     hero_pose, Camera, ForestRenderer, Renderer, Still, TreePlacement, View, GROUND_REACH,
@@ -83,6 +83,30 @@ fn an_eye_within_a_limb_sees_none_of_it_and_one_outside_sees_it_whole() {
             let seen = wood(camera);
             assert!(seen >= least, "{view:?} from {:?}: {seen}", camera.position);
         }
+    }
+}
+
+/// A limb is drawn in pieces of 32 stretches. Where it runs out so thin just
+/// past the first that the rest is a flat ribbon, the tube before it is closed.
+#[test]
+fn a_tube_is_closed_where_the_next_piece_is_a_ribbon() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.set_figure(false);
+    let mut radii = [0.03; 33];
+    radii[32] = 0.002;
+    for end in [1.0, -1.0] {
+        renderer.submit(&limb(&radii)).unwrap();
+        renderer.set_view(View::Bare);
+        // Straight at the thin end, where the ribbon stands on its edge.
+        let eye = look(
+            Vec3::new(4.5 * end, 2.0, 0.0),
+            Vec3::new(-end, 0., 0.),
+            0.01,
+        );
+        let seen = shown([0.02, 0.9].map(|s| draw(&mut renderer, &eye, bark(s))));
+        assert!(seen >= 12, "{seen} pixels from {end}");
+        radii.reverse();
     }
 }
 
