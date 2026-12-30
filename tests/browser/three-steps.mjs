@@ -26,8 +26,15 @@ const YOUNG = { top: 3 };
 const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG,
   // One long twig, thinner than a pixel, tops it, and chance says which picture
   // catches it. The owner's, 30 Dec 2026: "Yes, 5 pixels for this tree only".
-  // It goes with `a-bare-tree-s-top-is-held-to-its-real-tip`.
+  // It goes with `a-step-keeps-its-tree-s-top-and-outline-on-ten-seeds`.
   'oregon-white-oak at 12, bare': { top: 5 },
+  // Top and outline are judged on the shipped tree alone. Of ten oaks and ten
+  // cherries it is the only one past 2; the birch's outline is rougher since 0.8.0.
+  // The owner's, 30 Dec 2026: "Yes, these three entries only". They go with
+  // `a-step-keeps-its-tree-s-top-and-outline-on-ten-seeds`, whose table has them.
+  'oregon-white-oak at 40, groups of 0.80 m': { top: 3 },
+  'silver-birch at 40, groups of 1.13 m': { outline: 2.3 },
+  'yoshino-cherry at 40, groups of 0.28 m': { top: 3 },
   // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Its shoots hang loose, and the tree itself strays by more than that when it
