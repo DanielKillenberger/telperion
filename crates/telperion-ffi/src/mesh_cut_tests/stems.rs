@@ -194,7 +194,7 @@ fn stems_start_beside_each_other_and_the_stump() {
 /// cut where they still are one trunk.
 #[test]
 fn wood_that_touches_at_the_cut_is_one_stem() {
-    for (species, age, height, runs) in [("date-palm", 25, 1.3, 3), ("japanese-maple", 30, 0.3, 3)]
+    for (species, age, height, runs) in [("date-palm", 25, 1.3, 4), ("japanese-maple", 30, 0.3, 3)]
     {
         let grown = Grown::new(species, &[], age);
         let whole = grown.seasonal();

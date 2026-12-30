@@ -95,7 +95,7 @@ fn the_bases_carry_the_crowns_own_spiral_down_the_trunk() {
     let table: Vec<LeafBase> = branching::leaf_bases(&tree, &f.canopy);
     assert_eq!(table.len(), stems(&f) * f.canopy.leaf_bases as usize);
     let (_, axis) = apices(&tree)[0];
-    let (normal, binormal) = foliage::frame(axis);
+    let (normal, binormal) = foliage::spiral(axis);
     for (k, base) in table.iter().enumerate() {
         assert!(
             base.radial.dot(axis).abs() < 1e-9,
