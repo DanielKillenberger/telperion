@@ -1,6 +1,8 @@
 //! Joined leaflets whose margins are cut or run out into a drip tip.
+use super::fan::Finger;
 use super::*;
 use crate::pipeline::foliage::compound;
+use crate::pipeline::foliage::margin::{cuts, margin, outline, ray_frame};
 
 /// A leaflet 0.1 m long with `set`'s margin.
 fn blade(set: impl Fn(&mut ElementParams)) -> ElementParams {
