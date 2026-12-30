@@ -24,7 +24,8 @@ use crate::{
 };
 
 impl ForestRenderer {
-    /// Replace one tree by a new growth state. Only that tree changes spans and GPU row.
+    /// Replace one tree by a new growth state. Only that tree changes its GPU row,
+    /// and its spans but for a repack of the far wood (`settle_wood`).
     pub fn update_tree_streaming(
         &mut self,
         tree_id: usize,
@@ -181,7 +182,8 @@ impl ForestRenderer {
     }
 
     /// Puts a packed state in tree `tree_id`'s place. Only that tree changes
-    /// spans and GPU row; the spans it leaves are free for the next tree.
+    /// spans and GPU row; the spans it leaves are free for the next tree, or
+    /// closed at once where the far wood is mostly spare (`settle_wood`).
     #[allow(clippy::too_many_arguments)]
     fn replace(
         &mut self,
