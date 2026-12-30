@@ -65,7 +65,7 @@ impl Boxes {
 fn halves(
     things: &mut [(Vec3, u32)],
     from: usize,
-    sky: &impl Fn(u32) -> f64,
+    sky: &dyn Fn(u32) -> f64,
     finest: f64,
     held: &mut Vec<Held>,
 ) {

@@ -871,7 +871,7 @@ pub(crate) fn layout_roots_on_ground(
     let tiny_reach = 1e-4_f64;
     let min_distal = build(roots, tiny_reach, 1.0)?;
     if fits_budget(&min_distal) {
-        return most(tiny_reach, min_distal, fits_budget, |reach| {
+        return most(tiny_reach, min_distal, &fits_budget, &|reach| {
             build(roots, reach, 1.0)
         });
     }
@@ -880,7 +880,7 @@ pub(crate) fn layout_roots_on_ground(
     // stays exact whenever geometrically feasible (`v_cap >= minimal collar cone volume`).
     let min_anchor = build(roots, tiny_reach, 0.0)?;
     if fits_budget(&min_anchor) {
-        return most(0.0, min_anchor, fits_budget, |anchor| {
+        return most(0.0, min_anchor, &fits_budget, &|anchor| {
             build(roots, tiny_reach, anchor)
         });
     }
@@ -899,14 +899,14 @@ pub(crate) fn layout_roots_on_ground(
     let distal_wood = roots_volume(&min_distal, &ground_y);
     let least = if distal_wood <= roots_volume(&min_anchor, &ground_y) {
         let fits_least = |cand: &[RootRun]| fits(cand, distal_wood);
-        most(tiny_reach, min_distal, fits_least, |reach| {
+        most(tiny_reach, min_distal, &fits_least, &|reach| {
             build(roots, reach, 1.0)
         })?
     } else {
         min_anchor
     };
     if fits_budget(&collars) {
-        return most(0.0, collars.clone(), fits_budget, |size| {
+        return most(0.0, collars.clone(), &fits_budget, &|size| {
             Ok(drawn_in(&least, &collars, size))
         });
     }
@@ -916,8 +916,8 @@ pub(crate) fn layout_roots_on_ground(
     most(
         0.0,
         Vec::new(),
-        |cand| roots_volume(cand, &ground_y) <= v_cap,
-        |size| Ok(thinned(&collars, size, origin.y, &ground_y)),
+        &|cand| roots_volume(cand, &ground_y) <= v_cap,
+        &|size| Ok(thinned(&collars, size, origin.y, &ground_y)),
     )
 }
 
@@ -925,8 +925,8 @@ pub(crate) fn layout_roots_on_ground(
 fn most(
     mut lo: f64,
     mut best: Vec<RootRun>,
-    fits: impl Fn(&[RootRun]) -> bool,
-    roots_at: impl Fn(f64) -> Result<Vec<RootRun>>,
+    fits: &dyn Fn(&[RootRun]) -> bool,
+    roots_at: &dyn Fn(f64) -> Result<Vec<RootRun>>,
 ) -> Result<Vec<RootRun>> {
     let mut hi = 1.0_f64;
     for _ in 0..16 {
