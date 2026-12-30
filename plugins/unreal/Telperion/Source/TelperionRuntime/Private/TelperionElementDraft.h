@@ -15,9 +15,13 @@ struct FTelperionElementSource
     float LodPixelError = 1.0f;
     /** The share of a blade's card its outline covers. */
     float AlphaCoverage = 1.0f;
-    /** Whether a mask cuts the outline, so that every level keeps it. */
+    /** Whether a mask cuts the outline out of the blade. */
     bool bMasked() const { return Frames && AlphaCoverage < 0.92f; }
     bool bSheathed = false;
+    /** Flowers only: whether they set fruit, whose skin and scales need more of each vertex. */
+    bool bFruit = false;
+    /** A cone's scales: six floats a vertex, else null. */
+    const float* Hinges = nullptr;
     /** An open flower's stalk, in cm. */
     float PedicelCm = 0.0f;
     /** The farthest any flower's stalk stands from its base, in that flower's own scale: a bud on a full stalk reaches far. */
@@ -29,7 +33,7 @@ struct FTelperionElementSource
     uint64 Key() const;
     float RadiusM() const;
     /** The radius Unreal picks a detail level by: a leaf's or shoot's bounds with their room for the wind. */
-    float MeasuredRadiusM() const;
+    float MeasuredRadiusM(const FTelperionMeshLod& Finest) const;
 };
 
 /** The farthest any vertex of an element stands from its base. */

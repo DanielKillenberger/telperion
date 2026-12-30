@@ -4,6 +4,7 @@
 //! the arrays follow as the bytes the card reads, so the page hands them over
 //! piece by piece and never decodes them.
 use std::ops::Range;
+use telperion_core::foliage::Develops;
 
 use telperion_core::{
     foliage::{Element, Leaf, Reference},
@@ -29,7 +30,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TND1";
-const VERSION: u32 = 7;
+const VERSION: u32 = 8;
 const ARRAY_COUNT: usize = 8;
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 /// Magic, version and the head's length.
@@ -145,19 +146,19 @@ pub(crate) struct DetailPacket {
 pub(crate) fn encode_detail(hero: &HeroMesh) -> Result<Vec<u8>> {
     let mesh = &hero.mesh;
     let detail = HeroDetail::of(hero)?;
-    let bearing = mesh.organ.as_ref().zip(detail.organ.as_ref());
+    let bearing = detail.organ.as_ref();
     let mut head = Writer::new(4096);
     let arrays: [&[u8]; ARRAY_COUNT] = [
         bytemuck::cast_slice(&detail.points),
         bytemuck::cast_slice(&detail.segments),
         bytemuck::cast_slice(&detail.crown.leaves),
         bytemuck::cast_slice(&detail.crown.nodes),
-        bearing.map_or(&[], |(mesh, _)| {
-            bytemuck::cast_slice(&mesh.instances.leaves)
+        bearing.map_or(&[], |organ| {
+            bytemuck::cast_slice(&organ.foliage.instances.leaves)
         }),
-        bearing.map_or(&[], |(_, organ)| &organ.states),
-        bearing.map_or(&[], |(_, organ)| bytemuck::cast_slice(&organ.limbs)),
-        bearing.map_or(&[], |(_, organ)| bytemuck::cast_slice(&organ.masses)),
+        bearing.map_or(&[], |organ| &organ.states),
+        bearing.map_or(&[], |organ| bytemuck::cast_slice(&organ.limbs)),
+        bearing.map_or(&[], |organ| bytemuck::cast_slice(&organ.masses)),
     ];
     for (array, (_, width, _)) in arrays.iter().zip(ARRAYS) {
         head.len(array.len() / width as usize)?;
@@ -166,13 +167,18 @@ pub(crate) fn encode_detail(hero: &HeroMesh) -> Result<Vec<u8>> {
     write_crown_head(&mut head, &detail.crown);
     WireElement::write(&mut head, &mesh.foliage.element)?;
     write_array(&mut head, &detail.wind.rig())?;
-    if let Some((organ, OrganDetail { head: crown, .. })) = bearing {
-        write_element(&mut head, &organ.element)?;
+    if let Some(OrganDetail {
+        head: crown,
+        foliage,
+        ..
+    }) = bearing
+    {
+        write_element(&mut head, &foliage.element)?;
         head.vec3(crown.reference.min);
         head.vec3(crown.reference.extent);
         head.f32(crown.overlap);
         head.f32(crown.max_leaf_scale);
-        head.u8(u8::from(crown.developing));
+        head.u8(crown.develops as u8);
         head.u8(u8::from(crown.fruiting));
     }
     // The card takes writes of whole words, from whole words.
@@ -250,7 +256,11 @@ impl DetailPacket {
                     count: organs as u32,
                     overlap: r.f32()?,
                     max_leaf_scale: r.f32()?,
-                    developing: r.u8()? != 0,
+                    develops: match r.u8()? {
+                        0 => Develops::Not,
+                        1 => Develops::Stage,
+                        _ => Develops::Cone,
+                    },
                     fruiting: r.u8()? != 0,
                 },
             })

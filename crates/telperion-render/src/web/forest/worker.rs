@@ -90,7 +90,7 @@ impl WebTreeWorker {
         let session = self.held(spec_id)?.wake().map_err(|e| js_val(e.into()))?;
         let age = f64::from(target_age.min(session.horizon()));
         session.set_external_canopies(external_canopies(neighbor_json)?);
-        session.grow_to(age).map_err(|e| js_val(e.into()))?;
+        session.step_to(age).map_err(|e| js_val(e.into()))?;
         Ok(session)
     }
 
@@ -214,7 +214,7 @@ impl WebTreeWorker {
         };
         let (coarse, crown) =
             self.grown(spec_id, family_json, target_age, neighbor_json, |tree| {
-                let coarse = tree.drawn_with_detail(f64::from(tree.committed()), detail);
+                let coarse = tree.drawn_with_detail(f64::from(tree.age()), detail);
                 Ok((coarse.map_err(|e| js_val(e.into()))?, crown_json(tree)))
             })?;
         self.crown = Some(crown);
@@ -240,7 +240,7 @@ impl WebTreeWorker {
     /// Read synchronously with refinement before processing another job.
     #[wasm_bindgen(js_name = currentAge)]
     pub fn current_age(&self, spec_id: u32) -> Option<u32> {
-        self.sessions.get(&spec_id).map(RestingSession::committed)
+        self.sessions.get(&spec_id).map(RestingSession::age)
     }
 
     /// Tree `spec_id` whole, for `takeTree` in another worker; none where this

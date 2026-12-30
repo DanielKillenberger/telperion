@@ -143,7 +143,7 @@ impl BlossomCaster {
         near: bool,
     ) -> impl Iterator<Item = Self> + 'a {
         let own = fruit.contains(&i);
-        let casts = move |b: &&ForestBlossom| b.part == Part::Petals || !own;
+        let casts = move |b: &&ForestBlossom| b.part != Part::Fruit || !own;
         tree.blossoms.iter().filter(casts).map(move |b| Self {
             row: table.blossom_id(b.row),
             span: b.span,

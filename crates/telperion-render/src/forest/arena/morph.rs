@@ -619,7 +619,7 @@ pub(crate) fn build_morph_bundle_for_element(
 ) -> MorphBundle {
     let positions = crate::foliage::positions(element);
     let normals = crate::foliage::normals(element);
-    let coords = crate::buffer::attributes(&element.coords, element.positions.len() * 2);
+    let coords = crate::foliage::places(&crate::foliage::coordinates(element));
     let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
     build_morph_bundle(&positions, &normals, &coords, sections, levels, indices)
 }
@@ -705,6 +705,7 @@ fn nearest_in_section(positions: &[f32], normals: &[f32], kept_row: &[usize], v:
 
 #[cfg(test)]
 mod tests {
+    use super::super::foliage::ElementBucket;
     use super::*;
     use std::collections::HashSet;
     use telperion_core::{mesh, presets::Preset};
@@ -727,35 +728,36 @@ mod tests {
     }
 
     /// A leaf is cut out by where its corners lie on its outline: at the end of
-    /// their way they lie where the coarser level's do.
+    /// their way they lie where the coarser level's do, as both are uploaded. On
+    /// a notched one the foot lies off nought, and what ends there with it.
     #[test]
     fn a_leaf_ends_its_change_with_the_outline_of_the_coarser_one() {
-        for preset in [
+        let presets = [
             Preset::JapaneseMaple,
             Preset::OregonWhiteOak,
             Preset::EuropeanBeech,
             Preset::SilverBirch,
-        ] {
+        ];
+        let grown = [(0., 0.), (0.3, 0.), (0.1, 0.3)];
+        let leaves = presets.into_iter().flat_map(|p| grown.map(|g| (p, g)));
+        for (preset, (cordation, acumination)) in leaves {
             let mut family = preset.parameters();
             family.age = 10.0;
+            family.element.cordation = cordation;
+            family.element.acumination = acumination;
             let element = mesh::drawn(&family).unwrap().foliage.element;
-            let level = |l: &telperion_core::foliage::Level| BucketLevel {
-                indices: l.indices.clone(),
-                deviation: l.deviation as f32,
-            };
-            let levels: Vec<_> = element.levels.iter().map(level).collect();
-            let bundle = build_morph_bundle_for_element(&element, &levels, &element.level_indices);
-            assert_eq!(bundle.disjoint_mask, 0, "{preset:?}");
-            let positions = crate::foliage::positions(&element);
-            let count = element.positions.len();
+            let bucket = ElementBucket::from_element(&element, false).unwrap();
+            assert_eq!(bucket.disjoint_mask, 0, "{preset:?}");
+            let (levels, count) = (&bucket.levels, element.positions.len());
+            let staged = bucket.staging.as_ref().unwrap();
             let own = |v: usize| {
                 (
-                    [0, 1, 2].map(|k| positions[3 * v + k]),
-                    [0, 1].map(|k| element.coords[2 * v + k] as f32),
+                    [0, 1, 2].map(|k| staged.positions[3 * v + k]),
+                    [0, 1].map(|k| staged.coords[crate::foliage::COORD_FLOATS * v + k]),
                 )
             };
             let ended = |l: usize, v: usize| {
-                let (t, on) = (bundle.targets[l * count + v], own(v).1);
+                let (t, on) = (staged.morph_targets[l * count + v], own(v).1);
                 (
                     [t.pos[0], t.pos[1], t.pos[2]],
                     [on[0] + 4.0 * t.pos[3], on[1] + t.nrm[3]],
@@ -763,8 +765,8 @@ mod tests {
             };
             let drawn = |l: usize, at: &dyn Fn(usize) -> ([f32; 3], [f32; 2])| {
                 let range = &levels[l].indices;
-                let all =
-                    element.level_indices[range.start as usize..range.end as usize].chunks_exact(3);
+                let drawn = &staged.indices[range.start as usize..range.end as usize];
+                let all = drawn.chunks_exact(3);
                 let corner = |&v: &u32| {
                     let (p, on) = at(v as usize);
                     (qpos(p), on.map(|c| (c * 10_000.0).round() as i32))
@@ -782,7 +784,10 @@ mod tests {
             };
             for l in 1..levels.len() {
                 let (last, coarse) = (drawn(l, &|v| ended(l, v)), drawn(l - 1, &own));
-                assert_eq!(last, coarse, "{preset:?}, level {l}");
+                assert_eq!(
+                    last, coarse,
+                    "{preset:?} {cordation} {acumination}, level {l}"
+                );
             }
         }
     }

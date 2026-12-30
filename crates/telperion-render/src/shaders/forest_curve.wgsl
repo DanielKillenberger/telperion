@@ -1067,7 +1067,8 @@ fn emit_ring_vertices(
             uv_angle = eu.x;
             root_perim = eu.y;
         }
-        let r_eff = r + (buttress.x + relief.x) * r_match;
+        // The point that closes an end stays one under every relief.
+        let r_eff = select(r + (buttress.x + relief.x) * r_match, 0.0, base_r == 0.0);
         let nr_eff = max(r_eff, 1e-5);
         let w = r_eff * prof;
         let nw = nr_eff * prof;
@@ -1080,7 +1081,7 @@ fn emit_ring_vertices(
         let pos = p.centre + rad * w;
         var vertex = array(pos, nrm);
         var chart = vec3f(p.along, uv_angle, uv_radius);
-        if (fillet != 0u) {
+        if (fillet != 0u && base_r > 0.0) {
             if (fell_face == 0.0) { chart = contact_charts(chart, contact); }
             vertex = weld(pos, p.centre, nrm, contact);
         }
@@ -1236,17 +1237,17 @@ fn emit_segment(tid: u32) {
             tg,local_eye,local_forward,v_dst+3u*emit_lane,clear,job.tree_id,local_limb);
         if (emit_lane!=0u) {return;}
         out_indices[i_dst + 0u] = v_dst + 0u;
-        out_indices[i_dst + 1u] = v_dst + 1u;
-        out_indices[i_dst + 2u] = v_dst + 3u;
+        out_indices[i_dst + 1u] = v_dst + 3u;
+        out_indices[i_dst + 2u] = v_dst + 1u;
         out_indices[i_dst + 3u] = v_dst + 3u;
-        out_indices[i_dst + 4u] = v_dst + 1u;
-        out_indices[i_dst + 5u] = v_dst + 4u;
+        out_indices[i_dst + 4u] = v_dst + 4u;
+        out_indices[i_dst + 5u] = v_dst + 1u;
         out_indices[i_dst + 6u] = v_dst + 1u;
-        out_indices[i_dst + 7u] = v_dst + 2u;
-        out_indices[i_dst + 8u] = v_dst + 4u;
+        out_indices[i_dst + 7u] = v_dst + 4u;
+        out_indices[i_dst + 8u] = v_dst + 2u;
         out_indices[i_dst + 9u] = v_dst + 4u;
-        out_indices[i_dst + 10u] = v_dst + 2u;
-        out_indices[i_dst + 11u] = v_dst + 5u;
+        out_indices[i_dst + 10u] = v_dst + 5u;
+        out_indices[i_dst + 11u] = v_dst + 2u;
         return;
     }
 
@@ -1417,7 +1418,7 @@ fn emit_segment(tid: u32) {
     let fan = i_dst + 3u * (s0 + s1);
     for (var k = 1u+emit_lane; k + 1u < sides; k+=emit_lanes) {
         out_indices[fan + 3u * (k - 1u)] = face;
-        out_indices[fan + 3u * (k - 1u) + 1u] = face + k;
-        out_indices[fan + 3u * (k - 1u) + 2u] = face + k + 1u;
+        out_indices[fan + 3u * (k - 1u) + 1u] = face + k + select(0u, 1u, upper);
+        out_indices[fan + 3u * (k - 1u) + 2u] = face + k + select(1u, 0u, upper);
     }
 }

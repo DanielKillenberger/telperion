@@ -62,7 +62,7 @@ pub(crate) fn place(
         return Ok(());
     };
     let now = now(p, season);
-    let date = age.unwrap_or(year.age);
+    let date = age.map_or(year.age, |at| crate::pipeline::grow::dated(at, p));
     let mut buds = Vec::new();
     for rosette in crowns(tree) {
         let node = stem_node(tree, &rosette);
@@ -140,6 +140,7 @@ pub(crate) fn place(
                 radius,
                 heading: or(heading, Vec3::Y),
                 opening: Some(opening),
+                stay: None,
             });
         }
     }

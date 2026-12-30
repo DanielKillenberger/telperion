@@ -30,6 +30,42 @@ function percentile(values, p) {
   return sorted[idx];
 }
 
+/* A forest of cherries in open flower. The valley's own trees bear none, so
+ * only this has the browser compile the shader flowers are drawn with. */
+async function inFlower() {
+  // As a phone opens it: eight trees.
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
+  await page.addInitScript(() => {
+    const draw = GPUDevice.prototype.createShaderModule;
+    GPUDevice.prototype.createShaderModule = function (told) {
+      window.flowers ||= told.label === 'forest flower';
+      return draw.call(this, told);
+    };
+  });
+  await page.route(/landscape-tour\.ts/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/presetId: "[a-z-]+"/g, 'presetId: "yoshino-cherry"');
+    await route.fulfill({ response, body });
+  });
+  await page.goto(`${BASE_URL.replace(/\/$/, '')}/landscape.html?density=8`);
+  await page.waitForFunction(() => {
+    const m = window.__landscapeMetrics;
+    return document.querySelector('.landscape-error, [role="alert"] .ls-error-body')
+      || (m?.ready && !m.loading && m.totalFrames > 10);
+  }, null, { timeout: 60_000, polling: 200 });
+  const { flowers, trees } = await page.evaluate(() => ({
+    flowers: !!window.flowers, trees: window.__landscapeMetrics?.treesMature,
+  }));
+  if (STILLS_DIR) await page.screenshot({ path: join(STILLS_DIR, 'landscape-in-flower.png') });
+  await page.close();
+  console.log('cherries in flower', JSON.stringify({ trees, flowers, errors: errors.length }));
+  if (errors.length) return [`cherries in flower: ${errors.join('; ')}`];
+  return flowers && trees === 8 ? [] : ['no cherry of the forest came into flower'];
+}
+
 const browser = await chromium.launch({ headless: true, channel: LINUX ? undefined : 'chromium', args: HARDWARE_FLAGS });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -212,6 +248,8 @@ try {
   if (stopEnd.tourPlaying) {
     failures.push('Space did not pause tour camera for post-stop check');
   }
+
+  failures.push(...await inFlower());
 
   if (failures.length > 0) {
     for (const f of failures) console.error('FAIL:', f);

@@ -304,6 +304,7 @@ pub struct Bounds {
 }
 impl Bounds {
     /// The box round this one and `other`.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub(crate) fn with(self, other: Self) -> Self {
         let (a, b) = (self, other);
         Self {
@@ -413,7 +414,7 @@ mod fluting_dormancy_tests;
 mod fluting_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod fork_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 mod past_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod section_tests;

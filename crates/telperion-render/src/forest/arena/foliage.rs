@@ -25,7 +25,7 @@ use super::{
     DEFAULT_PAGE_BYTES,
 };
 use crate::{
-    buffer::{self, Owned},
+    buffer::Owned,
     device::{Gpu, RenderError, Result},
     foliage,
     scene::BandShares,
@@ -59,16 +59,16 @@ pub(crate) struct ElementBucket {
     pub(crate) band_shares: BandShares,
     /// Whether it is of petals or a fruit's skin, and not of a leaf.
     pub(crate) blossom: bool,
-    staging: Option<BucketStaging>,
+    pub(super) staging: Option<BucketStaging>,
     gpu: Option<BucketGpu>,
 }
 
-struct BucketStaging {
-    positions: Vec<f32>,
+pub(super) struct BucketStaging {
+    pub(super) positions: Vec<f32>,
     normals: Vec<f32>,
-    coords: Vec<f32>,
-    indices: Vec<u32>,
-    morph_targets: Vec<MorphTarget>,
+    pub(super) coords: Vec<f32>,
+    pub(super) indices: Vec<u32>,
+    pub(super) morph_targets: Vec<MorphTarget>,
 }
 
 struct BucketGpu {
@@ -111,7 +111,7 @@ fn narrow_groups_split_by_area_with_the_same_margin() {
 }
 
 impl ElementBucket {
-    fn from_element(element: &Element, blossom: bool) -> Result<Self> {
+    pub(super) fn from_element(element: &Element, blossom: bool) -> Result<Self> {
         let (raw_levels, raw_index_data) = drawn_levels(element)?;
         let sphere = crate::select::frame::cull_sphere(element);
         let range = raw_levels[0].indices.clone();
@@ -134,13 +134,13 @@ impl ElementBucket {
             for (v, n) in leaning {
                 normals[3 * v as usize..][..3].copy_from_slice(&[n.x, n.y, n.z].map(|c| c as f32));
             }
-            let coords =
-                buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
+            let coords = foliage::coordinates(element);
+            let places = foliage::places(&coords);
             let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
             let bundle = build_morph_bundle(
                 &positions,
                 &normals,
-                &coords,
+                &places,
                 sections,
                 &raw_levels,
                 &raw_index_data,
@@ -150,7 +150,7 @@ impl ElementBucket {
             let staging = BucketStaging {
                 positions,
                 normals,
-                coords: foliage::coordinates(element),
+                coords,
                 indices: bundle.indices,
                 morph_targets: bundle.targets,
             };
@@ -857,7 +857,7 @@ fn drawn_levels(element: &Element) -> Result<(Vec<BucketLevel>, Vec<u32>)> {
     let mut indices = element.level_indices.clone();
     if element.section_roundness < 0.5 && levels.len() < most && !element.positions.is_empty() {
         let positions = foliage::positions(element);
-        let coords = buffer::attributes(&element.coords, element.positions.len() * 2);
+        let coords = crate::buffer::attributes(&element.coords, element.positions.len() * 2);
         let leaves = leaves_a_shoot(element);
         if let Some((quads, deviation)) =
             build_blade_quad_level(&positions, &coords, &levels[0], &indices, leaves)

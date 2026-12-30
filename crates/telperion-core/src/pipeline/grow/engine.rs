@@ -311,6 +311,7 @@ impl GrowthSession {
             sawn: Vec::new(),
             stood: Default::default(),
             unfolded: None,
+            autumn: None,
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -473,6 +474,10 @@ impl GrowthSession {
                     total.removed_reserve = removed;
                     self.c_res = c_res_before - removed;
                 }
+                if let (Some(last), true) = (&mut self.arena.autumn, self.arena.unfolded.is_some())
+                {
+                    Arc::make_mut(last).cut.get_or_insert(setting.keeps);
+                }
                 return Ok(total);
             };
             self.arena.stood = before.clone();
@@ -568,6 +573,7 @@ impl GrowthSession {
         let stood = stood.map_or(0, |s| size_of_val(s) + size_of_val(&*s.coats));
         let leaves = a.unfolded.as_ref();
         let leaves = leaves.map_or(0, |l| size_of_val(&**l) + l.held());
+        let leaves = leaves + a.autumn.as_ref().map_or(0, |last| last.held());
         let sawn = size_of_val(&*a.sawn) + stood + leaves;
         let cuts =
             size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + size_of_val(&*a.saws) + sawn;
@@ -669,7 +675,7 @@ impl GrowthSession {
         let y = self.age + 1;
         if !self.alive {
             self.age = y;
-            self.arena.unfolded = None;
+            (self.arena.unfolded, self.arena.autumn) = (None, None);
             return Ok(());
         }
         let mc = &self.mc;
@@ -695,7 +701,7 @@ impl GrowthSession {
             &mut self.light_scratch,
             &self.external,
             &self.occluders,
-            Wood::around(h_tree, traits.neighbour_closeness, traits.extinction_k),
+            Wood::around(h_tree, traits.neighbours(), traits.extinction_k),
             &self.site_sky,
         )?;
         let column = self.arena.rings.column(self.arena.segs.len())?;
@@ -753,7 +759,7 @@ impl GrowthSession {
                     &mut self.light_scratch,
                     &self.external,
                     &self.occluders,
-                    Wood::around(h_tree, traits.neighbour_closeness, traits.extinction_k),
+                    Wood::around(h_tree, traits.neighbours(), traits.extinction_k),
                     &self.site_sky,
                 )?;
                 let summer = summed(&mut arena, &light);
@@ -787,7 +793,7 @@ impl GrowthSession {
         }
         // Every fallible step is behind: the year counts.
         self.age = y;
-        self.arena.unfolded = None;
+        (self.arena.unfolded, self.arena.autumn) = (None, None);
         self.climate_z = next_climate_z;
         if !alive {
             let n = self.arena.segs.len();

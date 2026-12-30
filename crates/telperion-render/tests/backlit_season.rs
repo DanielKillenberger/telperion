@@ -90,6 +90,7 @@ fn blade() -> TreeMesh {
             instances,
         },
         organ: None,
+        thorns: None,
         bounds: Bounds { min, max },
         motion: Default::default(),
     }

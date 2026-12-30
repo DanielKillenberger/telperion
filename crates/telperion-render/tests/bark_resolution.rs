@@ -2,10 +2,10 @@
 use crate::common;
 use crate::controls;
 use crate::resolution;
-use resolution::{masked_agreement, settled};
+use resolution::masked_agreement;
 use std::collections::HashSet;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
-use telperion_render::{Camera, Renderer, Still, View, STILL_FORMAT};
+use telperion_render::{render, Camera, Renderer, Still, View, STILL_FORMAT};
 
 #[test]
 fn trunk_agrees_with_a_box_reduction_at_half_resolution() {
@@ -24,9 +24,9 @@ fn trunk_agrees_with_a_box_reduction_at_half_resolution() {
         near: 0.01,
         far: 1000.0,
     };
-    let high = settled(&mut renderer, &camera, 1600, 1000);
-    let low = settled(&mut renderer, &camera, 800, 500);
-    let again = settled(&mut renderer, &camera, 800, 500);
+    let high = render(&mut renderer, &camera, 1600, 1000).unwrap();
+    let low = render(&mut renderer, &camera, 800, 500).unwrap();
+    let again = render(&mut renderer, &camera, 800, 500).unwrap();
     let worst = low
         .rgba
         .iter()
@@ -40,8 +40,8 @@ fn trunk_agrees_with_a_box_reduction_at_half_resolution() {
     eprintln!("trunk resolution agreement: mean {mean:.6}/255, p95 {p95:.2}/255");
     family.material.ridge_scale = 0.0;
     renderer.set_material(family.material);
-    let plain_high = settled(&mut renderer, &camera, 1600, 1000);
-    let plain_low = settled(&mut renderer, &camera, 800, 500);
+    let plain_high = render(&mut renderer, &camera, 1600, 1000).unwrap();
+    let plain_low = render(&mut renderer, &camera, 800, 500).unwrap();
     eprintln!(
         "plain trunk diagnostic (mean, p95): {:?}",
         agreement(&plain_high, &plain_low)
@@ -130,7 +130,7 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
         // The CPU's wood is smooth while the drawn wood carries its bark's
         // relief, so the clay room says where the drawn outline runs.
         renderer.set_view(View::Clay);
-        let clay = settled(&mut renderer, &camera, 800, 500);
+        let clay = render(&mut renderer, &camera, 800, 500).unwrap();
         let clear: HashSet<_> = resolution::clear_wood(&clay, 2).into_iter().collect();
         let mask: Vec<_> = smooth
             .iter()
@@ -148,9 +148,9 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
             mask.len()
         );
         renderer.set_view(View::Bare);
-        let high = settled(&mut renderer, &camera, 1600, 1000);
-        let low = settled(&mut renderer, &camera, 800, 500);
-        let again = settled(&mut renderer, &camera, 800, 500);
+        let high = render(&mut renderer, &camera, 1600, 1000).unwrap();
+        let low = render(&mut renderer, &camera, 800, 500).unwrap();
+        let again = render(&mut renderer, &camera, 800, 500).unwrap();
         let worst = low
             .rgba
             .iter()
@@ -163,8 +163,8 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
         eprintln!("{preset:?} grazing: {} pixels, mean {mean:.6}/255, p95 {p95:.2}/255, redraw worst {worst}/255", mask.len());
         family.material.ridge_scale = 0.0;
         renderer.set_material(family.material);
-        let plain_high = settled(&mut renderer, &camera, 1600, 1000);
-        let plain_low = settled(&mut renderer, &camera, 800, 500);
+        let plain_high = render(&mut renderer, &camera, 1600, 1000).unwrap();
+        let plain_low = render(&mut renderer, &camera, 800, 500).unwrap();
         eprintln!(
             "{preset:?} plain grazing: {:?}",
             masked_agreement(&plain_high, &plain_low, &mask)

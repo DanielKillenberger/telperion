@@ -82,8 +82,13 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     (set.from, set.age, set.heavy) = (from, family.age, told["heavy"] == true);
     (set.flowers, set.fruit) = (told["flowers"].as_f64(), ripe(&told, &family));
     let place = keep::fresh(&folder)?;
-    let mut held = Held { making, place };
-    let maker = shop.maker();
+    let shelf = shop.starts.now();
+    let mut held = Held {
+        making,
+        place,
+        shelf: shelf.clone(),
+    };
+    let maker = shop.maker(&shelf);
     block_on(maker.learnt(&mut held.making))?;
     let moved = texts(&told, "held").into_iter().collect();
     let kept = aims::unwire(&told["kept"]);

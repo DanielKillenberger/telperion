@@ -125,6 +125,8 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/bloom/spreadVariation", 0.0),
     ("/bloom/stalkBranching", 0.0),
     ("/bloom/petalody", 0.0),
+    ("/bloom/axisGrowth", 0.0),
+    ("/bloom/persistence", 0.0),
     ("/bloom/fruitSet", 0.0),
     ("/bloom/ovaryExpansion", 1.0),
     ("/bloom/axialExpansion", 1.0),
@@ -198,7 +200,13 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/twigSlenderness", 146.0),
     ("/traits/form/shootHardening", 0.0),
     ("/traits/form/thornLength", 0.02),
+    ("/traits/form/prickleDensity", 0.0),
+    ("/traits/form/prickleLength", 0.04),
+    ("/traits/form/prickleHook", 0.0),
+    ("/traits/form/prickleLife", 25.0),
+    ("/traits/form/prickleEarly", 0.0),
     ("/traits/form/deadWoodYearsPerCm", 0.0),
+    ("/traits/form/neighbourHeight", 0.5),
     // Every older tree takes the wood of a broadleaf branch.
     ("/traits/wood/limbMoeShare", 0.86),
     ("/traits/wood/creepRatio", 0.95),
@@ -233,12 +241,15 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/canopy/petioleShare", 0.0),
     ("/canopy/skirtWilt", 0.0),
     ("/canopy/sprayFlatten", 0.0),
+    ("/canopy/sideBudBreak", 1.0),
     ("/supernatural/light/lustre", 0.0),
     ("/supernatural/light/throat", 0.0),
     ("/element/marginRoll", 0.0),
     ("/element/mainVeins", 7.0),
     // Round side lobes are answered with the older leaf (`keep_the_rays`).
     ("/element/lobeBluntness", 0.0),
+    ("/element/cordation", 0.0),
+    ("/element/acumination", 0.0),
     ("/element/scaleAppress", 0.0),
 ];
 

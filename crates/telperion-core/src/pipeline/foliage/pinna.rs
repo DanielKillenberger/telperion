@@ -158,7 +158,7 @@ fn narrow(strip: &mut Element, leaf: &ElementParams, p: &CanopyParams) {
     }
     let sections = &strip.anatomy.as_ref().unwrap().sections;
     (strip.level_indices, strip.levels) =
-        super::levels::build(&strip.positions, &strip.indices, sections);
+        super::levels::build(&strip.positions, &strip.indices, sections, &[]);
 }
 
 /// Widen the two point fans to meet the first and last transverse sections.
@@ -367,7 +367,8 @@ fn drawn(
     let full = e.anatomy.as_mut().unwrap();
     // Margin cuts belong to the original lamina. At full division each
     // pinnule carries its own outline in geometry, with a shorter UV span.
-    for depth in &mut full.outline[4..7] {
+    let [_, _, _, _, lobes, rays, teeth, .., basal, tip] = &mut full.outline;
+    for depth in [lobes, rays, teeth, basal, tip] {
         *depth *= (1. - d) as f32;
     }
     let borne = 2. * (q - 1.) * count as f64;

@@ -235,7 +235,7 @@ fn a_stem_drawn_within_its_year_never_dips() {
     let palm = family("date-palm", 1, 4.0);
     let mut session = telperion_core::mesh::GrowthSession::begin(palm).unwrap();
     for at in [0.1, 0.3, 0.9, 1.05, 1.3, 2.02, 3.5] {
-        session.grow_to(at).unwrap();
+        session.unfold_to(at).unwrap();
         let mesh = session.drawn_growth(at).unwrap();
         assert!(
             mesh.bounds.min.y >= -0.5 && mesh.bounds.max.y > 0.0,

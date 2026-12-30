@@ -385,14 +385,20 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("basalShedding", 0.0),
             ("caulineStemShare", 0.0),
             ("leafSplay", 0.0),
+            ("sideBudBreak", 1.0),
         ];
         for (key, value) in dormant {
             assert_eq!(canopy.remove(key).unwrap().as_f64(), Some(value), "{key}");
         }
-        // A lobed leaf's main veins and how blunt its lobes end: the frozen
-        // file predates both, and no frozen leaf is a hand.
+        // A lobed leaf's main veins, how blunt its lobes end and the lobes
+        // behind a stalk: the frozen file predates all three, and no frozen leaf is a hand.
         let element = emitted["element"].as_object_mut().unwrap();
-        for (key, value) in [("mainVeins", 7.0), ("lobeBluntness", 0.0)] {
+        for (key, value) in [
+            ("mainVeins", 7.0),
+            ("lobeBluntness", 0.0),
+            ("cordation", 0.0),
+            ("acumination", 0.0),
+        ] {
             assert_eq!(element.remove(key).unwrap().as_f64(), Some(value), "{key}");
         }
         // fn-216 added the flowers' rows. The frozen file predates them;

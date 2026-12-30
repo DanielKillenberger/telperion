@@ -26,7 +26,11 @@ fn middle(element: &Element) -> Vec3 {
     sum * (1. / f64::max(all, f64::MIN_POSITIVE))
 }
 
-/// Measures every `every`th leaf; `area` is of those alone.
+/// The golden ratio's share: its multiples lie evenly and keep no beat.
+const GOLDEN: f64 = 0.618_033_988_749_894_9;
+
+/// Measures one leaf of each `every`; `area` is of those alone. Which one
+/// changes, for leaves go round their shoot in step.
 pub fn sizes(element: &Element, kept: &Instances, every: usize) -> Result<Sizes, String> {
     let mut area = 0.;
     let mut projected = 0.;
@@ -50,7 +54,8 @@ pub fn sizes(element: &Element, kept: &Instances, every: usize) -> Result<Sizes,
         hi - lo
     };
     let whole = middle(element);
-    for i in (0..kept.len()).step_by(every) {
+    let picked = |k: usize| k * every + ((k as f64 * GOLDEN).fract() * every as f64) as usize;
+    for i in (0..kept.len().div_ceil(every)).map(|k| picked(k).min(kept.len() - 1)) {
         let mat = kept.matrix(i);
         // A leaf shrunk to nothing draws nothing, so it has no size to measure.
         if kept.reference.scale(kept.leaves[i]) == 0. {

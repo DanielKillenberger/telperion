@@ -3,7 +3,7 @@
 //! the stalk is thick, not as the stalk is long, so it is a mesh of its own.
 //! A stalk that bends or tapers is several straight pieces, between the points
 //! Studio lays its rings round.
-use crate::doc::reserve_additional;
+use crate::{doc::reserve_additional, flower::wood};
 use telperion_core::{
     foliage::{pedicel_line, rachis_line, withered, BloomParams, Instances, Section},
     math::Vec3,
@@ -81,7 +81,13 @@ pub(crate) fn stalks(organs: &Instances, p: &BloomParams) -> Result<Stalks> {
         if let [stem @ .., _] = line.as_slice() {
             pieces(&mut out.stems, i, stem)?;
             let foot = line[line.len() - 2];
-            pieces(&mut out.cups, i, &[foot, (at, foot.1)])?;
+            if wood(organs, i) > 0.5 {
+                // A cone has no cup: its stalk widens and runs on into its foot.
+                let end = at + along / scale * (5.0 * foot.1);
+                pieces(&mut out.stems, i, &[foot, (end, 2.6 * foot.1)])?;
+            } else {
+                pieces(&mut out.cups, i, &[foot, (at, foot.1)])?;
+            }
         }
     }
     Ok(out)

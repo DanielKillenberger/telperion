@@ -1,0 +1,337 @@
+diff --git i/crates/telperion-core/examples/beech_wood.rs w/crates/telperion-core/examples/beech_wood.rs
+new file mode 100644
+index 000000000..9ed649691
+--- /dev/null
++++ w/crates/telperion-core/examples/beech_wood.rs
+@@ -0,0 +1,53 @@
++//! A grown tree's wood as `yardstick.py` reads it: one line a node, its
++//! parent, its place in metres with y up, and its radius at both ends.
++//! Copy to `crates/telperion-core/examples/`.
++//!
++//!   beech_wood <preset> <rows.json> <seed> <age>... --out <prefix>
++//!   beech_wood ... --heights     prints height and trunk only
++use std::io::Write;
++use telperion_core::{
++    params,
++    pipeline::{build, Request},
++    presets::Preset,
++};
++
++fn main() -> Result<(), String> {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let [preset, rows, seed, rest @ ..] = &args[..] else {
++        return Err("usage: beech_wood <preset> <rows.json> <seed> <age>... --out <prefix>".into());
++    };
++    let out = rest.iter().position(|a| a == "--out");
++    let ages = rest.iter().take_while(|a| !a.starts_with("--"));
++    let base = Preset::from_id(preset).ok_or("unknown preset")?;
++    let text = std::fs::read_to_string(rows).map_err(|e| e.to_string())?;
++    let rows = serde_json::from_str(&text).map_err(|e| e.to_string())?;
++    let mut family = params::overlay(&base.parameters(), &rows).map_err(|e| format!("{e:?}"))?;
++    family.skeleton.seed = seed.parse().map_err(|_| "seed")?;
++    for age in ages {
++        family.age = age.parse().map_err(|_| "age")?;
++        let built = build(&family, Request::default()).map_err(|e| e.to_string())?;
++        let nodes = &built.skeleton.tree.nodes;
++        let ground = nodes[0].position.y;
++        let top = nodes.iter().map(|n| n.position.y - ground).fold(0., f64::max);
++        let breast = nodes.iter().skip(1).filter(|n| {
++            let foot = nodes[n.parent.unwrap_or(0) as usize].position.y - ground;
++            foot <= 1.3 && n.position.y - ground > 1.3
++        });
++        let girth = breast.map(|n| 2. * n.start_radius).fold(0., f64::max);
++        println!("{seed} {age} {top:.2} {girth:.3} {}", nodes.len());
++        let Some(prefix) = out.and_then(|i| rest.get(i + 1)) else {
++            continue;
++        };
++        let file = std::fs::File::create(format!("{prefix}-{seed}-{age}.f32"));
++        let mut file = std::io::BufWriter::new(file.map_err(|e| e.to_string())?);
++        for n in nodes {
++            let p = n.position;
++            let parent = n.parent.map_or(-1., f64::from);
++            for v in [parent, p.x, p.y - ground, p.z, n.start_radius, n.radius] {
++                let bytes = (v as f32).to_le_bytes();
++                file.write_all(&bytes).map_err(|e| e.to_string())?;
++            }
++        }
++    }
++    Ok(())
++}
+diff --git i/crates/telperion-core/examples/leaf_place.rs w/crates/telperion-core/examples/leaf_place.rs
+new file mode 100644
+index 000000000..478ba05ed
+--- /dev/null
++++ w/crates/telperion-core/examples/leaf_place.rs
+@@ -0,0 +1,24 @@
++//! Throwaway: every drawn leaf and the leaf carried: rows.json seed age out preset
++use std::io::Write;
++use telperion_core::{mesh, params, pipeline::executor, presets};
++fn main() {
++    let a: Vec<String> = std::env::args().skip(1).collect();
++    let base = presets::by_identity(&a[4]).unwrap();
++    let rows = serde_json::from_str(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
++    let mut f = params::overlay(&base, &rows).unwrap();
++    f.skeleton.seed = a[1].parse().unwrap();
++    f.age = a[2].parse().unwrap();
++    let grown = executor::grow(&f).unwrap().expansion().unwrap();
++    let area = grown.leaf_area().unwrap().unwrap();
++    let m = mesh::drawn(&f).unwrap();
++    let i = &m.foliage.instances;
++    let mut out = std::io::BufWriter::new(std::fs::File::create(&a[3]).unwrap());
++    for k in 0..i.len() {
++        let t = i.matrix(k);
++        let s = t[0] * t[0] + t[1] * t[1] + t[2] * t[2];
++        for v in [t[12], t[13], t[14], s] {
++            out.write_all(&v.to_le_bytes()).unwrap();
++        }
++    }
++    println!("drawn {} carried {} placed {}", area.drawn, area.carried, i.len());
++}
+diff --git i/crates/telperion-core/src/pipeline/grow/arena.rs w/crates/telperion-core/src/pipeline/grow/arena.rs
+index 1b30bc49e..0c69f7aa5 100644
+--- i/crates/telperion-core/src/pipeline/grow/arena.rs
++++ w/crates/telperion-core/src/pipeline/grow/arena.rs
+@@ -247,6 +247,7 @@ impl Segment {
+ 
+ /// Flat per-segment cohort staging buffer avoiding `Vec<Vec<Cohort>>` heap churn.
+ #[derive(Debug, Default)]
++#[derive(Clone)]
+ pub struct FlatCohorts {
+     pub items: Vec<Cohort>,
+     pub ranges: Vec<(u32, u16)>,
+diff --git i/crates/telperion-core/src/pipeline/grow/engine.rs w/crates/telperion-core/src/pipeline/grow/engine.rs
+index efa4f0255..a0d827626 100644
+--- i/crates/telperion-core/src/pipeline/grow/engine.rs
++++ w/crates/telperion-core/src/pipeline/grow/engine.rs
+@@ -863,7 +863,7 @@ impl GrowthSession {
+             );
+             (dc.d_b_built, dc.r_growth, dc.c_exude, dc.c_res_next)
+         } else {
+-            let add_shoots = p2b.n_rep;
++            let add_shoots = p2b.n_rep.clone();
+             let mut shoots_after_p2 = vec![0u32; n];
+             for i in 0..n {
+                 if !self.arena.segs[i].alive() {
+@@ -930,7 +930,7 @@ impl GrowthSession {
+                 let spent = c_base_full + outcome.cost_growth;
+                 apply_commit(
+                     &mut self.arena,
+-                    p2b.cohorts,
++                    p2b.cohorts.clone(),
+                     add_shoots,
+                     outcome,
+                     r_ls,
+@@ -958,6 +958,7 @@ impl GrowthSession {
+         if let Some(ended) = ended {
+             self.arena.keep_dead(&ended, y, years_per_cm);
+         }
++        super::leafbook::year(&self.arena, &summer, &p2b, &light, traits, mc, y, [summer.c_gross, r_maint_paid, d_b_built, c_exude]);
+         if p2b.detached_count > 0 {
+             compact_dead(&mut self.arena, &mut self.borne);
+         }
+diff --git i/crates/telperion-core/src/pipeline/grow/leafbook.rs w/crates/telperion-core/src/pipeline/grow/leafbook.rs
+new file mode 100644
+index 000000000..b990f10c9
+--- /dev/null
++++ w/crates/telperion-core/src/pipeline/grow/leafbook.rs
+@@ -0,0 +1,41 @@
++//! Throwaway: switches from the environment, and every living stretch of a year.
++use super::arena::Arena;
++use super::light::LightField;
++use super::pass2::{Pass2bState, SummerAssimilate};
++use super::traits::{ModelConstants, Traits};
++use std::io::Write;
++
++pub fn var(name: &str, usual: f64) -> f64 {
++    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(usual)
++}
++pub struct Sw { pub spray: f64, pub bark: f64, pub fill: f64, pub open: bool, pub renew: bool, pub fair: f64, pub nodebt: bool, pub shade: bool, pub side: f64, pub more: f64 }
++pub fn sw() -> &'static Sw {
++    static S: std::sync::OnceLock<Sw> = std::sync::OnceLock::new();
++    S.get_or_init(|| Sw { spray: var("SPRAY", 4.6), bark: var("DBARK", 0.06), fill: var("FILL", 0.5), open: var("OPEN", 0.) > 0.,
++        renew: var("RENEW", 0.) > 0., fair: var("FAIR", 0.5), nodebt: var("NODEBT", 0.) > 0., shade: var("SHADE", 0.) > 0., side: var("SIDE", 1.), more: var("MORE", 1.) })
++}
++/// A leaf's weight in light `l` over the mean leaf's: 1.9 in the open, .87 at a tenth.
++pub fn weight(l: f64) -> f64 { if sw().shade { 0.4 + 1.5 * l.max(0.).sqrt() } else { 1. } }
++
++pub fn year(a: &Arena, s: &SummerAssimilate, p: &Pass2bState, light: &LightField, t: &Traits, mc: &ModelConstants, y: u32, flows: [f64; 4]) {
++    let Ok(file) = std::env::var("LEAF_BOOK") else { return };
++    let years = std::env::var("LEAF_YEARS").unwrap_or_default();
++    let total: f64 = (0..a.segs.len()).filter(|&i| a.segs[i].alive()).map(|i| a.seg_leaf_area(i)).sum();
++    println!("year {y} leaf {total:.2} gross {:.3} upkeep {:.3} exude {:.3} rep {}", flows[0], flows[1], flows[3], p.total_rep_shoots);
++    if !years.split(',').any(|v| v == y.to_string()) { return }
++    let mut out = std::io::BufWriter::new(std::fs::File::create(format!("{file}-{y}.f32")).unwrap());
++    let n = s.p_mid.len();
++    for (i, g) in a.segs.iter().enumerate() {
++        let (b, e) = (g.base, g.tip);
++        let old = i < n;
++        let parent = if g.parent == u32::MAX { -1. } else { f64::from(g.parent) };
++        let row = [
++            f64::from(u8::from(g.alive())), parent, f64::from(b[0]), f64::from(b[1]), f64::from(b[2]), f64::from(e[0]), f64::from(e[1]), f64::from(e[2]),
++            2. * (g.section / std::f64::consts::PI).sqrt(), f64::from(g.order), g.pa, a.seg_leaf_area(i), f64::from(a.seg_shoots(i)),
++            f64::from(t.bearer_n_cap(g.key, g.length, 2. * (g.section / std::f64::consts::PI).sqrt(), mc)),
++            light.sample(g.midpoint_v3()), if old { s.p_mid[i] } else { -1. }, if old { s.c_be_mid[i] } else { -1. },
++            f64::from(g.birth_year), if old && s.is_main[i] { 1. } else { 0. }, f64::from(u8::from(g.terminal_alive())),
++        ];
++        for v in row { out.write_all(&(v as f32).to_le_bytes()).unwrap(); }
++    }
++}
+diff --git i/crates/telperion-core/src/pipeline/grow/limb_account.rs w/crates/telperion-core/src/pipeline/grow/limb_account.rs
+index 697dddaf2..1deb33224 100644
+--- i/crates/telperion-core/src/pipeline/grow/limb_account.rs
++++ w/crates/telperion-core/src/pipeline/grow/limb_account.rs
+@@ -12,6 +12,7 @@ use super::traits::Traits;
+ /// its place among the others (Sprugel 2002, Tree Physiology 22, 1119-1124).
+ /// The half is ours: at the full mean a beech of 80 years loses 30 % of its
+ /// leaf.
++#[allow(dead_code)]
+ const FAIR_SHARE: f64 = 0.5;
+ 
+ /// Which segments, each taken with all it carries, did not pay their way this
+@@ -41,7 +42,8 @@ pub(super) fn in_debt(
+     let living = |i: &usize| arena.segs[*i].alive();
+     let gain = |i: usize| {
+         let s = &arena.segs[i];
+-        arena.seg_leaf_area(i) * (summer.p_mid[i] - leaf_cost)
++        let w = summer.weight[i] - 1.0;
++        arena.seg_leaf_area(i) * (summer.p_mid[i] - leaf_cost - w * (leaf_cost + traits.leaf_maint_m2()))
+             - upkeep(arena, i, traits).iter().sum::<f64>()
+             - s.sapwood * s.length * ring_cost
+     };
+@@ -50,7 +52,7 @@ pub(super) fn in_debt(
+         (all + gain(i), leaf + arena.seg_leaf_area(i))
+     });
+     let owed = if leaf > 0.0 {
+-        FAIR_SHARE * (all / leaf).max(0.0)
++        super::leafbook::sw().fair * (all / leaf).max(0.0)
+     } else {
+         0.0
+     };
+@@ -62,5 +64,5 @@ pub(super) fn in_debt(
+             surplus[s.parent as usize] += surplus[i].max(0.0);
+         }
+     }
+-    surplus.into_iter().map(|s| s <= 0.0).collect()
++    surplus.into_iter().map(|s| s <= 0.0 && !super::leafbook::sw().nodebt).collect()
+ }
+diff --git i/crates/telperion-core/src/pipeline/grow/mod.rs w/crates/telperion-core/src/pipeline/grow/mod.rs
+index e87bfd010..a08d01249 100644
+--- i/crates/telperion-core/src/pipeline/grow/mod.rs
++++ w/crates/telperion-core/src/pipeline/grow/mod.rs
+@@ -7,6 +7,7 @@ pub(crate) const CUTS: bool = cfg!(any(test, feature = "cuts"));
+ 
+ pub(crate) mod arena;
+ mod bloom_light;
++pub(crate) mod leafbook;
+ mod bough;
+ #[allow(unused_imports)]
+ pub(crate) mod carry;
+diff --git i/crates/telperion-core/src/pipeline/grow/pass2.rs w/crates/telperion-core/src/pipeline/grow/pass2.rs
+index 4d484fc40..afb390d8f 100644
+--- i/crates/telperion-core/src/pipeline/grow/pass2.rs
++++ w/crates/telperion-core/src/pipeline/grow/pass2.rs
+@@ -127,6 +127,7 @@ pub struct SummerAssimilate {
+     pub path_sap_tip: Vec<f64>,
+     pub p_mid: Vec<f64>,
+     pub c_be_mid: Vec<f64>,
++    pub weight: Vec<f64>,
+     pub shared_renewal: Vec<f64>,
+     wall: Wall,
+     pub c_gross: f64,
+@@ -271,6 +272,7 @@ pub fn run_pass2a_summer_walled(
+     let mut path_sap_mid = vec![0.0f64; n];
+     let mut p_mid = vec![0.0f64; n];
+     let mut c_be_mid = vec![0.0f64; n];
++    let mut weight = vec![1.0f64; n];
+     // While walking the leader this stores its traversed renewal cost
+     // at each section base. Lateral descendants inherit only their credit.
+     let mut shared_renewal = vec![0.0; n];
+@@ -349,13 +351,17 @@ pub fn run_pass2a_summer_walled(
+         let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
+         let l_mid = light.sample(mid);
+         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
+-        let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
++        let w = super::leafbook::weight(l_mid);
++        weight[i] = w;
++        let more = (w - 1.0) * (traits.c_leaf() * (1.0 + traits.fine_root_ratio) / traits.leaf_years + traits.leaf_maint_m2());
++        let c_be_i = more + traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
+             - if is_main[i] { 0. } else { shared_renewal[i] };
+         c_be_mid[i] = c_be_i;
+ 
+         let a_i = arena.seg_leaf_area(i);
+         p_mid[i] = p_mid_i;
+         c_gross += a_i * p_mid_i;
++        r_maint_due += a_i * (w - 1.0) * traits.leaf_maint_m2();
+         for due in upkeep(arena, i, traits) {
+             r_maint_due += due;
+         }
+@@ -374,6 +380,7 @@ pub fn run_pass2a_summer_walled(
+         path_sap_tip,
+         p_mid,
+         c_be_mid,
++        weight,
+         shared_renewal,
+         wall: Wall {
+             junction,
+diff --git i/crates/telperion-core/src/pipeline/grow/sinks.rs w/crates/telperion-core/src/pipeline/grow/sinks.rs
+index c35a212d0..386ef3d8e 100644
+--- i/crates/telperion-core/src/pipeline/grow/sinks.rs
++++ w/crates/telperion-core/src/pipeline/grow/sinks.rs
+@@ -143,7 +143,7 @@ pub fn build_sink_candidates(
+                 v_self /= 1. + renewal * (1. - traits.apical_control);
+             }
+             let arrest = traits.bough_arrest(s) * (1.0 - reit);
+-            let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * (1.0 - 0.2 * arrest);
++            let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * (1.0 - 0.2 * arrest) * if s.order > 0 { super::leafbook::sw().side } else { 1.0 };
+             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
+                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
+                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
+diff --git i/crates/telperion-core/src/pipeline/grow/trait_curves.rs w/crates/telperion-core/src/pipeline/grow/trait_curves.rs
+index 50e46e808..89ca174bd 100644
+--- i/crates/telperion-core/src/pipeline/grow/trait_curves.rs
++++ w/crates/telperion-core/src/pipeline/grow/trait_curves.rs
+@@ -182,7 +182,8 @@ impl Traits {
+         let v_lat = self.vigor(pa_lat, mc);
+         let l_alt =
+             mc.lat_flush_ratio * self.shoot_max_m * v_lat * g_val * (l_new / l_cap.max(mc.eps_div));
+-        let m_alt = self.lateral_buds(l_new, v_lat);
++        let l_alt = l_alt * super::leafbook::sw().side;
++        let m_alt = self.lateral_buds(l_new, v_lat) * super::leafbook::sw().more;
+         if self.whorl_strength <= 0.0 {
+             return (m_alt, l_alt, self.acrotony_start);
+         }
+diff --git i/crates/telperion-core/src/pipeline/grow/traits.rs w/crates/telperion-core/src/pipeline/grow/traits.rs
+index bbcfc129a..7fdec481b 100644
+--- i/crates/telperion-core/src/pipeline/grow/traits.rs
++++ w/crates/telperion-core/src/pipeline/grow/traits.rs
+@@ -205,9 +205,9 @@ impl Default for ModelConstants {
+             epi_pa_floor: 0.35,
+             epi_pa_cap: 0.85,
+             epicormic_up_blend: 0.35,
+-            spray_pack: 4.6,
+-            init_fill_frac: 0.50,
+-            d_bark_m: 0.060,
++            spray_pack: super::leafbook::sw().spray,
++            init_fill_frac: super::leafbook::sw().fill,
++            d_bark_m: super::leafbook::sw().bark,
+             theta_relax_frac: 0.98,
+             g_light_half: 0.15,
+             lam_clamp_lo: 0.05,
+@@ -476,7 +476,7 @@ impl Traits {
+         r_ls: f64,
+         n_sap: f64,
+     ) -> f64 {
+-        if earned >= cost {
++        if earned >= cost || super::leafbook::sw().renew {
+             return 1.0;
+         }
+         let leaves = self.break_even_c(0.0, r_ls, n_sap);
+@@ -490,7 +490,7 @@ impl Traits {
+     /// square metre of leaves costs `cost` to grow and keep for a year, so
+     /// from there each one's surplus pays for a whole new one beside it.
+     pub fn opened_share(&self, earned: f64, cost: f64) -> f64 {
+-        if earned >= 2.0 * cost {
++        if earned >= 2.0 * cost || (super::leafbook::sw().open && earned > cost) {
+             return 1.0;
+         }
+         (earned / cost - 1.0).max(0.0)

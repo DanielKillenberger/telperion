@@ -56,7 +56,9 @@ fn leaf_alpha(field: f32, coord: vec2f, organ: bool) -> f32 {
 /// Each leaf starts from a sample of its own: started from the same one, as
 /// alpha to coverage does, leaves over one another would all leave the same
 /// sample open, and a crown of cut leaves would thin with distance.
+/// A reading this near the whole is a leaf's inside, and leaves none open.
 fn leaf_samples(alpha: f32, leaf: u32) -> u32 {
+    if (alpha > 0.98) { return 15u; }
     let own = (leaf ^ (leaf >> 15u)) * 2654435769u;
     let rest = f32((own >> 14u) & 0xFFFFu) / 65536.0;
     let few = (1u << u32(clamp(4.0 * alpha + rest, 0.0, 4.0))) - 1u;

@@ -1040,7 +1040,8 @@ impl ForestRenderer {
             let next_prefix = match tier {
                 ForestTier::Hero => {
                     let coarse = self.policy.coarse_prefix_at(tree.norm_px);
-                    let target = coarse + (1.0 - coarse) * tree.hero_blend.clamp(0.0, 1.0);
+                    let target =
+                        coarse + (1.0 - coarse) * super::foliage_select::filled(tree.hero_blend);
                     active_count(target)
                 }
                 ForestTier::Mid | ForestTier::Far => {

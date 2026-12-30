@@ -238,8 +238,15 @@ pub fn pass_load_depth<'encoder>(
     })
 }
 
+/// Wood is closed and drawn from outside alone, so an eye that stands in it, or
+/// a near plane that cuts a limb open, never shows the inside: every strip, end
+/// and ribbon of it goes round the same way. A leaf has two sides.
+fn cull(label: &str) -> Option<wgpu::Face> {
+    label.contains("wood").then_some(wgpu::Face::Back)
+}
+
 /// The one pipeline shape every pass shares: clay under a hemisphere, depth
-/// tested, and no culling because a swept surface may plait either way round.
+/// tested.
 pub fn pipeline(
     gpu: &Gpu,
     bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
@@ -343,7 +350,7 @@ pub fn lit_pipeline(
                     })],
                 }),
                 primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
+                    cull_mode: cull(label),
                     ..Default::default()
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
@@ -413,7 +420,7 @@ pub fn prepass_pipeline(
                     })],
                 }),
                 primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
+                    cull_mode: cull(label),
                     ..Default::default()
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
@@ -474,7 +481,7 @@ pub fn depth_only_prepass_pipeline(
                     targets: &[],
                 }),
                 primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
+                    cull_mode: cull(label),
                     ..Default::default()
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
@@ -542,8 +549,8 @@ pub fn depth_pipeline(
                     targets: &[],
                 }),
                 primitive: wgpu::PrimitiveState {
-                    // A swept surface may plait either way round and a blade has no
-                    // back, so neither subject may be culled here either.
+                    // A blade has no back, and a limb the light's own near plane
+                    // opens still casts its shadow.
                     cull_mode: None,
                     ..Default::default()
                 },

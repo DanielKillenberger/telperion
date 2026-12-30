@@ -197,6 +197,6 @@ fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32)
             twig.radius, true, job.tree_id, twig.limb, p.sky_vis);
     }
     if (emit_lane != 0u) { return; }
-    var order = array<u32, 6>(0u, 1u, 2u, 2u, 1u, 3u);
+    var order = array<u32, 6>(0u, 2u, 1u, 2u, 3u, 1u);
     for (var k = 0u; k < 6u; k++) { out_indices[i_dst + k] = v_dst + order[k]; }
 }

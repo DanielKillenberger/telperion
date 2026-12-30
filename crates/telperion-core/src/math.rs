@@ -123,8 +123,7 @@ impl SubAssign for Vec3 {
 /// `sort_unstable_by` does not, so the longest lists keep that: what `ranked`
 /// ranks, a crown's leaves, its limbs' light and flowers, and the field's cells.
 pub fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
-    let mut order: Vec<usize> = (0..items.len()).collect();
-    merge_sort(&mut order, &|a, b| by(&items[a], &items[b]).is_gt());
+    let mut order = merge_sort(items.len(), &|a, b| by(&items[a], &items[b]).is_gt());
     // Each round of places that pass their items on, once.
     for start in 0..order.len() {
         let mut to = start;
@@ -139,10 +138,11 @@ pub fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
     }
 }
 
-/// Sorts places by `after`, whether the first belongs behind the second: ever
-/// longer sorted stretches, merged two by two.
-fn merge_sort(order: &mut Vec<usize>, after: &dyn Fn(usize, usize) -> bool) {
-    let mut merged = Vec::with_capacity(order.len());
+/// The first `len` places sorted by `after`, whether the first belongs behind
+/// the second: ever longer sorted stretches, merged two by two.
+fn merge_sort(len: usize, after: &dyn Fn(usize, usize) -> bool) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..len).collect();
+    let mut merged = Vec::with_capacity(len);
     let mut sorted = 1;
     while sorted < order.len() {
         for pair in order.chunks(2 * sorted) {
@@ -154,10 +154,11 @@ fn merge_sort(order: &mut Vec<usize>, after: &dyn Fn(usize, usize) -> bool) {
             }
             merged.extend(a.iter().chain(b));
         }
-        std::mem::swap(order, &mut merged);
+        std::mem::swap(&mut order, &mut merged);
         merged.clear();
         sorted *= 2;
     }
+    order
 }
 
 /// `pairs` as a map; of two with one key the later stays. The standard library's
@@ -169,18 +170,20 @@ pub(crate) fn mapped<K: Ord, V>(pairs: impl IntoIterator<Item = (K, V)>) -> BTre
 }
 
 /// The names of `keyed`, smallest key first and then smallest name, by the
-/// standard library's sort: for lists that may be long.
+/// standard library's sort: for lists that may be long. One as long as a tree's
+/// wood is reserved by its caller, which can refuse, and sorted as here.
 pub(crate) fn ranked(keyed: impl IntoIterator<Item = (f64, usize)>) -> Vec<usize> {
-    fn sorted(mut keyed: Vec<(u64, usize)>) -> Vec<usize> {
-        keyed.sort_unstable();
-        keyed.into_iter().map(|k| k.1).collect()
-    }
-    // Whole numbers in the order of `total_cmp`.
-    let whole = |key: f64| match key.is_sign_negative() {
+    let mut keyed: Vec<_> = keyed.into_iter().map(|(k, i)| (whole(k), i)).collect();
+    keyed.sort_unstable();
+    keyed.into_iter().map(|k| k.1).collect()
+}
+
+/// `key` as a whole number, in the order of `total_cmp`.
+pub(crate) fn whole(key: f64) -> u64 {
+    match key.is_sign_negative() {
         true => !key.to_bits(),
         false => key.to_bits() | 1 << 63,
-    };
-    sorted(keyed.into_iter().map(|(k, i)| (whole(k), i)).collect())
+    }
 }
 
 pub fn smoothstep(low: f64, high: f64, x: f64) -> f64 {

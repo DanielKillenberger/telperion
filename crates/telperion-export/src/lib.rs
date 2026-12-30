@@ -13,7 +13,9 @@
 //! (metres at unit wind), `frequency` (rad/s), `phase` (radians) and `tip`.
 mod capsules;
 mod doc;
+mod flower;
 mod foliage;
+mod prickle;
 mod rig;
 mod stalk;
 mod wood;
@@ -330,7 +332,9 @@ fn write_scene(
         Some(organ) => stalk::stalks(&organ.instances, scene.bloom)?,
         None => stalk::Stalks::default(),
     };
-    doc.materials = materials(scene.material, include_foliage, !stalks.is_empty());
+    let cones = (mesh.organ.as_ref()).is_some_and(|o| !o.instances.scales.is_empty());
+    let stalked = !stalks.is_empty() || cones;
+    doc.materials = materials(scene.material, include_foliage, stalked, cones);
     let root = doc.node(json!({ "name": "tree" }));
     let joints = match scene.rig {
         Some(rig) => Some(rig::joints(&mut doc, root, mesh, rig, scene.scaffold)?),
@@ -358,6 +362,7 @@ fn write_scene(
             mask,
             &stalks,
         )?;
+        prickle::prickles(&mut doc, root, mesh, scene.material, joints.as_ref())?;
     }
     capsules::capsules(&mut doc, root, scene.colliders, joints.as_ref());
     doc.finish(&roots)
@@ -450,39 +455,18 @@ fn summarize(
         }
         if let Some(organ) = &mesh.organ {
             let stalks = stalk::stalks(&organ.instances, bloom)?;
-            let flower = foliage::flower_triangles(&organ.element, &stalks).len() as u64;
-            if flower > 0 {
-                let elem_tris = flower / 3;
-                let florets = (0..organ.instances.len())
-                    .filter(|&i| foliage::flower(&organ.instances, i))
-                    .count() as u64;
-                if florets > 0 {
-                    foliage_element_triangles = add(foliage_element_triangles, elem_tris)?;
-                    foliage_instances = add(foliage_instances, florets)?;
-                    foliage_triangles = add(foliage_triangles, mul(elem_tris, florets)?)?;
-                    foliage_groups_est = add(
-                        foliage_groups_est,
-                        if skinned {
-                            (joint_count as u64).max(1)
-                        } else {
-                            1
-                        },
-                    )?;
-                }
-                bin_bytes = add(
-                    bin_bytes,
-                    align4(mul(organ.element.positions.len() as u64, 12)?)?,
-                )?;
-                bin_bytes = add(bin_bytes, align4(mul(flower, 4)?)?)?;
-                bin_bytes = add(bin_bytes, align4(mul(florets, 40)?)?)?;
-            }
-            for ((points, indices), pieces) in
-                [(stalk::stem(), &stalks.stems), (stalk::cup(), &stalks.cups)]
-            {
-                if pieces.is_empty() {
+            let flowers = flower::parts(organ, &stalks);
+            let flowers = flowers
+                .iter()
+                .map(|p| (p.points.len(), p.indices.len(), p.members.len()));
+            let [stem, cup] = [stalk::stem(), stalk::cup()];
+            let laid = [(stem, &stalks.stems), (cup, &stalks.cups)];
+            let laid = laid.map(|((points, indices), of)| (points.len(), indices.len(), of.len()));
+            for (points, indices, n) in flowers.chain(laid) {
+                if n == 0 {
                     continue;
                 }
-                let (tris, n) = ((indices.len() / 3) as u64, pieces.len() as u64);
+                let (tris, n) = ((indices / 3) as u64, n as u64);
                 foliage_element_triangles = add(foliage_element_triangles, tris)?;
                 foliage_instances = add(foliage_instances, n)?;
                 foliage_triangles = add(foliage_triangles, mul(tris, n)?)?;
@@ -492,10 +476,27 @@ fn summarize(
                     1
                 };
                 foliage_groups_est = add(foliage_groups_est, groups)?;
-                let mesh = 12 * points.len() as u64 + 4 * indices.len() as u64;
+                let mesh = 12 * points as u64 + 4 * indices as u64;
                 bin_bytes = add(bin_bytes, add(mesh, mul(n, 40)?)?)?;
             }
         }
+    }
+
+    if let Some(thorns) = mesh.thorns.as_ref().filter(|_| include_foliage) {
+        let e = &thorns.foliage.element;
+        let tris = (e.indices.len() / 3) as u64;
+        let n = thorns.foliage.instances.len() as u64;
+        foliage_element_triangles = add(foliage_element_triangles, tris)?;
+        foliage_instances = add(foliage_instances, n)?;
+        foliage_triangles = add(foliage_triangles, mul(tris, n)?)?;
+        let groups = match skinned {
+            true => (joint_count as u64).max(1),
+            false => 1,
+        };
+        foliage_groups_est = add(foliage_groups_est, groups)?;
+        // POSITION (12) + COLOR_0 (12), the indices, and 40 a prickle.
+        let mesh = 24 * e.positions.len() as u64 + 4 * e.indices.len() as u64;
+        bin_bytes = add(bin_bytes, add(mesh, mul(n, 40)?)?)?;
     }
 
     let mut json_est = 900u64;
@@ -526,10 +527,16 @@ fn summarize(
 }
 
 /// Bark, leaf, dead leaf and bloom, then a stalk and its cup where there are
-/// stalks, from the family's colour rows. Every
+/// stalks and a cone green, half ripe and ripe where there are cones, from the
+/// family's colour rows. Every
 /// one is drawn from both sides, as the renderer draws them: the wood
 /// keeps small folds at its forks whose faces turn inward.
-fn materials(m: &MaterialParams, include_foliage: bool, stalks: bool) -> Vec<serde_json::Value> {
+fn materials(
+    m: &MaterialParams,
+    include_foliage: bool,
+    stalks: bool,
+    cones: bool,
+) -> Vec<serde_json::Value> {
     let pbr = |name: &str, rgb: [f64; 3], roughness: Option<f64>, two_sided: bool| {
         let mut pbr =
             json!({ "baseColorFactor": [rgb[0], rgb[1], rgb[2], 1.0], "metallicFactor": 0.0 });
@@ -573,6 +580,17 @@ fn materials(m: &MaterialParams, include_foliage: bool, stalks: bool) -> Vec<ser
         all.push(pbr("stalk", stalk, None, true));
         all.push(pbr("cup", cup, None, true));
     }
+    if cones {
+        // `scale_colour` of the renderers.
+        let (young, ripe) = (
+            [0.052, 0.078, 0.022],
+            [m.fruit_red, m.fruit_green, m.fruit_blue],
+        );
+        for (name, share) in [("cone.green", 0.0), ("cone.half", 0.5), ("cone.ripe", 1.0)] {
+            let own = std::array::from_fn(|k| young[k] + (ripe[k] - young[k]) * share);
+            all.push(pbr(name, own, Some(m.fruit_roughness), true));
+        }
+    }
     all
 }
 
@@ -583,3 +601,5 @@ pub(crate) const DEAD: usize = 2;
 pub(crate) const BLOOM: usize = 3;
 pub(crate) const STALK: usize = 4;
 pub(crate) const CUP: usize = 5;
+/// Green; half ripe and ripe follow.
+pub(crate) const CONE: usize = 6;

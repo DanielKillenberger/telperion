@@ -73,8 +73,8 @@ pub struct Request {
     /// The time of year flowers are drawn at, as a share of the year; none
     /// uses the family’s display phase plus its season advance.
     pub season: Option<f64>,
-    /// The age drawn, in years, where the tree handed over has grown on to the
-    /// end of that year; none is the tree's own age.
+    /// The age drawn, in years, where the tree handed over is played through
+    /// them; none is the tree's own.
     pub age: Option<f64>,
     /// Milliseconds from any fixed origin; stage timings are its differences.
     pub clock: fn() -> f64,
@@ -281,12 +281,13 @@ pub struct Outputs {
     /// that flowers nowhere.
     #[cfg(feature = "geometry")]
     pub organ: Option<crate::mesh::Foliage>,
-    /// Canonical per-floret opening draws in `[0, 1)` (`-1.0` for rachis; up to
-    /// 2 for a frond's cluster that flowers all year) in
-    /// lockstep with `organ.instances.leaves` when `Request::full_bloom_phenology`
-    /// is set; empty otherwise.
+    /// The prickles on its bark, where it bears any and leaves were asked for.
     #[cfg(feature = "geometry")]
-    pub organ_opening_draws: Vec<f32>,
+    pub thorns: Option<crate::mesh::Thorns>,
+    /// The flowers' clusters, each organ in the order of `organ.instances`,
+    /// where `Request::full_bloom_phenology` is set.
+    #[cfg(feature = "geometry")]
+    pub clusters: Option<foliage::Clusters>,
     /// The field read out to the request's grid (fn-257 R8).
     #[cfg(feature = "geometry")]
     pub field: Option<Grid>,
@@ -366,25 +367,13 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
     let rows = (&inputs.bloom, &inputs.plan.canopy);
     let when = (request.season, request.age);
     foliage::frond_axils::place(tree, rows, inputs.flowering, when)?;
+    foliage::place_stays(tree, &inputs.bloom, when, request.full_bloom_phenology)?;
     if tree.wood_blooms.is_empty() {
         return Ok(());
     }
     let surface = &inputs.surface;
-    let mut selected = std::collections::BTreeSet::new();
-    for bud in &tree.wood_blooms {
-        let node = tree.nodes.get(bud.bloom.node as usize);
-        let node = node.ok_or(crate::Error::InvalidInput(
-            "old wood bud names a node the tree has not",
-        ))?;
-        selected.insert(node.identity);
-    }
-    let bark = surface::AttachmentSurface::selected_with_extra(
-        tree,
-        surface.height,
-        &surface.params,
-        surface.extra,
-        Some(&selected),
-    )?;
+    let mut nodes = tree.wood_blooms.iter().map(|b| b.bloom.node);
+    let bark = surface::AttachmentSurface::under(tree, surface, &mut nodes)?;
     for bud in &mut tree.wood_blooms {
         bud.seat = bark
             .point(bud.bloom.node as usize, bud.origin, bud.outward, bud.radius)
@@ -473,11 +462,7 @@ pub(crate) fn from_tree_tracking(
         leaves: request.leaves || request.steps.is_some(),
         ..request
     };
-    crate::memory::stage::at(crate::memory::stage::CLOTHE);
-    let inputs = Inputs::grown(family, tree);
-    clothe(tree, &inputs, request)?;
-    grow::go_with_the_bark(tree);
-    fitted(tree);
+    let inputs = dressed(family, tree, request)?;
     // The skeleton's time keeps the clothing it always held.
     let grown = (request.clock)();
     #[cfg(feature = "geometry")]
@@ -487,6 +472,17 @@ pub(crate) fn from_tree_tracking(
     outputs.stages.skeleton_ms = grown - started;
     outputs.stages.total_ms = (request.clock)() - started;
     Ok(outputs)
+}
+
+/// Makes a grown tree the one its wood and leaves are built from: the first
+/// half of `from_tree`, which goes on to build them.
+pub(crate) fn dressed(family: &Family, tree: &mut Tree, request: Request) -> Result<Inputs> {
+    crate::memory::stage::at(crate::memory::stage::CLOTHE);
+    let inputs = Inputs::grown(family, tree);
+    clothe(tree, &inputs, request)?;
+    grow::go_with_the_bark(tree);
+    fitted(tree);
+    Ok(inputs)
 }
 
 /// Gives back what growth reserved past the tree's own length before the
@@ -501,6 +497,8 @@ fn fitted(tree: &mut Tree) {
     tree.keys.shrink_to_fit();
     tree.grown.shrink_to_fit();
     tree.blooms.shrink_to_fit();
+    tree.prickles.each.shrink_to_fit();
+    tree.limb_ends.shrink_to_fit();
     tree.clusters.shrink_to_fit();
     tree.clustered.shrink_to_fit();
     tree.leafing.shrink_to_fit();

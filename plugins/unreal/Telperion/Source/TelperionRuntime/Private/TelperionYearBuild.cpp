@@ -1,6 +1,9 @@
 #include "TelperionYearBuild.h"
 
+#include "HAL/Event.h"
+#include "HAL/PlatformMisc.h"
 #include "HAL/RunnableThread.h"
+#include "TelperionFamily.h"
 #include "TelperionRuntimeModule.h"
 
 std::atomic<int32> GTelperionFreeing{ 0 };
@@ -9,6 +12,27 @@ namespace
 {
     // The mesh build recurses over the crown, past what a pool thread's stack is made for.
     constexpr uint32 BuildStackBytes = 8u * 1024u * 1024u;
+    // The game's own threads go first: with fewer cores than work, a frame would wait behind a bake.
+    constexpr EThreadPriority BuildPriority = TPri_Lowest;
+
+    /** Starts the library's threads from one of that priority, which they take over on Linux. */
+    struct FThreadStart final : FRunnable
+    {
+        /** Create sets the priority only once this runs. */
+        FEventRef PrioritySet;
+
+        virtual uint32 Run() override
+        {
+            PrioritySet->Wait();
+            // As many as the engine's own background workers, which leaves a core or two for the game.
+            if (telperion_start_threads(static_cast<uint32>(FPlatformMisc::NumberOfWorkerThreadsToSpawn())) != TELPERION_OK)
+            {
+                // The module was loaded again, and the library had stayed.
+                UE_LOG(LogTelperion, Log, TEXT("telperion_start_threads: %s"), *FTelperionSession::LastError());
+            }
+            return 0u;
+        }
+    };
 
     /** The builds nobody has taken yet. What no component wants any more goes at the next launch, or at shutdown. */
     TArray<TSharedRef<FTelperionYearBuild>> GBuilds;
@@ -17,6 +41,13 @@ namespace
     {
         UE_LOG(LogTelperion, Error, TEXT("%s failed: %s"), Step, *FTelperionSession::LastError());
         return false;
+    }
+
+    double SeasonNow(const TelperionSession* Session, uint32 Age, float SeasonFraction)
+    {
+        TelperionSeasonState State{};
+        telperion_session_season_state(Session, static_cast<double>(Age - 1u) + SeasonFraction, &State);
+        return State.season_now;
     }
 
     bool MakeSolver(const FTelperionMesh& Mesh, FTelperionWindSolver& Out)
@@ -62,6 +93,17 @@ namespace
     }
 }
 
+FTelperionSession FTelperionPlanting::MakeSession() const
+{
+    TelperionSession* Raw = nullptr;
+    if (TelperionFamily::LibraryFits() && telperion_session_create(TCHAR_TO_UTF8(*Family), static_cast<uint32>(Seed),
+            static_cast<uint32>(FMath::Max(MaxAgeYears, 1)), &Raw) != TELPERION_OK)
+    {
+        Failed(TEXT("telperion_session_create"));
+    }
+    return FTelperionSession(Raw);
+}
+
 bool FTelperionYear::BuildMesh(TelperionSession* Session, const FTelperionYearRequest& Request)
 {
     TelperionMesh* Raw = nullptr;
@@ -84,6 +126,7 @@ bool FTelperionYear::MakeCuts(TelperionSession* Session, const FTelperionYearReq
         return false;
     }
     FTelperionDraftSettings Own = Request.Draft;
+    Own.SeasonNow = SeasonNow(Session, Age, Request.SeasonFraction);
     Own.HoldNoMeshes();
     for (const FTelperionCut& Asked : Request.Cuts)
     {
@@ -149,8 +192,24 @@ bool FTelperionYear::Build(TelperionSession* Session, const FTelperionYearReques
     FTelperionGrowthTransition Transition;
     bAnimated = Request.Shown.IsValid() && Request.ShownAge > 0u && Age == Request.ShownAge + 1u &&
         Transition.Prepare(Request.Shown.Get(), Mesh.Get());
-    return Draft.Fill(Mesh.Get(), Request.Draft, bAnimated ? &Transition : nullptr, telperion_wind_limb_count(Solver.Get()))
+    FTelperionDraftSettings Settings = Request.Draft;
+    Settings.SeasonNow = SeasonNow(Session, Age, Request.SeasonFraction);
+    return Draft.Fill(Mesh.Get(), Settings, bAnimated ? &Transition : nullptr, telperion_wind_limb_count(Solver.Get()))
         || Failed(TEXT("Marshalling the tree"));
+}
+
+void FTelperionYearBuild::StartThreads()
+{
+    if (FPlatformProcess::SupportsMultithreading())
+    {
+        FThreadStart Start;
+        const TUniquePtr<FRunnableThread> Thread(FRunnableThread::Create(&Start, TEXT("TelperionBake"), 0u, BuildPriority));
+        if (Thread)
+        {
+            Start.PrioritySet->Trigger();
+            Thread->WaitForCompletion();
+        }
+    }
 }
 
 TSharedRef<FTelperionYearBuild> FTelperionYearBuild::Launch(FTelperionSession&& Session, FTelperionYearRequest&& Request)
@@ -167,7 +226,7 @@ TSharedRef<FTelperionYearBuild> FTelperionYearBuild::Launch(FTelperionSession&& 
     GBuilds.Add(Build);
     if (FPlatformProcess::SupportsMultithreading())
     {
-        Build->Thread.Reset(FRunnableThread::Create(&Build.Get(), TEXT("TelperionYearBuild"), BuildStackBytes, TPri_BelowNormal));
+        Build->Thread.Reset(FRunnableThread::Create(&Build.Get(), TEXT("TelperionYearBuild"), BuildStackBytes, BuildPriority));
     }
     if (!Build->Thread)
     {
@@ -184,7 +243,11 @@ FTelperionYearBuild::~FTelperionYearBuild()
 uint32 FTelperionYearBuild::Run()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(TelperionYearBuild);
-    bBuilt = Year.Build(Session.Get(), Request);
+    if (Request.Planting)
+    {
+        Session = Request.Planting->MakeSession();
+    }
+    bBuilt = Session.IsValid() && Year.Build(Session.Get(), Request);
     // Not for a tree nobody waits for any more.
     if (bBuilt && State.load() == EState::Running)
     {

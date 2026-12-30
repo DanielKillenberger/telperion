@@ -14,6 +14,7 @@
 use super::{
     build_element,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
+    margin::{blade_envelope, cuts, margin, outline, ray_frame, Cut, Outline},
     organs, pinna,
     rosette::frame,
     CanopyParams, Element, ElementParams, LeafShare,
@@ -33,6 +34,10 @@ const MARGIN: f64 = 0.1;
 /// How far across its blade a seam lies. The surface reads one as a free
 /// edge, which a seam is not.
 const SEAM: f64 = 0.75;
+/// The least places asked from a rib outwards for where its blade ends, and
+/// from the foot of a closed part to its fork.
+const OUTWARD: f64 = 32.;
+const ALONG: f64 = 128.;
 /// The least of a segment's own half width that stands between a rib and
 /// its seam. Ribs that lie together (`leafletFanArc` zero) leave it no room
 /// across, so the sheet stands in shut pleats that deep.
@@ -87,6 +92,17 @@ impl Segment {
 /// shares the element, so a count between two whole numbers draws the one
 /// (`whole`).
 pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Result<Element> {
+    let segments = segments(p);
+    let mut e = sheet(&raw, p, &segments)?;
+    let [all, within] = area(&raw, leaf, p, &segments)?;
+    let side = all / e.surface();
+    let within = within / all;
+    e.anatomy.as_mut().expect("a joined leaf is no card").share = LeafShare { side, within };
+    Ok(e)
+}
+
+/// Where every segment of `p`'s frond stands.
+fn segments(p: &CanopyParams) -> Vec<Segment> {
     let (count, grown) = whole(p, false);
     let (lift, _) = frame(Vec3::X);
     let rows: Vec<_> = leaflets(Vec3::ZERO, Vec3::X, (*p, None), count, None).collect();
@@ -97,8 +113,7 @@ pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Res
         let t = station(k, count, p, None).0;
         (Vec3::X * t + lift * (p.rachis_arch * t * t)) * (p.rachis_length / p.size)
     };
-    let segments: Vec<_> = rows
-        .iter()
+    rows.iter()
         .enumerate()
         .map(|(k, l)| {
             let (face, side) = leaf_frame(l.axis, l.surface, l.run, Vec3::X);
@@ -111,13 +126,7 @@ pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Res
                 spine: borne_as_spine(k, p),
             }
         })
-        .collect();
-    let mut e = sheet(&raw, p, &segments)?;
-    let [all, within] = area(&raw, leaf, p, &segments)?;
-    let side = all / e.surface();
-    let within = within / all;
-    e.anatomy.as_mut().expect("a joined leaf is no card").share = LeafShare { side, within };
-    Ok(e)
+        .collect()
 }
 
 /// The whole number of segments a frond of `p`'s count draws, and what each
@@ -158,7 +167,8 @@ pub(super) fn sheet(base: &Element, p: &CanopyParams, segments: &[Segment]) -> R
     let grid = fan.vertices(&mut e, &mut anatomy.sections);
     levels::build(&mut e, &fan, &grid);
     let free = fan.free();
-    for cut in &mut anatomy.outline[4..7] {
+    let [_, _, _, _, lobes, rays, teeth, .., tip] = &mut anatomy.outline;
+    for cut in [lobes, rays, teeth, tip] {
         *cut *= free as f32;
     }
     anatomy.vertices = 0..e.positions.len();
@@ -177,7 +187,7 @@ pub(super) fn area(
     p: &CanopyParams,
     segments: &[Segment],
 ) -> Result<[f64; 2]> {
-    let one = build_element(ElementParams {
+    let mut one = build_element(ElementParams {
         axial_segments: 64,
         cross_segments: 16,
         ..*leaf
@@ -186,10 +196,26 @@ pub(super) fn area(
     let face = one.anatomy.as_ref().map_or(0, |a| a.indices.end);
     let blade = one.surface_of(&one.indices[..face]);
     let fan = Fan::new(&one, p, segments);
+    if let Some(a) = &mut one.anatomy {
+        // Lobes, rays, teeth and the tip, which `base` counts.
+        let [_, _, _, _, lobes, rays, teeth, .., tip] = &mut a.outline;
+        [*lobes, *rays, *teeth, *tip] = [0.; 4];
+    }
     let mut e = Element::default();
     let grid = fan.vertices(&mut e, &mut Vec::new());
-    let sheet = e.surface_of(&levels::fine(&e, &fan, &grid)) * all / blade;
-    Ok([sheet, sheet * (1. - fan.free() * (1. - within / all))])
+    let drawn = levels::fine(&e, &fan, &grid);
+    let sheet = e.surface_of(&drawn) * all / blade;
+    // The notches cut what is free of the sheet, and lobes, teeth and
+    // the tip what the join leaves them of that.
+    e.section_roundness = one.section_roundness;
+    e.anatomy = one.anatomy.clone();
+    let margin = fan.free() * (notched(&one, &one.indices[..face]) - within / all);
+    Ok([sheet, sheet * (notched(&e, &drawn) - margin)])
+}
+
+/// How much of `drawn` the margin of `e` leaves.
+fn notched(e: &Element, drawn: &[u32]) -> f64 {
+    Cut::of(e).map_or(1., |cut| 1. / (1. + cut.spill(e, drawn)))
 }
 
 /// One transverse section of the segment's own blade: how far up it stands
@@ -197,6 +223,64 @@ pub(super) fn area(
 struct Row {
     t: f64,
     across: Vec<(Vec3, f64)>,
+}
+
+/// The row of `rows` at `t`, put in where none stands there.
+fn row_at(rows: &mut Vec<Row>, t: f64) -> usize {
+    let at = rows.partition_point(|r| r.t < t);
+    if rows[at].t > t {
+        let (a, b) = (&rows[at - 1], &rows[at]);
+        let f = (t - a.t) / (b.t - a.t);
+        let across = a.across.iter().zip(&b.across);
+        let across = across.map(|((v, u), (w, x))| (*v + (*w - *v) * f, u + (x - u) * f));
+        let across = across.collect();
+        rows.insert(at, Row { t, across });
+    }
+    at
+}
+
+/// How far past the end of its stalk a blade like `base` is joined, as a share
+/// of its length.
+pub(super) fn past(base: &Element, p: &CanopyParams) -> f64 {
+    (sheeted(p) - f64::from(base.basal())).max(0.)
+}
+
+/// How many lobes or teeth the margin of `leaf` has, whichever are finer.
+fn finest(leaf: &Outline) -> f64 {
+    let [lobes, _, teeth, _] = cuts(leaf);
+    let count = |depth: f32, count: f32| if depth > 0. { count } else { 0. };
+    count(lobes, leaf[4]).max(count(teeth, leaf[8])).into()
+}
+
+/// How far across a blade cut to `leaf` a seam may lie at `t`: as far within
+/// the outline that is left as within a whole blade, which is one wide, and
+/// with nothing cut away between it and the rib.
+fn seam_at(t: f64, leaf: &Outline) -> f64 {
+    let [.., cut] = cuts(leaf).map(f64::from);
+    if cut == 0. {
+        return SEAM;
+    }
+    let wide = 1. + (f64::from(blade_envelope(t as f32, leaf)) - 1.) * cut;
+    let within = |across: f64| {
+        let (s, side) = (t as f32, across as f32);
+        margin(s, side, &ray_frame(s, side, leaf), leaf)[1] >= 0.
+    };
+    let leaves = |across: &f64| !(within(*across) && within(-across));
+    // Past a lobe's or a tooth's notch the blade may begin again. Pointed lobes
+    // lean over so far that one in five lies on the way out.
+    let steps = (4. * finest(leaf)).max(OUTWARD).ceil();
+    let step = wide / steps;
+    let ways = (1..=steps as usize).map(|k| step * k as f64);
+    let mut past = ways.clone().find(leaves).unwrap_or(wide);
+    let mut held = past - step;
+    for _ in 0..8 {
+        let middle = 0.5 * (held + past);
+        match leaves(&middle) {
+            true => past = middle,
+            false => held = middle,
+        }
+    }
+    (SEAM * wide).min(0.9 * held)
 }
 
 /// The segments in order across the leaf, left to right, then its spines.
@@ -207,9 +291,15 @@ struct Fan {
     /// The one that ends the petiole or the costa.
     end: usize,
     rows: Vec<Row>,
-    /// The row the segments come apart at.
+    /// The row that stands on the stations, and how far up that is: the base,
+    /// or the notch of a blade that grows back past its stalk.
+    foot: usize,
+    notch: f64,
+    /// The row the segments come apart at, never behind the stalk.
     fork: usize,
     join: f64,
+    /// How far across its blade each row's seam lies.
+    seams: Vec<f64>,
     scatter: f64,
     variation: f64,
 }
@@ -221,12 +311,27 @@ type Grid = Vec<Vec<Vec<u32>>>;
 impl Fan {
     /// How much of the margin's teeth and lobes the join leaves.
     fn free(&self) -> f64 {
-        (1. - self.join / MARGIN).max(0.)
+        (1. - (self.join - self.notch) / MARGIN).max(0.)
+    }
+
+    /// How far neighbours have grown together at row `r`. The lobes behind a
+    /// stalk stay free, and the seam closes from there on by degree.
+    fn closed(&self, r: usize) -> f64 {
+        if self.notch == 0. {
+            return 1.;
+        }
+        let past = self.rows[r].t.min(self.join) - self.notch;
+        (past / self.notch.min(MARGIN)).clamp(0., 1.)
     }
 
     fn new(base: &Element, p: &CanopyParams, segments: &[Segment]) -> Self {
-        let sections = &base.anatomy.as_ref().expect("a blade").sections;
-        let seat = base.positions[sections[0].start].y;
+        let anatomy = base.anatomy.as_ref().expect("a blade");
+        let sections = &anatomy.sections;
+        let notch = f64::from(base.basal());
+        let seat = match notch > 0. {
+            true => base.stalk_end(base.basal()),
+            false => Vec3::new(0., base.positions[sections[0].start].y, 0.),
+        };
         let columns = sections.iter().map(|s| s.len()).max().unwrap_or(1);
         let mut rows: Vec<Row> = sections
             .iter()
@@ -234,43 +339,85 @@ impl Fan {
                 t: base.coords[2 * s.start].into(),
                 across: (0..columns)
                     .map(|c| s.start + c.min(s.len() - 1))
-                    .map(|i| {
-                        let v = base.positions[i];
-                        let up = Vec3::new(v.x, v.y - seat, v.z);
-                        (up, base.coords[2 * i + 1].into())
-                    })
+                    .map(|i| (base.positions[i] - seat, base.coords[2 * i + 1].into()))
                     .collect(),
             })
             .collect();
-        let join = p.leaflet_join;
-        let fork = rows.partition_point(|r| r.t < join);
-        if rows[fork].t > join {
-            let (a, b) = (&rows[fork - 1], &rows[fork]);
-            let f = (join - a.t) / (b.t - a.t);
-            let across = a.across.iter().zip(&b.across);
-            let across = across.map(|((v, u), (w, x))| (*v + (*w - *v) * f, u + (x - u) * f));
-            let row = Row {
-                t: join,
-                across: across.collect(),
-            };
-            rows.insert(fork, row);
-        }
+        let join = p.leaflet_join.max(notch);
+        let foot = row_at(&mut rows, notch);
+        let fork = row_at(&mut rows, join);
         // Even leaflets stand to the left of the leaf, the basal outermost.
         let n = segments.len();
         let left = (0..n).step_by(2);
         let order = left.chain((0..n).rev().filter(|k| k % 2 == 1));
         let (spines, blades): (Vec<_>, Vec<_>) = order.partition(|&k| segments[k].spine);
         let end = blades.iter().position(|&k| k == n - 1).unwrap_or(0);
-        Self {
+        let mut fan = Self {
             end,
             joined: blades.len(),
             segments: blades.iter().chain(&spines).map(|&k| segments[k]).collect(),
             rows,
+            foot,
+            notch,
             fork,
             join,
+            seams: vec![],
             scatter: p.scatter.to_radians(),
             variation: p.size_variation,
+        };
+        // The margin fades with the join, as `sheet` draws it.
+        let mut leaf = outline(base.section_roundness, anatomy.outline);
+        for cut in [5, 6, 7, 12] {
+            leaf[cut] *= fan.free() as f32;
         }
+        fan.seams = fan.rows.iter().map(|row| seam_at(row.t, &leaf)).collect();
+        if cuts(&leaf)[3] > 0. {
+            fan.hold(&leaf);
+        }
+        fan
+    }
+
+    /// Draws the closed seams in towards the ribs until they lie within the
+    /// outline between the rows too, where every level draws them straight.
+    fn hold(&mut self, leaf: &Outline) {
+        let (from, to) = (self.rows[self.foot].t, self.rows[self.fork].t);
+        let steps = (16. * finest(leaf) * (to - from)).max(ALONG).ceil();
+        let place = |k: usize| from + (to - from) * k as f64 / steps;
+        let most: Vec<_> = (0..=steps as usize)
+            .map(|k| seam_at(place(k), leaf))
+            .collect();
+        let (all, middle, few) = levels::rows(self);
+        for edge in [&all, &middle, &few]
+            .iter()
+            .flat_map(|rows| rows.windows(2))
+        {
+            let (a, b) = (edge[0], edge[1]);
+            if self.closed(a) < 1. || b > self.fork {
+                continue;
+            }
+            let (low, high) = (self.rows[a].t, self.rows[b].t);
+            let within = most.iter().enumerate().map(|(k, most)| (place(k), most));
+            let share = within
+                .filter(|(t, _)| (low..high).contains(t) && *t > low)
+                .map(|(t, most)| {
+                    let up = (t - low) / (high - low);
+                    most / (self.seams[a] + (self.seams[b] - self.seams[a]) * up).max(1e-12)
+                })
+                .fold(1., f64::min);
+            self.seams[a] *= share;
+            self.seams[b] *= share;
+        }
+    }
+
+    /// How much of the way from its own margin to the seam at the fork row `r`
+    /// of segment `i` takes, which leads `inward` that far across the blade
+    /// towards its rib: never farther than it is wide there itself, or a narrow
+    /// tip would be drawn in past the rib. A way outward it takes whole.
+    fn follows(&self, i: usize, r: usize, inward: f64) -> f64 {
+        let across = &self.rows[r].across;
+        let ends = across[across.len() - 1].0 - across[0].0;
+        let half = 0.5 * ends.length() * self.segments[i].share;
+        (half / inward.max(1e-12)).min(1.)
     }
 
     fn rib(&self, i: usize, r: usize) -> Vec3 {
@@ -302,7 +449,7 @@ impl Fan {
     }
 
     /// Segment `i`'s joined margin at row `r`, on its left or its right. An
-    /// outermost segment's free side leaves its own base and mirrors the side
+    /// outermost segment's free side leaves its own station and mirrors the side
     /// it is joined on. None for a segment that joins nothing.
     fn margin(&self, i: usize, r: usize, right: bool) -> Option<Vec3> {
         let last = self.joined.checked_sub(1).filter(|&l| l > 0 && i <= l)?;
@@ -312,7 +459,7 @@ impl Fan {
             _ => {
                 let k = i.saturating_sub(1);
                 let across = |r: usize| self.seam(k, r) - self.rib(i, r);
-                let (inner, side) = (across(r) - across(0), self.segments[i].side);
+                let (inner, side) = (across(r) - across(self.foot), self.segments[i].side);
                 self.rib(i, r) + inner - side * (2. * inner.dot(side))
             }
         })
@@ -331,12 +478,18 @@ impl Fan {
         if let Some(edge) = self.margin(i, shared, across > 0.) {
             // Wholly joined to the fork, then easing to the free outline.
             let reach = self.join.min(1. - self.join);
-            held = (1. - (row.t - self.join).max(0.) / reach).max(0.);
+            held = self.closed(r) * (1. - (row.t - self.join).max(0.) / reach).max(0.);
             let far = if across > 0. { row.across.len() - 1 } else { 0 };
             let own = self.segments[i].point(self.rows[shared].across[far].0);
-            at += (edge - own) * (held * across.abs());
+            let off = edge - own;
+            let inward = -across.signum() * off.dot(self.segments[i].side);
+            let follows = match r > self.fork {
+                true => self.follows(i, r, inward),
+                false => 1.,
+            };
+            at += off * (held * follows * across.abs());
         }
-        let seam = SEAM * across;
+        let seam = across * self.seams[r];
         (finger.turn(at, row.t), u + (seam - u) * held)
     }
 
@@ -393,7 +546,7 @@ impl Fan {
         finger: &Finger,
     ) {
         let last = self.rows[r].across.len() - 1;
-        let shared = r <= self.fork && i < self.joined;
+        let shared = r <= self.fork && i < self.joined && self.closed(r) == 1.;
         for c in 0..=last {
             let beside = match c {
                 0 if shared && i > 0 => grid[i - 1][r].last(),
@@ -447,5 +600,11 @@ impl Finger {
     }
 }
 
+#[cfg(all(test, feature = "geometry"))]
+mod level_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod margin_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod notch_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod tests;

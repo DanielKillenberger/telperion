@@ -297,6 +297,8 @@ pub struct WindSolver {
     /// Cached placements waiting for lazy mapping on first windy frame.
     pending_foliage: Option<Instances>,
     pending_organ: Option<Instances>,
+    /// The limbs of the last of those placements, where their runs are known.
+    stood: Vec<u32>,
     /// Spheres pressing on the tree, in its own space.
     contacts: Vec<Contact>,
     /// A contact, body motion, ground plane, or strike moved limbs and motion has not settled.
@@ -336,6 +338,7 @@ impl Default for WindSolver {
             },
             pending_foliage: None,
             pending_organ: None,
+            stood: Vec::new(),
             contacts: Vec::new(),
             contact_motion: false,
             body_motion: BodyMotion::default(),
@@ -415,7 +418,24 @@ impl WindSolver {
         }
         let grid = SpatialGrid::build(&self.samples, self.bounds);
         let leaves = |inst: Instances| (0..inst.len()).map(|i| limb(&grid, &inst, i)).collect();
-        (foliage.map(leaves), organ.map(|inst| seated(&grid, &inst)))
+        let mut organ = organ.map(|inst| seated(&grid, &inst));
+        if let Some(limbs) = &mut organ {
+            let first = limbs.len().saturating_sub(self.stood.len());
+            limbs.splice(first.., std::mem::take(&mut self.stood));
+        }
+        (foliage.map(leaves), organ)
+    }
+
+    /// Has the last of the organs `set_tree` was given move with the runs of
+    /// the curve they stand on, `runs`, one each: on the bark of a thick limb
+    /// the middle of a thinner one can be nearer than its own.
+    pub fn stand_on(&mut self, runs: &[u32]) {
+        let of_run = match self.waking {
+            true => self.run_to_branch(),
+            false => self.run_to_limb(),
+        };
+        let limb = |run: &u32| of_run.get(*run as usize).copied().unwrap_or(0);
+        self.stood = runs.iter().map(limb).collect();
     }
 
     /// Number of simulated structural limbs.

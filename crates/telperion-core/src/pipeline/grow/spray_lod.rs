@@ -14,7 +14,7 @@
 //!   exact needle-count and topology area ratio (`count_ratio * fine/coarse`)
 //!   and clamped inside the fine shoot AABB so optical area is conserved.
 
-use super::spray::{append_transformed_aniso, room, stands_on_peg};
+use super::spray::{append_transformed_aniso, room, Seat};
 use super::spray_sparse::{sparse_shoot, SPARSE};
 use crate::math::Vec3;
 use crate::pipeline::foliage::{outline::past_seam, Element, Level};
@@ -240,6 +240,7 @@ pub(super) fn projected_axis_silhouette(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_conifer_levels(
     base: &Element,
+    seat: &Seat,
     coarse_indices: &[u32],
     fine_indices: &[u32],
     mid_needles: &[ShootNeedle],
@@ -409,9 +410,7 @@ pub(super) fn build_conifer_levels(
                 coords,
                 has_coords,
             );
-            if stands_on_peg(base) {
-                positions[v_start] = needle.origin;
-            }
+            seat.place(&mut positions[v_start..], needle.origin);
             for p in &mut positions[v_start..] {
                 clamp_into(p, (aabb_min, aabb_max));
             }

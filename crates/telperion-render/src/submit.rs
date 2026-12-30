@@ -115,6 +115,11 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
         ("foliage indirect arguments", selection.arguments, stored),
         ("foliage selection scratch", selection.scratch, stored),
         ("foliage level starts", selection.starts, stored),
+        (
+            "flowers and prickles",
+            bytes(crate::thorn::count(mesh), size_of::<Leaf>()),
+            stored,
+        ),
     ];
     for (buffer, payload, limit) in payloads {
         // The allocation is judged, not the payload: buffers are taken with

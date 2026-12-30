@@ -15,7 +15,7 @@ fn handed_over(mut tree: GrowthSession, family: &Family) -> GrowthSession {
     let small = Small::take(&mut tree).unwrap();
     let bytes = write(&tree, &small).unwrap();
     let mut taken = begin(family);
-    let small = read(&mut taken, &bytes).unwrap();
+    let small = read(&mut taken, &mut bytes.as_slice()).unwrap();
     small.give(&mut taken).unwrap();
     taken
 }

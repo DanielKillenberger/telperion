@@ -1306,6 +1306,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
         element,
         instances: Instances {
             development: Vec::new(),
+            scales: Vec::new(),
             reference,
             leaves: vec![reference.pack(&m)],
             thinned: 0,
@@ -1449,6 +1450,8 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
     built3.foliage.element.levels[1].deviation = 0.08;
     built3.foliage.instances = Instances {
         development: Vec::new(),
+
+        scales: Vec::new(),
         reference: tight_ref,
         leaves: vec![tight_ref.pack(&m)],
         thinned: 0,
@@ -1531,6 +1534,8 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
     ];
     built4.foliage.instances = Instances {
         development: Vec::new(),
+
+        scales: Vec::new(),
         reference: tight_ref,
         leaves: vec![tight_ref.pack(&m_scaled)],
         thinned: 0,
@@ -1691,6 +1696,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
         element: element.clone(),
         instances: Instances {
             development: Vec::new(),
+            scales: Vec::new(),
             reference: base_ref,
             leaves: leaves(&base_ref, 10.0),
             thinned: 0,
@@ -1708,6 +1714,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
         element,
         instances: Instances {
             development: Vec::new(),
+            scales: Vec::new(),
             reference: detail_ref,
             leaves: detail_leaves,
             thinned: 0,
@@ -1792,6 +1799,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
         element,
         instances: Instances {
             development: Vec::new(),
+            scales: Vec::new(),
             reference,
             leaves: corners(0.0).map(|m| reference.pack(&m)).to_vec(),
             thinned: 0,
@@ -1881,6 +1889,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
         element: two_lvl_elem,
         instances: Instances {
             development: Vec::new(),
+            scales: Vec::new(),
             reference: tight,
             leaves: vec![tight.pack(&upright(0.0, 0.0, 0.0))],
             thinned: 0,

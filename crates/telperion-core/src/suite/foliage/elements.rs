@@ -451,7 +451,7 @@ fn serration_is_dormant_without_teeth_and_carriers_keep_the_triangle_budget() {
         assert_eq!(e.indices, plain.indices);
         assert_eq!(
             e.anatomy.unwrap().outline[5..],
-            [radiation as f32, 0.4, 24.5, 7., 0.]
+            [radiation as f32, 0.4, 24.5, 7., 0., 0., 0.]
         );
         let needle = four_sided_needle();
         let rolled = build_element(ElementParams {

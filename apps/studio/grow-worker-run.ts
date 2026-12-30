@@ -216,7 +216,7 @@ async function drawSceneWithWorker(
     const canReuse =
       isWorkerHandle(held.growth) &&
       !(kind === "grow" && scene.from === undefined) &&
-      reusable(held, key, standing, cuts, ages[0], before);
+      reusable(held, key, standing, cuts, ages[0], before, unfolding);
     if (!canReuse) {
       release(held);
       const h = await runner.worker.beginGrowth(key);

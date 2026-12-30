@@ -365,8 +365,7 @@ fn a_side_limb_stands_on_its_cut_bearer_as_it_is_drawn() {
 }
 
 /// Its canes stand on feet of their own, and it is drawn at twice its size.
-#[test]
-fn a_spreading_stool_s_canes_end_as_wide_as_they_were_drawn() {
+fn spreading_stool() -> Family {
     let mut family = stiff("european-beech", Some(15.0), 7);
     let form = &mut family.traits.form;
     form.height_scale = 9.0;
@@ -379,6 +378,53 @@ fn a_spreading_stool_s_canes_end_as_wide_as_they_were_drawn() {
     form.basal_stool_spread = 1.0;
     family.supernatural.enabled = true;
     family.supernatural.scale = 2.0;
+    family
+}
+
+/// A cane on ground of its own goes with its foot, as a trunk does, though the
+/// saw is put round no more than that foot.
+#[test]
+fn a_cane_whose_foot_is_in_the_cut_goes() {
+    let family = spreading_stool();
+    let tree = StandingTree::grow(family.clone()).unwrap();
+    let whole = drawn(&tree.session, family.age);
+    let canes = whole.runs.iter().enumerate();
+    let canes = canes.filter(|(_, run)| run.parent == u32::MAX && !run.trunk && !run.root);
+    let mut gone = 0;
+    for (cane, run) in canes {
+        let line = whole.run_points(run);
+        let (foot, wide) = (line[0].centre, line[0].radius);
+        let way = (line[1].centre - foot).normalized();
+        let region = around(foot, way, 0.3 * wide, 2.0 * wide);
+        let mut tree = StandingTree::grow(family.clone()).unwrap();
+        let cut = tree.cut(&region, &CutTool::CHAINSAW).unwrap().unwrap();
+        assert!(cut.parting.kept[cane].is_finite(), "{cane} on screen");
+        let done = tree.session.cut_with(&region, &CutTool::CHAINSAW);
+        assert!(done.unwrap().severed > 0, "{cane} grown again");
+        let tip = line[line.len() - 1].centre;
+        let again = drawn(&tree.session, family.age);
+        let left = again.points.iter().map(|p| p.centre.distance(tip));
+        assert!(left.fold(f64::MAX, f64::min) > wide, "{cane} stands");
+        gone += 1;
+    }
+    println!("{gone} canes");
+    assert!(gone > 2);
+}
+
+/// What lies round `foot`: `up` along `way` and `aside` across it.
+fn around(foot: Vec3, way: Vec3, up: f64, aside: f64) -> Solid {
+    let side = way.cross(Vec3::new(0.3, 0.5, 0.8)).normalized();
+    let other = way.cross(side);
+    let faces = [way, way * -1.0, side, side * -1.0, other, other * -1.0].map(|out| {
+        let at = foot + out * if out.dot(way) > 0.5 { up } else { aside };
+        ([at.x, at.y, at.z], [out.x, out.y, out.z])
+    });
+    Solid::from_world([0.0; 3], 0.0, &faces)
+}
+
+#[test]
+fn a_spreading_stool_s_canes_end_as_wide_as_they_were_drawn() {
+    let family = spreading_stool();
     let mut canes = 0;
     for height in [0.1, 0.2] {
         holds("a stool", &family, height);

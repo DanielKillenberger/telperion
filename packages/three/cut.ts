@@ -48,13 +48,13 @@ export class Cutter {
   private finer: Promise<void> = Promise.resolve();
   /** What the tree was made of, and what was cut since: a tree held anew is cut the same. */
   private readonly whole: string;
-  /** Whether it was drawn with leaves, and with flowers: a cut may take them all. */
+  /** Whether it was drawn with leaves, with flowers and with prickles: a cut may take them all. */
   private readonly clad: boolean[];
   private readonly made: CutRequest[] = [];
 
   constructor(private readonly of: Standing) {
     this.wood = of.parts.filter(part => !(part instanceof InstancedMesh));
-    this.crowns = ["foliage", "flowers"].map(name => of.instanced.filter(mesh => mesh.name === name)
+    this.crowns = ["foliage", "flowers", "prickles"].map(name => of.instanced.filter(mesh => mesh.name === name)
       .map(mesh => ({ mesh, held: numbered(mesh.count) })));
     // Some of a placement's rows are the tree output's own, which stays as it is.
     for (const { mesh } of this.crowns.flat()) for (const { from } of rows(mesh)) from.array = from.array.slice();
@@ -104,7 +104,8 @@ export class Cutter {
     const ready = (async () => {
       if (drawn() === undefined) await told;
       const wgpu = drawn();
-      await Promise.all([true, false].map(one => wgpu === !one || spoken(skin, one)));
+      // A cone is drawn otherwise once its file is there.
+      await Promise.all([this.of.ready.catch(() => {}), ...[true, false].map(one => wgpu === !one || spoken(skin, one))]);
       // Let go of meanwhile: what the tree is held by now is another's.
       if (this.worker !== worker) throw failed(RELEASED);
       this.readied(skin);
@@ -112,7 +113,7 @@ export class Cutter {
     const [answer] = await Promise.all([told, ready]);
     const { held } = answer as { held: CutHeld };
     // Its shape is compared, not its colours: the wood inside was not seen until now, and shows the family's as it is now.
-    const placed = [held.leaves, held.flowers].map((count, k) => this.clad[k] ? count : undefined);
+    const placed = [held.leaves, held.flowers, held.prickles].map((count, k) => this.clad[k] ? count : undefined);
     if (String([...held.chunks, ...placed]) !== this.whole) throw failed("its family no longer grows this tree. Leave it as it was, or cut a copy of the tree built from what it is now");
     this.skin = skin;
     for (const cut of this.made) await (await this.told(cut)).fine;
@@ -339,9 +340,9 @@ export class Cutter {
     for (const mesh of old) if (!mesh.parent) free(mesh);
   }
 
-  /** Gives the pieces the leaves and the flowers that fall. */
-  private *shed({ leaves, flowers, own }: CutMade, fall: Fall): Iterable<number> {
-    for (const [kind, falls] of [leaves, flowers].entries()) {
+  /** Gives the pieces the leaves, the flowers and the prickles that fall. */
+  private *shed({ leaves, flowers, prickles, own }: CutMade, fall: Fall): Iterable<number> {
+    for (const [kind, falls] of [leaves, flowers, prickles].entries()) {
       const stand: Crown[] = [];
       for (const crown of this.crowns[kind]) {
         const { mesh } = crown, way = (held: number) => held < falls.length ? Math.min(falls[held], own + 1) : 0, stem = (held: number) => falls[held] - 1 - own;

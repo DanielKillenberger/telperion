@@ -54,7 +54,7 @@ namespace
     }
 
     /**
-     * How many pixels at 1080p a conifer's shoot is off by, at the least and the most, where a coarser level begins.
+     * How many pixels at 1080p a leaf or a conifer's shoot is off by, at the least and the most, where a coarser level begins.
      * Counts those levels.
      */
     FFloatInterval ShootStepPixels(const UTelperionTreeComponent& Tree, int32& OutLevels)
@@ -119,6 +119,15 @@ void CheckShootLevels(FTelperionCheckStage& Stage)
         Stage.Check(Levels > 2 && Pixels.Min > 0.9f && Pixels.Max < 1.1f, FString::Printf(
             TEXT("%s: a shoot changes its detail where the step is one pixel (%.2f to %.2f, %d steps)"),
             Species, Pixels.Min, Pixels.Max, Levels));
+        Stage.Clear();
+    }
+    // A broad leaf's coarser levels cut its outline, which no mask puts back: seen, they are angular.
+    for (const TCHAR* Species : { TEXT("european-beech"), TEXT("oregon-white-oak"), TEXT("japanese-maple") })
+    {
+        int32 Levels = 0;
+        const FFloatInterval Pixels = ShootStepPixels(*Stage.Plant({ Species, 7, 8 }), Levels);
+        Stage.Check(Levels > 0 && Pixels.Max < 1.1f, FString::Printf(
+            TEXT("%s: a leaf keeps its outline to a pixel (%.2f at most, %d steps)"), Species, Pixels.Max, Levels));
         Stage.Clear();
     }
 }

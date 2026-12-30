@@ -37,6 +37,18 @@ pub(crate) fn shipped() -> Vec<(&'static str, String)> {
         .collect()
 }
 
+/// A tree that flowers and bears no cone pays for none: the cones' lines in
+/// its shader cost a cherry 0.7 % of its frame.
+#[test]
+fn only_cones_carry_the_cones_shader() {
+    use telperion_core::foliage::Develops;
+    let bears = |own| crate::shaders::foliage_variant(own).contains("cone_state(");
+    assert_eq!(
+        [Develops::Not, Develops::Stage, Develops::Cone].map(bears),
+        [false, false, true]
+    );
+}
+
 #[test]
 fn every_shader_parses_and_validates() {
     let failed: Vec<String> = (shipped().iter())

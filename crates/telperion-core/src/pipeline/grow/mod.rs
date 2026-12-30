@@ -6,8 +6,10 @@
 pub(crate) const CUTS: bool = cfg!(any(test, feature = "cuts"));
 
 pub(crate) mod arena;
+pub(crate) mod autumn;
 mod bloom_light;
 mod bough;
+mod budburst;
 #[allow(unused_imports)]
 pub(crate) mod carry;
 mod competition;
@@ -24,8 +26,10 @@ pub(crate) mod foliage_pack;
 mod lean_year;
 pub(crate) mod light;
 mod limb_account;
+mod limb_ends;
 mod mechanics;
 mod pass2;
+mod prickles;
 mod propose;
 mod rest;
 #[allow(unused_imports)]
@@ -50,6 +54,7 @@ mod spray_lod;
 #[cfg(feature = "geometry")]
 mod spray_sparse;
 mod storage;
+mod strength;
 mod thorn;
 mod trait_curves;
 mod traits;
@@ -81,22 +86,32 @@ mod tests;
 #[cfg(all(test, feature = "geometry"))]
 mod uncapped_tests;
 
+#[cfg(test)]
+pub(crate) use budburst::opening;
+#[cfg(feature = "geometry")]
+pub(crate) use budburst::{dated, flowered};
+pub(crate) use budburst::{flowers, remember, springs};
 #[cfg(feature = "geometry")]
 pub(crate) use convert::flowering_share;
 #[cfg(feature = "geometry")]
 pub(crate) use convert::tree_from_parts_with_env;
-pub(crate) use convert::{grow, tree_with_owners, year_passed, SeasonPose};
+pub(crate) use convert::{grow, tree_with_owners, SeasonPose};
 #[allow(unused_imports)]
 pub(crate) use engine::{grow_closed_loop, GrownTree, GrowthSession};
 #[cfg(feature = "geometry")]
 pub(crate) use foliage_pack::place_carried_sprays;
 #[allow(unused_imports)]
 pub(crate) use foliage_pack::CarriedCrown;
+pub(crate) use prickles::Prickles;
+#[cfg(feature = "geometry")]
+pub(crate) use prickles::FOOT as PRICKLE_FOOT;
 #[cfg(feature = "geometry")]
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
-pub(crate) use wood_buds::{go_with_the_bark, Buds};
+#[cfg(feature = "geometry")]
+pub(crate) use wood_buds::left_by_the_saws;
+pub(crate) use wood_buds::{go_with_the_bark, seat, Buds};
 
 #[cfg(all(test, feature = "geometry"))]
 mod attachment_tests;

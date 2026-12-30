@@ -56,7 +56,9 @@ counted apart:
 
 | Check | Question |
 |---|---|
+| `Start` | Is a tree that `BeginPlay` plants, and a worker makes, the same as one made at once, in every buffer and texture the card holds? Do they come nearest first, does one that cannot be made still answer, and does one removed on the way leave nothing? |
 | `Blossoms` | Does every flower reach the drawn wood through its stalk, within 2 mm, at every flower level? The petals alone must fail the same audit. |
+| `Fruit` | Does a cherry's fruit follow the season forwards, fast and backwards without a hop, does it stand still when the season does, and do both halves of a cut tree keep theirs? A cherry without fruit must carry no more than the season's table. |
 | `Autumn` | Does the shedding rule, run on the GPU with what the component gave the material, leave as many leaves standing at each autumn phase as the core counts, and does the crown's ray-traced shadow follow? The rule runs in a compute shader of its own (`TelperionShedTest.usf`), not in the material. |
 | `Picture` | Does the default foliage material itself draw that? Every leaf of the tree is laid in a cell of its own on a sheet and photographed at each autumn phase: a leaf must be seen until its clock and never after. |
 | `Levels` | Does the leaf mesh carry every level the core gives it, does an old tree keep one level of its wood for ray tracing, and do the flowers' bounds hold every stalk without the smallest bud changing the detail of the others? |
@@ -66,7 +68,7 @@ counted apart:
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
 | `Cuts` | Does the whole tree stand until a cut's two halves are ready, do both show their cut wood at the plane, does the piece weigh what its wood does and fall, and do the saved cuts bring the same tree back? It logs a `CUT` line with the longest frame for a young birch and an old oak. |
 
-Run all nine after a change to the plugin's meshes, poses, growth, cuts or foliage material.
+Run all eleven after a change to the plugin's start, meshes, poses, growth, cuts or foliage material.
 
 ### Re-run Pixel Verifier Standalone
 
