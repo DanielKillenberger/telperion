@@ -13,6 +13,13 @@
 - **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
 - **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
 
+### Joined leaflets with teeth, lobes or a drip tip are whole
+
+This is for a leaf you make with `leafletJoin` above 0. You change no code, and every named tree is the same as before.
+
+- **No gaps open between the leaflets close to the stalk.** They did where leaflets joined by less than a tenth had teeth, lobes, rays or a drip tip.
+- **A leaflet no longer pinches to a point halfway up its tip.** It did where leaflets were joined by about 0.4 or more. Such leaves run out a little wider or narrower than before, also without a drip tip.
+
 ### Leaves in Unreal keep their outline
 
 **A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.
