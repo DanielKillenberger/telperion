@@ -20,11 +20,11 @@ If you write a lobed leaf by hand, with `lobeCount` above 0 and `palmate` at 0, 
 
 The TypeScript type `Family` asks for 27 new numbers, in `canopy`, `element`, `bloom` and `traits.form`. An object you wrote out in full no longer compiles: start from `presetById(...)` or `engine.open(...)` and change what you like. When the code runs, `build` takes the defaults for those you leave out. `Diagnostics` has a required `prickleReference`, which you notice only where you write such an object yourself, as in a test.
 
-## If you store what `build` returns
-
-**Build stored outputs again**, from the family opened with `engine.open`. `output.maps.leaf` holds 24 numbers, where it held 20, and the engine refuses the old 20: the `ready` of a tree that `buildThreeTree` makes from such an output rejects. The same goes for a `maps.leaf` you kept for `bakeMaps` or `engine.bake`. `output.maps.bark` has its 16 numbers as before.
+## If you read the leaf's arrays yourself
 
 If you read the leaf's `outline` (`FoliageAnatomy`) for a shader of your own: it has twelve numbers, where it had eight. The new four stand at the end: `mainVeins`, `lobeBluntness`, `cordation`, `acumination`. Code that types it with eight no longer compiles.
+
+`output.maps.leaf` holds 24 numbers, where it held 20. `bakeMaps` and `engine.bake` still take 20 you kept, and draw the leaf as 0.7.0 did.
 
 ## If you cut trees in three.js
 

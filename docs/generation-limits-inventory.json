@@ -9115,6 +9115,12 @@
   },
   {
     "path": "crates/telperion-core/src/params/saved.rs",
+    "site": "if rays < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Tells an older leaf without rays from one with them while its rows are opened; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/params/saved.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
     "reason": "A share of an older leaf's rays held to nought and one while its rows are opened; it limits no generated population."

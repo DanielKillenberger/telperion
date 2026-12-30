@@ -20,21 +20,22 @@ The pull request that raises the version to 0.8.0 takes minutes. The package has
 ## Boundaries
 
 - No version, tag, publication or dispatched workflow. The pull request for the version waits for the owner.
-- No engine, renderer or plugin change.
+- No engine, renderer or plugin change, but for the leaf's old map numbers, which the host asked for on 30 Dec 2026.
 - No speed is compared: the computer is shared.
 - The guide and the changelog describe master. #606, #605, #596, #601 and #602 bring entries of their own; they are sorted in on the merged head.
 
 ## Decision Context
 
 - Rehearsed on `dd7f66232`; `96285831d` (#575) changes the website alone.
-- **A tree saved with 0.7.0 needs `open`.** `build` takes the file and says nothing, but a leaf row that is missing gets its default, and `lobeBluntness` is 0, a pointed lobe. The smallest case, in Node: `build(old)` bears 29,640 leaves for the oak as 0.7.0 saved it, `build(open(old))` 25,580, and `build(old)` with `lobeBluntness` 1 as many. Of the eleven trees the oak, the Japanese maple (99,279 for 98,373) and the weeping willow (392,195 for 389,660) differ. The guide says so; whether `build` should speak up is the host's to decide.
+- **A tree saved with 0.7.0 needs `open`.** `build` takes the file and says nothing, but a leaf row that is missing gets its default, and `lobeBluntness` is 0, a pointed lobe. The smallest case, in Node: `build(old)` bears 29,640 leaves for the oak as 0.7.0 saved it, `build(open(old))` 25,580, and `build(old)` with `lobeBluntness` 1 as many. Of the eleven trees the oak, the Japanese maple (99,279 for 98,373) and the weeping willow (392,195 for 389,660) differ. The guide says so.
 - **Eight numbers and statements of the changelog were put right against their records.** Unreal shows fruit and cones since #587, which two older entries denied. Fruit hopped 16 cm on a forked fan palm, and 1 cm on a coconut. The forest's memory was read in MiB and written as GB. The windmill palm's fans were looked at from 150 m, not from 120 to 210. An umbrella thorn bears 41 % more leaf, not a third. A sugi was fitted at `sideBudBreak` 0.15, not 0.3. Unreal has one background worker fewer than threads without hyperthreading. "Twice as fast at 120 pictures" had no record.
 - **The engine's file is not 5 % smaller for who updates.** 0.7.0 on npm has 1,987,794 bytes, 816,543 as gzip; this build 1,950,734 and 852,800. The work of #541 and #557 paid for what was added since.
 - **The beech's plainer leaf (#533) stood in no entry.** It has one now, and so have the Studio's wind (#546), the tree maker (#526, #531, #535, #561) and #575.
 - The order is what must change, what looks different, what is new, what it costs, and what is not in the npm package, which 0.7.0 had last too.
 
-- **The zip cannot be built from `dd7f66232` (R5).** `TelperionFruit.cpp` calls `GetTransientPackage()` without including `UObject/Package.h`, which the target of a packaged game refuses. The script stopped, left no zip and removed its work folder. Script and page agree otherwise. The include is the host's to place; the zip is tried again after it.
-- **An output stored with 0.7.0 is refused**: 20 numbers in `maps.leaf` where 24 are wanted, in words that still say twenty. The guide says to build it again.
+- **The zip cannot be built from `dd7f66232` (R5).** `TelperionFruit.cpp` calls `GetTransientPackage()` without including `UObject/Package.h`, which the target of a packaged game refuses. The script stopped, left no zip and removed its work folder. Script and page agree otherwise. With that one include, on a throw-away commit, the script goes through in 11 minutes on two threads: editor, Development and Shipping compile and its checks pass. The include goes into #602, which adds a source file of its own, so the zip is built again on the merged head and opened in Unreal there.
+- **A leaf's 20 map numbers kept from 0.7.0 are filled up to today's 24** (host, 30 Dec 2026), as a bark's 12 of 0.6.2 are. They were refused. Given the bare 20 and baked at 256 texels, the leaves of all eleven trees are what 0.7.0 baked, to the byte. The maple's lobe depth is raised with it, by the one rule `open` has for such leaves.
+- **`build` stays silent on a tree of 0.7.0.** The host asked for the way of `open` where a family carries an older `schema_revision`. It carries none, and the number is 1 in both versions, so `build` cannot tell its age; the guide's sentence is the answer.
 
 ## Outcome
 

@@ -34,7 +34,6 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 **If you give a tree kept as JSON straight to `build`, put `engine.open` before it.** `build` still takes a whole tree saved with 0.7.0, and says nothing, but a leaf with lobes comes out wrong: an oak's lobes are pointed instead of round, and it bears 16 % more leaves. `open` keeps the leaf. A Japanese maple and a weeping willow differ too, by 1 %; the other eight trees of the package come out the same either way. [What to change](docs/migration-0.8.0.md#trees-you-saved).
 
 - **The TypeScript type `Family` asks for 27 new numbers**, so an object you wrote out in full no longer compiles. Start from `presetById` or `engine.open`.
-- **An output of `build` that you stored has to be built again.** Its `maps.leaf` has 24 numbers now, where it had 20, and the engine refuses the old ones. [What to change](docs/migration-0.8.0.md#if-you-store-what-build-returns).
 
 #### Play starts at once in Unreal
 
