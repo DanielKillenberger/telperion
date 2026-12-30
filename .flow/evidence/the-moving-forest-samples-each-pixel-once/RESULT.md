@@ -875,3 +875,27 @@ an earlier page filling the whole allocation can still truncate.
 This is not a universal capacity guarantee. The opening still should
 cover startup until a confirmed complete draw. Do not treat the
 first submission as ready or count a rehearsed walk as live proof.
+
+### Cost of the fallback and the uncarved near reserve
+
+Three freshly opened 2560 × 1440 browser walks on the same route
+with wind. Each used its own build with timestamp queries and
+without the diagnostic counters. Load varied, so the differences
+are provisional. Times are milliseconds and peaks decimal MB.
+
+| Build | Load | Median | p95 | Over 20 | Wood mean | Renderer | Driver |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 9–10 | 16.854 | 19.166 | 7/391 | 1.074 | 1286.04 | 1536.54 |
+| Thin tubes first | 15–16 | 16.930 | 19.137 | 1/391 | 1.096 | 1286.12 | 1536.54 |
+| Also narrower reserve | 13–15 | 17.206 | 19.284 | 4/391 | 1.103 | 1264.88 | 1565.18 |
+
+A separate instrumented first walk on the third build matched all
+391 standing requests again. No missing span, 14 frames with tubes
+converted, zero failed emits. No near conversion, peak request
+25.85 MB in 28.88 MB. The first two startup submissions were short
+in the same three standing outputs as before. Full detail from the
+third through all 345 pre-walk submissions. The narrower reserve
+reduces renderer allocations, but this driver peak did not fall.
+The uncarved near output still grows. Carving retains the larger
+reserve. Both guards and three drawing tests passed, including
+the shared output, initial shortage and capacity retry tests.

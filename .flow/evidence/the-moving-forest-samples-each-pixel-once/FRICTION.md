@@ -57,3 +57,8 @@ syntax error.
 by its leading comment failed because the build stripped comments.
 One aborted startup, about 15 seconds. Locate the declaration and
 validate the final composed shader instead.
+
+30 Dec 2026. The comparison waited over four minutes after the
+browser build and guards for the drawing gate and concurrent card
+jobs. The comparison yields the card between variants. A reserved
+slot would remove load differences and make timings conclusive.

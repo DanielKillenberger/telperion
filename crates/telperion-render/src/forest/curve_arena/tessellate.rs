@@ -176,11 +176,20 @@ impl SharedCurveOutput {
         &mut self,
         gpu: &Gpu,
         total_active_segments: u64,
-        carved_near: bool,
+        view: &super::output::WoodView<'_>,
         storage_hard_limit: u64,
         woodland: bool,
     ) -> Result<bool> {
-        let (est_verts, est_indices) = if total_active_segments <= 4_096 {
+        // The near output also casts the tight shadow. Only a carved
+        // portrait needs the larger reserve of densely spaced rings.
+        let plain_near =
+            woodland && view.carved_near && view.bands.iter().all(|band| band[3] <= 0.);
+        let (est_verts, est_indices) = if plain_near {
+            (
+                (total_active_segments / 2).max(500_000),
+                (total_active_segments * 2).max(1_500_000),
+            )
+        } else if total_active_segments <= 4_096 {
             (total_active_segments * 48, total_active_segments * 144)
         } else if total_active_segments <= SMALL_ACTIVE_SEGS {
             (total_active_segments * 24, total_active_segments * 72)
@@ -191,7 +200,11 @@ impl SharedCurveOutput {
                 (total_active_segments.saturating_add(900_000)).min(total_active_segments * 72),
             )
         };
-        let least = if carved_near { CARVED_ROOM } else { (0, 0) };
+        let least = if view.carved_near && !plain_near {
+            CARVED_ROOM
+        } else {
+            (0, 0)
+        };
         let (est_verts, est_indices) = (est_verts.max(least.0), est_indices.max(least.1));
         let max_v_limit = (storage_hard_limit / VERTEX_BYTES).min(u64::from(u32::MAX));
         let max_i_limit = (storage_hard_limit / INDEX_BYTES).min(u64::from(u32::MAX));

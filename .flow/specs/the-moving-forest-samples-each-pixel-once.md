@@ -45,6 +45,8 @@ sky without spending four samples on every pixel.
   short, spend less on roundness in that frame, thin tubes first.
   Keep requesting full detail. Check the branch on frame 127 and
   the sunlit trunk on 313 against the same view with ample space.
+  Keep room for closely carved trunks when present. Otherwise let
+  the shared near output start smaller and grow on demand.
   Measure the cost and the near output separately.
 
 ## Boundaries
