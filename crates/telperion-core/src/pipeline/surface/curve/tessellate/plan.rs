@@ -54,8 +54,8 @@ pub(super) struct Plan {
     pub(super) relief: bool,
     /// A tube's end thinner than this in radius, in metres, takes no cap.
     pub(super) open_under: f64,
-    /// Whether a tube is closed where the cluster starts and where it ends: not
-    /// where the next cluster goes on from its ring as a tube.
+    /// Whether the cluster closes its own tube where it starts and where it
+    /// ends: at the limb's own ends, not where another goes on from its ring.
     pub(super) closed: [bool; 2],
 }
 
@@ -120,22 +120,12 @@ impl Curve {
             return Ok(None);
         }
         let run = &self.runs[c.run as usize];
-        // Whether the cluster beside this one is a tube all the way to its far
-        // end. Tubes alone may be coarser from one cluster to the next.
-        let goes_on = |at: Option<usize>, far: fn(&CurveCluster) -> u32| {
+        // Tubes alone may be coarser from one cluster to the next.
+        let other = |at: Option<usize>| {
             let beside = at.and_then(|k| self.clusters.get(k));
-            beside
-                .filter(|n| n.run == c.run && !tubes)
-                .is_some_and(|n| {
-                    let end = &self.points[far(n) as usize];
-                    let wide = end.radius * viewer.pixels_at(end.centre) >= RIBBON;
-                    wide || run.section.is_some()
-                })
+            tubes || beside.is_none_or(|n| n.run != c.run)
         };
-        let closed = [
-            !goes_on(index.checked_sub(1), |n| n.first),
-            !goes_on(Some(index + 1), |n| n.first + n.count - 1),
-        ];
+        let closed = [other(index.checked_sub(1)), other(Some(index + 1))];
         let shaped = run.section.is_some();
         let ring = |point: CurvePoint, slope: f64, shape: Option<(u32, usize, usize)>| {
             let (depth, mut bend) = super::super::super::fluting::ring_depth_and_bend(

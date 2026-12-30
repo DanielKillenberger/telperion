@@ -31,7 +31,7 @@ Who asked: the host, 29 Dec 2026, after a black hexagon stood in the Studio besi
 
 **Built, 30 Dec 2026.**
 - Wood's back faces are not drawn. Ribbons, the near lids and the butt of a felled tree go round as the tubes do now, in the shaders and in the core's own reference. The shadow passes still draw both faces.
-- A limb has lids at its own two ends, and between two pieces only where the next is so thin that it may be drawn as a flat ribbon: review round 1 found a hole there. An eye within the limb sees that lid from behind, so not at all. The exported and far steps keep theirs, because two of their pieces may be coarse to different degrees.
+- A limb has lids at its own two ends, and where a tube goes on as a flat ribbon. Where that happens between two pieces the ribbon's piece draws the lid, since it alone knows its first stretch is flat (review rounds 1 and 2). The exported and far steps keep theirs, because two of their pieces may be coarse to different degrees.
 - The near plane of a whole tree is 0.02 m. The shaders already take two centimetres as the least distance.
 
 **Measured.** Twelve views of a beech, an oak and a birch: pictures with and without back faces differ by less than half a pixel's worth of light in all. Nine of ten views of standing and felled forest trees likewise; in the tenth a limb is cut by the near plane. Over twelve frames of a slow glide at 15, 40 and 90 metres, as many pixels turn at 0.02 m as at 0.1 m, on the bare oak and on its stump. Through a lens of two degrees, which no page has, the stump at 90 m turns 8 % more.

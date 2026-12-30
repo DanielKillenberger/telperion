@@ -398,7 +398,7 @@ struct Walk {
     run: u32,
     dead: u32,           // DEAD where the cluster's wood is
     face: u32,           // the run's first point, which its cut face is known by
-    ends: u32,           // whether a tube is closed where it starts (1) and ends (2)
+    ends: u32,           // whether the run starts (1) and ends (2) here
 };
 
 // Record flags: the ring's polygon, the strip to the previous polygon, the
@@ -438,8 +438,9 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
 
 // The pending ring, now that whether a tube stretch follows it is known: its
 // polygon where a tube stretch meets it (stitched to the previous one, capped
-// where its tube ends, but not where the next cluster goes on as one), its three
-// ribbon vertices where a ribbon stretch meets it (joined to the previous ring's). As the CPU reference's `emit`,
+// where its tube ends), its three ribbon vertices where a ribbon stretch meets
+// it (joined to the previous ring's). Where the run goes on in another cluster
+// that one may end a tube here: the ribbon caps it. As the CPU reference's `emit`,
 // counted here and written by `emit_ring`. `base`: the cluster's first
 // ring, vertex, tube index and ribbon index.
 fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base: vec4<u32>) {
@@ -447,7 +448,9 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
     if (CAMBIAL_SITES && (*w).site != 0u) { ring.section = (*w).site; }
     let first = (*w).sides == 0u;
     let before = (*w).before;
-    let polygon = before || after;
+    let comes_on = first && ((*w).ends & 1u) == 0u;
+    let goes_on = !has_next && ((*w).ends & 2u) == 0u;
+    let polygon = before || after || (ring.tube && (comes_on || goes_on));
     let ribbon = (!first && !before) || (has_next && !after);
     var flags = (*w).run_flags;
     let v = base.y + (*w).counts.y;
@@ -476,8 +479,8 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
         }
     }
     if (polygon) {
-        if (!before && (!first || ((*w).ends & 1u) != 0u)) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
-        if (!after && (has_next || ((*w).ends & 2u) != 0u)) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
+        if (!before && !comes_on && (after || goes_on)) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
+        if (!after && !goes_on && (before || comes_on)) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after && (flags >> SAW_SHIFT) != 0u && (flags & FACE) != 0u) { // CUT
             // From the bark's end to the face's own edge, or to one point. // CUT
             let edge = face_ring((*w).run); // CUT
@@ -574,13 +577,6 @@ fn ring_at(p: Point, slope: f32, finest: f32, shaped: bool, is_trunk: bool, is_r
     return r;
 }
 
-// Whether cluster `i` is a tube all the way to its last point, or its first.
-fn all_tube(i: u32, last: bool) -> bool {
-    let c = cluster(i);
-    let p = point(select(c.first, c.first + c.count - 1u, last));
-    return (c.flags & 4u) != 0u || p.radius * pixels_at(p.centre) >= cfg.ribbon;
-}
-
 // Cluster `i` at `error`: its counts (rings, vertices, tube indices, ribbon
 // indices), and where `write` its ring records at `base`.
 fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
@@ -595,8 +591,6 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.dead = select(0u, DEAD, c.dead);
     w.run = c.run;
     w.ends = c.flags & 3u;
-    if ((w.ends & 1u) == 0u) { w.ends |= select(1u, 0u, all_tube(i - 1u, false)); }
-    if ((w.ends & 2u) == 0u) { w.ends |= select(2u, 0u, all_tube(i + 1u, true)); }
     w.run_flags |= c.saw << SAW_SHIFT; // CUT
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);

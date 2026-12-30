@@ -87,26 +87,30 @@ fn an_eye_within_a_limb_sees_none_of_it_and_one_outside_sees_it_whole() {
 }
 
 /// A limb is drawn in pieces of 32 stretches. Where it runs out so thin just
-/// past the first that the rest is a flat ribbon, the tube before it is closed.
+/// past the first that the rest is a flat ribbon, the tube before it is closed;
+/// where that comes later, an eye in the second piece looks back at no lid.
 #[test]
-fn a_tube_is_closed_where_the_next_piece_is_a_ribbon() {
+fn a_tube_is_closed_only_where_the_next_piece_is_a_ribbon() {
     let Some(gpu) = common::gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.set_figure(false);
-    let mut radii = [0.03; 33];
-    radii[32] = 0.002;
-    for end in [1.0, -1.0] {
-        renderer.submit(&limb(&radii)).unwrap();
-        renderer.set_view(View::Bare);
-        // Straight at the thin end, where the ribbon stands on its edge.
-        let eye = look(
-            Vec3::new(4.5 * end, 2.0, 0.0),
-            Vec3::new(-end, 0., 0.),
-            0.01,
-        );
-        let seen = shown([0.02, 0.9].map(|s| draw(&mut renderer, &eye, bark(s))));
-        assert!(seen >= 12, "{seen} pixels from {end}");
-        radii.reverse();
+    let thin_from = |points: usize| {
+        let mut radii = vec![0.03; points];
+        radii[points - 1] = 0.001;
+        radii
+    };
+    for (mut radii, x, within) in [(thin_from(33), 4.5, false), (thin_from(63), 0.15, true)] {
+        for end in [1.0, -1.0] {
+            renderer.submit(&limb(&radii)).unwrap();
+            renderer.set_view(View::Bare);
+            let eye = look(Vec3::new(x * end, 2., 0.), Vec3::new(-end, 0., 0.), 0.01);
+            let seen = shown([0.02, 0.9].map(|s| draw(&mut renderer, &eye, bark(s))));
+            assert!(
+                if within { seen == 0 } else { seen >= 12 },
+                "{x} {end}: {seen}"
+            );
+            radii.reverse();
+        }
     }
 }
 

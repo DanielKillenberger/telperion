@@ -294,7 +294,7 @@ impl Curve {
     /// One cluster's vertices and triangles, ring by ring. A stretch between
     /// two tube rings is a tube's strip; any other a ribbon's quad. A ring
     /// keeps the forms its stretches need: its polygon where a tube stretch
-    /// meets it, closed by a cap where its limb's tube ends, and its two ribbon
+    /// meets it, closed by a cap where its tube ends, and its two ribbon
     /// vertices where a ribbon stretch meets it. A vertex of wood other than
     /// a trunk's below the ground is set onto it, its normal as it was
     /// (fn-301, surface clearance).
@@ -321,8 +321,13 @@ impl Curve {
             let before = i > 0 && stretch(i - 1);
             let after = i + 1 < rings.len() && stretch(i);
             let ribbon = (i > 0 && !before) || (i + 1 < rings.len() && !after);
+            // Where the limb goes on in another cluster, that one may end a
+            // tube here: the ribbon closes it.
+            let comes_on = i == 0 && !plan.closed[0];
+            let goes_on = i + 1 == rings.len() && !plan.closed[1];
+            let polygon = before || after || (ring.tube && (comes_on || goes_on));
             let mut tube_start = 0;
-            if before || after {
+            if polygon {
                 tube_start = vertices(out);
                 self.polygon(
                     ring,
@@ -348,10 +353,10 @@ impl Curve {
                         .extend([a + 1, b + 1, a + 2, b + 1, b + 2, a + 2]);
                 }
             }
-            if before || after {
+            if polygon {
                 let ends = [
-                    !before && (i > 0 || plan.closed[0]),
-                    !after && (i + 1 < rings.len() || plan.closed[1]),
+                    !before && !comes_on && (after || goes_on),
+                    !after && !goes_on && (before || comes_on),
                 ];
                 for (open, away) in ends.into_iter().zip([-1.0, 1.0]) {
                     if open && ring.point.radius >= plan.open_under {
