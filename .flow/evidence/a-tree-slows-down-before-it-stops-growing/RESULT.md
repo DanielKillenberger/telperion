@@ -79,9 +79,9 @@ The rows of the tall conifers were fitted to the old wall and need reading again
 
 From the top, always before and then now: Scots pine at 160 years, birch, sequoia and cedar at 120, seeds 2, 3 and 4, the whole tree and its top; below them the frangipani, the witch hazel and the hawthorn. The frangipani's crown is fuller than before, the witch hazel looks the same, and the hawthorn has another shape.
 
-## Four tests of today are red
+## Four tests of today were red, two still are
 
-All four pass on `dd7f66232`. Two of them judge the mean or the spread of a few trees, and two one named tree.
+All four pass on `dd7f66232`. Two of them judge the mean or the spread of a few trees, and the owner moved their bars on 30 Dec 2026: maple 6.0 to 5.0, acacia 0.25 to 0.20. Both pass now. The other two judge one named tree and are still red. The table has the bars as they were.
 
 | Test | What it finds | The same question asked of more |
 |---|---|---|
@@ -90,7 +90,7 @@ All four pass on `dd7f66232`. Two of them judge the mean or the spread of a few 
 | `stems_start_beside_each_other...` | Two boughs of an oak cut at 6.7 m overlap by 21 mm, bar 5 | The same oak cut at 23 heights: 6 overlap before, by up to 121 mm; 16 now, by up to 122 mm |
 | `a_sawn_dead_limb_shows_its_own_rings...` | The severed piece and its stub show a ring more or less | Of the 24 longest dead limbs 17 differ before, 19 now |
 
-- **Maple and acacia move by the ceiling alone.** Without it, and with the resting left in, both read as before. The tallest quarter of the maples loses 0.8 % of its height, the shortest nothing, so they stand closer together. The arrested acacias are as flat as before, 0.671; those left to grow are flatter, 0.463 for 0.448, because their leaders slow. Both bars are the owner's to move, and none was moved.
+- **Maple and acacia move by the ceiling alone.** Without it, and with the resting left in, both read as before. The tallest quarter of the maples loses 0.8 % of its height, the shortest nothing, so they stand closer together. The arrested acacias are as flat as before, 0.671; those left to grow are flatter, 0.463 for 0.448, because their leaders slow.
 - **The oak's stems and the dead limb's rings are faults master has too.** #601 cures the rings: with it none of the 24 differ. Of the stems #611, which stands on #601, cures the larger part. What stays is a pair of boughs whose colliders overlap before any cut.
 
 Two more were red and are not any longer:

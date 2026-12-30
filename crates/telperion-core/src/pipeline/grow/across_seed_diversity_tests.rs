@@ -332,7 +332,13 @@ fn check_seed_diversity(control: bool) {
             rdh.abs() < 0.72,
             "{preset:?}: 1D drive collapse still present: r(drive, H) = {rdh:+.3}"
         );
-        assert!(hcv >= 6.0, "{preset:?}: height CV too low ({hcv:.1}%)");
+        // The maples stand closer together since a leader slows before it stops:
+        // 5.7% here and over 64 seeds, 6.0% and 5.9% before (owner, 30 Dec 2026).
+        let least = match preset {
+            Preset::JapaneseMaple if !control => 5.0,
+            _ => 6.0,
+        };
+        assert!(hcv >= least, "{preset:?}: height CV too low ({hcv:.1}%)");
         assert!(wcv >= 5.0, "{preset:?}: width CV too low ({wcv:.1}%)");
         // Beech's 6.0-deg centroid uprightness contract (`sympodial_relay_keeps_crown_upright_and_isotropic`)
         // caps single-seed Beech CoM near ~4.6% of W, so scope the lower CoM band

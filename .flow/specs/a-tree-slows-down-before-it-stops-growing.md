@@ -19,7 +19,7 @@ Host, 30 Dec 2026, after a trial on eleven trees: "Yes, build it. … No new row
 - **R4** A tip in a year of loss rests: it stops growing and lives on. It ends in the first summer that does not pay for its leaves, or that finds it at a loss and bare. Both are the law by which a bearer renews its leaves (`Traits::renewed_share`): below the leaves' own cost it renews none, and between that and the full cost it renews fewer than fall. No new shoot opens on a tip at a loss, and the wood it ends, which may do better, renews none for it. So a loss that lasts takes the leaves and then the tip. From the year the tip is given up its wood renews by its own balance again, as before. No count of years is set (host: an end "by a cause the grower already has").
 - **R5** One bad summer, six tenths of the earnings, costs about that year's growth. Over 24 oaks at 40 years at least 20 are less than a year behind five years on, and none is more than 3.4 years behind (host).
 - **R6** A shaded limb goes as soon as before, and no dead wood gathers. The limbs that die, and the years they die in, are the same whether their tips rest or not (host).
-- **R7** No existing bar moves (host).
+- **R7** No existing bar moves (host), but for the two the owner moved on 30 Dec 2026.
 - **R8** Every shipped tree is measured at its shipped age before and after. Those that move by more than 5 % are listed for a new reading; no row changes here. One that looks worse is cured (host).
 
 - **R9** A branch end of a frangipani keeps its rosette by how strongly it can still grow, not by how long its last shoot was. Over 24 seeds most side branches that grow end in one (host: "yes, the cure goes in").
@@ -46,6 +46,11 @@ Host, 30 Dec 2026, after a trial on eleven trees: "Yes, build it. … No new row
 **What R3 asks was reworded** (host, 30 Dec 2026: "right"). It said that a young leader "earns at least twice its cost". With the grower's own numbers one pine of 8 earned 1.93 times its cost in its 18th year. Nothing held it back: its carbon gave it 0.22 m, and its surplus would have allowed 0.59 m. What matters is that the law holds no young leader back, so R3 and its test ask that. Birch, spruce and pine, ten seeds each, have the same height to a millimetre in each of their first 20 years with the ceiling and without it.
 
 **Neighbours are asked over 24 pairs** (host, 30 Dec 2026). `competition_peers_branch_apart...` asked three named pairs, and one of them missed. Which trees lean how far is chance: over 24 pairs, 20 keep the bar before this change and 21 after it. The host decided how it is asked: "bar stays .05. Not the mean", and "over at least 24 pairs, each held to .05 with only the misses chance allows". So the 0.05 m has not moved, R7 holds, and the count of misses is what chance leaves one time in a hundred.
+
+**Two bars moved** (owner, 30 Dec 2026: yes to both, asked by the host with the numbers below).
+
+- How much the heights of 16 Japanese maples vary, in `across_seed_diversity...`: at least 5 %, was 6 %. It is 5.7 % now and was 6.0 %. Over 64 trees it is 5.7 % and was 5.9 %. Only the shipped maple's bar moved: the test's second maple, with rows of its own, has 10.6 %, and the other four species keep 6 % too.
+- How much flatter the top of an arrested acacia is, in `crown_arrest_walk...`: by at least 0.20, was 0.25. It is 0.22 now and was 0.26, the mean of 8 trees. Over 24 trees it is 0.21 and was 0.22.
 
 **Rejected:** a loss that ends a tip at once (one bad summer then stops the tree), and a slope fitted to each species (a new row for something the carbon account already says).
 
