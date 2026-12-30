@@ -98,3 +98,34 @@ fn a_leaf_stands_where_its_shoot_has_a_joint_with_room() {
         assert!(3 * seated > asked);
     }
 }
+
+/// Joints say where a leaf stands on its shoot. Which leaves a bough sheds at
+/// its foot, how large they grow towards its tip and how thick the wood is that
+/// bears them stay as they were: where each leaf is alone, and in a birch's shoot.
+#[test]
+fn joints_change_no_leaf_s_size_and_no_wood() {
+    for preset in [Preset::Telperion, Preset::SilverBirch] {
+        let mut family = preset.parameters();
+        family.age = 12.;
+        family.canopy.basal_shedding = 0.4;
+        family.canopy.apical_tuft = 0.7;
+        let tree = mesh::drawn(&family).unwrap();
+        family.skeleton.twigs.twig.internode_length = 1e-3;
+        let even = mesh::drawn(&family).unwrap();
+        assert!(tree.curve.joints.high > 0. && even.curve.joints.high == 0.);
+        // The leaves are kept in the order of their places.
+        let [leaves, same] = [&tree, &even].map(|t| {
+            let all = &t.foliage.instances;
+            let sizes = all.leaves.iter().map(|&l| all.reference.scale(l));
+            let mut sizes: Vec<_> = sizes.collect();
+            sizes.sort_by(f64::total_cmp);
+            sizes
+        });
+        assert_eq!(leaves.len(), same.len());
+        for (a, b) in leaves.iter().zip(&same) {
+            assert!((a / b - 1.).abs() < 0.004, "{preset:?}: {a} for {b}");
+        }
+        let [wood, bare] = [&tree, &even].map(|t| t.curve.points.iter().map(|p| p.radius));
+        assert!(wood.eq(bare), "{preset:?}: other wood");
+    }
+}

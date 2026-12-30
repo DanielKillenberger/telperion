@@ -1095,7 +1095,7 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
     }
     // The near mesh has a ring on each joint, and one at each foot of it.
     let marks: Vec<f64> = joints
-        .marks(&a, &b)
+        .marks(&a, &b, 32.)
         .into_iter()
         .filter(|t| *t > 0.1 && *t < 1.)
         .collect();
@@ -1104,24 +1104,28 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
         .iter()
         .filter(|t| (stands(t) - 1.25).abs() < 1e-9)
         .count();
-    assert_eq!((marks.len(), peaks), (20, 4));
+    assert_eq!((marks.len(), peaks), (36, 4));
     let r = sample(0.55);
     let drift = r.point.centre.distance(plan::hermite(&a, &b, 0.55).centre);
     assert!((0.15..0.28).contains(&(drift / a.radius)));
     // Bound the midpoint chord error of the displaced surface in pixels.
     let ppm = 32. / a.radius;
     let pieces = (shoot::sag(&a, &b, 32.) * ppm / (8. * 0.25)).sqrt().ceil();
-    for i in 0..pieces as usize {
+    let mut drawn: Vec<f64> = (0..=pieces as usize).map(|i| i as f64 / pieces).collect();
+    drawn.extend(&marks);
+    drawn.sort_by(f64::total_cmp);
+    for ring in drawn.windows(2) {
         for theta in [0., 1., 2.] {
-            let at = |u| shoot::vertex(&shaped((i as f64 + u) / pieces, None), theta, 0.).0;
-            let mid = (at(0.) + at(1.)) * 0.5;
-            assert!(mid.distance(at(0.5)) * ppm <= 0.25);
+            let at = |t| shoot::vertex(&sample(t), theta, 0.).0;
+            let mid = (at(ring[0]) + at(ring[1])) * 0.5;
+            let off = mid.distance(at(0.5 * (ring[0] + ring[1]))) * ppm;
+            assert!(off <= 0.25, "{off} pixels at {ring:?}");
         }
     }
     let radius = |theta| shoot::vertex(&r, theta, 0.).0.distance(r.point.centre);
     assert!((radius(0.) - radius(1.57)).abs() > 0.01 * a.radius);
     let h = 1e-5;
-    for t in [0.22, 0.47, 0.55, 0.79, marks[1], marks[8]] {
+    for t in [0.22, 0.47, 0.55, 0.79, marks[1], marks[14]] {
         let r = sample(t);
         let slope = (sample(t + h).point.radius - sample(t - h).point.radius) / (2. * h * b.along);
         assert!((slope - r.slope).abs() < 1e-6);

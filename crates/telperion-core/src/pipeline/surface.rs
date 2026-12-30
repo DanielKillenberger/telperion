@@ -73,7 +73,7 @@ pub(crate) use build::{
 pub use buttress::{TrunkCollar, MAX_TRUNK_COLLARS};
 #[cfg(feature = "geometry")]
 use chunks::{Layout, Piece};
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 pub(crate) use curve::middle;
 #[cfg(feature = "geometry")]
 #[allow(unused_imports)]

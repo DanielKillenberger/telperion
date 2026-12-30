@@ -693,7 +693,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             }
             let stop=1.0-select(abs(len),0.0,reverse)/max(distance(a.centre,b.centre),1e-9);
             var mark=next_mark(socket,0u,n,stop);
-            var joints=joints_on(whole,a,b,start,stop);
+            var joints=joints_on(whole,a,b,start,stop,max(rho,rho1));
             if (max(rho,rho1)<=2.0) {joints.law.high=0.0;}
             var node=joint_mark(joints,a,b,start,n,stop,0u);
             var j=0u;

@@ -382,7 +382,7 @@ impl Curve {
                     ..all
                 });
             let mut nodes = joints
-                .map_or(Vec::new(), |joints| joints.marks(a, b))
+                .map_or(Vec::new(), |joints| joints.marks(a, b, rho.max(rho1)))
                 .into_iter()
                 .filter(|&t| {
                     let x = t * pieces as f64 / end;
@@ -824,8 +824,9 @@ impl Demand {
         let relief = (2.0 * self.relief / (1.5 * spacing)).ceil() as u64;
         let relief = relief.min(self.stretches * MOST_PIECES as u64);
         // A joint shows once its shoot is resolved.
-        let near = SMOOTH[1] * pixels * (0.5 / error) > 2.0;
-        let joints = if near { self.joints * shoot::MARKS } else { 0 };
+        let rho = SMOOTH[1] * pixels * (0.5 / error);
+        let marks = if rho > 2.0 { shoot::rings(rho) } else { 0 };
+        let joints = self.joints * marks;
         let rings = self.shaped + cut + self.clusters + relief + joints;
         let sides = u64::from(if relief > 0 { RELIEF_SIDES } else { MOST_SIDES });
         // A ring writes its polygon, three ribbon vertices and two cap

@@ -65,7 +65,7 @@ You change no code. The same seed grows a slightly different tree, a saved one t
 You change no code. The same seed grows the same wood; its leaves stand a few millimetres to a centimetre from where they stood, and a saved tree's do too.
 
 - **A leaf, a pair of leaves and a flower in a leaf's axil stand at a joint of their shoot.** They used to stand anywhere between two, and the swellings drawn on the twig had nothing to do with them. A joint takes two leaves more than its species' arrangement sets there; where a twig bears more than that, the rest stand between joints as before.
-- **Up close each joint is a leaf scar on the side its leaf stood.** Joints lie close at the foot and at the end of a year's growth and farthest apart in the middle, and a narrow group of rings marks where one year ended and the next began. Scars fade as the wood thickens and are gone at 18 mm across, the rings between years at 36 mm.
+- **Up close each joint shows a leaf scar.** Joints lie close at the foot and at the end of a year's growth and farthest apart in the middle, and a narrow group of rings marks where one year ended and the next began. Scars fade as the wood thickens and are gone at 18 mm across, the rings between years at 36 mm.
 - **`/skeleton/twigs/twig/internodeLength` now sets how far apart joints lie** on broad-leaved trees as well. The birch's is 2 cm and the Japanese maple's 3 cm, from published measurements; the oak's and the willow's 2 cm are fitted by eye.
 - Needles, fronds and cacti stay as they were.
 

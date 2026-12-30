@@ -26,4 +26,5 @@
 - Scars fade by the wood's thickness, not its age, which the drawn pieces do not carry.
 - Every year of a shoot is taken as long as the longest one, and no group of rings marks a shoot's own foot.
 - Joints closer than about 5 mm can swap their order.
+- On a twig cut within the last three short internodes of a year, the leaves left there are off the drawn joints by less than one internode; the last joint before any cut can go undrawn if it stood in the last 3 mm.
 - The cap counts per limb: two limbs whose leaves share a run could fill a joint twice.

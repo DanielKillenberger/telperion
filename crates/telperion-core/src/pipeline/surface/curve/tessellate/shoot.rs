@@ -312,8 +312,16 @@ pub(super) fn shape(
     r.form = [w, dw];
 }
 
-/// The rings each joint takes.
-pub(super) const MARKS: u64 = twig_joint::MARKS.len() as u64;
+/// Which of the places of a joint's rings a shoot takes whose radius is `rho`
+/// errors: each so-manieth.
+fn every(rho: f64) -> usize {
+    1 + usize::from(rho <= twig_joint::FINE)
+}
+
+/// The rings each joint takes there.
+pub(super) fn rings(rho: f64) -> u64 {
+    twig_joint::MARKS.len().div_ceil(every(rho)) as u64
+}
 
 /// The joints of one shoot, and the stretch of a span, in metres along the
 /// wood, on which they show.
@@ -332,8 +340,9 @@ impl Marked {
         f64::from(along as f32)
     }
 
-    /// The rings the near mesh is given so that each joint shows its own.
-    pub fn marks(self, a: &CurvePoint, b: &CurvePoint) -> Vec<f64> {
+    /// The rings the near mesh is given so that each joint shows its own, on a
+    /// span whose thicker end is `rho` errors in radius.
+    pub fn marks(self, a: &CurvePoint, b: &CurvePoint, rho: f64) -> Vec<f64> {
         let [start, end] = [a.along, b.along].map(Self::held);
         let ds = (end - start).max(1e-9);
         let (from, to) = (self.from.max(start - LONGEST), self.to.min(end + LONGEST));
@@ -343,7 +352,8 @@ impl Marked {
             let radius = a.radius + (b.radius - a.radius) * share;
             if joint.shows(radius) {
                 let half = joint.half(radius);
-                marks.extend(twig_joint::MARKS.map(|mark| (joint.at + mark * half - start) / ds));
+                let places = twig_joint::MARKS.iter().step_by(every(rho));
+                marks.extend(places.map(|mark| (joint.at + mark * half - start) / ds));
             }
         });
         marks

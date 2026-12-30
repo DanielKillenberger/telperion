@@ -229,6 +229,8 @@ struct Joints {
     hi:f32,
     // What a whole year holds before the joints that close it.
     opening:u32,
+    // The rings each joint takes here.
+    rings:u32,
 }
 
 struct Joint {
@@ -261,13 +263,14 @@ fn joint_opening(law:JointLaw,long:f32,closes:bool) -> u32 {
 }
 
 fn joints_of(law:JointLaw,foot:f32,end:f32,whole:bool) -> Joints {
-    return Joints(law,foot,end-foot,whole,-EVERYWHERE,EVERYWHERE,joint_opening(law,law.year,true));
+    return Joints(law,foot,end-foot,whole,-EVERYWHERE,EVERYWHERE,joint_opening(law,law.year,true),5u);
 }
 
 // Those that raise rings on a span: a joint hidden in the bearer or drawn out
-// into the bud has none.
-fn joints_on(js:Joints,a:Point,b:Point,start:f32,stop:f32) -> Joints {
+// into the bud has none. The thicker end is `rho` errors in radius.
+fn joints_on(js:Joints,a:Point,b:Point,start:f32,stop:f32,rho:f32) -> Joints {
     var on=js;
+    on.rings=select(5u,9u,rho>10.0);
     let ds=b.along-a.along;
     if (start>0.0) {on.lo=a.along-js.foot+start*ds;}
     if (stop<1.0) {on.hi=a.along-js.foot+stop*ds;}
@@ -315,6 +318,12 @@ fn joint_half(radius:f32,ring:bool) -> f32 {
     return 0.0008+select(0.5*min(radius,0.004),0.0,ring);
 }
 
+// Where ring `n` of a mark stands from its middle, in half its length.
+fn joint_ring(n:u32,rings:u32) -> f32 {
+    let x=2.0*f32(n)/f32(rings-1u)-1.0;
+    return select(x,0.8*sign(x),abs(x)==0.75);
+}
+
 // The place on the span of the first of its marks' rings from `number` on, and
 // the number after it.
 fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> vec2f {
@@ -326,16 +335,16 @@ fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> v
     let first=joint_from(js,lo);
     var i=number;
     loop {
-        let joint=joint_numbered(js,first+i/5u);
+        let joint=joint_numbered(js,first+i/js.rings);
         if (joint.state==2u || (joint.state==1u && joint.at>hi)) {break;}
         let share=saturate((joint.at-along)/ds);
         let radius=a.radius+(b.radius-a.radius)*share;
         if (joint.state==0u || joint.at<lo || radius>=joint_smooth(joint.ring)) {
-            i=(i/5u+1u)*5u;
+            i=(i/js.rings+1u)*js.rings;
             continue;
         }
         let half=joint_half(radius,joint.ring);
-        let t=(joint.at+(0.5*f32(i%5u)-1.0)*half-along)/ds;
+        let t=(joint.at+joint_ring(i%js.rings,js.rings)*half-along)/ds;
         let x=t*f32(n)/end;
         i++;
         if (t<=max(start,0.0) || t>=end || abs(x-round(x))<=1e-4) {continue;}

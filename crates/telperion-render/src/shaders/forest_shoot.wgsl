@@ -77,7 +77,7 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
                 bitcast<f32>(points[tail+7u]));
             if (law.high>0.0 && min(a.radius,b.radius)<0.018) {
                 plan.whole=run_joints(job,local,tail,law);
-                plan.joints=joints_on(plan.whole,a,b,contact_end(plan.socket),plan.stop);
+                plan.joints=joints_on(plan.whole,a,b,contact_end(plan.socket),plan.stop,max(rho0,rho1));
                 plan.ends=vec2(!first,!last);
             }
             plan.rho=vec2f(rho0,rho1);

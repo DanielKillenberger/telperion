@@ -254,9 +254,11 @@ pub fn place_carried_sprays(
         counts.extend(limbs.map(|b| law.set_out(b, &mut pieces).0));
         Ok(counts)
     };
-    // A needle stands along its shoot, a leaf at a joint of it.
+    // A needle stands along its shoot, a leaf at a joint of it. How the wood
+    // thins hangs on where they were set.
     let limbs = crown.bearers.len();
-    let joints = || seat::Seats::of(tree, 1. - tile);
+    let share = if coverage.is_some() { 0. } else { 1. - tile };
+    let joints = || seat::Seats::of(tree, share);
     let (joints, counts) = leaf::beside(limbs, joints, || leaf::counted(limbs, count));
     let (joints, counts) = (joints?, counts?);
     let budget = counts.iter().fold(0_usize, |n, &c| n.saturating_add(c));
@@ -453,6 +455,8 @@ pub fn place_carried_sprays(
             // Leaves in two ranks keep them.
             let free = 1. - p_eff;
             let (mut about, mut node) = (0., sp.node);
+            // What a shaded crown sheds hangs on the height it was set at.
+            let height = p.y;
             let single = shoot.seats().next().is_none();
             if single {
                 let Some(seat) = joints.seat(rows, sp.node, p, true) else {
@@ -469,7 +473,7 @@ pub fn place_carried_sprays(
             if zone > 0. {
                 let basal = crate::pipeline::foliage::shoot::basal(
                     zone,
-                    p.y,
+                    height,
                     b.seg_key as u32,
                     slot as u32,
                 );
@@ -490,7 +494,7 @@ pub fn place_carried_sprays(
                 if sc > 0. && span_world > 0. {
                     let last = (p.distance(start) + sc * axis_length) / span_world;
                     let last = (last / piece.stands).min(last.max(1.));
-                    let at = &mut reach[node as usize];
+                    let at = &mut reach[sp.node as usize];
                     *at = at.max(last as f32);
                 }
                 continue;
