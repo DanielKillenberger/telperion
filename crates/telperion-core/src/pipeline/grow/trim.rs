@@ -1,6 +1,6 @@
 //! What a cut leaves of the fine twigs. A twig is laid from its limb's key at
 //! every drawing, so the cut leaves two records beside the limbs: where each
-//! twig it met ends, and the share of its shoots each limb keeps. The region
+//! twig it met ends, and the share of its foliage each limb keeps. The region
 //! is not kept, since the limbs move with the seasons and with growth.
 use super::arena::{mark_main_stem, Arena, Cohort, Segment};
 use super::convert::LimbWood;
@@ -80,6 +80,18 @@ impl Arena {
             return whole;
         }
         round_half_up_u32(share * f64::from(whole))
+    }
+
+    /// The share of its foliage segment `i` keeps where a cut leaves its twigs the
+    /// share `left` of theirs. A crown at its apex, the share `fronds` of what it
+    /// bore whole, is the more of what an earlier cut left it, and loses nothing.
+    pub(super) fn kept(&self, i: usize, fronds: f64, left: f64) -> f64 {
+        let fronds = if fronds > 0.0 {
+            (fronds / self.trim_share(i)).min(1.0)
+        } else {
+            0.0
+        };
+        fronds + (1.0 - fronds) * left
     }
 
     pub(super) fn seg_twig_ends(&self, i: usize) -> &[TwigEnd] {
@@ -301,11 +313,19 @@ impl Stops<'_, '_> {
 }
 
 /// The foliage a limb's lengths of twig, each a weight and its metres, have room
-/// for, up to one factor for the limb: by weight, and as far as needles are kept
-/// by `bears_by`, which the weight of other leaves holds already.
+/// for, up to one factor for the limb: by `bears_by`, which a weight holds as far
+/// as leaves are shed each year.
 pub(super) fn foliage(lengths: impl Iterator<Item = (f64, f64)>, traits: &Traits) -> f64 {
     let kept = leaf_persistence(traits);
-    let room = |(weight, ds)| weight * (1.0 - kept + kept * bears_by(traits, ds));
+    let room = |(weight, ds)| {
+        let by = bears_by(traits, ds);
+        let held = kept + (1.0 - kept) * by;
+        if held > 0.0 {
+            weight * by / held
+        } else {
+            0.0
+        }
+    };
     lengths.map(room).sum()
 }
 
@@ -555,7 +575,7 @@ pub(super) fn trim(
         let apex = s.terminal_alive() && !is_main.is_empty() && is_main[i];
         let wide = 2.0 * (s.section / std::f64::consts::PI).sqrt();
         let fronds = traits.rosette_share(s.length, wide, apex, &ModelConstants::default());
-        let kept = fronds + (1.0 - fronds) * has / had;
+        let kept = arena.kept(i, fronds, has / had);
         thin_twigs(arena, i, kept);
         arena.trim_to(i, kept);
         wounds.push((i, 1.0 - has / had));

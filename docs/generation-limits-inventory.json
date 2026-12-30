@@ -10435,6 +10435,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trim.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The fronds at a limb's apex are at most all of what earlier cuts left it, where the limb has grown since; it limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trim.rs",
     "site": "if share = = 0 . 0 & & region . first_way ( a , b ) < = hidden * scale {",
     "classification": "algorithm",
     "reason": "A cut that meets only the part of a twig hidden in its bearer takes nothing; it limits no growth."

@@ -169,7 +169,7 @@ This is for a leaf you make with `leafletJoin` above 0. No named tree changes by
 - **A limb cut right at a fork ends in a closed face** as wide as it was drawn.
 - **No shoot or twig is lost** because the saw met only the hidden foot of its limb.
 - **A sawn face shows the rings of its own limb,** not those of one beside it.
-- **A cut tree no longer grows millions of tiny leaves on a stub.** A twig sawn off just past its joint bore the leaves of a whole shoot, as specks. It hit about one young birch in 20 cut at 1 m, in 0.7.0 as well.
+- **A cut tree no longer grows millions of leaves too small to see.** A twig sawn off just past its joint bore the leaves of a whole shoot, as specks: a young birch of 8,000 leaves came to 4.4 million, in 0.7.0 as well. Such a stub now dies back, so a tree cut almost bare may take a year longer to grow its leaves back.
 - **A thorny limb ends in a point.** This alone changes a tree that was never cut.
 - **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` gives the counts and names seeds that show it.
 
