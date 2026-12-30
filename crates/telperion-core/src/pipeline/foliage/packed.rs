@@ -429,5 +429,7 @@ fn half_value(bits: u16) -> f32 {
     f32::from_bits(sign | ((exponent + 112) as u32) << 23 | (mantissa << 13))
 }
 
+#[cfg(all(test, feature = "geometry"))]
+mod key_tests;
 #[cfg(test)]
 mod tests;
