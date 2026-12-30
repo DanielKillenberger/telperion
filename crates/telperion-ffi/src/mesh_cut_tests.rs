@@ -328,13 +328,28 @@ fn the_capsules_of_a_cut_run_stay_on_their_side() {
 }
 
 /// A shoot sawn within the trunk's face shows no face of its own. Its colliders
-/// stay on their sides, and no wood is lost or weighed twice.
+/// stay on their sides, however rough that face is, and no wood is lost or
+/// weighed twice.
 #[test]
 fn a_foot_hidden_in_the_stump_is_parted_like_any_limb() {
+    let kinds = [
+        TELPERION_CUT_TOOL_CHAINSAW,
+        TELPERION_CUT_TOOL_AXE,
+        TELPERION_CUT_TOOL_BREAK,
+    ];
+    for kind in kinds {
+        let mut tool = unsafe { std::mem::zeroed() };
+        let named = unsafe { telperion_cut_tool(kind, &mut tool) };
+        assert_eq!(named, TelperionStatus::Ok);
+        a_foot_is_parted(&tool);
+    }
+}
+
+fn a_foot_is_parted(tool: &TelperionCutTool) {
     let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
     let grown = Grown::seeded("oregon-white-oak", &[], 25, 1);
     let whole = grown.seasonal();
-    let halves = cut(&whole, &grown, &saw([0., 0.77, 0.], [0., -1., 0.])).unwrap();
+    let halves = cut_with(&whole, &grown, &saw([0., 0.77, 0.], [0., -1., 0.]), tool).unwrap();
     let [stump, piece] = [0, 1].map(|k| halves[k].cut.as_ref().unwrap());
     let fell = piece.fell.as_ref().unwrap();
     assert!(!fell.parting.feet.is_empty(), "no shoot is hidden there");
