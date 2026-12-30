@@ -6,6 +6,7 @@ use crate::{
     pipeline::{
         clothe, drawn, foliage::Axil, skeleton, stage, FieldRequest, GrowInput, Inputs, Request,
     },
+    pipeline::surface::{curve, middle, CurvePoint},
     presets::Preset,
     tree::Tree,
     Family,
@@ -174,27 +175,27 @@ fn the_pose_rows_leave_every_petiole_on_its_twig() {
         let (tree, _, placed, owners) = leaves(&f, &tree);
         let step = placed.reference.step().length();
         let mut off = 0_f64;
-        let mut goes_on = vec![vec![]; tree.nodes.len()];
-        for (n, node) in tree.nodes.iter().enumerate() {
-            let from = node.parent.map(|p| p as usize);
-            let from = from.filter(|&p| tree.nodes[p].branch == node.branch);
-            from.into_iter().for_each(|p| goes_on[p].push(n));
+        let wood = curve(&tree, 1., &f.surface).unwrap();
+        // The wood drawn on the way to each node.
+        let spans = wood.runs.iter().flat_map(|r| wood.run_points(r).windows(2));
+        let key = |at: Vec3| [at.x, at.y, at.z].map(|v| (v * 1e7).round() as i64);
+        let mut ways = std::collections::HashMap::<_, Vec<_>>::new();
+        for w in spans {
+            ways.entry(key(w[1].centre)).or_default().push(w);
         }
         for (&leaf, &node) in placed.leaves.iter().zip(&owners) {
-            let tip = &tree.nodes[node as usize];
-            let foot = tree.nodes[tip.parent.unwrap() as usize].position;
-            let along = tip.position - foot;
-            let at = placed.reference.position(leaf) - foot;
-            let share = (at.dot(along) / along.length_squared()).clamp(0., 1.);
-            // Between two straight internodes the wood is drawn bowed, by as
-            // much as each turns from the way between.
-            let turn = |way: Vec3| way.normalized().cross(along).length();
-            let before = tree.nodes[tip.parent.unwrap() as usize].parent;
-            let before = before.map_or(0., |n| turn(foot - tree.nodes[n as usize].position));
-            let after = goes_on[node as usize].iter();
-            let after = after.map(|n| turn(tree.nodes[*n].position - tip.position));
-            let bow = (before + after.fold(0., f64::max)) * 4. / 27.;
-            off = off.max((at - along * share).length() - bow);
+            let at = placed.reference.position(leaf);
+            let ways = &ways[&key(tree.nodes[node as usize].position)];
+            let far = |w: &&[CurvePoint]| {
+                let on = |k: usize| middle(&w[0], &w[1], k as f64 / 64.);
+                let to = |k: usize| {
+                    let (from, way) = (on(k), on(k + 1) - on(k));
+                    let share = (at - from).dot(way) / way.length_squared();
+                    at.distance(from + way * share.clamp(0., 1.))
+                };
+                (0..64).map(to).fold(f64::MAX, f64::min)
+            };
+            off = off.max(ways.iter().map(far).fold(f64::MAX, f64::min));
         }
         assert!(off <= step, "a petiole {off} m off its twig");
         let scales = placed.leaves.iter().map(|&l| placed.reference.scale(l));

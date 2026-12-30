@@ -156,6 +156,12 @@ pub struct Curve {
     pub joints: super::twig_joint::Joints,
 }
 
+/// The middle of the wood drawn between two points of a run, `t` of the way.
+#[cfg(test)]
+pub(crate) fn middle(a: &CurvePoint, b: &CurvePoint, t: f64) -> crate::math::Vec3 {
+    tessellate::plan::hermite(a, b, t).centre
+}
+
 /// The curve of a solved tree: the sweep's samples and frames, run by run in
 /// the order the wood draws them.
 #[allow(dead_code)]

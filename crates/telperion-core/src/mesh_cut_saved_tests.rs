@@ -3,7 +3,7 @@ use super::*;
 use crate::over_seeds::{over_seeds, worst_of};
 use crate::presets::{self, Family};
 use crate::surface::{Curve, Saw};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 /// All that lies above `y`.
 fn above(y: f64) -> Solid {
@@ -107,12 +107,6 @@ fn missing<'a>(parted: &'a Curve, again: &Curve) -> Vec<&'a Saw> {
     gone
 }
 
-/// In how many places leaves stand: those of one joint go with it together.
-fn places(leaves: &[Vec3]) -> usize {
-    let near = |p: &Vec3| [p.x, p.y, p.z].map(|v| (v * 1e4).round() as i64);
-    leaves.iter().map(near).collect::<HashSet<_>>().len()
-}
-
 fn birch(age: f64) -> Family {
     let mut family = presets::by_identity("silver-birch").unwrap();
     family.age = age;
@@ -182,7 +176,7 @@ fn a_tree_cut_again_in_a_later_year_has_the_leaves_it_had() {
         let [(parted, _), (again, _)] = cut(tree, 22.0, &[3.3]);
         let (new, lost) = (alone(&again, &parted, 1e-3), alone(&parted, &again, 1e-3));
         let few = 1.0 + (parted.len() / 500) as f64;
-        let count = places(&parted).abs_diff(places(&again)) as f64;
+        let count = parted.len().abs_diff(again.len()) as f64;
         worst_of([count, new as f64 / few, lost as f64 / few])
     };
     over_seeds("a birch cut again", 24, 1.0, birch).holds(19, 8.0);

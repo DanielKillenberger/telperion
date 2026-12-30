@@ -21,8 +21,11 @@ fn nearest(curve: &Curve, at: Vec3) -> (f64, f64, &CurveRun) {
     on.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap()
 }
 
+/// Each leaf stands at a joint, or where it grew if the joint next to it has
+/// the leaves it takes; no joint has more. The same tree without joints says
+/// where its leaves grew.
 #[test]
-fn a_leaf_stands_where_its_shoot_has_a_joint() {
+fn a_leaf_stands_where_its_shoot_has_a_joint_with_room() {
     for preset in [
         Preset::SilverBirch,
         Preset::EuropeanBeech,
@@ -33,10 +36,25 @@ fn a_leaf_stands_where_its_shoot_has_a_joint() {
         let mut family = preset.parameters();
         family.age = 12.;
         let tree = mesh::drawn(&family).unwrap();
-        let (curve, leaves) = (&tree.curve, &tree.foliage.instances);
-        let step = (leaves.len() / 80).max(1);
-        for leaf in leaves.leaves.iter().step_by(step) {
-            let (far, along, run) = nearest(curve, leaves.reference.position(*leaf));
+        family.skeleton.twigs.twig.internode_length = 1e-3;
+        let even = mesh::drawn(&family).unwrap();
+        assert!(tree.curve.joints.high > 0. && even.curve.joints.high == 0.);
+        let places = |tree: &mesh::TreeMesh| {
+            let leaves = &tree.foliage.instances;
+            (0..leaves.len())
+                .map(|k| leaves.position(k))
+                .collect::<Vec<_>>()
+        };
+        let (curve, places, grew) = (&tree.curve, places(&tree), places(&even));
+        assert_eq!(places.len(), grew.len());
+        // The two crowns are held on grids of their own.
+        let grid = [&tree, &even].map(|t| t.foliage.instances.reference.step().length());
+        let moved = |at: Vec3| grew.iter().all(|p| p.distance(at) > grid[0] + grid[1]);
+        let set = 1 + curve.joints.paired.round() as usize;
+        let together = |at: Vec3| places.iter().filter(|p| p.distance(at) < 1e-6).count();
+        let (mut seated, mut asked) = (0, 0);
+        for &leaf in places.iter().step_by((places.len() / 80).max(1)) {
+            let (far, along, run) = nearest(curve, leaf);
             let points = curve.run_points(run);
             let shoot = Shoot {
                 foot: points[0].along,
@@ -44,8 +62,10 @@ fn a_leaf_stands_where_its_shoot_has_a_joint() {
                 whole: !run.cut,
             };
             let near = curve.joints.between(shoot, along - 0.05, along + 0.05);
-            let near = near.filter(|j| !j.ring).map(|j| (j.at - along).abs());
-            let off = near.fold(1., f64::min);
+            let near = near.filter(|j| !j.ring).map(|j| j.at);
+            let off = |at: &f64| (at - along).abs();
+            let joint = near.min_by(|a, b| off(a).total_cmp(&off(b)));
+            let at = joint.unwrap_or_else(|| panic!("{preset:?}: no joint by a leaf"));
             // A shoot is drawn from a little way inside its bearer, which
             // stretches the wood up to its first own node by as much.
             let sunk = along < points[1].along;
@@ -53,10 +73,28 @@ fn a_leaf_stands_where_its_shoot_has_a_joint() {
             // Between two rings the wood is drawn bowed; `attachment_tests` hold
             // a leaf to its bark.
             let thick = points.iter().map(|p| p.radius).fold(0., f64::max);
-            assert!(
-                far < thick && off < most,
-                "{preset:?}: {far} {off} of {most}"
-            );
+            assert!(far < thick, "{preset:?}: {far} off its wood");
+            asked += 1;
+            if moved(leaf) {
+                seated += 1;
+                let (off, there) = (off(&at), together(leaf));
+                assert!(off < most, "{preset:?}: {off} off its joint");
+                assert!(there <= set + 2, "{preset:?}: {there} at a joint");
+                continue;
+            }
+            if off(&at) < most {
+                continue;
+            }
+            let b = points.partition_point(|p| p.along < at);
+            let [a, b] = [&points[b.max(1) - 1], &points[b.max(1)]];
+            let place = a
+                .centre
+                .lerp(b.centre, (at - a.along) / (b.along - a.along));
+            let near = places.iter().filter(|p| p.distance(place) < thick + 1e-3);
+            let there = near.map(|&p| together(p)).max().unwrap_or(0);
+            assert!(there > 2, "{preset:?}: {there} at a joint by a loose leaf");
         }
+        println!("{preset:?}: {seated} of {asked} at joints");
+        assert!(3 * seated > asked);
     }
 }

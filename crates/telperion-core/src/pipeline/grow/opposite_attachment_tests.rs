@@ -475,55 +475,40 @@ fn carried_single_leaf_opposite_pairs_conserve_area_and_twist_decussate() {
         rel_area * 100.0
     );
 
-    // Verify paired leaves share exact world positions (Δp < 3 mm quantization) and opposite Y-axes!
-    let n = m1.foliage.instances.len();
-    assert!(n >= 40, "expected >= 40 leaves, got {n}");
-    let mut positions: Vec<Vec3> = (0..n).map(|i| m1.foliage.instances.position(i)).collect();
-    let mut y_dirs: Vec<Vec3> = (0..n)
-        .map(|i| {
-            let mat = m1.foliage.instances.matrix(i);
-            Vec3::new(f64::from(mat[4]), f64::from(mat[5]), f64::from(mat[6])).normalized()
-        })
-        .collect();
+    // Only the last leaf of a limb that bears an odd number has no mate, as on
+    // the same tree without joints.
+    f1.skeleton.twigs.twig.internode_length = 1e-3;
+    let even = mesh::drawn(&f1).unwrap();
+    assert!(m1.curve.joints.high > 0.0 && even.curve.joints.high == 0.0);
+    let (alone, odd) = (without_mate(&m1), without_mate(&even));
+    let leaves = m1.foliage.instances.len();
+    println!("{alone} of {leaves} without a mate, {odd} without joints");
+    assert!(leaves >= 40 && alone == odd && 10 * alone < leaves);
+}
 
-    // Instances are prefix-reordered (`order_prefix`), so match pairs by quantized position proximity!
-    let mut used = vec![false; n];
-    let mut paired = 0usize;
-    let mut opp_pairs_aligned = 0usize;
-    for i in 0..n {
-        if used[i] {
-            continue;
-        }
-        // Several pairs may share a joint: a leaf's own mate is the one across.
-        let near = ((i + 1)..n).filter(|&j| !used[j]);
-        let near = near.filter(|&j| positions[i].distance(positions[j]) < 0.005);
-        let across = |j: &usize| y_dirs[i].dot(y_dirs[*j]);
-        let best_j = near.min_by(|a, b| across(a).total_cmp(&across(b)));
-        if let Some(j) = best_j {
-            used[i] = true;
-            used[j] = true;
-            paired += 1;
-            // Two leaves on opposite sides, each leaning 0.6 along the twig:
-            // (0.6^2 - 1) / (0.6^2 + 1).
-            let dp = y_dirs[i].dot(y_dirs[j]);
-            if (dp + 0.64 / 1.36).abs() < 0.08 {
-                opp_pairs_aligned += 1;
-            }
+/// How many leaves of a tree in opposite pairs have no mate: one across the
+/// twig at the very same place, each of two having the other.
+fn without_mate(tree: &mesh::TreeMesh) -> usize {
+    let leaves = &tree.foliage.instances;
+    let grid = leaves.reference.step().length();
+    let side = |k: usize| {
+        let m = leaves.matrix(k);
+        Vec3::new(f64::from(m[4]), f64::from(m[5]), f64::from(m[6])).normalized()
+    };
+    let placed = (0..leaves.len()).map(|k| (leaves.position(k), side(k)));
+    let (mut left, mut alone) = (placed.collect::<Vec<_>>(), 0);
+    while let Some((at, side)) = left.pop() {
+        // Two leaves on opposite sides, each leaning 0.6 along the twig:
+        // (0.6^2 - 1) / (0.6^2 + 1).
+        let off = |mate: &(Vec3, Vec3)| (side.dot(mate.1) + 0.64 / 1.36).abs();
+        let here = (0..left.len()).filter(|&k| left[k].0.distance(at) <= grid);
+        let mate = here.min_by(|&a, &b| off(&left[a]).total_cmp(&off(&left[b])));
+        match mate.filter(|&k| off(&left[k]) < 0.08) {
+            Some(k) => drop(left.swap_remove(k)),
+            None => alone += 1,
         }
     }
-    let paired_share = (2 * paired) as f64 / n as f64;
-    assert!(
-        paired_share > 0.80,
-        "expected > 80% of carried leaves to sit in exact opposite pairs, got {:.1}% ({paired} pairs of {n})",
-        paired_share * 100.0
-    );
-    assert!(
-        opp_pairs_aligned as f64 / paired.max(1) as f64 > 0.90,
-        "expected > 90% of paired leaves at exact opposite insertion geometry ({opp_pairs_aligned}/{paired})"
-    );
-    // Keep vectors used so clippy stays clean.
-    positions.clear();
-    y_dirs.clear();
+    alone
 }
 
 #[test]

@@ -3,6 +3,7 @@ use crate::math::{Transcendental, Vec3};
 use crate::pipeline::surface::{distances, twig_joint::Shoot, Paths};
 use crate::tree::Tree;
 use crate::Result;
+use std::ops::Range;
 
 /// `side` turned about the wood along `tangent` by `turn`.
 pub(super) fn about(side: Vec3, tangent: Vec3, turn: f64) -> Vec3 {
@@ -23,11 +24,22 @@ pub(super) struct Seats<'a> {
     share: f64,
 }
 
-/// The joints of the last shoot asked for: its leaves come one after another.
+/// The leaves a short shoot bears together. A joint takes so many past what
+/// the arrangement sets there, until
+/// `.flow/specs/open/buds-that-stay-short-carry-a-tree-s-inner-leaves.md`
+/// gives them shoots of their own.
+const TUFT: u32 = 2;
+
+/// The joints of the shoots a limb's leaves were asked for on, and how many
+/// leaves each bears so far.
 #[derive(Default)]
-pub(super) struct Row {
-    of: Option<usize>,
-    joints: Vec<f64>,
+pub(super) struct Rows {
+    joints: Vec<(f64, u32)>,
+    /// The shoots, each with its share of `joints`.
+    of: Vec<(usize, Range<usize>)>,
+    /// The place of the last leaf, and whether its joint had room, where that
+    /// leaf still waits for the other of its pair: the two stand together.
+    alone: Option<(f64, bool)>,
 }
 
 /// Where a leaf stands: its node, its place, and how far it turns about the
@@ -36,6 +48,8 @@ pub(super) struct Seat {
     pub node: u32,
     pub at: Vec3,
     pub turn: f64,
+    /// Whether that is at a joint.
+    pub joint: bool,
 }
 
 impl<'a> Seats<'a> {
@@ -59,17 +73,15 @@ impl<'a> Seats<'a> {
     }
 
     /// Where a leaf set at `p` on the span that ends at `node` stands, or none
-    /// where a cut took that: at the nearest joint of its shoot. Every joint
-    /// takes what grew nearest to it, however much that is: a stopgap while a
-    /// shoot bears more leaves than it has joints, until
-    /// `.flow/specs/open/buds-that-stay-short-carry-a-tree-s-inner-leaves.md`.
-    /// Those that come together stand round their joint as they stood along
-    /// the wood.
-    pub fn seat(&self, row: &mut Row, node: u32, p: Vec3) -> Option<Seat> {
+    /// where a cut took that: at the nearest joint of its shoot, or where it was
+    /// set if that joint is full. Those that come together stand round their
+    /// joint as they stood along the wood. A flower takes no room of a leaf's.
+    pub fn seat(&self, rows: &mut Rows, node: u32, p: Vec3, leaf: bool) -> Option<Seat> {
         let own = Seat {
             node,
             at: p,
             turn: 0.,
+            joint: false,
         };
         let Some(paths) = &self.paths else {
             return Some(own);
@@ -82,20 +94,32 @@ impl<'a> Seats<'a> {
         let along = self.along[from] + share.max(0.) * (self.along[end] - self.along[from]);
         let run = paths.run_of(end);
         let path = paths.path(run);
-        if row.of != Some(run) {
-            row.of = Some(run);
-            self.set_out(row, path);
-        }
-        let joints = &row.joints;
+        let known = rows.of.iter().rposition(|row| row.0 == run);
+        let known = known.unwrap_or_else(|| {
+            self.set_out(rows, run, path);
+            rows.of.len() - 1
+        });
+        let joints = &mut rows.joints[rows.of[known].1.clone()];
         if joints.is_empty() {
             return Some(own);
         }
         // Each joint has the wood half-way to the next on either side.
         let past = joints
-            .partition_point(|&at| at < along)
+            .partition_point(|j| j.0 < along)
             .min(joints.len() - 1);
-        let k = past - usize::from(past > 0 && 2. * along < joints[past - 1] + joints[past]);
-        let half = |other: usize| 0.5 * (joints[k] + joints[other]);
+        let k = past - usize::from(past > 0 && 2. * along < joints[past - 1].0 + joints[past].0);
+        let set = 1 + self.tree.joints.paired.round() as u32;
+        let mate = rows.alone.filter(|last| (last.0 - along).abs() < 1e-9);
+        let room = mate.map_or(joints[k].1 < set + TUFT, |last| last.1);
+        if leaf {
+            joints[k].1 += u32::from(room);
+            rows.alone = mate.is_none().then_some((along, room));
+        }
+        if !room {
+            return Some(own);
+        }
+        let at = joints[k].0;
+        let half = |other: usize| 0.5 * (at + joints[other].0);
         let low = if k > 0 {
             half(k - 1)
         } else {
@@ -104,10 +128,10 @@ impl<'a> Seats<'a> {
         let high = if k + 1 < joints.len() {
             half(k + 1)
         } else {
-            joints[k] + self.tree.joints.apart
+            at + self.tree.joints.apart
         };
         let turn = ((along - low) / (high - low).max(1e-9)).clamp(0., 1.);
-        let b = path.partition_point(|&n| self.along[n] < joints[k]).max(1);
+        let b = path.partition_point(|&n| self.along[n] < at).max(1);
         if b == path.len() {
             return None;
         }
@@ -117,8 +141,9 @@ impl<'a> Seats<'a> {
             } else {
                 node
             },
-            at: p.lerp(self.on(path, b, joints[k]), self.share),
+            at: p.lerp(self.on(path, b, at), self.share),
             turn: turn * std::f64::consts::TAU * self.share,
+            joint: true,
         })
     }
 
@@ -142,7 +167,7 @@ impl<'a> Seats<'a> {
 
     /// Finds the joints of the shoot through `path` that stand clear of its
     /// bearer. A twig a saw went through has them where it had them.
-    fn set_out(&self, row: &mut Row, path: &[usize]) {
+    fn set_out(&self, rows: &mut Rows, run: usize, path: &[usize]) {
         let (tree, [foot, last]) = (self.tree, [path[0], path[path.len() - 1]]);
         let past = tree.past.binary_search_by_key(&(last as u32), |p| p.0);
         let past = past.map_or(0., |at| tree.past[at].1[2]);
@@ -156,8 +181,10 @@ impl<'a> Seats<'a> {
         };
         let hidden = tree.nodes[foot].radius.min(0.8 * (shoot.end - shoot.foot));
         let clear = tree.joints.between(shoot, shoot.foot + hidden, shoot.end);
-        row.joints.clear();
-        row.joints.extend(clear.filter(|j| !j.ring).map(|j| j.at));
+        let first = rows.joints.len();
+        let clear = clear.filter(|j| !j.ring).map(|j| (j.at, 0));
+        rows.joints.extend(clear);
+        rows.of.push((run, first..rows.joints.len()));
     }
 }
 

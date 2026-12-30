@@ -1726,8 +1726,8 @@ impl Crown<'_> {
         };
         // The twigs of both follow one order. The limb's own joints come last.
         let mut next = 0;
-        let mut lengths = Vec::with_capacity(spans.len());
-        for span in &spans {
+        let mut lengths = Vec::<Length>::with_capacity(spans.len());
+        for (i, span) in spans.iter().enumerate() {
             let id = twig(&tree, span);
             let [a, b] = span.endpoints(&tree);
             let wood = a.distance(b);
@@ -1742,6 +1742,22 @@ impl Crown<'_> {
                     (next - 1, share, [0.0, 1.0 / share])
                 })
             };
+            // Gone past a length that stands, on the same twig: where that
+            // length would have met it, over the bend between them.
+            let before = || {
+                let last = lengths.last().filter(|_| id.is_some())?;
+                let mut up = tree.nodes[span.node as usize].parent?;
+                let mut bend = 0.0;
+                if up != spans[i - 1].node {
+                    let joint = &tree.nodes[up as usize];
+                    up = joint.parent.filter(|&n| n == spans[i - 1].node)?;
+                    bend = joint.position.distance(tree.nodes[up as usize].position);
+                }
+                let each = (last.along[1] - last.along[0]) / last.wood;
+                let from = last.along[1] + bend * each;
+                Some((last.span? as usize, 0.0, [from, from + wood * each]))
+            };
+            let stands = stands.or_else(before);
             let (at, stands, along) = stands
                 .map_or((None, 0.0, [0.0, 1.0]), |(at, stands, along)| {
                     (Some(at as u32), stands, along)

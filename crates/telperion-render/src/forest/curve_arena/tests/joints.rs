@@ -76,7 +76,7 @@ fn a_twigs_joints_stand_where_the_reference_has_them_in_a_forest() {
         // The rings of a winter stand 1.6 mm apart, and nearly as high.
         let marks = |of: &[f32; 301]| -> Vec<usize> {
             let about = |k: usize| of[k - 4..of.len().min(k + 5)].iter().copied();
-            let high = |k: &usize| of[*k] > 0.0023 && of[*k] > 0.97 * about(*k).fold(0., f32::max);
+            let high = |k: &usize| of[*k] > 0.0022 && of[*k] > 0.97 * about(*k).fold(0., f32::max);
             (30..300).filter(high).collect()
         };
         let [is, was] = wood.each_ref().map(marks);

@@ -69,10 +69,6 @@ fn compare(
         .find(|&i| !matches(m - 1 - i, n - 1 - i))
         .unwrap_or(n.min(m) - front);
     if !same {
-        for part in [0.99999, 0.999999, 1.000001, 1.00001] {
-            let near = curve.tessellate(&curve_viewer(camera, size), 0.5 * scale * part, None);
-            println!("NEAR {part}: {} vertices", near.unwrap().radii.len());
-        }
         let off = |g: usize, c: usize| g.abs_diff(c) as f64 / c.max(1) as f64;
         assert!(
             off(m, n) <= 1e-3
