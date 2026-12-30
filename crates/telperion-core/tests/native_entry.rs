@@ -3,7 +3,7 @@
 //! data at any age through `mesh::GrowthSession`.
 use std::fmt::Write;
 use telperion_core::mesh::GrowthSession;
-use telperion_core::{params, presets::Preset};
+use telperion_core::{mesh, params, presets::Preset, Solid};
 
 const SEED: u32 = 7;
 
@@ -81,4 +81,29 @@ fn different_seeds_grow_different_trees() {
     let b = with_seed(8);
     assert_ne!(a.0, b.0, "wood differs by seed");
     assert_ne!(a.1, b.1, "leaves differ by seed");
+}
+
+#[test]
+fn a_session_hands_out_the_tree_it_draws_with_its_cuts() {
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.skeleton.seed = SEED;
+    family.age = 20.0;
+    let mut session = GrowthSession::begin(family.clone()).expect("begun");
+    session.grow_to(20.0).expect("grown");
+    let whole = session.tree(20.0).expect("the tree");
+    let (alone, _) = mesh::drawn_with_tree(&family).expect("the same tree at once");
+    assert!(whole == alone, "the tree a build of the family draws");
+
+    let top = |tree: &telperion_core::tree::Tree| {
+        let heights = tree.nodes.iter().map(|n| n.position.y);
+        heights.fold(0.0, f64::max)
+    };
+    let half = 0.5 * top(&whole);
+    let above = [([0.0, half, 0.0], [0.0, -1.0, 0.0])];
+    let above = Solid::from_world([0.0; 3], 0.0, &above);
+    session.cut(&above).expect("cut");
+    let left = session.tree(20.0).expect("what is left");
+    assert!(!left.faces.is_empty(), "the saw's faces");
+    let over = top(&left) - half;
+    assert!(over < 0.05, "wood {over} m past the cut");
 }
