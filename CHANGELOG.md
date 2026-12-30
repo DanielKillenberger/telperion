@@ -6,7 +6,8 @@
 
 **Yews, sequoias, cypresses and cedars grow a fuller crown.** Their leaves lie over one another on the shoot. The tree counted every one in full, took its crown for closed and was drawn too thin. You change no code. `fineShootLeafM2` now says what a shoot's leaves cover, and as many are drawn as cover it.
 
-- **Every tree grows the same wood as before.** Saved trees and links open unchanged.
+- **Every tree grows the same wood as before.** Saved trees and links still open.
+- **A tree you saved or shared may look fuller than it did,** conifers above all: a hinoki bears about three times the leaf. No number in it changed. For less leaf, lower its `fineShootLeafM2`; that changes how the tree grows too.
 - **More leaf is drawn where leaves overlap:** three times as much on a hinoki or a red cedar, twice on a giant sequoia, a third more on a rubber tree or an umbrella thorn, a tenth more on a Scots pine, under 4 % on a broadleaf whose leaves lie apart.
 - **A full crown costs more to draw** than an open one.
 
