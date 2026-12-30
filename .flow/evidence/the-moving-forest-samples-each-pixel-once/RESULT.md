@@ -170,3 +170,21 @@ The near map ran 241 times instead of 391. Its mean cost fell from
 At frames 190 and 301 respectively, 0.009% and 0.007% of pixels
 changed by over eight codes in any channel. The water and the
 turn still read the same by eye. No extra target.
+
+### Smaller reflection
+
+Keep a 480 × 270 mirror at 1440p in the single-sample woodland.
+The main image remains 2560 × 1440. Reduce the outer filter weights
+as in the trial to keep highlights. Both guards passed.
+
+| Change | GPU median / p95 ms | Over 20 ms | Driver / renderer MB | Load | Bank / earlier window |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alternate near map and smaller reflection | 17.439 / 19.510 | 2 | 1644 / 1365 | 39.4–41.1 | 1406 / 90 |
+
+Mean reflection time fell from 1.393 to 0.816 ms. Highlights remain
+visible. In the water at (400,1120) 304 × 240, the same block measure
+gives 6754 reversals against the accepted trial's 6714. This is much
+more active than the larger reflection (1595). The wider bank window
+includes water too. The turn's full-frame reversal RMS was 9.45 codes
+against 9.41 before the smaller reflection. The moving water remains
+a trade-off. The fully turned view retained its trunk edges.

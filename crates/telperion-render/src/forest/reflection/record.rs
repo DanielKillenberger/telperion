@@ -11,7 +11,7 @@ use crate::{
     Camera, SceneRow,
 };
 
-/// What the creek's mirror sees this frame: the mirrored eye, its half-size
+/// What the creek's mirror sees this frame: the mirrored eye, its reduced
 /// viewport, and every tree's batched tier and foliage prefix under that view.
 pub(in crate::forest) struct MirrorPlan {
     pub(in crate::forest) camera: Camera,
@@ -39,19 +39,26 @@ impl ForestRenderer {
             mw = ((f64::from(mw) * scale).round() as u32).max(1);
             mh = ((f64::from(mh) * scale).round() as u32).max(1);
         }
-        let size = (mw, mh);
+        // The single-sample woodland integrates its rippled image in time.
+        // Halve each side and the independent crown prefix together.
+        let smaller = self.samples() == 1 && self.scene.bank_side != 0.;
+        let size = if smaller {
+            ((mw / 2).max(1), (mh / 2).max(1))
+        } else {
+            (mw, mh)
+        };
         let aspect = crate::pass::aspect_of(size);
         let planes = crate::select::frame::planes(&mirror_cam.view_projection(aspect));
         let ppm = crate::select::frame::pixels_per_metre(
             f64::from(size.1.max(1)),
             mirror_cam.field_of_view,
         );
-        // Water ripples soften mirrored crowns: use 35% of the normal prefix
+        // Water ripples soften mirrored crowns: reduce the normal prefix
         // for trees not drawn from the shared batched table in the main view
         // (steady Heroes and main-view-culled trees overhanging the creek);
         // main-view-visible Mid/Far trees reuse their shared `gpu_table` prefix
         // so `scale_inv` always matches the packed leaf count.
-        let mirror_scale = 0.35_f32;
+        let mirror_scale = if smaller { 0.175_f32 } else { 0.35_f32 };
         let mid_prefix = Some((self.policy.mid_prefix * mirror_scale).clamp(1e-4, 1.0));
         let n = self.trees.len();
         let mut tiers = Vec::with_capacity(n);

@@ -2,7 +2,7 @@
 // through it and the valley's mirrored picture on it. Composed in front of
 // `forest_terrain.wgsl`, whose noise bands, pebbles and shading call it.
 
-/// The creek's mirror (fn-393): the half-size picture of the valley seen
+/// The creek's mirror (fn-393): the reduced picture of the valley seen
 /// from under the water's plane, and how to read it: the frame's inverse
 /// size in `x, y`, whether the picture was drawn this frame in `z`, and the
 /// water's height in `w`.
@@ -73,7 +73,8 @@ fn creek_reflection(uv: vec2f, blur: f32) -> vec3f {
     let f = fract(pos);
     let origin = floor(pos) + 0.5;
     // Pull the outer weights back into the centre pair near the shore.
-    let spread = smoothstep(0.0, 1.65, blur) / 16.0;
+    // A texel twice as wide carries four times the filter variance.
+    let spread = smoothstep(0.0, 1.65, blur) / select(16.0, 64.0, u.sky.w < 0.0);
     let left = 5.0 - 4.0 * f;
     let right = 1.0 + 4.0 * f;
     let centre = 1.0 - 6.0 * spread;
