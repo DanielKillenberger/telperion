@@ -90,7 +90,7 @@ mod uncapped_tests;
 pub(crate) use budburst::opening;
 #[cfg(feature = "geometry")]
 pub(crate) use budburst::{dated, flowered};
-pub(crate) use budburst::{remember, springs};
+pub(crate) use budburst::{flowers, remember, springs};
 #[cfg(feature = "geometry")]
 pub(crate) use convert::flowering_share;
 #[cfg(feature = "geometry")]

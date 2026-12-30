@@ -1243,6 +1243,8 @@ mod fork_tests;
 #[cfg(test)]
 mod hop_tests;
 #[cfg(test)]
+mod kept_tests;
+#[cfg(test)]
 mod notch_tests;
 #[cfg(test)]
 mod scales_tests;

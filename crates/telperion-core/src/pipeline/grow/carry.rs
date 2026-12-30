@@ -464,9 +464,9 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
 }
 
 /// Makes `seedling`, a session of the same family just begun, the tree that
-/// was written, and returns its small part.
-pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Small> {
-    let (s, from) = (seedling, &mut from);
+/// was written, and returns its small part. What follows it stays in `from`.
+pub(crate) fn read(seedling: &mut GrowthSession, from: &mut &[u8]) -> Result<Small> {
+    let s = seedling;
     s.age = Plain::get(from);
     s.alive = Plain::get(from);
     s.stocks = Plain::get(from);

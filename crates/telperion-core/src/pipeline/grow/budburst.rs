@@ -32,6 +32,20 @@ pub(super) fn closed(p: &BloomParams, phase: f64) -> bool {
     phase <= opening(p)
 }
 
+/// Whether a tree of `family` flowers at its ends, and along its shoots or on
+/// old wood.
+fn flowering(family: &Family) -> [bool; 2] {
+    let bloom = &family.bloom;
+    let ends = super::convert::flowering_share(&family.supernatural, bloom.flowering);
+    let along = bloom.lateral_flowering.max(bloom.old_wood_flowering);
+    [ends > 0., along > 0.]
+}
+
+/// Whether a tree of `family` flowers anywhere, so that fruit can hang on it.
+pub(crate) fn flowers(family: &Family) -> bool {
+    flowering(family).contains(&true)
+}
+
 /// Whether what flowered last year still hangs at `phase` of this one, whose
 /// flowers are not open yet.
 #[cfg(feature = "geometry")]
@@ -45,14 +59,14 @@ fn hangs(_: &BloomParams, _: f64) -> bool {
 }
 
 /// Whether last year's fruit may hang at `phase` on a tree whose buds are open.
-pub(super) fn outlasts(p: &BloomParams, phase: f64) -> bool {
-    !closed(p, phase) && hangs(p, phase)
+pub(super) fn outlasts(p: &BloomParams, phase: f64, flowers: bool) -> bool {
+    !closed(p, phase) && flowers && hangs(p, phase)
 }
 
 /// Whether a limb still carries its twigs as last summer laid them: until its
 /// new shoots have their length, and as long as last year's fruit hangs there.
-pub(super) fn keeps(p: &BloomParams, phase: f64) -> bool {
-    !closed(p, phase) && (elongation(p, phase) < 1. || hangs(p, phase))
+pub(super) fn keeps(p: &BloomParams, phase: f64, flowers: bool) -> bool {
+    !closed(p, phase) && (elongation(p, phase) < 1. || outlasts(p, phase, flowers))
 }
 
 /// What a tree of `family` is to remember of a summer when its buds open: how
@@ -60,9 +74,8 @@ pub(super) fn keeps(p: &BloomParams, phase: f64) -> bool {
 /// that day.
 pub(crate) fn remember(family: &Family) -> Option<Remember> {
     let bloom = &family.bloom;
-    let tips = super::convert::flowering_share(&family.supernatural, bloom.flowering);
-    let along = bloom.lateral_flowering.max(bloom.old_wood_flowering) > 0.;
-    let fruit = hangs(bloom, opening(bloom)) && (along || tips > 0.);
+    let [_, along] = flowering(family);
+    let fruit = flowers(family) && hangs(bloom, opening(bloom));
     let twigs = family.traits.to_traits().cauline_frac > 0.;
     (fruit || twigs).then_some(Remember {
         fruit,

@@ -294,13 +294,24 @@ impl RestingSession {
             store: "carried tree",
             needed: self.session.inner.held() as u64,
         })?;
-        pipeline::grow::carry::write(&self.session.inner, small)
+        let mut state = pipeline::grow::carry::write(&self.session.inner, small)?;
+        let at = self.session.at.to_le_bytes();
+        state.try_reserve(at.len()).map_err(|_| Error::Memory {
+            store: "carried tree",
+            needed: at.len() as u64,
+        })?;
+        state.extend(at);
+        Ok(state)
     }
 
-    /// The tree of `family` that `carried` wrote.
-    pub fn taken(family: Family, state: &[u8]) -> Result<Self> {
+    /// The tree of `family` that `carried` wrote. One written before it wrote
+    /// the day too is cut as on the day of the family's age.
+    pub fn taken(family: Family, mut state: &[u8]) -> Result<Self> {
         let mut session = GrowthSession::begin(family)?;
-        let small = pipeline::grow::carry::read(&mut session.inner, state)?;
+        let small = pipeline::grow::carry::read(&mut session.inner, &mut state)?;
+        if let Some(at) = state.first_chunk() {
+            session.at = f64::from_le_bytes(*at);
+        }
         Ok(Self {
             session,
             small: Some(small),
@@ -513,7 +524,8 @@ impl GrowthSession {
         detail: pipeline::Detail,
         owners: Option<&mut Vec<(u32, f64)>>,
     ) -> Result<(Family, crate::tree::Tree)> {
-        let forgot = self.inner.arena().autumn.is_none();
+        // Before its first spring it has no summer to remember.
+        let forgot = self.inner.committed() > 0 && self.inner.arena().autumn.is_none();
         if season.keeps && forgot && pipeline::grow::remember(&self.family).is_some() {
             return Err(Error::InvalidInput(
                 "a spring day of a tree stepped past it",

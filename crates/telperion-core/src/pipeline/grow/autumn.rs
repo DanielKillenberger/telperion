@@ -167,6 +167,12 @@ impl Autumn {
         let wood = summer_limbs(arena, pose, age, traits, &ask.canopy)?;
         let crown = (age, ask.canopy.cauline_stem_share, reach);
         let lengths = lengths(arena, pose, light, wood, crown, traits, limbs)?;
+        let paired = traits.opposite_branching > 0.;
+        // A limb counts at most 32,767 shoots; past it the lengths would shift.
+        let own = |limb: &Bore| slots(usize::from(limb.shoots / 2), paired);
+        if bore.iter().map(own).sum::<usize>() != lengths.len() {
+            return Err(Error::InvalidInput("more shoots on a limb than it counts"));
+        }
         Ok(Self {
             reach,
             flowered: match ask.fruit {
@@ -175,7 +181,7 @@ impl Autumn {
             },
             bore,
             lengths,
-            paired: traits.opposite_branching > 0.,
+            paired,
             cut: None,
         })
     }
@@ -262,15 +268,16 @@ fn flowered(arena: &Arena, light: &LightField, along: bool) -> Result<Vec<Flower
     Ok(all)
 }
 
-/// Where each segment stands now that had the key at its place in `before`: a
-/// year drops the dead and keeps the rest in their order.
-fn moved(before: &[u64], arena: &Arena) -> Vec<u32> {
+/// Fills `places`, which has the room, with where each segment stands now that
+/// had the key at its place in `before`: a year drops the dead and keeps the
+/// rest in their order.
+fn moved(before: &[u64], arena: &Arena, places: &mut Vec<u32>) {
     let mut now = arena.segs.iter().zip(0..).peekable();
     let place = |key: &u64| {
         now.next_if(|(s, _)| s.key == *key)
             .map_or(u32::MAX, |at| at.1)
     };
-    before.iter().map(place).collect()
+    places.extend(before.iter().map(place));
 }
 
 impl GrowthSession {
@@ -287,9 +294,12 @@ impl GrowthSession {
         let mut autumn = Autumn::of(arena, light, laws, &pose, ask)?;
         let mut keys = room(arena.segs.len())?;
         keys.extend(arena.segs.iter().map(|s| s.key));
+        // The memory it takes is refused before the year is grown.
+        let mut places = room(keys.len())?;
         drop(pose);
         self.try_grow_to(years)?;
-        autumn.follow(&moved(&keys, self.arena()));
+        moved(&keys, self.arena(), &mut places);
+        autumn.follow(&places);
         self.arena.autumn = Some(Arc::new(autumn));
         Ok(())
     }

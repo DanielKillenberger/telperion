@@ -351,6 +351,7 @@ fn twigs_on_limbs(
     (limbs, twigs)
 }
 
+#[cfg(feature = "geometry")]
 #[test]
 fn incremental_growth_session_and_within_year_unfolding() {
     use crate::mesh::{self, GrowthSession};
@@ -435,8 +436,8 @@ fn incremental_growth_session_and_within_year_unfolding() {
         core.try_grow_to(12).unwrap();
         let sagged = core.try_sag().unwrap();
         let grow_in = GrowInput::of(&spruce).unwrap();
-        let pose_early = SeasonPose::annual(11.80, &Default::default(), traits.leaf_years);
-        let pose_late = SeasonPose::annual(11.88, &Default::default(), traits.leaf_years);
+        let pose_early = SeasonPose::annual(11.80, &Default::default(), traits.leaf_years, false);
+        let pose_late = SeasonPose::annual(11.88, &Default::default(), traits.leaf_years, false);
         let t_early = tree_from_parts(
             core.arena(),
             core.last_light(),

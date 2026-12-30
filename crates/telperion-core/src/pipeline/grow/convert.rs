@@ -277,7 +277,14 @@ impl SeasonPose {
         }
     }
 
-    pub fn annual(at: f64, p: &crate::foliage::BloomParams, leaf_years: f64) -> Self {
+    /// A tree of `p` at the age `at`, whose leaves live `leaf_years` and which
+    /// `flowers` or does not.
+    pub fn annual(
+        at: f64,
+        p: &crate::foliage::BloomParams,
+        leaf_years: f64,
+        flowers: bool,
+    ) -> Self {
         let tau = p.phase(at);
         let ramp = |start: f64, end: f64| {
             let t = ((tau - start) / (end - start)).clamp(0., 1.);
@@ -310,8 +317,8 @@ impl SeasonPose {
             },
             colouring,
             passed: dated(at, p) - f64::from(springs(at, p)) + 1.,
-            outlasting: outlasts(p, tau),
-            keeps: keeps(p, tau),
+            outlasting: outlasts(p, tau, flowers),
+            keeps: keeps(p, tau, flowers),
         }
     }
 
