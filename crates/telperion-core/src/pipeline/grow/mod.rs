@@ -54,6 +54,7 @@ mod spray_lod;
 #[cfg(feature = "geometry")]
 mod spray_sparse;
 mod storage;
+mod strength;
 mod thorn;
 mod trait_curves;
 mod traits;

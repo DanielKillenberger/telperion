@@ -7,7 +7,7 @@ use super::{
     crown::Crown,
     fit::{Fit, Own},
     solid::Solid,
-    solved,
+    solve::{tapered, Tapered},
 };
 use crate::{
     foliage::{Element, Instances},
@@ -135,10 +135,10 @@ pub fn crown_levels(
         true => PASSING,
         false => QUICK,
     };
-    let empty = Cover::new(middle, reach, 0.25, look);
+    let empty = Cover::new(middle, reach, 0.25, look).leaning();
     let mut cover = empty.clone();
     crown.cover(std::slice::from_mut(&mut cover));
-    let whole = cover.area();
+    let whole = cover.bands();
     let boxes = crown.boxes(at, 0.0);
     let (size, mut groups) = finest(&boxes, sides.length(), request.most.max(1));
     let (mut sizes, mut wider) = (Vec::<Vec<_>>::new(), size);
@@ -154,16 +154,17 @@ pub fn crown_levels(
     }
     let order = boxes.into_order();
     crown.reached(&order, &mut sizes, &stamp);
-    let (mut size, mut wide) = (size, 1.0);
+    let (mut size, mut wide) = (size, Tapered::even(1.0));
     let mut levels = Vec::new();
     for groups in sizes {
         let fits: Vec<_> = groups.iter().map(|g| crown.stood(&g.1, &stamp)).collect();
-        wide = solved(whole, &empty, wide, &|wide, cover| {
-            fits.iter()
-                .for_each(|fit| fit.widened(wide).cover(&stamp.solid, stamp.held, cover));
+        let drawn = |fit: &Fit, wide: &Tapered| fit.widened(wide.at(empty.band(fit.middle)));
+        wide = tapered(whole, &empty, wide, &|wide, cover| {
+            let pieces = fits.iter().map(|fit| drawn(fit, wide));
+            pieces.for_each(|fit| fit.cover(&stamp.solid, stamp.held, cover));
         });
         let piece = |(group, fit): (&(Range<usize>, _), &Fit)| {
-            crown.stamped(&order[group.0.clone()], group, &fit.widened(wide))
+            crown.stamped(&order[group.0.clone()], group, &drawn(fit, &wide))
         };
         levels.push(CrownLevel {
             size,
@@ -198,7 +199,7 @@ fn finest(boxes: &Boxes, across: f64, most: usize) -> (f64, Vec<Range<usize>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{mesh, presets::Preset};
+    use crate::{mesh, pipeline::steps::cover::CLOSE, presets::Preset};
 
     fn spruce() -> mesh::TreeMesh {
         let mut f = Preset::NorwaySpruce.parameters();
@@ -244,6 +245,53 @@ mod tests {
                 assert_eq!(at, wide.leaves.end);
             }
             assert!(fine.next().is_none());
+        }
+    }
+
+    /// Its wide groups are as wide as the whole crown. With one width for all,
+    /// solved on a grid its upright edges fell on alike in every row, they hid
+    /// 0.69 to 0.84 of what the leaves do up its middle and twice to three
+    /// times as much at its tip.
+    #[test]
+    fn a_slim_crown_keeps_its_breadth_at_every_height_and_size() {
+        let json = include_str!(
+            "../../../../telperion-render/src/forest/far_cover/italian-cypress.family.json"
+        );
+        let family = crate::params::saved::read(json.as_bytes()).unwrap();
+        let tree = mesh::drawn(&family).unwrap();
+        let (element, leaves) = (&tree.foliage.element, &tree.foliage.instances);
+        let drawn = coarsest(element);
+        let got = crown_levels(element, drawn, leaves, asked(leaves.len() * 3 / 10, 4));
+        let crown = Crown::new(element, leaves, 0).unwrap();
+        let (low, high) = extent(crown.middles());
+        let views = [0.15, 0.3, 0.45, 0.6, 0.75].map(|up| {
+            let empty = Cover::new(low.lerp(high, up), 1.0, 0.1, CLOSE);
+            let mut all = empty.clone();
+            crown.cover(std::slice::from_mut(&mut all));
+            (empty, all.area())
+        });
+        assert_eq!(got.levels.len(), 4);
+        for level in &got.levels {
+            let shares = views.each_ref().map(|(empty, all)| {
+                let mut seen = empty.clone();
+                for piece in &level.pieces {
+                    let points: Vec<_> = (element.positions.iter())
+                        .map(|p| {
+                            let own = [p.x, p.y, p.z];
+                            (0..3).fold(piece.at, |at, k| {
+                                at + piece.turn[k] * (piece.by[k] * own[k])
+                            })
+                        })
+                        .collect();
+                    seen.triangles(&points, drawn, crown.cutout());
+                }
+                seen.area() / all
+            });
+            println!("groups of {:.3} m: {shares:.2?}", level.size);
+            assert!(
+                shares.iter().all(|s| (0.88..=1.12).contains(s)),
+                "{shares:?}"
+            );
         }
     }
 

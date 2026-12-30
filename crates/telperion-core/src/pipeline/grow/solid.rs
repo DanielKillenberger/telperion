@@ -177,6 +177,33 @@ impl Solid {
         Some((share, SawPlane { normal, offset }))
     }
 
+    /// How far along a line that starts at a limb's foot it is out of the solid
+    /// for good, where it starts inside and is out within `reach` metres; else
+    /// its start. The foot stands within the bearer, a little beside the
+    /// bearer's own line, so a cut that only grazes it there takes no limb.
+    #[cfg(feature = "geometry")]
+    pub(crate) fn past_foot(&self, mut line: impl Iterator<Item = (Vec3, f64)>, reach: f64) -> f64 {
+        let Some((mut a, foot)) = line.next() else {
+            return 0.0;
+        };
+        let mut from = foot;
+        for (b, along) in line {
+            let [p, q] = [a, b].map(|v| to_growth([v.x, v.y, v.z], 0.0));
+            let on = self.span(p, std::array::from_fn(|k| q[k] - p[k]), 1.);
+            let Some((_, out)) = on.filter(|on| on.0 == 0.) else {
+                return from;
+            };
+            if from + (along - from) * out > foot + reach {
+                return foot;
+            }
+            if out < 1. {
+                return along;
+            }
+            (a, from) = (b, along);
+        }
+        foot
+    }
+
     /// Whether all of `points`, and all within `reach` of them, stand on the
     /// outer side of one face.
     pub(super) fn clears(&self, points: &[V3], reach: f64) -> bool {

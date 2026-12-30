@@ -31,7 +31,7 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
             (forest.coarser, far.coarser) = (coarser, coarser);
             let before = drawn(&mut far, &subject, distance);
             settle(&mut forest, &subject, distance);
-            forest.trees[0].detail_blend = 0.01;
+            forest.come_in(0.01);
             let after = drawn(&mut forest, &subject, distance);
             assert!((forest.trees[0].detail_blend - 0.01).abs() < 1e-6);
             let step = apart(&before, &after) / apart(&before, &bare);
@@ -119,7 +119,7 @@ fn glides(name: &str, subject: &Subject) -> Vec<(String, [f64; 2])> {
             let [least, most] = [two[0].min(two[1]), two[0].max(two[1])];
             for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
                 settle(&mut forest, subject, distance);
-                forest.trees[0].detail_blend = blend;
+                forest.come_in(blend);
                 let seen = drawn(&mut forest, subject, distance);
                 assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
                 draws_its_near_page(&forest, subject);
@@ -145,8 +145,10 @@ fn glides(name: &str, subject: &Subject) -> Vec<(String, [f64; 2])> {
 
 /// One walks slowly up to it: 14 m off, its own twigs and the finest gathered
 /// ones come in by a twentieth of the way at a time. Bare, it hid 11 % less half
-/// way when its gathered twigs hung loose, and 5 % less since (28 Dec 2026). Its
-/// near leaves arrive all at once, a fifth of the picture, with or without them.
+/// way when its gathered twigs hung loose, and 5 % less since (28 Dec 2026). In
+/// leaf the first twentieth moved 0.217 of the picture while its crown filled up
+/// at an even rate, and none moves over 0.148 since its groups' width changes
+/// evenly (`filled`; 30 Dec 2026).
 #[test]
 fn a_birch_one_walks_up_to_takes_no_step() {
     let (scene, distance) = (under(SUNS[0]), 14.0);
@@ -154,7 +156,7 @@ fn a_birch_one_walks_up_to_takes_no_step() {
         max_heroes: 0,
         ..gliding()
     };
-    for (leafed, arrives) in [(true, 0.25), (false, 0.03)] {
+    for leafed in [true, false] {
         let Some(mut subject) = Subject::grown(Preset::SilverBirch, 15.0) else {
             return;
         };
@@ -168,12 +170,12 @@ fn a_birch_one_walks_up_to_takes_no_step() {
         let mut forest = subject.stood(0.0, gliding(), scene);
         for twentieth in 0..=20 {
             settle(&mut forest, &subject, distance);
-            forest.trees[0].detail_blend = twentieth as f32 / 20.0;
+            forest.come_in(twentieth as f32 / 20.0);
             let after = drawn(&mut forest, &subject, distance);
             let step = apart(&before, &after) / apart(&before, &empty);
             let cover = hides(&after) / first;
             println!("leafed {leafed}, {twentieth}: a step of {step:.3}, cover {cover:.3}");
-            assert!(step < if twentieth == 0 { arrives } else { 0.16 });
+            assert!(step < if twentieth == 0 { 0.03 } else { 0.16 });
             assert!((0.93..=1.06).contains(&cover));
             before = after;
         }

@@ -12,6 +12,16 @@ You change no code, unless you draw autumn through the C interface. Every named 
 - **Play Year in the Studio grows the tree again from its seed**, in under a second for every named tree. The one you see stays until then.
 - **In C, `telperion_session_build_mesh` refuses an autumn or winter day** once the session has grown the spring after it. `telperion_session_build_seasonal_mesh` still draws it. [What to change](docs/migration-next.md).
 
+### Twigs of one branch differ in strength
+
+You change no code. The same seed grows a slightly different tree, a saved one too.
+
+- **A branch bears a few long, stout shoots among many short, thin ones**, and their ends are not all one width. All used to be nearly alike. Strength follows the light a shoot grows into, its place on its branch and its own draw. One that stands upright or grows out beyond the crown strays little from its species' length, so trees stay about as tall and as wide as they were, young ones too.
+- **A tree carries the same leaf area on about as much wood**, within 5 % of what it had. The Japanese maple has 5 to 7 % more leaves and the weeping willow 7 to 8 %, each a little smaller.
+- **A twig whose foot only grazes a cut stays**, on the tree you see and on the one grown again. The live cut took it and the regrown tree had it back.
+- **A slim tree keeps its breadth from afar.** In a forest a distant Italian cypress was drawn up to a third too narrow in the middle and too wide at its tip, so its bark showed through. Leaf groups are now sized height by height.
+- **Line of sight allows for leaves that crowd.** `telperion/sight` took the leaves in each cell of its grid as spread evenly, and so hid a little too much. Behind a birch at half its height the mean error falls from 0.070 to 0.064. Making a sight object takes 0.05 to 0.1 s longer for most trees, once a model, and less time than before for a palm; a question takes as long as before.
+
 ### Play starts at once in Unreal
 
 **A level with trees no longer stands still while they are made.** This is for the Unreal plugin. The trees are the same.

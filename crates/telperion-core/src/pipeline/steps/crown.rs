@@ -21,9 +21,11 @@ use crate::{
 use std::ops::Range;
 
 mod balance;
+mod join;
 mod lie;
 
 pub(super) use balance::{balance, Choice};
+use join::{join, Held};
 pub(super) use lie::Lie;
 
 /// The share whose multiples lie evenly between nought and one.
@@ -274,12 +276,18 @@ impl<'a> Crown<'a> {
         boxes
     }
 
-    /// Its groups at most `size` metres across.
-    pub(super) fn pieces(&self, size: f64) -> Pieces {
+    /// Its groups at most `size` metres across, but for those that join one with
+    /// less than `least` square metres.
+    pub(super) fn pieces(&self, size: f64, least: f64) -> Pieces {
         let boxes = self.boxes(self.middles().collect(), size);
+        let mut groups = boxes.groups(size);
+        let mut order = boxes.order;
+        if least > 0.0 {
+            (order, groups) = self.joined(&order, &groups, least);
+        }
         let mut pieces = Pieces {
-            groups: boxes.groups(size),
-            order: boxes.order,
+            groups,
+            order,
             lies: Vec::new(),
         };
         let mut lies = Vec::with_capacity(pieces.len());
@@ -291,6 +299,36 @@ impl<'a> Crown<'a> {
         });
         pieces.lies = lies;
         pieces
+    }
+
+    /// `groups` of `order` once those of less than `least` square metres have
+    /// joined another, and the order they lie in then.
+    fn joined(
+        &self,
+        order: &[u32],
+        groups: &[Range<usize>],
+        least: f64,
+    ) -> (Vec<u32>, Vec<Range<usize>>) {
+        let own = self.looks.iter().map(|l| l.length()).sum::<f64>() / 2.0;
+        let of = |group: &Range<usize>| {
+            let mut held = Held::default();
+            for &i in &order[group.clone()] {
+                let leaf = self.amount(i) * own;
+                held.leaves.push(i);
+                held.area += leaf;
+                held.at += transform_point(&self.matrix(i), self.own(i).middle) * leaf;
+            }
+            held
+        };
+        let mut held: Vec<Held> = groups.iter().map(of).collect();
+        join(&mut held, least);
+        let (mut order, mut groups) = (Vec::with_capacity(order.len()), Vec::new());
+        for one in held.iter().filter(|h| !h.leaves.is_empty()) {
+            let start = order.len();
+            order.extend_from_slice(&one.leaves);
+            groups.push(start..order.len());
+        }
+        (order, groups)
     }
 
     /// The largest of a group, which the piece takes its colour from.

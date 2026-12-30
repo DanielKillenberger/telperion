@@ -313,12 +313,21 @@ fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
 /// Only a tree whose fruit outlasts the winter writes more than that it is not.
 fn put_autumn(out: &mut Vec<u8>, autumn: Option<&Autumn>) -> Result<()> {
     put_one(out, &autumn.is_some())?;
-    let Some(Autumn { reach, bore, laid }) = autumn else {
+    let Some(Autumn {
+        reach,
+        bore,
+        laid,
+        from,
+        lengths,
+    }) = autumn
+    else {
         return Ok(());
     };
     put_one(out, reach)?;
     put_all(out, bore)?;
-    put_all(out, laid)
+    put_all(out, laid)?;
+    put_all(out, from)?;
+    put_all(out, lengths)
 }
 
 fn get_autumn(from: &mut &[u8]) -> Result<Option<Autumn>> {
@@ -329,6 +338,8 @@ fn get_autumn(from: &mut &[u8]) -> Result<Option<Autumn>> {
         reach: Plain::get(from),
         bore: get_all(from)?,
         laid: get_all(from)?,
+        from: get_all(from)?,
+        lengths: get_all(from)?,
     }))
 }
 

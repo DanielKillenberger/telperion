@@ -55,7 +55,10 @@ pub(crate) fn remember(family: &Family) -> Option<Remember> {
     let bloom = &family.bloom;
     let tips = super::convert::flowering_share(&family.supernatural, bloom.flowering);
     let along = bloom.lateral_flowering.max(bloom.old_wood_flowering) > 0.;
-    (hangs(bloom, opening(bloom)) && (along || tips > 0.)).then_some(Remember { along })
+    (hangs(bloom, opening(bloom)) && (along || tips > 0.)).then_some(Remember {
+        along,
+        canopy: family.canopy,
+    })
 }
 
 /// How often the buds of a tree have opened by the age `at`: once in every

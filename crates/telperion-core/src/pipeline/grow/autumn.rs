@@ -3,12 +3,14 @@
 //! this year's flowers open.
 use super::arena::Arena;
 use super::bloom_light::Lit;
+use super::convert::summer_limbs;
 use super::engine::GrowthSession;
 use super::light::LightField;
 use super::rng::V3;
+use super::sag::SaggedPose;
 use super::traits::Traits;
-use super::twigs::{bearing, crown_reach, Bearer, Limb};
-use crate::{tree::Tree, Error, Result};
+use super::twigs::{bearing, crown_reach, lengths, Bearer, Limb};
+use crate::{foliage::CanopyParams, tree::Tree, Error, Result};
 use std::sync::Arc;
 
 /// A limb last year's flowers could stand on.
@@ -38,6 +40,7 @@ pub struct LaidBy {
 pub(crate) struct Remember {
     /// Whether it also flowers along its shoots, or on old wood.
     pub along: bool,
+    pub canopy: CanopyParams,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -47,16 +50,21 @@ pub struct Autumn {
     /// Both by key.
     pub bore: Vec<Bore>,
     pub laid: Vec<LaidBy>,
+    /// Where in `lengths` those of each of `laid` begin: how long its shoots
+    /// came out, in metres, by the light and the way they grew then.
+    pub from: Vec<u32>,
+    pub lengths: Vec<f32>,
 }
 
 impl Autumn {
-    /// The limbs of `arena` that flower at their ends, or `along` them too.
+    /// The limbs of `arena`, in the summer of `age`, that flower at their ends,
+    /// or `along` them too.
     fn of(
         arena: &Arena,
         light: &LightField,
-        traits: &Traits,
-        reach: f64,
-        along: bool,
+        (age, traits): (u32, &Traits),
+        pose: &SaggedPose,
+        Remember { along, canopy }: Remember,
     ) -> Result<Self> {
         let lit = Lit::of(arena, light)?;
         let refused = |_| Error::Memory {
@@ -85,6 +93,7 @@ impl Autumn {
                 ended: ends[i],
             });
         }
+        bore.sort_unstable_by_key(|b| b.key);
         let cut = arena.uncut();
         let bearers = bearing(arena, light, traits)?;
         let bears = |b: &&Bearer| {
@@ -92,20 +101,33 @@ impl Autumn {
             let met = cut.is_some_and(|cut| cut.limb(b.limb.key).is_some());
             !b.limb.bare && !met && (b.limb.ends || along)
         };
-        let mut laid = Vec::new();
-        let twigs = bearers.limbs.iter().filter(bears).count();
-        laid.try_reserve_exact(twigs).map_err(refused)?;
-        laid.extend(bearers.limbs.iter().filter(bears).map(|b| LaidBy {
+        let of = |b: &Bearer| LaidBy {
             limb: b.limb,
             level: b.level,
             gradient: light.gradient(b.limb.middle),
             leaf: b.limb.leaf * bearers.spread_whole,
-        }));
-        let reach = cut.map_or(reach, |cut| cut.reach);
-        let mut autumn = Self { reach, bore, laid };
-        autumn.bore.sort_unstable_by_key(|b| b.key);
-        autumn.laid.sort_unstable_by_key(|l| l.limb.key);
-        Ok(autumn)
+        };
+        let twigs = || bearers.limbs.iter().filter(bears);
+        let mut by_limb = Vec::new();
+        by_limb
+            .try_reserve_exact(twigs().count())
+            .map_err(refused)?;
+        by_limb.extend(twigs().map(|b| (b.seg, of(b))));
+        by_limb.sort_unstable_by_key(|(_, l)| l.limb.key);
+        let reach = cut.map_or_else(|| crown_reach(&arena.segs, pose), |cut| cut.reach);
+        let limbs = summer_limbs(arena, pose, age, traits, &canopy)?;
+        let crown = (age, canopy.cauline_stem_share, reach);
+        let (from, lengths) = lengths(arena, pose, light, limbs, crown, traits, &by_limb)?;
+        let mut laid = Vec::new();
+        laid.try_reserve_exact(by_limb.len()).map_err(refused)?;
+        laid.extend(by_limb.into_iter().map(|(_, by)| by));
+        Ok(Self {
+            reach,
+            bore,
+            laid,
+            from,
+            lengths,
+        })
     }
 
     pub(super) fn bore(&self, key: u64) -> Option<&Bore> {
@@ -113,9 +135,14 @@ impl Autumn {
         Some(&self.bore[at])
     }
 
-    pub(super) fn laid(&self, key: u64) -> Option<&LaidBy> {
+    /// What the twigs of the limb `key` were laid by, and how long they were.
+    pub(super) fn laid(&self, key: u64) -> Option<(&LaidBy, &[f32])> {
         let at = self.laid.binary_search_by_key(&key, |l| l.limb.key).ok()?;
-        Some(&self.laid[at])
+        let end = self
+            .from
+            .get(at + 1)
+            .map_or(self.lengths.len(), |&end| end as usize);
+        Some((&self.laid[at], &self.lengths[self.from[at] as usize..end]))
     }
 
     /// How readily each node's shoot let last year's flowers form (`response`).
@@ -130,6 +157,8 @@ impl Autumn {
         size_of_val(self)
             + self.bore.capacity() * size_of::<Bore>()
             + self.laid.capacity() * size_of::<LaidBy>()
+            + self.from.capacity() * size_of::<u32>()
+            + self.lengths.capacity() * size_of::<f32>()
     }
 }
 
@@ -142,9 +171,9 @@ impl GrowthSession {
         };
         self.try_grow_to(years - 1)?;
         let pose = self.try_sag()?;
-        let reach = crown_reach(&self.arena().segs, &pose);
         let (arena, light) = (self.arena(), self.last_light());
-        let autumn = Autumn::of(arena, light, self.traits(), reach, ask.along)?;
+        let laws = (self.committed(), self.traits());
+        let autumn = Autumn::of(arena, light, laws, &pose, ask)?;
         self.try_grow_to(years)?;
         self.arena.autumn = Some(Arc::new(autumn));
         Ok(())

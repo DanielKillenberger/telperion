@@ -6,7 +6,7 @@
 
 use super::arena::{try_mark_main_stem, Arena, Segment};
 use super::autumn::{Autumn, LaidBy};
-use super::convert::BEHIND_FACE;
+use super::convert::{LimbWood, BEHIND_FACE};
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan, Length, Whole};
 use super::light::LightField;
 use super::rng::{
@@ -14,6 +14,7 @@ use super::rng::{
     V3,
 };
 use super::sag::SaggedPose;
+use super::strength::{self, Strength};
 use super::thorn::{dry_back, end_limbs, leafy as leafy_share, point, Dried, Thorn, POINT};
 use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
@@ -156,7 +157,7 @@ pub(super) struct Bearers {
 /// Half the width of the crown whose limbs end at the tips of `pose`, in metres.
 pub(super) fn crown_reach(segs: &[Segment], pose: &SaggedPose) -> f64 {
     let live = segs.iter().zip(&pose.tips).filter(|(s, _)| s.alive());
-    live.fold(0.5, |most, (_, t)| most.max(t[0].hypot_fixed(t[1])))
+    live.fold(0.0, |most, (_, t)| most.max(t[0].hypot_fixed(t[1])))
 }
 
 pub(super) fn bearing(arena: &Arena, light: &LightField, traits: &Traits) -> Result<Bearers> {
@@ -708,6 +709,21 @@ struct Bearing<'a> {
     fork_pa: f64,
 }
 
+/// How far a shoot rises half way along its length `len`, launched along
+/// `way`: its uprightness lifts it from there and its weight bends it down.
+fn rise(traits: &Traits, pa: f64, radius: f64, way: V3, len: f64) -> f64 {
+    let (ortho, droop) = (traits.shoot_orthotropy, traits.droop(pa, radius));
+    let own = super::shoot::pull([0.; 3], 0., ortho, [0.; 3], 0., droop);
+    super::shoot::course(way, own, 0.5 * len)[2]
+}
+
+impl Bearing<'_> {
+    /// The least length of a shoot, in metres: one long enough for its leaf.
+    fn least(&self) -> f64 {
+        0.10 * (1.0 - 0.65 * self.gnarl) + 0.10 * self.evergreen
+    }
+}
+
 /// One shoot to lay: a primary off the limb, a fork off a shoot, or a
 /// spur off a fork.
 #[derive(Clone, Copy)]
@@ -739,6 +755,11 @@ pub(super) struct Shoot {
     /// internode.
     sooner: f64,
     bloom: f64,
+    /// The radius its wood thins to: a strong shoot ends stouter, and none
+    /// ends finer than its species' own.
+    tip: f64,
+    /// The length of a shoot of mean strength in its place, in metres.
+    mean: f64,
 }
 
 /// The weight an internode of length `ds` bears with where a spray seats
@@ -834,8 +855,9 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     let mut base_r = flare(sh.radius, sh.bearer_radius);
     // A partially released opposite bud shortens and thins its axis,
     // but shares the same wood at its socket as a fully released fork.
+    // A hair over its three quarters, so the tree's scale rounds none under.
     if sh.order > 1 {
-        base_r = base_r.max(0.75 * sh.bearer_radius);
+        base_r = base_r.max(0.75 * (1.0 + 1e-12) * sh.bearer_radius);
     }
     let base = Joint {
         at: p,
@@ -929,7 +951,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         // Wood thins with its distance from the collar, never thickens.
         let r = (sh.radius * fork_taper / (1.0 + along / TAPER_LENGTH))
             .min(prev_r)
-            .max(b.r_floor);
+            .max(sh.tip);
         prev_r = r;
         // A fork takes wood with it, and one that leaves on one side
         // leans the leader the other way.
@@ -1014,16 +1036,22 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
     let side_ax = unit_or(cross(d_main, [0.0, 0.0, 1.0]), any_perp(d_main));
     let up_ax = unit_or(cross(side_ax, d_main), any_perp(d_main));
     let sk = key_mix(fk, si as u64, 0x5355, 0);
-    let raw = sh.len * (1.0 - 0.55 * joint.along) * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3)));
+    // The bearer's length from here on, its own and the mean shoot's.
+    let [left, mean] = [sh.len, sh.mean].map(|len| len * (1.0 - strength::SPENT * joint.along));
+    let Strength { long, broad } = strength::of_fork(
+        unit_f64(key_mix(sk, 97, 101, 103)),
+        rise(traits, b.fork_pa, seat.radius, d_main, mean),
+    );
+    let raw = (mean * long).min(left);
+    let tip = (b.r_floor * broad.max(1.0)).min(seat.radius);
     let own = unit_f64(key_mix(sk, 59, 61, 67));
     let compact = 1.0 - 0.8 * b.gnarl * (1.0 - own * own);
-    let floor = 0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen;
-    let grown = (raw * compact).max(floor * sh.fade);
+    let grown = (raw * compact).max(b.least() * sh.fade);
     let (hard, len) = (traits.hardens(grown), traits.stopped(grown));
-    let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius)
+    let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius * broad)
         .max(len * b.stout)
         .min(0.9 * seat.radius)
-        .max(b.r_floor);
+        .max(tip);
     let planarity = traits.fine_planarity(b.fork_pa);
     // A fork leaves at its own angle, not every one alike.
     let splay = 0.44 + 0.42 * unit_f64(key_mix(sk, 1, 2, 3));
@@ -1091,6 +1119,8 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
         } else {
             sh.bloom * (1.0 - hard)
         },
+        tip,
+        mean: traits.stopped(strength::mean_fork(mean) * compact),
     }
 }
 
@@ -1138,7 +1168,7 @@ fn grow_shoot(
             if amp < 1.0 {
                 fork.len *= amp;
                 fork.motion.length = fork.len;
-                fork.radius = (fork.radius * (0.35 + 0.65 * amp)).max(b.r_floor);
+                fork.radius = (fork.radius * (0.35 + 0.65 * amp)).max(fork.tip);
                 fork.motion.radius = fork.radius;
                 fork.least = if fork.len >= 1.75 * node_spacing(b.traits) {
                     2
@@ -1204,10 +1234,51 @@ struct Stand<'a> {
     faces: &'a [u32],
 }
 
+impl<'a> Stand<'a> {
+    /// Where the arena's limb `i` stands, drawn from node `first` to `last`.
+    fn of(
+        arena: &Arena,
+        pose: &SaggedPose,
+        i: usize,
+        [first, last]: [u32; 2],
+        span: Option<SegSpan>,
+        faces: &'a [u32],
+    ) -> Self {
+        let s = &arena.segs[i];
+        let (p0, p1) = (pose.bases[i], pose.tips[i]);
+        Self {
+            first,
+            last,
+            span: span.unwrap_or_else(|| SegSpan {
+                p0,
+                pm: scale(add(p0, p1), 0.5),
+                p1,
+                end: 1.0,
+            }),
+            heading: pose.headings[i],
+            side: pose.sides[i],
+            flank: (s.flank_at_birth(), s.flank_turned()),
+            faces,
+        }
+    }
+}
+
+/// How long the shoots off a limb come out, in metres.
+enum Lengths<'a> {
+    /// By the strength each draws now.
+    Drawn,
+    /// As they did last summer, one after the other and an odd one's twin
+    /// behind them. Nought is one that did not stand.
+    Kept(&'a [f32]),
+    /// They are only to be written down, and not laid.
+    Noted(&'a mut Vec<f32>),
+}
+
 /// What all limbs of a crown lay their twigs by.
 #[derive(Clone, Copy)]
 struct Crown<'a> {
     traits: &'a Traits,
+    light: &'a LightField,
     age: u32,
     stem_share: f64,
     flowering_share: f64,
@@ -1246,12 +1317,13 @@ fn seat(tree: &Tree, on: &Stand, was: Option<&Uncut>, share: f64) -> Option<(u32
 
 impl Crown<'_> {
     /// Lays the twigs of the limb `by` on the wood `on`; they flower where it
-    /// `flowers`. Where a cut of this year took some of that wood, `was` is
+    /// `flowers`, and come out by `lengths`. Where a cut of this year took some of that wood, `was` is
     /// what it was: they stand where they stood on it.
     #[allow(clippy::too_many_arguments)]
     fn lay(
         &self,
         by: &LaidBy,
+        mut lengths: Lengths,
         flowers: bool,
         on: &Stand,
         was: Option<&Uncut>,
@@ -1261,6 +1333,7 @@ impl Crown<'_> {
     ) -> Result<Vec<CarriedSpan>> {
         let Self {
             traits,
+            light,
             age,
             stem_share,
             flowering_share,
@@ -1319,6 +1392,17 @@ impl Crown<'_> {
         // once per segment so tiny bud expectations do not all round up.
         let n_twigs = 1
             + (buds * (supported - 1.).max(0.) / (supported + buds) + unit_f64(limb.key)) as usize;
+        let noted = matches!(lengths, Lengths::Noted(_));
+        let mut noted_from = 0;
+        if let Lengths::Noted(all) = &mut lengths {
+            let slots = n_twigs + usize::from(opp > 0.0 && n_twigs % 2 == 1);
+            all.try_reserve(slots).map_err(|_| Error::Memory {
+                store: "last autumn's wood",
+                needed: ((all.len() + slots) * size_of::<f32>()) as u64,
+            })?;
+            noted_from = all.len();
+            all.resize(noted_from + slots, 0.0);
+        }
         let phi0 = unit_f64(key_mix(limb.key, TAG_TWIG, 999, 0)) * std::f64::consts::TAU;
         let ins_tw = traits.insertion_at(limb.pa.max(0.55));
         let fork_pa = (limb.pa + 0.15).min(1.0);
@@ -1448,19 +1532,43 @@ impl Crown<'_> {
             } else {
                 1.0
             };
-            let len = traits.terminal_reach(limb.pa)
-                * rad_scale
-                * (0.55 + 0.65 * unit_f64(key_mix(k, 4, 5, 6)))
-                * (0.55 + 0.45 * wood_factor);
+            let reach = traits.terminal_reach(limb.pa) * rad_scale * (0.55 + 0.45 * wood_factor);
+            // Strong towards its bearer's end and the light, by its own draw.
+            // It leads as far as it rises, or its outer half stands out beyond
+            // the limbs of the crown.
+            let mut grown = |slot: usize, key: u64, way: V3| {
+                if let Lengths::Kept(all) = &lengths {
+                    if let Some(&long) = all.get(slot).filter(|long| **long != 0.0) {
+                        return strength::of_length(f64::from(long) / reach);
+                    }
+                }
+                let there = light.sample(add(p, scale(way, 0.5 * reach)));
+                let u = unit_f64(key_mix(key, 4, 5, 6));
+                let end = add(p, scale(way, reach));
+                let beyond = (end[0].hypot_fixed(end[1]) - r_h_max) / (0.5 * reach);
+                let leads = rise(traits, limb.pa, r0, way, reach).max(beyond);
+                let strength = strength::of_primary(u, u_al, (there, level), leads);
+                if let Lengths::Noted(all) = &mut lengths {
+                    all[noted_from + slot] = (reach * strength.long) as f32;
+                }
+                strength
+            };
+            let Strength { long, broad } = grown(tw, k, d);
+            // None is shorter than a fork may be: it could not hold its leaf.
+            let least = bearing.least().min(0.55 * reach);
+            let len = (reach * long).max(least);
             let start = leaf_spans.len();
-            let mut primary = |shoot_key: u64, dir_s: V3, len: f64, amp: f64| -> Result<()> {
+            let mut primary = |shoot_key: u64, dir_s: V3, size: [f64; 3]| -> Result<()> {
+                let [len, amp, broad] = size;
                 let (hard, len) = (traits.hardens(len), traits.stopped(len));
+                let tip = r_floor * broad.max(1.0);
+                let own = (r0 * broad).min(limb.radius.max(r_least)).max(tip);
                 let clearance = super::twig_steer::CLEARANCE * traits.clearance_scale();
                 let straight = || level_off(p, dir_s, dir_s, len, 0., clearance);
                 if CUTS && stops.shears.is_some() {
                     stops.meet_chord(shoot_key, p, add(p, scale(straight(), len)));
                 }
-                if floor > r0 {
+                if floor > own {
                     // One indexed chord per primary, as far as it is leafy. No
                     // walk, fork, thorn or tip bloom.
                     let dir = straight();
@@ -1471,7 +1579,7 @@ impl Crown<'_> {
                     let base = Joint {
                         at: p,
                         dir,
-                        radius: r0,
+                        radius: own,
                         bears: 0.,
                         along: 0.,
                         forks: 0,
@@ -1486,7 +1594,7 @@ impl Crown<'_> {
                         / len;
                     let end = Joint {
                         at: add(p, scale(dir, leafy * len)),
-                        radius: r_floor,
+                        radius: tip,
                         bears: (1. + flank) * leafy,
                         along: 1.,
                         ..base
@@ -1507,9 +1615,9 @@ impl Crown<'_> {
                 }
                 // A shoot of length has wood to carry it, within its bearer's.
                 let radius = {
-                    let full = r0.max((len * bearing.stout).min(0.7 * limb.radius));
+                    let full = own.max((len * bearing.stout).min(0.7 * limb.radius));
                     if amp < 1.0 {
-                        (full * (0.35 + 0.65 * amp)).max(r_floor)
+                        (full * (0.35 + 0.65 * amp)).max(tip)
                     } else {
                         full
                     }
@@ -1556,17 +1664,19 @@ impl Crown<'_> {
                     bare_from: 3,
                     least: 1 + usize::from(len >= node_spacing(traits)),
                     sooner: 0.0,
-                    bloom: if flowers && floor <= r0 {
+                    bloom: if flowers {
                         flowering_share * amp * (1.0 - hard)
                     } else {
                         0.0
                     },
+                    tip,
+                    mean: traits.stopped(strength::mean_primary(reach) * fade),
                 };
                 let spans = &mut leaf_spans;
                 grow_shoot(&bearing, &shoot, par_node, tree, spans, laid, &mut stops)
             };
-            if direct == 0. || len * fade > SLIVER_M {
-                primary(k, d, len * fade, fade)?;
+            if !noted && (direct == 0. || len * fade > SLIVER_M) {
+                primary(k, d, [len * fade, fade, broad])?;
             }
 
             // Only an unpaired odd trailing primary twig needs an emerging twin;
@@ -1587,14 +1697,10 @@ impl Crown<'_> {
                         traits.shoot_orthotropy,
                     )
                     .0;
-                    let len_t = traits.terminal_reach(limb.pa)
-                        * rad_scale
-                        * (0.55 + 0.65 * unit_f64(key_mix(k_twin, 4, 5, 6)))
-                        * (0.55 + 0.45 * wood_factor)
-                        * twin_amp
-                        * fade;
-                    if len_t > SLIVER_M {
-                        primary(k_twin, d_t, len_t, twin_amp * fade)?;
+                    let Strength { long, broad } = grown(n_twigs, k_twin, d_t);
+                    let len_t = (reach * long).max(least) * twin_amp * fade;
+                    if !noted && len_t > SLIVER_M {
+                        primary(k_twin, d_t, [len_t, twin_amp * fade, broad])?;
                     }
                 }
             }
@@ -1643,7 +1749,8 @@ impl Crown<'_> {
             shears: None,
             ended: &mut Vec::new(),
         };
-        let spans = self.lay(by, false, on, None, &mut tree, laid, stops)?;
+        let drawn_now = Lengths::Drawn; // no limb a cut met remembers any
+        let spans = self.lay(by, drawn_now, false, on, None, &mut tree, laid, stops)?;
         let twig = |tree: &Tree, s: &CarriedSpan| {
             let node = &tree.nodes[s.node as usize];
             (node.kind == NodeKind::Twig).then_some(node.identity)
@@ -1703,6 +1810,67 @@ impl Crown<'_> {
     }
 }
 
+/// How long the shoots off each limb of `laid`, by its segment, stand in the
+/// summer of `age` on the wood `limbs`, and where in that list each begins.
+pub(super) fn lengths(
+    arena: &Arena,
+    pose: &SaggedPose,
+    light: &LightField,
+    mut limbs: LimbWood,
+    (age, stem_share, reach): (u32, f64, f64),
+    traits: &Traits,
+    laid: &[(usize, LaidBy)],
+) -> Result<(Vec<u32>, Vec<f32>)> {
+    let crown = Crown {
+        traits,
+        light,
+        age,
+        stem_share,
+        flowering_share: 0.0,
+        floor: 0.0,
+        reach,
+    };
+    let (mut from, mut all) = (Vec::new(), Vec::new());
+    from.try_reserve_exact(laid.len())
+        .map_err(|_| Error::Memory {
+            store: "last autumn's wood",
+            needed: (laid.len() * size_of::<u32>()) as u64,
+        })?;
+    let mut chains = [Laid::default(), Laid::default(), Laid::default()];
+    let new = arena.sawn.iter().filter(|face| face.year == age);
+    let new: Vec<u32> = new.map(|face| limbs.tip[face.seg as usize]).collect();
+    limbs.faces.retain(|face| !new.contains(face));
+    for (i, by) in laid {
+        from.push(all.len() as u32);
+        let nodes = [limbs.first[*i], limbs.tip[*i]];
+        if nodes[1] == u32::MAX {
+            continue;
+        }
+        let on = Stand::of(arena, pose, *i, nodes, limbs.spans[*i], &limbs.faces);
+        let stops = Stops {
+            traits,
+            seg: *i as u32,
+            foot: on.last,
+            held: arena.seg_twig_ends(*i),
+            shears: None,
+            ended: &mut Vec::new(),
+        };
+        let note = Lengths::Noted(&mut all);
+        crown.lay(
+            by,
+            note,
+            false,
+            &on,
+            None,
+            &mut limbs.tree,
+            &mut chains,
+            stops,
+        )?;
+    }
+    all.shrink_to_fit();
+    Ok((from, all))
+}
+
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
 /// Below the detail floor a primary has one straight bearing edge.
 /// Dropping whole shoots would thin the crown before prefix selection.
@@ -1744,6 +1912,7 @@ pub(super) fn append_carried_twigs(
     let mut shears = shears.filter(|_| CUTS);
     let crown = Crown {
         traits,
+        light,
         age,
         stem_share,
         flowering_share,
@@ -1779,29 +1948,8 @@ pub(super) fn append_carried_twigs(
             continue;
         }
         let limb = &bearer.limb;
-        let s = &arena.segs[i];
-        let on = Stand {
-            first: first_nodes[i],
-            last: seg_nodes[i],
-            span: spans[i].unwrap_or_else(|| {
-                let b = pose.bases[i];
-                let t = pose.tips[i];
-                SegSpan {
-                    p0: b,
-                    pm: [
-                        0.5 * (b[0] + t[0]),
-                        0.5 * (b[1] + t[1]),
-                        0.5 * (b[2] + t[2]),
-                    ],
-                    p1: t,
-                    end: 1.0,
-                }
-            }),
-            heading: pose.headings[i],
-            side: pose.sides[i],
-            flank: (s.flank_at_birth(), s.flank_turned()),
-            faces: &faces,
-        };
+        let nodes = [first_nodes[i], seg_nodes[i]];
+        let on = Stand::of(arena, pose, i, nodes, spans[i], &faces);
         let was = before.and_then(|before| before.limb(limb.key));
         let drawn = shears.is_none();
         let stops = Stops {
@@ -1814,11 +1962,12 @@ pub(super) fn append_carried_twigs(
         };
         let then = autumn.filter(|_| was.is_none());
         let then = then.and_then(|then| Some((then.laid(limb.key)?, then.reach)));
-        let (by, crown) = match then {
-            Some((by, reach)) => {
+        let (by, lengths, crown) = match then {
+            Some(((by, lengths), reach)) => {
                 let age = age.saturating_sub(1);
                 (
                     *by,
+                    Lengths::Kept(lengths),
                     Crown {
                         age,
                         reach,
@@ -1833,14 +1982,14 @@ pub(super) fn append_carried_twigs(
                     gradient: light.gradient(limb.middle),
                     leaf: limb.leaf * spread_whole,
                 };
-                (by, crown)
+                (by, Lengths::Drawn, crown)
             }
         };
         let flowers = match autumn {
             Some(then) => then.bore(limb.key).is_some_and(|then| then.ended),
             None => limb.ends,
         };
-        let spans = crown.lay(&by, flowers, &on, was, tree, &mut laid, stops)?;
+        let spans = crown.lay(&by, lengths, flowers, &on, was, tree, &mut laid, stops)?;
         let whole = match was {
             Some(was) if drawn => {
                 let (whole, last) = was.tree();
@@ -1972,6 +2121,8 @@ mod opposite_fork_threshold_tests {
             least: 2,
             sooner: 0.0,
             bloom: 0.0,
+            tip: 0.0005,
+            mean: 0.5,
         };
         let eval = |pair: f64| -> (f64, u8, f64) {
             let b = Bearing {

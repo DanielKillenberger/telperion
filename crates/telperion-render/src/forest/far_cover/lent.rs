@@ -54,6 +54,13 @@ impl Lent {
         }
     }
 
+    /// Has the first tree come in as far as that: as one walks up to it, its
+    /// crown fills up by as much as its detail is in (`streaming.rs`).
+    pub(super) fn come_in(&mut self, blend: f32) {
+        let tree = &mut self.trees[0];
+        (tree.hero_blend, tree.detail_blend) = (blend, blend);
+    }
+
     /// Judges how near a tree is by its share of the whole screen on a part of
     /// it, so many times as large: a picture's height is what it is judged by.
     pub(super) fn judge_on(&mut self, (part, larger): ([u32; 2], f64)) {

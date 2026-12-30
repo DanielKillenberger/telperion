@@ -6,7 +6,7 @@ use crate::{
     mesh::{GrowthSession, RestingSession, TreeMesh},
     pipeline::{build, Request},
     presets::Preset,
-    tree::Tree,
+    tree::{NodeKind, Tree},
     Solid,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -180,6 +180,78 @@ fn fruit_hangs_in_spring_where_it_hung_in_autumn() {
         let (summer, _) = grown(&at(years + 1., 0.46));
         let new = tips(&summer);
         assert!(new.keys().filter(|k| !tips(&eve).contains_key(k)).count() * 2 > new.len());
+    }
+}
+
+struct Run {
+    long: f64,
+    wide: f64,
+    flowers: bool,
+    /// Whether it stands on a limb, and not on another twig.
+    primary: bool,
+}
+
+/// Every run of twig wood by the key it begins with.
+fn runs(tree: &Tree) -> BTreeMap<u64, Run> {
+    let blooms: BTreeSet<u32> = tree.blooms.iter().map(|b| b.node).collect();
+    let (mut first, mut runs) = (BTreeMap::new(), BTreeMap::new());
+    let twigs = (0..)
+        .zip(&tree.nodes)
+        .filter(|(_, n)| n.kind == NodeKind::Twig);
+    for (i, node) in twigs {
+        let foot = &tree.nodes[node.parent.unwrap() as usize];
+        let key = *first
+            .entry(node.branch)
+            .or_insert(node.identity.birth_order());
+        let run = runs.entry(key).or_insert(Run {
+            long: 0.,
+            wide: node.start_radius,
+            flowers: false,
+            primary: foot.kind != NodeKind::Twig,
+        });
+        run.long += (node.position - foot.position).length();
+        run.flowers |= blooms.contains(&i);
+    }
+    runs
+}
+
+/// The buds open and the light, the crown's width and the way of its limbs are
+/// others: a twig that still bears its fruit is the same twig, as long and as
+/// thick as it was in autumn. The forks off it lean a little with their limb,
+/// and lead by that.
+#[test]
+fn a_twig_with_fruit_is_as_long_in_spring_as_in_autumn() {
+    for (preset, years, lateral) in [
+        (Preset::NorwaySpruce, 12., 0.15),
+        (Preset::NorwaySpruce, 24., 0.),
+        (Preset::SilverBirch, 12., 0.15),
+        (Preset::YoshinoCherry, 24., 0.15),
+        (Preset::EuropeanBeech, 12., 0.),
+    ] {
+        let at = |age, phase| {
+            let mut f = fruiting(preset, age, phase);
+            (f.bloom.opens, f.bloom.lateral_flowering) = (0.45, lateral);
+            runs(&grown(&f).0)
+        };
+        let had = at(years, EVE);
+        for phase in [0.24, 0.44] {
+            let has = at(years + 1., phase);
+            // Along its shoots a tree may flower on any limb, else at its ends.
+            let bears = |run: &Run| lateral > 0. || run.flowers;
+            let before = had.values().filter(|run| bears(run)).count();
+            let both = had.iter().filter(|(_, run)| bears(run));
+            let both = both.filter_map(|(key, a)| Some((a, has.get(key)?)));
+            let (mut kept, mut long, mut wide) = (0, [0_f64; 2], 0_f64);
+            for (a, b) in both {
+                kept += 1;
+                let long = &mut long[usize::from(!a.primary)];
+                *long = long.max((b.long / a.long - 1.).abs());
+                wide = wide.max((b.wide / a.wide - 1.).abs());
+            }
+            println!("{preset:?} {years} at {phase}: {kept} of {before}, longer by {long:.4?}, wider by {wide:.4}");
+            assert!(kept > 50 && kept * 100 > before * 85);
+            assert!(long[0] < 0.002 && long[1] < 0.08 && wide < 0.02);
+        }
     }
 }
 
