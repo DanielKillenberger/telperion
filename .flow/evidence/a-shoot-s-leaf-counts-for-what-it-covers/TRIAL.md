@@ -144,3 +144,20 @@ Each row was tried alone on grown trees, then together:
 At 20 years it is a cone of 9.5 m, at 100 a narrow column of 55 m. That is tall: the tallest in Britain reached 55 m at about 170 years. `heightScale` is not refitted yet. The proposal is in no start.
 
 **The shelves of the sugi** answer to the same row. Its twigs also sit all round, and at `lateralPlanarity` .4 for .74 the shelves turn into clumps; with the new leaf count the crown closes. Tried on one seed. Hinoki and red cedar have flat sprays, so it is not for them.
+
+### Does the sequoia need `sideAxisReach`?
+
+No. #580 (head aaa694873, not merged) adds the row: how far a side branch may grow each year against the trunk, 1 as today. It was tried on that head, where the start and the refit grow with the same means as above. "Older rows" is the proposal above. "New row" is the same with `apicalControl` back at .5 and `sideAxisReach` .35. Both count leaf for what it covers. Three seeds each; crown width over height:
+
+| age, years | 10 | 20 | 30 | 40 | 60 | 100 |
+|---|---|---|---|---|---|---|
+| older rows | .78 | .81 | .64 | .49 | .36 | .25 |
+| new row | .55 | .52 | .52 | .52 | .52 | .52 |
+| height, older / new, m | 3.5 / 4.0 | 9.9 / 11.1 | 16.9 / 18.4 | 24.3 / 25.4 | 36.7 / 37.8 | 53.3 / 52.3 |
+
+- **At 40 years** both have the width of the photographs. The older rows draw the straight sides seen there; the new row draws a thin spire over a flared foot.
+- **Later** the new row keeps its proportions, so at 100 years its crown is 27 m wide. The older rows end at 13 m. European trees of 30 to 50 m are given crowns of 8 to 10 m (a nursery's figures), one in Bonn 33 m and 10 m, and the crown is described as conical in youth and columnar later (Trees and Shrubs Online). All three were read as search excerpts, and none states an age.
+- **The new row alone** on the start, at .5, gives a dense cone .49 as wide as tall, but its limbs still fan up from a bare foot. The other limb rows are needed either way.
+- **Both together** (`apicalControl` .67, `sideAxisReach` .7) give .44 at 40 years, and no better a picture.
+
+In favour of the new row: before 30 years its crown is the narrower and the denser one. No measured crowns of that age were found, so which is right then is unknown. `apicalControl` .72 gives .65 at 20 years, but .38 at 40.
