@@ -29,6 +29,8 @@ Six core tests about cuts and limb ends each grew one or a few trees. Asked agai
 
 Not cured here, each with its own spec: a shoot that grows through older wood (`a-shoot-does-not-grow-through-its-tree-s-older-wood`), flowers on bark the saw only grazes (`a-flower-on-bark-the-saw-grazes-goes-with-it`), a topped spruce that raises no leader (`a-topped-spruce-raises-a-new-leader-on-every-seed`).
 
+**Not every seed yet.** On nine other sets of 24 seeds the dead limbs' rings and the thorny ends hold on all. One cherry in 17 cut at 2.5 m, and a birch now and then, still has an end by a joint or a fork that is drawn otherwise once grown again (`a-cut-end-by-a-fork-is-as-wide-as-drawn`).
+
 ## Decision Context
 
 - Host, 30 Dec 2026: all six are cured and each test asks 24 seeds at the bar it had. No bar moves, no seed is chosen, no retry.
