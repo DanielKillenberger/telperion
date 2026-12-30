@@ -296,6 +296,7 @@ fn frame_config(
             CLUSTER_SPLIT_HI_PX,
         ],
         counts_c: [0; 4],
+        section: [0.; 4],
     }
 }
 

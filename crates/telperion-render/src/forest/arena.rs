@@ -8,6 +8,7 @@
 mod cluster;
 mod foliage;
 mod morph;
+mod section;
 mod stream;
 pub(crate) use cluster::{
     ClusterNodeGpu, ClusterSpan, CrownLeaf, CLUSTER_LEVELS, CLUSTER_NODE_BYTES,

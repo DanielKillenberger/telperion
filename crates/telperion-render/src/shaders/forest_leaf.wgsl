@@ -82,6 +82,7 @@ struct DrawSlot {
     base: u32,     // the first leaf of the whole page, and how many have a record
     count: u32,
     pad: u32,
+    section: vec4f, // shoot radii, length, freedom to turn
 };
 
 struct MorphTarget {

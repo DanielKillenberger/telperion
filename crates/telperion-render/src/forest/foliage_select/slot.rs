@@ -12,7 +12,7 @@ use crate::{
 
 pub(super) const PACKED_LEAF_BYTES: u64 = 24;
 /// One level's draw as the shaders read it (`DrawSlot`).
-pub(crate) const DRAW_SLOT_BYTES: u64 = 32;
+pub(crate) const DRAW_SLOT_BYTES: u64 = 48;
 pub(crate) const DRAW_ARG_STRIDE: u64 = 20;
 /// What the forest works out once a picture for a drawn leaf (`LeafRecord`).
 pub(super) const RECORD_BYTES: u64 = 68;
@@ -21,7 +21,7 @@ const RECORD_ARGS: u64 = (MAX_LEVELS as u64) * DRAW_ARG_STRIDE;
 const DRAW_ARGS_BYTES: u64 = RECORD_ARGS + 12;
 const LEVEL_COUNTS_BYTES: u64 = (MAX_LEVELS as u64) * 4;
 
-/// Uniform config read by `forest_foliage_select.wgsl` (`400` bytes, 16-byte aligned).
+/// Uniform config read by `forest_foliage_select.wgsl` (16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(super) struct FoliageSelectConfig {
@@ -36,6 +36,7 @@ pub(super) struct FoliageSelectConfig {
     pub counts_b: [u32; 4], // max_output, max_trees, slot_words, flags
     pub morph_split: [f32; 4], // geomorph_lo, geomorph_hi, split_lo, split_hi
     pub counts_c: [u32; 4], // vertex_count, disjoint_mask, total_levels, records
+    pub section: [f32; 4],
 }
 
 /// Job `level_flags` bit: the finest level its pass draws of the tree.
@@ -245,6 +246,19 @@ impl FoliageSelectSlot {
             if l < n_levels {
                 cfg.level_index_counts[l >> 2][l & 3] = level.indices.len() as u32;
                 cfg.level_first_indices[l >> 2][l & 3] = level.indices.start;
+            }
+        }
+        // The first six indices are the first of the envelope's three
+        // planes. Only a direct view turns it. Keep all planes in the mirror.
+        if cfg.counts_b[3] & super::FLAG_FORCE_COARSEST == 0 {
+            if let Some(section) = bucket.section {
+                cfg.section = section;
+                cfg.level_index_counts[0][0] = 6;
+                if n_levels > 1 {
+                    // The disjoint transition ends with the same three
+                    // planes. Keep the same one in both draws.
+                    cfg.level_index_counts[0][1] -= 12;
+                }
             }
         }
         let groups_total = candidate_count.div_ceil(256).max(1);

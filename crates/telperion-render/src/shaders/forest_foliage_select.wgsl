@@ -18,6 +18,7 @@ struct FoliageSelectConfig {
     counts_b: vec4<u32>,    // x = max_output, y = max_trees, z = slot_words, w = flags
     morph_split: vec4<f32>, // x = geomorph_lo, y = geomorph_hi, z = split_lo, w = split_hi
     counts_c: vec4<u32>,    // x = vertex_count, y = disjoint_mask, z = total_levels, w = how many leaves can have a record
+    section: vec4f,
 };
 
 struct ForestTreeGpu {
@@ -449,6 +450,10 @@ fn finalize() {
         starts[s_base + 2u] = v_count;
         starts[s_base + 3u] = (cfg.counts_c.y >> l) & 1u;
         starts[s_base + 4u] = min(max_out, cfg.counts_c.w);
+        let section = select(vec4f(0.0), cfg.section, l <= 1u);
+        for (var j = 0u; j < 4u; j++) {
+            starts[s_base + 8u + j] = bitcast<u32>(section[j]);
+        }
         let idx_count = level_index_count(l);
         let arg_base = l * 5u;
         atomicStore(&draw_args[arg_base + 0u], idx_count);

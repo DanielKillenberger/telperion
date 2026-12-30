@@ -24,6 +24,7 @@ struct Varying {
     /// `sheets`, and the bits of its edge's seed. The seed says which samples
     /// of a pixel it takes; worked out again at the pixel it could round apart.
     @location(4) @interpolate(flat) unit: vec4<u32>,
+    @location(6) @interpolate(flat) section_light: f32,
 };
 
 /// The leaves' records, in the order of `packed`, as far as they are worked out.
@@ -69,6 +70,8 @@ fn vertex(
     //      one shrinks as the other grows (`handed_over`), with
     //      exact discrete triangle sets at both `lod_morph = 0` and `lod_morph = 1`.
     let lod_morph = record_morph(leaf.bits);
+    var ribbon = draw_slot.section.w > 0.0 && draw_slot.level == 0u;
+    var extent = 1.0;
     var mesh_pos = position;
     var mesh_nrm = normal;
     var mesh_uv = template_uv;
@@ -77,6 +80,8 @@ fn vertex(
         let mt = morph_targets[m_idx];
         if (mt.pos.w > 0.5) {
             let s = handed_over(lod_morph).y;
+            ribbon = draw_slot.section.w > 0.0;
+            extent = s;
             mesh_pos = mix(mt.pos.xyz, position, s);
         } else if (mt.pos.w < -0.5) {
             let s = handed_over(lod_morph).x;
@@ -102,7 +107,7 @@ fn vertex(
     var curl_nrm = mesh_nrm;
     let chir = record_chirality(leaf.bits);
     let lod_keep = 1.0 - lod_morph;
-    if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
+    if (!ribbon && !is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
         let delta = leaf_offset(sheet, curl_nrm, coord.x, seed_shape, mat.bark_height.z) * lod_keep;
         expanded += delta;
         curl_pos = expanded;
@@ -139,12 +144,46 @@ fn vertex(
 
     // 3. Where it is.
     let turn = record_turn(leaf);
-    let world_pos = vec3f(leaf.x, leaf.y, leaf.z) + qrot(turn, curl_pos);
+    let origin = vec3f(leaf.x, leaf.y, leaf.z);
+    var gain = 1.0;
+    if (ribbon) {
+        let section = draw_slot.section;
+        let axis = vec3f(0.0, 1.0, 0.0);
+        let eye = qrot(vec4f(-turn.xyz, turn.w), normalize(u.eye.xyz - origin));
+        let projected = length(eye.xz);
+        let side = select(vec3f(1.0,0.0,0.0), cross(axis, eye) / max(1e-6, projected), projected > 1e-6);
+        let up = cross(eye, side);
+        // Support of the three measured spans at 0 and ±60 degrees.
+        let span = abs(side.xz) * stretch.xz;
+        let radius = max(section.x * span.x, section.y * dot(span, vec2f(0.5, 0.8660254)));
+        // Restore the small end area the taper loses. End-on, keep
+        // the area of the circular cap at the mean tapered radius.
+        let extra = max(0.42 * radius * abs(eye.y), 1.44513 * radius - projected * section.z);
+        let taper = 1.0 - 0.16 * template_uv.x;
+        let face_sign = select(-1.0, 1.0, (leaf.seed & 1u) != 0u);
+        let lateral = template_uv.y * chir * face_sign;
+        let blend = smoothstep(0.35, 0.75, section.w);
+        let plane = axis * position.y + side * (lateral * radius * taper)
+            + up * ((template_uv.x - 0.5) * extra);
+        let outward = normalize(cross(side, axis * section.z + up * extra) + eye * 1e-6);
+        let curved = face_sign * normalize(0.54 * outward + 0.84 * lateral * side);
+        // Align the fixed and rotating edges before interpolating.
+        let sign = select(-1.0, 1.0, side.x >= 0.0) * face_sign;
+        let fixed = vec3f(sign * curl_pos.x, curl_pos.yz);
+        let tip = plane - axis * position.y;
+        let blade = axis * mesh_pos.y + extent * tip;
+        curl_pos = mix(fixed, blade * leaf.scale, blend);
+        curl_nrm = normalize(mix(curl_nrm, curved, blend));
+        // Mean light of the crossed shape over the observed viewing angles.
+        gain += 0.05 * blend;
+    }
+    let world_pos = origin + qrot(turn, curl_pos);
     let world_nrm = qrot(turn, curl_nrm);
 
     var out: Varying;
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
+    out.section_light = gain;
     out.mesh_pos = expanded;
     out.coord = coord;
     out.lateral = leaf_lateral(sheet, coord.y);
@@ -340,7 +379,7 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse
         + colour * bank_fill(world, n, ss.x) * (0.42 - 0.21 * pocket);
-    return vec4<f32>(tone(forest_haze(world, max(radiance, vec3<f32>(0.0)))), alpha);
+    return vec4<f32>(tone(forest_haze(world, max(in.section_light * radiance, vec3<f32>(0.0)))), alpha);
 }
 
 fn leaf_pixel(blade: Blade, colour: vec4f) -> LeafPixel {

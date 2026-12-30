@@ -53,6 +53,7 @@ pub(crate) struct ElementBucket {
     pub(crate) vertex_count: u32,
     pub(crate) disjoint_mask: u32,
     pub(crate) sphere: [f32; 4],
+    pub(crate) section: Option<[f32; 4]>,
     pub(crate) caster_shape: [f32; 4],
     pub(crate) band_shares: BandShares,
     /// Whether it is of petals or a fruit's skin, and not of a leaf.
@@ -124,6 +125,11 @@ impl ElementBucket {
             .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
         let sphere = crate::select::frame::cull_sphere(element);
         Ok(Self {
+            section: if blossom {
+                None
+            } else {
+                super::section::section(element)
+            },
             coarsest_tris: coarsest_range.len() as u32 / 3,
             coarsest_range,
             levels,
