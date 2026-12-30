@@ -197,17 +197,17 @@ fn sources(root: &Path, at: &Path, out: &mut Vec<(String, String)>) {
         if path.is_dir() {
             sources(root, &path, out);
         } else if path.extension().is_some_and(|ext| ext == "rs") {
-            let relative = path
-                .strip_prefix(root)
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .to_owned();
+            let relative = inventoried(path.strip_prefix(root).unwrap());
             for site in candidates(&fs::read_to_string(&path).unwrap()) {
                 out.push((relative.clone(), site));
             }
         }
     }
+}
+
+/// A path as the inventory writes it, whichever way this system parts one.
+fn inventoried(path: &Path) -> String {
+    path.to_str().unwrap().replace('\\', "/")
 }
 
 fn test_module(path: &Path) -> bool {
@@ -276,6 +276,15 @@ fn generation_limits_are_classified() {
     assert_eq!(
         actual, declared,
         "Remove stale generation-limit inventory sites"
+    );
+}
+
+#[test]
+fn a_path_reads_as_in_the_inventory_on_windows_too() {
+    let windows = Path::new(r"crates\telperion-core\src\wind\wake.rs");
+    assert_eq!(
+        inventoried(windows),
+        "crates/telperion-core/src/wind/wake.rs"
     );
 }
 

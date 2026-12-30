@@ -159,6 +159,13 @@ You change no code, and no shipped tree changes. A palm you saved with both `flo
 - **Unreal shows a palm's flowers but not its fruit**, as on every tree there today.
 - Still missing: the crownshaft, the green sheath a royal palm's clusters hang under.
 
+### A Rust program can have the tree itself
+
+You change no code, and no tree changes. This is for Rust.
+
+- **New: `GrowthSession::tree(at)`** returns the `Tree` that `drawn(at)` builds its meshes from, its cuts among them, for a program that draws its own bark and leaves. It builds none of the tree's meshes, so it is quick. [From Rust](docs/native-entry.md#rust).
+- **The check that classifies the generator's limits reads paths on Windows**, where it failed for every file.
+
 ## 0.7.0
 
 29 Dec 2026 · Against 0.6.2. The npm package.

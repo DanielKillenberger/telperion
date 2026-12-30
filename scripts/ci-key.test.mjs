@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SUITES, key, paths } from './ci-key.mjs';
@@ -11,7 +11,7 @@ import { SUITES, key, paths } from './ci-key.mjs';
  * crate that crate depends on, dev and build dependencies among them. */
 const root = fileURLToPath(new URL('../', import.meta.url));
 const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: root, encoding: 'utf8' }));
-const dir = manifest => relative(root, manifest).replace(/\/Cargo\.toml$/, '');
+const dir = manifest => relative(root, manifest).replaceAll(sep, '/').replace(/\/Cargo\.toml$/, '');
 const byName = Object.fromEntries(metadata.packages.map(p => [p.name, p]));
 /** The workspace crates a crate builds, itself excluded, transitively. */
 function builds(crate, seen = new Set()) {
@@ -108,7 +108,7 @@ describe.each(['three', 'bindings'])('the key of the browser job %s', suite => {
     if (byName[word]) return dir(byName[word].manifest_path);
     const path = aliases[word]?.[0] ?? word;
     // From the file's own folder, else from the root.
-    return [join(from, '..', path), join('.', path).replace(/^\//, '')].flatMap(at => ['', '.ts', '.tsx', '/index.ts'].map(end => at + end))
+    return [posix.join(from, '..', path), posix.join('.', path).replace(/^\//, '')].flatMap(at => ['', '.ts', '.tsx', '/index.ts'].map(end => at + end))
       .find(at => files.has(at) || (path.includes('/') && folders.has(at)));
   }
 
