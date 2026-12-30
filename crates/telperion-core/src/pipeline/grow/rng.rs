@@ -20,7 +20,8 @@ pub fn key_mix(a: u64, b: u64, c: u64, d: u64) -> u64 {
     splitmix64(h ^ splitmix64(d))
 }
 
-#[inline]
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub fn unit_f64(key: u64) -> f64 {
     // Top 53 bits in [0, 1).
     let bits = splitmix64(key) >> 11;

@@ -24,7 +24,8 @@ pub fn mix(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
-#[inline]
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     let t = clamp01((x - edge0) / (edge1 - edge0));
     t * t * (3.0 - 2.0 * t)

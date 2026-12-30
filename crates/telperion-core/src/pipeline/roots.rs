@@ -68,7 +68,8 @@ fn splitmix64(mut x: u64) -> u64 {
     x ^ (x >> 31)
 }
 
-#[inline]
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn root_unit(seed: u32, root_idx: u64, slot: u64) -> f64 {
     let key = u64::from(seed).wrapping_mul(0xd6e8_feb8_6659_fd93)
         ^ root_idx.wrapping_mul(0xa076_1d64_78bd_642f)
