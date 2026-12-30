@@ -483,7 +483,8 @@ fn carried_single_leaf_opposite_pairs_conserve_area_and_twist_decussate() {
         let mut session = mesh::GrowthSession::begin(family).unwrap();
         session.grow_to(10.0).unwrap();
         let full = mesh::Detail::FULL;
-        let (tree, _, _, growth) = session.mesh_with_growth(10.0, full, None).unwrap();
+        let mesh = || session.mesh_with_growth(10.0, full, None).unwrap();
+        let (tree, _, _, growth) = crate::foliage::recorded(mesh);
         (tree, growth.leaf_keys)
     });
     assert!(jointed.0.curve.joints.high > 0.0 && plain.0.curve.joints.high == 0.0);
@@ -508,7 +509,7 @@ fn carried_single_leaf_opposite_pairs_conserve_area_and_twist_decussate() {
                     continue;
                 };
                 paired += 2;
-                assert_eq!(leaves.position(a), leaves.position(b));
+                assert_eq!(leaves.laid(a), leaves.laid(b));
                 // Two leaves on opposite sides, each leaning 0.6 along the
                 // twig: (0.6^2 - 1) / (0.6^2 + 1).
                 let across = side(a).dot(side(b));
