@@ -11,7 +11,7 @@
 
 ### Trunks and crowns hold still as you walk through the landscape page
 
-**A trunk no longer turns its ribs as you come nearer, and a large tree ahead no longer gains leaves because another left the picture.** You change no code, and no tree changes.
+**A trunk no longer turns its ribs as you come nearer, and a large tree ahead no longer fills with leaves at once when another leaves the picture.** You change no code, and no tree changes.
 
 - **A trunk or limb gains its corners little by little.** Each new one starts beside an old one and slides to its place.
 - **A tree you looked away from has all its twigs and leaves when you turn back,** while the card still holds them. They used to come in anew each time.
