@@ -114,6 +114,11 @@ fn tube_corners(r_px: f32) -> f32 {
 fn ring_sides(corners: f32) -> u32 {
     return relief_steps(corners, 1.0, MIN_TUBE_SIDES, RELIEF_SIDES);
 }
+// How many of a ring's `sides` stand in their place where it asked for
+// `corners`: a portrait's and a fibre's, which are not doubled, all do.
+fn drawn_corners(sides: u32, corners: f32) -> f32 {
+    return select(f32(sides), corners, sides == ring_sides(corners));
+}
 // The angle of a ring's corner `k`. A new corner, every other one, comes in on
 // the one before it, where it changes nothing, and moves on to its place as the
 // ring asks for more: no side is ever wider than were `corners` of them even.
@@ -127,6 +132,10 @@ fn corner_angle(k: u32, sides: u32, corners: f32) -> f32 {
 const PORTRAIT_SIDES = 192u;
 const RELIEF_SIDES = 1024u;
 const RELIEF_PIXELS = 800.0;
+// The corners a relief asks for come in while its vertices, by their share of a
+// ridge, move this much closer. It stands under a quarter of its height by then
+// (`bark_mesh_follow`).
+const RELIEF_COMING = 0.15;
 // The interior rings are a portrait's, not the denser end's.
 const JOB_PORTRAIT_BIT: u32 = 0x00800000u;
 // Triangles one segment may write: its count is packed in sixteen bits.
@@ -201,7 +210,8 @@ fn end_corners(wp: vec3<f32>, local_y: f32, r: f32, relief: bool, tree: ForestTr
     if (!relief) { return round; }
     let spacing = relief_spacing(wp, local_y, r, 1.5 * r, tree);
     if (spacing <= 0.0) { return round; }
-    return max(round, min(TAU * r / spacing, f32(RELIEF_SIDES)));
+    let coming = saturate((1.0 - spacing / tree.bark_relief_b.w) / RELIEF_COMING);
+    return max(round, mix(round, min(TAU * r / spacing, f32(RELIEF_SIDES)), coming));
 }
 // Sides in the job word's high byte: as they are, or a relief's doublings.
 fn pack_sides(sides: u32) -> u32 {
@@ -1336,17 +1346,13 @@ fn emit_segment(tid: u32) {
     if (shoot) { s1 = ring_sides(tube_corners(r_px1)); }
     let portrait = (count_rec.y & JOB_PORTRAIT_BIT) != 0u;
     let mid_sides = max(max(s0, s1), select(0u, PORTRAIT_SIDES, portrait));
-    // What the ends asked for as the count pass sized them; a portrait's sides
-    // and a fibre's are as many as they are.
-    var n0 = f32(s0);
-    var n1 = f32(s1);
-    var n_mid = f32(mid_sides);
-    if (!portrait && (seg.flags & FLAG_FIBRE) == 0u) {
-        let relief = relief_run && (seg.flags & 136u) != 128u;
-        n0 = end_corners(wp0, p0.centre.y, r0 + br0, relief && !(faced && face_p0), tree);
-        n1 = end_corners(wp1, p1.centre.y, r1 + br1, relief && (!faced || face_p0), tree);
-        n_mid = max(n0, n1);
-    }
+    // What the ends asked for as the count pass sized them.
+    let relief = relief_run && (seg.flags & 136u) != 128u;
+    let ask0 = end_corners(wp0, p0.centre.y, r0 + br0, relief && !(faced && face_p0), tree);
+    let ask1 = end_corners(wp1, p1.centre.y, r1 + br1, relief && (!faced || face_p0), tree);
+    let n0 = drawn_corners(s0, ask0);
+    let n1 = drawn_corners(s1, ask1);
+    let n_mid = drawn_corners(mid_sides, max(ask0, ask1));
     let extra_rings = select((v_cnt - s0 - s1) / mid_sides, 0u, faced || shoot);
     let f0 = ortho_frame(p0, tg);
     let f1 = ortho_frame(p1, tg);
