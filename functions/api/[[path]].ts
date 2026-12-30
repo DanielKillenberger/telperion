@@ -1,6 +1,7 @@
 import { assignChannel, draft, giftSession, giftAsset, giftState, landscapeGifts, mint, plant, plantedGift, removeGift, TOKEN } from "../../library/gifts";
 import { FIND, HAS_TAG, isMark } from "../../library/claim";
 import { admin, loopback, publish, trusted, type Env } from "../../library/publish";
+import { report, reports } from "../../library/reports";
 import { Refusal } from "../../library/schema";
 import { CORE_VERSION, PARAMETERS_REVISION } from "../../src/browser/parameters.generated";
 import { CATALOGUE } from "../../src/browser/presets.generated";
@@ -124,7 +125,10 @@ async function route(request: Request, env: Env) {
   if (request.method === "DELETE" && path === "/api/admin/trees") return reset(request, url, env);
   const moderated = path.match(/^\/api\/admin\/trees\/([\w-]+)$/);
   if (request.method === "DELETE" && moderated) return remove(request, env, moderated[1]);
+  const reported = path.match(/^\/api\/trees\/([\w-]+)\/report$/);
+  if (request.method === "POST" && reported) return report(request, env, reported[1]);
   if (request.method !== "GET") return missing();
+  if (path === "/api/admin/reports") return reports(request, env);
   if (path === "/api/trees") return browse(url, env);
   if (path === "/api/trees/summary") return summary(env);
   const detail = path.match(/^\/api\/trees\/([\w-]+)$/);
