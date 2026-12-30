@@ -1448,13 +1448,8 @@ impl Crown<'_> {
         let noted = matches!(lengths, Lengths::Noted(_));
         let mut noted_from = 0;
         if let Lengths::Noted(all) = &mut lengths {
-            let slots = slots(n_twigs, opp > 0.0);
-            all.try_reserve(slots).map_err(|_| Error::Memory {
-                store: "last summer's wood",
-                needed: ((all.len() + slots) * size_of::<f32>()) as u64,
-            })?;
             noted_from = all.len();
-            all.resize(noted_from + slots, 0.0);
+            unknown(all, slots(n_twigs, opp > 0.0))?;
         }
         let phi0 = unit_f64(key_mix(limb.key, TAG_TWIG, 999, 0)) * std::f64::consts::TAU;
         let ins_tw = traits.insertion_at(limb.pa.max(0.55));
@@ -1856,6 +1851,16 @@ impl Crown<'_> {
     }
 }
 
+/// Adds so many lengths not known yet.
+fn unknown(all: &mut Vec<f32>, more: usize) -> Result<()> {
+    all.try_reserve(more).map_err(|_| Error::Memory {
+        store: "last summer's wood",
+        needed: ((all.len() + more) * size_of::<f32>()) as u64,
+    })?;
+    all.resize(all.len() + more, 0.0);
+    Ok(())
+}
+
 /// How long the shoots off each limb of `laid`, by its segment, stand in the
 /// summer of `age` on the wood `limbs`.
 pub(super) fn lengths(
@@ -1885,7 +1890,7 @@ pub(super) fn lengths(
         let nodes = [limbs.first[i], limbs.tip[i]];
         if nodes[1] == u32::MAX {
             let none = slots(by.shoots, traits.opposite_branching > 0.0);
-            all.resize(all.len() + none, 0.0);
+            unknown(&mut all, none)?;
             continue;
         }
         let on = Stand::of(arena, pose, i, nodes, limbs.spans[i], &limbs.faces);

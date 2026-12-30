@@ -3,6 +3,8 @@ use super::engine::grow_closed_loop;
 use super::light::LightField;
 use super::traits::{GrowthTraits, ModelConstants};
 use crate::over_seeds::over_seeds;
+use crate::tree::{Node, NodeKind};
+use std::collections::{BTreeMap, BTreeSet};
 
 #[test]
 fn default_growth_traits_validate_and_conserve_carbon_at_age_40() {
@@ -323,6 +325,32 @@ fn age_zero_budget_refusals_and_spray_anatomy() {
 }
 
 #[cfg(feature = "geometry")]
+/// The limbs' nodes at `at`, and every twig by the key it begins with, with the
+/// node of the limb it stands on.
+fn twigs_on_limbs(
+    session: &crate::mesh::GrowthSession,
+    at: f64,
+) -> (BTreeSet<u64>, BTreeMap<u64, u64>) {
+    let pose = session.season_pose(at).unwrap();
+    let (_, tree) = session
+        .tree_at_season(pose, Default::default(), None)
+        .unwrap();
+    let up = |node: &Node| &tree.nodes[node.parent.unwrap() as usize];
+    let (mut limbs, mut twigs) = (BTreeSet::new(), BTreeMap::new());
+    for node in &tree.nodes {
+        if node.kind != NodeKind::Twig {
+            limbs.insert(node.identity.birth_order());
+        } else if up(node).branch != node.branch {
+            let mut foot = up(node);
+            while foot.kind == NodeKind::Twig {
+                foot = up(foot);
+            }
+            twigs.insert(node.identity.birth_order(), foot.identity.birth_order());
+        }
+    }
+    (limbs, twigs)
+}
+
 #[test]
 fn incremental_growth_session_and_within_year_unfolding() {
     use crate::mesh::{self, GrowthSession};
@@ -642,18 +670,28 @@ fn incremental_growth_session_and_within_year_unfolding() {
     s_spruce.grow_to(11.28).unwrap();
     assert_eq!(s_spruce.colouring(11.28).unwrap(), 0.0);
     let spruce_winter = s_spruce.drawn(11.55).unwrap();
+    let (limbs, winter) = twigs_on_limbs(&s_spruce, 11.55);
     s_spruce.grow_to(12.0).unwrap();
     let spruce_late = s_spruce.drawn(11.88).unwrap();
+    // The runs are compared at 11.91, for until the new shoots have their length
+    // the tree still has last summer's twigs, so that it keeps its height.
+    let spruce_grown = s_spruce.drawn(11.91).unwrap();
     let spruce_summer = s_spruce.drawn(12.0).unwrap();
     assert!(
         spruce_winter.foliage.instances.len() > 0,
         "evergreen spruce retains needles through winter"
     );
     assert!(
-        spruce_late.curve.runs.len() <= spruce_summer.curve.runs.len()
+        spruce_grown.curve.runs.len() <= spruce_summer.curve.runs.len()
             && spruce_late.bounds.max.y <= spruce_summer.bounds.max.y + 1e-4,
         "rendered late-spring curve stays bounded by full summer"
     );
+    // Until then last year's wood bears the twigs of last summer and no other.
+    let (_, late) = twigs_on_limbs(&s_spruce, 11.88);
+    let old: Vec<_> = late.iter().filter(|(_, on)| limbs.contains(on)).collect();
+    println!("{} of {} twigs in late spring", old.len(), winter.len());
+    assert!(old.iter().all(|(twig, _)| winter.contains_key(twig)));
+    assert!(old.len() * 100 >= winter.len() * 97);
 
     // 6. Continuity across section_roundness (no step at 0.5) and leaf_years
     //    (zero activation jump at 1.0 -> 1.0 + 1e-9 and smooth ramp across 1.0..4.0).
