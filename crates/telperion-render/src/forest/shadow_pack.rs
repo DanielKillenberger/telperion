@@ -93,10 +93,10 @@ impl ShadowFootprint<'_> {
         } else {
             self.world_texel.max(pixel)
         };
-        [
-            count(world),
-            self.near_texel.map_or(0.0, |texel| count(texel.max(pixel))),
-        ]
+        // The near map lies on what is near the eye, so what a tree casts there
+        // is fitted to the map alone. By its own distance, a far tree's leaves
+        // came and went in the shade at one's feet.
+        [count(world), self.near_texel.map_or(0.0, count)]
     }
 }
 

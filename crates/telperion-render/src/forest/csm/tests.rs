@@ -266,6 +266,26 @@ fn the_far_map_stands_while_a_near_tree_trades_its_crown() {
 }
 
 #[test]
+fn a_far_tree_casts_the_same_leaves_near_the_eye_as_one_walks() {
+    let Some(mut forest) = valley() else {
+        return;
+    };
+    let viewport = (640, 360);
+    let frame = forest.frame("near casters", viewport);
+    let mut cast = Vec::new();
+    // From 100 m to 70 m, where a pixel is wider than the near map's texel.
+    for step in 0..=30 {
+        let eye = Vec3::new(0.0, 6.0, 100.0 - f64::from(step));
+        let camera = cam(eye, Vec3::new(0.0, 5.0, 0.0));
+        let _ = forest.draw(&camera, viewport, frame.target());
+        let [_, resident, _, near] = forest.gpu_table.trees()[2].shadow_meta;
+        cast.push((resident, near));
+    }
+    assert!(cast[0].1 > 0.0 && cast[0].1 < cast[0].0, "{cast:?}");
+    assert!(cast.iter().all(|c| *c == cast[0]), "{cast:?}");
+}
+
+#[test]
 fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
     let Some(mut forest) = valley() else {
         return;
