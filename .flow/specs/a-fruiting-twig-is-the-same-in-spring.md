@@ -28,7 +28,7 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
 ## Boundaries
 
 - No change to how a year's new shoots grow, to which limbs are shed, or to when a tree shows last summer's twigs.
-- Every tree's twigs, in every season, move by a rounding: a few hundredths of a millimetre.
+- Every tree's twigs, in every season, move by a rounding: a few hundredths of a millimetre. The light at a limb is rounded to a 65,535th. One that stands so close to a mark of the growth law (a thick limb gives its twigs no more needles below a light of .24) may come out on its other side, as it would by a millionth more light. It does so in every season alike.
 - No new parameter.
 
 ## Decision Context
