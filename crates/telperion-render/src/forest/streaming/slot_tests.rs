@@ -186,3 +186,20 @@ fn a_tree_looked_away_from_has_its_detail_when_the_eye_turns_back() {
         assert_eq!((tree.hero_blend, tree.detail_blend), (1.0, 1.0));
     }
 }
+
+/// One whose detail came onto the card in the picture it came into view with
+/// has shown little of it, so it gives its slot to a nearer one soon.
+#[test]
+fn a_tree_new_to_the_card_comes_in_little_by_little() {
+    let Some(mut forest) = avenue(SLOTS) else {
+        return;
+    };
+    // The first picture is whole at once whatever it shows.
+    look(&mut forest, 12.0, 10.0);
+    look(&mut forest, 12.0, 10.0);
+    draw(&mut forest, 12.0);
+    draw(&mut forest, 12.0);
+    let shown = forest.trees.iter().map(|tree| tree.detail_blend);
+    let most = shown.fold(0.0, f32::max);
+    assert!(most > 0.0 && most < 0.1, "{most}");
+}
