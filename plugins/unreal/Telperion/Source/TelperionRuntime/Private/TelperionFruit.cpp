@@ -6,6 +6,7 @@
 #include "TelperionRuntimeModule.h"
 #include "TelperionYearBuild.h"
 #include "TextureResource.h"
+#include "UObject/Package.h"
 
 namespace
 {
