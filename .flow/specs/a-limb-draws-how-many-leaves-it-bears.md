@@ -30,7 +30,7 @@ Who asked: the host, 30 Dec 2026, after a trial of the rule on four seeds.
 - **How the added leaf grows.** It grows from nothing to its size while the limb's leaf grows by a tenth of a leaf (`GROWS`). Then at most 11 % of limbs have a part-grown leaf; a fifth would make it up to 25 %. The stretch is bent near 0 and 1, so that the mean over all chances is exactly the limb's leaf (`reach`, `borne` in `limb.rs`).
 - **What is drawn is a shoot** (host): on needle trees and trees with composite shoots the added shoot grows in as one, with all its leaves.
 - **Short needle shoots.** Where a limb would leave a twig bare, its shoots are shorter and there are more of them. Their number is drawn too, not rounded down: with leaf for 5.4 of them it bears five or six (host: "The draw is then made on M").
-- **Last summer's leaf** is kept in `Bore`, 8 bytes a limb. A tree that sheds its leaf is bare when its buds open and needs none of it. A limb the saw left some of is remembered by its leaf alone, for its twigs are laid out anew.
+- **Last summer's leaf** is kept in `Bore`, 4 bytes a limb. A tree that sheds its leaf is bare when its buds open and needs none of it. A limb the saw left some of is remembered by its leaf alone, for its twigs are laid out anew.
 - **A leaf takes its size from its limb's own summer light** (host, 30 Dec 2026: "A leaf is sized once, in the summer it grew; size and number that move as neighbours unfold would be wrong"). A leaf is up to a tenth longer in shade and up to a tenth shorter in sun. Master reads that light at each twig, for the day it draws. So trees lose more leaves than the approved trial of the rule alone showed, at the same leaf area. Fewer leaves, in %:
 
   | | Trial, 4 seeds | Built, 24 seeds, at the preset's age | Built, midsummer |
@@ -62,6 +62,9 @@ Built 30 Dec 2026, measured against master 7000c2a55 unless a line says otherwis
 - **R6:** the host looked at the six sheets on 30 Dec 2026: "same crowns, larger leaves on teak, rubber tree and lime, no bald places. Looks approved." The cherry is shown on its birthday and at midsummer as well; its flowering crown looks the same.
 - **Cost:** the Japanese maple at midsummer draws 88,761 leaves where it drew 99,651. The main pass of a frame at 1920×1080 on an RTX 3080, middle of two runs each: 2.81 ms with the whole tree in view, where it was 3.16; 4.89 ms at a bough, where it was 5.01. Other work ran on the machine, and the same view of the bare tree alone moved by up to .5 ms from run to run. So a frame is not slower, and how much faster it is stays open.
 
+- **Joined with #591 and #605** (5f24f7f97 without this work against with it): the Scots pine draws 2.5 % fewer shoots over 24 seeds, the teak 18.4 % fewer leaves, the small-leaved lime 13.7 % and the Japanese maple 11.0 % (2 seeds each). The leaf area of all four moves by at most .1 %. The pine's sheet is drawn from these two.
+- **A pine's coarse steps in the sun** are as true as before: of 96 pines 63 keep the bar with this work and 64 without it, and the sun on their steps differs by .3 % or less on the mean. The steps take their leaves from the tree as it is drawn.
+
 ## Weak spots
 
 - One limb's leaf area is right on the mean only. A tree with very few limbs may draw a few per cent more or less leaf than it carries.
@@ -75,6 +78,7 @@ Built 30 Dec 2026, measured against master 7000c2a55 unless a line says otherwis
   | Most of both in any other step | 9 | 57 |
 
   There are 3.8 times as many steps, because the leaf now comes over the whole spring. The one large jump at bud opening is gone. The host accepts this. Spacing that glides was tried and dropped: 900 shoots still moved over within a step, because the glide takes about half a day, and in summer 9 % of the twigs with two or more shoots had two of them closer than half their gap.
-- **A step at the end of spring, as before.** While shoots grow their twigs stand as last summer's crown laid them; when they are out, about 62 days after the buds open, this year's crown lays them anew at once (`append_carried_twigs` in `crates/telperion-core/src/pipeline/grow/twigs.rs`, the match on `laid_then`). It moves 526 shoots of that pine, 475 before. With #591 and #605 joined it still moves 539 of 8,261, and as the buds open none moves. It is a fault of its own and separate work.
+- **A step at the end of spring, as before.** While shoots grow their twigs stand as last summer's crown laid them; when they are out, about 62 days after the buds open, this year's crown lays them anew at once (`append_carried_twigs` in `crates/telperion-core/src/pipeline/grow/twigs.rs`, the match on `laid_then`). It moves 526 shoots of that pine, 475 before. With #591 and #605 joined it still moves 539 of 8,261; before it, 1,193 change twig and 1,248 move over, and as the buds open none does. It is a fault of its own and separate work.
 - A limb that dies still drops its leaves at once.
+- `the_sun_reaches_a_pines_steps_as_the_pine` stands at its bar: 15 of its 24 pines must keep it, and about two pines in three do, with this work and without. So any change to a pine fails it about one time in four. It failed once on this branch, with 14. The test is as it was.
 - #591's test of the crown's cover judged one tree of three years. It now asks 240 while the shoots bear needles and 48 with blades, at the same 1 %.
