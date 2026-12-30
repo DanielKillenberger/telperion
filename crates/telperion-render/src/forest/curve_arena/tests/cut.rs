@@ -315,3 +315,41 @@ fn no_cut_crosses_a_grown_trunks_last_span() {
     // Date palms' first years: the only trunks short enough to be asked.
     assert!(snapped > 0, "no cut was asked inside a last span");
 }
+
+/// Wood is drawn from outside alone, so one would see into a sawn trunk or limb,
+/// a palm's old leaf base or a tip wider than a shoot: each closes in a point,
+/// near and far.
+#[test]
+fn stout_wood_that_ends_is_closed() {
+    use telperion_core::{mesh::GrowthSession, tree::CutTool, Solid};
+    let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, 2.0, 0.0], [0.0, -1.0, 0.0])]);
+    for (id, sawn) in [
+        ("date-palm", false),
+        ("telperion", false),
+        ("silver-birch", true),
+    ] {
+        let mut family = telperion_core::presets::by_identity(id).unwrap();
+        family.age = 25.0;
+        let mut tree = GrowthSession::begin(family).unwrap();
+        tree.grow_to(25.0).unwrap();
+        if sawn {
+            tree.cut_with(&above, &CutTool::CHAINSAW).unwrap();
+        }
+        let curve = tree.drawn(25.0).unwrap().curve;
+        let stout = |r: &CurveRun| {
+            let end = curve.run_points(r).last().unwrap().radius;
+            let faced = r.cut || r.section.is_some();
+            !r.root && end >= if faced { 0.014 } else { 0.025 } && (faced || !r.trunk)
+        };
+        let ends = curve.runs.iter().filter(|r| stout(r)).count();
+        assert!(ends > 2, "{id}: {ends} stout ends");
+        for full in [false, true] {
+            let (points, segments) = pack_tree_curve(&curve, full, &[]);
+            let closed = segments.iter().filter(|s| {
+                let [last, end] = [0, 1].map(|k| points[s.p0 as usize + k][3] & 0x7fff_ffff);
+                end == 0 && f64::from(f32::from_bits(last)) >= WOOD_CURVE_MIN_RADIUS
+            });
+            assert_eq!(closed.count(), ends, "{id}, whole {full}");
+        }
+    }
+}
