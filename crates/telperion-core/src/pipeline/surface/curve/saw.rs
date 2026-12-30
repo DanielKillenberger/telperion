@@ -1,6 +1,7 @@
 //! Where a saw's plane stands on the wood it went through. Limbs that touch
 //! at a cut end on one plane, seated on the thickest of them as it stands
 //! now: the wood has sprung and swayed a little since the cut.
+use super::face::onto;
 use super::{Bounds, CambialSite, Curve, Vec3};
 use crate::math::{ranked, sort_by};
 use crate::tree::{CutFace, CutTool, SawPlane};
@@ -41,6 +42,20 @@ impl Saw {
         let under = 1.0 - t * t * (3.0 - 2.0 * t);
         let past = normal.dot(at) - offset + 0.1 * self.radius;
         at - normal * (past.max(0.0) * under)
+    }
+
+    /// Sets a coarse tube's vertices no further along its limb than the plane,
+    /// and the last `end` of them, its ring and its cap there, right on it.
+    pub(super) fn stop(&self, positions: &mut [f32], end: usize) {
+        let SawPlane { normal, offset } = self.plane;
+        let own = positions.len() / 3 - end;
+        for (k, at) in positions.chunks_exact_mut(3).enumerate() {
+            let place = Vec3::new(at[0].into(), at[1].into(), at[2].into());
+            if k >= own || normal.dot(place) > offset {
+                let on = onto(place, normal, offset, self.axis);
+                at.copy_from_slice(&[on.x as f32, on.y as f32, on.z as f32]);
+            }
+        }
     }
 
     /// How much further along this limb than along one that ran `lead` what a
@@ -150,6 +165,13 @@ impl Curve {
     pub fn face_of(&self, saw: &Saw) -> Option<&CutFace> {
         let k = self.faces.binary_search_by_key(&saw.run, |face| face.at);
         self.faces.get(k.ok()?).filter(|_| saw.years > 0)
+    }
+
+    /// The saw that left limb `run` a flat face.
+    pub(super) fn flat_end(&self, run: u32) -> Option<&Saw> {
+        let saw = self.saws.binary_search_by_key(&run, |saw| saw.run);
+        let saw = saw.ok().map(|k| &self.saws[k])?;
+        self.face_of(saw).filter(|f| f.is_flat()).map(|_| saw)
     }
 
     fn twist(&self, face: usize, radius: f64) -> f64 {

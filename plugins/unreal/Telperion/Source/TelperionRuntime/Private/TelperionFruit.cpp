@@ -6,6 +6,7 @@
 #include "TelperionRuntimeModule.h"
 #include "TelperionYearBuild.h"
 #include "TextureResource.h"
+#include "UObject/Package.h"
 
 namespace
 {
@@ -157,7 +158,13 @@ FLinearColor FTelperionFruit::Places(int32 From, int32 To, float Share) const
 
 FLinearColor FTelperionFruit::Form(double Season) const
 {
-    return FLinearColor(View.load, View.scales_kept, Clock(Season).R < View.lasts ? 1.0f : 0.0f, 0.0f);
+    return FLinearColor(View.load, View.scales_kept, PetalsWithin(Season, 0.0f) ? 1.0f : 0.0f, 0.0f);
+}
+
+bool FTelperionFruit::PetalsWithin(double Season, float Room) const
+{
+    const float Since = Clock(Season).R;
+    return Since < View.lasts + Room || Since > 1.0f - Room;
 }
 
 bool FTelperionFruit::Shows(double Season) const

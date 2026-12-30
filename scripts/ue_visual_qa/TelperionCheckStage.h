@@ -69,6 +69,8 @@ void CheckStart(FTelperionCheckStage& Stage);
 void CheckShedPicture(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
 /** The one box every flower of a tree is culled and given its detail by. */
 void CheckFlowerBounds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry);
+/** A far flower's few corners, and the mesh without petals. */
+void CheckFarFlowers(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry);
 /** Fruit that glides with the season and stays on a cut tree's halves. */
 void CheckFruit(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry);
 /** Where a conifer's shoots change their detail. */

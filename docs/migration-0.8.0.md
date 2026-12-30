@@ -2,7 +2,7 @@
 
 **A draft.** 0.8.0 is not released, and more may join it. Checked on 30 Dec 2026 against the published 0.7.0.
 
-Most games change nothing. Look here if you keep trees as JSON, cut trees in three.js, or read trees or draw flowers in Unreal. Everything new is in the [changelog](../CHANGELOG.md).
+Most games change nothing. Look here if you keep trees as JSON, cut trees in three.js, read a tree's steps yourself, or read trees or draw flowers in Unreal. Everything new is in the [changelog](../CHANGELOG.md).
 
 ## Trees you saved
 
@@ -47,6 +47,14 @@ for (const piece of pieces) scene.attach(piece);
 - `piece.ready` and `piece.dispose()` are as before.
 
 [Cutting a tree](../packages/three/README.md#cutting-a-tree) has the rest.
+
+## If you read the steps of a tree yourself
+
+In `TreeOutput.steps.levels[k].foliage`, `placements` is now `keys`. `buildThreeSteps` reads it for you.
+
+- **For a leaf's vertex it holds the leaf's key**, `leafKey(leafWords(leaves, i))` of the leaf it stands for, where it held `i`. Draw the leaf's colour by it, on the steps and on the whole tree, and a leaf keeps its shade as the tree grows.
+- **A key does not find a leaf again**: it is one of 1,024, and many leaves share it.
+- **For a flower's vertex it holds the flower's number**, as before.
 
 ## If your Unreal game reads its trees
 

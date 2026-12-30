@@ -35,6 +35,13 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 
 - **The TypeScript type `Family` asks for 27 new numbers**, so an object you wrote out in full no longer compiles. Start from `presetById` or `engine.open`.
 
+#### The steps of a tree give each leaf a key
+
+**If you read `TreeOutput.steps` yourself, rename one field**: `foliage.placements` of a step is now `foliage.keys`. `buildThreeSteps` and `ThreeForest` read it for you. [What to change](docs/migration-0.8.0.md#if-you-read-the-steps-of-a-tree-yourself).
+
+- **For a leaf it now holds a lasting key**, by which its colour stays the same as the tree grows. [Why](#a-leaf-keeps-its-colour-for-life).
+- **New: `leafKey(leafWords(leaves, i))`** is that key, one of 1,024. Many leaves share one, so never look a leaf up by it.
+
 #### Play starts at once in Unreal
 
 **A level with trees no longer stands still while they are made.** This is for the Unreal plugin. It changes no tree.
@@ -57,10 +64,10 @@ for (const piece of await tree.cut(region, "chainsaw")) scene.attach(piece);
 
 #### Fruit, twigs and needles stay on the tree through the winter
 
-**You change code only if you draw autumn or winter through the C interface.** At a whole age this changes no named tree but the Yoshino cherry, whose birthday is in spring.
+**You change code only if you draw autumn or winter through the C interface.** Every named tree at a whole age looks the same, but for the Yoshino cherry: its birthday is in spring. Twigs moved by a few hundredths of a millimetre, and on some trees a few leaves came or went.
 
 - **What stands on 31 December stands on 1 January.** Until now a spruce lost nine of ten cones that night, and a tenth of its twigs with their needles. Ripe fruit now hangs on the twig it grew on until it falls.
-- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.
+- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, every one as long and as thick as it was, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.
 - **Bare boughs no longer rise when the leaves fall.** They stand as the leaves bent them until the next ones come.
 - **Play Year in the Studio grows the tree again from its seed**, in under a second for every named tree. The one you see stays until then.
 - **In C, `telperion_session_build_mesh` refuses an autumn or winter day** once the session has grown the spring after it. `telperion_session_build_seasonal_mesh` still draws it. [What to change](docs/migration-0.8.0.md).
@@ -92,6 +99,15 @@ The same seed grows a slightly different tree, a saved one too.
 #### A beech leaf stands alone
 
 **The European beech no longer has three small blades at the foot of every leaf**, which made the leaf look lobed. A beech you saved keeps them: set its `/canopy/axillaryFlush` to 0 to be rid of them.
+
+#### A leaf keeps its colour for life
+
+**Leaves no longer change colour as a tree grows or goes through its year.** Until now practically every leaf of a birch or an oak took another shade whenever the tree gained or lost some.
+
+- **It holds in the Studio, in a forest and in three.js.** Which leaves are left out from afar stays the same as well. Unreal is unchanged.
+- **Each leaf has another shade, bend and mirroring than before**, once. The range of colours is the same.
+- **A leaf stands up to a millimetre or so from where it stood and is up to 0.8 % larger or smaller**, for its number is kept in the bits it already had. A tree takes no more memory, but for a moment while one is made ready to be cut.
+- **A palm you cut within its crown loses all its fronds**, the ones that hang below the cut too.
 
 #### A lobed leaf has its own veins, gaps and tips
 
@@ -144,6 +160,27 @@ This is for a leaf you make with `leafletJoin` above 0. No named tree changes by
 
 - **No gaps open between the leaflets close to the stalk.** They did where leaflets joined by less than a tenth had teeth, lobes, rays or a drip tip.
 - **A leaflet no longer pinches to a point halfway up its tip.** It did where leaflets were joined by about 0.4 or more. Such leaves run out a little wider or narrower than before, also without a drip tip.
+
+#### Cuts hold on many more trees
+
+**A cut tree that is grown again now keeps its ends, its twigs and its rings on the trees we asked, 24 seeds of each kind.** The tests had asked one or a few trees and missed faults that ordinary trees show.
+
+- **A sawn dead limb keeps its rings, its width and its place** when the tree is grown again.
+- **A limb cut right at a fork ends in a closed face** as wide as it was drawn.
+- **No shoot or twig is lost** because the saw met only the hidden foot of its limb.
+- **A sawn face shows the rings of its own limb,** not those of one beside it.
+- **A thorny limb ends in a point.** This alone changes a tree that was never cut.
+- **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` gives the counts and names seeds that show it.
+
+#### Fewer shoots stick out of a sawn face
+
+**A shoot that starts inside the trunk just under the saw is now sawn there.** It used to fall whole, and its inner end stood out of the fallen piece's face, 3.6 cm in the oak where we saw it. A shoot that starts just over the saw can still stand out a little, by its own thickness.
+
+#### A sawn bough leaves no collider behind in Unreal
+
+**A bough you saw off is no longer thrown aside by a collider that stayed with the stump.** It happened where a bough bends back past the height of the saw: on an old oak sawn at 4.5 m one collider stayed 3 m from the trunk, where no wood was left. This is for the Unreal plugin and for C.
+
+- **Where a twig has grown through another limb, the two may still push apart as they separate**, by up to 65 mm on that oak, an Oregon white oak of 60 years. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
 
 #### A limb the saw only grazes falls when a cut tree is opened again
 
@@ -245,9 +282,30 @@ This is for Rust.
 
 `telperion.wasm` has 1.95 MB where 0.7.0 had 1.99, with all that is new in it. As a gzip download it is 4 % larger, 853 KB for 817.
 
+#### Flowers and fruit in Unreal cost less, and still much
+
+**A cherry in bloom or in fruit draws faster from a distance.** This is for the Unreal plugin. You change no code and see no difference. **It is not yet fast**, and the next version goes on with it.
+
+- **Nine Yoshino cherries of 40 years, seen from 40 m, take 72 ms a frame in bloom, where they took 111, and 50 ms in fruit, where they took 109.** Without flowers and fruit they take 14 ms. This is at 1920 x 1080 on an RTX 3080. From 15 m it is 74 ms for 100 in bloom, and 53 for 101 in fruit.
+- **A flower far away is drawn with half the corners**, whatever species it is on, unless its petals are grown together.
+- **A tree in fruit draws no petals until it flowers again.** When several trees change over at once, they do it one a frame.
+
+#### Known in Unreal: an oak's shadow in autumn
+
+**At one moment of autumn the ray-traced shadow of an Oregon white oak is a little thinner than its crown**, 38 % of it where 45 % of the leaves still hang. One of the plugin's own checks fails by it. The other species it looks at pass.
+
 ### Not in the npm package
 
 This is Tree Studio, the landscape page and the renderer they share.
+
+#### Sawn wood in the forest shows its inside
+
+**A stump or a limb you sawed now ends in a flat face of light wood in the forest view of Telperion's own renderer.** Until now its bark was drawn together to a point.
+
+- **The face lies as the saw went**, however the limb leans, on every limb from a centimetre across. It has even rings; the marks of the saw and the true width of each year show in Tree Studio alone.
+- **Wood and rim have the species' own colours**, the ones Tree Studio shows, on a tree the forest fells as well.
+- **A limb the wind broke keeps the end it had.**
+- **The simpler models for far views end on the saw's plane too**, here and in the steps the npm package gives other engines. They ended square to the limb.
 
 #### Trees fill in as you walk to them in the landscape page
 

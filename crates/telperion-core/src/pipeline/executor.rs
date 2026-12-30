@@ -220,7 +220,7 @@ impl Expansion {
             ms: 0.,
         };
         let placed = super::drawn::carried_sprays(
-            &self.tree, &crown, plan, &prepared, 1., None, None, None, None,
+            &self.tree, &crown, plan, &prepared, 1., None, None, None, None, None,
         )?;
         let size = |leaf: &foliage::Leaf| placed.reference.scale(*leaf) / crown.scale;
         let sizes = placed.leaves.iter().map(|leaf| size(leaf).powi(2));

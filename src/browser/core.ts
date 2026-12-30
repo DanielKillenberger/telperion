@@ -135,12 +135,14 @@ export interface TreeStep {
    * to 300 triangles where it is 15 to 20. A game chooses by `error` alone and
    * needs this for nothing. */
   far?: boolean;
-  /** The leaves, then from vertex `flowers` on the flowers. `placements`
-   * holds the leaf or flower each vertex stands for, which its colour varies
-   * by, and `coords` its place on that leaf, as `TreeOutput`'s own do.
+  /** The leaves, then from vertex `flowers` on the flowers. `keys` holds what
+   * each vertex's colour varies by: the `leafKey` of the leaf it stands for,
+   * or its flower's place in the list. A key is one of 1,024, so many leaves
+   * share it: never look a leaf up by it. `coords` is the vertex's place on
+   * that leaf, as `TreeOutput`'s own do.
    * Normals are four snorm8, the last the share of the sun that comes through
    * the leaf's group, met from behind; on wood it is 1. */
-  foliage: { positions: Float32Array; normals: Int8Array; indices: Uint32Array; coords: Float32Array; placements: Uint32Array; skyVisibility: Uint8Array; flowers: number };
+  foliage: { positions: Float32Array; normals: Int8Array; indices: Uint32Array; coords: Float32Array; keys: Uint32Array; skyVisibility: Uint8Array; flowers: number };
   /** The wood, its thinnest twigs gathered into fewer; `barkAges` is a
    * chunk's own, two unorm8 a vertex. */
   wood: { positions: Float32Array; normals: Int8Array; indices: Uint32Array; barkAges: Uint8Array; skyVisibility: Uint8Array };
@@ -402,7 +404,7 @@ export class TreeEngine {
     return {
       error,
       far,
-      foliage: { ...mesh(0), coords: own(Float32Array, 3), placements: own(Uint32Array, 4), skyVisibility: own(Uint8Array, 5), flowers },
+      foliage: { ...mesh(0), coords: own(Float32Array, 3), keys: own(Uint32Array, 4), skyVisibility: own(Uint8Array, 5), flowers },
       wood: { ...mesh(6), barkAges: own(Uint8Array, 9), skyVisibility: own(Uint8Array, 10) },
     };
   }

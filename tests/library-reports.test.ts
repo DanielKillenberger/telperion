@@ -86,12 +86,15 @@ it("does not thank for a second report of a tree deleted since the first", async
 it("counts one visitor's second report of a tree once, for as long as the ledger remembers", async () => {
   const { report, ids: [id, other], stored, list } = await library(["Rude oak", "Rude elm"]);
   const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
-  const both = await Promise.all([report(id, { reason: "first" }), report(id, { reason: "again" })]);
+  const both = await Promise.all([report(id, { reason: "one" }), report(id, { reason: "two" })]);
   expect(both.map(r => r.status)).toEqual([201, 201]);
-  expect(stored()).toMatchObject([{ reason: "first" }]);
+  // Sent at the same moment, either may be the first.
+  expect(stored()).toMatchObject([{ reason: expect.stringMatching(/^(one|two)$/) }]);
   // Saying it again uses up nothing, so the other trees can still be reported.
   for (let i = 0; i < 8; i++) expect((await report(id)).status).toBe(201);
-  expect((await report(other)).status).toBe(201);
+  // Sent one after the other, the first is kept.
+  for (const reason of ["first", "again"]) expect((await report(other, { reason })).status).toBe(201);
+  expect(stored().filter(row => row.tree_id === other)).toMatchObject([{ reason: "first" }]);
   expect((await report(id, {}, from("203.0.113.9"))).status).toBe(201);
   expect(Object.fromEntries((await list()).map((r: { id: string; count: number }) => [r.id, r.count]))).toEqual({ [id]: 2, [other]: 1 });
   clock.mockReturnValue(1000 + 86400000);

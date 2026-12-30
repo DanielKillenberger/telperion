@@ -16,14 +16,14 @@ import {
   type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import {
-  decodeNormals, deformPoint, LEAF_WORDS, leafScale, leafTransform, leafWords,
+  decodeNormals, deformPoint, LEAF_WORDS, leafKey, leafScale, leafTransform, leafWords,
   type Contact, type ElementLevel, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
 import type { Bark } from "./bark";
 import type { Cutter, Standing, CutOptions, CutPiece, CutRegion, CutTool } from "./cut";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
-import { instanceColours, woodColours, type Variation, corkColours } from "./colour";
+import { counted, instanceColours, woodColours, type Seed, type Variation, corkColours } from "./colour";
 import { bladed, withStalk } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
 import type { Coned } from "./cone";
@@ -247,9 +247,10 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
   if (output.foliage) {
     const { positions, coords, leaves, reference } = output.foliage, indices = drawn(output.foliage, error);
     placed("leaves", coords, positions);
-    const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
+    const key: Seed = i => leafKey(leafWords(leaves, i));
+    const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation, key);
     parts.push(placements("foliage", positions, indices, leaves, reference, whole ?? material({ ...leaf, ...cut }, { leaf: blade }), colours));
-    shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
+    shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility, key);
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, output.foliage.indices, output.foliage.blades), 3));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
@@ -402,8 +403,8 @@ function seated(leaves: Uint32Array, matrices: ArrayLike<number>): Float32Array 
 }
 
 /** Gives every placement of `mesh` what the crown's light reads of it. */
-function shaded(mesh: Mesh, kind: number, leaves: Uint32Array, sky: Uint8Array): void {
-  mesh.geometry.setAttribute("aShade", shadeOf(leaves.length / LEAF_WORDS, kind, sky, InstancedBufferAttribute));
+function shaded(mesh: Mesh, kind: number, leaves: Uint32Array, sky: Uint8Array, seed = counted): void {
+  mesh.geometry.setAttribute("aShade", shadeOf(leaves.length / LEAF_WORDS, kind, sky, InstancedBufferAttribute, seed));
 }
 
 /** Every row the adapter reads, each a finite number, and the variation among them. */

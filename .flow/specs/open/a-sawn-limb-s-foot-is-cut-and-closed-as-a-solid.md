@@ -1,7 +1,7 @@
 ---
 id: a-sawn-limb-s-foot-is-cut-and-closed-as-a-solid
 title: "A sawn limb's foot is cut and closed as a solid"
-after: [a-cut-limb-keeps-its-width]
+after: [a-shoot-that-starts-under-the-saw-is-sawn-there]
 ---
 
 # A sawn limb's foot is cut and closed as a solid
@@ -21,6 +21,11 @@ All measured in the core on 28 Dec 2026. "Knob" is how far a limb the cut leaves
 - The birch of the Unreal check (seed 7, 20 years): 42 mm at 1.3 m, 36 mm at half its height. The picture of the piece's face shows it.
 - 72 level cuts through 24 birches of 20 years, at 1.3, 2.0 and 3.46 m: a knob of more than 0.3 mm in 35 of them, the worst 45 mm.
 - 27 level cuts through Oregon oaks of 40 and 60 years and a Scots pine of 40, with 27,320 limbs beside a cut end: 67 limbs stand more than 5 mm out, the worst 15.5 cm.
+
+**Two causes, found on 30 Dec 2026.** The numbers above count both together and were not taken apart.
+
+- A limb whose own middle starts under the plane, because its bearer leans, fell whole all the same: the cut compared only lengths along the bearer. On an oak of 25 years such a shoot, 1.6 cm thick, stood 3.6 cm out. `a-shoot-that-starts-under-the-saw-is-sawn-there` saws it at the plane, with no clip.
+- A limb whose middle starts over the plane reaches under it with its own thickness. That is what is left for this spec. The numbers above are to be measured again before work starts.
 
 **A clip was built and given up.** It is commit d1fd72fe2, on a local branch only. Triangles of a foot were sorted by whether they lay in the bearer's wood across the face, and those the border went through were divided. No vertex moved, and nothing new was made but the parts of divided triangles.
 

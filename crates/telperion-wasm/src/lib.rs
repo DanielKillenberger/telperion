@@ -447,7 +447,7 @@ fn step_field(o: &Output, step: u32, field: u32) -> (*const u8, usize) {
         1 => of(&f.normals),
         2 => of(&f.indices),
         3 => of(&f.coords),
-        4 => of(&f.placements),
+        4 => of(&f.keys),
         5 => of(&f.sky_visibility),
         6 => of(&w.positions),
         7 => of(&w.normals),

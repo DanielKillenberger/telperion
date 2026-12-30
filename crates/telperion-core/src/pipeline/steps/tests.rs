@@ -2,13 +2,14 @@
 //! solved on: its height, its outline and the area it covers.
 use super::*;
 use crate::{
-    foliage::Element,
+    foliage::{key, keyed, Element},
     over_seeds::{over_seeds, worst_of},
     pipeline::{self, foliage::margin::Cut, Request},
     presets::{Family, Preset},
     surface::CurvePoint,
 };
 use rayon::prelude::*;
+use std::collections::HashSet;
 
 /// Each row's first and last sample, seen from one side.
 type Rows = [Option<(usize, usize)>];
@@ -603,7 +604,6 @@ fn a_curve_without_its_tables_makes_the_same_tree() {
 #[test]
 fn a_step_is_whole_and_says_what_each_vertex_is() {
     let g = grown(&aged(Preset::YoshinoCherry, Some(12.0), 0));
-    let (_, placed) = g.leaves.as_ref().unwrap();
     let organ = g.organ.as_ref().unwrap();
     for pair in g.steps.windows(2) {
         assert!((pair[0].error / pair[1].error - SQRT_2).abs() < 1e-12);
@@ -611,22 +611,77 @@ fn a_step_is_whole_and_says_what_each_vertex_is() {
     }
     for step in &g.steps {
         let (f, w) = (&step.foliage, &step.wood);
-        let (n, m) = (f.placements.len(), w.sky_visibility.len());
+        let (n, m) = (f.sky_visibility.len(), w.sky_visibility.len());
         assert_eq!([f.positions.len(), f.normals.len()], [3 * n, 4 * n]);
-        assert_eq!([f.coords.len(), f.sky_visibility.len()], [2 * n, n]);
+        assert_eq!(f.coords.len(), 2 * n);
         assert_eq!([w.positions.len(), w.normals.len()], [3 * m, 4 * m]);
         assert_eq!(w.bark_ages.len(), 2 * m);
         assert!(f.indices.iter().all(|&i| (i as usize) < n));
         assert!(w.indices.iter().all(|&i| (i as usize) < m));
-        for v in 0..n {
-            let of = if v < f.flowers {
-                placed
-            } else {
-                &organ.instances
-            };
-            assert!((f.placements[v] as usize) < of.len());
-        }
+        assert_eq!(f.keys.len(), n);
+        let numbers = &f.keys[f.flowers..];
+        assert!(numbers
+            .iter()
+            .all(|&i| (i as usize) < organ.instances.len()));
     }
+}
+
+/// What stands for a leaf has that leaf's key, one alone and the largest of a
+/// group, or a tree changes colour where its steps take over from its leaves.
+#[test]
+fn a_leaf_has_its_key_in_every_step() {
+    let g = grown(&aged(Preset::SilverBirch, Some(1.0), 0));
+    let (element, placed) = g.leaves.as_ref().unwrap();
+    let crown = Crown::new(element, placed, 0).unwrap();
+    for size in [1e-3, 0.1, 0.4] {
+        let pieces = crown.pieces(size, 0.0);
+        let mut out = StepFoliage::default();
+        crown.write(&pieces, 1.0, &|lit| lit, &mut out);
+        // Nearly every leaf is alone in a millimetre, and hardly one in 40 cm.
+        assert_eq!(2 * pieces.len() > placed.len(), size == 1e-3);
+        let of = pieces.groups.iter().map(|group| {
+            let largest = crown.largest(&pieces.order[group.clone()]);
+            key(placed.leaves[largest as usize])
+        });
+        // One key a piece, however many vertices it has.
+        let mut of: Vec<u32> = of.collect();
+        of.dedup();
+        out.keys.dedup();
+        assert_eq!(out.keys, of, "groups of {size} m");
+    }
+    let all: HashSet<u32> = placed.leaves.iter().map(|&leaf| key(leaf)).collect();
+    assert!(all.len() < 512, "{} keys tell nothing", all.len());
+    for step in &g.steps {
+        assert!(!step.foliage.keys.is_empty());
+        assert!(step.foliage.keys.iter().all(|k| all.contains(k)));
+    }
+}
+
+/// Of leaves of one size the first of a group lends the piece its looks, not
+/// the one whose key makes it a little larger; one truly larger does.
+#[test]
+fn a_key_makes_no_leaf_the_largest_of_its_group() {
+    let g = grown(&aged(Preset::SilverBirch, Some(1.0), 0));
+    let (element, placed) = g.leaves.as_ref().unwrap();
+    let mut alike = placed.clone();
+    let size = alike.leaves[0][2] & 0xffff_0000;
+    for leaf in &mut alike.leaves {
+        *leaf = keyed([leaf[0], leaf[1], leaf[2] & 0xffff | size], key(*leaf));
+    }
+    let all: Vec<u32> = (0..alike.leaves.len() as u32).collect();
+    let crown = Crown::new(element, &alike, 0).unwrap();
+    for group in all.chunks_exact(16) {
+        assert_eq!(crown.largest(group), group[0]);
+    }
+    // Each larger than the one before by less than a key can add, all by more:
+    // however they are gathered, what stands for them is not the smallest.
+    for (leaf, more) in alike.leaves.iter_mut().zip([0, 16, 32]) {
+        leaf[2] = leaf[2] & 0xffff | 0x3c00 + more << 16;
+    }
+    let crown = Crown::new(element, &alike, 0).unwrap();
+    let [a, b, c] = [0, 1, 2].map(|i| crown.alone(i));
+    let gathered = crown.larger(a, crown.larger(b, c)).leaf;
+    assert_eq!([crown.largest(&[0, 1, 2]), gathered], [2, 1]);
 }
 
 /// A fruit's skin is the largest part of its flower, and has no size until the
@@ -729,7 +784,7 @@ fn a_rachis_is_no_flower() {
     let rachis = |i: u32| placed[i as usize][2] & crate::pipeline::foliage::RACHIS != 0;
     assert!((0..placed.len() as u32).any(rachis));
     for Step { foliage: f, .. } in &g.steps {
-        let flowers = &f.placements[f.flowers..];
+        let flowers = &f.keys[f.flowers..];
         assert!(!flowers.is_empty() && !flowers.iter().any(|&i| rachis(i)));
     }
 }

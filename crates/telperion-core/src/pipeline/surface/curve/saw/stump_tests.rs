@@ -2,6 +2,7 @@
 //! foot and its coat stay those of the tree that stood on it.
 use crate::math::Vec3;
 use crate::mesh::GrowthSession;
+use crate::over_seeds::over_seeds;
 use crate::pipeline::surface::{AttachmentSurface, Curve};
 use crate::pipeline::{self, Detail, Request};
 use crate::presets::{Family, Preset, CATALOGUE};
@@ -325,39 +326,83 @@ fn a_stump_is_as_tall_as_it_was_cut() {
     }
 }
 
+/// Three years after its cut, how many leaves stand in or over the face of a
+/// stump, where wood of the tree's own grew through it. A stem that did not pay
+/// has lost its face by then, and has a closed end instead.
+fn grown_through(preset: Preset, age: f64, height: f64, seed: u32) -> usize {
+    let mut family = preset.parameters();
+    (family.age, family.skeleton.seed) = (age + 3.0, seed);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(age).unwrap();
+    session.cut(&level(height)).unwrap();
+    let before = drawn(&session).1;
+    // The stem is told by its wood: another may be the first to be drawn later.
+    let wood = before.faces.iter().find(|face| face.at == 0).unwrap().wood;
+    session.grow_to(age + 3.0).unwrap();
+    let mesh = session.drawn(age + 3.0).unwrap();
+    let curve = &mesh.curve;
+    let of = format!("{preset:?} of seed {seed}");
+    assert!(
+        curve.points.len() > before.points.len(),
+        "{of}: nothing grew"
+    );
+    let Some(face) = curve.faces.iter().find(|face| face.wood == wood) else {
+        assert!(!session.has_living(wood), "{of}: a stem without its face");
+        let coarse = curve.coarse_prefix(0.09, 0.001).unwrap();
+        assert_eq!(open_edges(&coarse.mesh.indices), 0, "{of}: an open end");
+        return 0;
+    };
+    let stump = *curve.saws.iter().find(|saw| saw.run == face.at).unwrap();
+    assert!((stump.centre.y - height).abs() < 0.05, "{of}");
+    // How far past the face a place is along the stem, and how far beside it.
+    let from = |p: Vec3| {
+        let up = (p - stump.centre).dot(stump.axis);
+        (up, (p - stump.centre - stump.axis * up).length())
+    };
+    // What is new leaves the limb from its side, under the face.
+    for run in curve.runs.iter().filter(|run| run.parent == face.at) {
+        let foot = curve.points[run.first as usize].centre;
+        assert!(from(foot).0 < 0.0, "{of}: a shoot at {foot:?}");
+    }
+    let stem = curve.run_points(&curve.runs[face.at as usize]);
+    let within = |p: Vec3| {
+        stem.windows(2).any(|pair| {
+            let way = pair[1].centre - pair[0].centre;
+            let share = (p - pair[0].centre).dot(way) / way.dot(way);
+            let on = pair[0].centre + way * share;
+            (0.0..=1.0).contains(&share) && on.distance(p) < 0.9 * pair[1].radius
+        })
+    };
+    let leaves = &mesh.foliage.instances;
+    let places = (0..leaves.len()).map(|k| leaves.position(k));
+    let inside = places.filter(|&p| {
+        let (up, aside) = from(p);
+        let over = (0.0..0.1).contains(&up) && aside < 0.9 * stump.radius;
+        over || (p.y > height - 0.2 && within(p))
+    });
+    inside.count()
+}
+
+/// Through the stumps of `known` seeds a shoot of the tree's own grows, as
+/// through any older wood (`a-shoot-does-not-grow-through-its-tree-s-older-wood`).
+/// One of them that no longer does is taken off the list.
 #[test]
 fn a_stump_grows_on_from_below_its_face() {
-    for (preset, age, height, seed) in [
-        (Preset::SilverBirch, 6.0, 1.0, 3),
-        (Preset::OregonWhiteOak, 20.0, 3.0, 1),
+    for (preset, age, height, known) in [
+        (Preset::SilverBirch, 6.0, 1.0, &[1, 4, 15, 18][..]),
+        (Preset::OregonWhiteOak, 20.0, 3.0, &[2, 9, 20, 22]),
     ] {
-        let mut family = preset.parameters();
-        // Stumps that keep their face. The oak of seed 120 loses its own
-        // (`a_stem_that_does_not_pay_falls_back_to_a_closed_end`).
-        (family.age, family.skeleton.seed) = (age + 3.0, seed);
-        let mut session = GrowthSession::begin(family).unwrap();
-        session.grow_to(age).unwrap();
-        session.cut(&level(height)).unwrap();
-        let wood = |session: &GrowthSession| drawn(session).1.points.len();
-        let before = wood(&session);
-        session.grow_to(age + 3.0).unwrap();
-        let (_, curve) = drawn(&session);
-        assert!(curve.points.len() > before, "{preset:?}: nothing grew");
-        let stump = *curve.saws.iter().find(|saw| saw.run == 0).unwrap();
-        assert!((stump.centre.y - height).abs() < 0.05, "{preset:?}");
-        // What is new leaves the limb from its side, under the face.
-        for run in curve.runs.iter().skip(1).filter(|run| run.parent == 0) {
-            let foot = curve.points[run.first as usize].centre;
-            assert!(foot.y < stump.centre.y, "{preset:?}: a shoot at {foot:?}");
-        }
-        let mesh = session.drawn(age + 3.0).unwrap();
-        let leaves = &mesh.foliage.instances;
-        let places = (0..leaves.len()).map(|k| leaves.position(k));
-        let inside = places.filter(|p| {
-            let aside = (p.x - stump.centre.x).hypot(p.z - stump.centre.z);
-            (height - 0.2..height + 0.1).contains(&p.y) && aside < 0.9 * stump.radius
-        });
-        assert_eq!(inside.count(), 0, "{preset:?}: leaves in the face");
+        let stump = |seed| {
+            let leaves = grown_through(preset, age, height, seed);
+            let known = known.contains(&seed);
+            assert!(!known || leaves > 0, "{preset:?}: seed {seed} holds now");
+            if known {
+                0.0
+            } else {
+                leaves as f64
+            }
+        };
+        over_seeds(&format!("{preset:?} stump"), 24, 0.0, stump).holds(24, 0.0);
     }
 }
 

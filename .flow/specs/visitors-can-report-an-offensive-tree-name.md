@@ -14,7 +14,7 @@ Anybody may name a tree in the public library, and the name is up at once for ev
 - **R3:** It works with the keyboard and on a phone, its touch targets are at least 44 px high, and it reads well at 1280x900, 390x844 and 375x812.
 - **R4:** `POST /api/trees/:id/report` stores the tree's id, the reason (plain text, at most 300 characters) and the time. Bad input is refused by name, and so is a tree that is not a published community tree.
 - **R5:** A report passes the checks a publication passes: the human check, whose host must match, and 5 an hour and 20 a day for one visitor. It takes nothing from what that visitor may publish. `[inferred]`
-- **R6:** The same visitor reporting the same tree again within the ledger's day is thanked and counts once.
+- **R6:** The same visitor reporting the same tree again within the ledger's day is thanked and counts once. The first of two reports is kept; of two sent at the same moment, either may be the first.
 - **R7:** The report itself holds nothing about who sent it. The rate ledger keeps what it keeps for a publication, a salted hash with a time, for the same day.
 - **R8:** A report hides nothing and changes no tree.
 - **R9:** `GET /api/admin/reports` lists each reported tree with its names, count, newest reason and newest time, the latest first. It asks the same guard as the other admin routes, which stays as it is.

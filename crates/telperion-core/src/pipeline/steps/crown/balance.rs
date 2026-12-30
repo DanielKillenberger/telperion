@@ -53,7 +53,7 @@ impl Crown<'_> {
     pub(in super::super) fn choices(&self, pieces: &Pieces) -> Vec<Choice> {
         let sides = sides();
         let mut choices = Vec::with_capacity(pieces.len());
-        let largest = pieces.lies.iter().map(|l| l.sum.largest);
+        let largest = pieces.lies.iter().map(|l| l.sum.largest.leaf);
         self.each(pieces, largest, |k, group, _, _, own| {
             let lie = &pieces.lies[k];
             let fit = self.fit(lie, own, 1.0, 1.0);
@@ -118,7 +118,7 @@ pub(in super::super) fn balance(pieces: &mut Pieces, choices: &[Choice], up: f64
             let others: [f64; SIDES] = std::array::from_fn(|k| owed[k] - left[k]);
             let mut shown = choice.shown;
             shown[ABOVE] *= up;
-            let mut best = (f64::MAX, lie.sum.largest, others);
+            let mut best = (f64::MAX, lie.sum.largest.leaf, others);
             for (i, face) in &choice.faces {
                 let all = std::array::from_fn(|k| others[k] + choice.area * (shown[k] - face[k]));
                 let off = all.iter().map(|v| v * v).sum::<f64>();

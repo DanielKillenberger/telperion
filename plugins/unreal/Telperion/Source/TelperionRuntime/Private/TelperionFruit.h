@@ -34,6 +34,8 @@ public:
     FLinearColor Places(int32 From, int32 To, float Share) const;
     /** What the fruit weighs, how far its inner petals are its scales, and whether petals can show at `Season`. */
     FLinearColor Form(double Season) const;
+    /** Whether petals can show at `Season`, or do within `Room` of a year before or after it. */
+    bool PetalsWithin(double Season, float Room) const;
     FLinearColor Skin() const { return FLinearColor(View.skin_rgb[0], View.skin_rgb[1], View.skin_rgb[2], View.skin_roughness); }
     /** Whether anything of a flower or a fruit is there at `Season`. */
     bool Shows(double Season) const;
@@ -78,6 +80,12 @@ public:
     /** Follows the season to `Season`. True when Places changed. */
     bool Tick(double Season, float DeltaTime, UTexture2D* Texture);
     FLinearColor Places() const { return Fruit->Places(Slots[0], Slots[1], Share); }
+    /** UTelperionTreeComponent::GetFruitDays. */
+    FVector2D DaysOff(double Season) const
+    {
+        const double Off = FMath::Lerp(Days[0], Days[1], static_cast<double>(Share)) - Season;
+        return 365.0 * FVector2D(FMath::Abs(Off - FMath::RoundToDouble(Off)), AtAnEnd() ? 0.0 : FMath::Abs(Days[1] - Days[0]));
+    }
 
 private:
     struct FJob;
