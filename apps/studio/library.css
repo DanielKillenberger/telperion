@@ -115,9 +115,8 @@
 .gd .library .go { display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:10px;background:var(--accent);color:#172710;font-weight:550 }
 .gd .library .go:hover { background:#e3ffb4;color:#172710 }
 
-/* The report of a name is a quiet line at the end of a tree's actions. */
-.gd .tree-tools .report-open { grid-column:1/-1;justify-content:center;min-height:44px;background:none;border-color:transparent;color:var(--quiet);font-size:14px;font-weight:400 }
-.gd .tree-tools .report-open:hover { color:var(--text);text-decoration:underline }
+/* The report of a name: quieter than the actions beside it. */
+.gd .phone-foot .sheet-body .tree-tools .report-open { color:var(--quiet) }
 .gd .report-name { width:min(440px,96vw) }
 .gd .report-name :is(button,textarea) { min-height:44px }
 .gd .report-name .named { margin:0;overflow-wrap:anywhere }
