@@ -31,7 +31,7 @@ use telperion_core::surface::Curve;
 use crate::{
     device::{Gpu, RenderError, Result},
     forest::{
-        arena::{fit, settle, Slot},
+        arena::{by_page, fit, settle, Slot},
         gpu_table::ForestGpuTable,
         hero_pool::HeroPool,
         tree::ForestTree,
@@ -150,7 +150,7 @@ impl ForestCurveArena {
             });
         }
         let (page, p, s) = self.room(points.len(), segments.len());
-        let limit = self.storage_hard_limit;
+        let limit = self.page_cap;
         let (first_point, first_segment) =
             self.pages[page].place(gpu, limit, (p, s), points, segments);
         Ok(Some(CurveSpan {
@@ -194,8 +194,8 @@ impl ForestCurveArena {
             .sum()
     }
 
-    /// Moves `spans` to where a fresh forest would place them, one after the
-    /// other, and lets the rest go.
+    /// Moves `spans` close together, one after the other, and lets the rest
+    /// go (`by_page`).
     pub(crate) fn compact<'a>(
         &mut self,
         gpu: Option<&Gpu>,
@@ -204,7 +204,7 @@ impl ForestCurveArena {
         let old = std::mem::take(&mut self.pages);
         self.outputs_mut().for_each(|out| out.slots.clear());
         let mut moves = Vec::new();
-        for span in spans {
+        for span in by_page(spans, |span| span.page) {
             let from = *span;
             let (points, segments) = (from.point_count as usize, from.segment_count as usize);
             let (page, p, s) = self.room(points, segments);
@@ -214,7 +214,7 @@ impl ForestCurveArena {
             moves.push((from, *span));
         }
         let Some(gpu) = gpu else { return };
-        let limit = self.storage_hard_limit;
+        let limit = self.page_cap;
         let page = |span: &CurveSpan| span.page;
         settle(gpu, old, &moves, page, |encoder, old, from, to| {
             self.pages[to.page as usize].copy(gpu, encoder, limit, old, (from, to));

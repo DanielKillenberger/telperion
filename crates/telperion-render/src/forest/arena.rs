@@ -20,7 +20,7 @@ pub(crate) use foliage::{
 pub(crate) use morph::{
     build_morph_bundle, handed_over, MorphTarget, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
 };
-pub(in crate::forest) use stream::settle;
+pub(in crate::forest) use stream::{by_page, settle};
 pub(crate) use stream::{fit, Slot, Stream};
 
 use telperion_core::surface::{CoarseWood, Curve, CurveRun};
@@ -229,7 +229,7 @@ impl WoodArena {
         }
         vertices.iter_mut().for_each(|vertex| vertex[9] = tree_id);
         let (page, v, i) = self.room(v_count, i_count);
-        let (max_v, max_i) = (self.vertex_hard_limit, self.index_hard_limit);
+        let (max_v, max_i) = (self.vertex_page_cap, self.index_page_cap);
         let target = &mut self.pages[page];
         // Indices are relative to base_vertex, so they move unchanged.
         Ok(Some(WoodSpan {
@@ -277,8 +277,8 @@ impl WoodArena {
         held > self.vertex_page_cap && self.spare_bytes() * 2 > held
     }
 
-    /// Moves `spans` to where a fresh forest would place them, one after the
-    /// other, and lets the rest go.
+    /// Moves `spans` close together, one after the other, and lets the rest
+    /// go (`by_page`).
     pub(crate) fn compact<'a>(
         &mut self,
         gpu: Option<&Gpu>,
@@ -286,7 +286,7 @@ impl WoodArena {
     ) {
         let old = std::mem::take(&mut self.pages);
         let mut moves = Vec::new();
-        for span in spans {
+        for span in by_page(spans, |span| span.page) {
             let from = *span;
             let (page, v, i) = self.room(from.vertex_count as usize, from.index_count as usize);
             let target = &mut self.pages[page];
@@ -296,7 +296,7 @@ impl WoodArena {
             moves.push((from, *span));
         }
         let Some(gpu) = gpu else { return };
-        let (max_v, max_i) = (self.vertex_hard_limit, self.index_hard_limit);
+        let (max_v, max_i) = (self.vertex_page_cap, self.index_page_cap);
         let page = |span: &WoodSpan| span.page;
         settle(gpu, old, &moves, page, |encoder, old, from, to| {
             let new = &mut self.pages[to.page as usize];
@@ -335,6 +335,7 @@ impl WoodArena {
 
 /// Computes an aligned buffer size for `needed` bytes, adding 25% headroom when
 /// `with_headroom` is set while strictly clamping to `hard_limit` (aligned down to 4 B).
+/// An arena's is what a page may hold: no tree takes room beyond it.
 pub(crate) fn clamped_alloc_size(needed: u64, hard_limit: u64, with_headroom: bool) -> u64 {
     let aligned_needed = needed.max(4).div_ceil(4) * 4;
     let aligned_limit = hard_limit & !3;

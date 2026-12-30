@@ -20,8 +20,8 @@ use telperion_core::{
 };
 
 use super::{
-    build_morph_bundle, cluster, fit, reserve, settle, ClusterNodeGpu, ClusterSpan, CrownLeaf,
-    MorphTarget, Slot, Stream, CLUSTER_LEVELS, CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
+    build_morph_bundle, by_page, cluster, fit, reserve, settle, ClusterNodeGpu, ClusterSpan,
+    CrownLeaf, MorphTarget, Slot, Stream, CLUSTER_LEVELS, CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
     DEFAULT_PAGE_BYTES,
 };
 use crate::{
@@ -634,7 +634,7 @@ impl FoliageArena {
             let (page, l, c) = self.room(packed.leaves.len(), packed.nodes.len());
             span.page = page as u32;
             (span.first_placement, span.clusters.base) =
-                self.pages[page].place(gpu, self.hard_limit, (l, c), packed);
+                self.pages[page].place(gpu, self.page_cap, (l, c), packed);
         }
         Ok(span)
     }
@@ -675,8 +675,8 @@ impl FoliageArena {
             .sum()
     }
 
-    /// Moves `spans` to where a fresh forest would place them, one after the
-    /// other, and lets the rest go.
+    /// Moves `spans` close together, one after the other, and lets the rest
+    /// go (`by_page`).
     pub(crate) fn compact<'a>(
         &mut self,
         gpu: Option<&Gpu>,
@@ -684,7 +684,8 @@ impl FoliageArena {
     ) {
         let old = std::mem::take(&mut self.pages);
         let mut moves = Vec::new();
-        for span in spans.filter(|span| span.resident_count > 0) {
+        let spans = spans.filter(|span| span.resident_count > 0);
+        for span in by_page(spans, |span| span.page) {
             let from = *span;
             let leaves = from.resident_count as usize;
             let nodes = from.clusters.node_count() as usize;
@@ -695,7 +696,7 @@ impl FoliageArena {
             moves.push((from, *span));
         }
         let Some(gpu) = gpu else { return };
-        let limit = self.hard_limit;
+        let limit = self.page_cap;
         let page = |span: &FoliageSpan| span.page;
         settle(gpu, old, &moves, page, |encoder, old, from, to| {
             self.pages[to.page as usize].copy(gpu, encoder, limit, old, (from, to));

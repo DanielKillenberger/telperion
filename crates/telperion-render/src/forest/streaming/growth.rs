@@ -318,8 +318,8 @@ impl ForestRenderer {
         fragmented
     }
 
-    /// Repack only currently referenced spans, into the order a fresh forest
-    /// holds them, holes or none. Keep the pipelines, material and element
+    /// Repack only currently referenced spans, each page's in the order a fresh
+    /// forest holds them, holes or none. Keep the pipelines, material and element
     /// tables, wind states, and tree identities intact.
     pub fn compact_growth_arenas(&mut self) {
         self.arrange(|forest| {
