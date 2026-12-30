@@ -35,7 +35,7 @@ You change no code, and every named tree is the same as before.
 
 You change no code, and no tree changes.
 
-- **The landscape page needs about 5.0 GB at most to plant its 1,024 trees, where it needed 6.1.** This is on the graphics card, measured on a Mac. Room that young trees outgrow is given back while the forest grows, and packing it at the end no longer holds it twice. At rest it takes 4.4 GB, as before.
+- **The landscape page needs about 5 GB at most to plant its 1,024 trees, where it needed 6.1.** This is on the graphics card, measured on a Mac. Room that young trees outgrow is given back while the forest grows, and packing it at the end no longer holds it twice. At rest it takes about as much as before, 4.1 to 4.4 GB.
 
 ### Leaves in Unreal keep their outline
 

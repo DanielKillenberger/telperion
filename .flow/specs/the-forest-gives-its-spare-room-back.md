@@ -37,6 +37,8 @@ Result, 1,024 trees on a MacBook, one run each, in MiB on the card:
 | highest moment | 6,103 | 6,067 | 5,011 |
 | at rest | 4,354 | 4,320 | 4,396 |
 
+Again on master 5715d7ad7, which has #541 and #582, one run each: the highest moment went from 6,121 to 4,824 MiB. At rest it was 4,308 before and 4,124 after; most of that difference is how many trees are near at the moment it is read, so no gain at rest is claimed.
+
 - **Frame time**, the same 1,024 trees over four laps of the tour in each order: 87.3 ms a picture page by page, 87.7 ms in the order of a fresh forest. Laps of one order differ by up to 5 ms.
 - **Pause.** The longest gap between pictures at a repacking of the far wood was 50 ms, and at the packing at the end 149 ms. In the 3 seconds before, the longest was 52 and 157 ms.
 - **Not in these numbers.** Each group of wood keeps its own notes of its segments, 164 MiB of the 4,396 at rest and 181 of the 5,011. One buffer for all of them comes with the branch `the-moving-forest-samples-each-pixel-once` (e9ab1cbb4), so it is not built here.
