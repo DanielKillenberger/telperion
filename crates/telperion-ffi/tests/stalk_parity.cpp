@@ -26,6 +26,8 @@ static float3 lerp(float3 a, float3 b, float t) { return a + (b - a) * t; }
 static float clamp(float v, double low, double high) { return std::clamp(v, float(low), float(high)); }
 static float max(float a, double b) { return std::max(a, float(b)); }
 static float min(double a, float b) { return std::min(float(a), b); }
+// Newer C libraries have one of their own, for doubles.
+static float rsqrt(float v) { return 1.0f / std::sqrt(v); }
 
 namespace wgsl {
 #include STALK_WGSL_HLSL
