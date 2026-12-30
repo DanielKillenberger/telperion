@@ -143,7 +143,8 @@ impl ForestRenderer {
     /// Steps tree `id`'s continuous detail, foliage-prefix, and hierarchical-wind
     /// glides smoothly toward its distance-coupled target (`0` when retiring or
     /// at the prewarm edge, smoothly ramping to `1` as projected height grows,
-    /// or `1` immediately when forced/unramped), rate-limited by `hero_ramp_rate`
+    /// or `1` immediately when forced/unramped) and no further than the tree's
+    /// place among the slots lets it (`slot_edge`), rate-limited by `hero_ramp_rate`
     /// so late arrivals never burst and stopping the camera never triggers a pop.
     pub(super) fn glide_hero(&mut self, id: usize, windy: bool) {
         let policy = self.policy;
@@ -168,7 +169,7 @@ impl ForestRenderer {
                 )
             };
             let t = ((tree.norm_px - start) / (end - start).max(1.0)).clamp(0.0, 1.0) as f32;
-            t * t * (3.0 - 2.0 * t)
+            (t * t * (3.0 - 2.0 * t)).min(tree.slot_share)
         };
         // A tree a fall bears on sways in full wherever it stands: the
         // distance that holds its detail back must not hide the blow.
@@ -217,6 +218,10 @@ mod growth_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "streaming/staging_tests.rs"]
 mod staging_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "streaming/slot_tests.rs"]
+mod slot_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
