@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
-The npm package, and the plugin for Unreal on Linux.
+30 Dec 2026 · Against 0.7.0. The npm package, and the plugin for Unreal on Linux.
 
 **In three.js a cut tree falls stem by stem, an Unreal level opens at once and shows its fruit, and trees can bear cones, thorns, prickles, winged fruit and dead limbs.** Three things to look at before you update. `tree.cut` in three.js returns a list. A tree you kept as JSON goes through `engine.open`, or an oak gets the wrong leaf without a word. In Unreal, code that uses a tree right after `BeginPlay` has to wait for it, and a flower material of your own reads `FruitClock` in place of `SeasonFlowerParams`. The same seed grows a slightly different tree, a saved one too. [Coming from 0.7.0](docs/migration-0.8.0.md) has the steps.
 
@@ -284,7 +284,7 @@ This is for Rust.
 
 #### Flowers and fruit in Unreal cost less, and still much
 
-**A cherry in bloom or in fruit draws faster from a distance.** This is for the Unreal plugin. You change no code and see no difference. **It is not yet fast**, and the next version goes on with it.
+**A cherry in bloom or in fruit draws faster from a distance.** This is for the Unreal plugin. You change no code. In still pictures we see no difference; as you walk, the crown flickers 0.2 to 0.4 % more, too little to see. **It is not yet fast**, and the next version goes on with it.
 
 - **Nine Yoshino cherries of 40 years, seen from 40 m, take 72 ms a frame in bloom, where they took 111, and 50 ms in fruit, where they took 109.** Without flowers and fruit they take 14 ms. This is at 1920 x 1080 on an RTX 3080. From 15 m it is 74 ms for 100 in bloom, and 53 for 101 in fruit.
 - **A flower far away is drawn with half the corners**, whatever species it is on, unless its petals are grown together.

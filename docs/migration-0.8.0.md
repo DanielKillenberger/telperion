@@ -1,6 +1,6 @@
 # From 0.7.0 to 0.8.0
 
-**A draft.** 0.8.0 is not released, and more may join it. Checked on 30 Dec 2026 against the published 0.7.0.
+Checked on 30 Dec 2026 against the published 0.7.0.
 
 Most games change nothing. Look here if you keep trees as JSON, cut trees in three.js, read or store a tree's steps yourself, or read trees or draw flowers in Unreal. Everything new is in the [changelog](../CHANGELOG.md).
 
