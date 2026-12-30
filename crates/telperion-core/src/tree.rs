@@ -250,10 +250,10 @@ pub struct Tree {
     #[cfg_attr(feature = "json", serde(skip))]
     pub bearing: Vec<u32>,
     /// The nodes cuts gave twigs, and shoots still growing out, in node order:
-    /// how many metres the wood went on from there to its next ring, and how
-    /// thick it was at that.
+    /// how many metres the wood went on from there to its next ring, how thick
+    /// it was at that, and how many metres it went on to its tip.
     #[cfg_attr(feature = "json", serde(skip))]
-    pub past: Vec<(u32, [f64; 2])>,
+    pub past: Vec<(u32, [f64; 3])>,
     /// Free tips of bearing wood marked during expansion, before the sweep.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) leafy_ends: Vec<bool>,

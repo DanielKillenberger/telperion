@@ -326,20 +326,26 @@ pub(super) struct Marked {
 }
 
 impl Marked {
+    /// The place `along` the wood as the card has it, a 32-bit float. By it
+    /// both cut the same rings.
+    pub fn held(along: f64) -> f64 {
+        f64::from(along as f32)
+    }
+
     /// The rings the near mesh is given so that each joint shows its own.
     pub fn marks<'a>(self, a: &'a CurvePoint, b: &'a CurvePoint) -> impl Iterator<Item = f64> + 'a {
-        let ds = (b.along - a.along).max(1e-9);
-        let clear = LONGEST;
-        let (from, to) = (self.from.max(a.along - clear), self.to.min(b.along + clear));
+        let [start, end] = [a.along, b.along].map(Self::held);
+        let ds = (end - start).max(1e-9);
+        let (from, to) = (self.from.max(start - LONGEST), self.to.min(end + LONGEST));
         let joints = self.law.between(self.shoot, from, to);
         joints.flat_map(move |joint| {
-            let share = ((joint.at - a.along) / ds).clamp(0., 1.);
+            let share = ((joint.at - start) / ds).clamp(0., 1.);
             let radius = a.radius + (b.radius - a.radius) * share;
             let half = joint.half(radius);
             let shown = twig_joint::MARKS
                 .into_iter()
                 .filter(move |_| joint.shows(radius));
-            shown.map(move |mark| (joint.at + mark * half - a.along) / ds)
+            shown.map(move |mark| (joint.at + mark * half - start) / ds)
         })
     }
 

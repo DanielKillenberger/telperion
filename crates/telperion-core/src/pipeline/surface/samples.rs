@@ -71,7 +71,7 @@ fn twig_as_drawn(tree: &Tree, params: &SurfaceParams, path: &[usize], samples: &
         let place = tree.nodes[node].position;
         let known = tree.past.binary_search_by_key(&(node as u32), |p| p.0);
         if let Ok(at) = known {
-            let ([on, radius], (was, stood)) = (tree.past[at].1, before);
+            let ([on, radius, _], (was, stood)) = (tree.past[at].1, before);
             let radius = radius * swelling(params, ring.d + on - foot, bearer);
             // Its foot follows the bearer's bark, so it is drawn from there to
             // the next ring, and ends where the saw goes through that line.

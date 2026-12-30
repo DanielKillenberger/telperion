@@ -1257,7 +1257,7 @@ pub(super) fn limb_wood(
                 let at = f * s.length;
                 let next = (1..=steps).filter_map(rings).find(|&ring| ring > at);
                 let next = next.unwrap_or(long).max(at);
-                (idx, [next - at, own * (1.0 - lost * next / long)])
+                (idx, [next - at, own * (1.0 - lost * next / long), 0.])
             }));
             if let Some(owners) = owners.as_deref_mut() {
                 owners.push((i as u32, f / end_share));

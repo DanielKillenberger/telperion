@@ -547,14 +547,7 @@ pub(super) fn push_twig_chain(
     let mut prev_pos = tree.nodes[parent_node as usize].position;
     let last = pts.len() - 1;
     for idx in 0..=last {
-        if idx > 0 && idx < last {
-            bend(pts, idx, most, crook, &mut ends);
-        } else if idx > 0 && pts[idx].bud != [0.0; 3] {
-            bud_bend(pts, most, crook, &mut ends);
-        } else {
-            ends.clear();
-            ends.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
-        }
+        ends_of(pts, idx, (most, crook), &mut ends);
         let thorn = pts[idx].thorn.filter(|_| idx > 0);
         let mut dried = Dried::default();
         if let Some(thorn) = thorn {
@@ -582,12 +575,13 @@ pub(super) fn push_twig_chain(
                 pos = prev_pos.lerp(pos, met);
             }
             let is_cut = step < whole;
-            let past = [whole - step, rad];
+            let mut past = [whole - step, rad, 0.0];
             let mut bears = pts[idx].bears * dried.leafy;
             if is_cut {
                 // The internode bears by its length, its bend included.
                 let on = ends[end..].windows(2);
                 let on = on.map(|e| norm(sub(e[1].0, e[0].0))).sum::<f64>();
+                past[2] = past[0] + on + onward(pts, idx, (most, crook));
                 let all = bent + whole + on - dried.bare;
                 bears = stops.bears(bears, all, ((bent + step) / all).min(1.0));
                 if let (true, Some(span)) = (end > 0 && bears > 0.0, spans.last_mut()) {
@@ -678,6 +672,34 @@ pub(super) fn push_twig_chain(
         bloom_tip(tree, parent, flowering_share)?;
     }
     Ok(())
+}
+
+/// The nodes joint `idx` of a shoot is laid as.
+fn ends_of(pts: &[Joint], idx: usize, (most, crook): (f64, f64), out: &mut Vec<(V3, f64, V3)>) {
+    let last = pts.len() - 1;
+    if idx > 0 && idx < last {
+        bend(pts, idx, most, crook, out);
+    } else if idx > 0 && pts[idx].bud != [0.0; 3] {
+        bud_bend(pts, most, crook, out);
+    } else {
+        out.clear();
+        out.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
+    }
+}
+
+/// The metres of a shoot past the nodes of its joint `idx`.
+fn onward(pts: &[Joint], idx: usize, bends: (f64, f64)) -> f64 {
+    let mut ends = Vec::with_capacity(2);
+    ends_of(pts, idx, bends, &mut ends);
+    let (mut at, mut long) = (ends[ends.len() - 1].0, 0.0);
+    for next in idx + 1..pts.len() {
+        ends_of(pts, next, bends, &mut ends);
+        for end in &ends {
+            long += norm(sub(end.0, at));
+            at = end.0;
+        }
+    }
+    long
 }
 
 /// What the shoots of one bearer share.

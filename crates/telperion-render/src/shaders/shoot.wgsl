@@ -217,9 +217,11 @@ struct JointLaw {
     high:f32,
 }
 
-// One shoot's joints, and the stretch of a span on which they show.
+// One shoot's joints, and the stretch of a span on which they show. Places are
+// metres from its foot: from the root a float is half a micron off at 5 m.
 struct Joints {
     law:JointLaw,
+    // Where the foot is, from the root.
     foot:f32,
     end:f32,
     whole:bool,
@@ -259,7 +261,7 @@ fn joint_opening(law:JointLaw,long:f32,closes:bool) -> u32 {
 }
 
 fn joints_of(law:JointLaw,foot:f32,end:f32,whole:bool) -> Joints {
-    return Joints(law,foot,end,whole,-EVERYWHERE,EVERYWHERE,joint_opening(law,law.year,true));
+    return Joints(law,foot,end-foot,whole,-EVERYWHERE,EVERYWHERE,joint_opening(law,law.year,true));
 }
 
 // Those that raise rings on a span: a joint hidden in the bearer or drawn out
@@ -267,8 +269,8 @@ fn joints_of(law:JointLaw,foot:f32,end:f32,whole:bool) -> Joints {
 fn joints_on(js:Joints,a:Point,b:Point,start:f32,stop:f32) -> Joints {
     var on=js;
     let ds=b.along-a.along;
-    if (start>0.0) {on.lo=a.along+start*ds;}
-    if (stop<1.0) {on.hi=a.along+stop*ds;}
+    if (start>0.0) {on.lo=a.along-js.foot+start*ds;}
+    if (stop<1.0) {on.hi=a.along-js.foot+stop*ds;}
     if (min(a.radius,b.radius)>=0.018) {on.law.high=0.0;}
     return on;
 }
@@ -277,7 +279,7 @@ fn joint_numbered(js:Joints,number:u32) -> Joint {
     let count=JOINT_GROUP+js.opening+JOINT_CLOSING;
     let y=number/count;
     let n=number%count;
-    let foot=js.foot+f32(y)*js.law.year;
+    let foot=f32(y)*js.law.year;
     if (foot>=js.end) {return Joint(0.0,0.0,false,2u);}
     if (n<JOINT_GROUP) {
         return Joint(foot+(f32(n)-1.0)*0.0016,0.0,true,u32(y>0u));
@@ -298,8 +300,8 @@ fn joint_numbered(js:Joints,number:u32) -> Joint {
 
 // The number of a mark at or before the first past `along`.
 fn joint_from(js:Joints,along:f32) -> u32 {
-    let y=floor(max((along-js.foot)/js.law.year,0.0));
-    let on=(along-js.foot-y*js.law.year)/js.law.apart;
+    let y=floor(max(along/js.law.year,0.0));
+    let on=(along-y*js.law.year)/js.law.apart;
     let k=min(u32(max(on,0.0)),js.opening+1u);
     let count=JOINT_GROUP+js.opening+JOINT_CLOSING;
     return u32(y)*count+select(0u,JOINT_GROUP+k-1u,k>1u);
@@ -318,21 +320,22 @@ fn joint_half(radius:f32,ring:bool) -> f32 {
 fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> vec2f {
     if (js.law.high<=0.0) {return vec2f(1.0,0.0);}
     let ds=max(b.along-a.along,1e-9);
-    let lo=max(js.lo,a.along-JOINT_LONGEST);
-    let hi=min(js.hi,b.along+JOINT_LONGEST);
+    let along=a.along-js.foot;
+    let lo=max(js.lo,along-JOINT_LONGEST);
+    let hi=min(js.hi,b.along-js.foot+JOINT_LONGEST);
     let first=joint_from(js,lo);
     var i=number;
     loop {
         let joint=joint_numbered(js,first+i/5u);
         if (joint.state==2u || (joint.state==1u && joint.at>hi)) {break;}
-        let share=saturate((joint.at-a.along)/ds);
+        let share=saturate((joint.at-along)/ds);
         let radius=a.radius+(b.radius-a.radius)*share;
         if (joint.state==0u || joint.at<lo || radius>=joint_smooth(joint.ring)) {
             i=(i/5u+1u)*5u;
             continue;
         }
         let half=joint_half(radius,joint.ring);
-        let t=(joint.at+(0.5*f32(i%5u)-1.0)*half-a.along)/ds;
+        let t=(joint.at+(0.5*f32(i%5u)-1.0)*half-along)/ds;
         let x=t*f32(n)/end;
         i++;
         if (t<=max(start,0.0) || t>=end || abs(x-round(x))<=1e-4) {continue;}
@@ -348,19 +351,20 @@ fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> v
 fn joint_raise(js:Joints,rho:f32,scale:f32,at:ptr<function,Point>) -> f32 {
     if (js.law.high<=0.0 || rho<=2.0) {return 0.0;}
     let p=*at;
+    let along=p.along-js.foot;
     var joint:Joint;
     var off=JOINT_LONGEST;
-    for (var n=joint_from(js,p.along-JOINT_LONGEST);;n++) {
+    for (var n=joint_from(js,along-JOINT_LONGEST);;n++) {
         let next=joint_numbered(js,n);
-        if (next.state==2u || (next.state==1u && next.at>p.along+JOINT_LONGEST)) {break;}
-        if (next.state==1u && abs(next.at-p.along)<off) {
+        if (next.state==2u || (next.state==1u && next.at>along+JOINT_LONGEST)) {break;}
+        if (next.state==1u && abs(next.at-along)<off) {
             joint=next;
-            off=abs(next.at-p.along);
+            off=abs(next.at-along);
         }
     }
     let half=joint_half(p.radius,joint.ring);
     if (joint.state==0u || off>=half || joint.at-half<js.lo || joint.at+half>js.hi) {return 0.0;}
-    let x=(p.along-joint.at)/half;
+    let x=(along-joint.at)/half;
     let near=1.0-x*x;
     let bare=joint_smooth(joint.ring);
     let high=js.law.high*0.25*p.radius*(1.0-smoothstep(0.45*bare,bare,p.radius))

@@ -154,29 +154,6 @@ impl Joints {
             .take_while(move |j| j.at <= to)
     }
 
-    /// The year of `shoot` that holds the place `along` the wood.
-    pub fn year(&self, shoot: &Shoot, along: f64) -> u32 {
-        ((along.min(shoot.end) - shoot.foot).max(0.) / self.year) as u32
-    }
-
-    /// Where leaves of `shoot`'s year `y` stand, foremost last, but for the
-    /// joints within `hidden` metres of its foot, inside the bearer; and the
-    /// stretch of wood they come from.
-    pub fn seats(&self, shoot: &Shoot, y: u32, hidden: f64, out: &mut Vec<f64>) -> [f64; 2] {
-        let [_, count] = self.whole_year();
-        let foot = shoot.foot + f64::from(y) * self.year;
-        let end = shoot.end.min(foot + self.year);
-        let from = match y {
-            0 => foot + hidden.min(0.8 * (end - foot)),
-            _ => foot,
-        };
-        out.clear();
-        let marks = (0..count).map_while(|n| self.numbered(shoot, y * count + n));
-        let joints = marks.flatten().filter(|j| !j.ring && j.at >= from);
-        out.extend(joints.map(|j| j.at));
-        [from, end]
-    }
-
     /// The most marks `long` metres of a shoot hold, `ends` of its own two ends
     /// among them.
     pub fn most(&self, long: f64, ends: u64) -> u64 {
@@ -284,17 +261,7 @@ mod tests {
     #[test]
     fn a_shoot_however_short_has_a_joint_to_bear_leaves() {
         for long in [0.02, 0.05, 0.3, 0.58] {
-            let shoot = Shoot {
-                foot: 3.,
-                end: 3. + long,
-                whole: true,
-            };
-            let mut seats = Vec::new();
-            let [from, end] = LAW.seats(&shoot, 0, 0., &mut seats);
-            assert_eq!([from, end], [3., 3. + long]);
-            let all: Vec<_> = seats.iter().map(|at| at - 3.).collect();
-            assert_eq!(all, joints(long, true));
-            assert!(!all.is_empty());
+            assert!(!joints(long, true).is_empty(), "{long}");
         }
     }
 

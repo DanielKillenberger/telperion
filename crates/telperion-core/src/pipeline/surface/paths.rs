@@ -51,6 +51,11 @@ impl Paths {
         &self.nodes[self.runs[id].start..self.runs[id].end]
     }
 
+    /// Whether the wood that ends at `node` is one straight internode.
+    pub fn is_straight(&self, node: usize) -> bool {
+        self.straight.get(node) == Some(&true)
+    }
+
     /// Map sample indices to bearing edges once per run. A buried foot
     /// precedes the trunk's first node. Root runs have no path nodes.
     pub fn straight_edges(&self, id: usize, samples: usize) -> impl Fn(usize) -> bool + '_ {
@@ -113,7 +118,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             let (mut chord, mut radius) = (node.position - parent.position, node.radius);
             if let Ok(at) = tree.past.binary_search_by_key(&(i as u32), |p| p.0) {
                 // A cut leaves it the shoot it was.
-                let [on, end] = tree.past[at].1;
+                let [on, end, _] = tree.past[at].1;
                 chord = chord * (1.0 + on / chord.length().max(1e-12));
                 radius = end;
             }

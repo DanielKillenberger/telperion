@@ -10210,5 +10210,143 @@
     "site": "for frame in 0 . . = ( FRAMES * LONGEST ) as u32 {",
     "classification": "algorithm",
     "reason": "Writes down how the light twigs of a cut fall until all of them lie."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A place between two nodes, or a leaf's share of the wood nearest to its joint, held to its own range against rounding."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A place between two nodes, or a leaf's share of the wood nearest to its joint, held to its own range against rounding."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A leaf set a rounding error before its span stands at the span's start."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A stretch of wood ends at a node past the shoot's first."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". max ( 1e - 18 )",
+    "classification": "numeric",
+    "reason": "Guards the division by a span without length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Guards the division by a stretch without length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Guards the division by a stretch without length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". min ( 0 . 8 * ( shoot . end - shoot . foot ) )",
+    "classification": "algorithm",
+    "reason": "The part of a shoot hidden in its bearer: a shoot shorter than its bearer is thick keeps its outer fifth to bear leaves."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": ". min ( joints . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "A leaf past the last joint belongs to the last joint."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/seat.rs",
+    "site": "if straight | | b < 2 | | b + 1 = = path . len ( ) {",
+    "classification": "algorithm",
+    "reason": "A bend needs a node before it and one after it; the first and the last stretch of a shoot are taken straight."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A share of one, held to its own range."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A share of one, held to its own range."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A place between two rings, held to its own range against rounding."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Guards the division by a stretch without length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A count or a distance before a shoot's foot is none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A count or a distance before a shoot's foot is none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A count or a distance before a shoot's foot is none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": ". min ( 0 . 004 )",
+    "classification": "numeric",
+    "reason": "A leaf scar's drawn length follows the shoot's thickness up to 4 mm; it changes no wood."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": ". min ( 64 )",
+    "classification": "numeric",
+    "reason": "A sum of shrinking terms whose rest past the 64th is below a rounding error."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": ". min ( most + 1 )",
+    "classification": "algorithm",
+    "reason": "Where the search for a year's first joint begins; every joint is still found."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": "if at < 0 . 2 {",
+    "classification": "algorithm",
+    "reason": "A closing joint would fall on the foot of a shoot too short to hold it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": "if near < = 0 . {",
+    "classification": "algorithm",
+    "reason": "Beyond its own length a mark does not stand out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": "while k > 0 & & place ( k ) > room {",
+    "classification": "algorithm",
+    "reason": "Steps back to the last joint a year holds."
   }
 ]

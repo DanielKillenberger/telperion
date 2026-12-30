@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod cut;
+mod joints;
 mod relief;
 mod standing;
 

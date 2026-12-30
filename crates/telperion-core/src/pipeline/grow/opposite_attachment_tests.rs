@@ -494,18 +494,11 @@ fn carried_single_leaf_opposite_pairs_conserve_area_and_twist_decussate() {
         if used[i] {
             continue;
         }
-        let mut best_j = None;
-        let mut best_d = 0.005_f64;
-        for j in (i + 1)..n {
-            if used[j] {
-                continue;
-            }
-            let d = positions[i].distance(positions[j]);
-            if d < best_d {
-                best_d = d;
-                best_j = Some(j);
-            }
-        }
+        // Several pairs may share a joint: a leaf's own mate is the one across.
+        let near = ((i + 1)..n).filter(|&j| !used[j]);
+        let near = near.filter(|&j| positions[i].distance(positions[j]) < 0.005);
+        let across = |j: &usize| y_dirs[i].dot(y_dirs[*j]);
+        let best_j = near.min_by(|a, b| across(a).total_cmp(&across(b)));
         if let Some(j) = best_j {
             used[i] = true;
             used[j] = true;

@@ -294,8 +294,8 @@ impl Curve {
         let joints = (fine && shoot && self.joints.high > 0.).then_some(shoot::Marked {
             law: self.joints,
             shoot: Shoot {
-                foot: points[0].along,
-                end: points[points.len() - 1].along,
+                foot: shoot::Marked::held(points[0].along),
+                end: shoot::Marked::held(points[points.len() - 1].along),
                 whole: !run.cut,
             },
             from: f64::NEG_INFINITY,

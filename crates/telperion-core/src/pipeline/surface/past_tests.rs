@@ -25,7 +25,7 @@ fn a_piece_of_a_shoot_keeps_its_place_and_its_width() {
     let end = |faces| {
         let tree = Tree {
             nodes: vec![node(0., 0.01), node(0.05, 0.002)],
-            past: vec![(1, [0.05, 0.001])],
+            past: vec![(1, [0.05, 0.001, 0.05])],
             faces,
             ..Tree::default()
         };

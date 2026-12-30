@@ -3,7 +3,7 @@ use super::*;
 use crate::over_seeds::{over_seeds, worst_of};
 use crate::presets::{self, Family};
 use crate::surface::{Curve, Saw};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// All that lies above `y`.
 fn above(y: f64) -> Solid {
@@ -107,6 +107,12 @@ fn missing<'a>(parted: &'a Curve, again: &Curve) -> Vec<&'a Saw> {
     gone
 }
 
+/// In how many places leaves stand: those of one joint go with it together.
+fn places(leaves: &[Vec3]) -> usize {
+    let near = |p: &Vec3| [p.x, p.y, p.z].map(|v| (v * 1e4).round() as i64);
+    leaves.iter().map(near).collect::<HashSet<_>>().len()
+}
+
 fn birch(age: f64) -> Family {
     let mut family = presets::by_identity("silver-birch").unwrap();
     family.age = age;
@@ -176,7 +182,7 @@ fn a_tree_cut_again_in_a_later_year_has_the_leaves_it_had() {
         let [(parted, _), (again, _)] = cut(tree, 22.0, &[3.3]);
         let (new, lost) = (alone(&again, &parted, 1e-3), alone(&parted, &again, 1e-3));
         let few = 1.0 + (parted.len() / 500) as f64;
-        let count = parted.len().abs_diff(again.len()) as f64;
+        let count = places(&parted).abs_diff(places(&again)) as f64;
         worst_of([count, new as f64 / few, lost as f64 / few])
     };
     over_seeds("a birch cut again", 24, 1.0, birch).holds(19, 8.0);
@@ -223,13 +229,16 @@ fn a_tree_cut_to_its_last_leaf_bears_none() {
     (family.age, family.skeleton.seed) = (20.0, 11);
     let mut session = GrowthSession::begin(family).unwrap();
     session.grow_to(20.0).unwrap();
-    let last = Vec3::new(0.2423, 1.5904, -0.0546);
+    let whole = session.mesh_with_detail(20.0, pipeline::Detail::FULL, None);
+    let leaves = &whole.unwrap().0.foliage.instances;
+    let places = (0..leaves.len()).map(|k| leaves.position(k));
+    let last = places.min_by(|a, b| a.y.total_cmp(&b.y)).unwrap();
     let sides = [Vec3::X, Vec3::Y, Vec3::Z, -Vec3::X, -Vec3::Y, -Vec3::Z].map(|n| {
         let at = last + n * 0.15;
         ([at.x, at.y, at.z], [n.x, n.y, n.z])
     });
     let around = Solid::from_world([0.0; 3], 0.0, &sides);
-    let leaves = [above(1.6012), around].map(|region| {
+    let leaves = [above(last.y + 0.01), around].map(|region| {
         session.cut_with(&region, &CutTool::CHAINSAW).unwrap();
         let mesh = session.mesh_with_detail(20.0, pipeline::Detail::FULL, None);
         mesh.unwrap().0.foliage.instances.len()

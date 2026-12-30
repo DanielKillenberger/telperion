@@ -13,6 +13,15 @@ You change no code. The same seed grows a slightly different tree, a saved one t
 - **A tree fills up evenly as you walk up to it in a forest.** Most of the change used to come in the first tenth of the way; a birch's largest step falls from 22 % of the picture to 15 %.
 - **Line of sight allows for leaves that crowd.** `telperion/sight` took the leaves in each cell of its grid as spread evenly, and so hid a little too much. Behind a birch at half its height the mean error falls from 0.070 to 0.064. Making a sight object takes 0.05 to 0.1 s longer for most trees, once a model, and less time than before for a palm; a question takes as long as before.
 
+### A twig shows its joints, and its leaves stand at them
+
+You change no code. The same seed grows the same wood; its leaves stand a few millimetres to a centimetre from where they stood, and a saved tree's do too.
+
+- **A leaf, a pair of leaves and a flower in a leaf's axil stand at a joint of their shoot.** They used to stand anywhere between two, and the swellings drawn on the twig had nothing to do with them.
+- **Up close each joint is a leaf scar on the side its leaf stood.** Joints lie close at the foot and at the end of a year's growth and farthest apart in the middle, and a narrow group of rings marks where one year ended and the next began. Scars fade as the wood thickens and are gone at 18 mm across, the rings between years at 36 mm.
+- **`/skeleton/twigs/twig/internodeLength` now sets how far apart joints lie** on broad-leaved trees as well. The birch's is 2 cm and the Japanese maple's 3 cm, from published measurements; the oak's and the willow's 2 cm are fitted by eye.
+- Needles, fronds and cacti stay as they were.
+
 ### Play starts at once in Unreal
 
 **A level with trees no longer stands still while they are made.** This is for the Unreal plugin. The trees are the same.

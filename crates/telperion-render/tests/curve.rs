@@ -1,7 +1,12 @@
 //! The wood surfaced on the device against the CPU reference at the same
 //! view and error (fn-208, host decision 5): the same clusters drawn, the
 //! same counts, and every vertex where the reference puts it.
-use telperion_core::{math::Vec3, mesh, presets::Preset, surface::Curve};
+use telperion_core::{
+    math::Vec3,
+    mesh,
+    presets::Preset,
+    surface::{Curve, CurvePoint, CurveRun},
+};
 use telperion_render::{
     curve_viewer, hero_pose, render, Camera, Renderer, GROUND_REACH, STILL_FORMAT,
 };
@@ -64,6 +69,10 @@ fn compare(
         .find(|&i| !matches(m - 1 - i, n - 1 - i))
         .unwrap_or(n.min(m) - front);
     if !same {
+        for part in [0.99999, 0.999999, 1.000001, 1.00001] {
+            let near = curve.tessellate(&curve_viewer(camera, size), 0.5 * scale * part, None);
+            println!("NEAR {part}: {} vertices", near.unwrap().radii.len());
+        }
         let off = |g: usize, c: usize| g.abs_diff(c) as f64 / c.max(1) as f64;
         assert!(
             off(m, n) <= 1e-3
@@ -570,8 +579,8 @@ fn spreading_stool_matches_cpu_on_device() {
     );
 }
 
-/// Twigs an arm's length off, whose joints the device counts and raises as the
-/// reference does: single leaves on a beech and a birch, pairs on a maple.
+/// One twig at an arm's length, whose joints the device counts and raises as
+/// the reference does: single leaves on a beech and a birch, pairs on a maple.
 #[test]
 fn a_twigs_joints_stand_where_the_reference_has_them_on_the_device() {
     let Some(gpu) = gpu() else { return };
@@ -579,34 +588,76 @@ fn a_twigs_joints_stand_where_the_reference_has_them_on_the_device() {
     for id in ["european-beech", "silver-birch", "japanese-maple"] {
         let mut family = Preset::from_id(id).unwrap().parameters();
         family.age = 12.;
-        let mesh = mesh::drawn(&family).unwrap();
-        let curve = mesh.curve.clone();
-        assert!(curve.joints.high > 0.9);
-        renderer.submit(&mesh).unwrap();
-        let twigs: Vec<_> = curve
-            .runs
-            .iter()
-            .filter(|r| r.count > 6 && !r.root && !r.trunk && r.largest_radius < 0.004)
-            .collect();
+        let mut mesh = mesh::drawn(&family).unwrap();
+        let grown = std::mem::take(&mut mesh.curve);
+        mesh.foliage.instances = Default::default();
+        assert!(grown.joints.high > 0.9);
+        let thin = |r: &&CurveRun| {
+            r.count > 6 && !r.root && !r.trunk && (0.002..0.004).contains(&r.largest_radius)
+        };
+        let twigs: Vec<_> = grown.runs.iter().filter(thin).collect();
         assert!(twigs.len() > 8);
         for twig in twigs.iter().step_by(twigs.len() / 4) {
-            let at = curve.run_points(twig)[twig.count as usize / 2].centre;
-            let out = Vec3::new(at.x, 0., at.z).normalized();
-            let camera = Camera {
-                position: at + out * 0.4,
-                target: at,
-                field_of_view: 38.,
-                near: 0.05,
-                far: 500.,
+            let points = grown.run_points(twig);
+            // A stretch of wood across its foot stands for its bearer.
+            let across = |far: f64| CurvePoint {
+                centre: points[0].centre + points[0].normal * far,
+                radius: 0.008,
+                along: points[0].along + far,
+                normal: (points[1].centre - points[0].centre).normalized(),
+                ..points[0]
             };
-            let size = (960, 720);
+            let bearer = [-0.1, 0.1].map(across).map(|mut p| {
+                p.binormal = points[0].normal.cross(p.normal);
+                p
+            });
+            let at = points[points.len() / 2].centre;
+            let stem = CurveRun {
+                first: 0,
+                count: 2,
+                parent: u32::MAX,
+                largest_radius: 0.008,
+                ..**twig
+            };
+            let alone = CurveRun {
+                first: 2,
+                parent: 0,
+                ..**twig
+            };
+            let mut curve = Curve::of_runs([&bearer, points].concat(), vec![stem, alone]);
+            curve.joints = grown.joints;
+            let marked = curve.tessellate(&curve_viewer(&eye(at), NEAR), 0.5, None);
+            let marked = marked.unwrap().radii.len();
+            curve.joints.high = 0.;
+            let bare = curve.tessellate(&curve_viewer(&eye(at), NEAR), 0.5, None);
+            assert!(marked > bare.unwrap().radii.len(), "{id}: no joint shows");
+            curve.joints.high = grown.joints.high;
+            mesh.bounds = curve.bounds().unwrap();
+            mesh.curve = curve;
+            renderer.submit(&mesh).unwrap();
             // The second frame has the room the first one asked for.
             for _ in 0..2 {
-                render(&mut renderer, &camera, size.0, size.1).unwrap();
+                render(&mut renderer, &eye(at), NEAR.0, NEAR.1).unwrap();
             }
             let report = renderer.curve_report().unwrap();
             assert_eq!((report.overrun, report.scale), (0, 1.), "{id}");
-            println!("{id}: {}", compare(&renderer, &curve, &camera, size, 1.));
+            println!(
+                "{id}: {}",
+                compare(&renderer, &mesh.curve, &eye(at), NEAR, 1.)
+            );
         }
+    }
+}
+
+const NEAR: (u32, u32) = (960, 720);
+
+/// An eye 40 cm from `at`.
+fn eye(at: Vec3) -> Camera {
+    Camera {
+        position: at + Vec3::new(at.x, 0., at.z).normalized() * 0.4,
+        target: at,
+        field_of_view: 38.,
+        near: 0.05,
+        far: 500.,
     }
 }
