@@ -320,8 +320,9 @@ fn joint_half(radius:f32,ring:bool) -> f32 {
 
 // Where ring `n` of a mark stands from its middle, in half its length.
 fn joint_ring(n:u32,rings:u32) -> f32 {
-    let x=2.0*f32(n)/f32(rings-1u)-1.0;
-    return select(x,0.8*sign(x),abs(x)==0.75);
+    var place=array(0.0,0.21,0.48,0.83,1.0);
+    let k=i32(n*(8u/(rings-1u)))-4;
+    return f32(sign(k))*place[abs(k)];
 }
 
 // The place on the span of the first of its marks' rings from `number` on, and
@@ -354,11 +355,12 @@ fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> v
 }
 
 // Raises the mark of the joint next to `p` on a shoot drawn at `scale`, as far
-// as its pixels show it, and returns how fast that grows along the shoot. A
-// leaf's scar stands on one side, which is a ring wider by half its height and
-// moved by as much.
-fn joint_raise(js:Joints,rho:f32,scale:f32,at:ptr<function,Point>) -> f32 {
-    if (js.law.high<=0.0 || rho<=2.0) {return 0.0;}
+// as its pixels show it, and returns how fast that grows along the shoot: all
+// around, and towards its normal and its binormal. A leaf's scar stands on one
+// side, which is a ring wider by half its height and moved by as much. The ring
+// stays level: tilted with the scar's flank it would run through the next one.
+fn joint_raise(js:Joints,rho:f32,scale:f32,at:ptr<function,Point>) -> vec3f {
+    if (js.law.high<=0.0 || rho<=2.0) {return vec3f(0.0);}
     let p=*at;
     let along=p.along-js.foot;
     var joint:Joint;
@@ -372,7 +374,7 @@ fn joint_raise(js:Joints,rho:f32,scale:f32,at:ptr<function,Point>) -> f32 {
         }
     }
     let half=joint_half(p.radius,joint.ring);
-    if (joint.state==0u || off>=half || joint.at-half<js.lo || joint.at+half>js.hi) {return 0.0;}
+    if (joint.state==0u || off>=half || joint.at-half<js.lo || joint.at+half>js.hi) {return vec3f(0.0);}
     let x=(along-joint.at)/half;
     let near=1.0-x*x;
     let bare=joint_smooth(joint.ring);
@@ -382,13 +384,18 @@ fn joint_raise(js:Joints,rho:f32,scale:f32,at:ptr<function,Point>) -> f32 {
     let around=select(js.law.paired,1.0,joint.ring);
     let all=0.5+0.5*around;
     let one=(0.5-0.5*around)*scale;
-    let side=p.normal*cos(joint.side)+p.binormal*sin(joint.side);
-    let axis=normalize(tangent(p)+side*(one*rise.y));
+    let side=vec2f(cos(joint.side),sin(joint.side));
     (*at).radius+=all*rise.x;
-    (*at).centre+=side*(one*rise.x);
-    (*at).normal=normalize(p.normal-axis*dot(p.normal,axis));
-    (*at).binormal=cross(axis,(*at).normal);
-    return all*rise.y;
+    (*at).centre+=(p.normal*side.x+p.binormal*side.y)*(one*rise.x);
+    return rise.y*vec3f(all,one*side);
+}
+
+// How fast a ring moves out at `angle` along the shoot, where its outline turns
+// by `turn`.
+fn joint_leaning(lean:vec2f,angle:f32,turn:f32) -> f32 {
+    let c=cos(angle);
+    let s=sin(angle);
+    return dot(lean,vec2f(c+s*turn,s-c*turn));
 }
 
 // Width, logarithmic angular derivative and axial slope.

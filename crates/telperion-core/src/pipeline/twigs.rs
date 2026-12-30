@@ -25,7 +25,7 @@ crate::catalogue::rows! {
             Bounds::closed(1e-6, 1e6) => [Plan, Expand] {
             wire: 9,
             check: value(Site::Twig, 1, "twig internodeLength"),
-            applies: "a crown of fronds (`rosetteFronds` above zero), and the shoots of a broadleaf",
+            applies: "a crown of fronds (`rosetteFronds` above zero)",
             note: "The spacing of leaf stations; the canopy check bounds it again at [1e-6, \
                 1e6] (`twig internode`).",
             dial: bounded("twig_internode_length", "metres between the joints of a \

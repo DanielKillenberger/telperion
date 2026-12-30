@@ -516,6 +516,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
     let ring = Ring {
         pole: 0.,
         form: [0.; 2],
+        lean: [0.; 2],
         socket: None,
         point: CurvePoint {
             centre: Vec3::new(0.7, 0.02, 0.0),
@@ -737,6 +738,7 @@ fn structural_exit_meets_parent_with_its_normal() {
         &Ring {
             pole: 0.,
             form: [0.; 2],
+            lean: [0.; 2],
             socket: None,
             point: curve.points[52],
             slope: 0.,
@@ -1075,6 +1077,7 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
             socket: None,
             pole: 0.,
             form: [0.; 2],
+            lean: [0.; 2],
         };
         shoot::shape(&a, &b, t, 0.1, 1., amp, &mut ring);
         if let Some(joints) = joints {
@@ -1114,12 +1117,30 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
     let mut drawn: Vec<f64> = (0..=pieces as usize).map(|i| i as f64 / pieces).collect();
     drawn.extend(&marks);
     drawn.sort_by(f64::total_cmp);
-    for ring in drawn.windows(2) {
-        for theta in [0., 1., 2.] {
-            let at = |t| shoot::vertex(&sample(t), theta, 0.).0;
-            let mid = (at(ring[0]) + at(ring[1])) * 0.5;
-            let off = mid.distance(at(0.5 * (ring[0] + ring[1]))) * ppm;
-            assert!(off <= 0.25, "{off} pixels at {ring:?}");
+    let mut one = joints;
+    one.law.paired = 0.;
+    for marked in [joints, one] {
+        for ring in drawn.windows(2) {
+            let [from, to] = [ring[0], ring[1]];
+            let round = |t| {
+                let r = shaped(t, Some(marked));
+                let turn = std::f64::consts::TAU / 48.;
+                std::array::from_fn::<_, 49, _>(|k| shoot::vertex(&r, k as f64 * turn, 0.))
+            };
+            let [a, mid, b] = [from, 0.5 * (from + to), to].map(round);
+            for k in 0..48 {
+                let off = ((a[k].0 + b[k].0) * 0.5).distance(mid[k].0) * ppm;
+                assert!(off <= 0.25, "{off} pixels at {ring:?}, side {k}");
+                // The strip's triangles face out, as `zipper` turns them.
+                for [p, q, r] in [[a[k], a[k + 1], b[k]], [a[k + 1], b[k + 1], b[k]]] {
+                    let faces = (q.0 - p.0).cross(r.0 - p.0).normalized();
+                    let least = [p, q, r]
+                        .map(|v| faces.dot(v.1))
+                        .into_iter()
+                        .fold(1., f64::min);
+                    assert!(least > 0., "{least} at {ring:?}, side {k}");
+                }
+            }
         }
     }
     let radius = |theta| shoot::vertex(&r, theta, 0.).0.distance(r.point.centre);
@@ -1134,8 +1155,6 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
         assert!(direction.dot(at(1.).1).abs() < 1e-6);
     }
     // One leaf's scar stands on its own side, and its bark still faces out.
-    let mut one = joints;
-    one.law.paired = 0.;
     let peak = *marks
         .iter()
         .find(|t| (stands(t) - 1.25).abs() < 1e-9)
@@ -1147,9 +1166,7 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
         for t in [peak - 0.008, peak, peak + 0.005] {
             let at = |t| shoot::vertex(&scar(t), theta, 0.);
             let along = (at(t + h).0 - at(t - h).0).normalized();
-            // The ring's tilt and its slope are each exact, what they do to one
-            // another is not: it is under twelve degrees on the steepest flank.
-            assert!(along.dot(at(t).1).abs() < 0.2);
+            assert!(along.dot(at(t).1).abs() < 5e-3);
         }
     }
 }

@@ -23,9 +23,10 @@ const RISE: f64 = 0.25;
 pub(crate) const SMOOTH: [f64; 2] = [0.009, 0.018];
 /// The most half a mark is long, in metres.
 pub(crate) const LONGEST: f64 = 0.0028;
-/// The places a mark is drawn at, from its middle, in half its length: every
-/// other one, and all of them on a shoot more than `FINE` errors thick.
-pub(crate) const MARKS: [f64; 9] = [-1., -0.8, -0.5, -0.25, 0., 0.25, 0.5, 0.8, 1.];
+/// The places a mark is drawn at, from its middle, in half its length, each as
+/// far off the chords beside it: every other one, and all of them on a shoot
+/// more than `FINE` errors thick.
+pub(crate) const MARKS: [f64; 9] = [-1., -0.83, -0.48, -0.21, 0., 0.21, 0.48, 0.83, 1.];
 pub(crate) const FINE: f64 = 10.;
 
 /// The joints of a tree's shoots; dormant at no height.

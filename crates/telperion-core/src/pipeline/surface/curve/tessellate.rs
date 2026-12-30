@@ -152,6 +152,8 @@ struct Ring {
     socket: Option<shoot::Socket>,
     pole: f64,
     form: [f64; 2],
+    /// The slope of a scar on one side, towards its normal and its binormal.
+    lean: [f64; 2],
 }
 
 /// The error scales a budget may draw at, finest first.
@@ -393,7 +395,7 @@ impl Curve {
                 None => self.vertex_with_sites(
                     &ring.point,
                     angle,
-                    ring.slope,
+                    ring.slope + shoot::leaning(ring, angle, 0.),
                     trunk,
                     root,
                     aerial,

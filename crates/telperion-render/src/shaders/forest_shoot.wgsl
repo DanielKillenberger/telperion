@@ -104,7 +104,7 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
 
 // Smooth shoots have no relief sites, fluting, buttress or root load.
 // Preserve the same gravity oval and surface derivatives as the mature path.
-fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:ForestTreeGpu,
+fn shoot_ring(p:Point, slope:f32, lean:vec2f, form:vec2f, sides:u32, socket:Socket, tree:ForestTreeGpu,
               start:u32, id:u32, limb:u32, clear:bool) {
     let match_r=tube_radius_match(sides);
     let rate=TAU*MAX_SPIRAL_TURNS*tree.curve_shape.y*tree.curve_shape.w;
@@ -121,7 +121,7 @@ fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:For
         if(form.x>0.0) {f=shoot_section(p.radius,p.along,slope,angle,form);}
         let r=f.x*match_r;
         let turn=load*around.y*rad.y*oval*oval+f.y;
-        let n=normalize(rad-around*turn-frame[2]*(f.z*oval));
+        let n=normalize(rad-around*turn-frame[2]*(f.z*oval+joint_leaning(lean,angle,turn)));
         let pos=p.centre+rad*(r*oval);
         var chart=vec3f(p.along,angle+rate*p.along,r*oval);
         var v=array(pos,n);
@@ -147,6 +147,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         var sides=s1;
         var p=b;
         var slope=sb;
+        var up=vec3f(0.0);
         if (i<end) {
             var t=plan.stop*f32(j)/f32(plan.pieces);
             if (mark.x<t) {
@@ -166,15 +167,20 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
                 if(t<=start) {socket=plan.socket;}
                 else if(plan.amp>0.0) {form=shoot_shape(a,b,t,start,plan.stop,plan.amp,&p,&slope);}
                 if(t>start) {
-                    slope+=joint_raise(plan.joints,mix(plan.rho.x,plan.rho.y,t),scale,&p);
+                    up=joint_raise(plan.joints,mix(plan.rho.x,plan.rho.y,t),scale,&p);
+                    slope+=up.x;
                 }
                 slope*=scale;
             } else if (plan.ends.x) {
                 // A point between two spans is shaped the same from both.
-                slope+=scale*joint_raise(plan.whole,plan.rho.x,scale,&p);
+                up=joint_raise(plan.whole,plan.rho.x,scale,&p);
+                slope+=scale*up.x;
             }
         } else if(plan.bands==1u) {
-            if (plan.ends.y) {slope+=scale*joint_raise(plan.whole,plan.rho.y,scale,&p);}
+            if (plan.ends.y) {
+                up=joint_raise(plan.whole,plan.rho.y,scale,&p);
+                slope+=scale*up.x;
+            }
         } else {
             var pole=0.0;
             p=tip_point(a,b,sa/scale,sb/scale,true,plan.len,i-end,plan.bands,plan.reverse,&slope,&pole);
@@ -182,7 +188,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         }
         p.radius*=scale;
         if (i>0u || a.radius<=0.025) {
-            shoot_ring(p,slope,form*scale,sides,socket,tree,v,id,limb,clear);
+            shoot_ring(p,slope,up.yz,form*scale,sides,socket,tree,v,id,limb,clear);
         }
         if (prev!=0u) {
             emit_zipper(idx,v-prev,prev,v,sides);

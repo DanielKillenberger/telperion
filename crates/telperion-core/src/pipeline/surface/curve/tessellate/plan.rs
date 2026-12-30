@@ -173,6 +173,7 @@ impl Curve {
                 socket: None,
                 pole: 0.,
                 form: [0.; 2],
+                lean: [0.; 2],
                 point,
                 slope,
                 sides,

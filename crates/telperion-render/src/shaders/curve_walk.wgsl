@@ -378,6 +378,7 @@ struct Ring {
     section: u32,
     index: u32,
     samples: u32,
+    lean: vec2f,         // the slope of a scar on one side, in its frame
 };
 
 // What a walk has counted (rings, vertices, tube indices, ribbon indices),
@@ -428,12 +429,19 @@ fn face_ring(run: u32) -> u32 { // CUT
     return select(6u << (run >> 24u), 1u, (run >> 24u) == 0u); // CUT
 } // CUT
 
+// The light of the sky as a vertex holds it, and beside it a scar's slope to
+// either side in steps of a 4,096th.
+fn pack_side(sky: f32, lean: vec2f) -> u32 {
+    let held = vec2u(vec2i(round(clamp(lean, vec2f(-0.499), vec2f(0.499)) * 4096.0))) & vec2u(0xFFFu);
+    return u32(round(saturate(sky) * 255.0)) | (held.x << 8u) | (held.y << 20u);
+}
+
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32, dead: u32) {
     let p = ring.p;
     set_record(at, RingRecord(
         vec4f(p.centre, p.radius), vec4f(p.along, p.normal), vec4f(p.binormal, ring.slope),
         vec4u(ring.sides | dead, flags, ring.section, ring.index | (ring.samples << 16u)),
-        vec4u(starts, previous.x), vec4u(previous.yz, run, bitcast<u32>(p.sky_vis))));
+        vec4u(starts, previous.x), vec4u(previous.yz, run, pack_side(p.sky_vis, ring.lean))));
 }
 
 // The pending ring, now that whether a tube stretch follows it is known: its
@@ -731,7 +739,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     var on=joints;
                     if (t==0.0) {on=whole;}
                     var raised=r.p;
-                    r.slope+=joint_raise(on,own,1.0,&raised);
+                    let up=joint_raise(on,own,1.0,&raised);
+                    r.slope+=up.x;
+                    r.lean=up.yz;
                     r.p=raised;
                 }
                 push(&w,r,held,write,base);
@@ -746,7 +756,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 } // CUT
                 if (write && (c.flags&2u)==0u) {
                     var raised=endpoint.p;
-                    endpoint.slope+=joint_raise(whole,rho1,1.0,&raised);
+                    let up=joint_raise(whole,rho1,1.0,&raised);
+                    endpoint.slope+=up.x;
+                    endpoint.lean=up.yz;
                     endpoint.p=raised;
                 }
                 if (abs(len)>=1e-8 && w.pending.tube) {

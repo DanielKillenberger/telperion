@@ -18,7 +18,7 @@ const SIZE: (u32, u32) = (480, 360);
 
 /// A preset's mesh, which carries its wood's curve; `ordinary` is the
 /// ordinary dressing on a young engine beech (fn-198, `common::ordinary`),
-/// and `ordinary-30` and `ordinary-60` that tree in its own years 30 and 60.
+/// and `ordinary-40` and `ordinary-60` that tree in its own years 40 and 60.
 fn tree(id: &str) -> (telperion_core::mesh::TreeMesh, Curve) {
     let family = match id {
         "ordinary" => common::ordinary(),

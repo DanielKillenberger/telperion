@@ -361,7 +361,8 @@ impl Marked {
 
     /// Raises the mark of the joint next to `r`, as far as its pixels show it.
     /// A leaf's scar stands on one side, which is a ring wider by half its
-    /// height and moved by as much.
+    /// height and moved by as much. The ring stays level: tilted with the scar's
+    /// flank it would run through the next one.
     pub fn raise(self, r: &mut Ring, rho: f64) {
         let p = &mut r.point;
         let (from, to) = (p.along - LONGEST, p.along + LONGEST);
@@ -388,10 +389,18 @@ impl Marked {
         let (sin, cos) = joint.side.sin_cos_fixed();
         let side = p.normal * cos + p.binormal * sin;
         p.centre += side * (one * rise[0]);
-        let axis = (tangent(p) + side * (one * rise[1])).normalized();
-        p.normal = (p.normal - axis * p.normal.dot(axis)).normalized();
-        p.binormal = axis.cross(p.normal);
+        r.lean = [cos, sin].map(|v| v * one * rise[1]);
     }
+}
+
+/// How fast a ring moves out at `angle` along the shoot, where its outline
+/// turns by `turn`.
+pub(super) fn leaning(r: &Ring, angle: f64, turn: f64) -> f64 {
+    if r.lean == [0.; 2] {
+        return 0.;
+    }
+    let (s, c) = angle.sin_cos_fixed();
+    r.lean[0] * (c + s * turn) + r.lean[1] * (s - c * turn)
 }
 
 pub(super) fn vertex(r: &Ring, angle: f64, depth: f64) -> (Vec3, Vec3) {
@@ -409,6 +418,7 @@ pub(super) fn vertex(r: &Ring, angle: f64, depth: f64) -> (Vec3, Vec3) {
     let width = radius * oval;
     let turn = deriv / oval + w * (-0.064 * s2 + 0.048 * c3) / radius;
     let slope = (r.slope + dw * f - w * (0.544 * s2 + 0.144 * c3)) * oval;
+    let slope = slope + leaning(r, angle, turn);
     (
         p.centre + radial * width,
         (radial - around * turn - tangent(p) * slope).normalized(),

@@ -125,7 +125,7 @@ Metres between the joints of a shoot in the middle of a year's growth, where its
 - real, m, [0.000001, 1000000], default 0.02
 - read by plan, expand; removed growth path: as the direct build
 - checked: Twig site, rank 1, as invalid value `twig internodeLength`
-- dormant: a crown of fronds (`rosetteFronds` above zero), and the shoots of a broadleaf
+- dormant: a crown of fronds (`rosetteFronds` above zero)
 - note: The spacing of leaf stations; the canopy check bounds it again at [1e-6, 1e6] (`twig internode`).
 - blend: linear; tuning: `twig_internode_length` (metres between the joints of a shoot, where its leaves stand), window its bounds (validated bound), steps 0.015 and 0.03, presets span [0.000001, 0.08875]
 
