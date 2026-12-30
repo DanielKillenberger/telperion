@@ -271,6 +271,12 @@ impl WoodArena {
             .sum()
     }
 
+    /// Whether it holds more than a page, and more than half of that in holes.
+    pub(crate) fn is_mostly_holes(&self) -> bool {
+        let held = self.bytes();
+        held > self.vertex_page_cap && self.spare_bytes() * 2 > held
+    }
+
     /// Moves `spans` to where a fresh forest would place them, one after the
     /// other, and lets the rest go.
     pub(crate) fn compact<'a>(

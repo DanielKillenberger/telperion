@@ -3,8 +3,9 @@
 //! A worker packs each year of a tree (`pack_tree`) and the render thread
 //! only copies the bytes into the arenas (`add_packed_tree`,
 //! `update_packed_tree`). The spans a replaced year leaves are holes the
-//! next placement refills, so growth never repacks an arena; a pause in
-//! growth may settle them once (`compact_if_fragmented`).
+//! next placement refills, so growth repacks no arena but the far wood
+//! (`settle_wood`); a pause in growth may settle them once
+//! (`compact_if_fragmented`).
 use std::sync::Arc;
 
 use telperion_core::{mesh::TreeMesh, Family};
@@ -245,6 +246,7 @@ impl ForestRenderer {
         let prev = old.world_bounds;
         self.trees[tree_id].release(arenas!(self));
         self.trees[tree_id] = tree;
+        self.settle_wood();
         self.forget_detail(tree_id);
         self.wind_pool.forget_mid(tree_id);
         // A carving stays on the trunk as it grows: its axis is the new state's.
@@ -272,6 +274,21 @@ impl ForestRenderer {
             Some(union_bounds(bounds, next))
         };
         Ok(())
+    }
+
+    /// A sapling keeps its every twig in its far wood, and what it outgrows
+    /// leaves more holes than later trees fill. Repacks that wood once more
+    /// than half of what it holds is one.
+    fn settle_wood(&mut self) {
+        if self.wood_arena.is_mostly_holes() {
+            let wood = self.trees.iter_mut().filter_map(|t| t.wood_far.as_mut());
+            self.wood_arena.compact(Some(&self.gpu), wood);
+            self.shadow_state.clear();
+            self.near_shadow_state.clear();
+            if let Some(mirror) = self.reflection.as_mut() {
+                mirror.clear_packs();
+            }
+        }
     }
 
     pub(in crate::forest) fn invalidate_growth(&mut self) {
