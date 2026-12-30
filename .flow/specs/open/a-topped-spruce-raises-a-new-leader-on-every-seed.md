@@ -85,3 +85,11 @@ Where the saw goes decides as much as the seed. On seed 86 a cut at 6.21 m leave
 ## Boundaries
 
 - No species branch, and no leader put in by hand.
+
+## A test that lost its oak (30 Dec 2026)
+
+`a_tree_cut_before_is_built_with_its_faces` (telperion-ffi) wants stubs that live on, and named its seeds. With the rule the stub of oak 2 dies back within two years. Over 96 oaks sawn at a slant at 2 m, 41 stubs die back, 37 before; every one that lost its face has no living wood.
+
+The test now finds its own trees (host): from seed 1 up, the first whose stub lives, as many as before, of 24 at most. It takes birch 1 and oaks 1 and 5.
+
+Oaks 5, 6, 8 and 9 have no floor under their foot in the ground, before any cut. The test therefore asks what the cut left open beyond that, to the same 1e-9.

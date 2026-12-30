@@ -482,8 +482,8 @@ impl GrowthSession {
     }
 
     /// Whether the piece of living wood a face calls `wood` still stands.
-    #[cfg(test)]
-    pub(crate) fn has_living(&self, wood: u32) -> bool {
+    #[doc(hidden)]
+    pub fn has_living(&self, wood: u32) -> bool {
         let mut segs = self.inner.arena().segs.iter();
         segs.any(|s| s.alive() && crate::tree::node_key(s.key, 0) == wood)
     }
