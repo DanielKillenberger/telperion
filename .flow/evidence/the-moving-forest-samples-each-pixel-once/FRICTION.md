@@ -82,3 +82,8 @@ the probe awaited queue completion before requesting the swapchain
 texture. The shadow and reflection were valid. About 25 seconds of
 card time lost. Read the canvas in the submission tick and reject
 blank inputs before comparing.
+
+30 Dec 2026. About 20 seconds restoring the temporary timing
+build. Two diagnostic edits touched the Web wrapper. Restoring
+the file once already undid both. Exclude that restored file
+when undoing the remaining probe edits.

@@ -980,3 +980,56 @@ ties in a different draw order can still move individual pixels.
 The short-capacity test covers all 300 spans across the scan block
 boundary in both layouts before and after growth. Both guard suites,
 the busy feedback case and the projected blade test also passed.
+
+A further control moved the same uncompacted walk forward by three
+warm draws only. Differences were 0.874, 1.673, 1.406 and 1.293
+codes. Matched walks both gave 115 bank reversals over four.
+At load 28–32, the matched control measured 17.439 ms and 1686 MB
+on the driver, the strip layout 17.392 ms and 1501 MB. The mean
+depth times were 0.838 and 1.246 ms. Other work was still active.
+
+### Accounting for entry
+
+Local browser, cached stand, same opening. The earlier 11.160 s
+run did not have internal stage marks. A repeat on that build
+took 11.194 s, including 1.627 s to the renderer, 8.548 s to set
+the scene, 0.622 s to the first submission and 0.397 s more to
+the confirmed complete draw. Neither number includes generating
+or packing the 153 trees. That happened once ahead of time.
+
+A second replay under load added marks inside setup. The wall
+times below include the loopback server, waiting and JS handling.
+Placement includes decoding and issuing writes. The queue drains
+while the CPU works, so the last wait is only the exposed tail.
+
+| Stage, seconds | Before join | Joined with strip ends |
+| --- | ---: | ---: |
+| Page through renderer initialization | 1.318 | 2.334 |
+| Stand description and placement data | 0.214 | 0.328 |
+| Material setup | 0.304 | 0.388 |
+| Terrain and ground cover | 2.255 | 2.286 |
+| Fetch 153 packed trees, one at a time | 2.105 | 4.347 |
+| Place trees and submit writes | 0.386 | 0.566 |
+| Prepare eleven live ferns | 4.233 | 4.150 |
+| Compact and set light and camera | 0.012 | 0.028 |
+| Remaining placement queue wait | 0.293 | 0.190 |
+| First non-skipped submission after drain | 1.145 | 1.505 |
+| Additional time until confirmed complete | 0.947 | 1.254 |
+
+Entry released at 11.858 and 15.440 s on timeout, before the first
+non-skipped submission. Complete draws arrived at 13.212 and
+17.375 s. These are loaded diagnostics, not a claim about network
+delivery or the quiet build. The local stand and tree files alone
+were 273 and 277 MB respectively.
+
+A further WebAssembly run on the joined scene timed the eleven
+fern calls internally. Of their 3.699 s, generating the meshes
+took 0.911 and preparing retained detail, packing, placing and
+issuing writes took 2.747. The balance includes requests, parsing
+and call overhead. Total entry was 13.324 s to the deadline,
+14.508 s to complete. Proposal only: prepare both the base and
+retained close records for the eleven seeds alongside the existing
+packed trees. Keep close promotion free of generation and packing,
+check exact plant meshes on the walk and count additional transfer
+bytes before adopting this change. 3.66 s is the upper bound on
+the removed synchronous work, not a measured speedup.
