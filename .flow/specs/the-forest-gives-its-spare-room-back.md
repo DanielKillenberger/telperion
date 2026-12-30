@@ -15,7 +15,7 @@ Who asked: the host, 30 Dec 2026, on the way to the owner's bar of 1.5 GB on the
 - **R1** The far wood that saplings fill and outgrow is given back while the forest grows, not after the last tree.
 - **R2** Giving spare room back does not raise the highest moment.
 - **R3** No worker stays idle once planting is done.
-- **R4** `tests/browser/landscape-memory.mjs` adds the card's memory up by what it is for, at rest and at its most, and grows any mix of species.
+- **R4** `tests/browser/landscape-memory.mjs` adds the card's memory up by what it is for, at rest and at its most, and grows a mix of up to four species, one per stand; more are refused by name.
 
 ## Boundaries
 
@@ -24,7 +24,7 @@ Who asked: the host, 30 Dec 2026, on the way to the owner's bar of 1.5 GB on the
 
 ## Decision Context
 
-- **R1's cause.** A tree of up to 12 years keeps every twig in its far wood. The young forest fills 1,042 MiB in 30 seconds. As the trees grow they leave holes, which were closed only at the end. Now the far wood is packed again once more than half of it is holes.
+- **R1's cause.** A tree of up to 12 years keeps every twig in its far wood. The young forest fills 1,042 MiB in 30 seconds. As the trees grow they leave holes, which were closed only at the end. Now the far wood is packed again once more than half of what the card holds for it is spare: holes, and the room at the end of a page that its last trees left.
 - **R2.** The packing at the end was itself the highest moment, for leaves and groups were held twice. It now goes page by page and lets each page go before it copies the next. Trees therefore lie page by page, no longer in the order of a fresh forest.
 - **R3 needed no change.** A worker ends one second after its last work, one that grew a share of the forest at once. The two seen at rest were still growing nearby trees again, and four seconds later were gone.
 

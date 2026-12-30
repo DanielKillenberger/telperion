@@ -67,7 +67,7 @@ fn a_growing_forest_refills_its_holes_and_draws_as_a_fresh_one() {
             }
             finals[i] = Some((mesh, young));
         }
-        // Growth never repacks: what a tree left is what the next one takes.
+        // Growth repacks no whole forest: what a tree left is what the next one takes.
         assert_eq!(grown.growth_compactions(), 0);
         peak = peak.max(grown.live_bytes);
         largest = largest.max(grown.live_bytes + grown.growth_spare_bytes());

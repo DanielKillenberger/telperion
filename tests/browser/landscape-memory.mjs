@@ -9,7 +9,7 @@
  * holds that too and is listed but left out of the total. The card's buffers and
  * textures are added up by label, at rest and at their highest moment, and
  * `LINE=5000` lists that sum every so many milliseconds. `MIX=scots-pine,...`
- * grows these species in turn in place of the valley's own.
+ * grows a mix of up to four species, one per stand, in place of the valley's own.
  * `BROWSER_URL=<npm run dev> node tests/browser/landscape-memory.mjs`. */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -17,6 +17,7 @@ import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 
 const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080', GROW, EVERY = '1000', TOUR = '0', MIX, LINE } = process.env;
+if (MIX?.split(',').length > 4) throw new Error(`MIX names ${MIX.split(',').length} species; the page has four stands, one species each`);
 const mac = process.platform === 'darwin', run = promisify(execFile);
 const [width, height] = SIZE.split('x').map(Number);
 const MIB = 1024 * 1024, mib = bytes => Math.round(bytes / MIB);

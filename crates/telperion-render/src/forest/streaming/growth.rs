@@ -277,10 +277,10 @@ impl ForestRenderer {
     }
 
     /// A sapling keeps its every twig in its far wood, and what it outgrows
-    /// leaves more holes than later trees fill. Repacks that wood once more
-    /// than half of what it holds is one.
+    /// leaves more room than later trees fill. Repacks that wood once more
+    /// than half of what it holds is spare.
     fn settle_wood(&mut self) {
-        if self.wood_arena.is_mostly_holes() {
+        if self.wood_arena.is_mostly_spare() {
             let wood = self.trees.iter_mut().filter_map(|t| t.wood_far.as_mut());
             self.wood_arena.compact(Some(&self.gpu), wood);
             self.shadow_state.clear();
@@ -309,7 +309,8 @@ impl ForestRenderer {
 
     /// The settle hook for a pause in growth: repacks the arenas when their
     /// holes hold more than a quarter of what the trees do, and says whether
-    /// it did. Growth itself never repacks; it refills holes.
+    /// it did. Growth itself refills holes and repacks only the far wood
+    /// (`settle_wood`).
     pub fn compact_if_fragmented(&mut self) -> bool {
         let fragmented = self.growth_spare_bytes().saturating_mul(4) > self.live_bytes;
         if fragmented {

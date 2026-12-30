@@ -271,10 +271,14 @@ impl WoodArena {
             .sum()
     }
 
-    /// Whether it holds more than a page, and more than half of that in holes.
-    pub(crate) fn is_mostly_holes(&self) -> bool {
+    /// Whether the card holds more than a page for it, and more than half of
+    /// that for no tree: holes, or room at a page's end. A repack leaves none,
+    /// and a buffer that grows adds a quarter at most.
+    pub(crate) fn is_mostly_spare(&self) -> bool {
+        let taken =
+            |p: &WoodPage| p.vertices.taken() * VERTEX_BYTES + p.indices.taken() * INDEX_BYTES;
         let held = self.bytes();
-        held > self.vertex_page_cap && self.spare_bytes() * 2 > held
+        held > self.vertex_page_cap && self.pages.iter().map(taken).sum::<u64>() * 2 < held
     }
 
     /// Moves `spans` close together, one after the other, and lets the rest
@@ -461,6 +465,38 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// Trees that leave the end of a page leave no hole there, yet the card
+    /// still holds their room. It is given back once, and neither a packed page
+    /// nor one that has just grown asks for more.
+    #[test]
+    fn emptied_pages_are_given_back_once() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let (card, coarse) = (Some(&gpu), synthetic_coarse(60, 20));
+        let mut arena = WoodArena::new(&wgpu::Limits {
+            max_buffer_size: 8_000,
+            ..wgpu::Limits::default()
+        });
+        let push = |arena: &mut WoodArena| arena.push_coarse(card, 0, &coarse).unwrap().unwrap();
+        // Three trees a page.
+        let mut spans: Vec<_> = (0..9).map(|_| push(&mut arena)).collect();
+        assert_eq!((arena.pages().len(), arena.is_mostly_spare()), (3, false));
+        for gone in spans.drain(4..) {
+            arena.release(gone);
+        }
+        let held = arena.bytes();
+        assert_eq!(arena.spare_bytes(), 0, "a hole within a page");
+        assert!(arena.is_mostly_spare(), "{held} B for four trees");
+        arena.compact(card, spans.iter_mut());
+        let needed: u64 = spans.iter().map(|span| span.packed_bytes()).sum();
+        assert_eq!(arena.bytes(), needed);
+        assert!(!arena.is_mostly_spare(), "packed pages are packed again");
+        push(&mut arena);
+        assert!(arena.bytes() > needed + spans[0].packed_bytes());
+        assert!(!arena.is_mostly_spare(), "a grown page is packed again");
     }
 
     #[test]

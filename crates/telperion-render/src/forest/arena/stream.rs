@@ -189,6 +189,11 @@ impl<T: Pod> Stream<T> {
         self.holes.iter().map(|hole| hole.len() as u64).sum()
     }
 
+    /// Items a tree has.
+    pub(crate) fn taken(&self) -> u64 {
+        u64::from(self.len) - self.spare()
+    }
+
     /// Makes room for `needed` bytes the caller writes itself. Returns whether
     /// the buffer is new.
     pub(crate) fn reserve(&mut self, gpu: &Gpu, needed: u64, hard_limit: u64) -> bool {
@@ -366,7 +371,9 @@ mod tests {
     }
 
     /// Trees that grew have their neighbours on every page. Moved page by page
-    /// only one page is held twice, though half of each is holes.
+    /// only one page is held twice, though half of each is holes. It shows the
+    /// order alone: these pages go when dropped, a card's only once no encoder
+    /// begun before keeps them.
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn a_repack_holds_one_page_twice() {
