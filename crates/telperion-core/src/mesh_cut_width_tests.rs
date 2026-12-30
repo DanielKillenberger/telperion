@@ -5,7 +5,7 @@ use crate::over_seeds::{over_seeds, worst_of, UNDER_ONE};
 use crate::pipeline::grow::arena::Segment;
 use crate::pipeline::grow::rings::Sawn;
 use crate::presets::{self, Family};
-use crate::surface::{Curve, Saw};
+use crate::surface::{Curve, CurvePoint, Saw};
 use crate::tree::node_key;
 use std::collections::BTreeMap;
 
@@ -212,12 +212,17 @@ fn by_number(family: &Family, height: f64) -> Vec<(Saw, Option<Saw>)> {
 /// A tree's cut ends, each as the standing tree was drawn there and as the
 /// tree without the rest is drawn, or None where it is gone.
 fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Option<Saw>)> {
-    let mut tree = StandingTree::grow(family.clone()).unwrap();
+    let tree = StandingTree::grow(family.clone()).unwrap();
+    as_left(tree, family.age, height)
+}
+
+/// The same of `tree`, which stands at `age`.
+fn as_left(mut tree: StandingTree, age: f64, height: f64) -> Vec<(Saw, Option<Saw>)> {
     let tool = CutTool::CHAINSAW;
     let cut = tree.cut(&above(height), &tool).unwrap().unwrap();
     tree.session.cut_with(&above(height), &tool).unwrap();
     let curve = &tree.mesh.curve;
-    let again = drawn(&tree.session, family.age);
+    let again = drawn(&tree.session, age);
     let after: Vec<_> = sawn(&again).collect();
     let foot = |curve: &Curve, run: u32| curve.run_points(&curve.runs[run as usize])[0].centre;
     let pair = |(wood, was): (u32, Saw)| {
@@ -453,6 +458,24 @@ fn a_thick_twig_ends_as_wide_as_it_was_drawn() {
     }
 }
 
+/// The same of a twig that is sawn a second time, a little shorter.
+#[test]
+fn a_thick_twig_sawn_again_ends_as_wide_as_it_was_drawn() {
+    for (id, seed, height) in [("laurelin", 6, 11.0), ("telperion", 3, 13.0)] {
+        let family = stiff(id, None, seed);
+        let mut session = StandingTree::grow(family.clone()).unwrap().session;
+        session
+            .cut_with(&above(height), &CutTool::CHAINSAW)
+            .unwrap();
+        for lower in [0.002, 0.005, 0.01] {
+            let height = height - lower;
+            let tree = StandingTree::of(session.clone(), family.age).unwrap();
+            let worst = off(as_left(tree, family.age, height), height);
+            assert!(worst < 1.0, "{id} of seed {seed}, {lower} m lower: {worst}");
+        }
+    }
+}
+
 /// Its trunk parts into several stems near the ground. Three of its 24 seeds:
 /// more at a time take over a gigabyte, and all of them minutes.
 fn forked_oaks(three: u32) {
@@ -488,14 +511,38 @@ forked_oaks! {
 #[test]
 fn a_face_lies_in_the_plane_the_drawn_limb_met() {
     let family = stiff("oregon-white-oak", Some(20.0), 3);
+    let on = |line: &[CurvePoint]| {
+        let stout = line.len() > 4 && line[2].radius > 0.01;
+        stout.then(|| (line[2].centre, line[3].centre - line[2].centre))
+    };
+    let met = faces_by_a_corner(&family, on);
+    assert!(met > 20, "{met} faces");
+}
+
+/// The same of thick twigs, by their feet: they are drawn a millimetre or two
+/// off their wood there.
+#[test]
+fn a_face_lies_in_the_plane_the_drawn_twig_met() {
+    let on = |line: &[CurvePoint]| {
+        let stout = line.len() > 1 && (0.006..0.012).contains(&line[1].radius);
+        let [a, b] = [line[0].centre, line.get(1)?.centre];
+        stout.then(|| (a.lerp(b, 0.6), b - a))
+    };
+    let met = faces_by_a_corner(&stiff("laurelin", None, 6), on);
+    assert!(met > 20, "{met} faces");
+}
+
+/// Cuts twelve limbs of a tree, each by an edge of two sides just beside its
+/// drawn middle at the place and the way `on` gives, and tells how many show
+/// the same side once the tree is grown again: none may show the other.
+fn faces_by_a_corner(family: &Family, on: impl Fn(&[CurvePoint]) -> Option<(Vec3, Vec3)>) -> usize {
     let grown = StandingTree::grow(family.clone()).unwrap();
     let whole = drawn(&grown.session, family.age);
     let lines = whole.runs.iter().filter(|run| !run.root && !run.trunk);
-    let lines = lines.map(|run| whole.run_points(run));
-    let stout = lines.filter(|line| line.len() > 4 && line[2].radius > 0.01);
+    let places = lines.filter_map(|run| on(whole.run_points(run)));
     let mut met = 0;
-    for line in stout.take(12) {
-        let (at, along) = (line[2], (line[3].centre - line[2].centre).normalized());
+    for (at, way) in places.take(12) {
+        let along = way.normalized();
         let side = along.cross(Vec3::new(0.3, 0.5, 0.8)).normalized();
         for side in [
             side,
@@ -503,23 +550,23 @@ fn a_face_lies_in_the_plane_the_drawn_limb_met() {
             along.cross(side),
             along.cross(side) * -1.0,
         ] {
-            let corner = at.centre + side * 2e-4;
+            let corner = at + side * 2e-4;
             let faces = [side, side * -1.0].map(|side| {
                 let out = side - along;
                 ([corner.x, corner.y, corner.z], [out.x, out.y, out.z])
             });
             let region = Solid::from_world([0.0; 3], 0.0, &faces);
-            let mut tree = StandingTree::grow(family.clone()).unwrap();
-            let tool = CutTool::CHAINSAW;
-            let cut = tree.cut(&region, &tool).unwrap().unwrap();
-            tree.session.cut_with(&region, &tool).unwrap();
+            let (mut session, tool) = (grown.session.clone(), CutTool::CHAINSAW);
+            let cut = session.cut_drawn(&whole, &[], &region, &tool);
+            let cut = cut.unwrap().unwrap();
+            session.cut_with(&region, &tool).unwrap();
             let near = |curve: &Curve| {
-                let apart = |saw: &Saw| saw.centre.distance(at.centre);
+                let apart = |saw: &Saw| saw.centre.distance(at);
                 let there = sawn(curve).map(|(_, saw)| saw);
                 let there = there.filter(|saw| apart(saw) < 3e-3);
                 there.min_by(|a, b| apart(a).total_cmp(&apart(b)))
             };
-            let after = drawn(&tree.session, family.age);
+            let after = drawn(&session, family.age);
             if let (Some(was), Some(is)) = (near(&cut.limbs), near(&after)) {
                 let turned = is.plane.normal.dot(was.plane.normal);
                 assert!(turned > 0.9, "{was:?}, {is:?}");
@@ -527,7 +574,7 @@ fn a_face_lies_in_the_plane_the_drawn_limb_met() {
             }
         }
     }
-    assert!(met > 20, "{met} faces");
+    met
 }
 
 /// How far the feet of the side limbs on cut limbs stand out of the wood they

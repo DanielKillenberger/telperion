@@ -474,7 +474,7 @@ pub(super) fn trim(
     leaves: &Leaves,
     mut limbs: LimbWood,
     placed: &Placed,
-    (region, shown): (&Solid, &BTreeMap<u64, Drawn>),
+    (region, shown): (&Solid, &BTreeMap<u64, Stroke>),
     reserve: &mut f64,
     made: (u32, &CutTool, Grain),
 ) -> Result<Option<CutOutcome>> {
@@ -561,9 +561,9 @@ pub(super) fn trim(
         wounds.push((i, 1.0 - has / had));
         out.removed_carbon += before - carbon(arena, i, traits);
     }
-    let strokes = found.iter_mut().zip(0..).map(|(end, k)| Stroke {
-        drawn: shown.get(&end.run).copied().unwrap_or_default(),
-        ..planes[std::mem::replace(&mut end.saw, k) as usize]
+    let strokes = found.iter_mut().zip(0..).map(|(end, k)| {
+        let plain = planes[std::mem::replace(&mut end.saw, k) as usize];
+        shown.get(&end.run).copied().unwrap_or(plain)
     });
     let strokes: Vec<_> = strokes.collect();
     arena.end_twigs(found, &strokes);

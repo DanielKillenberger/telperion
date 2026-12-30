@@ -22,6 +22,8 @@ Before any wood goes, the cut asks how each twig it ends is drawn there, as it d
 
 It must be asked first. A cut goes through limbs and then through twigs. Asked after the limbs, telperion's twig stood on a bearer that had already lost its end, and still missed.
 
+A twig sawn a second time is asked as it is shown then, with the end the first cut gave it. By an edge of two sides the drawn twig can go in through another side than its wood; its face lies in the side it met.
+
 ## What was measured on 30 Dec 2026
 
 How near the worst end of a tree comes to the bar of the width test, which is 1:
@@ -44,7 +46,8 @@ The other nine trees named in `a-cut-end-by-a-fork-is-as-wide-as-drawn` still mi
 - **R1** `a_thick_twig_ends_as_wide_as_it_was_drawn` holds for both trees with the bar the width test has (host).
 - **R2** All other width tests hold as they were, with their bars and seeds (host).
 - **R3** A tree never cut is identical to the bit.
-- **R4** Saved files from before still open: the record was already part of a saved cut.
+- **R4** A twig sawn again a little shorter, and one sawn by an edge, end as they were drawn too: `a_thick_twig_sawn_again_ends_as_wide_as_it_was_drawn`, `a_face_lies_in_the_plane_the_drawn_twig_met`.
+- **R5** Saved files from before still open: the record was already part of a saved cut.
 
 ## Decision Context
 

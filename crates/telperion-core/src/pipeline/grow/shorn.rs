@@ -3,7 +3,7 @@
 //! and bends by what goes on past the saw, so an end that is laid again would be
 //! thinner than it was. A sawn limb is asked the same way (`whole`).
 use super::arena::Arena;
-use super::convert::{to_yup, LimbWood};
+use super::convert::{to_yup, to_zup, LimbWood};
 use super::rings::Outline;
 use super::setting::Placed;
 use super::solid::Solid;
@@ -36,20 +36,21 @@ pub(super) fn pass(ends: &mut [End], run: u64, node: u32, [walked, step]: [f64; 
     }
 }
 
-/// How each twig that `region` ends was drawn there, by its run: asked of the
-/// tree as it was shown, before any of it goes.
+/// What the region leaves of each twig it ends, by its run: how that was drawn,
+/// asked of the tree as it was shown, before any of it goes.
 pub(super) fn drawn(
     arena: &Arena,
     leaves: &Leaves,
     (limbs, placed, stood): (&LimbWood, &Placed, &Before),
     (region, outline): (&Solid, &dyn Outline),
     made: (u32, &CutTool, Grain),
-) -> Result<BTreeMap<u64, Drawn>> {
+) -> Result<BTreeMap<u64, Stroke>> {
     let mut near = within_reach(arena, limbs, placed, region, leaves.traits);
     for (i, near) in near.iter_mut().enumerate() {
-        // A limb whose foot is in the cut goes with all its twigs.
-        let foot = limbs.spans[i].as_ref().map(|s| placed.place(i, s.p0));
-        *near &= !foot.is_some_and(|foot| region.contains(foot));
+        // A limb all in the cut goes with all its twigs.
+        let on = limbs.spans[i].as_ref().map(|s| [s.p0, s.pm, s.p1]);
+        let within = |p| region.contains(placed.place(i, p));
+        *near &= !on.is_some_and(|on| on.into_iter().all(within));
     }
     let (mut found, mut planes) = (Vec::new(), Vec::new());
     let shears = Shears {
@@ -102,36 +103,44 @@ fn beside(
     ends: &[End],
     planes: &[Stroke],
     outline: &dyn Outline,
-) -> Result<BTreeMap<u64, Drawn>> {
+) -> Result<BTreeMap<u64, Stroke>> {
     let place = |end: &End| {
         let (node, share) = end.at?;
         let on = &tree.nodes[node as usize];
         let below = &tree.nodes[on.parent? as usize];
         let foot = on.start_radius;
+        let stroke = planes[end.saw as usize];
         let place = CutPlace {
             node,
             share,
             wood: below.position.lerp(on.position, share),
-            normal: to_yup(planes[end.saw as usize].plane.0),
+            normal: to_yup(stroke.plane.0),
         };
-        Some((end.run, place, foot + (on.radius - foot) * share))
+        let radius = foot + (on.radius - foot) * share;
+        Some(((end.run, radius, stroke), place))
     };
-    let known: Vec<_> = ends.iter().filter_map(place).collect();
-    let places: Vec<_> = known.iter().map(|k| k.1).collect();
+    let (known, places): (Vec<_>, Vec<_>) = ends.iter().filter_map(place).unzip();
     let seen = outline.seen(tree, &places)?;
-    let each = known
-        .iter()
-        .zip(seen)
-        .filter_map(|((run, place, radius), seen)| {
-            let aside = seen.middle - place.wood;
-            if aside.length() + (seen.radius - radius).abs() < PLAIN_M {
-                return None;
-            }
-            let drawn = Drawn {
-                girth: seen.radius / radius,
-                aside: [aside.x, aside.y, aside.z],
-            };
-            Some((*run, drawn))
-        });
-    Ok(each.collect())
+    let mut out = BTreeMap::new();
+    for (((run, radius, stroke), place), seen) in known.into_iter().zip(&places).zip(seen) {
+        let aside = seen.middle - place.wood;
+        if aside.length() + (seen.radius - radius).abs() < PLAIN_M {
+            continue;
+        }
+        let drawn = Drawn {
+            girth: seen.radius / radius,
+            aside: [aside.x, aside.y, aside.z],
+        };
+        // By the corner of a region the drawn twig may go in through another
+        // side than its wood.
+        let side = seen.plane.map(|p| (to_zup(p.normal), p.offset));
+        let plane = side.unwrap_or(stroke.plane);
+        let stroke = Stroke {
+            plane,
+            drawn,
+            ..stroke
+        };
+        out.insert(run, stroke);
+    }
+    Ok(out)
 }
