@@ -47,3 +47,103 @@ the browser. Card times exclude any wait for the card.
 | Change | Load | Median / p95 ms | Over 20 ms | Peak MB | Reversals |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | History, original grouping | 10.9–12.2 | 16.416 / 17.491 | 0 | 1584 | 131 |
+| Without leaf depth, original grouping | 17.1–18.1 | 16.874 / 17.651 | 0 | 1540 | 95 |
+
+With the original grouping the leaf depth pass cost 1.246 ms. Without
+it, mean vegetation time rose from 5.833 to 7.238 ms. The near shadow
+also took 0.293 ms longer. These separate loaded runs show no time
+saving at this grouping. Native one- and four-sample comparisons pass
+the existing check for shading with and without a preceding leaf draw.
+The browser views at the bend and on turning show the same silhouette
+and the same bright opening across the water, with small differences in
+the foliage. The mean absolute difference was 0.62 display codes at
+the bend over four channels, including alpha, and 0.33 on the turn.
+
+With the shoot cross-section and original grouping, load 16.3–21.4,
+median 16.054 ms, p95 17.079, no frames above 20 ms, peak 1577 MB,
+93 reversals. Vegetation averaged 6.389 ms. The opening and bend held.
+At (800,0), 500 × 520 over the backlit spruces, the mean absolute
+change was 0.12 codes over four channels. The pale flat shapes remain
+in the broadleaf crown to their left at this grouping.
+
+## Section and projected width checks
+
+Compare an 18-year spruce at spray flattening 0 and 1 at 24 m, three
+bearings from −0.35 to +0.35 rad, sun 180°/13° then 65°/43°, with
+and without the section treatment. Native 800 × 800 one-sample stills.
+The flat spray retained the three original planes and was identical
+in all six pairs. The round one turned, with mean RGB absolute change
+0.244–0.261 backlit and 0.459–0.516 in side light on a 0–255 scale.
+The largest mean shift was +0.101. All twelve pairs inspected.
+
+**Open, 30 December.** The unchanged skyline and near count requirements
+conflict with the first direct use of a 12 px sphere everywhere in the
+woodland. On the oak, skyline count was 931 against 1315 and nearby
+2487 against 2508. The low, distant view still grouped, 1091 against
+2508. The old rule passed these checks. The new projected-size fixture
+with four blades showed counts [1, 1] on the old shader, [1, 0] on
+the new one against [1, 4] expected. The cause of the zero is unknown.
+No threshold or equality relaxed. Pending host decision.
+
+### The four blades
+
+The zero was a missed draw. A temporary readback wrote the job level,
+node, parent, width, split progress, scale, emission flag and chosen
+mesh into unused draw argument words for the four-blade fixture.
+The large case submitted one level-two group (id 2, no parent).
+Its error in the 4–5.5 split band was 6.577, or 22.31 px. It gave
+way as requested. The CPU had stopped on seat spacing and submitted
+no children. The smaller group scored 2.016 and stayed.
+
+In the protected trial retain ordinary detail where the old woodland
+law did, and ease into 12 px on the low bank between 26 and 34 m.
+Before pruning the next level, test the largest possible projected
+representative using the existing page reach, scale and near side of
+the sphere. Allow 5% for rounding stretch in eighths of a power of
+two and scale to half precision. The new test now gives [1, 4].
+The original skyline and close-up equality test passes unchanged.
+Both repository guards passed. These are trial changes pending a
+comparison, with the original mirror and shadow cadence in both draws.
+
+### Protected groups against the original grouping
+
+30 December, 2560 × 1440, original shadow cadence and reflection,
+alternating two runs each. The first pair measures. The second pair
+records the image and reads curve cursors after every frame. These
+are loaded runs with the graphics lock. No timing decision uses the
+recording pair. Driver peak covers startup through the turn.
+
+| Grouping | GPU median / p95 ms | Above 20 ms | Driver MB | Renderer MB | CPU load | Bank | Earlier crop |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 16.052 / 17.037 | 0/391 | 1574 | 1283 | 11.4–12.5 | 987 | 93 |
+| Protected | 19.190 / 20.251 | 37/391 | 1653 | 1399 | 10.9–11.4 | 975 | 88 |
+| Original, recording | 18.502 / 25.907 | 138/391 | 1628 | 1342 | 9.5–12.4 | 987 | 93 |
+| Protected, recording | 19.589 / 25.814 | 152/391 | 1717 | 1434 | 11.8–13.8 | 975 | 88 |
+
+Count 8 × 8 blocks whose mean display luma reverses with both steps
+over four codes. Whole bank (0,96) 1280 × 864, earlier window (16,152)
+1232 × 592. Count the first 301 frames, before the 75° turn. Time all
+391. The opening and frame 190 matched the recording readbacks exactly
+before encoding in each pair. At native size the finer rule breaks up
+the pale plates low on the far bank. Little difference in the turn.
+Mean vegetation rose 6.451 → 8.920 ms and selection 1.532 → 2.164 ms.
+Median foliage instance count went from 534,548 to 2,172,010.
+
+### How full the nine curve outputs are
+
+Read each output's two cursor words and buffer sizes at frame end.
+In both recordings the nine buffers held 344.24 MB of 44-byte
+vertices and 75.80 MB of 4-byte indices in total at peak. Separate
+per-buffer vertex demand peaks summed to 329.40 and 337.94 MB and
+index demand to 68.82 and 70.35 MB. Peak simultaneous requests were
+281.57 and 285.53 MB for vertices, 58.03 and 58.60 MB for indices.
+The groups retain output across frames. Those differences are not
+freely reusable space.
+
+At least one cursor exceeded its then current allocation on 15 and 17
+frames respectively, including early growth and the turn. The largest
+shortfall on both was 6.61 MB vertices and 1.61 MB indices at frame
+313 in standing slot 5. The second run also exceeded the near output
+by 0.47 MB at frame 358. These are requests, not a measure of visible
+loss. See the existing open buffer growth spec. Do not trim the reserve
+on this evidence.
