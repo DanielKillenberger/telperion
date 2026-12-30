@@ -5,6 +5,10 @@
 //! cork at its own pace for as long as it lives, so the old stand large among
 //! the young, then wears down and is shed.
 //!
+//! On a rose's cane they are the young shoot's own skin and no cork: they come
+//! with the shoot, full grown in its first season, and later rings bring none.
+//! `prickleEarly` says how far a species goes that way.
+//!
 //! The limb's yearly rings say how much bark it had in each year. A stretch of
 //! limb bears its next prickle once its bark has room for one more, at a place
 //! that is that prickle's own for good, so none slides along the limb. The
@@ -17,7 +21,7 @@ use crate::{
         contract::{child, draw},
         lineage_keys::PRICKLE,
     },
-    tree::{Tree, WoodBloom},
+    tree::{NodeKind, Tree, WoodBloom},
     Error, Result,
 };
 use std::f64::consts::TAU;
@@ -32,9 +36,11 @@ const SLOWEST: f64 = 0.4;
 const LEAST: f64 = 0.005;
 /// The foot's radius, in lengths.
 pub(crate) const FOOT: f64 = 0.5;
-/// The longest a prickle gets, in radii of its limb: one longer has a foot
-/// wider than the wood it stands in.
-const STANDS: f64 = 0.8;
+/// The longest a prickle gets, in radii of its limb: what lies of a longer one
+/// under the bark would come out on the limb's far side.
+const STANDS: f64 = 3.0;
+/// How long a shoot takes to form those of its skin, in years.
+const FORMS: f64 = 0.25;
 /// The count past which a float no longer tells one prickle from the next.
 const COUNTS: f64 = (1_u64 << 53) as f64;
 /// How long one lives at the least and at the most, in mean lives.
@@ -91,11 +97,23 @@ fn uniform(key: u64, part: u64) -> f64 {
     draw(child(key, part)) as f64 / (1u64 << 53) as f64
 }
 
-/// The size of a prickle `age` years old that lasts `life`, where one lasts
-/// `mean`: a year's cork is as thick in every year.
-fn grown(age: f64, life: f64, mean: f64) -> f64 {
+/// The size of a prickle `age` years old that lasts `life`: the share `early`
+/// of it forms at once, and a year's cork is as thick in every year.
+fn grown(age: f64, life: f64, traits: &Traits) -> f64 {
+    let early = traits.prickle_early;
+    let ease = |x: f64| x * x * (3. - 2. * x);
     let worn = ((life - age) / (WEARS * life)).clamp(0., 1.);
-    age / mean * worn * worn * (3. - 2. * worn)
+    let formed = ease((age / FORMS).clamp(0., 1.));
+    (early * formed + (1. - early) * (age / traits.prickle_life)) * ease(worn)
+}
+
+/// How many prickles the bark of ring `year` brings, as a share of what young
+/// bark bears: all in the shoot's first year, later those of cork alone.
+fn borne(year: usize, traits: &Traits) -> f64 {
+    match year {
+        0 => 1.,
+        _ => 1. - traits.prickle_early,
+    }
 }
 
 pub(super) fn place(tree: &mut Tree, bark: &Bark, traits: &Traits) -> Result<()> {
@@ -103,10 +121,17 @@ pub(super) fn place(tree: &mut Tree, bark: &Bark, traits: &Traits) -> Result<()>
     if traits.prickle_life > 0. {
         // All that may stand are asked for at once, before any is placed.
         let limbs = 0..bark.arena.segs.len();
-        let most: f64 = limbs.clone().map(|i| most_on(tree, bark, traits, i)).sum();
+        let mut most: f64 = limbs.clone().map(|i| most_on(tree, bark, traits, i)).sum();
+        for (first, tip) in shoots(tree, traits) {
+            let length: f64 = tree.grown[first..=tip].iter().sum();
+            most += skin(tree, first, traits) * length;
+        }
         crate::memory::reserve(&mut each, most as usize, "prickles")?;
         for i in limbs {
             on_limb(tree, bark, traits, i, &mut each)?;
+        }
+        for shoot in shoots(tree, traits) {
+            on_shoot(tree, bark, traits, shoot, &mut each)?;
         }
         each.shrink_to_fit();
     }
@@ -161,9 +186,121 @@ fn most_on(tree: &Tree, bark: &Bark, traits: &Traits, i: usize) -> f64 {
     let rings = bark.arena.rings.of(i).enumerate();
     let young = rings.map(|(year, ring)| {
         let (from, to) = living(year, now, traits).unwrap_or_default();
-        ring * (to - from)
+        ring * borne(year, traits) * (to - from)
     });
     TAU * bark.scale * young.sum::<f64>() * length * traits.prickle_density
+}
+
+/// The laid shoots, each by its first node and its last, where any bear.
+fn shoots<'a>(tree: &'a Tree, traits: &Traits) -> impl Iterator<Item = (usize, usize)> + 'a {
+    let end = tree.nodes.len();
+    let from = if traits.prickle_early > 0. {
+        tree.crossover
+    } else {
+        end
+    };
+    let on = |k: usize, n: usize| {
+        let node = &tree.nodes[n];
+        node.kind == NodeKind::Twig && !node.dead && node.branch as usize == k
+    };
+    (from..end).filter(move |&k| on(k, k)).map(move |first| {
+        let past = (first + 1..end).find(|&n| !on(first, n));
+        (first, past.unwrap_or(end) - 1)
+    })
+}
+
+/// How many prickles a metre of the shoot from node `first` bears where it is
+/// as thick as at its foot: those of its skin, for no ring has cork of its own.
+fn skin(tree: &Tree, first: usize, traits: &Traits) -> f64 {
+    TAU * tree.nodes[first].start_radius * traits.prickle_density * traits.prickle_early
+}
+
+/// The prickles of one laid shoot, appended to `out`. It is a season old: a
+/// shoot is laid with all its leaves, and its skin forms while it does.
+fn on_shoot(
+    tree: &Tree,
+    bark: &Bark,
+    traits: &Traits,
+    (first, tip): (usize, usize),
+    out: &mut Vec<Prickle>,
+) -> Result<()> {
+    let length: f64 = tree.grown[first..=tip].iter().sum();
+    let node = &tree.nodes[first];
+    let covered = node.parent.map_or(0., |p| tree.nodes[p as usize].radius);
+    let family = child(node.identity.birth_order(), PRICKLE);
+    for cell in 0..(length / CELL).ceil() as u64 {
+        let key = child(family, cell);
+        let most = uniform(key, 0) + skin(tree, first, traits) * CELL;
+        for place in places(uniform(key, 0), most, 0., 1.)? {
+            let own = child(key, place);
+            let along = (cell as f64 + uniform(own, 0)) * CELL;
+            if along > length || along < covered {
+                continue;
+            }
+            // The thinner it runs out the fewer it bears.
+            let thick = uniform(own, 4) * node.start_radius;
+            stand(
+                tree,
+                bark,
+                traits,
+                (first, tip),
+                own,
+                along,
+                (1., thick),
+                out,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Stands the prickle `own`, `age` years old, `along` its limb from node
+/// `first` to `tip`, unless it is worn away or the wood is thinner than `least`.
+#[allow(clippy::too_many_arguments)]
+fn stand(
+    tree: &Tree,
+    bark: &Bark,
+    traits: &Traits,
+    (first, tip): (usize, usize),
+    own: u64,
+    along: f64,
+    (age, least): (f64, f64),
+    out: &mut Vec<Prickle>,
+) -> Result<()> {
+    let life = LIVES[0] + (LIVES[1] - LIVES[0]) * uniform(own, 2);
+    let life = life * traits.prickle_life;
+    if age >= life {
+        return Ok(());
+    }
+    let (mut node, mut left) = (first, along);
+    while node < tip && left > tree.grown[node] {
+        left -= tree.grown[node];
+        node += 1;
+    }
+    let mut prickle = Prickle {
+        node: node as u32,
+        along: left as f32,
+        turn: (TAU * uniform(own, 1)) as f32,
+        size: 0.,
+    };
+    let Some(seat) = prickle.seat(tree) else {
+        return Ok(());
+    };
+    let pace = SLOWEST + (1. - SLOWEST) * uniform(own, 3);
+    let size = pace * grown(age, life, traits);
+    let wide = size * traits.prickle_length / (STANDS * seat.radius);
+    let size = size / (1. + wide * wide * wide * wide).sqrt().sqrt();
+    let ground = bark.lifts.get(node).copied().unwrap_or_default();
+    if size < LEAST || seat.seat.y <= ground || seat.radius < least {
+        return Ok(());
+    }
+    prickle.size = size as f32;
+    out.try_reserve(1).map_err(|_| Error::Memory {
+        store: "prickles",
+        needed: ((out.len() + 1) * std::mem::size_of::<Prickle>()) as u64,
+    })?;
+    out.push(prickle);
+    Ok(())
 }
 
 /// The prickles of limb `i`, appended to `out`.
@@ -190,11 +327,11 @@ fn on_limb(
         let key = child(family, cell);
         // The count starts part of the way to the first prickle.
         let start = uniform(key, 0);
-        let (mut room, mut radius) = (start, 0.);
+        let (mut room, mut bearing) = (start, 0.);
         for (year, ring) in bark.arena.rings.of(i).enumerate() {
             let before = room;
-            radius += ring * bark.scale;
-            room = start + traits.prickle_density * TAU * radius * CELL;
+            bearing += ring * borne(year, traits) * bark.scale;
+            room = start + traits.prickle_density * TAU * bearing * CELL;
             // The dead and the unborn are passed over before any is counted.
             let Some((from, to)) = living(year, now, traits) else {
                 continue;
@@ -202,42 +339,11 @@ fn on_limb(
             for place in places(before, room, from, to)? {
                 let own = child(key, place);
                 let born = year as f64 + (place as f64 - before) / (room - before);
-                let (up, round) = (uniform(own, 0), uniform(own, 1));
-                let age = now - born;
-                let life = LIVES[0] + (LIVES[1] - LIVES[0]) * uniform(own, 2);
-                let life = life * traits.prickle_life;
-                let along = (cell as f64 + up) * CELL;
-                if age >= life || along > length || along < covered {
-                    continue;
+                let along = (cell as f64 + uniform(own, 0)) * CELL;
+                if along <= length && along >= covered {
+                    let when = (now - born, 0.);
+                    stand(tree, bark, traits, (first, tip), own, along, when, out)?;
                 }
-                let (mut node, mut left) = (first, along);
-                while node < tip && left > tree.grown[node] {
-                    left -= tree.grown[node];
-                    node += 1;
-                }
-                let mut prickle = Prickle {
-                    node: node as u32,
-                    along: left as f32,
-                    turn: (TAU * round) as f32,
-                    size: 0.,
-                };
-                let Some(seat) = prickle.seat(tree) else {
-                    continue;
-                };
-                let pace = SLOWEST + (1. - SLOWEST) * uniform(own, 3);
-                let size = pace * grown(age, life, traits.prickle_life);
-                let wide = size * traits.prickle_length / (STANDS * seat.radius);
-                let size = size / (1. + wide * wide).sqrt();
-                let ground = bark.lifts.get(node).copied().unwrap_or_default();
-                if size < LEAST || seat.seat.y <= ground {
-                    continue;
-                }
-                prickle.size = size as f32;
-                out.try_reserve(1).map_err(|_| Error::Memory {
-                    store: "prickles",
-                    needed: ((out.len() + 1) * std::mem::size_of::<Prickle>()) as u64,
-                })?;
-                out.push(prickle);
             }
         }
     }

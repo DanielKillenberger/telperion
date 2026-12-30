@@ -3,7 +3,7 @@ use crate::{
     mesh::GrowthSession,
     pipeline::{grow::SeasonPose, skeleton, Detail, GrowInput},
     presets::{Family, Preset},
-    tree::Tree,
+    tree::{NodeKind, Tree},
     Solid,
 };
 use std::collections::HashMap;
@@ -437,4 +437,71 @@ fn a_slanted_saw_through_flutes_takes_what_its_bark_bore() {
         assert!(near.len() > 40, "{preset:?}: {}", near.len());
         assert_eq!(stay, near.len(), "{preset:?}");
     }
+}
+
+/// A rose's cane: a bush of leafy shoots, its prickles `early` its shoots' own.
+fn cane(density: f64, early: f64, seed: u32) -> Tree {
+    let mut f = bark(density, 6., seed);
+    (f.traits.form.prickle_early, f.traits.form.prickle_length) = (early, 0.008);
+    grown(&f)
+}
+
+/// How many of a tree's prickles stand on its leafy shoots, and on how many
+/// square metres of their skin.
+fn on_leafy(tree: &Tree) -> (usize, f64) {
+    let leafy = |n: usize| n >= tree.crossover && tree.nodes[n].kind == NodeKind::Twig;
+    let skin = (1..tree.nodes.len()).filter(|&n| leafy(n)).map(|n| {
+        let node = &tree.nodes[n];
+        std::f64::consts::PI * (node.start_radius + node.radius) * tree.grown[n]
+    });
+    let each = tree.prickles.each.iter();
+    let count = each.filter(|p| leafy(p.node as usize)).count();
+    (count, skin.sum())
+}
+
+/// A shoot's skin bears what the row says of it, by degree, and a tree whose
+/// prickles are all cork bears none there.
+#[test]
+fn a_leafy_shoot_bears_the_prickles_of_its_skin() {
+    let of = |early: f64| {
+        let trees = [1, 2, 3].map(|seed| on_leafy(&cane(1500., early, seed)));
+        let (count, skin) = trees.iter().fold((0, 0.), |(a, b), t| (a + t.0, b + t.1));
+        count as f64 / skin
+    };
+    let [none, half, all] = [0., 0.5, 1.].map(of);
+    println!("{half} and {all} on a square metre");
+    assert_eq!(none, 0.);
+    // Its foot, in the wood it leaves, and wood too thin bear none.
+    assert!((900.0..1600.).contains(&all), "{all} on a square metre");
+    assert!((0.4..0.6).contains(&(half / all)), "{half} of {all}");
+}
+
+/// The more of them are the shoot's own, the fewer the later rings bring: a
+/// trunk's old bark keeps none of a skin that is long gone.
+#[test]
+fn later_bark_brings_none_where_all_come_with_the_shoot() {
+    let on_trunk = |early: f64| {
+        let mut f = bark(300., 30., 3);
+        f.traits.form.prickle_early = early;
+        let tree = grown(&f);
+        let low = |p: &&super::Prickle| {
+            let node = &tree.nodes[p.node as usize];
+            node.branch == tree.nodes[1].branch && node.position.y < 1.
+        };
+        tree.prickles.each.iter().filter(low).count()
+    };
+    let [cork, half, skin] = [0., 0.5, 1.].map(on_trunk);
+    assert!(cork > half && half > 0, "{cork}, {half}");
+    assert_eq!(skin, 0);
+}
+
+/// Those of a shoot's skin move no wood and stand the same in every build.
+#[test]
+fn a_canes_prickles_repeat_and_move_no_wood() {
+    let [bare, a, again, b] = [(0., 1), (1500., 1), (1500., 1), (1500., 2)]
+        .map(|(density, seed)| cane(density, 1., seed));
+    assert_eq!(bare.nodes, a.nodes);
+    assert_eq!(a.prickles, again.prickles);
+    let (a, b) = (stand(&a), stand(&b));
+    assert!(a.keys().filter(|turn| b.contains_key(turn)).count() * 100 < a.len());
 }

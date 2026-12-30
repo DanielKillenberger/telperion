@@ -27,11 +27,17 @@ fn thorn_limb(words: vec3<u32>) -> f32 {
     return 1e-3 * exp2(f32(code) / 4.0);
 }
 
-/// The share of its size it is drawn at where a metre spans `pixels`: a foot,
-/// as wide as the prickle is long, is gone before it is a pixel wide. The small
-/// go first, so a trunk's grow fewer and smaller, and none pops or flickers.
+/// How wide it stands across its limb, as a share of its form: `Thorns::across`.
+fn thorn_across(words: vec3<u32>) -> f32 {
+    let wide = thorn_length(words) / (0.7 * thorn_limb(words));
+    return inverseSqrt(1.0 + wide * wide);
+}
+
+/// The share of its size it is drawn at where a metre spans `pixels`: it is gone
+/// before its foot, the mean of its two widths, is a pixel wide. The small go
+/// first, so a trunk's grow fewer and smaller, and none pops or flickers.
 fn thorn_shown(words: vec3<u32>, pixels: f32) -> f32 {
-    return smoothstep(1.5, 3.0, thorn_length(words) * pixels);
+    return smoothstep(1.5, 3.0, thorn_length(words) * sqrt(thorn_across(words)) * pixels);
 }
 
 /// How far up a prickle a vertex of surface coordinate `kind` is: below nought

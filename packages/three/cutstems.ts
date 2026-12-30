@@ -33,19 +33,19 @@ const FOUND = /* glsl */ `
 	stemWay = texelFetch(stemRows, ivec2(stem % ${WIDE} * 2 + 1, stem / ${WIDE}), 0).xyz;
 	#ifdef USE_INSTANCING
 		mat3 stemPlaced = mat3(instanceMatrix);
-		mat3 stemBack = transpose(stemPlaced) / max(dot(stemPlaced[0], stemPlaced[0]), 1e-20);
+		vec3 stemScales = max(vec3(dot(stemPlaced[0], stemPlaced[0]), dot(stemPlaced[1], stemPlaced[1]), dot(stemPlaced[2], stemPlaced[2])), 1e-20);
 	#endif
 `;
 const NORMAL = /* glsl */ `
 	#ifdef USE_INSTANCING
-		objectNormal = stemBack * stemTurned(stemPlaced * objectNormal);
+		objectNormal = stemTurned(stemPlaced * (objectNormal / stemScales)) * stemPlaced;
 	#else
 		objectNormal = stemTurned(objectNormal);
 	#endif
 `;
 const POSITION = /* glsl */ `
 	#ifdef USE_INSTANCING
-		transformed = stemBack * (stemTurned(stemPlaced * transformed) + (stemTurned(instanceMatrix[3].xyz) + stemWay - instanceMatrix[3].xyz));
+		transformed = (stemTurned(stemPlaced * transformed) + (stemTurned(instanceMatrix[3].xyz) + stemWay - instanceMatrix[3].xyz)) * stemPlaced / stemScales;
 	#else
 		transformed = stemTurned(transformed) + stemWay;
 	#endif

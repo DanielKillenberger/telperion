@@ -369,8 +369,9 @@ fn vertex(
     if (thorn) {
         let pixels = lod_eye().w / max(dot(at - lod_eye().xyz, lod_forward()), 1e-4);
         let size = thorn_length(words) * thorn_shown(words, pixels) * grown;
-        world = vec4f(at + frame * (position * size), 1.0);
-        facing = frame * normal;
+        let across = vec3f(thorn_across(words), 1.0, 1.0);
+        world = vec4f(at + frame * (position * across * size), 1.0);
+        facing = frame * normalize(normal / across);
         expanded = position;
     }
     // INSPECT let rest = world.xyz;
