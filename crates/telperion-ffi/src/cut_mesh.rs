@@ -75,6 +75,8 @@ pub(crate) struct Fell {
     order: Vec<u32>,
     /// Capsules down to its twigs, for stems of thin wood.
     pub(crate) fine: Vec<TelperionCapsule>,
+    /// How wide each of these was before a cut halved it.
+    wide: Vec<f32>,
 }
 
 impl Cut {
@@ -519,7 +521,7 @@ pub(crate) fn cut_in_two(
     let mut thick = capsules(curve, &mesh.capsules, &cut);
     let stems = curve.stems(&cut.parting, kept);
     let [stands, falls] = &mut thick;
-    bodies::keep_apart(curve, &stems, stands, [falls, &mut fallen]);
+    let wide = bodies::keep_apart(curve, &stems, stands, [falls, &mut fallen]);
     let order = orders(curve).map_err(map_core_error)?;
     let order = cut.ends.shown.iter().map(|end| order[end.run as usize]);
     let mut fell = Some(Fell {
@@ -528,6 +530,7 @@ pub(crate) fn cut_in_two(
         run_to_limb: run_to_limb.to_vec(),
         order: order.collect(),
         fine: fallen,
+        wide,
     });
     let mut fine = Some(fine);
 

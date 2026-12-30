@@ -15,6 +15,15 @@ const CLOSE: f64 = 0.005;
 /// A ring no farther from a capsule's end than this, in metres, is that end.
 const AT_END: f64 = 1e-3;
 
+/// A capsule, or a piece of one, and the rings of its run it lies between: the
+/// last one before its first end and the first one after its last, or those.
+#[derive(Clone, Copy)]
+struct Piece {
+    is: Capsule,
+    from: usize,
+    to: usize,
+}
+
 /// What stands for those of `capsules`, by their place, that reach into one of
 /// another `body` and in shorter pieces do not. Both of such two are halved as
 /// often as it takes. The shortest piece lies from one ring of its limb to the
@@ -22,88 +31,127 @@ const AT_END: f64 = 1e-3;
 /// still meet then have wood that meets, at a fork or where one has grown
 /// through the other, and they stay as they are.
 pub fn apart(curve: &Curve, capsules: &[Capsule], body: &[u32]) -> BTreeMap<usize, Vec<Capsule>> {
-    let mut near = near(capsules, body);
-    let mut parts: BTreeMap<usize, Vec<Capsule>> = BTreeMap::new();
+    let near = near(capsules, body);
+    let mut parts: BTreeMap<usize, Vec<Piece>> = BTreeMap::new();
+    for i in near.iter().flatten() {
+        parts
+            .entry(*i)
+            .or_insert_with(|| vec![piece(curve, &capsules[*i])]);
+    }
     // A piece can stand out on a side where the whole did not, so whatever is
     // near a new one is asked again. Each round halves one at least, or is the
     // last.
-    while !near.is_empty() {
+    let mut asked = near.clone();
+    while !asked.is_empty() {
         let mut fresh = BTreeSet::new();
-        for &pair in &near {
-            let whole = pair.map(|i| std::slice::from_ref(&capsules[i]));
-            let [xs, ys] = [0, 1].map(|k| parts.get(&pair[k]).map_or(whole[k], Vec::as_slice));
+        for pair in asked {
+            // Two that cannot be clear reach no deeper than they did.
+            let [x, y] = pair.map(|i| &capsules[i]);
+            let had = reach(x, y);
+            let [xs, ys] = pair.map(|i| &parts[&i]);
             let mut stops = Vec::new();
             for (x, y) in xs.iter().flat_map(|x| ys.iter().map(move |y| (x, y))) {
                 let before = stops.len();
-                if !clears(curve, x, y, &mut stops) {
+                for most in [CLOSE, had] {
+                    if clears(curve, [x, y], most, &mut stops) {
+                        break;
+                    }
                     stops.truncate(before);
                 }
             }
             for (run, ring) in stops {
                 let i = pair[usize::from(capsules[pair[0]].run != run)];
-                let own = parts.entry(i).or_insert_with(|| vec![capsules[i]]);
-                if let Some(k) = own.iter().position(|c| rings(curve, c).contains(&ring)) {
+                let own = parts.get_mut(&i).expect("near another");
+                if let Some(k) = own.iter().position(|p| p.from < ring && ring < p.to) {
                     let halves = halves(curve, &own[k], ring);
                     own.splice(k..=k, halves);
                     fresh.insert(i);
                 }
             }
         }
-        near.retain(|pair| pair.iter().any(|i| fresh.contains(i)));
+        let again = near.iter().filter(|p| p.iter().any(|i| fresh.contains(i)));
+        asked = again.copied().collect();
     }
-    parts
+    let halved = parts.into_iter().filter(|(_, own)| own.len() > 1);
+    let each = halved.map(|(i, own)| (i, own.iter().map(|p| p.is).collect()));
+    each.collect()
 }
 
-/// Whether two capsules are clear of each other once each is halved as often as
-/// that takes. Adds the run and the ring of every halving to `stops`.
-fn clears(curve: &Curve, x: &Capsule, y: &Capsule, stops: &mut Vec<(u32, usize)>) -> bool {
-    if x.radius + y.radius - between([x.a, x.b], [y.a, y.b]) <= CLOSE {
+/// How far two capsules reach into each other.
+fn reach(x: &Capsule, y: &Capsule) -> f64 {
+    x.radius + y.radius - between([x.a, x.b], [y.a, y.b])
+}
+
+/// Whether two pieces reach no more than `most` into each other once each is
+/// halved as often as that takes. Adds the run and the ring of every halving to
+/// `stops`.
+fn clears(curve: &Curve, two: [&Piece; 2], most: f64, stops: &mut Vec<(u32, usize)>) -> bool {
+    if reach(&two[0].is, &two[1].is) <= most {
         return true;
     }
-    let mut pieces = |c: &Capsule| {
-        let rings = rings(curve, c);
-        if rings.is_empty() {
-            return vec![*c];
+    let [xs, ys] = two.map(|p| {
+        if p.to - p.from < 2 {
+            return vec![*p];
         }
-        let middle = (rings.start + rings.end) / 2;
-        stops.push((c.run, middle));
-        halves(curve, c, middle).to_vec()
-    };
-    let (xs, ys) = (pieces(x), pieces(y));
+        let middle = (p.from + p.to) / 2;
+        stops.push((p.is.run, middle));
+        halves(curve, p, middle).to_vec()
+    });
     let shortest = xs.len() + ys.len() == 2;
-    let mut each = xs.iter().flat_map(|x| ys.iter().map(move |y| (x, y)));
-    !shortest && each.all(|(x, y)| clears(curve, x, y, stops))
+    let mut each = xs.iter().flat_map(|x| ys.iter().map(move |y| [x, y]));
+    !shortest && each.all(|two| clears(curve, two, most, stops))
 }
 
-/// The rings of its run that a capsule covers between its ends.
-fn rings(curve: &Curve, c: &Capsule) -> std::ops::Range<usize> {
+/// `c` with the rings it lies between.
+fn piece(curve: &Curve, c: &Capsule) -> Piece {
     let points = curve.run_points(&curve.runs[c.run as usize]);
-    let [from, to] = [c.a, c.b].map(|end| curve.seat(c.run, end));
-    let first = points.partition_point(|p| p.along <= from + AT_END);
-    let last = points.partition_point(|p| p.along < to - AT_END);
-    first..last.max(first)
+    let [a, b] = [c.a, c.b].map(|end| curve.seat(c.run, end));
+    let from = points.partition_point(|p| p.along <= a + AT_END);
+    let from = from.saturating_sub(1);
+    let to = points[from..].partition_point(|p| p.along < b - AT_END);
+    Piece {
+        is: *c,
+        from,
+        to: from + to,
+    }
 }
 
-/// `c` in two that meet at `ring`, each as wide as the wood it covers asks.
-fn halves(curve: &Curve, c: &Capsule, ring: usize) -> [Capsule; 2] {
+/// `p` in two that meet at `ring`, each as wide as the wood it covers asks.
+fn halves(curve: &Curve, p: &Piece, ring: usize) -> [Piece; 2] {
+    let c = &p.is;
     let points = curve.run_points(&curve.runs[c.run as usize]);
-    let inside = rings(curve, c);
-    // Where a cut ended it, it ends beside the middle of the wood.
-    let end = |at: Vec3| {
-        let wood = curve.foot(c.run, at).unwrap_or(points[ring]);
-        [CurvePoint { centre: at, ..wood }, wood]
+    // One that ends at a cut was pulled in by its radius, so that its round
+    // reaches the cut. A piece is thinner and is pulled in by its own.
+    let out = (c.b - c.a).normalized() * c.radius;
+    let end = |at: Vec3, k: usize, out: Vec3| {
+        let cut = points[k].centre.distance(at) > AT_END;
+        let tip = if cut { at + out } else { at };
+        let wood = curve.foot(c.run, tip).filter(|_| cut);
+        (tip, wood.unwrap_or(points[k]), cut)
     };
-    let ([a, from], [b, to]) = (end(c.a), end(c.b));
-    let first = [&[a, from], &points[inside.start..=ring]].concat();
-    let last = [&points[ring..inside.end], &[to, b]].concat();
-    let made = |a, b, covered: &[CurvePoint]| Capsule {
-        a,
-        b,
-        radius: covering(covered),
-        ..*c
+    let middle = end(points[ring].centre, ring, out);
+    let made = |a: (Vec3, CurvePoint, bool), b: (Vec3, CurvePoint, bool), from, to| {
+        let first = points.partition_point(|p| p.along <= a.1.along);
+        let rings = points[first..].partition_point(|p| p.along < b.1.along);
+        let at = |(tip, wood, _): (Vec3, CurvePoint, bool)| CurvePoint {
+            centre: tip,
+            ..wood
+        };
+        let inside = &points[first..first + rings];
+        let radius = covering(&[&[at(a), a.1], inside, &[b.1, at(b)]].concat());
+        let way = (b.0 - a.0).normalized() * radius;
+        let is = Capsule {
+            a: if a.2 { a.0 + way } else { a.0 },
+            b: if b.2 { b.0 - way } else { b.0 },
+            radius,
+            ..*c
+        };
+        Piece { is, from, to }
     };
-    let middle = points[ring].centre;
-    [made(c.a, middle, &first), made(middle, c.b, &last)]
+    [
+        made(end(c.a, p.from, out * -1.0), middle, p.from, ring),
+        made(middle, end(c.b, p.to, out), ring, p.to),
+    ]
 }
 
 /// The distance between two segments.

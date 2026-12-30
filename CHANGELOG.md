@@ -7,6 +7,7 @@
 **When you saw between two boughs that pass close by each other, the pieces no longer push apart.** Their colliders reached into each other where the wood did not, by up to 24 mm on an old oak. This is for the Unreal plugin and for C. You change no code.
 
 - **Only colliders that would touch get shorter.** All others stay as they were, and so does a tree nobody cut.
+- **In Unreal thin limbs may still overlap a little**, by about 1 cm, as no collider there is thinner than 1.5 cm.
 - **Two limbs that have grown through each other still push apart**, by up to 72 mm on that oak. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
 
 ### Trees in flower and in fruit draw faster in Unreal

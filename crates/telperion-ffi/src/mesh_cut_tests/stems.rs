@@ -191,9 +191,9 @@ fn stems_start_beside_each_other_and_the_stump() {
 }
 
 /// Limbs that are clear of each other in the wood are so as two bodies, at any
-/// height and on a stump that is sawn again. One pair of this oak's has grown
-/// through each other, 35 mm deep: a cut adds nothing to what their capsules
-/// reach into each other on the whole tree.
+/// height and on a stump that is sawn again. Two pairs of this oak's have grown
+/// through each other, 46 and 35 mm deep: a cut adds nothing to what their
+/// capsules reach into each other on the whole tree.
 #[test]
 fn no_cut_pushes_two_limbs_into_each_other() {
     let grown = Grown::new("oregon-white-oak", &[], 60);
@@ -228,7 +228,7 @@ fn no_cut_pushes_two_limbs_into_each_other() {
         });
     }
     println!("reach into each other uncut: {known:?}");
-    assert!(known.keys().eq([&[46, 1243]]), "{known:?}");
+    assert!(known.keys().eq([&[42, 35], &[46, 1243]]), "{known:?}");
 }
 
 /// The leaf bases on a palm's trunk that the saw goes through too, and limbs

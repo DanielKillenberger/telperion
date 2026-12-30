@@ -49,10 +49,18 @@ fn bodies(boughs: &[Vec<CurvePoint>]) -> (Curve, Vec<Capsule>) {
     (curve, capsules)
 }
 
+/// Rings of 4 cm, 10 cm apart, at these places aside in metres.
+fn up(x: [f64; 5]) -> Vec<CurvePoint> {
+    let along = (0..5).map(|i| 0.1 * f64::from(i));
+    let rings = x.into_iter().zip(along);
+    rings.map(|(x, along)| ring(x, along, 0.04)).collect()
+}
+
+const BENT: [f64; 5] = [0.0, 0.0, 0.018, 0.0, 0.0];
+
 /// How far any two of the pieces two capsules have by now reach into each other.
 fn deepest(all: &[Capsule], parts: &BTreeMap<usize, Vec<Capsule>>, pair: [usize; 2]) -> f64 {
     let [xs, ys] = pair.map(|i| parts.get(&i).map_or(&all[i..=i], Vec::as_slice));
-    let reach = |x: &Capsule, y: &Capsule| x.radius + y.radius - between([x.a, x.b], [y.a, y.b]);
     let each = xs.iter().flat_map(|x| ys.iter().map(move |y| reach(x, y)));
     each.fold(f64::NEG_INFINITY, f64::max)
 }
@@ -83,24 +91,75 @@ fn boughs_of_two_bodies_that_pass_close_by_do_not_meet() {
 }
 
 /// In two, a capsule can stand out where the whole one did not, towards a third
-/// bough.
+/// bough, and in the next round towards a fourth.
 #[test]
 fn a_piece_is_asked_against_every_body_again() {
-    let up = |x: [f64; 5]| -> Vec<CurvePoint> {
-        let along = (0..5).map(|i| 0.1 * f64::from(i));
-        x.into_iter()
-            .zip(along)
-            .map(|(x, s)| ring(x, s, 0.04))
-            .collect()
-    };
-    let bent = up([0.0, 0.0, 0.018, 0.0, 0.0]);
-    let (curve, all) = bodies(&[bent, up([-0.09; 5]), up([0.1; 5])]);
+    let (curve, all) = bodies(&[up(BENT), up([-0.09; 5]), up([0.1; 5])]);
     let whole = BTreeMap::new();
     assert!(deepest(&all, &whole, [0, 1]) > CLOSE && deepest(&all, &whole, [0, 2]) < 0.0);
     let parts = apart(&curve, &all, &[0, 1, 2]);
     for pair in [[0, 1], [0, 2]] {
         assert!(deepest(&all, &parts, pair) <= CLOSE, "{pair:?}");
     }
+
+    let far = BENT.map(|x| x + 0.318);
+    let near = BENT.map(|x| x + 0.2);
+    let (curve, all) = bodies(&[up(far), up(near), up([0.11; 5]), up([0.418; 5])]);
+    let parts = apart(&curve, &all, &[0, 1, 2, 3]);
+    for pair in [[0, 1], [1, 2], [0, 3]] {
+        assert!(deepest(&all, &parts, pair) <= CLOSE, "{pair:?}");
+    }
+}
+
+/// Two that cannot be clear of each other reach no deeper for a third's sake.
+#[test]
+fn a_crossing_gets_no_deeper() {
+    let mut across = up([0.09; 5]);
+    // Its wood is in the bent bough's at one end.
+    across[4].centre.x = 0.072;
+    let (curve, all) = bodies(&[up(BENT), up([-0.09; 5]), across]);
+    let had = deepest(&all, &BTreeMap::new(), [0, 2]);
+    let parts = apart(&curve, &all, &[0, 1, 2]);
+    assert!(had > CLOSE && deepest(&all, &parts, [0, 1]) <= CLOSE);
+    assert!(deepest(&all, &parts, [0, 2]) <= had + 1e-12);
+}
+
+/// The end at a cut lies as far within the wood as its capsule is wide, and so
+/// does that of a thinner piece.
+#[test]
+fn a_piece_reaches_the_cut_as_the_whole_did() {
+    let (curve, mut all) = bodies(&[up(BENT), up([-0.09; 5])]);
+    let cut = all[0].b.y - 0.02;
+    all[0].b.y = cut - all[0].radius;
+    let parts = apart(&curve, &all, &[0, 1]);
+    assert!(deepest(&all, &parts, [0, 1]) <= CLOSE);
+    let last = parts[&0].last().unwrap();
+    assert!(last.radius < all[0].radius - 0.01);
+    assert!((last.b.y + last.radius - cut).abs() < 1e-3);
+}
+
+/// A bough that comes back through a place it was at is halved by its rings, so
+/// the halving ends.
+#[test]
+fn a_bough_that_comes_back_on_itself_is_halved_to_its_rings() {
+    let places = [
+        [0.0, 0.0],
+        [0.0, 0.008],
+        [0.0, 0.0],
+        [0.018, 0.1],
+        [0.0, 0.2],
+    ];
+    let along = [0.0, 0.008, 0.016, 0.1176, 0.2192];
+    let back = places
+        .into_iter()
+        .zip(along)
+        .map(|([x, y], along)| CurvePoint {
+            centre: Vec3::new(x, y, 0.0),
+            ..ring(x, along, 0.04)
+        });
+    let (curve, all) = bodies(&[back.collect(), up([-0.09; 5])]);
+    let parts = apart(&curve, &all, &[0, 1]);
+    assert!(parts.get(&0).is_none_or(|pieces| pieces.len() <= 4));
 }
 
 #[test]

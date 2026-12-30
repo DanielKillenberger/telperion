@@ -10,12 +10,13 @@ use telperion_core::{
 /// Shortens the colliders of `stands` and of what fell where the `stems` that
 /// fell would push the stump or each other away. `falls` lists the thick ones
 /// that fell and all of them down to the twigs: a stem takes from either.
+/// Returns how wide each of the last was before.
 pub(super) fn keep_apart(
     curve: &Curve,
     stems: &Stems,
     stands: &mut Vec<TelperionCapsule>,
     falls: [&mut Vec<TelperionCapsule>; 2],
-) {
+) -> Vec<f32> {
     let fell = |c: &TelperionCapsule| stems.of[c.run_id as usize];
     let bodies = falls.iter().flat_map(|list| list.iter().map(fell));
     let body: Vec<_> = stands.iter().map(|_| Stems::NONE).chain(bodies).collect();
@@ -31,23 +32,24 @@ pub(super) fn keep_apart(
         order: c.order,
     });
     let parts = apart(curve, &all.collect::<Vec<_>>(), &body);
-    let mut from = 0;
+    let (mut from, mut wide) = (0, Vec::new());
     for list in lists {
-        let of = from..from + list.len();
-        from = of.end;
-        if parts.range(of.clone()).next().is_some() {
-            *list = parted(list, |k| parts.get(&(of.start + k)).map(Vec::as_slice));
-        }
+        let held = list.len();
+        (*list, wide) = parted(list, |k| parts.get(&(from + k)).map(Vec::as_slice));
+        from += held;
     }
+    wide
 }
 
 /// `all` with the pieces of each in its place, if it has any. The first hangs
-/// from the nearest piece of what the whole hung from.
+/// from the nearest piece of what the whole hung from. Also how wide the whole
+/// of each was.
 fn parted<'a>(
     all: &[TelperionCapsule],
     pieces: impl Fn(usize) -> Option<&'a [Capsule]>,
-) -> Vec<TelperionCapsule> {
+) -> (Vec<TelperionCapsule>, Vec<f32>) {
     let mut out: Vec<TelperionCapsule> = Vec::with_capacity(all.len());
+    let mut wide = Vec::with_capacity(all.len());
     let mut at: Vec<Range<usize>> = Vec::with_capacity(all.len());
     for (k, capsule) in all.iter().enumerate() {
         let off = |on: &usize| {
@@ -78,6 +80,7 @@ fn parted<'a>(
             })),
         }
         at.push(first..out.len());
+        wide.resize(out.len(), capsule.radius);
     }
-    out
+    (out, wide)
 }

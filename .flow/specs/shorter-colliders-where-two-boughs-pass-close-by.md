@@ -17,12 +17,12 @@ A collider is a straight capsule with a radius that covers the bend of its limb.
 | Limbs of the pair | Before | Now |
 |---|---|---|
 | Clear of each other in the wood | 9 pairs in 14 cuts, worst 24 mm | none |
-| Grown through each other | 43 pairs in 99 cuts, worst 76 mm | 36 pairs in 82 cuts, worst 72 mm |
+| Grown through each other | 43 pairs in 99 cuts, worst 76 mm | 38 pairs in 89 cuts, worst 72 mm |
 | One bears the other | 2 pairs in 2 cuts, worst 53 mm | the same |
 
 No pair got worse. Each third stump was sawn again at 0.6 of its height: there too no two limbs meet that are clear in the wood.
 
-Over all 437 cuts stump and piece have 160,263 colliders, 160,177 before.
+Over all 437 cuts stump and piece have 160,283 colliders, 160,177 before.
 
 **What a game body can carry.** The Unreal plugin gives a body 64 capsules at most, the thickest first. The metres of wood these cover, where there are more to choose from, the mean of such bodies:
 
@@ -31,21 +31,23 @@ Over all 437 cuts stump and piece have 160,263 colliders, 160,177 before.
 | Oak, stump | 10.30 | 10.30 |
 | Oak, piece | 15.90 | 15.90 |
 | Beech, stump | 12.05 | 12.05 |
-| Beech, piece | 21.19 | 21.17 |
+| Beech, piece | 21.19 | 21.18 |
 | Birch, stump | 20.24 | 20.24 |
 | Birch, piece | 27.17 | 27.17 |
 
-The worst single body, a piece of beech seed 5, loses 3.3 %.
+The worst single body, a piece of beech seed 5, loses 0.9 %.
 
-**Time.** On a busy machine it takes 1.4 to 2.3 ms of a cut of 260 to 940 ms on the oak of 60 years, and 11 to 17 ms of 2.3 to 3.7 s on one of 150 years: each the best of 25 runs.
+**Time.** On a busy machine it takes 1.7 to 2.5 ms of a cut of 250 to 1,120 ms on the oak of 60 years, the best of 25 runs, and 11 to 17 ms of 2.3 to 3.7 s on one of 150 years.
 
 **A correction.** The pair that led here, limbs 46 and 1243 of the oak of seed 7, does not pass 3 mm apart. The thin limb runs right through the thick one: their wood overlaps by 35 mm, and 48 of 1,056 corners of its bark lie inside. The 3 mm were measured from ring to ring, and the rings stand 10 cm apart. No collider cures wood that is in wood. That pair is now evidence in `a-shoot-does-not-grow-through-its-tree-s-older-wood`.
 
 ## How it works
 
-At a cut, each collider of one body is asked against those of the others the same cut made: the stump, and every stem of the piece. Where two meet and shorter ones would not, both are halved, and halved again, until they are clear. A half can stand out where the whole did not, so each new one is asked again.
+At a cut, each collider of one body is asked against those of the others the same cut made: the stump, and every stem of the piece. Where two meet and shorter ones would not, both are halved, and halved again, until they are clear. A half can stand out where the whole did not, so each new one is asked again. Two that cannot be clear are halved until they reach no deeper than they did.
 
 The shortest piece runs from one ring of its limb to the next. The wood is straight in between, so nothing shorter follows it closer. Two that still meet at that size have wood that meets, and both stay whole.
+
+A collider that ends at a cut was pulled in by its radius, so that its round reaches the cut. A piece is thinner and is pulled in by its own. A stem of thin wood still takes its colliders by the width they were fitted with, not by the piece's.
 
 All other colliders stay as they were fitted.
 
@@ -67,4 +69,4 @@ All other colliders stay as they were fitted.
 
 - Host, 30 Dec 2026: left out of `a-sawn-bough-is-parted-where-it-was-cut` as a known limit, and parked here. Built the same day: the numbers above show it helps limbs that are clear of each other.
 - Host, 30 Dec 2026: only colliders of two bodies are halved. The first version halved them on the whole tree before the cut: 12.5 % more colliders, and under Unreal's 64 a beech stump lost 21 % of its covered wood.
-- Unreal's plugin widens every collider to 15 mm. With that, two pairs that are clear in the wood still reach into each other, by 5 to 6 mm on oaks, and one by 7 mm on a beech, 3 mm before. That least radius is the plugin's own and older; the bar here is asked of the colliders the core hands out.
+- Unreal's plugin widens every collider to 15 mm. With that, five pairs that are clear in the wood still reach into each other by 5 to 10 mm in seven of the 437 cuts; before it were ten pairs in 15 cuts, by up to 24 mm. Two of the five got deeper by it, from 3 to 9 mm on a beech and from 7 to 10 mm on an oak. On a stump sawn again the worst is 12 mm. That least radius is the plugin's own and older; the bar here is asked of the colliders the core hands out.
