@@ -219,3 +219,30 @@ fn a_lid_faces_out_of_its_tube() {
         assert_eq!(inward, [0, 0], "level {level}: of {lids:?} lids");
     }
 }
+
+/// A coarse tube ends on the plane of the blade that cut it, however its limb
+/// leans, and keeps its own end where wind broke it.
+#[test]
+fn a_coarse_tube_ends_on_the_saws_plane() {
+    use crate::{mesh::GrowthSession, tree::CutTool, Solid};
+    const HIGH: f64 = 2.2;
+    let above = Solid::from_world([0.0; 3], 0.0, &[([0.0, HIGH, 0.0], [0.0, -1.0, 0.0])]);
+    for (tool, flat) in [(CutTool::CHAINSAW, true), (CutTool::BREAK, false)] {
+        let mut tree = GrowthSession::begin(Preset::OregonWhiteOak.parameters()).unwrap();
+        tree.grow_to(25.0).unwrap();
+        tree.cut_with(&above, &tool).unwrap();
+        let curve = tree.drawn(25.0).unwrap().curve;
+        let wood = curve.coarse_prefix(0.0, 0.02).unwrap();
+        for face in &curve.faces {
+            let own = wood
+                .vertex_runs
+                .iter()
+                .zip(wood.mesh.positions.chunks_exact(3));
+            let heights = own.filter(|(run, _)| **run == face.at);
+            let past: Vec<f64> = heights.map(|(_, p)| f64::from(p[1]) - HIGH).collect();
+            let on = past.iter().filter(|y| y.abs() < 1e-4).count();
+            assert!(!flat || past.iter().all(|y| *y < 1e-4), "run {}", face.at);
+            assert_eq!(flat, on >= 4, "run {}: {on} on the plane", face.at);
+        }
+    }
+}

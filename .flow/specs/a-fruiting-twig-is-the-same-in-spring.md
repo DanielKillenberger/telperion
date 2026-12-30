@@ -38,6 +38,8 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
 - A year's twigs are laid by the same small numbers the tree remembers them by, in every season. Laid in summer by exact numbers and in spring by rounded ones, a shoot of 7.5 internodes came out with 7 or with 8. Remembering the exact numbers cured that too, but took nearly three times the memory (96 bytes a limb and 48 a shoot, against 36 and 16).
 - The way a limb was turned about itself is remembered with it. Taken from this year's limb, a flat spray would turn (review, round 1).
 
+- Owner, 30 Dec 2026: yes, `a_cut_tree_loads_as_it_was_seen` may ignore leaves within .1 mm of the saw, as its twin in the core does. Every other leaf must still have a match of its own in the other tree, both ways.
+
 ## Result
 
 - **R1:** met. Over the same 48 seeds no twig's length or width changes at all; before it was 28 % in length and 12 % in width. On the unchanged code the test fails at its first tree: forks 1.4 % longer, wood 1.9 % thinner.
@@ -59,7 +61,7 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
 
 **What the rounding moves**, over the 20 trees the website's maker starts from, against master dd7f66232. The two palms are the same to the bit. On the 16 others read leaf by leaf, leaf area stays within a millionth and at most 5 leaves of 390,000 come or go. The angle of a limb reads up to 1.4 degrees otherwise on the willow, the rubber tree and the witch hazel, since it follows the thickest of twigs that are equally thick. Two heavy trees were read only by a sample. The maker reads 1,500 leaves of a tree, so its leaf area reads up to 1.6 % otherwise where one leaf more moves the sample. The shipped readings fit their starts, and all four pins are current. Each rounding was also switched off by itself: with all of them off nothing moves.
 
-**A leaf at the saw.** `a_cut_tree_loads_as_it_was_seen` compares one birch cut on screen and loaded again. With the rounding it keeps 21,835 leaves and loads 21,834. The leaf stands .06 mm from the saw. The screen parts leaves by places stored to about a tenth of a millimetre, the grower by exact ones, so a leaf that near goes either way. It is so on master: of 65 cuts of nine birches one leaf differs in 2 there and in 4 here, each within .06 mm.
+**A leaf at the saw.** `a_cut_tree_loads_as_it_was_seen` compares one birch cut on screen and loaded again. With the rounding it keeps 21,835 leaves and loads 21,834. The leaf stands .06 mm from the saw. The screen parts leaves by places stored to about a tenth of a millimetre, the grower by exact ones, so a leaf that near goes either way. It is so on master: of 65 cuts of nine birches one leaf differs in 2 there and in 4 here, each within .06 mm. The test now pairs the leaves of both trees one to one. Only a leaf within .1 mm of the saw may have no partner, today one, and it fails above three.
 
 What is left is the bar of 85 %. Four of the 240 trees miss it, and every twig they lack went with its limb when the buds opened, so it measures how many limbs a year sheds and not whether twigs last.
 

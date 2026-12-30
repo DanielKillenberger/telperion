@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Sawn wood in the forest shows its inside
+
+**A stump or a limb you sawed now ends in a flat face of light wood in the forest view.** Until now its bark was drawn together to a point. You change no code.
+
+- **The face lies as the saw went**, however the limb leans, on every limb from a centimetre across. It has even rings; the marks of the saw and the true width of each year show in Tree Studio alone.
+- **Wood and rim have the species' own colours**, the ones Tree Studio shows, on a tree the forest fells as well.
+- **A limb the wind broke keeps the end it had.**
+- **The simpler models for far views end on the saw's plane too**, here and in the ones other engines get. They ended square to the limb.
+
 ### Trees fill in as you walk to them in the landscape page
 
 **A tree some 40 metres ahead no longer gains its twigs and small leaves all at once.** They come in over the last third of the way there. You change no code, and no tree changes.
