@@ -40,7 +40,9 @@ impl GroupWidths {
         let crown = &crown[..sizes.ok_or_else(broken)?];
         let twigs = &widths[crown.as_flattened().len()..];
         // The leaves' are logarithms; a twig's are metres and a factor.
-        let sound = widths.iter().all(|w| w.is_finite()) && twigs.iter().all(|&w| w > 0.0);
+        let mut leaves = crown.as_flattened().iter();
+        let sound =
+            leaves.all(|w| w.exp().is_normal()) && twigs.iter().all(|w| w.is_finite() && *w > 0.0);
         let (twigs, over) = twigs.as_chunks();
         if !sound || !over.is_empty() || ![0, TWIG_LEVELS].contains(&twigs.len()) {
             return Err(broken());
@@ -70,6 +72,10 @@ mod tests {
         }
         for broken in [&[][..], &[40.0], &[40.0, 1.0, 0.5], &[40.0, -1.0]] {
             assert!(GroupWidths::of(broken, 40).is_err(), "{broken:?}");
+        }
+        for log in [1000.0, -1000.0, f64::NAN] {
+            let kept = [vec![40.0, 1.0], vec![log; 10]].concat();
+            assert!(GroupWidths::of(&kept, 40).is_err(), "{log}");
         }
         let twigs = |of: f64, wide: f64, sizes| {
             let kept = [vec![of, 0.0], [0.01, wide].repeat(sizes)].concat();
