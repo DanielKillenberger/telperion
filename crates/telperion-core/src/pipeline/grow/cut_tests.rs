@@ -91,14 +91,13 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
             assert_eq!(kept_bits(after, i), kept_bits(&before, old));
             // Its cohorts too, unless the cut met its twigs.
             if after.trim_share(i) < 1. {
-                trimmed += 1;
-                assert!(after.seg_shoots(i) < before.seg_shoots(old) && s.wound > 0);
-            } else if after.seg_fine_vol(i) != before.seg_fine_vol(old) {
-                // Its twigs lost wood, and no whole shoot.
                 assert!(after.seg_fine_vol(i) < before.seg_fine_vol(old));
-                assert!(!after.seg_twig_ends(i).is_empty());
-                assert_eq!(after.seg_shoots(i), before.seg_shoots(old));
                 assert!(after.seg_leaf_area(i) < before.seg_leaf_area(old));
+                assert!(!after.seg_twig_ends(i).is_empty());
+                // Its twigs may lose wood, and no whole shoot.
+                let (left, had) = (after.seg_shoots(i), before.seg_shoots(old));
+                assert!(left == had || (left < had && s.wound > 0));
+                trimmed += u32::from(left < had);
             } else {
                 let cohorts = |arena: &Arena, i| format!("{:?}", arena.seg_cohorts(i));
                 assert_eq!(cohorts(after, i), cohorts(&before, old));

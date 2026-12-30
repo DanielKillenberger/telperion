@@ -1,11 +1,11 @@
 //! What a cut leaves of the fine twigs. A twig is laid from its limb's key at
 //! every drawing, so the cut leaves two records beside the limbs: where each
-//! twig it met ends, and the share of its shoots each limb keeps. The region
+//! twig it met ends, and the share of its foliage each limb keeps. The region
 //! is not kept, since the limbs move with the seasons and with growth.
 use super::arena::{mark_main_stem, Arena, Cohort, Segment};
 use super::convert::LimbWood;
 use super::damage::{borne_leaf, carbon, drain, remember, sapwood, sawn, thin, wound, CutOutcome};
-use super::foliage_pack::CarriedBearer;
+use super::foliage_pack::CarriedSpan;
 use super::rings::{face_of, Taper};
 use super::rng::{key_mix, norm, sub, V3};
 use super::setting::Placed;
@@ -13,7 +13,7 @@ use super::solid::Solid;
 use super::stance::Turn;
 use super::strength;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
-use super::twig_steer::{leaf_persistence, node_spacing};
+use super::twig_steer::leaf_persistence;
 use super::twigs::{append_carried_twigs, bears_by};
 use super::unfolded::Leaves;
 use super::CUTS;
@@ -58,7 +58,7 @@ impl Stroke {
     }
 }
 
-/// The share of its shoots a cut left a limb, of those it would bear whole.
+/// The share of its foliage a cut left a limb, of what it would bear whole.
 #[derive(Debug, Clone, Copy)]
 pub struct Trim {
     pub seg: u32,
@@ -66,21 +66,32 @@ pub struct Trim {
 }
 
 impl Arena {
-    /// The share of its shoots segment `i` keeps: one where no cut met them.
+    /// The share of its foliage segment `i` keeps: one where no cut met it.
     pub(super) fn trim_share(&self, i: usize) -> f64 {
         let at = self.trims.binary_search_by_key(&(i as u32), |t| t.seg);
         at.map_or(1.0, |at| f64::from(self.trims[at].share))
     }
 
-    /// What is left of `whole` shoots on segment `i`. A limb that kept a leafy
-    /// twig keeps a shoot to clothe it.
+    /// What is left of `whole` shoots on segment `i`: none where what stands of
+    /// its twigs has not the room of half a one, and the stub dies back.
     pub(super) fn trimmed_shoots(&self, i: usize, whole: u32) -> u32 {
         let share = self.trim_share(i);
         if share == 1.0 {
             return whole;
         }
-        let least = u32::from(share > 0.0).min(whole);
-        round_half_up_u32(share * f64::from(whole)).max(least)
+        round_half_up_u32(share * f64::from(whole))
+    }
+
+    /// The share of its foliage segment `i` keeps where a cut leaves its twigs the
+    /// share `left` of theirs. A crown at its apex, the share `fronds` of what it
+    /// bore whole, is the more of what an earlier cut left it, and loses nothing.
+    pub(super) fn kept(&self, i: usize, fronds: f64, left: f64) -> f64 {
+        let fronds = if fronds > 0.0 {
+            (fronds / self.trim_share(i)).min(1.0)
+        } else {
+            0.0
+        };
+        fronds + (1.0 - fronds) * left
     }
 
     pub(super) fn seg_twig_ends(&self, i: usize) -> &[TwigEnd] {
@@ -301,25 +312,42 @@ impl Stops<'_, '_> {
     }
 }
 
-/// The foliage the twigs of `limb` carry, up to one factor for the limb: by
-/// weight, and by length as far as needles are kept.
-fn foliage(tree: &Tree, limb: &CarriedBearer, traits: &Traits) -> f64 {
+/// The foliage a limb's lengths of twig, each a weight and its metres, have room
+/// for, up to one factor for the limb: by `bears_by`, which a weight holds as far
+/// as leaves are shed each year.
+pub(super) fn foliage(lengths: impl Iterator<Item = (f64, f64)>, traits: &Traits) -> f64 {
     let kept = leaf_persistence(traits);
-    let spans = limb.spans.iter().map(|span| {
+    let room = |(weight, ds)| {
+        let by = bears_by(traits, ds);
+        let held = kept + (1.0 - kept) * by;
+        if held > 0.0 {
+            weight * by / held
+        } else {
+            0.0
+        }
+    };
+    lengths.map(room).sum()
+}
+
+/// The weight and the metres of each of `spans`.
+pub(super) fn lengths<'a>(
+    tree: &'a Tree,
+    spans: &'a [CarriedSpan],
+) -> impl Iterator<Item = (f64, f64)> + 'a {
+    spans.iter().map(|span| {
         let [a, b] = span.endpoints(tree);
-        span.weight * (1.0 - kept + kept * a.distance(b) / node_spacing(traits))
-    });
-    spans.sum()
+        (span.weight, a.distance(b))
+    })
 }
 
 /// Leaves limb `i` the share `ratio` of its twigs' shoots, and at least one
 /// where a leafy twig stands, and just that share of its leaf and of its fine
-/// wood. The share of its shoots it kept: all, where the saw had left it none.
-pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
+/// wood.
+pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) {
     let before: Vec<Cohort> = arena.seg_cohorts(i).to_vec();
     let whole = arena.seg_shoots(i);
     if whole == 0 {
-        return 1.0;
+        return;
     }
     thin(arena, i, ratio);
     let last = before.iter().rfind(|c| c.shoot_count > 0);
@@ -335,7 +363,6 @@ pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
     }
     // Leaf and wood go by the metre, shoots only whole: a twig may lose its tip
     // and no shoot.
-    let kept = f64::from(arena.seg_shoots(i)) / f64::from(whole);
     let to = |share: f64, of: fn(&Cohort) -> f64| {
         let sum = |cohorts: &[Cohort]| cohorts.iter().map(of).sum::<f64>();
         let has = sum(arena.seg_cohorts(i));
@@ -352,7 +379,6 @@ pub(super) fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
         c.leaf_area *= even;
         c.wood_vol *= wood;
     }
-    kept
 }
 
 /// The limbs whose twigs may reach `region`: `strength::farthest` of the
@@ -485,7 +511,7 @@ pub(super) fn trim(
         )?;
         let bearers = crown.iter().flat_map(|c| &c.bearers);
         Ok(bearers
-            .map(|b| (b.seg_key, foliage(&tree, b, traits)))
+            .map(|b| (b.seg_key, foliage(lengths(&tree, &b.spans), traits)))
             .collect())
     };
     let (mut found, mut chords, mut planes) = (Vec::new(), Vec::new(), Vec::new());
@@ -549,7 +575,8 @@ pub(super) fn trim(
         let apex = s.terminal_alive() && !is_main.is_empty() && is_main[i];
         let wide = 2.0 * (s.section / std::f64::consts::PI).sqrt();
         let fronds = traits.rosette_share(s.length, wide, apex, &ModelConstants::default());
-        let kept = thin_twigs(arena, i, fronds + (1.0 - fronds) * has / had);
+        let kept = arena.kept(i, fronds, has / had);
+        thin_twigs(arena, i, kept);
         arena.trim_to(i, kept);
         wounds.push((i, 1.0 - has / had));
         out.removed_carbon += before - carbon(arena, i, traits);

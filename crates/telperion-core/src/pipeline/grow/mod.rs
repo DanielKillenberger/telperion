@@ -82,6 +82,8 @@ mod environment_tests;
 mod spray_lod_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod spray_sparse_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod stub_leaf_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(all(test, feature = "geometry"))]

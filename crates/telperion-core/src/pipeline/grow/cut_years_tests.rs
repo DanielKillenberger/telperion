@@ -247,10 +247,55 @@ fn a_leafless_tree_keeps_its_stubs_for_the_year() {
     let had = stubs(&arena);
     for i in 0..arena.segs.len() {
         thin(&mut arena, i, 0.);
-        assert_eq!(thin_twigs(&mut arena, i, 0.5), 1.);
+        thin_twigs(&mut arena, i, 0.5);
+        assert_eq!(arena.seg_shoots(i), 0);
     }
     assert!(had > 10);
     assert_eq!(stubs(&arena), had);
+}
+
+/// A tree saved before a limb's share was that of its foliage says that a limb
+/// left with one shoot of one keeps all, and gives it a whole shoot's leaf.
+#[test]
+fn a_stub_of_a_tree_saved_before_hangs_what_it_has_room_for() {
+    let mut cut = grown((Preset::SilverBirch, 6., 102));
+    cut.cut(&above(1.));
+    let mut next = cut.session.arena().clone();
+    next.unfolded = None;
+    next.trims.iter_mut().for_each(|trim| trim.share = 1.);
+    let shoot = cut.session.traits().fine_shoot_leaf_m2;
+    for cohort in &mut next.cohorts {
+        cohort.leaf_area = shoot * f64::from(cohort.shoot_count);
+    }
+    let tree = cut.drawn(&next);
+    let stubs = tree.carried.iter().flat_map(|c| &c.bearers).filter(|b| {
+        let long = b.spans.iter().map(|span| {
+            let [from, to] = span.endpoints(&tree);
+            from.distance(to)
+        });
+        !b.spans.is_empty() && long.sum::<f64>() < 0.005
+    });
+    let leaf: Vec<_> = stubs.map(|b| b.eff_leaf).collect();
+    println!("the leaf of the stubs under 5 mm: {leaf:?} m2");
+    assert!(!leaf.is_empty() && worst_of(leaf) < 0.01 * shoot);
+}
+
+/// A crown of fronds at a limb's apex is no twig's: two cuts that take all its
+/// twigs leave as much of the limb as one that does.
+#[test]
+fn two_cuts_leave_a_limb_the_fronds_that_one_does() {
+    let mut arena = grown((Preset::SilverBirch, 6., 1)).session.arena().clone();
+    for (fronds, left) in [(0.5, 0.5), (0.2, 0.9), (0., 0.3)] {
+        let once = arena.kept(0, fronds, 0.);
+        let first = arena.kept(0, fronds, left);
+        arena.trims = vec![Trim {
+            seg: 0,
+            share: first as f32,
+        }];
+        let twice = first * arena.kept(0, fronds, 0.);
+        assert!((once - twice).abs() < 1e-6, "{once} and {twice}");
+        arena.trims.clear();
+    }
 }
 
 #[test]

@@ -27,7 +27,7 @@ In what a build returns, `surface` is the wood and `organ` the flowers and fruit
 | **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. `telperion/forest` draws thousands of trees, and `telperion/sight` tells a game what they hide. |
 | **Unreal Engine 5.9**, beta, Linux only | Not on npm. [Download the Linux zip](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md#install-the-zip-linux-from-070-on), from 0.7.0 on. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
-Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.x? Open the trees you saved with `engine.open`; the rest of most games stays as it is: [move to 0.7.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.7.0.md). Each seed grows a different tree of the same character.
+Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.x? Open the trees you saved with `engine.open`; the rest of most games stays as it is: [move to 0.7.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.7.0.md). Coming from 0.7.0? In three.js `tree.cut` now returns a list, and saved trees go through `engine.open`: [move to 0.8.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.8.0.md). Each seed grows a different tree of the same character.
 
 ## Your first tree
 
@@ -134,6 +134,7 @@ The page stands still for a few seconds while the models grow. A game grows them
 - Other trees: `PRESETS.map(tree => tree.id)` lists them (`import { PRESETS } from "telperion"`), and `family.age` sets the age in years.
 - TypeScript also needs `npm install --save-dev @types/three@0.188`.
 - Thousands of trees, their cost and limits, shadows, wind, your own shaders and `WebGPURenderer`: [packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees).
+- Cut a tree and let it fall: [cutting a tree](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#cutting-a-tree).
 - What a tree hides from a player: [line of sight](#line-of-sight).
 - Only the meshes, without three.js: [below](#the-generator-on-its-own).
 

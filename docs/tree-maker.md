@@ -212,6 +212,10 @@ takes its starts and their readings from `apps/studio/maker/starts/`.
    draws the picture of them all, in about ten minutes (27 Dec 2026) and one wait
    for the card per row of five starts. Until it has, the
    solver begins from the older reading and corrects itself as it goes.
+   The accepted trees it ships are the library's (`_starts/*.family.json`), so a library behind the page
+   would undo what the page's trees have gained: the page's are the source. Copy each `.tree.json` over its
+   fellow first, in a copy of the library. Afterwards `git diff` names no `.tree.json`, and no tree is new
+   that nobody meant to add.
 2. `bash scripts/tree-maker.sh --refit all` fits every finished tree to its own
    aims again, without an agent, and writes a new making beside the old one with
    its picture. It ends with an error that names every tree it could not fit.

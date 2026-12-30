@@ -102,3 +102,15 @@ it("draws the bark of an output stored with one plate shape as it was drawn", as
   expect(engine.bake(old, 64)).toEqual(engine.bake(today, 64));
   engine.dispose();
 });
+
+it("bakes a leaf stored by 0.7.0, which had no word for its veins and lobes", async () => {
+  const engine = await TreeEngine.create();
+  for (const [id, depth] of [["oregon-white-oak", 0.64], ["japanese-maple", 0.96], ["silver-birch", 0]] as const) {
+    const today = engine.build(PRESETS.find(p => p.id === id)!, { foliage: true }).maps.leaf!;
+    const old = today.slice(0, 20);
+    old[16] = depth; // lobeDepth as 0.7.0 shipped it
+    expect(today, id).toHaveLength(24);
+    expect(engine.bake(old, 64), id).toEqual(engine.bake(today, 64));
+  }
+  engine.dispose();
+});
