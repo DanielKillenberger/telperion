@@ -237,7 +237,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
         return;
       }
       if (msg.type === "growTo") {
-        committed = Math.max(committed, Math.ceil(msg.age));
+        committed = Math.max(committed, Math.floor(msg.age + 0.25)); // its buds open in the last quarter
         log.push(`worker:growTo ${msg.age}`);
         queueMicrotask(() => emit({ type: "ok", requestId: msg.requestId, committed } satisfies GrowthWorkerResponse));
         return;
@@ -257,7 +257,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
         return;
       }
       if (msg.type === "step") {
-        committed = Math.max(committed, Math.ceil(msg.at));
+        committed = Math.max(committed, msg.unfolding ? Math.ceil(msg.at) : Math.floor(msg.at + 0.25));
         log.push(`worker:step ${msg.at} unfold=${msg.unfolding} wind=${msg.includeWindMaps} pick=${msg.includePickWood}`);
         const buf = new ArrayBuffer(8);
         new Float64Array(buf)[0] = msg.at;
@@ -363,11 +363,12 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     expect(waits).toHaveLength(5);
     expect(waits.every((w) => w <= GROW_STEP_MS && w >= 0)).toBe(true);
 
-    // Play the year reuses the held worker growth session without calling beginGrowth again.
+    // Playing the year submits as many trees as it has months.
     log.length = 0;
     waits.length = 0;
     await drawWithWorker(stage, held, "year", structuredClone(aged(2)), pace(), runner);
-    expect(log).not.toContain("worker:begin");
+    // The year begins at the tree of the summer before, grown from its seed.
+    expect(log).toContain("worker:begin");
     expect(log.filter((l) => l.startsWith("gpu:submit"))).toHaveLength(12);
     expect(waits).toHaveLength(11);
     expect(waits.every((w) => w <= FLOOR_MS && w >= 0)).toBe(true);

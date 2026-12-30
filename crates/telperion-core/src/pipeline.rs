@@ -73,8 +73,8 @@ pub struct Request {
     /// The time of year flowers are drawn at, as a share of the year; none
     /// uses the family’s display phase plus its season advance.
     pub season: Option<f64>,
-    /// The age drawn, in years, where the tree handed over has grown on to the
-    /// end of that year; none is the tree's own age.
+    /// The age drawn, in years, where the tree handed over is played through
+    /// them; none is the tree's own.
     pub age: Option<f64>,
     /// Milliseconds from any fixed origin; stage timings are its differences.
     pub clock: fn() -> f64,
@@ -369,7 +369,7 @@ fn seat_blooms(tree: &mut Tree, inputs: &Inputs, request: Request) -> Result<()>
     let rows = (&inputs.bloom, &inputs.plan.canopy);
     let when = (request.season, request.age);
     foliage::frond_axils::place(tree, rows, inputs.flowering, when)?;
-    foliage::place_stays(tree, &inputs.bloom, when)?;
+    foliage::place_stays(tree, &inputs.bloom, when, request.full_bloom_phenology)?;
     if tree.wood_blooms.is_empty() {
         return Ok(());
     }

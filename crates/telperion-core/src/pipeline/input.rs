@@ -54,6 +54,9 @@ pub(crate) struct GrowInput<'f> {
     pub(crate) ground: Option<&'f (dyn Fn(f64, f64) -> f64 + Sync)>,
     pub(crate) traits: GrowthTraits,
     pub(crate) age: f64,
+    /// How often its buds have opened by then.
+    pub(crate) springs: u32,
+    pub(crate) remember: Option<super::grow::autumn::Remember>,
     pub(crate) seed: u32,
     pub(crate) season: super::grow::SeasonPose,
     pub(crate) flowering: f64,
@@ -84,6 +87,8 @@ impl<'f> GrowInput<'f> {
             ground: None,
             traits: family.traits,
             age: family.age,
+            springs: super::grow::springs(family.age, &family.bloom),
+            remember: super::grow::remember(family),
             seed: family.skeleton.seed,
             season: family.season(family.age),
             flowering: family.bloom.flowering,

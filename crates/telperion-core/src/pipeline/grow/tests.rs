@@ -362,8 +362,9 @@ fn incremental_growth_session_and_within_year_unfolding() {
     oak.skeleton.seed = 42;
     oak.age = 15.0;
     let mut s_oak = GrowthSession::begin(oak.clone()).unwrap();
-    s_oak.grow_to(15.0).unwrap();
     let full = mesh::drawn(&oak).unwrap();
+    // The year is grown when its buds open: until then the last one stands.
+    assert_eq!(s_oak.grow_to(14.55).unwrap(), 14);
     assert!(
         s_oak.colouring(14.28).unwrap() > 0.7,
         "oak colours in autumn"
@@ -378,6 +379,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
         winter.curve.points.len() < full.curve.points.len(),
         "winter wood omits newest year flush before spring budburst"
     );
+    assert_eq!(s_oak.grow_to(14.82).unwrap(), 15);
     let spring = s_oak.drawn(14.82).unwrap();
     assert!(
         spring.foliage.instances.len() > 0
@@ -614,8 +616,9 @@ fn incremental_growth_session_and_within_year_unfolding() {
     let mut y1 = oak.clone();
     y1.age = 1.0;
     let mut s_y1 = GrowthSession::begin(y1.clone()).unwrap();
-    assert_eq!(s_y1.grow_to(1.0).unwrap(), 1);
+    assert_eq!(s_y1.grow_to(0.55).unwrap(), 0);
     let y1_winter = s_y1.drawn(0.55).unwrap();
+    assert_eq!(s_y1.grow_to(1.0).unwrap(), 1);
     let y1_spring = s_y1.drawn(0.84).unwrap();
     let y1_summer = s_y1.drawn(1.0).unwrap();
     assert!(
@@ -635,9 +638,10 @@ fn incremental_growth_session_and_within_year_unfolding() {
     // 5. Evergreen Norway spruce retains needles through winter with zero autumn colouring,
     //    and rendered late-spring Curve runs stay strictly inside the summer envelope.
     let mut s_spruce = GrowthSession::begin(spruce.clone()).unwrap();
-    s_spruce.grow_to(12.0).unwrap();
+    s_spruce.grow_to(11.28).unwrap();
     assert_eq!(s_spruce.colouring(11.28).unwrap(), 0.0);
     let spruce_winter = s_spruce.drawn(11.55).unwrap();
+    s_spruce.grow_to(12.0).unwrap();
     let spruce_late = s_spruce.drawn(11.88).unwrap();
     let spruce_summer = s_spruce.drawn(12.0).unwrap();
     assert!(
@@ -875,8 +879,8 @@ mod grow_in_and_full_year_playback {
                 } else {
                     f64::from(y - 1) + frac
                 };
-                sess.grow_to(at)
-                    .unwrap_or_else(|e| panic!("{name} grow_to({at}) failed: {e}"));
+                sess.unfold_to(at)
+                    .unwrap_or_else(|e| panic!("{name} unfold_to({at}) failed: {e}"));
                 let mesh = sess
                     .drawn_growth(at)
                     .unwrap_or_else(|e| panic!("{name} drawn_growth({at}) failed: {e}"));
@@ -896,6 +900,7 @@ mod grow_in_and_full_year_playback {
             sess.drawn(f64::from(y - 1) + 0.78)
                 .unwrap_or_else(|e| panic!("{name} spring drawn({y}-0.22) failed: {e}"));
         }
+        sess = GrowthSession::begin(fam).unwrap();
         for k in 1..=12 {
             let at = f64::from(horizon - 1) + f64::from(k) / 12.0;
             sess.grow_to(at)
@@ -1251,16 +1256,16 @@ fn cherry_blossoms_do_not_overwinter() {
     use crate::{mesh::GrowthSession, presets::Preset};
     let f = Preset::from_id("yoshino-cherry").unwrap().parameters();
     let mut session = GrowthSession::begin(f).unwrap();
-    session.grow_to(18.0).unwrap();
-    let flowers = |at| {
+    let mut flowers = |at| {
+        session.grow_to(at).unwrap();
         session
             .drawn(at)
             .unwrap()
             .organ
             .map_or(0, |o| o.instances.len())
     };
-    assert!(flowers(18.0) > 0);
     assert_eq!(flowers(17.74), 0, "winter blossom count");
+    assert!(flowers(18.0) > 0);
 }
 
 #[test]
@@ -1268,12 +1273,12 @@ fn cherry_blossoms_do_not_overwinter() {
 fn autumn_retains_exactly_the_still_living_packed_blades() {
     use crate::{mesh::GrowthSession, presets::Preset};
     let mut f = Preset::OregonWhiteOak.parameters();
-    f.age = 15.;
+    f.age = 16.;
     let mut session = GrowthSession::begin(f.clone()).unwrap();
-    session.grow_to(f.age).unwrap();
+    session.grow_to(15.).unwrap();
     let summer = session.drawn(15.).unwrap().foliage.instances;
     let mut previous = summer.len();
-    for age in [14.27, 14.29, 14.31] {
+    for age in [15.27, 15.29, 15.31] {
         let clock = f.leaf_phase(age)[0];
         let mut expected = summer
             .leaves
@@ -1332,12 +1337,12 @@ fn nonflowering_trees_refuse_invalid_annual_rows_before_growth() {
 fn persistent_cohort_stays_green_through_midwinter() {
     use crate::{mesh::GrowthSession, presets::Preset};
     let mut f = Preset::OregonWhiteOak.parameters();
-    f.age = 15.;
+    f.age = 16.;
     f.traits.wood.leaf_years = 1.5;
     let mut session = GrowthSession::begin(f.clone()).unwrap();
-    session.grow_to(f.age).unwrap();
-    let summer = session.drawn(f.age).unwrap().foliage.instances.len();
-    for at in [14.4999, 14.5, 14.61] {
+    session.grow_to(15.).unwrap();
+    let summer = session.drawn(15.).unwrap().foliage.instances.len();
+    for at in [15.4999, 15.5, 15.61] {
         let leaves = session.drawn(at).unwrap().foliage.instances;
         let [clock, _, _, retained] = f.leaf_phase(at);
         assert!(
@@ -1364,7 +1369,7 @@ fn retained_leaves_keep_their_size_and_prefix_during_budburst() {
     f.age = 15.;
     f.traits.wood.leaf_years = 1.5;
     let mut session = GrowthSession::begin(f).unwrap();
-    session.grow_to(15.).unwrap();
+    session.grow_to(14.5).unwrap();
     let winter = session.drawn(14.5).unwrap().foliage.instances;
     let thinned = session
         .drawn_with_detail(
@@ -1383,6 +1388,7 @@ fn retained_leaves_keep_their_size_and_prefix_during_budburst() {
         "{implied} vs {}",
         winter.len()
     );
+    session.grow_to(15.).unwrap();
     let persistent_mean = |at| {
         let full = session.drawn(at).unwrap().foliage.instances;
         let mut count = 0;

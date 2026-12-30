@@ -67,10 +67,13 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         light = vec4f(textureLoad(b,vec2i(1024.0*arc),i32(id.z),0).z,
                           textureLoad(b,vec2i(1024.0*axial),i32(id.z),0).z,0,0);
     }
-    // At level nine a grid over the base of one half, where the stalk ends.
-    if (mip == 9) {
+    // At level nine a grid over the base of one half, where the stalk ends, and
+    // at level seven one over its upper blade.
+    if (mip == 9 || mip == 7) {
         for (var i=0u;i<4u;i++) {
-            let place = vec2u(8u+18u*(id.x%8u),516u+22u*(4u*(id.x/8u)+i));
+            let down = 4u*(id.x/8u)+i;
+            let base = vec2u(8u+18u*(id.x%8u),516u+22u*down);
+            let place = select(base,vec2u(520u+62u*(id.x%8u),516u+11u*down),mip == 7);
             light[i] = textureLoad(b,vec2i(place),i32(id.z),0).z;
         }
     }
@@ -221,6 +224,10 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             f.element.cordation = back;
             (name, f)
         };
+        let drip = |name, (_, mut f): (_, Family), long| {
+            f.element.acumination = long;
+            (name, f)
+        };
         vec![
             of("japanese-maple"),
             of("oregon-white-oak"),
@@ -236,6 +243,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             heart("a divided leaf", hand("", [7.0, 1.0, 0.0, 0.0]), 0.05),
             heart("a pointed leaf", ("", pointed), 0.1),
             ("rays and a pointed lobe", mixed),
+            drip("a birch's drip tip", of("silver-birch"), 0.12),
+            drip("a sacred fig", heart("", of("european-beech"), 0.08), 0.3),
         ]
     }
 
@@ -275,17 +284,25 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
                 telperion_materials::LeafBakeInputs::from_material_and_element(&f.material, &e)
                     .unwrap();
             let cpu = telperion_materials::cpu::bake_leaf_maps(&cpu_in, 1024, true);
-            // The base, where the knob at a stalk or the notch behind it lies.
-            let (mut apart, mut on) = (0.0_f32, 0);
-            for i in 0..128usize {
-                let (x, y) = (8 + 18 * (i / 4 % 8), 516 + 22 * (4 * (i / 32) + i % 4));
-                let drawn = rows[(11 * layer + 9) * 32 + i / 4][8 + i % 4] * 255.0;
-                let expected = f32::from(cpu.mip_b(0).unwrap()[(y * 1024 + x) * 4 + 2]);
-                apart = apart.max((drawn - expected).abs());
-                on += usize::from(expected > 127.0);
+            // The base, where the knob at a stalk or the notch behind it lies,
+            // and the upper blade, where its tip runs out.
+            let ends = [
+                (9, [8, 18, 22], f.element.cordation),
+                (7, [520, 62, 11], f.element.acumination),
+            ];
+            for (level, [from, along, across], grown) in ends {
+                let (mut apart, mut on) = (0.0_f32, 0);
+                for i in 0..128usize {
+                    let down = 4 * (i / 32) + i % 4;
+                    let (x, y) = (from + along * (i / 4 % 8), 516 + across * down);
+                    let drawn = rows[(11 * layer + level) * 32 + i / 4][8 + i % 4] * 255.0;
+                    let expected = f32::from(cpu.mip_b(0).unwrap()[(y * 1024 + x) * 4 + 2]);
+                    apart = apart.max((drawn - expected).abs());
+                    on += usize::from(expected > 127.0);
+                }
+                assert!(apart < 1.5, "{id}: {apart}/255 apart at row {level}");
+                assert!(grown == 0.0 || (1..128).contains(&on), "{id}");
             }
-            assert!(apart < 1.5, "{id}: {apart}/255 apart at the base");
-            assert!(f.element.cordation == 0.0 || (1..128).contains(&on), "{id}");
             let m = &f.material;
             let peak = m
                 .transmission_red

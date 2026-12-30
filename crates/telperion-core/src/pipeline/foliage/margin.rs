@@ -5,11 +5,11 @@ use super::Element;
 use crate::math::Transcendental;
 
 /// How round a leaf's section is, then its outline (`AnatomyGeometry`).
-pub type Outline = [f32; 12];
+pub type Outline = [f32; 13];
 
 /// The outline of a leaf whose section is `round`.
-pub(in crate::pipeline) fn outline(round: f64, cut: [f32; 11]) -> Outline {
-    let mut leaf = [round as f32; 12];
+pub(in crate::pipeline) fn outline(round: f64, cut: [f32; 12]) -> Outline {
+    let mut leaf = [round as f32; 13];
     leaf[1..].copy_from_slice(&cut);
     leaf
 }
@@ -187,8 +187,8 @@ pub fn cuts(v: &Outline) -> [f32; 4] {
     let lobes = v[5] * v[4].min(1.0);
     let fan = v[6];
     let teeth = v[7] * v[8].min(1.0);
-    let carrier =
-        (10.0 * fan.max(lobes.max(teeth)).max(10.0 * v[11])).min(1.0) * (1.0 - 2.0 * v[0]).max(0.0);
+    let carrier = (10.0 * fan.max(lobes.max(teeth)).max(10.0 * v[11].max(v[12]))).min(1.0)
+        * (1.0 - 2.0 * v[0]).max(0.0);
     [lobes, fan, teeth, carrier]
 }
 
@@ -234,6 +234,9 @@ fn profile(s: f32, v: &Outline) -> f32 {
     let t = (s / widest).min((1.0 - s) / (1.0 - widest));
     let rise = (1.5707963 * t).sin_fixed().max(0.0);
     if s >= widest {
+        if v[12] > LEAST_TIP {
+            return drawn_out(s, widest, v);
+        }
         return rise.powf_fixed(v[3]);
     }
     let width = rise.powf_fixed(v[2]);
@@ -242,6 +245,34 @@ fn profile(s: f32, v: &Outline) -> f32 {
     }
     let broad = rise.powf_fixed(v[2].min(0.5));
     mix(width, broad, broadened(widest, v))
+}
+
+/// A shorter drip tip than this is none: single precision could not tell the
+/// place where it begins from the blade's end.
+const LEAST_TIP: f32 = 1e-6;
+
+/// The upper blade's width where its tip runs out: the blade closes where the
+/// drip tip begins, and runs into it in a hollow curve.
+#[inline]
+fn drawn_out(s: f32, widest: f32, v: &Outline) -> f32 {
+    let closes = drip(v);
+    let long = 1.0 - closes;
+    let left = (1.0 - (s - widest) / (closes - widest)).max(0.0);
+    let hollow = (1.5 * long).min(0.2);
+    let blade =
+        (1.5707963 * left).sin_fixed().powf_fixed(v[3]) * left * (1.0 + hollow) / (left + hollow);
+    let slope = (30.0 * long).min(1.5).min(0.12 / long);
+    // It adds to the square what the blade leaves of it, so it falls with both.
+    let point = (slope * (1.0 - s)).min(0.2);
+    (blade * blade + point * point * (1.0 - blade * blade)).sqrt()
+}
+
+/// Where along the blade a drip tip begins. It leaves the blade above its
+/// widest place a quarter of its length.
+#[inline]
+fn drip(v: &Outline) -> f32 {
+    let widest = v[1].clamp(0.05, 0.95);
+    (1.0 - v[12]).max(widest + 0.25 * (1.0 - widest))
 }
 
 /// How far a base has grown broad: all the way at 0.06, and later the more its
@@ -310,7 +341,15 @@ fn boundary(s: f32, side: f32, ray: &Ray, v: &Outline) -> f32 {
     let bulb = (1.0 - (2.0 * s - 1.0).abs().powi(2)).max(0.0).sqrt();
     let contour = mix(envelope, bulb, 0.72 * lobes * v[10]);
     let width = contour * (1.0 - lobes * mix(0.15, 0.84 - 0.88 * crest, tip));
-    let axial = width * (1.0 - 0.115 * teeth * tooth(s, r, v[8])) - r;
+    // A drip tip has no teeth.
+    let toothed = match v[12] > LEAST_TIP {
+        true => {
+            let begins = drip(v);
+            teeth * (1.0 - smoothstep(1.5 * begins - 0.5, begins, s))
+        }
+        false => teeth,
+    };
+    let axial = width * (1.0 - 0.115 * toothed * tooth(s, r, v[8])) - r;
     let axial = notch(s, v).map_or(axial, |notch| axial.min(r - notch));
     // Where the blade stands whole its own edge has the teeth, and a vein's
     // stays just inside it.
@@ -412,3 +451,7 @@ mod tests;
 #[cfg(test)]
 #[path = "margin_base_tests.rs"]
 mod base_tests;
+
+#[cfg(test)]
+#[path = "margin_tip_tests.rs"]
+mod tip_tests;

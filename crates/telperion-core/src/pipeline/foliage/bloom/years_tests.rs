@@ -1,6 +1,6 @@
 use super::{fruit, scales_tests::cone, season, years, BloomParams, WoodBloom};
 use crate::{
-    pipeline::{build, Request},
+    pipeline::{build, grow, Request},
     presets::Preset,
     tree::{LimbEnd, Tree},
 };
@@ -129,14 +129,16 @@ fn on_limbs(tree: &Tree) -> BTreeMap<u64, &WoodBloom> {
 }
 
 /// A pine at three ages: a cone keeps its piece of limb, its size and its turn
-/// from one year into the next, and goes when its own time is over.
+/// from one year's wood to the next's, when the buds open, and goes when its
+/// own time is over.
 #[test]
 fn a_cone_keeps_its_place_from_year_to_year() {
     for persistence in STAYS {
-        let end = 1. - 1e-9;
+        let bursts = grow::opening(&cone()) - cone().opens;
+        let [end, spring] = [-1e-9, 1e-9].map(|to| (bursts + to).rem_euclid(1.));
         for age in [14., 15.] {
             let (old, p) = pine(age, persistence, end);
-            let (new, _) = pine(age + 1., persistence, 0.);
+            let (new, _) = pine(age + 1., persistence, spring);
             let (was, is) = (on_limbs(&old), on_limbs(&new));
             assert_eq!(persistence > 1., !was.is_empty());
             let grows = |tree: &Tree| -> usize {

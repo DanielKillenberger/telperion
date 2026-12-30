@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Leaves in Unreal keep their outline
+
+**A broadleaf's leaves are no longer angular from a few steps away.** This is for the Unreal plugin. You change no code, and the trees are the same.
+
+- **`FoliageLodPixelError` is now 1 instead of 6.4.** It is how many pixels a coarser leaf may be off. At 6.4 a beech's leaves were diamonds from 1.6 m away, and an oak's had lost their lobes at 5 m.
+- **It costs frame time**: with one beech or oak 5 m away a frame takes 9 to 13 % longer, with 16 beeches 9.6 %.
+- **To have the time back, set it higher.** 3 costs less, but a beech's leaves show corners from 5 m away. 6.4 is the setting until now. A tree you saved with a value of its own keeps it.
+
+### Fruit, twigs and needles stay on the tree through the winter
+
+You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before.
+
+- **What stands on 31 December stands on 1 January.** Until now a spruce lost nine of ten cones that night, and a tenth of its twigs with their needles. Ripe fruit now hangs on the twig it grew on until it falls.
+- **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. In spring some old twigs still go at once.
+- **Bare boughs no longer rise when the leaves fall.** They stand as the leaves bent them until the next ones come.
+- **Play Year in the Studio grows the tree again from its seed**, in under a second for every named tree. The one you see stays until then.
+- **In C, `telperion_session_build_mesh` refuses an autumn or winter day** once the session has grown the spring after it. `telperion_session_build_seasonal_mesh` still draws it. [What to change](docs/migration-next.md).
+
 ### Play starts at once in Unreal
 
 **A level with trees no longer stands still while they are made.** This is for the Unreal plugin. The trees are the same.
@@ -76,6 +94,7 @@ You change no code. The plane is the only shipped tree that looks different: its
 - **`lobeDepth` cuts between those veins too**: at 0 the blade is whole, as a redbud's, at 1 it is separate rays, as a Japanese maple's.
 - **Lobes end pointed or round**: `lobeBluntness`, 0 to 1. If you write parameters by hand and use `lobeCount` with round lobes, set it to 1; at its default of 0 they are pointed, as a red oak's.
 - **New: `cordation`** grows the blade back past the end of its stalk, in two lobes with a notch between them, as a lime's or a redbud's: the share of the blade's length behind the stalk, 0 to 0.3. From 0.03 on it also takes away the round knob a palmate leaf has at its stalk. A pointed base grows broad with it. At 0, where every shipped tree stands, no leaf changes.
+- **New: `acumination`** runs the blade's tip out into a narrow drip tip, as a lime's, a birch's or a sacred fig's: the share of the blade's length the tip takes, 0 to 0.35. It is part of `length`, so a leaf keeps its length and loses some area. A palmate leaf does not take it. At 0, where every shipped tree stands, no leaf changes.
 - **A tree you saved keeps its leaf**, except one whose leaf has rays and side lobes at once: a saved plane has the same leaf at a glance, 10 % smaller, its edge moved by 3 % of its length on average and 9 % at most, and bears about as many more leaves. A leaf with rays that is also pressed to its twig (`palmate` and `scaleAppress` both above 0), as no shipped tree has, now loses the gaps between its rays as it becomes a scale. A link you shared opens the same way.
 
 ### Cedars, cypresses, sugi and giant sequoias bear forked shoots

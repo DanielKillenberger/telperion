@@ -17,7 +17,7 @@ pub(super) struct Ovary {
 }
 
 pub(super) fn active(p: &BloomParams) -> bool {
-    p.fruit_set > 0. && p.ovary_expansion > 0. && p.lasts > 0.
+    p.fruits()
 }
 
 /// The ovary of the floret keyed `key` that opens at `opening` of the spread,

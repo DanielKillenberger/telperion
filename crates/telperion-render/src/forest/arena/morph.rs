@@ -738,10 +738,13 @@ mod tests {
             Preset::EuropeanBeech,
             Preset::SilverBirch,
         ];
-        for (preset, cordation) in presets.into_iter().flat_map(|p| [(p, 0.), (p, 0.3)]) {
+        let grown = [(0., 0.), (0.3, 0.), (0.1, 0.3)];
+        let leaves = presets.into_iter().flat_map(|p| grown.map(|g| (p, g)));
+        for (preset, (cordation, acumination)) in leaves {
             let mut family = preset.parameters();
             family.age = 10.0;
             family.element.cordation = cordation;
+            family.element.acumination = acumination;
             let element = mesh::drawn(&family).unwrap().foliage.element;
             let bucket = ElementBucket::from_element(&element, false).unwrap();
             assert_eq!(bucket.disjoint_mask, 0, "{preset:?}");
@@ -781,7 +784,10 @@ mod tests {
             };
             for l in 1..levels.len() {
                 let (last, coarse) = (drawn(l, &|v| ended(l, v)), drawn(l - 1, &own));
-                assert_eq!(last, coarse, "{preset:?} {cordation}, level {l}");
+                assert_eq!(
+                    last, coarse,
+                    "{preset:?} {cordation} {acumination}, level {l}"
+                );
             }
         }
     }

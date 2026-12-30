@@ -195,10 +195,11 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bEvaluateWpoInRayTracing = false;
 
-    /** How many pixels at 1080p a coarser level of a broad leaf may bend off its finest one. Needles, scales and
-     *  flowers keep to a pixel or two of their own, however high this is. */
+    /** How many pixels at 1080p a coarser level of a broad leaf may be off its finest one, its outline included.
+     *  Higher is cheaper and more angular: at 3 a beech's leaves show corners from 5 m away, at 6.4 from 1.6 m.
+     *  Needles, scales and flowers keep to a pixel or two of their own, however high this is. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "16.0"))
-    float FoliageLodPixelError = 6.4f;
+    float FoliageLodPixelError = 1.0f;
 
     /** Merge the coarse canopy into StaticMesh BLASes for Hardware Ray Tracing when HWRT is active: one for an
      *  evergreen, at most eight for a tree that sheds, instead of 10k-30k individual leaf TLAS instances. */
