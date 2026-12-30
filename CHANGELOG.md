@@ -13,19 +13,19 @@
 - **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
 - **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
 
-### Fruit no longer jumps
-
-You change no code, and every named tree is the same as before.
-
-- **A fruit moves to its place a little each day.** In some clusters single fruits jumped by up to 16 cm from one quarter of an hour to the next. It showed on trees of your own that bear fruit in clusters, such as a coconut or a hawthorn.
-- **Fruit in a cluster stands a little differently than before.** The flowers stand where they stood.
-
 ### Joined leaflets with teeth, lobes or a drip tip are whole
 
 This is for a leaf you make with `leafletJoin` above 0. You change no code, and every named tree is the same as before.
 
 - **No gaps open between the leaflets close to the stalk.** They did where leaflets joined by less than a tenth had teeth, lobes, rays or a drip tip.
 - **A leaflet no longer pinches to a point halfway up its tip.** It did where leaflets were joined by about 0.4 or more. Such leaves run out a little wider or narrower than before, also without a drip tip.
+
+### Fruit no longer jumps
+
+You change no code, and every named tree is the same as before.
+
+- **A fruit moves to its place a little each day.** In some clusters single fruits jumped by up to 16 cm from one quarter of an hour to the next. It showed on trees of your own that bear fruit in clusters, such as a coconut or a hawthorn.
+- **Fruit in a cluster stands a little differently than before.** The flowers stand where they stood.
 
 ### Leaves in Unreal keep their outline
 
