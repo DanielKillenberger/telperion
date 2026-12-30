@@ -62,6 +62,7 @@ mod leaf_hinge;
 mod leaf_mirrors;
 mod leaf_points;
 mod leaf_tip;
+mod leaf_whole;
 mod lobe_shade;
 mod look;
 mod mature_bark;

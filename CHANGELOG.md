@@ -13,6 +13,10 @@
 - **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
 - **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
 
+### A leaf seen from close by has no see-through patches
+
+**Narrow leaves no longer let the sky through in pale squares, and the middle of a fan palm's leaf is solid.** You saw it on the Chinese windmill palm, the frangipani, the teak and the rubber tree when you stood close. You change no code. From 20 metres on a crown covers what it did, to within 0.6 %. In a forest the nearest leaves can still be pale at their tips.
+
 ### Joined leaflets with teeth, lobes or a drip tip are whole
 
 This is for a leaf you make with `leafletJoin` above 0. You change no code, and every named tree is the same as before.
