@@ -47,3 +47,8 @@ differences across the foliage. Discarded that two-minute trial
 and used independent replays with checks on standing and near
 counts instead. A renderer-owned replay of a frozen frame would
 avoid relying on browser command interception.
+
+30 Dec 2026. The joint probe waited over two minutes for the
+drawing gate. Validated its browser shader with the already built
+Naga library before drawing. This avoids a card turn spent on a
+syntax error.

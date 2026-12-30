@@ -782,3 +782,45 @@ peak allocation 401.35 MB. Driver peak 1,686 MB before the second
 walk, 1,611 MB during it. Median 19.28 ms, 30.69% above 20 ms at
 load 19–20. This is evidence for checking every recorded draw against
 its demand. A rehearsal alone cannot guarantee subsequent frames.
+
+### A joint rebuilt from the two ends of each gathered span
+
+On 30 December 2026, before the change to back faces, tried the
+gathered strips alone on the first-view and near sizing experiment.
+At the end of the path, wind off, 2560 × 1440, the browser compute
+shader wrote and reloaded the proposed endpoint words inside the
+emitting lane. One draw used the original corner and normal. The
+other used the reconstructed corner and normal with full crest,
+including the round trip for the strip codes and excess. Both
+wrote the ordinary expanded vertex and index arrays. The attributes
+shared by a span were still available directly. This tests the
+joint calculation, not persistent storage, draw order, cost or wind.
+
+Of 1,881,924 emitted gathered vertices, zero positions or normals
+changed bits on reconstruction within each run. Two signed 16-bit
+octahedral components for the crest changed 1,881,898 normals,
+at most 0.00001543 in vector length. Retaining the full crest costs
+16 more bytes per span. Prefer that 128-byte variant if pursued.
+The estimated saving for both strip kinds then falls to 85.54 MB
+of payload before reserves. This is not a measured driver saving.
+
+Of 31,104 complete strips read back near the view, 11,321 end and
+start pairs shared tree, limb, level and identical grown position.
+All 4,412 in frame within 15 m had matching centres. Each span
+faces the camera with its own tangent, so their corners differ.
+For a visible-surface check require depth within 6.5 cm in a 3 × 3
+window, convex faces at least one pixel long extending to both sides
+of the centre, a turn at most 90 degrees and corners within 120
+pixels along each axis. This includes 795 bends. A nearby match
+in depth does not ensure that every part of a bend is visible.
+
+Largest outside triangle among those bends in both runs, tree 15,
+limb 51, level 0, 14.27 m away at (2030.64, 587.03). The outside
+corners lie 0.746 px apart. The triangle from the joint to those
+corners covers 0.36968 px² and the inside intersection 0.38817 px².
+Neither grew. The full display and history depth matched byte for
+byte. Between runs, 687 strips on tree 149 outside the picture had
+different output addresses and some different sides. The per-lane
+comparison above uses the very same source on both paths to avoid
+confusing that variation with reconstruction. No strip layout or
+shader change retained. Recheck after the winding change.
