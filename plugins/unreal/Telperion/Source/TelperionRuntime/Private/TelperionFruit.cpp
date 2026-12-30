@@ -11,11 +11,15 @@ namespace
 {
     constexpr double DaysAYear = 365.0;
     /** Two days whose places are told apart: fruit hung straight between them stays by its path. */
-    constexpr double Step = 6.0 / DaysAYear;
+    constexpr double Step = 3.0 / DaysAYear;
     /** The fruit takes at least this long from one day's places to the next. */
     constexpr float GlideSeconds = 0.25f;
     /** A season that goes farther than this in a frame was set by hand, and is not on its way anywhere. */
     constexpr double Jump = 0.1;
+    /** A season that stood this long has stopped. */
+    constexpr float RestSeconds = 0.5f;
+    /** However long a frame was, the fruit goes no farther in it than this allows. */
+    constexpr float LongestFrame = 0.1f;
 
     /** A direction in 24 bits and a share in the exponent, never a number that is none (TelperionFruit.ush). */
     float Pack(const float Axis[3], float Share)
@@ -190,9 +194,13 @@ struct FTelperionFruitGlide::FJob
     std::atomic<bool> bDone{ false };
 };
 
-FTelperionFruitGlide::FTelperionFruitGlide(const FTelperionFruitDraft& Draft)
+FTelperionFruitGlide::FTelperionFruitGlide(const FTelperionFruitDraft& Draft, const FTelperionFruitGlide* Before)
     : Fruit(Draft.Fruit), Days{ Draft.Season, Draft.Season }, Now(Draft.Season)
 {
+    if (Before)
+    {
+        Outrun = Before->Next ? Before->Next : Before->Outrun;
+    }
 }
 
 TOptional<double> FTelperionFruitGlide::Wanted() const
@@ -206,6 +214,11 @@ TOptional<double> FTelperionFruitGlide::Wanted() const
     if (Past > Stride || (Now - (Way > 0.0 ? Low : High)) * Way < 0.0)
     {
         return Now + Way * Lead;
+    }
+    // A fast season took long steps. Where it stopped, the fruit is laid for the day itself.
+    if (Rested > RestSeconds && High - Low > 1.5 * Step && Days[1] != Now)
+    {
+        return Now;
     }
     return Speed > 0.0 || Past > 0.0 ? TOptional<double>(Ahead + Way * Stride) : TOptional<double>();
 }
@@ -270,12 +283,15 @@ bool FTelperionFruitGlide::Tick(double Season, float DeltaTime, UTexture2D* Text
         return false;
     }
     const double Turn = Season - (Now - FMath::FloorToDouble(Now));
-    const double Moved = Turn - FMath::RoundToDouble(Turn);
+    const double Off = Turn - FMath::RoundToDouble(Turn);
+    // What is under a thirtieth of a second of the year is rounding, or adds up.
+    const double Moved = FMath::Abs(Off) < 1e-9 ? 0.0 : Off;
     const float Was = Share;
     const int32 Band = Slots[1];
     Now += Moved;
     Way = Moved == 0.0 ? Way : FMath::Sign(Moved);
     Speed = DeltaTime > 0.0f && FMath::Abs(Moved) < Jump ? FMath::Abs(Moved) / DeltaTime : 0.0;
+    Rested = Moved == 0.0 ? Rested + DeltaTime : 0.0f;
     if (Next && Next->bDone.load())
     {
         if (Next->Texels.IsEmpty())
@@ -291,16 +307,22 @@ bool FTelperionFruitGlide::Tick(double Season, float DeltaTime, UTexture2D* Text
             TakeNext();
         }
     }
-    if (!Next)
+    if (!Next && !(Outrun && !Outrun->bDone.load()))
     {
+        Outrun.Reset();
         if (const TOptional<double> Day = Wanted())
         {
             Ask(*Day);
         }
     }
     const double Apart = Days[1] - Days[0];
-    const float Target = Apart == 0.0 ? 0.0f : static_cast<float>(FMath::Clamp((Now - Days[0]) / Apart, 0.0, 1.0));
-    const float Most = DeltaTime / GlideSeconds;
+    float Target = Apart == 0.0 ? 0.0f : static_cast<float>(FMath::Clamp((Now - Days[0]) / Apart, 0.0, 1.0));
+    if (Next && Next->Day == Now)
+    {
+        // From between two days it cannot set out for a third.
+        Target = FMath::RoundToFloat(Target);
+    }
+    const float Most = FMath::Min(DeltaTime, LongestFrame) / GlideSeconds;
     Share += FMath::Clamp(Target - Share, -Most, Most);
     return Share != Was || Band != Slots[1];
 }

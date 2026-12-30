@@ -979,10 +979,14 @@ fn inflorescence_opts(
         if loaded > 0. && clearance < 1. {
             stalk_share = (emergence * clearance * 255.).floor() as u8;
             if stalk_share == 0 {
-                out.truncate(first);
-                data.truncate(first);
-                years.truncate(first);
-                return Ok(());
+                if pose == Pose::Season || !p.fruits() {
+                    out.truncate(first);
+                    data.truncate(first);
+                    years.truncate(first);
+                    return Ok(());
+                }
+                // Kept through the year, each organ has its place on every day.
+                stalk_share = 1;
             }
             let share = f64::from(stalk_share) / (255. * emergence);
             for ((m, _), state) in out[first..].iter_mut().zip(&mut data[first..]) {

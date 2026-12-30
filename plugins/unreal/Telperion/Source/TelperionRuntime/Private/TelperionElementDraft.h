@@ -20,6 +20,8 @@ struct FTelperionElementSource
     bool bSheathed = false;
     /** Flowers only: whether they set fruit, whose skin and scales need more of each vertex. */
     bool bFruit = false;
+    /** A cone's scales: six floats a vertex, else null. */
+    const float* Hinges = nullptr;
     /** An open flower's stalk, in cm. */
     float PedicelCm = 0.0f;
     /** The farthest any flower's stalk stands from its base, in that flower's own scale: a bud on a full stalk reaches far. */

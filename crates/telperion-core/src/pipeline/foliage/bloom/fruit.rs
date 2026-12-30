@@ -73,9 +73,11 @@ impl Course {
     }
 
     /// The ages at which anything about the flower or its fruit begins to
-    /// change or stops, in order, from its opening to its fall.
+    /// change or stops, in order, from its opening until its petals and its
+    /// fruit are both gone.
     pub(super) fn turns(&self, p: &BloomParams) -> Vec<f64> {
         let (life, gone) = (self.life, self.gone());
+        let end = gone.max(life);
         let sheds = p.persistence * self.falls;
         let of_fruit = [
             0.5 * self.ripe,
@@ -90,9 +92,10 @@ impl Course {
         let mut turns: Vec<_> = of_flower
             .into_iter()
             .chain(of_fruit.map(|u| self.age(u)))
-            .filter(|t| *t < gone - 1e-9)
+            .chain([gone])
+            .filter(|t| *t < end - 1e-9)
             .collect();
-        turns.push(gone);
+        turns.push(end);
         turns.sort_by(f64::total_cmp);
         turns.dedup_by(|a, b| *a - *b < 1e-9);
         turns

@@ -336,13 +336,24 @@ void UTelperionTreeComponent::CommitFruit(FTelperionFruitDraft& Draft)
 {
     Fruit = Draft.Fruit;
     FruitTexture = Draft.Texels ? MakeTelperionFruitTexture(MoveTemp(Draft.Texels)) : nullptr;
-    FruitGlide = FruitTexture ? MakeShared<FTelperionFruitGlide>(Draft) : TSharedPtr<FTelperionFruitGlide>();
+    FruitGlide = FruitTexture ? MakeShared<FTelperionFruitGlide>(Draft, FruitGlide.Get()) : TSharedPtr<FTelperionFruitGlide>();
 }
 
 void UTelperionTreeComponent::BindFruit()
 {
-    if (!FlowerMID || !FruitTexture)
+    if (!FlowerMID)
     {
+        return;
+    }
+    if (!FruitTexture)
+    {
+        // The material outlives the tree it was made for, and would hold that one's texture.
+        UTexture* None = nullptr;
+        if (FlowerMID->Parent && FlowerMID->Parent->GetTextureParameterValue(TEXT("FruitTex"), None))
+        {
+            FlowerMID->SetTextureParameterValue(TEXT("FruitTex"), None);
+            FlowerMID->SetVectorParameterValue(TEXT("FruitPlaces"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+        }
         return;
     }
     FlowerMID->SetTextureParameterValue(TEXT("FruitTex"), FruitTexture);

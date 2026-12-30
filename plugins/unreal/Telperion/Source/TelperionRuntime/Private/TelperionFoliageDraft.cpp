@@ -29,6 +29,7 @@ namespace
         Out.bFruit = bFruit;
         telperion_mesh_organ_element(Mesh, &Out.View);
         telperion_mesh_organ_element_lods(Mesh, &Out.Levels);
+        Out.Hinges = telperion_mesh_organ_hinges(Mesh);
         Out.LodPixelError = LodPixelError;
         return Out;
     }

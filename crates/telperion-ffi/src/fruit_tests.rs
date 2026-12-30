@@ -131,8 +131,10 @@ fn a_cone_names_its_own_table_and_the_one_before_it() {
         assert_eq!(read, TelperionStatus::Ok);
         flower.assume_init()
     };
-    let hinges =
-        unsafe { std::slice::from_raw_parts(flower.hinges, 6 * flower.vertex_count as usize) };
+    let hinges = unsafe {
+        let first = telperion_mesh_organ_hinges(&*mesh);
+        std::slice::from_raw_parts(first, 6 * flower.vertex_count as usize)
+    };
     let turns = hinges.as_chunks::<6>().0.iter();
     assert!(turns.filter(|h| h[3..] != [0.; 3]).count() > 50);
 }
@@ -177,6 +179,8 @@ fn a_null_or_a_wrong_count_is_refused() {
         let places = |to, count| telperion_fruit_places(fruit.0, 0.3, to, count);
         assert_eq!(places(ptr::null_mut(), 1), refused);
         assert_eq!(places(&mut place, 1), TelperionStatus::ErrInvalidArg);
+        let never = telperion_fruit_age(fruit.0, f64::NAN, aged.as_mut_ptr());
+        assert_eq!(never, TelperionStatus::ErrInvalidArg);
         assert_eq!(age(fruit.0, &mut aged), TelperionStatus::Ok);
     }
     let whole = aged[1] - aged[1].floor();

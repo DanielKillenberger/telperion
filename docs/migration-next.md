@@ -59,7 +59,17 @@ float age = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - Draw * (SeasonFlo
 float age = frac(FruitClock.x - Draw * FruitClock.z + 4.0) / (FruitClock.w - FruitClock.z);
 ```
 
-`Draw` is custom float 5, and the flower stands open while `age` is under 1. A material without a season needs no change. Fruit is drawn by the plugin's own material only.
+`Draw` is custom float 5, and the flower stands open while `age` is under 1. Fruit is drawn by the plugin's own material only.
+
+Custom float 6 changed on trees that bear fruit. It was the share of the stalk's full length and is now the flower's number in the core's order. If your material draws stalks, read the share like this. On a tree without fruit nothing changed.
+
+```hlsl
+#include "/Plugin/Telperion/Private/TelperionFruit.ush"
+// FruitTex is a texture parameter, FruitPlaces a vector parameter; both are filled in by name.
+float share = FruitPlaces.w > 0.0 ? TelperionPlaceOf(FruitTex, FruitPlaces, int(Float6 + 0.5)).Share : Float6;
+```
+
+A material that reads neither the season nor float 6 needs no change.
 
 ## If you draw a tree's autumn or winter through C
 

@@ -268,6 +268,10 @@ pub unsafe extern "C" fn telperion_fruit_age(
         let (Some(fruit), false) = (unsafe { fruit.as_ref() }, out_aged.is_null()) else {
             return Err(null("fruit or out_aged is null"));
         };
+        if !season_now.is_finite() {
+            let told = format!("no season is {season_now}");
+            return Err((TelperionStatus::ErrInvalidArg, told));
+        }
         let aged = fruit.0.bloom.aged(season_now);
         let both = [aged.rem_euclid(1.) as f32, aged as f32];
         unsafe { out_aged.cast::<[f32; 2]>().write_unaligned(both) };

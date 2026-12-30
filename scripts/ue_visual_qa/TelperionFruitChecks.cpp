@@ -96,10 +96,17 @@ void CheckFruit(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
         TEXT("  through three years in 10 s, %d days, %d hops"), Fast.Days, Fast.Hops));
     const FFruitWalk Back = Walk(Stage, *Tree, 1.0, 0.7, 300);
     Stage.Check(Back.Days > 3 && Back.Hops == 0, FString::Printf(TEXT("  and backwards, %d days, %d hops"), Back.Days, Back.Hops));
-    const FFruitWalk Still = Walk(Stage, *Tree, 0.7, 0.7, 60);
+    const FFruitWalk Still = Walk(Stage, *Tree, 0.7, 0.7, 180);
     const FFruitWalk Rest = Walk(Stage, *Tree, 0.7, 0.7, 60);
     Stage.Check(Rest.Days == 0 && Rest.Fastest == 0.0f, FString::Printf(
         TEXT("  once the season stands, so does the fruit (%d days, %d after the last step)"), Rest.Days, Still.Days));
+
+    // Stopped after long steps, it hangs on the day it stopped on and not between two far apart.
+    const FFruitWalk Halted = Walk(Stage, *Tree, 0.1, 0.4, 60);
+    const FFruitWalk Settled = Walk(Stage, *Tree, 0.4, 0.4, 240);
+    const float Share = PlacesOf(*Tree).B;
+    Stage.Check(Halted.Hops + Settled.Hops == 0 && (Share == 0.0f || Share == 1.0f), FString::Printf(
+        TEXT("  stopped after a fast season, it settles on the day itself (%d hops, %.2f of the way)"), Halted.Hops + Settled.Hops, Share));
 
     // The trunk cut through: what falls and what stands both keep their places, each its own.
     Tree->SetSeason(0.42f);
@@ -122,5 +129,14 @@ void CheckFruit(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
     }
     Stage.Check(bCut && Halves > 1 && Bare == 0 && Kept > 0.95 * Whole && Kept <= Whole, FString::Printf(
         TEXT("  cut through, %d parts keep %d of its %d flowers and fruits, %d of them without places"), Halves, Kept, Whole, Bare));
+    Stage.Clear();
+
+    UTelperionTreeComponent* Barren = PlantFruiting(Stage, Cherry);
+    const UTexture* Borne = TextureOf(*Barren);
+    Barren->ChangeParameters({ { TEXT("/bloom/lateralFlowering"), 0.0 } });
+    FinishBuilds(*Barren);
+    Stage.Check(Barren->GetFlowerInstancesComponent()->GetInstanceCount() == 0 && TextureOf(*Barren) != Borne && PlacesOf(*Barren).A == 0.0f,
+        FString::Printf(TEXT("a tree changed to one without flowers lets go of its fruit's texture (%d flowers left, %s, places %.0f)"),
+            Barren->GetFlowerInstancesComponent()->GetInstanceCount(), TextureOf(*Barren) == Borne ? TEXT("held") : TEXT("gone"), PlacesOf(*Barren).A));
     Stage.Clear();
 }

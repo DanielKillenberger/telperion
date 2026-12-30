@@ -79,7 +79,6 @@ pub struct TelperionElementView {
     pub normals: *const f32,
     pub uvs: *const f32,
     pub indices: *const u32,
-    pub hinges: *const f32,
 }
 
 #[repr(C)]
@@ -296,7 +295,6 @@ impl OwnedElement {
             normals: ptr_or_null(&self.normals),
             uvs: ptr_or_null(&self.uvs),
             indices: ptr_or_null(&self.indices),
-            hinges: ptr_or_null(&self.hinges),
         }
     }
 
@@ -770,7 +768,8 @@ impl TelperionMesh {
             has_foliage_volumetric_sky: self.has_foliage_volumetric_sky,
             organ_opening_draws: picked(&self.organ_opening_draws, organs.iter().copied()),
             stalks: self.stalks.sharing(organs),
-            fruit: self.fruit.as_ref().map(|f| Arc::new(f.sharing(organs))),
+            fruit: (self.fruit.as_ref().filter(|_| !organs.is_empty()))
+                .map(|f| Arc::new(f.sharing(organs))),
             leaf_fall_clocks: picked(&self.leaf_fall_clocks, leaves.iter().copied()),
             leaf_count: leaves.len() as u32,
             organ_count: organs.len() as u32,
@@ -1186,6 +1185,16 @@ pub unsafe extern "C" fn telperion_mesh_organ_element(
         }
         Ok(())
     })
+}
+
+/// Borrows six floats a vertex on a flower whose petals are a cone's scales,
+/// else null.
+///
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_organ_hinges(mesh: *const TelperionMesh) -> *const f32 {
+    unsafe { mesh.as_ref() }.map_or(std::ptr::null(), |m| ptr_or_null(&m.organ_element.hinges))
 }
 
 /// # Safety

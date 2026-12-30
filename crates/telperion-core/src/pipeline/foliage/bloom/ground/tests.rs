@@ -269,6 +269,23 @@ fn fruit_appears_gradually_even_where_a_flower_cannot_clear_the_ground() {
     }
 }
 
+/// A renderer that keeps the flowers asks where each is on every day, and one
+/// cluster without room must not cost the tree its other places.
+#[test]
+fn a_kept_cluster_at_the_soil_has_a_place_on_every_day() {
+    let (tree, mut p) = seated(0.);
+    (p.fruit_set, p.ovary_expansion, p.stagger) = (1., 1., 0.);
+    let kept = Clusters::of(&tree, &p, Some(0.001), &[]).unwrap();
+    let now = p.opens + 0.5 * p.lasts;
+    let years = kept.lay(now, Pose::Flower).unwrap().years;
+    assert!(!years.is_empty());
+    let kept = kept.tell(now, years);
+    for day in 0..73 {
+        let places = kept.places(f64::from(day) / 73.).unwrap();
+        assert_eq!(places.len(), kept.years.len(), "{day}");
+    }
+}
+
 #[test]
 fn fruit_at_soil_has_no_clearance_even_when_the_axis_points_up() {
     let seat = Vec3::ZERO;

@@ -72,7 +72,8 @@ struct FTelperionFruitDraft
 class FTelperionFruitGlide
 {
 public:
-    FTelperionFruitGlide(const FTelperionFruitDraft& Draft);
+    /** Takes over from `Before`, whose last day may still be with a worker. */
+    FTelperionFruitGlide(const FTelperionFruitDraft& Draft, const FTelperionFruitGlide* Before);
 
     /** Follows the season to `Season`. True when Places changed. */
     bool Tick(double Season, float DeltaTime, UTexture2D* Texture);
@@ -99,7 +100,11 @@ private:
     /** Years a second, and which way the season last went. */
     double Speed = 0.0;
     double Way = 1.0;
+    /** For how long it has stood, in seconds. */
+    float Rested = 0.0f;
     TSharedPtr<FJob, ESPMode::ThreadSafe> Next;
+    /** A day asked for the tree as it was before: nothing more is asked until that is done. */
+    TSharedPtr<FJob, ESPMode::ThreadSafe> Outrun;
     int32 SentRows = 0;
     double AskedAt = 0.0;
     /** How long the last day took from asking to standing on the card. */

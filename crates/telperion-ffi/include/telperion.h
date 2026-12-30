@@ -194,8 +194,6 @@ typedef struct TelperionElementView {
     const float* normals;          /* 3 floats / vertex */
     const float* uvs;              /* 2 floats / vertex */
     const uint32_t* indices;       /* 3 uint32 / triangle */
-    const float* hinges;           /* 6 floats / vertex on a flower whose petals are a cone's scales, else null:
-                                      a scale's foot, and the turn about it that shuts the scale (axis times radians) */
 } TelperionElementView;
 
 /* One nested LOD level of a foliage or flower element (finest-first, LOD0 = finest). */
@@ -655,6 +653,9 @@ TelperionStatus telperion_mesh_leaf_element(const TelperionMesh* mesh, Telperion
 TelperionStatus telperion_mesh_leaf_element_lods(const TelperionMesh* mesh, TelperionElementLodView* out_lods);
 TelperionStatus telperion_mesh_organ_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
 TelperionStatus telperion_mesh_organ_element_lods(const TelperionMesh* mesh, TelperionElementLodView* out_lods);
+/* Six floats a vertex of the organ element on a flower whose petals are a cone's scales, else null:
+ * a scale's foot, and the turn about it that shuts the scale (axis times radians). Borrowed like the element. */
+const float* telperion_mesh_organ_hinges(const TelperionMesh* mesh);
 /* Borrowed per-organ opening draws in [0, 1) (-1.0 for rachis, up to 2 in the axil of a frond that flowers all year) for seasonal meshes; count is 0 on single-phase builds. */
 TelperionStatus telperion_mesh_organ_opening_draws(
     const TelperionMesh* mesh,

@@ -96,12 +96,12 @@ namespace
             }
             if (Source.bFruit)
             {
-                Hinge(View);
+                Hinge(View, Source.Hinges);
             }
         }
 
         /** A scale's foot and its turn, six floats; a fruit's skin is told as the way it faces round its axis. */
-        void Hinge(const TelperionElementView& View)
+        void Hinge(const TelperionElementView& View, const float* Hinges)
         {
             for (TArray<FVector2f>& Pair : More)
             {
@@ -119,9 +119,9 @@ namespace
                     // How deep it lies in the hollow about the stalk or the calyx.
                     UV[i].X += FMath::Abs(Y) == 1.0f ? 1.0f : FMath::Clamp(-(N[0] * Ring.X + N[2] * Ring.Y), 0.0f, 1.0f);
                 }
-                else if (View.hinges)
+                else if (Hinges)
                 {
-                    const float* H = View.hinges + 6 * i;
+                    const float* H = Hinges + 6 * i;
                     More[0][i] = FVector2f(H[0], H[1]);
                     More[1][i] = FVector2f(H[2], H[3]);
                     More[2][i] = FVector2f(H[4], H[5]);
@@ -364,7 +364,7 @@ uint64 FTelperionElementSource::Key() const
     Out = HashArray(Out, View.normals, 3u * View.vertex_count);
     Out = HashArray(Out, View.uvs, 2u * View.vertex_count);
     Out = HashArray(Out, View.indices, View.index_count);
-    Out = HashArray(Out, View.hinges, 6u * View.vertex_count);
+    Out = HashArray(Out, Hinges, 6u * View.vertex_count);
     Out = HashArray(Out, Levels.levels, Levels.level_count);
     Out = HashArray(Out, Levels.indices, Levels.total_index_count);
     Out = HashArray(Out, Frames, 4u * View.vertex_count);

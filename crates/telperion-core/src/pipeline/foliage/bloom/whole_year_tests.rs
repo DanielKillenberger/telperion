@@ -56,6 +56,8 @@ fn the_table_reads_as_the_rule_at_every_hour() {
         (within(0.35, 0.45, 0.06), None),
         (within(0.45, 0.04, 0.04), None),
         (within(0.8, 0.2, 1.), None),
+        // Its fruit is gone before its petals.
+        (within(0.05, 0.04, 1.), None),
         (scaly(0.5), None),
         (scaly(1.), Some(1.)),
         (scaly(2.6), Some(2.)),
@@ -244,7 +246,7 @@ fn every_day_of_the_kept_flowers_is_the_cores_own_tree_of_that_day() {
 
 /// Two placements are this far apart, and what hangs between them lies `t` of
 /// the way: the shader's own rule (`TelperionFruit.ush`).
-const STEP: f64 = 6. * DAY;
+const STEP: f64 = 3. * DAY;
 
 fn between(a: OrganPlace, b: OrganPlace, t: f64) -> [Vec3; 2] {
     let ([from, was], [to, is]) = (at(a), at(b));
@@ -292,7 +294,7 @@ fn fruit_laid_between_two_days_hangs_where_the_core_hangs_it() {
         let (mut off, mut most, mut seen, mut astray) = (0.0_f64, 0.0_f64, 0, 0);
         let places = |k: f64| clusters.places(p.opens + k * STEP).unwrap();
         let mut last = places(0.);
-        for k in 0..60 {
+        for k in 0..121 {
             let (next, middle) = (places(f64::from(k) + 1.), places(f64::from(k) + 0.5));
             let laid = stood(&p, &clusters, (&last, &next), 0.5);
             let own = stood(&p, &clusters, (&middle, &middle), 0.);
@@ -304,7 +306,7 @@ fn fruit_laid_between_two_days_hangs_where_the_core_hangs_it() {
                 if p.axis() > 0. {
                     off = off.max(at(last[i])[0].length());
                 }
-                most = most.max(from[i].distance(laid[i]) / 3.);
+                most = most.max(from[i].distance(laid[i]) / 1.5);
                 let age = (f64::from(k) + 0.5) * STEP - opening * (p.lasts - p.life());
                 let fruit = p.stage(age.rem_euclid(1.), None).fruit * organ.sets;
                 if fruit > 0.5 {
