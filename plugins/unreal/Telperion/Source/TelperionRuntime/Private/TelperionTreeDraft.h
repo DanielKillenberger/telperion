@@ -162,6 +162,8 @@ struct FTelperionTreeDraft
     FTelperionElementDraft LeafElement;
     FTelperionElementDraft FlowerElement;
     FTelperionElementDraft RachisElement;
+    /** The flower's mesh without petals, on a tree that bears fruit. FlowerElement's key is its too. */
+    FTelperionMeshDraft FruitMesh;
     TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> LeafCard;
 
     FTelperionInstances Leaves;

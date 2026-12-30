@@ -17,7 +17,7 @@ mod pack;
 mod parting;
 #[cfg(any(test, feature = "cuts"))]
 pub(super) use parting::HAIR;
-pub use parting::{BarkEdge, Between, CutEnd, LimbEnd, Parted, PartedChunk, Parting};
+pub use parting::{BarkEdge, Between, CutEnd, CutEnds, LimbEnd, Parted, PartedChunk, Parting};
 mod saw;
 pub use saw::Saw;
 mod stems;
