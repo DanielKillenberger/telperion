@@ -123,18 +123,19 @@ fn beside(
     let seen = outline.seen(tree, &places)?;
     let mut out = BTreeMap::new();
     for (((run, radius, stroke), place), seen) in known.into_iter().zip(&places).zip(seen) {
+        // By the corner of a region the drawn twig may go in through another
+        // side than its wood.
+        let side = seen.plane.map(|p| (to_zup(p.normal), p.offset));
+        let plane = side.unwrap_or(stroke.plane);
         let aside = seen.middle - place.wood;
-        if aside.length() + (seen.radius - radius).abs() < PLAIN_M {
+        let off = aside.length() + (seen.radius - radius).abs();
+        if off < PLAIN_M && plane == stroke.plane {
             continue;
         }
         let drawn = Drawn {
             girth: seen.radius / radius,
             aside: [aside.x, aside.y, aside.z],
         };
-        // By the corner of a region the drawn twig may go in through another
-        // side than its wood.
-        let side = seen.plane.map(|p| (to_zup(p.normal), p.offset));
-        let plane = side.unwrap_or(stroke.plane);
         let stroke = Stroke {
             plane,
             drawn,
