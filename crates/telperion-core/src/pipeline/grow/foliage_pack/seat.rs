@@ -37,9 +37,10 @@ pub(super) struct Rows {
     joints: Vec<(f64, u32)>,
     /// The shoots, each with its share of `joints`.
     of: Vec<(usize, Range<usize>)>,
-    /// The place of the last leaf, and whether its joint had room, where that
-    /// leaf still waits for the other of its pair: the two stand together.
-    alone: Option<(f64, bool)>,
+    /// The shoot and the place of the last leaf, and whether its joint had
+    /// room, where that leaf still waits for the other of its pair: the two
+    /// stand together.
+    alone: Option<(usize, f64, bool)>,
 }
 
 /// Where a leaf stands: its node, its place, and how far it turns about the
@@ -109,11 +110,12 @@ impl<'a> Seats<'a> {
             .min(joints.len() - 1);
         let k = past - usize::from(past > 0 && 2. * along < joints[past - 1].0 + joints[past].0);
         let set = 1 + self.tree.joints.paired.round() as u32;
-        let mate = rows.alone.filter(|last| (last.0 - along).abs() < 1e-9);
-        let room = mate.map_or(joints[k].1 < set + TUFT, |last| last.1);
+        let mate = rows.alone;
+        let mate = mate.filter(|last| last.0 == run && (last.1 - along).abs() < 1e-9);
+        let room = mate.map_or(joints[k].1 < set + TUFT, |last| last.2);
         if leaf {
             joints[k].1 += u32::from(room);
-            rows.alone = mate.is_none().then_some((along, room));
+            rows.alone = mate.is_none().then_some((run, along, room));
         }
         if !room {
             return Some(own);
