@@ -28,7 +28,7 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
 ## Boundaries
 
 - No change to how a year's new shoots grow, to which limbs are shed, or to when a tree shows last summer's twigs.
-- Every tree's twigs, in every season, move by a rounding: a few hundredths of a millimetre. The light at a limb is rounded to a 65,535th. One that stands so close to a mark of the growth law (a thick limb gives its twigs no more needles below a light of .24) may come out on its other side, as it would by a millionth more light. It does so in every season alike.
+- Every tree's twigs, in every season, move by a rounding, most by a few hundredths of a millimetre. A limb or shoot that stands within a hundred-thousandth of a mark of the growth law may come out on its other side, as it would by that much more light: a joint more, or a thick limb without its needles. It does so in every season alike.
 - No new parameter.
 
 ## Decision Context
@@ -56,6 +56,10 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
   | 1,024 trees of 40 years, the four in even parts | 118 MB | 286 MB |
 
   The rows of one tree are counted from its limbs and shoots; the forest is those multiplied up. A session in Unreal steps with last summer kept, before and now, so there it holds this all year.
+
+**What the rounding moves**, over the 20 trees the website's maker starts from, against master dd7f66232. The two palms are the same to the bit. On the 16 others read leaf by leaf, leaf area stays within a millionth and at most 5 leaves of 390,000 come or go. The angle of a limb reads up to 1.4 degrees otherwise on the willow, the rubber tree and the witch hazel, since it follows the thickest of twigs that are equally thick. Two heavy trees were read only by a sample. The maker reads 1,500 leaves of a tree, so its leaf area reads up to 1.6 % otherwise where one leaf more moves the sample. The shipped readings fit their starts, and all four pins are current. Each rounding was also switched off by itself: with all of them off nothing moves.
+
+**A leaf at the saw.** `a_cut_tree_loads_as_it_was_seen` compares one birch cut on screen and loaded again. With the rounding it keeps 21,835 leaves and loads 21,834. The leaf stands .06 mm from the saw. The screen parts leaves by places stored to about a tenth of a millimetre, the grower by exact ones, so a leaf that near goes either way. It is so on master: of 65 cuts of nine birches one leaf differs in 2 there and in 4 here, each within .06 mm.
 
 What is left is the bar of 85 %. Four of the 240 trees miss it, and every twig they lack went with its limb at New Year, so it measures how many limbs a year sheds and not whether twigs last.
 
