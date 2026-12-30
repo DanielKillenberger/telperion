@@ -445,6 +445,33 @@ fn a_palm_cut_at_its_foot_can_be_meshed() {
     }
 }
 
+/// A palm whose stem is cut within its crown loses the crown, the fronds that
+/// hang below the cut too.
+#[test]
+fn a_palm_cut_through_its_crown_keeps_no_frond() {
+    let mut palm = presets::by_identity("date-palm").unwrap();
+    palm.age = 25.0;
+    // Where the stem ends: leaf bases stand higher.
+    let top = |tree: &StandingTree| {
+        let curve = &tree.mesh.curve;
+        let stem = curve.runs.iter().find(|run| run.parent == u32::MAX);
+        curve.run_points(stem.unwrap()).last().unwrap().centre.y
+    };
+    for below in [0.1, 0.5] {
+        let tree = StandingTree::grow(palm.clone()).unwrap();
+        let height = top(&tree) - below;
+        let hang = &tree.mesh.foliage.instances;
+        let low = (0..hang.len()).filter(|&k| hang.position(k).y < height);
+        println!(
+            "{} of {} leaves hang below the cut",
+            low.count(),
+            hang.len()
+        );
+        let [(parted, _), (again, _)] = cut(tree, 25.0, &[height]);
+        assert_eq!([parted.len(), again.len()], [0, 0], "{below} m below");
+    }
+}
+
 #[test]
 fn a_cut_tree_grown_again_has_the_dead_limbs_it_had() {
     let family = pine_with_dead_limbs();
@@ -460,9 +487,7 @@ fn a_cut_tree_grown_again_has_the_dead_limbs_it_had() {
     let tool = CutTool::CHAINSAW;
     let severed = tree.cut(&above(height), &tool).unwrap().unwrap();
     let shown = &tree.mesh.curve;
-    let was = ends(shown, &|run, p| {
-        !severed.parting.takes(run, shown.seat(run, p))
-    });
+    let was = ends(shown, &|run, p| !severed.parting.takes(shown, run, p));
     tree.session.cut_with(&above(height), &tool).unwrap();
     let is = ends(&tree.session.drawn(50.0).unwrap().curve, &|_, _| true);
     let (new, lost) = (alone(&is, &was, 2e-3), alone(&was, &is, 2e-3));

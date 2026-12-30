@@ -415,7 +415,9 @@ fn vertex(
     return out;
 }
 
-fn leaf_of(in: Varying) -> u32 { return in.unit.x * 31u + in.unit.y; }
+/// What a leaf's edge draws its samples by: its key, and which of its shoot's
+/// leaves it is.
+fn leaf_of(in: Varying) -> u32 { return leaf_key(unit_words(in.unit.x)) * 31u + in.unit.y; }
 
 /// Where a pixel's four samples lie, from its middle.
 const SAMPLES_AT = array<vec2f, 4>(

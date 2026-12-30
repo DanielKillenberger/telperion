@@ -44,6 +44,8 @@ Who asked: the host, 30 Dec 2026, after the palm's fans were seen to change colo
 
 **A cut tree and the tree grown again** (host, 30 Dec 2026: cure the cause, the bar of one leaf stays). The grower asks of the place where a leaf was laid whether the saw took it; the standing tree asked of the stored place, which the key moves. They then disagreed about a leaf at the very cut. Now a tree that is to be cut gets each leaf's laid place with it, keeps how far along its limb that is, and drops the place. That takes 12 bytes a leaf while it is built and none after: the 8 bytes a leaf the standing tree had held only the limb. The peak of building one rises by 0.77 MB of 8.0 for a birch of 20 years and by 2.7 of 33 for one of 40. Of 60 cuts through 12 birches none is a leaf apart; with the key and without this cure 9 were, and 4 before the key.
 
+**A palm cut through its crown** loses the whole crown, as the grower takes it: a frond falls with the apex that bears it, however low it hangs. Before, the standing tree asked each leaflet's own place, and those below the cut stayed. Found by the review; older than the key.
+
 **Thinning, measured** on a birch, an oak, a spruce and a date palm of 15 years: the share of leaves drawn is off the share asked for by at most 0.0085, within chance, and the area drawn by at most half a percent of the crown.
 
 **A growing frond, looked at**: twelve pictures of one windmill palm frond of 0.88 m, 1,000 pixels large, over its last 27 days of growth, compared as stills. No tick is seen. Its stored size goes in steps of 1.3 %, about 11 mm, four of them in that time, and its foot drifts 6 to 9 mm from one picture to the next. Accepted by the host.

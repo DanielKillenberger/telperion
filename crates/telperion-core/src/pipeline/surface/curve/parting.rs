@@ -317,8 +317,13 @@ impl Parting {
         (out, edges)
     }
 
+    /// Whether what hangs on run `limb` at `at` falls.
+    pub fn takes(&self, curve: &Curve, limb: u32, at: Vec3) -> bool {
+        self.falls(limb, curve.seat(limb, at))
+    }
+
     /// Whether what hangs on run `limb`, `along` the wood, falls.
-    pub fn takes(&self, limb: u32, along: f64) -> bool {
+    pub(crate) fn falls(&self, limb: u32, along: f64) -> bool {
         let kept = self.kept[limb as usize];
         kept == f64::NEG_INFINITY || along > kept
     }

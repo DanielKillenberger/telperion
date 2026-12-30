@@ -586,11 +586,16 @@ fn leaves(
     };
     drop(contacts);
     drop(own);
-    // What stands in no spray falls with its whole rosette.
+    // A frond stands and falls with the apex that bears it, however low it
+    // hangs.
     if let Some(laid) = &mut laid {
         let rest = laid.len()..placed.len();
         crate::memory::reserve(laid, placed.len(), "foliage places")?;
-        laid.extend(rest.map(|i| placed.position(i)).map(foliage::laid_at));
+        let apex = |i: usize| {
+            let node = owners.get(i).filter(|_| input.canopy.rosette_fronds > 0.0);
+            node.map_or_else(|| placed.position(i), |&n| tree.nodes[n as usize].position)
+        };
+        laid.extend(rest.map(apex).map(foliage::laid_at));
     }
     // Every prefix of the leaves covers the whole crown (fn-389 R2); the
     // organs keep their own order, which their rachises read.
@@ -607,6 +612,9 @@ fn leaves(
     // A crown with no carried sprays keeps its detail's prefix of that order.
     if tree.carried.is_none() {
         foliage::truncate_prefix(&mut placed, record_owners.then_some(&mut owners), prefix);
+        if let Some(laid) = &mut laid {
+            laid.truncate(placed.len());
+        }
     }
     let placed_at = clock();
     let placed_count = placed.len();

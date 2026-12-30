@@ -147,7 +147,7 @@ impl StandingTree {
             end.shape.fit(&edge.pieces);
         }
         let leaves = fallen(&mut self.leaves, Seat::run, |_, leaf| {
-            parting.takes(leaf.run(), leaf.along.into())
+            parting.falls(leaf.run(), leaf.along.into())
         });
         let organ = self.mesh.organ.as_ref();
         let flowers = organ.map_or(Vec::new(), |organ| {
@@ -156,7 +156,7 @@ impl StandingTree {
             fallen(
                 &mut self.flowers,
                 |run| run,
-                |k, run| parting.takes(run, curve.seat(run, held[k])),
+                |k, run| parting.takes(curve, run, held[k]),
             )
         });
         let prickles = self.mesh.thorns.as_ref().map_or(Vec::new(), |thorns| {
