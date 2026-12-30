@@ -163,7 +163,7 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`480` bytes, 16-byte aligned).
+/// Deduplicated material row read by batched forest shaders (`528` bytes, 16-byte aligned).
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
@@ -198,6 +198,9 @@ pub(crate) struct ForestMaterialGpu {
     pub inner_bark: [f32; 4],
     /// What the outer bark is made of: `(the long fibres that tear, reserved, reserved, reserved)`.
     pub bark_tissue: [f32; 4],
+    /// The colours a cut shows, `telperion_materials::cut::look`'s first rows:
+    /// sapwood, heartwood, and the bast with the bark's share of the radius.
+    pub cut: [[f32; 4]; 3],
 }
 
 impl ForestMaterialGpu {
@@ -234,6 +237,10 @@ impl ForestMaterialGpu {
                 0.0,
                 0.0,
             ],
+            cut: {
+                let look = telperion_materials::cut::look(m);
+                std::array::from_fn(|row| std::array::from_fn(|k| look[4 * row + k]))
+            },
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
@@ -712,6 +719,7 @@ mod tests {
                 };
             }
             matches_offset!(shedding);
+            matches_offset!(cut);
             if name == "CasterMaterial" {
                 let layers = members
                     .iter()
@@ -739,7 +747,7 @@ mod tests {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 240);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 480);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 528);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);

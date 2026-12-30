@@ -56,6 +56,13 @@ fn bark_placed(charts: BarkCharts, place: vec2f) -> BarkCharts {
     return BarkCharts(charts.child + own, charts.parent + own, charts.share);
 }
 
+// The share of 127 by which `forest_curve.wgsl` tells the rim and the face of a
+// sawn end from any other vertex whose bark is held on the mesh.
+const SAWN_FLUSH: f32 = 126.0 / 127.0;
+fn sawn_flush(word: f32) -> bool { return abs(unpack_low(word) - SAWN_FLUSH) < 1e-3; }
+// How far bark is held on the mesh.
+fn held_low(word: f32) -> f32 { return select(unpack_low(word), 1.0, sawn_flush(word)); }
+
 // The share a normal's component carries (`pack_low`).
 fn unpack_low(word: f32) -> f32 {
     return f32(bitcast<u32>(word) & 127u) * (1.0 / 127.0);
