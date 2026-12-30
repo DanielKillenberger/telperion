@@ -13,6 +13,7 @@ mod floor;
 mod gift;
 mod ground;
 mod stand;
+mod stones;
 
 use telperion_core::math::Vec3;
 

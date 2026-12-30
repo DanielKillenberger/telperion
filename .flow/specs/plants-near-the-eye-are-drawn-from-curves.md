@@ -112,7 +112,7 @@ The new fern is lower than the old one, which stood on tall stalks, so the far b
 
 ### Feet in the air
 
-Blades by the creek seemed to end in a cut foot before a big stone. Counted over the whole floor: 3,193 tufts, 456 ferns and 1,608 reeds stood where a stone lies, so that their blades came up through it. Stones and plants were scattered without knowing of each other. Two thirds of the new fern's fronds also began above the ground, by up to 10 cm, for they leave the stock some way up; the old fern had stood 5 cm deep. Now no plant is set where a stone reaches, a plant goes as deep as the lowest ground about its foot, as the stones did, and the fern stands 5 cm deep again.
+Blades by the creek seemed to end in a cut foot before a big stone. Counted over the whole floor: 3,193 tufts, 456 ferns and 1,608 reeds stood where a stone lies, so that their blades came up through it. Stones and plants were scattered without knowing of each other. Two thirds of the new fern's fronds also began above the ground, by up to 10 cm, for they leave the stock some way up; the old fern had stood 5 cm deep. Now no plant is set where a stone lies over the ground at one of its blades' feet; all others keep their place. A plant goes as deep as the lowest ground about its foot, as the stones did, and the fern stands 5 cm deep again.
 
 ## Open Questions
 

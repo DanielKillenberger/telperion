@@ -278,7 +278,8 @@ fn no_frond_or_leaflet_jumps_as_the_eye_nears() {
     nears(fern::fern(), [24., 1.5], 0.3);
 }
 
-/// A hand from a blade, whose own bend brings it nearer than its ends are.
+/// A hand from a blade, whose own bend brings it nearer than its ends are,
+/// and in wind, which lays it before the eye.
 #[test]
 fn a_blade_before_the_eye_lies_within_half_a_pixel_of_its_curve() {
     let shapes = || plants().into_iter().chain([fern::fern()]);
@@ -288,26 +289,55 @@ fn a_blade_before_the_eye_lies_within_half_a_pixel_of_its_curve() {
         let Some(mut bench) = Bench::new((one, leaflets)) else {
             return;
         };
-        for (t, off) in [(0.5, 0.06), (0.75, 0.11), (0.9, 0.3)] {
-            let [x, y, z] = bench.kind.blades[0].at(t).at.map(f64::from);
+        let nears = [(0.5, 0.06), (0.75, 0.11), (0.9, 0.3), (0.94, 0.06)];
+        for ((t, off), sway) in nears.into_iter().flat_map(|near| [(near, 0.), (near, 0.4)]) {
+            let held = |blade: &blades::Blade, t: f32| {
+                let rise = blade.rise[0] + (blade.rise[1] - blade.rise[0]) * t;
+                laid(blade.at(t).at, rise, sway)
+            };
+            let [x, y, z] = held(&bench.kind.blades[0], t).map(f64::from);
             let camera = Camera {
                 position: Vec3::new(x, y, z + off),
                 target: Vec3::new(x, y, z),
                 ..eye(1.)
             };
-            let drawn = bench.drawn(&camera, 0.);
+            let drawn = bench.drawn(&camera, sway);
             for t in (0..=1024).map(|i| i as f32 / 1024.) {
-                let own = bench.kind.blades[0].at(t).at;
-                let [a, b] = [0, 1].map(|side| drawn[0].edge(t, side, 0.));
+                let own = held(&bench.kind.blades[0], t);
+                let [a, b] = [0, 1].map(|side| drawn[0].edge(t, side, sway));
                 let line = std::array::from_fn(|c| 0.5 * (a[c] + b[c]));
                 // What stands before the near plane is not drawn.
                 let shown = camera.position.z - f64::from(own[2]) > camera.near;
                 let own = pixel(&camera, own);
                 let off = apart(own, pixel(&camera, line));
-                assert!(!shown || !seen(own) || off < 0.5, "{off} pixels off at {t}");
+                assert!(
+                    !shown || !seen(own) || off < 0.5,
+                    "{off} pixels off at {t}, {sway}"
+                );
             }
         }
     }
+}
+
+/// A frond's midrib against a long lens asks for more pieces than a
+/// count holds: it gets as many as that does, and no others' triangles.
+#[test]
+fn a_blade_never_takes_more_triangles_than_its_count_holds() {
+    let (blades, leaflets) = fern::fern();
+    let one = blades.into_iter().take(1).collect();
+    let Some(mut bench) = Bench::new((one, leaflets)) else {
+        return;
+    };
+    let [x, y, z] = bench.kind.blades[0].at(0.5).at.map(f64::from);
+    let camera = Camera {
+        position: Vec3::new(x, y, z + 0.006),
+        target: Vec3::new(x, y, z),
+        field_of_view: 4.,
+        near: 1e-4,
+        far: 500.,
+    };
+    assert_eq!(bench.draw(&camera, 0., false), 65_534);
+    assert_eq!(bench.drawn(&camera, 0.).len(), 1);
 }
 
 /// By a creek too, for its image there stands behind the eye as well.

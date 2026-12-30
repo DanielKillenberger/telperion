@@ -13,7 +13,13 @@ const CREEK_JOB: u32 = 0x80000000u;
 const BLADE_ERROR: f32 = 0.35;
 // The second derivative of `growth_push` (forest_undergrowth.wgsl) up a blade
 // at the strongest gust, by its height and the wind's sway.
-const SWAY_BEND: f32 = 3.9;
+const SWAY_BEND: f32 = 4.0;
+// And the most `growth_push` carries a point there, along and across the wind,
+// and down by the wind's sway: these by that, how far up its plant the point is
+// and how high it stands.
+const SWAY_PUSH: vec2f = vec2f(1.22, 0.58);
+// The most pieces a count holds, four triangles each where a blade is folded.
+const MOST_PIECES: f32 = f32((SEGMENT_TRIANGLES / 2u + 1u) / 2u);
 // How many pixels a frond's pairs of leaflets stand apart when more of them
 // begin to come; at twice that they have (`PAIR_PIXELS` in blades.rs).
 const PAIR_PIXELS: f32 = 8.0;
@@ -205,30 +211,35 @@ fn cut_blade(job: CurveJob, blade: Blade, shown: Shown, plant: Plant, water: f32
     let foot = plant.foot + plant_place(plant, load_knot(blade, 0u).at);
     let tip = plant_place(plant, load_knot(blade, blade.count - 1u).at);
     let way = plant.foot + tip - foot;
+    // How far the wind lays the tip over, a share of its height.
+    let sway = bitcast<f32>(job.first_seg);
     // The half metre `in_view` adds is room for the wind.
     if (!blade_in_view(job, water, foot + 0.5 * way, length(way))) { return BladeCut(0.0, 0u, 0.0); }
     // The curve lies no nearer than the lines between its knots, less its most
-    // bend over one of them.
+    // bend over one of them and what the wind may carry it.
     let spans = f32(blade.count - 1u);
+    let push = sway * length(vec2f(SWAY_PUSH.x, SWAY_PUSH.y * sway));
     var away = 1e9;
     var here = foot;
+    var top = 0.0;
     for (var k = 1u; k < blade.count; k++) {
         let to = plant.foot + plant_place(plant, load_knot(blade, k).at);
         let line = to - here;
         let near = saturate(dot(cfg.eye.xyz - here, line) / max(dot(line, line), 1e-9));
-        away = min(away, distance(here + line * near, cfg.eye.xyz));
+        let rise = mix(blade.rise.x, blade.rise.y, f32(k) / spans);
+        let high = max(max(here.y, to.y) - plant.foot.y, 0.0);
+        top = max(top, high);
+        away = min(away, distance(here + line * near, cfg.eye.xyz) - push * rise * high);
         here = to;
     }
     away -= plant.scale * blade.bend / (8.0 * spans * spans);
     let metre = cfg.forward.w / max(away, cfg.eye.w);
     let pixels = plant.scale * metre;
     let part = blade.rise.y - blade.rise.x;
-    // How far the wind lays the tip over, a share of its height.
-    let sway = bitcast<f32>(job.first_seg);
-    // A blade bends down and outward, the wind across that.
-    let bend = length(vec2f(blade.bend * max(shown.long, shown.wide) * pixels,
-        SWAY_BEND * sway * part * part * max(tip.y, 0.0) * metre));
-    let asked = max(sqrt(bend / (8.0 * BLADE_ERROR)), 1.0);
+    // The wind may bend it the way it bends.
+    let bend = blade.bend * max(shown.long, shown.wide) * pixels
+        + SWAY_BEND * sway * part * part * top * metre;
+    let asked = clamp(sqrt(bend / (8.0 * BLADE_ERROR)), 1.0, MOST_PIECES);
     let deep = blade.fold * shown_at(blade, shown, 0.5).half * pixels;
     return BladeCut(asked, u32(ceil(asked)), saturate(deep - 1.0));
 }

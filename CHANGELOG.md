@@ -11,7 +11,7 @@
 
 ### Grass, reeds and ferns by the path are round and fine
 
-**Blades of grass and reeds near the eye bend smoothly, and a fern beside the path has its single leaflets.** This is for the landscape page. You change no code, and every plant stands where it stood.
+**Blades of grass and reeds near the eye bend smoothly, and a fern beside the path has its single leaflets.** This is for the landscape page. You change no code, and only plants that stood on a stone have moved or gone.
 
 - **The fern is Telperion's own male fern.** Far away a frond is one blade; as you come nearer its leaflets come out of it little by little.
 - **No blade or leaflet jumps as you walk.** Each has as many points as you can see, and they slide to their place.
