@@ -119,8 +119,8 @@ fn the_sun_reaches_a_pines_steps_as_the_pine() {
 
 #[test]
 fn the_sun_reaches_a_maples_steps_as_the_maple() {
-    // Owner, 30 Dec 2026. One maple strays by 2 % about the mean of 24, which
-    // takes .93 of its sun with the sun beyond the tree and 1.07 behind the eye.
+    // Owner, 30 Dec 2026. The mean of 24 takes .93 of its sun with the sun beyond
+    // the tree and 1.07 with it behind the eye.
     as_much_sun_over_24(Preset::JapaneseMaple, 15.0);
 }
 
@@ -128,7 +128,11 @@ fn the_sun_reaches_a_maples_steps_as_the_maple() {
 /// two suns, and none goes past 2.1 times the bar of a single tree. How many
 /// keep that bar is told, and fails nothing.
 fn as_much_sun_over_24(preset: Preset, age: f64) {
-    let told = |seed: u32| in_the_sun(&aged(preset, Some(age), seed));
+    let told = |seed: u32| {
+        let mut family = aged(preset, Some(age), 0);
+        family.skeleton.seed = seed;
+        in_the_sun(&family)
+    };
     let trees: Vec<_> = (1..=24).into_par_iter().map(told).collect();
     let one = |seed: u32| off(&trees[seed as usize - 1]);
     let name = format!("{preset:?}: a tree's steps in the sun");
