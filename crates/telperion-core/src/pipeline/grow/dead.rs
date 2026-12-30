@@ -22,9 +22,10 @@ use super::rings::{dead_face_of, Sawn, Taper};
 use super::rng::{add, any_perp, cross, dot, from_f32, norm, scale, sub, to_f32, unit_or, V3};
 use super::trim::Stroke;
 use crate::math::mapped;
-use crate::tree::{CutFace, CutTool, Drawn, Grain};
+use crate::tree::{CutFace, CutTool, Grain};
 use lay::goes_on;
 pub(super) use lay::{lay, meets, Living};
+use std::collections::BTreeMap;
 
 /// Of `DeadPiece::saw`: no cut ended it.
 const UNCUT: u32 = u32::MAX;
@@ -141,7 +142,11 @@ impl Arena {
         let faces = faces.filter(|face| !self.segs[face.seg as usize].alive());
         let faces: Vec<Sawn> = faces.copied().collect();
         let saws = faces.iter().map(|face| {
-            let stroke = Stroke::made(face.plane, (face.year, &face.tool, face.grain));
+            let made = (face.year, &face.tool, face.grain);
+            let stroke = Stroke {
+                drawn: face.drawn,
+                ..Stroke::made(face.plane, made)
+            };
             (face.seg, self.saw(stroke))
         });
         let saws = mapped(saws);
@@ -201,7 +206,7 @@ impl Arena {
             year: stroke.year,
             heartwood: p.heartwood.into(),
             taper: Taper::default(),
-            drawn: Drawn::default(),
+            drawn: stroke.drawn,
             plane: stroke.plane,
             tool: stroke.tool,
             seed: cut_seed(p.key, stroke.year, &stroke.plane),
@@ -216,14 +221,14 @@ impl Arena {
     /// takes what stood beyond. How many limbs were cut.
     pub(super) fn dead_cut(
         &mut self,
-        met: &[Option<lay::Met>],
+        met: &BTreeMap<u64, lay::Met>,
         made: (u32, &CutTool, Grain),
     ) -> u32 {
         // The share of each that is left, none where it went with another.
         let mut left: Vec<f64> = Vec::with_capacity(self.dead.len());
         let (mut cut, mut ends) = (0, Vec::new());
         let goes_on = goes_on(&self.dead);
-        for (k, (p, met)) in self.dead.iter_mut().zip(met).enumerate() {
+        for (k, p) in self.dead.iter_mut().enumerate() {
             if p.on_dead {
                 let bearer = left[p.on as usize];
                 if f64::from(p.at) > bearer || bearer == 0.0 {
@@ -232,7 +237,7 @@ impl Arena {
                 }
                 p.at = (f64::from(p.at) / bearer) as f32;
             }
-            let Some((share, plane)) = *met else {
+            let Some(&(share, plane, drawn)) = met.get(&p.key) else {
                 left.push(1.0);
                 continue;
             };
@@ -242,7 +247,10 @@ impl Arena {
             p.way = p.way.map(|x| x * share as f32);
             let stub = p.length() >= crate::pipeline::SLIVER_M;
             left.push(if stub { share } else { 0.0 });
-            let stroke = Stroke::made(plane, made);
+            let stroke = Stroke {
+                drawn,
+                ..Stroke::made(plane, made)
+            };
             if stub {
                 ends.push((k, stroke));
             } else if goes_on[k] {

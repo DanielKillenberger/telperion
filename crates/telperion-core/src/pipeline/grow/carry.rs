@@ -86,7 +86,7 @@ plain! {
     Trim { seg, share }
     TwigEnd { seg, length, run, saw }
     Hung { key, lever, length, order }
-    Stroke { plane, year, tool, grain }
+    Stroke { plane, year, tool, grain, drawn }
     Taper { reach, lost }
     Drawn { girth, aside }
     Sawn { seg, year, heartwood, taper, drawn, plane, tool, seed, grain }

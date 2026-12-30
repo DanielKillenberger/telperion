@@ -18,7 +18,7 @@ use super::unfolded::Leaves;
 use super::CUTS;
 use crate::math::sort_by;
 use crate::pipeline::SLIVER_M;
-use crate::tree::{CutFace, CutTool, Grain, Tree};
+use crate::tree::{CutFace, CutTool, Drawn, Grain, Tree};
 use crate::Result;
 
 /// A twig a cut ended, and the metres of it that stay from its foot; none
@@ -41,6 +41,8 @@ pub struct Stroke {
     pub year: u32,
     pub tool: CutTool,
     pub grain: Grain,
+    /// How a dead limb was drawn where this ended it.
+    pub drawn: Drawn,
 }
 
 impl Stroke {
@@ -50,6 +52,7 @@ impl Stroke {
             year,
             tool: *tool,
             grain,
+            drawn: Drawn::default(),
         }
     }
 }
@@ -93,6 +96,7 @@ impl Arena {
                 year,
                 tool,
                 grain,
+                ..
             } = self.saws[end.saw as usize];
             let made = (year, &tool, grain);
             let sawn = sawn(self, end.seg as usize, Taper::default(), plane, made);
