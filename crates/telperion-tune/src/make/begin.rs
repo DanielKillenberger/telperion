@@ -94,9 +94,10 @@ impl Client<'_> {
 
     /// The making kept in `place`, held for this agent.
     pub(super) fn taken_up(&self, slug: &str, place: Place) -> Result<Arc<Mutex<Held>>, Stop> {
-        let mut held = keep::read(slug, &self.shop.species.join(slug), place)?;
+        let shelf = self.shop.starts.now();
+        let mut held = keep::read(slug, &self.shop.species.join(slug), place, shelf.clone())?;
         let before = held.making.spent.clone();
-        block_on(self.shop.maker().learnt(&mut held.making))?;
+        block_on(self.shop.maker(&shelf).learnt(&mut held.making))?;
         held.log(&before);
         Ok(self.hold(held))
     }
@@ -120,7 +121,7 @@ impl Client<'_> {
             &making.target,
             &making.aims,
             &making.photographs,
-            &self.shop.shelf.starts,
+            &held.shelf.starts,
         );
         let (mut told, mut pictures) = (String::new(), Vec::new());
         for (k, step) in (1..).zip(&making.steps) {
@@ -163,15 +164,13 @@ impl Client<'_> {
             ));
         }
         let place = keep::fresh(&folder)?;
-        let gallery = shelf::gallery(
-            &self.shop.species.join(shelf::FOLDER),
-            &self.shop.shelf.starts,
-        );
+        let shelf = self.shop.starts.now();
+        let gallery = shelf::gallery(&self.shop.species.join(shelf::FOLDER), &shelf.starts);
         let waited = self.shop.card.waited();
         let image = views::first(
             &self.shop.card,
             &photographs,
-            &self.shop.shelf.starts,
+            &shelf.starts,
             &gallery,
             &self.shop.room,
         )?;
@@ -181,15 +180,19 @@ impl Client<'_> {
             &making.target,
             &making.aims,
             &making.photographs,
-            &self.shop.shelf.starts,
+            &shelf.starts,
         );
         let mut text = format!("{STEPS}\n{facts}");
-        if self.shop.shelf.starts.iter().any(|s| s.id == slug) {
+        if shelf.starts.iter().any(|s| s.id == slug) {
             text += &format!("{slug} is made new: take no build from the start of its name.\n");
         }
         making.book("begin", now() - begun);
         making.waited(self.shop.card.waited() - waited);
-        self.hold(Held { making, place });
+        self.hold(Held {
+            making,
+            place,
+            shelf,
+        });
         Ok(Answer {
             text,
             pictures: vec![picture],

@@ -87,12 +87,26 @@ pub fn sized(family: &Family, by: f64) -> Option<Family> {
     rows::lay(family, &whole_blades(vec![change], family)).ok()
 }
 
-/// Whether the row says how twigs carry the leaves. That is the crown's texture:
-/// a photograph shows it and hardly any measure does, and leaves spread metres
-/// from their wood to close a crown are a haze.
+/// Whether the row says how twigs carry the leaves, or how long one leafy shoot
+/// is and how much leaf it bears. That is the crown's texture: a photograph
+/// shows it and hardly any measure does. Leaves spread metres from their wood to
+/// close a crown are a haze, and a cypress's fans drawn out for it are strings.
 pub fn texture(path: &str) -> bool {
-    path.starts_with("/traits/form/twig")
+    path.starts_with("/traits/form/twig") || [*SHOOT, *LEAFED].contains(&path)
 }
+
+/// Whether the row stays where a start's twigs are kept: its texture, and the
+/// shoot its twigs are a share of.
+pub fn twigs(path: &str) -> bool {
+    texture(path) || path == *YEARS
+}
+
+/// The longest shoot of one year, which a twig's reach is a share of.
+static YEARS: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.shoot_max_m *= 2.0));
+/// One leafy shoot's length, and the leaf on it.
+static SHOOT: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.traits.form.fine_shoot_len_m *= 2.0));
+static LEAFED: LazyLock<&str> =
+    LazyLock::new(|| row_of(|f| f.traits.form.fine_shoot_leaf_m2 *= 2.0));
 
 /// `changes`, and the blade's width in proportion where they change its length.
 /// A needle shortened to a scale keeps its width, up to half its length.
@@ -130,6 +144,15 @@ mod tests {
     #[test]
     fn a_row_is_found_by_the_field_it_moves() {
         assert_eq!((*LENGTH, *WIDTH), ("/element/length", "/element/width"));
+    }
+
+    #[test]
+    fn the_leafy_shoot_is_texture_and_the_limbs_are_not() {
+        assert_eq!(*SHOOT, "/traits/form/fineShootLenM");
+        assert_eq!(*LEAFED, "/traits/form/fineShootLeafM2");
+        assert!(texture(*SHOOT) && texture(*LEAFED) && texture("/traits/form/twigReachM"));
+        assert!(!texture("/traits/form/branchReadiness") && !texture(*YEARS));
+        assert!(twigs(*YEARS) && twigs(*SHOOT) && !twigs("/traits/form/branchReadiness"));
     }
 
     #[test]
