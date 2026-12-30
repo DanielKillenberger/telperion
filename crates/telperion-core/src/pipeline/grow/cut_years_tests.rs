@@ -247,7 +247,8 @@ fn a_leafless_tree_keeps_its_stubs_for_the_year() {
     let had = stubs(&arena);
     for i in 0..arena.segs.len() {
         thin(&mut arena, i, 0.);
-        assert_eq!(thin_twigs(&mut arena, i, 0.5), 1.);
+        thin_twigs(&mut arena, i, 0.5);
+        assert_eq!(arena.seg_shoots(i), 0);
     }
     assert!(had > 10);
     assert_eq!(stubs(&arena), had);
