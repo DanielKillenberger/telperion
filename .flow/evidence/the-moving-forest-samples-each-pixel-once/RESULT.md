@@ -400,3 +400,63 @@ Mean pass costs in ms were vegetation 8.981, selection 1.812,
 near shadow 1.291, wood tessellation 1.094, mirror 0.852, depth
 0.833, wind 0.687, post 0.788, gaps 0.589. These means do not
 sum to a median. Timing awaits a quiet comparison.
+
+### Next candidates for measurement only
+
+The paired walk with protected groups already has the vertex and
+index cursor of each of nine wood outputs on every frame. For
+standing uncut wood a ribbon costs six vertices and twelve indices.
+Tubes use at least three indices per vertex, including extra rings.
+Consequently at least max(0, 3V − I) of the V requested vertices
+are on ribbons, where I counts indices. Do not apply this bound to
+cut faces. It counts requests, including any beyond capacity.
+
+A ribbon currently uses 6 × 44 + 12 × 4 = 312 bytes. All three
+vertices of an end repeat its length coordinate, radius, tree and
+packed limb with sky. Storing them once per end saves 64 bytes.
+The same twelve indices could serve every instance, saving 48 more.
+Keep all position and normal bits. For each frame and slot subtract
+112 × max(0, 3V − I) / 6 from the requested 44V + 4I bytes.
+Sum the nine individual maxima. This model takes 408.24 to at most
+306.49 MB of requested payload. Simultaneous peak goes from 344.13
+to at most 254.20 MB. Those are layout estimates. Separate draw
+ranges, alignment, reserve and storage reads could consume the
+saving or slow the picture. Do not shrink the capacities on this
+estimate. Both shadow maps together account for 33.55 MB. At
+1440p three four-byte and two two-byte images take 58.98 MB.
+
+For time, measure which outline levels actually use the record
+cache. Today the first slots get the space even for a two-triangle
+blade. Give priority to records reused by many vertices if the
+counts justify it, keeping the draw order and cache size fixed.
+Removing all records cost about 0.76 ms in an earlier comparison.
+That measures the value of the existing cache, not a prediction
+for a different order. Neither proposal has been built.
+
+### Outline by enlarged size, trial withdrawn
+
+In the woodland, compare the usual mesh error against one scaled
+by the larger of the individual scale and the drawn scale times
+its largest stretch (at least one). Raise the CPU mesh bound by
+the corresponding padded cluster reach. Same 12 px group rule,
+wind, 391 poses and timing method. Read the second word of each
+distinct main foliage cursor after submission. It sums the index
+counts divided by three times the drawn instances. Exclude shadows
+and mirror. The two guards passed. Timing remains provisional.
+
+| Mesh scale | Mean leaf triangles | GPU median / p95 ms | Over 20 ms | Driver / renderer MB | Load |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Individual | 7,082,428 | 17.231 / 19.591 | 6/391 | 1574 / 1286 | 17.9–20.0 |
+| Enlarged | 70,286,730 | 38.177 / 41.837 | 370/391 | 1643 / 1305 | 13.1–16.1 |
+
+Mean vegetation time alone rose from 8.908 to 28.704 ms. The
+instance counts differed on 54 frames, averaging 3,604 extra per
+frame over the walk, so this is not an exact isolation everywhere.
+The opening and bend had identical counts in both versions. At the
+bend, 1,628,076 instances drew 7,260,510 versus 71,815,214 triangles.
+The earlier and whole-bank reversal counts went from 93 and 1409
+to 102 and 1406. Inspecting the opening, bend and lower bank at
+native size, some edges softened but the bright angular faces
+persisted at the bend. Stop at the first comparison as requested.
+The 20.946 ms increase exceeds the 0.3 ms limit. Keep the existing
+outline selection. The source of the remaining plates is unresolved.
