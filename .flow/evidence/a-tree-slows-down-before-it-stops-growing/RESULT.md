@@ -40,13 +40,15 @@ The spruce pays 0.39 m, 1.2 years of its growth, where before it paid 0.13: befo
 
 ## A loss that lasts
 
-The review found that a tip at a loss could live on: the wood it ends, which may do better than the tip, renewed its leaves. Now a tip at a loss renews by its own balance and opens no new shoot. In `a_loss_that_lasts_ends_the_tip` 238 birch tips are held at half the wood's part of their cost while their wood earns double. 24 are left after five years and none after eleven.
+The review found that a tip at a loss could live on: the wood it ends, which may do better than the tip, renewed its leaves. Now a tip at a loss renews by its own balance and opens no new shoot. Once it is given up, its wood renews by the wood's balance again, as before. In `a_loss_that_lasts_ends_the_tip` 238 birch tips are held at half the wood's part of their cost while their wood earns double. 24 are left after five years and none after eleven.
 
 That changes little in a whole tree, for few tips stay between the two costs for long. A tip that earns a little more than it costs is another matter: it is not at a loss, it keeps its leaves and can stand for decades without growing. The top of a birch at 120 years has not grown for 18 years on one seed and 33 on another.
 
 ## Shade
 
-A tree of the same kind is put 3 m away at 40 years, and the old limb pieces left on that side are counted. Oak and spruce, three seeds each: within 3 % of before to 70 years. Beech, 24 seeds: 19 differ by 6 pieces or fewer at 70 years, of about 77 a tree. Two keep one limb more that was given up at 41 years before, of 26 and 116 pieces; it bears its leaves for the 30 years that were looked at. They alone make the sum of all 24 larger, by 7.6 %; the other 22 have 3 pieces fewer between them. In the open, wood pieces and leaf area are within 1 % of before to 80 years on these three.
+A tree of the same kind is put 3 m away at 40 years, and the old limb pieces left on that side are counted. Oak and spruce, three seeds each: within 3 % of before to 70 years. Beech, 24 seeds: 19 differ by 6 pieces or fewer at 70 years, of about 77 a tree. Two keep one limb more that was given up at 41 years before, of 28 and 116 pieces; it bears its leaves for the 30 years that were looked at. They alone make the sum of all 24 larger, by 7.4 %; the other 22 have 8 pieces fewer between them. In the open, wood pieces and leaf area are within 1 % of before to 80 years on these three.
+
+Resting is not what keeps those two limbs. Each rule was switched off by itself on the 24 beeches, 8 oaks and 8 spruces. With the resting off from the year the neighbour comes, all beeches and oaks and six spruces keep the same pieces at 70 years; two spruces have one piece fewer. The two beeches were slightly different trees by then, one through the ceiling and one through the resting of its first 40 years, each with a limb just strong enough to stay. With both rules off all 40 trees are the ones before this change, to the piece.
 
 In `a_shaded_limb_goes_as_soon_with_its_tips_resting` the limbs that die are the same, year by year, whether their tips rest or not.
 
@@ -56,7 +58,7 @@ In `a_shaded_limb_goes_as_soon_with_its_tips_resting` the limbs that die are the
 
 | | Height | Spread | Leaves drawn |
 |---|---|---|---|
-| Red frangipani, 25 y | 3.30 to 2.98 (-10 %) | 2.63 to 2.37 (-10 %) | 3,960 to 5,928 (+50 %) |
+| Red frangipani, 25 y | 3.30 to 2.98 (-10 %) | 2.63 to 2.37 (-10 %) | 3,960 to 6,000 (+52 %) |
 | American witch hazel, 18 y | 3.88 to 3.44 (-11 %) | 1.53 to 1.39 (-9 %) | 588 to 323 (-45 %) |
 | Common hawthorn, 25 y | 5.98 to 6.00 (0 %) | 7.44 to 6.80 (-9 %) | 215,350 to 226,525 (+5 %) |
 
@@ -68,7 +70,7 @@ The witch hazel is shown in autumn, with few leaves left. The next largest is th
 |---|---|---|---|
 | Height | 3.58 m | 3.05 m | 3.05 m |
 | Spread | 2.72 m | 2.46 m | 2.52 m |
-| Ends with a rosette | 151 (124 to 176) | 81 (62 to 113) | 231 (166 to 364) |
+| Ends with a rosette | 151 (124 to 176) | 81 (62 to 113) | 231 (166 to 358) |
 | Leaves | 3,619 | 1,951 | 5,540 |
 
 The rows of the tall conifers were fitted to the old wall and need reading again as well: sequoia, cedar, sugi, redwood, and the pine past 100 years.

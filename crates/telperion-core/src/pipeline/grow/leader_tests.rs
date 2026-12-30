@@ -231,6 +231,31 @@ fn a_loss_that_lasts_ends_the_tip() {
     assert!(left[0] > 100 && left[19] == 0, "{left:?}");
 }
 
+/// The wood a tip ends renews its leaves by its own balance again from the year
+/// the tip is given up: as many as if the tip had been gone before.
+#[test]
+fn wood_renews_as_before_once_its_tip_is_gone() {
+    let mc = ModelConstants::default();
+    let mut tree = session(Preset::SilverBirch, 1);
+    tree.grow_to(40);
+    tree.traits_mut().p_max *= 0.2;
+    let (t, light) = (*tree.traits(), tree.last_light());
+    let (r, n) = (t.r_ls(height(&tree), &mc), t.n_sap(41, &mc));
+    let mut arena = tree.arena().clone();
+    let (mut summer, _) = balances(&mut arena, light, &t, 41);
+    for (mid, cost) in summer.p_mid.iter_mut().zip(&summer.c_be_mid) {
+        *mid = 2. * cost;
+    }
+    let mut gone = arena.clone();
+    for s in &mut gone.segs {
+        s.flags &= !FLAG_TERMINAL_ALIVE;
+    }
+    let [ended, before] = [&mut arena, &mut gone]
+        .map(|a| run_pass2b_turnover(a, &summer, light, r, n, 41, &t, &mc).n_rep);
+    assert!(living_tips(&arena).is_empty(), "no tip pays for its leaves");
+    assert!(ended.iter().sum::<u32>() > 100 && ended == before);
+}
+
 /// A limb in the dark is given up in the year it always was: whether its tips
 /// still live is nothing its account asks.
 #[test]
@@ -257,7 +282,9 @@ fn a_shaded_limb_goes_as_soon_with_its_tips_resting() {
         let (before, mut other) = (gone(&arena), 0);
         for year in 26..30 {
             for a in [&mut arena, &mut dead] {
-                run_pass2b_turnover(a, &summer, light, r, n, year, &t, &mc);
+                let end = run_pass2b_turnover(a, &summer, light, r, n, year, &t, &mc);
+                let (a_f, v_f) = (t.fine_shoot_leaf_m2, t.fine_shoot_wood_vol(r));
+                a.commit_flat_cohorts(&end.cohorts, &end.n_rep, year as u16, a_f, v_f);
             }
             let same = |(a, b): (&Segment, &Segment)| a.alive() == b.alive();
             other += arena

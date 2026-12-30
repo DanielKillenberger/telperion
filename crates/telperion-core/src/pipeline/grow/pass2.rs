@@ -467,7 +467,7 @@ pub fn run_pass2b_turnover(
         ranges: vec![(0u32, 0u16); n],
     };
     let mut lost_shoots = vec![0u32; n];
-    // The share of its leaves each tip at a loss still renews.
+    // The share of its leaves each tip that lives on at a loss still renews.
     let mut resting: Vec<Option<f64>> = vec![None; n];
     let mut l_litter = 0.0f64;
 
@@ -496,7 +496,6 @@ pub fn run_pass2b_turnover(
             // fall and no new shoot opens, and with them the tip.
             let keeps = traits.renewed_share(earned, cost, path_sap, r_ls, n_sap);
             let at_a_loss = earned <= cost;
-            resting[i] = at_a_loss.then_some(keeps);
             let spent = keeps <= 0. || (at_a_loss && arena.seg_shoots(i) == 0);
             let l_cap =
                 traits.extension_m(arena.segs[i].extension_with_reiter(reit, traits, mc), g_tip);
@@ -505,6 +504,8 @@ pub fn run_pass2b_turnover(
             let renews = is_stem_apex && traits.rosette_leaf_cap > 0.;
             if spent || (!renews && l_cap < mc.min_flush_m) {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
+            } else if at_a_loss {
+                resting[i] = Some(keeps);
             }
         }
 
