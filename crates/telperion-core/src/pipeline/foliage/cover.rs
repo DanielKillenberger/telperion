@@ -182,7 +182,8 @@ pub(super) fn keep(e: &mut Element, sheet: bool) {
         sky.hidden_by(&e.positions, drawn, cut)
     };
     let hidden = hides(e, &e.indices);
-    let alone = joined(e);
+    // Its blades need not touch where the join ends behind their stalks.
+    let alone = sheet || joined(e);
     for k in 0..e.levels.len() {
         let range = e.levels[k].indices.start as usize..e.levels[k].indices.end as usize;
         let mut coarse = e.level_indices[range.clone()].to_vec();

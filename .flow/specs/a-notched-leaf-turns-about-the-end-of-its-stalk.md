@@ -49,7 +49,7 @@ Who asked: the host, 29 Dec 2026, from the builder's finding on the heart-shaped
 - The place also seeds each leaf's random tilt, so a notched leaf tilts otherwise than before. No shipped tree has one.
 - The lobes behind the stalk swing against the tip, as they should, and so can reach the twig.
 - On a leaf part way to divided (`pinnaContinuation` between 0 and 1) with a notch, each small blade also turns about a place that share of its length up from its own base. Not measured.
-- Joined leaflets: `.flow/specs/parked/joined-leaflets-stand-on-their-notch.md`.
+- Joined leaflets: `.flow/specs/joined-leaflets-stand-on-their-notch.md`.
 
 ## Open Questions
 
