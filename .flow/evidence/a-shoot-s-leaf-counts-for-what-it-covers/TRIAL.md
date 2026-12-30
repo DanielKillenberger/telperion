@@ -1,6 +1,6 @@
 # The trial: leaf counted for what it covers
 
-30 Dec 2026, on commit 9e63944f1, in a throwaway copy that is not kept. No engine code was changed: each way was tried by scaling rows. Twelve shipped presets and twenty starts of the tree maker, seeds 1 to 3, at 40 years or at the start's own age where that is less. Pictures of seed 1: http://omarchy.tailab4e9b.ts.net:8460/leaf-count/
+30 Dec 2026, on commit 9e63944f1, in a throwaway copy that is not kept. No engine code was changed: each way was tried by scaling rows. Twelve shipped presets and twenty starts of the tree maker, seeds 1 to 3, at 40 years or at the start's own age where that is less. Pictures of seed 1 are kept on the owner's machine.
 
 *Dimmer* is the third way of the spec: `extinctionK` times the cover, and `lightHalf` divided by it, which is the same as an overlapped leaf standing in that much less light. *Covers* is the fourth: `fineShootLeafM2` times the cover. *Starved* is the second: `extinctionK` and `pMax` both times the cover.
 
