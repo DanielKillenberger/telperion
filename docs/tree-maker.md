@@ -118,7 +118,7 @@ seen by somebody before it is published.
   repeats for about 16 seconds, 8 after a move, and three times that for a heavy tree;
   after 190 seconds of its own time, waits for the card not counted, no further look is begun;
   the first three rounds may take twice as long on a busy computer, but for a heavy tree. It stays near
-  the start and hardly moves what the agent moved, nor how twigs carry the leaves. A size may leave what the known
+  the start and hardly moves what the agent moved, nor how twigs carry the leaves, nor a leafy shoot's length and leaf. A size may leave what the known
   trees span by half that range, any other parameter by a tenth. It opens no structure the tree lacks: what
   a leaf is made of, and any row whose first step from zero changes the trunk or
   the number of leaves by more than half, as a palm's rosette does to an oak, is
