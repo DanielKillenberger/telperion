@@ -17,12 +17,12 @@ A collider is a straight capsule with a radius that covers the bend of its limb.
 | Limbs of the pair | Before | Now |
 |---|---|---|
 | Clear of each other in the wood | 9 pairs in 14 cuts, worst 24 mm | none |
-| Grown through each other | 43 pairs in 99 cuts, worst 76 mm | 37 pairs in 88 cuts, worst 72 mm |
+| Grown through each other | 43 pairs in 99 cuts, worst 76 mm | 38 pairs in 89 cuts, worst 72 mm |
 | One bears the other | 2 pairs in 2 cuts, worst 53 mm | the same |
 
 No pair got worse. Each third stump was sawn again at 0.6 of its height: there too no two limbs meet that are clear in the wood.
 
-Over all 437 cuts stump and piece have 160,284 colliders, 160,177 before.
+Over all 437 cuts stump and piece have 160,282 colliders, 160,177 before.
 
 **What a game body can carry.** The Unreal plugin gives a body 64 capsules at most, the thickest first. The metres of wood these cover, where there are more to choose from, the mean of such bodies:
 
@@ -31,11 +31,11 @@ Over all 437 cuts stump and piece have 160,284 colliders, 160,177 before.
 | Oak, stump | 10.30 | 10.30 |
 | Oak, piece | 15.90 | 15.90 |
 | Beech, stump | 12.05 | 12.05 |
-| Beech, piece | 21.19 | 21.18 |
+| Beech, piece | 21.19 | 21.19 |
 | Birch, stump | 20.24 | 20.24 |
 | Birch, piece | 27.17 | 27.17 |
 
-The worst single body, a piece of beech seed 5, loses 2.3 %.
+The worst single body, a piece of oak seed 6, loses 0.6 %.
 
 **Time.** On a busy machine it takes 1.7 to 2.2 ms of a cut of 240 to 900 ms on the oak of 60 years, the best of 25 runs, and 11 to 17 ms of 2.3 to 3.7 s on one of 150 years.
 
@@ -47,7 +47,7 @@ At a cut, each collider of one body is asked against those of the others the sam
 
 The shortest piece runs from one ring of its limb to the next. The wood is straight in between, so nothing shorter follows it closer. Two that still meet at that size have wood that meets, and both stay whole.
 
-A collider that ends at a cut was pulled in by its radius, so that its round reaches the cut. A piece is thinner and is pulled in by its own. A stem of thin wood still takes its colliders by the width they were fitted with, not by the piece's.
+A collider that ends at a cut was pulled in by its radius, so that its round reaches the cut. The piece that keeps this end keeps the width too: a narrower one would leave wood bare there. A stem of thin wood still takes its colliders by the width they were fitted with, not by the piece's.
 
 All other colliders stay as they were fitted.
 

@@ -447,7 +447,7 @@ impl Curve {
     }
 
     /// The place on the middle of run `limb` nearest to `at`.
-    pub(crate) fn foot(&self, limb: u32, at: Vec3) -> Option<CurvePoint> {
+    fn foot(&self, limb: u32, at: Vec3) -> Option<CurvePoint> {
         let run = &self.runs[limb as usize];
         let points = &self.points[run.first as usize..][..run.count as usize];
         let feet = points.windows(2).map(|pair| {

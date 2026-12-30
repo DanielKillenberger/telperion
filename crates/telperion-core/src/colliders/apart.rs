@@ -3,10 +3,7 @@
 //! that pass close by each other can meet where the wood does not. Within one
 //! body that does nothing, but a solver throws two bodies apart.
 use super::{covering, off_segment, Capsule, Fit};
-use crate::{
-    math::Vec3,
-    surface::{Curve, CurvePoint},
-};
+use crate::{math::Vec3, surface::Curve};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// How far two capsules may reach into each other, in metres.
@@ -121,46 +118,30 @@ fn piece(curve: &Curve, c: &Capsule) -> Piece {
     }
 }
 
-/// `p` in two that meet at `ring`, each as wide as the wood it covers asks.
+/// `p` in two that meet at `ring`, each as wide as the wood it covers asks. One
+/// that ends at a cut stays as wide as it is: there its round was pulled in to
+/// the cut, and a narrower one would leave wood bare.
 fn halves(curve: &Curve, p: &Piece, ring: usize) -> [Piece; 2] {
-    let c = &p.is;
-    let points = curve.run_points(&curve.runs[c.run as usize]);
-    let (out, middle) = ((c.b - c.a).normalized() * c.radius, points[ring].centre);
-    let half = |end: Vec3, k: usize, out: Vec3, rings: &[CurvePoint]| {
-        let to = [rings, &[points[ring]]].concat();
-        if points[k].centre.distance(end) <= ROUNDED {
-            return (end, covering(&[&[points[k]], &to[..]].concat()));
-        }
-        // A cut pulled this end in until its round reached the cut. A thinner
-        // one reaches it from farther out.
-        let tip = end + out;
-        let wood = curve.foot(c.run, end).unwrap_or(points[k]);
-        let covered = [
-            CurvePoint {
-                centre: tip,
-                ..wood
-            },
-            wood,
-        ];
-        let radius = covering(&[&covered, &to[..]].concat());
-        (tip + (middle - tip).normalized() * radius, radius)
+    let points = curve.run_points(&curve.runs[p.is.run as usize]);
+    let half = |[a, b]: [Vec3; 2], [from, to]: [usize; 2]| {
+        let is_ring = |end: Vec3, k: usize| points[k].centre.distance(end) <= ROUNDED;
+        let radius = match is_ring(a, from) && is_ring(b, to) {
+            true => covering(&points[from..=to]),
+            false => p.is.radius,
+        };
+        let is = Capsule {
+            a,
+            b,
+            radius,
+            ..p.is
+        };
+        Piece { is, from, to }
     };
-    let (a, narrow) = half(c.a, p.from, out * -1.0, &points[p.from + 1..ring]);
-    let first = Capsule {
-        a,
-        b: middle,
-        radius: narrow,
-        ..*c
-    };
-    let (b, narrow) = half(c.b, p.to, out, &points[ring + 1..p.to]);
-    let last = Capsule {
-        a: middle,
-        b,
-        radius: narrow,
-        ..*c
-    };
-    let piece = |is, from, to| Piece { is, from, to };
-    [piece(first, p.from, ring), piece(last, ring, p.to)]
+    let middle = points[ring].centre;
+    [
+        half([p.is.a, middle], [p.from, ring]),
+        half([middle, p.is.b], [ring, p.to]),
+    ]
 }
 
 /// The distance between two segments.

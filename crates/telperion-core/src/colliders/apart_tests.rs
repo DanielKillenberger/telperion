@@ -1,6 +1,6 @@
 use super::super::fit;
 use super::*;
-use crate::surface::CurveRun;
+use crate::surface::{CurvePoint, CurveRun};
 
 /// A bough of 17 rings of 2 cm, 2 m long and bent by 12 cm, `aside` of the first.
 fn bough(aside: impl Fn(f64) -> f64) -> Vec<CurvePoint> {
@@ -122,20 +122,20 @@ fn a_crossing_gets_no_deeper() {
     assert!(deepest(&all, &parts, [0, 2]) <= had + ROUNDED);
 }
 
-/// The end at a cut lies as far within the wood as its capsule is wide, and so
-/// does that of a thinner piece, just by a ring or between two.
+/// The end at a cut lies as far within the wood as its capsule is wide: the
+/// piece that keeps this end keeps the width.
 #[test]
 fn a_piece_reaches_the_cut_as_the_whole_did() {
-    let (curve, whole) = bodies(&[up(BENT), up([-0.09; 5])]);
-    for cut in [0.38, whole[0].radius + 0.3 + 2e-5] {
-        let mut all = whole.clone();
-        all[0].b.y = cut - all[0].radius;
-        let parts = apart(&curve, &all, &[0, 1]);
-        assert!(deepest(&all, &parts, [0, 1]) <= CLOSE);
-        let last = parts[&0].last().unwrap();
-        assert!(last.radius < all[0].radius - 0.01);
-        assert!((last.b.y + last.radius - cut).abs() < 1e-3, "{cut} m");
-    }
+    let (curve, mut all) = bodies(&[up(BENT), up([-0.09; 5])]);
+    // The cut is at 38 cm, and the other bough passes 28 cm below it.
+    (all[0].b.y, all[1].b.y) = (0.38 - all[0].radius, 0.1);
+    let parts = apart(&curve, &all, &[0, 1]);
+    assert!(deepest(&all, &parts, [0, 1]) <= CLOSE);
+    let [first, .., last] = &parts[&0][..] else {
+        panic!("not halved")
+    };
+    assert_eq!((last.b, last.radius), (all[0].b, all[0].radius));
+    assert!(first.radius < 0.85 * all[0].radius);
 }
 
 /// A bough that comes back through a place it was at is halved by its rings, so
