@@ -46,6 +46,21 @@ else { Tree->OnTreeReady.AddDynamic(this, &AMyGame::OnTree); }   // void OnTree(
 - The very first start on a computer can still hang for some seconds (15.6 s on our test computer, in a level without a tree) while the graphics driver compiles the shaders. That happens once per computer and driver, with 0.7.0 too.
 - Four C++ functions of `FTelperionDefaultMaterials` give or take the new `FTelperionAtlasMaps` in place of `FTelperionBakedMaps`: `BakeBarkMapsOnce`, `BakeLeafMapsOnce`, `BarkAtlasesFrom` and `LeafAtlasesFrom`. Pass on what the first two return, as before.
 
+## If your Unreal game draws flowers with a material of its own
+
+`SeasonFlowerParams` is gone. Read `FruitClock` instead, a vector parameter: `x` is how many years ago the tree began to flower, `z` how far apart its first and its last flower open, and `w` how long all of it lasts, in years.
+
+```hlsl
+// before: SeasonFlowerParams = (season_now, opens, lasts, stagger)
+float life = SeasonFlowerParams.z * (1.0 - 0.5 * SeasonFlowerParams.w);
+float age = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - Draw * (SeasonFlowerParams.z - life) + 4.0) / life;
+
+// after
+float age = frac(FruitClock.x - Draw * FruitClock.z + 4.0) / (FruitClock.w - FruitClock.z);
+```
+
+`Draw` is custom float 5, and the flower stands open while `age` is under 1. A material without a season needs no change. Fruit is drawn by the plugin's own material only.
+
 ## If you draw a tree's autumn or winter through C
 
 A year's shoots now grow when its buds open, not on 1 January or after midsummer. `telperion_session_build_mesh` shows a tree as it stands at an age, so **it refuses an autumn or winter day whose next spring the session has already grown**, which `telperion_session_step_year` does.
