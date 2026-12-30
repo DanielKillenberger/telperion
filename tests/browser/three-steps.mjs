@@ -27,14 +27,14 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG,
   // One long twig, thinner than a pixel, tops it, and chance says which picture
   // catches it. The owner's, 30 Dec 2026: "Yes, 5 pixels for this tree only".
   // It goes with `a-step-keeps-its-tree-s-top-and-outline-on-ten-seeds`.
-  'oregon-white-oak at 12, bare': { top: 5 },
+  'oregon-white-oak at 12, bare, shipped seed': { top: 5 },
   // Top and outline are judged on the shipped tree alone. Of ten oaks and ten
   // cherries it is the only one past 2; the birch's outline is rougher since 0.8.0.
   // The owner's, 30 Dec 2026: "Yes, these three entries only". They go with
   // `a-step-keeps-its-tree-s-top-and-outline-on-ten-seeds`, whose table has them.
-  'oregon-white-oak at 40, groups of 0.80 m': { top: 3 },
-  'silver-birch at 40, groups of 1.13 m': { outline: 2.3 },
-  'yoshino-cherry at 40, groups of 0.28 m': { top: 3 },
+  'oregon-white-oak at 40, groups of 0.80 m, shipped seed': { top: 3 },
+  'silver-birch at 40, groups of 1.13 m, shipped seed': { outline: 2.3 },
+  'yoshino-cherry at 40, groups of 0.28 m, shipped seed': { top: 3 },
   // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Its shoots hang loose, and the tree itself strays by more than that when it
@@ -108,9 +108,9 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
 
 /** What a step misses the bar by, in words. A bare tree is held to its shape
  * alone: its twigs are a fraction of a pixel wide in every step. */
-function faults(tree, { bare, suns, adapter }, s) {
+function faults(tree, { bare, suns, adapter, seed }, s) {
   const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree.replace(', webgpu', '')}, far`] : [], step, ...SOFTWARE.test(adapter) ? [`${step}, software`] : []];
-  const bar = names.reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
+  const bar = names.reduce((held, name) => ({ ...held, ...PAST[name], ...seed === undefined && PAST[`${name}, shipped seed`] }), BAR);
   const all = read => s.trees.map(read), few = s.far && s.trees.length < SEEDS / 2, said = read => all(read).map(percent).join(', ');
   const checks = [
     // Both of the first tree alone; the others' were not measured, and are 0.
