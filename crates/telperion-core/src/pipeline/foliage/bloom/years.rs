@@ -1,6 +1,6 @@
 //! Fruit that stays for years (`/bloom/persistence`): which limb ends bear one
 //! and how old each is, from the year its wood grew.
-use super::{or, unit, BloomParams, WoodBloom};
+use super::{fruit, or, unit, BloomParams, WoodBloom};
 use crate::{
     pipeline::grow,
     support::lineage_keys::OCCUPIED,
@@ -32,9 +32,22 @@ pub(crate) fn place(
         true => year.age as i64,
         false => grow::flowered(springs, p, now),
     };
+    // For the whole year to come: this year's fruit, or the one it follows.
+    let ever = |end: &LimbEnd| {
+        let last = || stay(p, end, year - 1, 0.).map(|s| (s, 1.));
+        let (stay, older) = stay(p, end, year, 0.).map(|s| (s, 0.)).or_else(last)?;
+        Some(Stay {
+            age: stay.age + older + since,
+            ..stay
+        })
+    };
     for i in 0..tree.limb_ends.len() {
         let end = tree.limb_ends[i];
-        let Some(stay) = stay(p, &end, year, since) else {
+        let stay = match all {
+            true => ever(&end),
+            false => stay(p, &end, year, since),
+        };
+        let Some(stay) = stay else {
             continue;
         };
         let node = end.node as usize;
@@ -63,6 +76,17 @@ pub(crate) fn place(
         });
     }
     Ok(())
+}
+
+/// From when to when anything stands on the stalk of a flower that opens at
+/// `opening` of the spread, in years since its tree began to flower with it.
+pub(super) fn span(p: &BloomParams, opening: f64, stay: Option<Stay>, sets: bool) -> [f64; 2] {
+    let offset = opening * (p.lasts - p.life());
+    let gone = match sets {
+        true => fruit::Course::of(p, stay.map(|stay| stay.falls)).gone(),
+        false => p.life(),
+    };
+    [offset, offset + gone.max(p.life())]
 }
 
 /// The fruit on `end` where the tree last flowered in `year`, a share `since`

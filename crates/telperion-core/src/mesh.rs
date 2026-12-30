@@ -585,7 +585,11 @@ impl GrowthSession {
         at: f64,
         detail: pipeline::Detail,
         wood_radial_cap: Option<u32>,
-    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
+    ) -> Result<(
+        TreeMesh,
+        crate::motion::MotionHierarchy,
+        Option<crate::foliage::Clusters>,
+    )> {
         self.full_phenology(at, detail, wood_radial_cap, None)
     }
 
@@ -599,13 +603,13 @@ impl GrowthSession {
     ) -> Result<(
         TreeMesh,
         crate::motion::MotionHierarchy,
-        Vec<f32>,
+        Option<crate::foliage::Clusters>,
         GrowthMetadata,
     )> {
         let mut growth = GrowthMetadata::default();
-        let (mesh, rig, draws) =
+        let (mesh, rig, clusters) =
             self.full_phenology(at, detail, wood_radial_cap, Some(&mut growth))?;
-        Ok((mesh, rig, draws, growth))
+        Ok((mesh, rig, clusters, growth))
     }
 
     fn full_phenology(
@@ -614,7 +618,11 @@ impl GrowthSession {
         detail: pipeline::Detail,
         wood_radial_cap: Option<u32>,
         mut growth: Option<&mut GrowthMetadata>,
-    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
+    ) -> Result<(
+        TreeMesh,
+        crate::motion::MotionHierarchy,
+        Option<crate::foliage::Clusters>,
+    )> {
         detail.validate()?;
         validate_wood_radial_cap(wood_radial_cap)?;
         let passed = self.season_at(at)?.passed;
@@ -663,8 +671,8 @@ impl GrowthSession {
             pipeline::from_tree_tracking(&family_at, &mut tree, request, 0.0, growth)?;
         let missing = Error::InvalidInput("rigged mesh needs its motion hierarchy");
         let rig = outputs.motion.take().ok_or(missing)?;
-        let opening_draws = std::mem::take(&mut outputs.organ_opening_draws);
-        Ok((assembled(outputs)?, rig, opening_draws))
+        let clusters = outputs.clusters.take();
+        Ok((assembled(outputs)?, rig, clusters))
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` with full four-season

@@ -451,7 +451,7 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             s.inner.family().skeleton.seed,
             s.inner.family().leaf_phase(at),
             leaf_pose_params,
-            &[],
+            None,
             None,
         )?;
         crate::cut_mesh::show(&mut mesh, s.inner.family());
@@ -589,7 +589,7 @@ pub unsafe extern "C" fn telperion_session_build_seasonal_mesh(
             },
         };
         let cap = (wood_radial_cap > 0).then_some(wood_radial_cap);
-        let (built, hierarchy, opening_draws, growth) = s
+        let (built, hierarchy, clusters, growth) = s
             .inner
             .mesh_with_growth(at, detail, cap)
             .map_err(map_core_error)?;
@@ -607,7 +607,7 @@ pub unsafe extern "C" fn telperion_session_build_seasonal_mesh(
             s.inner.family().skeleton.seed,
             s.inner.family().leaf_phase(at),
             leaf_pose_params,
-            &opening_draws,
+            clusters,
             Some(growth),
         )?;
         crate::cut_mesh::show(&mut mesh, s.inner.family());

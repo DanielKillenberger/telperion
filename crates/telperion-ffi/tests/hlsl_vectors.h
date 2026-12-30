@@ -21,7 +21,9 @@ struct float3 {
 struct float4 {
     float x = 0, y = 0, z = 0, w = 0;
     float3 xyz() const { return {x, y, z}; }
+    float2 zw() const { return {z, w}; }
 };
+inline float3 operator*(float s, float3 v) { return v * s; }
 inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float length(float3 v) { return std::sqrt(dot(v, v)); }
 inline float3 normalize(float3 v) { return v * (1.0f / length(v)); }
@@ -38,6 +40,7 @@ using std::cos;
 using std::max;
 using std::min;
 using std::sin;
+using std::sqrt;
 
 #include TELPERION_STALK_USH_PATH
 } // namespace hlsl

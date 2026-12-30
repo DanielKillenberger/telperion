@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Trees in Unreal bear their fruit
+
+**Cherries, coconuts, pods and cones now show in Unreal in the season they show in the browser.** This is for the Unreal plugin. Until now it drew the flowers alone. You change no code.
+
+- **Fruit grows, ripens and falls as you move the season**, and its stalk bends under it. A cut or fallen piece keeps its fruit.
+- **Cones hang closed and green, open when they are ripe**, and stay for as many years as the family says. A family states its cones' colour with `/material/fruitRed`, `fruitGreen` and `fruitBlue`; the default is a cherry's red.
+- **On a tree that flowers all year, each cluster flowers in its own month.**
+- **A tree that bears fruit takes 80 bytes of the card's memory a flower.** One without takes 16 KB.
+- **A flower material of your own shows petals alone**, as before. If it read `SeasonFlowerParams`, read `FruitClock` instead: that parameter is gone. [What to change](docs/migration-next.md).
+- **New in C: `telperion_mesh_fruit`** hands out what a renderer needs to draw a tree's flowers and fruit through the year.
+
+### Joined leaflets with teeth, lobes or a drip tip are whole
+
+This is for a leaf you make with `leafletJoin` above 0. You change no code, and every named tree is the same as before.
+
+- **No gaps open between the leaflets close to the stalk.** They did where leaflets joined by less than a tenth had teeth, lobes, rays or a drip tip.
+- **A leaflet no longer pinches to a point halfway up its tip.** It did where leaflets were joined by about 0.4 or more. Such leaves run out a little wider or narrower than before, also without a drip tip.
+
 ### Fruit no longer jumps
 
 You change no code, and every named tree is the same as before.

@@ -144,7 +144,7 @@ fn a_cone_keeps_its_place_from_year_to_year() {
             let grows = |tree: &Tree| -> usize {
                 let tips = tree.blooms.iter().map(|b| {
                     let key = tree.nodes[b.node as usize].identity.birth_order();
-                    super::twig_share(p.stay(), key)
+                    crate::pipeline::foliage::bloom_params::twig_share(p.stay(), key)
                 });
                 tips.filter(|&share| share > 0.).count()
             };
@@ -202,7 +202,7 @@ fn cones_move_to_the_limbs_by_degree() {
             .iter()
             .map(|b| tree.nodes[b.node as usize].identity.birth_order());
         let twigs = tips
-            .filter(|&key| super::twig_share(p.stay(), key) > 0.)
+            .filter(|&key| crate::pipeline::foliage::bloom_params::twig_share(p.stay(), key) > 0.)
             .count();
         [twigs as f64, on_limbs(&tree).len() as f64]
     };
