@@ -81,12 +81,16 @@ pub(super) fn mean_primary(reach: f64) -> f64 {
     REACH * reach
 }
 
+/// The longest shoot of a limb, as a share of its reach.
+pub(super) fn longest() -> f64 {
+    REACH * (3. - 2. * WEAKEST[0])
+}
+
 /// The farthest a limb's twigs get from it, as a share of its reach: the
 /// strongest shoot, the strongest fork off its end and spur off that one's.
 pub(super) fn farthest() -> f64 {
-    let most = 3. - 2. * WEAKEST[0];
     let fork = FORK * (1. - SPENT);
-    REACH * most * (1. + fork + fork * fork)
+    longest() * (1. + fork + fork * fork)
 }
 
 #[cfg(test)]

@@ -64,6 +64,11 @@
 /canopy/outward = 0.26
 /canopy/upward = 0.24
 /canopy/shootRadius = 0.01
+# A pair of leaves every 30 mm of a year's growth: "Branch internode length:
+# 3 to 4 cm" ('ARJOS1', https://patents.google.com/patent/US20200375078P1/en)
+# and "About 2 to 4 cm on main branches" ('Ryusen',
+# https://patents.google.com/patent/USPP18501P2/en).
+/skeleton/twigs/twig/internodeLength = 0.03
 
 # Smooth olive grey bark over warm young stems.
 /material/barkRed = 0.16

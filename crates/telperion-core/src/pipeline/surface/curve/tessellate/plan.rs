@@ -21,6 +21,7 @@ use crate::{
     pipeline::surface::{
         buttress,
         curve::{Curve, CurveCluster, CurvePoint, LEVELS},
+        twig_joint::{Shoot, SMOOTH},
     },
     Error, Result,
 };
@@ -289,10 +290,16 @@ impl Curve {
             stretch_pieces.push(pieces);
         }
         let resolved_at = |p: &CurvePoint| p.radius * viewer.pixels_at(p.centre) * (0.5 / error);
-        let joints = (fine && shoot && self.joints > 0.).then_some(shoot::Joints {
+        let points = self.run_points(run);
+        let joints = (fine && shoot && self.joints.high > 0.).then_some(shoot::Marked {
+            law: self.joints,
+            shoot: Shoot {
+                foot: points[0].along,
+                end: points[points.len() - 1].along,
+                whole: !run.cut,
+            },
             from: f64::NEG_INFINITY,
             to: f64::INFINITY,
-            apart: self.joints,
         });
         // A point between two spans is shaped the same from both its sides.
         let station = |r: &mut Ring, g: usize| {
@@ -355,7 +362,7 @@ impl Curve {
             // A joint hidden in the bearer or drawn out into the bud has none.
             let joints = joints
                 .filter(|_| rho.max(rho1) > 2.)
-                .map(|all| shoot::Joints {
+                .map(|all| shoot::Marked {
                     from: if start > 0. {
                         a.along + start * ds
                     } else {
@@ -468,14 +475,10 @@ impl Curve {
             if self.carries_relief(run) && c.largest_radius > 0.025 {
                 d.relief += span[last].along - span[0].along;
             }
-            if self.joints > 0. && !run.root && !run.trunk {
+            if self.joints.high > 0. && !run.root && !run.trunk && span[last].radius < SMOOTH[1] {
                 let long = span[last].along - span[0].along;
-                let thin = span[last].radius < shoot::RINGED;
-                d.joints += if thin {
-                    (long / self.joints) as u64 + 2
-                } else {
-                    0
-                };
+                let ends = [c.first == run.first, c.first + c.count == run.first + run.count];
+                d.joints += self.joints.most(long, ends.map(u64::from).iter().sum());
             }
             let mut worst = 0.0_f64;
             for k in 0..LEVELS {
@@ -807,7 +810,7 @@ impl Demand {
         let relief = (2.0 * self.relief / (1.5 * spacing)).ceil() as u64;
         let relief = relief.min(self.stretches * MOST_PIECES as u64);
         // A joint shows once its shoot is resolved.
-        let near = shoot::RINGED * pixels * (0.5 / error) > 2.0;
+        let near = SMOOTH[1] * pixels * (0.5 / error) > 2.0;
         let joints = if near { self.joints * shoot::MARKS } else { 0 };
         let rings = self.shaped + cut + self.clusters + relief + joints;
         let sides = u64::from(if relief > 0 { RELIEF_SIDES } else { MOST_SIDES });

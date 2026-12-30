@@ -103,11 +103,27 @@ fn broad_axis(traits: &Traits, k: usize) -> f64 {
     (0.032 * k as f64).min(super::twig_steer::spray_run(traits))
 }
 
-/// How far apart the joints of a shoot stand, in metres: its leaves' spacing
-/// on the straight wood it has. It reads the parameters alone, so a tree's
-/// joints keep their place as it ages.
-pub(crate) fn joint_spacing(traits: &Traits) -> f64 {
-    broad_axis(traits, 1)
+/// Where the joints of `crown`'s shoots stand. An internode is as long as the
+/// species' row says, and a shoot the grower lays whole is one year's. A
+/// blade a tenth round is a needle, which stands anywhere along its shoot.
+pub(crate) fn joints(
+    crown: &super::CarriedCrown,
+    twig: &crate::pipeline::foliage::TwigPlacement,
+    plan: &crate::pipeline::PlanInput,
+) -> crate::pipeline::Joints {
+    let traits = &crown.traits;
+    let scale = if crown.scale > 1e-6 { crown.scale } else { 1. };
+    let round = plan.element.section_roundness.max(plan.element.active_appression());
+    let year = traits.extension_m(1., traits.twig_reach_m / 0.85) * super::strength::longest();
+    crate::pipeline::Joints {
+        apart: twig.internode_length * scale,
+        year: year * scale,
+        turn: twig.turn,
+        paired: plan.canopy.opposite_leaves.clamp(0., 1.),
+        // Closer than a scar is long, joints are no longer told apart.
+        high: (1. - round / 0.1).clamp(0., 1.)
+            * smoothstep(0.003, 0.006, twig.internode_length),
+    }
 }
 
 /// How densely a shoot of needles is set, from its area over a needle's.

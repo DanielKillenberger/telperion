@@ -1,7 +1,7 @@
 //! Topological metadata shared by the two uploads. References are one-based
 //! point offsets. Bit 31 marks a living end. Bit 30 marks a reversed
 //! continuation. GPU point addresses need at most 29 bits (8 words each).
-use super::super::super::twig_joint;
+use super::super::super::twig_joint::{self, Joints, Shoot, LONGEST};
 use super::{plan::hermite, tangent, Curve, CurvePoint, Ring, Vec3};
 use crate::math::{smoothstep, Transcendental};
 
@@ -312,44 +312,62 @@ pub(super) fn shape(
     r.form = [w, dw];
 }
 
-/// The thickest shoot that shows its joints, and the rings each takes.
-pub(super) const RINGED: f64 = twig_joint::WOODY;
+/// The rings each joint takes.
 pub(super) const MARKS: u64 = twig_joint::MARKS.len() as u64;
 
-/// The stretch of a span, in metres along the wood, on which its joints raise
-/// their rings, and how far apart they stand.
+/// The joints of one shoot, and the stretch of a span, in metres along the
+/// wood, on which they show.
 #[derive(Clone, Copy)]
-pub(super) struct Joints {
+pub(super) struct Marked {
+    pub law: Joints,
+    pub shoot: Shoot,
     pub from: f64,
     pub to: f64,
-    pub apart: f64,
 }
 
-impl Joints {
+impl Marked {
     /// The rings the near mesh is given so that each joint shows its own.
     pub fn marks<'a>(self, a: &'a CurvePoint, b: &'a CurvePoint) -> impl Iterator<Item = f64> + 'a {
         let ds = (b.along - a.along).max(1e-9);
-        let clear = twig_joint::half(a.radius.max(b.radius));
+        let clear = LONGEST;
         let (from, to) = (self.from.max(a.along - clear), self.to.min(b.along + clear));
-        twig_joint::between(from, to, self.apart).flat_map(move |at| {
-            let share = ((at - a.along) / ds).clamp(0., 1.);
-            let half = twig_joint::half(a.radius + (b.radius - a.radius) * share);
-            twig_joint::MARKS.map(|mark| (at + mark * half - a.along) / ds)
+        let joints = self.law.between(self.shoot, from, to);
+        joints.flat_map(move |joint| {
+            let share = ((joint.at - a.along) / ds).clamp(0., 1.);
+            let radius = a.radius + (b.radius - a.radius) * share;
+            let half = joint.half(radius);
+            let shown = twig_joint::MARKS.into_iter().filter(move |_| joint.shows(radius));
+            shown.map(move |mark| (joint.at + mark * half - a.along) / ds)
         })
     }
 
-    /// Raises the ring of the joint next to `r`, as far as its pixels show it.
+    /// Raises the mark of the joint next to `r`, as far as its pixels show it.
+    /// A leaf's scar stands on one side, which is a ring wider by half its
+    /// height and moved by as much.
     pub fn raise(self, r: &mut Ring, rho: f64) {
         let p = &mut r.point;
-        let at = twig_joint::nearest(p.along, self.apart);
-        let half = twig_joint::half(p.radius);
-        if at - half < self.from || at + half > self.to {
+        let (from, to) = (p.along - LONGEST, p.along + LONGEST);
+        let off = |j: &twig_joint::Joint| (j.at - p.along).abs();
+        let near = self.law.between(self.shoot, from, to);
+        let Some(joint) = near.min_by(|a, b| off(a).total_cmp(&off(b))) else {
+            return;
+        };
+        let half = joint.half(p.radius);
+        if joint.at - half < self.from || joint.at + half > self.to {
             return;
         }
         let shown = smoothstep(2., 8., rho);
-        let [high, slope] = twig_joint::ring(p.radius, p.along - at);
-        p.radius += shown * high;
-        r.slope += shown * slope;
+        let rise = joint.rise(&self.law, p.radius, p.along).map(|v| v * shown);
+        let around = if joint.ring { 1. } else { self.law.paired };
+        let [all, one] = [0.5 + 0.5 * around, 0.5 - 0.5 * around];
+        p.radius += all * rise[0];
+        r.slope += all * rise[1];
+        let (sin, cos) = joint.side.sin_cos_fixed();
+        let side = p.normal * cos + p.binormal * sin;
+        p.centre += side * (one * rise[0]);
+        let axis = (tangent(p) + side * (one * rise[1])).normalized();
+        p.normal = (p.normal - axis * p.normal.dot(axis)).normalized();
+        p.binormal = axis.cross(p.normal);
     }
 }
 

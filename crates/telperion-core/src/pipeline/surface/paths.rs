@@ -12,7 +12,7 @@ pub(super) struct Run {
     /// Index in Paths::nodes of the parent ring this socket follows.
     pub socket: usize,
 }
-pub(super) struct Paths {
+pub(crate) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
     /// How far from where it grew each run's joint is drawn
@@ -33,6 +33,24 @@ pub(super) struct Paths {
     pub node_to_path: Vec<usize>,
 }
 impl Paths {
+    /// The runs `tree`'s wood is drawn as, known by its nodes.
+    #[cfg(feature = "geometry")]
+    pub(crate) fn of(tree: &Tree) -> Result<Self> {
+        paths_with(tree, true)
+    }
+
+    /// The run node `node` lies on, past its foot.
+    #[cfg(feature = "geometry")]
+    pub(crate) fn run_of(&self, node: usize) -> usize {
+        self.node_to_path[node]
+    }
+
+    /// The nodes of run `id`, from the one it starts at on its bearer.
+    #[cfg(feature = "geometry")]
+    pub(crate) fn path(&self, id: usize) -> &[usize] {
+        &self.nodes[self.runs[id].start..self.runs[id].end]
+    }
+
     /// Map sample indices to bearing edges once per run. A buried foot
     /// precedes the trunk's first node. Root runs have no path nodes.
     pub fn straight_edges(&self, id: usize, samples: usize) -> impl Fn(usize) -> bool + '_ {

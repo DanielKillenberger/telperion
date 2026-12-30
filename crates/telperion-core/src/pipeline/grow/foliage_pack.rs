@@ -281,7 +281,7 @@ pub fn place_carried_sprays(
     let has_sky = tree.has_sky_visibility();
     let budding = axils.is_some();
     // A needle stands along its shoot, a leaf at a joint of it.
-    let joints = seat::Joints::of(tree, 1. - tile)?;
+    let joints = seat::Seats::of(tree, 1. - tile)?;
     let empty = |leaves: usize| {
         let cohort = resolve_cohort.then_some(leaf::Cohort {
             mixed,
@@ -309,6 +309,7 @@ pub fn place_carried_sprays(
         } else {
             base_p_eff + spray_flatten * (1.0 - base_p_eff)
         };
+        let row = &mut seat::Row::default();
         let phi_bearer = if opp > 0.0 {
             unit_f64(key_mix(b.seg_key, TAG_LEAF, 777, 0)) * std::f64::consts::TAU
         } else {
@@ -435,19 +436,19 @@ pub fn place_carried_sprays(
             }
             // Leaves in two ranks keep them.
             let free = 1. - p_eff;
-            let mut about = 0.;
-            if shoot.seats().next().is_none() {
-                (p, about) = joints.seat(sp.node, p);
-            }
             if leaves == 1 && fell(p) {
                 continue;
+            }
+            let (mut about, mut node) = (0., sp.node);
+            if shoot.seats().next().is_none() {
+                let seat = joints.seat(row, sp.node, p);
+                (p, about, node) = (seat.at, seat.turn, seat.node);
             }
             // The leaves of a shoot of this size that the saw left.
             let standing = |sc: f64| match sawn && shoot.seats().next().is_some() {
                 true => {
                     let on = (end - start).normalized() * (axis_length * sc);
-                    let at = |along: f64| joints.seat(sp.node, p + on * along).0;
-                    shoot.seats().filter(|seat| !fell(at(seat.along))).count()
+                    shoot.seats().filter(|seat| !fell(p + on * seat.along)).count()
                 }
                 false => leaves,
             };
@@ -524,10 +525,10 @@ pub fn place_carried_sprays(
                 let frame = twig.leaf(p, side, k, canopy);
                 if let Some(buds) = &mut placed.axils {
                     let [_, y, z] = frame;
-                    crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, z, y, 0.)?;
+                    crate::pipeline::foliage::axil(tree, buds, node, k, p, z, y, 0.)?;
                 }
                 if !omit || resolve_cohort {
-                    placed.put(p, frame, sc, k, sp.node, sky_vis, (shed, omit));
+                    placed.put(p, frame, sc, k, node, sky_vis, (shed, omit));
                 }
                 continue;
             }
@@ -549,8 +550,9 @@ pub fn place_carried_sprays(
             if let Some(buds) = &mut placed.axils {
                 // A shoot carries its first leaf pair across local X.
                 let first = shoot.seats().next().map_or(0., |s| s.along);
-                let (seat, _) = joints.seat(sp.node, p + tangent * (first * axis_length * sc));
-                crate::pipeline::foliage::axil(tree, buds, sp.node, k, seat, z_ax, x_ax, opp)?;
+                let own = p + tangent * (first * axis_length * sc);
+                let seat::Seat { node, at, .. } = joints.seat(row, sp.node, own);
+                crate::pipeline::foliage::axil(tree, buds, node, k, at, z_ax, x_ax, opp)?;
             }
             if omit && !resolve_cohort {
                 continue;
@@ -567,20 +569,20 @@ pub fn place_carried_sprays(
             };
             for (i, seat) in shoot.seats().enumerate() {
                 let own = p + tangent * (seat.along * axis_length * sc);
-                let (at, about) = joints.seat(sp.node, own);
                 let side = x_ax * seat.side.x + tangent * seat.side.y + z_ax * seat.side.z;
                 let omit = shed || !kept(i);
-                if fell(at) {
+                if fell(own) {
                     continue;
                 }
                 if omit && !resolve_cohort {
                     continue;
                 }
+                let seat::Seat { node, at, turn } = joints.seat(row, sp.node, own);
                 let key = leaf_key(k, i);
-                let side = seat::about(side, tangent, about * free);
+                let side = seat::about(side, tangent, turn * free);
                 let frame = twig.leaf(at, side, key, canopy);
                 let size = sc * seat.size;
-                placed.put(at, frame, size, key, sp.node, sky_vis, (shed, omit));
+                placed.put(at, frame, size, key, node, sky_vis, (shed, omit));
             }
         }
         Ok(())

@@ -296,10 +296,11 @@ pub struct Tree {
     pub(crate) basal_feet: Vec<(u32, Vec3)>,
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) stool_spread: f64,
-    /// How far apart the joints of its shoots stand, in metres of the drawn
-    /// tree; zero on one that carries no leafy shoots.
+    /// Where the joints of its shoots stand, in metres of the drawn tree;
+    /// dormant on one that carries no leafy shoots.
+    #[cfg(feature = "geometry")]
     #[cfg_attr(feature = "json", serde(skip))]
-    pub(crate) joints: f64,
+    pub(crate) joints: crate::pipeline::Joints,
     /// Continuous basal-clump maturity `∈ [0, 1]` computed from spring-weighted
     /// basal stem radii relative to structural collar wood radius prior to
     /// supernatural scaling (`None` when dormant or on hand-built trees).

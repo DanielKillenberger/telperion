@@ -31,6 +31,8 @@ use foliage::{plan, Element, Instances};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use input::grown_envelope;
 pub(crate) use input::{GrowInput, Inputs, PlanInput};
+#[cfg(feature = "geometry")]
+pub use surface::Joints;
 use surface::SurfaceMesh;
 
 /// How stages independent of each other are run. `Concurrent` falls back to
@@ -338,11 +340,10 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs, _request: Request) -> Res
     // The stem is drawn wider toward its foot, and its fibre lies on that.
     let drawn = inputs.plan.flare(tree);
     branching::clothe(tree, p, blade, &drawn)?;
-    let spacing = |c: &grow::CarriedCrown| {
-        let scale = if c.scale > 1e-6 { c.scale } else { 1. };
-        grow::spray::joint_spacing(&c.traits) * scale
-    };
-    tree.joints = tree.carried.as_ref().map_or(0., spacing);
+    #[cfg(feature = "geometry")]
+    if let (Some(crown), Ok(twig)) = (&tree.carried, &inputs.plan.twig) {
+        tree.joints = grow::joints(crown, twig, &inputs.plan);
+    }
     // Even a structure-only request reads this row, before leaf planning.
     if p.apical_tuft != 0. {
         foliage::canopy_rows(*p, None)?;

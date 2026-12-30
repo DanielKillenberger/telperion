@@ -99,7 +99,7 @@ pub(crate) use prickles::Prickles;
 #[cfg(feature = "geometry")]
 pub(crate) use prickles::FOOT as PRICKLE_FOOT;
 #[cfg(feature = "geometry")]
-pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
+pub(crate) use spray::{build_composite_spray, joints, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
 #[cfg(feature = "geometry")]

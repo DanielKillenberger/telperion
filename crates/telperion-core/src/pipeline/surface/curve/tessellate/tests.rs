@@ -1,5 +1,6 @@
 use super::*;
 use crate::pipeline::surface::curve::CurveRun;
+use crate::pipeline::surface::twig_joint::{Joints, Shoot};
 
 /// Pixels a metre spans at one metre for the stills: 720 rows under 38°.
 const PIXELS: f64 = 360.0 / 0.344_327_613_289_665_3;
@@ -1048,12 +1049,23 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
         ..a
     };
     let amp = shoot::strength(&a, &b, 32.);
-    let joints = shoot::Joints {
+    let joints = shoot::Marked {
+        law: Joints {
+            apart: 0.032,
+            year: 1.,
+            turn: 2.4,
+            paired: 1.,
+            high: 1.,
+        },
+        shoot: Shoot {
+            foot: 0.,
+            end: b.along,
+            whole: true,
+        },
         from: 0.1 * b.along,
         to: b.along,
-        apart: 0.032,
     };
-    let shaped = |t, joints: Option<shoot::Joints>| {
+    let shaped = |t, joints: Option<shoot::Marked>| {
         let mut ring = Ring {
             point: plan::hermite(&a, &b, t),
             slope: 0.,
@@ -1084,8 +1096,8 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
     // The near mesh has a ring on each joint, and one at each foot of it.
     let marks: Vec<f64> = joints.marks(&a, &b).filter(|t| *t > 0.1 && *t < 1.).collect();
     let stands = |t: &f64| sample(*t).point.radius / a.radius;
-    let peaks = marks.iter().filter(|t| (stands(t) - 1.2).abs() < 1e-9).count();
-    assert_eq!((marks.len(), peaks), (15, 3));
+    let peaks = marks.iter().filter(|t| (stands(t) - 1.25).abs() < 1e-9).count();
+    assert_eq!((marks.len(), peaks), (20, 4));
     let r = sample(0.55);
     let drift = r.point.centre.distance(plan::hermite(&a, &b, 0.55).centre);
     assert!((0.15..0.28).contains(&(drift / a.radius)));
@@ -1109,6 +1121,22 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
         let at = |theta| shoot::vertex(&r, theta, 0.);
         let direction = (at(1. + h).0 - at(1. - h).0).normalized();
         assert!(direction.dot(at(1.).1).abs() < 1e-6);
+    }
+    // One leaf's scar stands on its own side, and its bark still faces out.
+    let mut one = joints;
+    one.law.paired = 0.;
+    let peak = *marks.iter().find(|t| (stands(t) - 1.25).abs() < 1e-9).unwrap();
+    let scar = |t| shaped(t, Some(one));
+    let across = |t| scar(t).point.centre - shaped(t, None).point.centre;
+    assert!((across(peak).length() - 0.125 * a.radius).abs() < 1e-9);
+    for theta in [0., 1., 2.5, 4.] {
+        for t in [peak - 0.008, peak, peak + 0.005] {
+            let at = |t| shoot::vertex(&scar(t), theta, 0.);
+            let along = (at(t + h).0 - at(t - h).0).normalized();
+            // The ring's tilt and its slope are each exact, what they do to one
+            // another is not: it is under twelve degrees on the steepest flank.
+            assert!(along.dot(at(t).1).abs() < 0.2);
+        }
     }
 }
 

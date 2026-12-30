@@ -50,6 +50,8 @@ mod vascular_tests;
 #[cfg(feature = "geometry")]
 pub use shoulders::CambialSite;
 #[cfg(feature = "geometry")]
+pub use twig_joint::Joints;
+#[cfg(feature = "geometry")]
 mod stool;
 use crate::catalogue::{bounded, input, value, Blend, Bounds as Rail, Site};
 pub use ages::BarkAges;
@@ -89,6 +91,8 @@ pub(crate) use outline::{entered, outline};
 use rings::Resweep;
 #[cfg(all(feature = "geometry", target_os = "linux", target_arch = "x86_64"))]
 use rings::Swept;
+#[cfg(feature = "geometry")]
+pub(crate) use paths::Paths;
 #[cfg(feature = "geometry")]
 pub(crate) use rings::{distances, drawn_from_with_extra, rings_with_extra, Rings, Sweep};
 #[cfg(all(test, feature = "geometry"))]
