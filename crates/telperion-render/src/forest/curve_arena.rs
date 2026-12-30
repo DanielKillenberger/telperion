@@ -22,7 +22,7 @@ pub(crate) use pack::{
     pack_detail_tree_curve, pack_tree_curve, thinnest_far, trunk_line, trunk_top, CurvePage,
     CurvePointGpu, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES, WOOD_CURVE_MIN_RADIUS,
 };
-pub(in crate::forest) use pack::{FLAGS_UNUSED, FLAG_TRUNK_COLLARS};
+pub(in crate::forest) use pack::{FLAGS_UNUSED, FLAG_BY_SAW, FLAG_SAWN, FLAG_TRUNK_COLLARS};
 
 use telperion_core::surface::Bounds;
 #[cfg(test)]

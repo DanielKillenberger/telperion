@@ -740,15 +740,14 @@ var<private> saw_end: bool = false;
 // `SAWN_FLUSH` in `chart.wgsl`.
 const SAWN_FLUSH: f32 = 126.0 / 127.0;
 
-// Finds the saw's plane from the limb's last span, a few after this one. Where
+// Finds the saw's plane from the limb's last span, a few after this one. A tree
+// that marks a span of a limb without one is refused as it is read. Where
 // two limbs share a cut the thinner lies up to 4 mm deeper, so that the stouter
 // hides it where they meet, and neither flickers.
 fn find_saw(job: CurveJob, segment: u32) {
     var k = segment;
     while (k + 1u < job.seg_count && (job_segment(job, k).flags & FLAG_SAWN) == 0u) { k++; }
-    let last = job_segment(job, k);
-    if ((last.flags & FLAG_SAWN) == 0u) { return; }
-    let at = last.p0;
+    let at = job_segment(job, k).p0;
     let end = load_point(at);
     let past = load_point(at + 1u);
     saw_normal = past.normal;
