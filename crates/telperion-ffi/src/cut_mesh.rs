@@ -59,7 +59,7 @@ pub(crate) struct Cut {
     /// What a piece is parted into its stems by.
     pub(crate) fell: Option<Fell>,
     /// The capsules down to its twigs, for the pieces that come off it yet.
-    fine: Option<Vec<TelperionCapsule>>,
+    pub(crate) fine: Option<Vec<TelperionCapsule>>,
     /// Of a mesh of twigs that fall each by itself, how they do.
     loose: Vec<LooseTwig>,
 }
@@ -73,7 +73,7 @@ pub(crate) struct Fell {
     /// Of each end how many limbs bear its own in turn.
     order: Vec<u32>,
     /// Capsules down to its twigs, for stems of thin wood.
-    fine: Vec<TelperionCapsule>,
+    pub(crate) fine: Vec<TelperionCapsule>,
 }
 
 impl Cut {

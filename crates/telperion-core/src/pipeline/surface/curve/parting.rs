@@ -183,9 +183,9 @@ impl Curve {
             }
             while let Some(run) = line.pop() {
                 let stood = before.get(run).copied().unwrap_or(f64::INFINITY);
-                out.kept[run] = if let Some(foot) = self.past(run, region, &out) {
-                    out.feet.extend(foot.filter(|foot| foot.along < stood));
-                    foot.map_or(f64::NEG_INFINITY, |foot| foot.along.min(stood))
+                out.kept[run] = if let Some((stays, foot)) = self.past(run, region, stood, &out) {
+                    out.feet.extend(foot);
+                    stays
                 } else {
                     let end = self.entry(run, region).filter(|end| end.along < stood);
                     out.ends.extend(end);
@@ -199,25 +199,48 @@ impl Curve {
         out
     }
 
-    /// Of a run that joins its bearer past where `cut` ended that: what stays,
-    /// if any does. Such a one may start on this side of the cut all the same,
-    /// within a bearer that leans. Where it then comes through the bearer's own
-    /// face it is cut, and that face hides both its ends.
-    fn past(&self, run: usize, region: &Solid, cut: &Parting) -> Option<Option<LimbEnd>> {
-        let first = self.points[self.runs[run].first as usize].along;
+    /// Of a run that `stood` so far and joins its bearer past where that ends:
+    /// how far it stays, and where `cut` ends it. Such a one may start on this
+    /// side of the cut all the same, within a bearer that leans. Where it then
+    /// comes through the bearer's own face it is cut, and that face hides both
+    /// its ends.
+    fn past(
+        &self,
+        run: usize,
+        region: &Solid,
+        stood: f64,
+        cut: &Parting,
+    ) -> Option<(f64, Option<LimbEnd>)> {
+        const FALLS: f64 = f64::NEG_INFINITY;
+        let points = self.run_points(&self.runs[run]);
         let bearer = self.runs[run].parent;
+        let first = points[0].along;
         let kept = *cut.kept.get(bearer as usize).filter(|&&k| k < first)?;
-        if kept == f64::NEG_INFINITY || cut.feet.iter().any(|foot| foot.run == bearer) {
-            return Some(None);
+        if kept == FALLS || cut.feet.iter().any(|foot| foot.run == bearer) {
+            return Some((FALLS, None));
         }
-        // Without a new end an earlier cut ended the bearer, and what that one
-        // left of this stands.
-        let face = cut.ends.iter().rev().find(|end| end.run == bearer)?;
+        let Some(face) = cut.ends.iter().rev().find(|end| end.run == bearer) else {
+            // An earlier cut ended the bearer, whose face hides what is left.
+            return Some((stood, None));
+        };
+        let SawPlane { normal, offset } = face.plane;
         let foot = self.entry(run, region).filter(|end| {
-            let hidden = end.centre.distance(face.centre) + end.radius < face.radius;
-            end.met > first && end.plane == face.plane && hidden
+            let mut pairs = points.array_windows();
+            pairs
+                .find(|[_, b]| end.along <= b.along)
+                .is_some_and(|[a, b]| {
+                    let way = (b.centre - a.centre).normalized();
+                    // A limb that slants comes through longer than it is wide.
+                    let reach = end.radius / way.dot(normal);
+                    let hidden = end.centre.distance(face.centre) + reach < face.radius;
+                    points[0].centre.dot(normal) < offset && end.plane == face.plane && hidden
+                })
         });
-        Some(foot)
+        Some(match foot {
+            Some(foot) if foot.along < stood => (foot.along, Some(foot)),
+            Some(_) => (stood, None),
+            None => (FALLS, None),
+        })
     }
 
     /// Where a run first enters `region`.

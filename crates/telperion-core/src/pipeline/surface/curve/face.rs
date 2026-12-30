@@ -316,7 +316,7 @@ impl CutShape {
     /// face, and how far along it from the plane: all of it ends as high as the
     /// face stands there.
     pub(crate) fn within(&self, at: Vec3, way: Vec3) -> (Self, f64) {
-        let out = (at.distance(self.centre) / self.radius).min(1.0);
+        let out = at.distance(self.centre) / self.radius;
         let pixel = 0.6 * self.marks.finest(FACE_SPACING);
         let up = self.mark(self.place(self.level(at)), out, pixel).up;
         let up = up * self.axis.dot(self.normal) / way.dot(self.normal);

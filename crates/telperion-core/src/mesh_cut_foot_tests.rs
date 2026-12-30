@@ -134,6 +134,19 @@ fn a_foot_left_in_the_stump_stays_there() {
             assert_eq!(once.kept[run], f64::NEG_INFINITY, "{run}");
         }
     }
+    // A cut into it alone finds it inside the stump, whose bark stands.
+    let foot = once.feet[0];
+    let start = &curve.points[curve.runs[foot.run as usize].first as usize];
+    let (low, high) = (start.centre.y + 0.005, foot.centre.y - 0.005);
+    let beside = foot.centre.x + 0.001;
+    let planes = [
+        ([0.0, low, 0.0], [0.0, -1.0, 0.0]),
+        ([0.0, high, 0.0], [0.0, 1.0, 0.0]),
+        ([beside, 0.0, 0.0], [-1.0, 0.0, 0.0]),
+    ];
+    let into = curve.parting(&Solid::from_world([0.0; 3], 0.0, &planes), &once.kept);
+    assert!(into.ends.iter().all(|end| end.run != foot.run));
+    assert_eq!(into.kept[foot.run as usize], once.kept[foot.run as usize]);
     let higher = curve.parting(&above(3.0), &once.kept);
     assert_eq!(higher.kept, once.kept);
     // Cut under where it starts, it falls with the trunk.
@@ -163,5 +176,25 @@ fn what_stands_over_a_slab_sawn_out_falls() {
             }
         }
         assert!(over > 5, "{over} limbs over {low}");
+    }
+}
+
+/// One that comes through the face so flat that it would reach past its edge
+/// is not hidden there, and falls whole.
+#[test]
+fn a_shoot_too_flat_for_the_face_falls() {
+    let mut tree = oak();
+    let curve = &mut tree.mesh.curve;
+    let once = curve.parting(&above(OVER), &[]);
+    let (foot, trunk) = (once.feet[0], trunk(curve) as u32);
+    let face = once.ends.iter().find(|end| end.run == trunk).unwrap();
+    let out = |x: f64, y: f64| Vec3::new(face.centre.x + x, OVER + y, face.centre.z);
+    let first = curve.runs[foot.run as usize].first as usize;
+    for (rise, hidden) in [(0.05, true), (0.005, false)] {
+        curve.points[first].centre = out(0.01, -rise);
+        curve.points[first + 1].centre = out(0.11, rise);
+        let parting = curve.parting(&above(OVER), &[]);
+        assert_eq!(parting.is_foot(foot.run), hidden, "it rises {rise} m");
+        assert_eq!(parting.kept[foot.run as usize].is_finite(), hidden);
     }
 }

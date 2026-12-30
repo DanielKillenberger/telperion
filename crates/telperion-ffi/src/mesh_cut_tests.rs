@@ -335,16 +335,26 @@ fn a_foot_hidden_in_the_stump_is_parted_like_any_limb() {
     let grown = Grown::seeded("oregon-white-oak", &[], 25, 1);
     let whole = grown.seasonal();
     let halves = cut(&whole, &grown, &saw([0., 0.77, 0.], [0., -1., 0.])).unwrap();
-    let mut parted = 0;
-    for a in &halves[0].capsules {
-        for b in halves[1].capsules.iter().filter(|b| b.run_id == a.run_id) {
-            let reach = f64::from(a.radius.max(0.015) + b.radius.max(0.015));
-            let apart = between(vec(a.a), vec(a.b), vec(b.a), vec(b.b));
-            assert!(reach - apart < 1e-3, "{}: {} m", a.run_id, reach - apart);
-            parted += u32::from(a.run_id != 0);
+    let [stump, piece] = [0, 1].map(|k| halves[k].cut.as_ref().unwrap());
+    let fell = piece.fell.as_ref().unwrap();
+    assert!(!fell.parting.feet.is_empty(), "no shoot is hidden there");
+    for foot in &fell.parting.feet {
+        for half in &halves {
+            assert!(half.wood.runs.iter().any(|[run, _]| *run == foot.run));
         }
+        // Too thin for a collider of its own, but for those of a fallen stem.
+        let stump = stump.fine.iter().flatten().chain(&halves[0].capsules);
+        let mut there = 0;
+        for a in stump.filter(|c| c.run_id == foot.run) {
+            for b in fell.fine.iter().filter(|c| c.run_id == foot.run) {
+                let reach = f64::from(a.radius + b.radius);
+                let apart = between(vec(a.a), vec(a.b), vec(b.a), vec(b.b));
+                assert!(reach - apart < 1e-3, "{} m", reach - apart);
+                there += 1;
+            }
+        }
+        assert!(there > 0, "run {} has no colliders", foot.run);
     }
-    assert!(parted > 0, "no shoot is parted there");
     let [all, stump, log] = [&whole, &halves[0], &halves[1]].map(|half| mass(half));
     assert!((stump.mass_kg + log.mass_kg - all.mass_kg).abs() < 1e-6 * all.mass_kg);
 }
