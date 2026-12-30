@@ -93,9 +93,10 @@ impl Segment {
         self.drive + renewal * (draw - self.drive)
     }
 
-    pub fn extension(&self, traits: &Traits, mc: &super::ModelConstants) -> f64 {
+    /// `own` is the part of its age a trunk did not give it (`Hold`).
+    pub fn extension(&self, own: f64, traits: &Traits, mc: &super::ModelConstants) -> f64 {
         let drive = f64::from(self.drive) * traits.branch_activity();
-        let v = traits.vigor(self.pa, mc);
+        let v = traits.vigor_held(self.pa, own, mc);
         let gain = if self.order == 1 {
             // Winner-take-all primary scaffold race: vigorous primary boughs visibly
             // outgrow subordinate neighbors in both reach and pipe-model girth while
@@ -119,14 +120,15 @@ impl Segment {
     pub fn extension_with_reiter(
         &self,
         reit: f64,
+        own: f64,
         traits: &Traits,
         mc: &super::ModelConstants,
     ) -> f64 {
         if reit <= 0.0 || self.order == 0 {
-            return self.extension(traits, mc);
+            return self.extension(own, traits, mc);
         }
         let drive = f64::from(self.drive) * traits.branch_activity();
-        let v = traits.vigor(self.pa, mc);
+        let v = traits.vigor_held(self.pa, own, mc);
         let gain_lat = if self.order == 1 {
             let race = 0.54 - 0.24 * traits.whorl_strength;
             1.0 + race * drive * (0.65 + 0.35 * (1.0 - v))
@@ -571,7 +573,7 @@ pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
 
 /// Whether `s` carries its `parent`'s axis on: as its own bud's next piece, or
 /// as a sprout that repeats an axis a cut ended.
-fn carries_on(parent: &Segment, s: &Segment) -> bool {
+pub(super) fn carries_on(parent: &Segment, s: &Segment) -> bool {
     s.key == continuation_key(parent.key, s.birth_year)
         || (parent.flags & FLAG_SEVERED != 0 && s.order == parent.order)
 }

@@ -214,7 +214,7 @@ mod tests {
         kg / f64::from(WOOD_DENSITY)
     }
 
-    /// Two limbs of this birch leave its trunk below the saw.
+    /// Limbs of this birch leave its trunk below the saw, two of them over 1 kg.
     #[test]
     fn a_limb_beside_the_trunk_is_a_stem_of_its_own() {
         let curve = drawn(Preset::SilverBirch, 20.0);
@@ -222,7 +222,7 @@ mod tests {
         let stems = curve.stems(&parting, &[]);
         assert_eq!(
             [0.0, 1.0, 1e6].map(|least| stems.heavy(kg(least))),
-            [4, 3, 1]
+            [5, 3, 1]
         );
         for (run, &stem) in stems.of.iter().enumerate() {
             let kept = parting.kept[run];

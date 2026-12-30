@@ -3,6 +3,7 @@
 
 use super::arena::{Arena, Segment, FLAG_SEVERED};
 use super::damage::{margin, released};
+use super::hold;
 use super::light::{LightField, CELL};
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{whole_shoots, ModelConstants, Traits};
@@ -124,6 +125,7 @@ pub fn build_sink_candidates(
         let g_mid = traits.hydraulic_g(mid[2], mid_path, mc);
         let p_mid = summer.p_mid[i];
         let c_be_mid = summer.c_be_mid[i];
+        let held = hold::of(&summer.holds, i);
 
         // 1. Living terminal apex sink.
         if s.terminal_alive() {
@@ -135,7 +137,7 @@ pub fn build_sink_candidates(
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
             let c_be_tip =
                 traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap) - summer.shared_renewal[i];
-            let mut v_self = s.extension_with_reiter(reit, traits, mc);
+            let mut v_self = s.extension_with_reiter(reit, held.own, traits, mc);
             if s.order == 0 && traits.basal_stool_spread > 0. {
                 // A renewing crown divides apical vigour with its basal buds.
                 let renewal =
@@ -177,8 +179,10 @@ pub fn build_sink_candidates(
                     * (l_cap / traits.fine_shoot_len_m);
 
                 let pa_lat = traits.crown_lateral_pa(s.pa, stem_weight, tip[2], mc);
+                let lat_own = held.beyond(pa_lat - s.pa);
                 let (m_lat_cap, l_lat_full, _) = traits.lateral_burst_crown(
                     s.pa,
+                    lat_own,
                     traits.differentiation_eff(s.order, reit, mc),
                     stem_weight,
                     tip[2],
@@ -386,7 +390,14 @@ pub fn build_sink_candidates(
                     wake_ramp,
                     margin(p_wake, (by_wound, rate * traits.shoot_max_m), u_wake),
                 );
-                let v_epi = traits.vigor(pa_epi, mc) * share * f64::from(s.recruitment);
+                let set_back = if s.flags & FLAG_SEVERED != 0 {
+                    0.0
+                } else {
+                    pa_epi - s.pa
+                };
+                let v_epi = traits.vigor_held(pa_epi, held.beyond(set_back), mc)
+                    * share
+                    * f64::from(s.recruitment);
                 let l_cap_epi = traits.shoot_max_m
                     * v_epi
                     * g_mid

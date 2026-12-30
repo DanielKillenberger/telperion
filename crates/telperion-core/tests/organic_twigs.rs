@@ -1017,11 +1017,13 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // became a tenth over the 95,034, 318,320, 345,024 and 27,170 it has. The
     // control trees keep their old rows, and the caps that their maple, birch,
     // willow and spruce outgrew are 3.2% over what those have.
+    // The beech holds its trunk a little stronger since 30 Dec 2026: this one has
+    // 11,697 coarse points, and its cap is 3.2% over that.
     let catalogue = [
         (Preset::JapaneseMaple, 104_600, 350_200, 379_600, 29_900),
         (Preset::OregonWhiteOak, 36_800, 134_500, 177_500, 4_100),
         (Preset::SilverBirch, 54_300, 182_300, 218_400, 6_500),
-        (Preset::EuropeanBeech, 138_500, 383_000, 446_000, 11_500),
+        (Preset::EuropeanBeech, 138_500, 383_000, 446_000, 12_100),
         (Preset::WeepingWillow, 48_200, 170_600, 229_700, 7_000),
         (Preset::NorwaySpruce, 252_100, 781_100, 704_900, 74_000),
     ];

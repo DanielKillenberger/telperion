@@ -233,7 +233,7 @@
 /traits/wood/extinctionK = 0.52
 /traits/form/heightScale = 120.0
 /traits/form/shootMaxM = 0.67
-/traits/form/apicalControl = 0.05
+/traits/form/apicalControl = 0.2
 /traits/form/branchReadiness = 4.45
 /traits/form/paStepBranch = 0.28
 /traits/form/paAgingRate = 0.024

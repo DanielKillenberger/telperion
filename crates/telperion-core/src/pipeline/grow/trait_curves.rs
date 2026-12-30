@@ -150,6 +150,7 @@ impl Traits {
     }
 
     /// Continuous lateral burst `(m_exp, l_lat, t_attach_start)` for an apex flush.
+    /// `own` is the part of the laterals' age a trunk did not give them (`Hold`).
     /// Dormant (`whorl_strength <= 0`): alternate spiral branching.
     /// Active (`whorl_strength > 0`): smoothly blends leaders (`axis < pa_step_branch`) into
     /// radial annual whorls clustered at the flush apex, strictly monotone non-decreasing in `l_new`.
@@ -157,19 +158,29 @@ impl Traits {
     pub fn lateral_burst(
         &self,
         pa: f64,
+        own: f64,
         axis: f64,
         l_new: f64,
         l_cap: f64,
         g_val: f64,
         mc: &ModelConstants,
     ) -> (f64, f64, f64) {
-        self.lateral_burst_for_pa(pa + self.pa_step_eff(mc), axis, l_new, l_cap, g_val, mc)
+        self.lateral_burst_for_pa(
+            pa + self.pa_step_eff(mc),
+            own,
+            axis,
+            l_new,
+            l_cap,
+            g_val,
+            mc,
+        )
     }
 
     #[inline]
     fn lateral_burst_for_pa(
         &self,
         pa_lat: f64,
+        own: f64,
         axis: f64,
         l_new: f64,
         l_cap: f64,
@@ -179,7 +190,7 @@ impl Traits {
         if pa_lat >= 1.0 {
             return (0.0, 0.0, self.acrotony_start);
         }
-        let v_lat = self.vigor(pa_lat, mc);
+        let v_lat = self.vigor_held(pa_lat, own, mc);
         let l_alt =
             mc.lat_flush_ratio * self.shoot_max_m * v_lat * g_val * (l_new / l_cap.max(mc.eps_div));
         let m_alt = self.lateral_buds(l_new, v_lat);
@@ -321,6 +332,7 @@ impl Traits {
     pub fn lateral_burst_crown(
         &self,
         pa: f64,
+        own: f64,
         axis: f64,
         stem_weight: f64,
         tip_z: f64,
@@ -330,15 +342,15 @@ impl Traits {
         mc: &ModelConstants,
     ) -> (f64, f64, f64) {
         if self.crown_arrest <= 0.0 || stem_weight <= 0.0 {
-            return self.lateral_burst(pa, axis, l_new, l_cap, g_val, mc);
+            return self.lateral_burst(pa, own, axis, l_new, l_cap, g_val, mc);
         }
         let rel = self.crown_release_at(tip_z) * stem_weight;
         if rel <= 0.0 {
-            return self.lateral_burst(pa, axis, l_new, l_cap, g_val, mc);
+            return self.lateral_burst(pa, own, axis, l_new, l_cap, g_val, mc);
         }
         let pa_lat = self.crown_lateral_pa(pa, stem_weight, tip_z, mc);
         let (m_exp, mut l_lat, mut t_start) =
-            self.lateral_burst_for_pa(pa_lat, axis, l_new, l_cap, g_val, mc);
+            self.lateral_burst_for_pa(pa_lat, own, axis, l_new, l_cap, g_val, mc);
         if m_exp <= 0.0 && l_lat <= 0.0 {
             return (m_exp, l_lat, t_start);
         }
@@ -374,11 +386,14 @@ impl Traits {
 
     /// The traits in a year in which what stands around took the share `taken`
     /// of the sky from the stem: `apical_control` rises that far towards the
-    /// most a leader can hold back its side limbs. The same traits in the open.
+    /// most a leader can hold back its side limbs. A bough's own hold is left as
+    /// it was (`vigor_held`). The same traits in the open.
     pub(super) fn shaded(&self, taken: f64, mc: &ModelConstants) -> Self {
         let own = self.apical_control;
+        let shade_lift = taken * (mc.lam_clamp_hi - own).max(0.0);
         Self {
-            apical_control: own + taken * (mc.lam_clamp_hi - own).max(0.0),
+            apical_control: own + shade_lift,
+            shade_lift,
             ..*self
         }
     }

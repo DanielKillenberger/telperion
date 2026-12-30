@@ -23,6 +23,7 @@ pub use damage::CutOutcome;
 mod deficit;
 pub(crate) mod engine;
 pub(crate) mod foliage_pack;
+mod hold;
 mod lean_year;
 pub(crate) mod light;
 mod limb_account;
@@ -125,6 +126,8 @@ mod basitony_tests;
 mod bloom_light_tests;
 #[cfg(test)]
 mod crown_tests;
+#[cfg(test)]
+mod hold_tests;
 #[cfg(test)]
 mod leaf_shares_tests;
 #[cfg(test)]

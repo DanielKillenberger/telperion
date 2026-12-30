@@ -803,7 +803,7 @@ fn opposite_branching_preserves_180_pairing_under_ceiling_flattening() {
     }];
     let mut plan = Vec::new();
     let mut prop = Proposal::default();
-    plan_proposals_with_reiter(&mut plan, &segs, &[], &cands, 15, &t, &mc);
+    plan_proposals_with_reiter(&mut plan, &segs, &[], &[], &cands, 15, &t, &mc);
     build_proposal_with_reiter(
         &mut prop,
         &plan,
@@ -902,7 +902,7 @@ fn summit_fork_azimuth_is_continuous_across_phyllotaxis_wrap() {
         t.phyllotaxis_rad = 1.0 + f64::from(k) * 0.05;
         let mut plan = Vec::new();
         let mut prop = Proposal::default();
-        plan_proposals_with_reiter(&mut plan, &segs, &[], &cands, 20, &t, &mc);
+        plan_proposals_with_reiter(&mut plan, &segs, &[], &[], &cands, 20, &t, &mc);
         build_proposal_with_reiter(
             &mut prop,
             &plan,

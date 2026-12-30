@@ -251,11 +251,12 @@ fn brushing_a_twig_tip_turns_the_twig_from_its_foot_and_it_springs_back_to_rest(
     assert!(moved(&s, &tip).len() < 1e-3);
 }
 
-#[test]
-fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
-    let built = oak();
-    let mut s = solver(&built);
-    let all = points(&built, &s);
+/// What a blow of `speed` across the bough that bears the furthest twig does to
+/// that twig's tip: how far the bough carries it at the most, and frame by frame how far the twig then is
+/// from where its limb alone would carry it; and whether all comes to rest.
+fn struck(built: &mesh::TreeMesh, speed: f32) -> (f32, Vec<V3>, bool) {
+    let mut s = solver(built);
+    let all = points(built, &s);
     let (tip, _, _) = tip_and_brush(&s, &all);
     let mut bough = tip.limb as usize;
     while s.limbs[bough].order > 1 {
@@ -265,30 +266,56 @@ fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
     let dir = s.limbs[bough].dir;
     let transverse = dir.cross(V3(0., 1., 0.));
     let V3(x, y, z) = transverse.scale(1. / transverse.len());
-    s.apply_strike(bough as u32, 0.8, [x, y, z], 6.0, 0.0)
+    s.apply_strike(bough as u32, 0.8, [x, y, z], speed, 0.0)
         .expect("a blow with no cut");
-
-    // The twig against where its limb alone would carry it.
-    let (mut t, mut lag) = (0.0, Vec::new());
+    let (mut t, mut far, mut lag) = (0.0, 0.0f32, Vec::new());
     while s.touched() && lag.len() < 6000 {
         run_for(&mut s, &mut t, 1);
+        far = far.max(posed(&s, &tip).sub(v(tip.rest)).len());
         lag.push(drawn(&s, &tip).sub(posed(&s, &tip)));
     }
-    let first = *lag
-        .iter()
-        .max_by(|a, b| a.len().total_cmp(&b.len()))
-        .unwrap();
-    assert!(first.len() > 0.01, "the twig lags {} m", first.len());
-    let along: Vec<f32> = lag.iter().map(|g| g.dot(first) / first.len()).collect();
-    let back = along.iter().fold(0.0f32, |m, &a| m.min(a));
-    assert!(back < -0.2 * first.len(), "and overshoots, to {back} m");
-    let third = along.len() / 3;
-    let peak = |w: &[f32]| w.iter().fold(0.0f32, |m, a| m.max(a.abs()));
-    assert!(
-        peak(&along[2 * third..]) < 0.25 * first.len(),
-        "then settles"
-    );
-    assert!(!s.touched() && at_rest(&s, &all));
+    (far, lag, !s.touched() && at_rest(&s, &all))
+}
+
+/// A stout bough hardly moves under the blow that throws a slender one two
+/// metres, and a twig cannot lag behind a bough that stands still. So each is
+/// struck harder or softer by how far a blow of 6 carries it from the 60 cm that
+/// the middle one of these 24 oaks goes. A bough stiffens as it bends, so they
+/// then go 20 cm to 1.2 m, not 5 cm to 1.8 m.
+#[test]
+fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
+    const FAR: f32 = 0.6;
+    for seed in 1..=24 {
+        let built = oak_of(seed);
+        let (far, _, _) = struck(&built, 6.0);
+        let (went, lag, rests) = struck(&built, 6.0 * FAR / far);
+        let first = *lag
+            .iter()
+            .max_by(|a, b| a.len().total_cmp(&b.len()))
+            .unwrap();
+        println!(
+            "oak {seed}: the bough goes {far:.3} m at 6, then {went:.3} m, the twig lags {:.4} m",
+            first.len()
+        );
+        assert!(
+            first.len() > 0.01,
+            "{seed}: the twig lags {} m",
+            first.len()
+        );
+        let along: Vec<f32> = lag.iter().map(|g| g.dot(first) / first.len()).collect();
+        let back = along.iter().fold(0.0f32, |m, &a| m.min(a));
+        assert!(
+            back < -0.2 * first.len(),
+            "{seed}: and overshoots, to {back} m"
+        );
+        let third = along.len() / 3;
+        let peak = |w: &[f32]| w.iter().fold(0.0f32, |m, a| m.max(a.abs()));
+        assert!(
+            peak(&along[2 * third..]) < 0.25 * first.len(),
+            "{seed}: then settles"
+        );
+        assert!(rests, "{seed}");
+    }
 }
 
 #[test]

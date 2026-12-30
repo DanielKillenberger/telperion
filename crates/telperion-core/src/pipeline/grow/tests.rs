@@ -1136,7 +1136,7 @@ fn relay_walk_keeps_the_leader_and_recruits_a_weak_sister_first() {
                 let step = mc.relay_pa_frac * traits.pa_step_eff(&mc);
                 assert!((sister.pa - segs[trunk].pa - step).abs() < 1e-12);
                 assert!((f64::from(sister.recruitment) - fraction).abs() < 1e-6);
-                assert!(sister.extension(&traits, &mc) <= 1.4 * fraction + 1e-6);
+                assert!(sister.extension(0., &traits, &mc) <= 1.4 * fraction + 1e-6);
                 let idx = g
                     .arena
                     .segs

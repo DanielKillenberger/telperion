@@ -3,6 +3,7 @@
 use super::arena::{
     decussate_flags, Segment, FLAG_ALIVE, FLAG_DECUSSATE_MASK, FLAG_SEVERED, FLAG_TERMINAL_ALIVE,
 };
+use super::hold::{self, Hold};
 use super::mechanics::TrialSeg;
 use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, scale, sub, unit_f64, unit_or,
@@ -90,6 +91,7 @@ pub enum CandPlan {
         heading: V3,
         side: V3,
         pull: V3,
+        hold: Hold,
     },
 }
 
@@ -102,15 +104,18 @@ pub fn plan_proposals(
     traits: &Traits,
     mc: &ModelConstants,
 ) {
-    plan_proposals_with_reiter(plan, segs, &[], cands, year, traits, mc);
+    plan_proposals_with_reiter(plan, segs, &[], &[], cands, year, traits, mc);
 }
 
 /// Fills `plan` with one entry per candidate, reading optional basal
-/// reiteration state from `reiter` (empty when dormant).
+/// reiteration state from `reiter` (empty when dormant) and each piece's hold
+/// from `holds` (empty in the open).
+#[allow(clippy::too_many_arguments)]
 pub fn plan_proposals_with_reiter(
     plan: &mut Vec<CandPlan>,
     segs: &[Segment],
     reiter: &[f64],
+    holds: &[Hold],
     cands: &[SinkCandidate],
     year: u32,
     traits: &Traits,
@@ -237,6 +242,7 @@ pub fn plan_proposals_with_reiter(
                 heading: s.heading_v3(),
                 side: s.side_v3(),
                 pull: apex_pull(s, cand.grad_light, cand_reit, year, traits, mc),
+                hold: hold::of(holds, cand.seg_idx),
             },
         }
     }));
@@ -562,6 +568,7 @@ pub fn build_proposal_with_reiter(
                 heading,
                 side,
                 pull,
+                hold,
             } => {
                 let l_new = (s_scale * cand.ref_share * cand.l_cap).min(cand.l_cap);
                 if l_new < mc.min_flush_m {
@@ -720,6 +727,7 @@ pub fn build_proposal_with_reiter(
                 let axis = traits.differentiation_eff(s.order, cand_reit, mc);
                 let (m_exp, l_lat, t_start) = traits.lateral_burst_crown(
                     s.pa,
+                    hold.beyond(pa_lat - s.pa),
                     axis,
                     stem_weight,
                     base[2],

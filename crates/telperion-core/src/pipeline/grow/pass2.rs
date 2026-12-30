@@ -2,6 +2,7 @@
 //! bud decay, apex retirement, cohort aging, and shedding of limbs in debt.
 
 use super::arena::{mark_main_stem, Arena, Cohort, FlatCohorts, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+use super::hold::{self, holds, Hold};
 use super::light::LightField;
 use super::mechanics::AnnualSnapshot;
 use super::rng::{key_mix, unit_f64, V3};
@@ -129,6 +130,8 @@ pub struct SummerAssimilate {
     pub c_be_mid: Vec<f64>,
     pub shared_renewal: Vec<f64>,
     wall: Wall,
+    /// Each piece's hold where shade lifts the trunk's; empty in the open.
+    pub holds: Vec<Hold>,
     pub c_gross: f64,
     pub r_maint_due: f64,
     /// Shoots a lean year drops with all they carry; empty in any other year.
@@ -367,6 +370,11 @@ pub fn run_pass2a_summer_walled(
             *credit = 0.;
         }
     }
+    let holds = if traits.shade_lift > 0. {
+        holds(arena, &is_main, traits, mc)
+    } else {
+        Vec::new()
+    };
     SummerAssimilate {
         is_main,
         a_above_summer,
@@ -380,6 +388,7 @@ pub fn run_pass2a_summer_walled(
             strength: Wall::strength(apical_control),
             nearness,
         },
+        holds,
         c_gross,
         r_maint_due,
         lean_shed: Vec::new(),
@@ -489,8 +498,11 @@ pub fn run_pass2b_turnover(
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap);
-            let l_cap =
-                traits.extension_m(arena.segs[i].extension_with_reiter(reit, traits, mc), g_tip);
+            let own = hold::of(&summer.holds, i).own;
+            let l_cap = traits.extension_m(
+                arena.segs[i].extension_with_reiter(reit, own, traits, mc),
+                g_tip,
+            );
             // An apex that bears a rosette can replace its leaves without
             // extending the trunk. The bearer sink still pays for renewal.
             let renews = is_stem_apex && traits.rosette_leaf_cap > 0.;

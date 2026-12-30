@@ -4,6 +4,7 @@
 use super::arena::{
     flank_flags, merge_year_cohort, Arena, Cohort, FlatCohorts, Segment, FLAG_TERMINAL_ALIVE,
 };
+use super::hold::Hold;
 use super::mechanics::{
     solve_sections_into_scratch, AnnualSnapshot, SectionScratch, SectionSolve, SectionSummary,
 };
@@ -39,6 +40,7 @@ pub fn solve_and_select_proposal(
     snapshot: &AnnualSnapshot,
     segs: &[Segment],
     reiter: &[f64],
+    holds: &[Hold],
     base_leaf: &[f64],
     base_fvol: &[f64],
     mut base_sections: SectionSolve,
@@ -62,7 +64,7 @@ pub fn solve_and_select_proposal(
         leaf: leaf_buf,
         fvol: fvol_buf,
     } = scratch;
-    plan_proposals_with_reiter(plan, segs, reiter, cands, year, traits, mc);
+    plan_proposals_with_reiter(plan, segs, reiter, holds, cands, year, traits, mc);
     let plan: &[CandPlan] = plan;
 
     let mut best_s = 0.0f64;

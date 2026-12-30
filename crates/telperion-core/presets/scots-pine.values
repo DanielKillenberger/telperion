@@ -41,7 +41,7 @@
 /traits/form/heightScale = 66.0
 /traits/form/apicalControl = 0.48
 /traits/form/apicalRelax = 1.0
-/traits/form/branchReadiness = 5
+/traits/form/branchReadiness = 3.25
 /traits/form/paStepBranch = 0.238
 /traits/form/paAgingRate = 0.0082
 /traits/form/insertionRad = 1.0

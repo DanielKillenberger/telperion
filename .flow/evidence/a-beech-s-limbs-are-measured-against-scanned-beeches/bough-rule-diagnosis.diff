@@ -1,0 +1,90 @@
+diff --git i/crates/telperion-core/src/pipeline/grow/arena.rs w/crates/telperion-core/src/pipeline/grow/arena.rs
+index bb8ec0d74..ae23390b2 100644
+--- i/crates/telperion-core/src/pipeline/grow/arena.rs
++++ w/crates/telperion-core/src/pipeline/grow/arena.rs
+@@ -95,7 +95,7 @@ impl Segment {
+ 
+     pub fn extension(&self, traits: &Traits, mc: &super::ModelConstants) -> f64 {
+         let drive = f64::from(self.drive) * traits.branch_activity();
+-        let v = traits.vigor(self.pa, mc);
++        let v = traits.vigor_borne(self.pa, f64::from(self.order), mc);
+         let gain = if self.order == 1 {
+             // Winner-take-all primary scaffold race: vigorous primary boughs visibly
+             // outgrow subordinate neighbors in both reach and pipe-model girth while
+@@ -126,7 +126,7 @@ impl Segment {
+             return self.extension(traits, mc);
+         }
+         let drive = f64::from(self.drive) * traits.branch_activity();
+-        let v = traits.vigor(self.pa, mc);
++        let v = traits.vigor_borne(self.pa, f64::from(self.order), mc);
+         let gain_lat = if self.order == 1 {
+             let race = 0.54 - 0.24 * traits.whorl_strength;
+             1.0 + race * drive * (0.65 + 0.35 * (1.0 - v))
+diff --git i/crates/telperion-core/src/pipeline/grow/trait_curves.rs w/crates/telperion-core/src/pipeline/grow/trait_curves.rs
+index 50e46e808..183a34bce 100644
+--- i/crates/telperion-core/src/pipeline/grow/trait_curves.rs
++++ w/crates/telperion-core/src/pipeline/grow/trait_curves.rs
+@@ -179,7 +179,7 @@ impl Traits {
+         if pa_lat >= 1.0 {
+             return (0.0, 0.0, self.acrotony_start);
+         }
+-        let v_lat = self.vigor(pa_lat, mc);
++        let v_lat = self.vigor_borne(pa_lat, 1.0 + axis / self.pa_step_eff(mc).max(1e-9), mc);
+         let l_alt =
+             mc.lat_flush_ratio * self.shoot_max_m * v_lat * g_val * (l_new / l_cap.max(mc.eps_div));
+         let m_alt = self.lateral_buds(l_new, v_lat);
+@@ -368,6 +368,7 @@ impl Traits {
+         let lam = self.apical_control;
+         Traits {
+             apical_control: lam - relax * (lam - mc.lam_clamp_lo),
++            own_apical: lam - relax * (lam - mc.lam_clamp_lo),
+             ..*self
+         }
+     }
+@@ -377,6 +378,8 @@ impl Traits {
+     /// most a leader can hold back its side limbs. The same traits in the open.
+     pub(super) fn shaded(&self, taken: f64, mc: &ModelConstants) -> Self {
+         let own = self.apical_control;
++        static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++        let taken = if *OFF.get_or_init(|| std::env::var("RULE").is_ok_and(|v| v == "off")) { 0.0 } else { taken };
+         Self {
+             apical_control: own + taken * (mc.lam_clamp_hi - own).max(0.0),
+             ..*self
+diff --git i/crates/telperion-core/src/pipeline/grow/traits.rs w/crates/telperion-core/src/pipeline/grow/traits.rs
+index bbcfc129a..b566cb247 100644
+--- i/crates/telperion-core/src/pipeline/grow/traits.rs
++++ w/crates/telperion-core/src/pipeline/grow/traits.rs
+@@ -60,6 +60,7 @@ impl GrowthTraits {
+             height_scale: f.height_scale,
+             shoot_max_m: f.shoot_max_m,
+             apical_control: f.apical_control,
++            own_apical: f.apical_control,
+             branch_readiness: f.branch_readiness,
+             pa_step_branch: f.pa_step_branch,
+             pa_aging_rate: f.pa_aging_rate,
+@@ -269,6 +270,7 @@ pub struct Traits {
+     pub height_scale: f64,
+     pub shoot_max_m: f64,
+     pub apical_control: f64,
++    pub own_apical: f64,
+     pub branch_readiness: f64,
+     pub pa_step_branch: f64,
+     pub pa_aging_rate: f64,
+@@ -433,6 +435,17 @@ impl Traits {
+     pub fn lam_clamped(&self, mc: &ModelConstants) -> f64 {
+         self.apical_control.clamp(mc.lam_clamp_lo, mc.lam_clamp_hi)
+     }
++    /// Diagnosis only.
++    pub fn vigor_borne(&self, pa: f64, order: f64, mc: &ModelConstants) -> f64 {
++        static MODE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++        let spare = *MODE.get_or_init(|| std::env::var("RULE").is_ok_and(|v| v == "boughs"));
++        if !spare || order < 1.5 {
++            return self.vigor(pa, mc);
++        }
++        let own = Self { apical_control: self.own_apical, ..*self };
++        let bough = (pa - (order - 1.0) * self.pa_step_eff(mc)).clamp(0.0, 0.99);
++        own.vigor(pa, mc) * self.vigor(bough, mc) / own.vigor(bough, mc).max(1e-9)
++    }
+     #[inline]
+     pub fn vigor(&self, pa: f64, mc: &ModelConstants) -> f64 {
+         let lam = self.lam_clamped(mc);

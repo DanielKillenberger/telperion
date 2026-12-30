@@ -1,0 +1,35 @@
+{
+ "traits": {
+  "form": {
+   "wanderRadPerM": 0.07444,
+   "wanderHi": 1.07439,
+   "sympodialAbort": 0.05,
+   "sympodialOrderDecay": 0.11532,
+   "budStockPerM": 118.61687,
+   "budDecayRate": 0.06693,
+   "heightScale": 161.38771,
+   "shootMaxM": 0.74,
+   "apicalControl": 0.48083,
+   "apicalRelax": 0.69448,
+   "apicalRelaxHeightM": 22.0,
+   "branchReadiness": 3.0,
+   "paStepBranch": 0.13,
+   "paAgingRate": 0.008,
+   "insertionRad": 0.80433,
+   "insertionPaSlope": 0.60715,
+   "lateralAngleTarget": 0.4,
+   "lateralPitchHi": 0.96822,
+   "tropism": 0.66969,
+   "tropismHi": 0.55988,
+   "phototropism": 0.3,
+   "acrotonyStart": 0.0138,
+   "lateralPlanarity": 0.05,
+   "crownArrest": 0.7,
+   "basitony": 0.13213,
+   "boughUpturn": -0.11099,
+   "shootOrthotropy": 0.0,
+   "neighbourCloseness": 0.968,
+   "neighbourHeight": 0.65
+  }
+ }
+}

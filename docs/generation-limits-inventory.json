@@ -3883,6 +3883,30 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "The remainder of an axis at the end of its age is nothing, as in `vigor`. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "The remainder of an axis at the end of its age is nothing, as in `vigor`. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "The remainder of an axis at the end of its age is nothing, as in `vigor`. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": "if own < = 0 . 0 | | self . shade_lift < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "A trunk, and every axis in the open, takes the plain rule: the other gives the same there and costs more."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
     "site": ". min ( 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -10234,6 +10258,24 @@
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
     "reason": "The share of their length a year's shoots have between bud burst and full length; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/hold.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "How far a branch is a trunk is a share, from a bough at 0 to a trunk at 1. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/hold.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "How far a branch is a trunk is a share, from a bough at 0 to a trunk at 1. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/hold.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A branch born no older than its bearer owes it no age."
   },
   {
     "path": "crates/telperion-wasm/src/cut.rs",
