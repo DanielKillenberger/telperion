@@ -64,7 +64,7 @@ pub(crate) fn remember(family: &Family) -> Option<Remember> {
 /// birthday is in winter.
 pub(crate) fn springs(at: f64, p: &BloomParams) -> u32 {
     let (now, birthday) = (p.phase(at), p.phase(0.));
-    let year = at.floor() as u32 + u32::from(now < birthday);
+    let year = (at.floor() as u32).saturating_add(u32::from(now < birthday));
     year.saturating_sub(u32::from(closed(p, now)))
 }
 

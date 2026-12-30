@@ -58,6 +58,21 @@ fn a_year_plays_to_a_birthday_in_winter() {
     }
 }
 
+/// An age past every horizon is refused by name, up to the last year a count
+/// can hold and beyond it.
+#[test]
+fn an_age_no_tree_reaches_is_refused() {
+    let mut session = GrowthSession::begin(birthday(0.5, 0.)).unwrap();
+    for at in [12.75, 4294967295.75, 1e300, f64::INFINITY, f64::NAN] {
+        let refused = [session.grow_to(at).err(), session.drawn(at).err()];
+        for error in refused {
+            let named = matches!(error, Some(crate::Error::InvalidValue { field: "age", .. }));
+            assert!(named, "{at}: {error:?}");
+        }
+        assert_eq!(session.committed(), 0);
+    }
+}
+
 /// A birthday while the shoots lengthen: they go on from there.
 #[test]
 fn shoots_go_on_lengthening_over_a_birthday() {
