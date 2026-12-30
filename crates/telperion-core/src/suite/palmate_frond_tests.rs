@@ -1100,14 +1100,21 @@ fn a_small_leafed_hand_keeps_its_leaflets_on_its_rachis() {
 }
 
 /// A grown broadleaf carries the hands: the beech's own crown under seven
-/// leaflets draws the compound element, the same leaf area in fewer
-/// sprays, every one inside the box it is packed against.
+/// leaflets draws the compound element, in fewer sprays that cover as much
+/// (leaflets of a hand lie over one another), every one inside the box it is
+/// packed against.
 #[test]
 fn a_grown_broadleaf_carries_palmate_hands() {
     let _turn = crate::one_tree::turn();
     let mut f = Preset::EuropeanBeech.parameters();
     (f.skeleton.seed, f.age) = (3, 12.0);
     let (_, plain) = built(&f);
+    let covers = |f: &Family| {
+        let grown = crate::pipeline::executor::grow(f).unwrap();
+        let area = grown.expansion().unwrap().leaf_area().unwrap();
+        area.unwrap().cover
+    };
+    let apart = covers(&f);
     let c = &mut f.canopy;
     (c.leaflet_count, c.rachis_length) = (7.0, 0.1);
     (c.leaflet_fan_spread, c.leaflet_fan_arc) = (1.0, 180.0);
@@ -1120,12 +1127,12 @@ fn a_grown_broadleaf_carries_palmate_hands() {
     );
     let (few, many) = (hands.foliage.instances.len(), plain.foliage.instances.len());
     let leaf = |m: &TreeMesh| m.foliage.instances.len() as f64 * area(&m.foliage.element, 0);
-    let kept = leaf(&hands) / leaf(&plain);
-    println!("{many} sprays of beech leaves, {few} of palmate hands, {kept:.3} of the area");
+    let kept = covers(&f) * leaf(&hands) / (apart * leaf(&plain));
+    println!("{many} sprays of beech leaves, {few} of palmate hands, cover {kept:.3} as much");
     assert!(few > 50 && few < many, "{few} hands against {many} sprays");
     assert!(
         (0.85..1.15).contains(&kept),
-        "the hands carry {kept} of the leaf area"
+        "the hands cover {kept} of what the leaves do"
     );
     let leaves = &hands.foliage.instances;
     let clamped = leaves

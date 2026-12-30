@@ -64,6 +64,8 @@ export type WorkerRequest =
       readonly type: "refine";
       readonly jobId: number;
       readonly specId: number;
+      /** What the tree's last pack left for this one (`takeWidths`). */
+      readonly widths?: Float64Array;
       /** Grown again for this mesh only: the tree stands. */
       readonly again?: TreeHistory;
     }
@@ -110,6 +112,7 @@ export type WorkerResponse =
       readonly jobId: number;
       readonly buffer: ArrayBuffer;
       readonly age?: number;
+      readonly widths?: Float64Array;
     }
   | {
       readonly type: "grown";
@@ -124,6 +127,7 @@ export type WorkerResponse =
       readonly age: number;
       readonly packed: ArrayBuffer;
       readonly hero?: ArrayBuffer;
+      readonly widths?: Float64Array;
       /** Bytes of the worker's memory beyond the trees it holds. */
       readonly spare: number;
     }
@@ -194,13 +198,13 @@ function step(w: WebTreeWorker, msg: RequestOf<"step">): void {
 function pack(w: WebTreeWorker, { jobId, specId, pack, again }: RequestOf<"pack">): void {
   if (again) growAgain(w, specId, again);
   const packed = transferable(w.packTree(specId, pack.fullWood, pack.passing, pack.hero));
-  const refined = w.takeHero();
+  const refined = w.takeHero(), widths = w.takeWidths();
   const hero = refined && transferable(refined);
   const age = w.currentAge(specId);
   if (age === undefined) throw new Error(`Tree ${specId} was packed without a session`);
   if (again) w.release(specId);
   const spare = w.spare();
-  scope.postMessage({ type: "packed", jobId, age, packed, hero, spare }, hero ? [packed, hero] : [packed]);
+  scope.postMessage({ type: "packed", jobId, age, packed, hero, widths, spare }, hero ? [packed, hero] : [packed]);
 }
 
 /** A tree whole, or why it cannot go; no state where the worker lacks it. */
@@ -261,20 +265,21 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
       if (msg.type === "start") return scope.postMessage({ type: "started", jobId });
       if (msg.type === "take") return take(w, msg);
       let bytes: Uint8Array;
-      let age: number | undefined;
+      let age: number | undefined, widths: Float64Array | undefined;
       if (msg.type === "floor") {
         bytes = WebForestRenderer.landscapeFloorBytes(msg.count);
       } else if (msg.type === "refine") {
         if (msg.again) growAgain(w, msg.specId, msg.again);
-        bytes = w.refineHero(msg.specId);
+        bytes = w.refineHero(msg.specId, msg.widths);
         age = w.currentAge(msg.specId);
         if (msg.again) w.release(msg.specId);
       } else {
         bytes = w.growPacked(msg.specId, msg.familyJson);
+        widths = w.takeWidths();
         families.set(msg.specId, msg.familyJson);
       }
       const buffer = transferable(bytes);
-      scope.postMessage({ type: "mesh", jobId, age, buffer }, [buffer]);
+      scope.postMessage({ type: "mesh", jobId, age, widths, buffer }, [buffer]);
     })
     .catch((err: unknown) => {
       scope.postMessage({ type: "error", jobId, message: reason(err) });

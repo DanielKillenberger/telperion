@@ -36,6 +36,10 @@ pub(crate) struct SprayAxis {
     /// of the modelled leaf area they carry: short twigs have fewer leaves,
     /// never smaller ones.
     pub share: f64,
+    /// What a drawn leaf or needle shoot covers of its own leaf. The grower
+    /// counts leaf by what it covers, so where leaves lie over one another
+    /// more of them are drawn.
+    pub cover: f64,
 }
 
 impl Default for SprayAxis {
@@ -45,6 +49,7 @@ impl Default for SprayAxis {
             shoot: Shoot::default(),
             tile_share: 0.,
             share: 1.,
+            cover: 1.,
         }
     }
 }
@@ -67,6 +72,7 @@ impl SprayAxis {
             shoot,
             tile_share,
             share: super::spray::shoot_share(traits, element, ratio),
+            cover: 1.,
         }
     }
 }
@@ -193,6 +199,7 @@ pub fn place_carried_sprays(
         shoot,
         tile_share,
         share,
+        cover,
     }: SprayAxis,
     (canopy, height): (&CanopyParams, f64),
     reference: Reference,
@@ -214,7 +221,7 @@ pub fn place_carried_sprays(
         0. => 1.,
         seats => seats,
     };
-    let raw_elem_area = element_optical_area(element) * area / share;
+    let raw_elem_area = element_optical_area(element) * cover * area / share;
     let elem_area = if raw_elem_area > 1e-6 {
         raw_elem_area
     } else {

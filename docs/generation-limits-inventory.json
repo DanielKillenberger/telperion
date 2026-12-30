@@ -8226,6 +8226,18 @@
     "reason": "An ovary of one part has no second; the row adds one by degree."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": ". clamp ( 3 , 24 )",
+    "classification": "algorithm",
+    "reason": "How many sides a shoot is looked at from when the share of its leaf that it covers is measured: from fewer the more triangles it has. It decides how exactly that is measured, on 3 to 24 sides, and limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "How many sides a shoot is looked at from when the share of its leaf that it covers is measured: from fewer the more triangles it has. It decides how exactly that is measured, on 3 to 24 sides, and limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
     "site": ". truncate ( 2 * n )",
     "classification": "algorithm",
