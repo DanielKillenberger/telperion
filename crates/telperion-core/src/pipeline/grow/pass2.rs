@@ -489,8 +489,9 @@ pub fn run_pass2b_turnover(
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap);
-            let l_cap =
-                traits.extension_m(arena.segs[i].extension_with_reiter(reit, traits, mc), g_tip);
+            let l_cap = traits
+                .extension_m(arena.segs[i].extension_with_reiter(reit, traits, mc), g_tip)
+                * traits.axis_reach(arena.segs[i].order, reit);
             // An apex that bears a rosette can replace its leaves without
             // extending the trunk. The bearer sink still pays for renewal.
             let renews = is_stem_apex && traits.rosette_leaf_cap > 0.;

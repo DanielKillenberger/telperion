@@ -240,6 +240,8 @@ const HELD: &[&str] = &[
     "/skeleton/bias/supernatural/writheWavelength",
     // Every shipped preset's neighbours stand half as tall as it.
     "/traits/form/neighbourHeight",
+    // No shipped preset holds its side axes back yet.
+    "/traits/form/sideAxisReach",
     // No shipped preset keeps its dead limbs yet.
     "/traits/form/deadWoodYearsPerCm",
     // fn-384 Rung 2B: closed-loop physiology rows held constant across the 7

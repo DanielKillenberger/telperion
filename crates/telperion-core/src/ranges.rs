@@ -45,6 +45,10 @@ pub const fn default_reaction_strain() -> f64 {
 pub const fn default_neighbour_height() -> f64 {
     0.5
 }
+/// A side axis nothing holds back grows as far as its vigour lets it.
+pub const fn default_side_axis_reach() -> f64 {
+    1.0
+}
 /// Two parts: a fork's primary and one sibling.
 pub const fn default_fork_ways() -> f64 {
     2.0

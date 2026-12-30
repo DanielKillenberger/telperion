@@ -4803,6 +4803,15 @@ How tall the neighbours stand that `neighbourCloseness` sets round the tree, as 
 - dormant: `neighbourCloseness` zero
 - blend: linear; tuning: none: The place a tree grew up in, set by eye and not a species' trait.
 
+### `/traits/form/sideAxisReach`
+
+How far a side axis can grow each year after its first, as a share of what it could were nothing above it: the hold the shoots above keep on it for life (apical control). At 1 it grows as far as its vigour lets it. The lower, the shorter the side branches of every order and the denser and narrower the crown on them, and the trunk's own growth is untouched. A branch that turns into a trunk of its own is let go by as much as it has turned.
+
+- real, share, [0.05, 1], default 1
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 57, as invalid value `sideAxisReach`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
 ### `/traits/form/primaryRadiusM`
 
 Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).

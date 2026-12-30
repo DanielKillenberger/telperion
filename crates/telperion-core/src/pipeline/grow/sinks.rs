@@ -143,7 +143,12 @@ pub fn build_sink_candidates(
                 v_self /= 1. + renewal * (1. - traits.apical_control);
             }
             let arrest = traits.bough_arrest(s) * (1.0 - reit);
-            let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * (1.0 - 0.2 * arrest);
+            let l_cap = traits.shoot_max_m
+                * v_self
+                * g_tip
+                * yr_mod
+                * (1.0 - 0.2 * arrest)
+                * traits.axis_reach(s.order, reit);
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));

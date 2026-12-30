@@ -11,6 +11,16 @@ impl Traits {
         self.shoot_max_m * vigor * light
     }
 
+    /// How far a standing axis grows in a year, as a share of what it could
+    /// were nothing above it. The trunk's own is whole, as is that of a branch
+    /// which has become (`reit` 1) a trunk itself.
+    pub(super) fn axis_reach(&self, order: u8, reit: f64) -> f64 {
+        if order == 0 {
+            return 1.;
+        }
+        self.side_axis_reach + (1. - self.side_axis_reach) * reit
+    }
+
     pub(super) fn lateral_buds(&self, length: f64, vigor: f64) -> f64 {
         self.branch_readiness * (length / self.shoot_max_m) * vigor
     }

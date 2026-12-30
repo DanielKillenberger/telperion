@@ -136,6 +136,12 @@ crate::catalogue::rows! {
             blend: Blend::Linear,
             dial: Dial::Excluded("The place a tree grew up in, set by eye and not a species' trait."),
         },
+        /// How far a side axis can grow each year after its first, as a share of what it could were nothing above it: the hold the shoots above keep on it for life (apical control). At 1 it grows as far as its vigour lets it. The lower, the shorter the side branches of every order and the denser and narrower the crown on them, and the trunk's own growth is untouched. A branch that turns into a trunk of its own is let go by as much as it has turned.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_side_axis_reach"))]
+        pub side_axis_reach: f64 = "sideAxisReach" "share" Bounds::closed(0.05, 1.0) => [Grow] {
+            wire: 536, check: value(Site::Traits, 57, "sideAxisReach"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
         pub primary_radius_m: f64 = "primaryRadiusM" "m" Bounds::closed(0.001, 1.0) => [Grow] {
             wire: 344, check: value(Site::Traits, 24, "primaryRadiusM"), growth: Growth::Same,
@@ -353,6 +359,7 @@ impl Default for FormTraits {
             twig_radial_scale: 0.0,
             neighbour_closeness: 0.1,
             neighbour_height: crate::ranges::default_neighbour_height(),
+            side_axis_reach: crate::ranges::default_side_axis_reach(),
             primary_radius_m: 0.006,
             secondary_growth: 1.0,
             cauline_frac: 1.0,

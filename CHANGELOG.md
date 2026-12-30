@@ -21,6 +21,14 @@ You change no code, unless you draw autumn through the C interface. Every named 
 - **A species is baked on the worker every time.** Until now a second Play in the editor baked it on the game thread, once the first Play's trees were gone.
 - **New in C: `telperion_start_threads(count)`** sets how many threads bake and cut. Until now it was one for every core of the computer, and a game that ran meanwhile had to wait for one. The plugin starts as many as Unreal has background workers, two fewer than the computer has threads, and they give way to the game.
 
+### A tree can hold its side branches back
+
+You change no code, and no tree changes until you ask for it.
+
+- **New: `/traits/form/sideAxisReach`** is how far a side branch grows each year, as a share of what it could were nothing above it. It was always all of it; that is the default, 1. Lower, side branches stay short and the crown narrower. With more side shoots (`branchReadiness`) it is also denser. A single trunk then rises higher.
+- **It acts from a branch's second year on, and never on the trunk.** A branch that takes over as a trunk is let go again.
+- A low value gives a tree that stands alone a cone for a crown.
+
 ### Neighbours can be taller
 
 You change no code, and no tree changes until you ask for it.
