@@ -37,3 +37,7 @@ Who asked: the host, 30 Dec 2026, on seeing an oak's stump from above.
 - **What lies near a saw is told by its place**, not by its distance along the limb: a limb can creep back under the plane (review, round 1).
 - **The search for a limb's saw stops at the limb's end** (review, rounds 2 and 3), so a wrong mark in a packed tree never puts a limb on another's saw. The host preferred a check as the tree is read. Near detail streams to the card unread, so its reader sees no limbs and that check would leave one of two ways open. The search runs once a marked span, not once a vertex, and costs one comparison more a step; an uncut tree has no marked span.
 - **Shadow.** The first pictures had a dark band across the stump. The coarse wood that casts far shadows ended square to the trunk, so its high edge stood over the face. Coarse tubes now end on the saw's plane too, in the forest and in the steps other engines get. The gathered twigs in that wood are wider than the twigs they stand for, and are held under the plane.
+
+## Outcome
+
+Delivered by #605 (`a005e8e60`), which carried #596. It was left in `open/` there and is closed with the text of 0.8.0 (#608).
