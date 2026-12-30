@@ -3,7 +3,7 @@
 Every tree is built by `telperion_core::pipeline`. Its stages are private to it, so a second chain outside the pipeline does not compile (fn-158; `docs/principles.md`, How they are held). What the pipeline exposes is what may be called:
 
 - **`pipeline::build(&Family, Request)`**, the one build, with its request and outputs. `pipeline::build_on_ground` accepts a local terrain height for spreading cane collars. `mesh::build` is the same build assembled into one mesh, and `mesh::drawn` is that mesh without the CPU wood surface, which is what the renderer uploads (fn-351). Both take the tree's box from the curve joined with the leaves' and flowers'.
-- **`mesh::GrowthSession`**, the same growth held between years: `begin` a family for the greatest age it will reach, `grow_to` a year, `drawn` or `mesh_with_detail` at any age within the last year grown, `cut` and `set_occluders` on the way. The browser's grow-in and play-the-year, the C interface and the native film tools grow through it.
+- **`mesh::GrowthSession`**, the same growth held between years: `begin` a family for the greatest age it will reach, `grow_to` a year, `drawn` or `mesh_with_detail` at any age within the last year grown, `tree` for the tree those are built from, `cut` and `set_occluders` on the way. The browser's grow-in and play-the-year, the C interface and the native film tools grow through it.
 - **`pipeline::executor`**, the grown tree and its expansion as tools and tests reach them. Its callers are the renderer's examples and tests and the core's own examples and tests.
 
 The first two are the native entry an engine links: `docs/native-entry.md` states its calls, what they return and what is promised.

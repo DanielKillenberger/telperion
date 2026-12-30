@@ -207,7 +207,7 @@ fn sources(root: &Path, at: &Path, out: &mut Vec<(String, String)>) {
 
 /// A path as the inventory writes it, whichever way this system parts one.
 fn inventoried(path: &Path) -> String {
-    path.to_str().unwrap().to_owned()
+    path.to_str().unwrap().replace('\\', "/")
 }
 
 fn test_module(path: &Path) -> bool {
@@ -282,7 +282,10 @@ fn generation_limits_are_classified() {
 #[test]
 fn a_path_reads_as_in_the_inventory_on_windows_too() {
     let windows = Path::new(r"crates\telperion-core\src\wind\wake.rs");
-    assert_eq!(inventoried(windows), "crates/telperion-core/src/wind/wake.rs");
+    assert_eq!(
+        inventoried(windows),
+        "crates/telperion-core/src/wind/wake.rs"
+    );
 }
 
 #[test]

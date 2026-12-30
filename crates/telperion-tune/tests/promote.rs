@@ -45,10 +45,7 @@ fn look_writes_head_as_the_overlay_the_studio_lays_over_its_preset() {
     let reply = root.tune(&["look", "s"]).ok();
     assert_eq!(reply["iter"], 1);
     assert_eq!(reply["url"], "http://localhost:5173/?look=s&seed=7");
-    assert!(reply["path"]
-        .as_str()
-        .unwrap()
-        .ends_with("apps/studio/looks/s.json"));
+    assert!(Path::new(reply["path"].as_str().unwrap()).ends_with("apps/studio/looks/s.json"));
 
     let look = root.json("apps/studio/looks/s.json");
     assert_eq!(look["schema"], "harness-look");
