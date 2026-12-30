@@ -15,7 +15,7 @@ Asked for by the host, 30 Dec 2026, after seeing the prototype beside today's fl
 - **R1:** A flower's coarsest level draws each petal as one triangle that covers what the two it had did, all from one shared foot, on a stalk and calyx that are one flat strip. Whether a flower takes this form follows from its petals: each must be two triangles on one edge from its foot. A corolla grown together and a cone keep the core's level. No species is named.
 - **R2:** While no petal can show, a tree that bears fruit draws a mesh without petals, with the same box and the same level distances. It never does so on a day a petal can show. A tree that flowers all year keeps its petals.
 - **R3:** On the day the mesh changes, the two meshes give the same picture, pixel for pixel but for noise.
-- **R4:** Changing the mesh stops no frame for several trees at once: one tree changes a frame, and trees are asked to change back a fortnight before they flower.
+- **R4:** Changing the mesh stops no frame for several trees at once: one tree changes a frame, and a tree has its petals a fortnight before and after they can show.
 - **R5:** In open bloom at 15 and 40 m, white highlights and hue hold against the level it replaces: mean colour within 2 of 255, and the share of bright pixels within a point.
 - **R6:** In motion, with the eye walking and wind in the crown, the flowers do not flicker more than before.
 - **R7:** The time of nine cherries of 40 years is measured before and after, in bloom and in fruit, at 15 and 40 m.
@@ -52,7 +52,7 @@ So a corner on every flower costs about 1.7 ms. The number of triangles and of p
 
 **Tried and dropped.** A flat face of five corners for the whole flower: cheaper still, but its petals no longer catch the sun one by one. Petals of one triangle with a foot each: four corners more for the same picture.
 
-**Changing the mesh of a tree of 123,000 flowers** makes that one frame about 20 ms longer. Nine trees in one frame made it 120 to 170 ms longer; one a frame, 10 to 25 ms each over nine frames. Hence R4. Measured at a load of 16 to 17. A season that runs asks a fortnight ahead, so no tree waits while its petals show. A season set back into bloom in one step asks all at once, and each tree then waits its turn, a frame a tree, without its petals.
+**Changing the mesh of a tree of 123,000 flowers** makes that one frame about 20 ms longer. Nine trees in one frame made it 120 to 170 ms longer; one a frame, 10 to 25 ms each over nine frames. Hence R4. Measured at a load of 16 to 17. A tree has its petals from a fortnight before they show to a fortnight after, so no season that runs, forwards or backwards, waits for them. A season set back into bloom in one step asks all at once, and each tree then waits its turn, a frame a tree, without its petals.
 
 **How large the one triangle is.** The petals grow until they cover, on average over all directions, what the two-triangle petals did. That is the measure the core's coarser levels are grown by. On the cherry it makes no visible difference to the two sizings tried before, the petal's surface and its area seen square on.
 

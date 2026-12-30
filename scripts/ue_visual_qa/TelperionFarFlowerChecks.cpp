@@ -198,6 +198,22 @@ namespace
         }
         CheckTurn(Stage, Trees, 0.5f, TEXT("four trees past their bloom"));
         CheckTurn(Stage, Trees, 0.0f, TEXT("  the same four set back into bloom at once"));
+        CheckTurn(Stage, Trees, 0.5f, TEXT("  and out of it again"));
+        // Half a year back a day at a time, so past the end of the bloom from the other side.
+        int32 Short = 0;
+        for (int32 d = 182; d >= 0; --d)
+        {
+            for (UTelperionTreeComponent* Tree : Trees)
+            {
+                Tree->SetSeason(d / 365.0f);
+            }
+            Stage.Frame();
+            for (const UTelperionTreeComponent* Tree : Trees)
+            {
+                Short += PetalsCanShow(*Tree) && CornersOf(*MeshOf(*Tree), 0).PetalTriangles == 0 ? 1 : 0;
+            }
+        }
+        Stage.Check(Short == 0, FString::Printf(TEXT("  a season that runs backwards never waits for their petals (%d times short)"), Short));
         Stage.Clear();
     }
 }

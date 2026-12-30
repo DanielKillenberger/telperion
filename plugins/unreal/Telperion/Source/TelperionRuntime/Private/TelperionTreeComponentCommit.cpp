@@ -372,8 +372,9 @@ void UTelperionTreeComponent::BindFruit()
 void UTelperionTreeComponent::ShowFlowerMesh()
 {
     // The renderer takes a component's every flower anew with another mesh, some 20 ms for 120,000 of them. So one tree
-    // changes a frame, and is asked to a fortnight before it flowers: a season that runs never waits for its petals.
-    constexpr float Ahead = 14.0f / 365.0f;
+    // changes a frame, and has its petals a fortnight before and after they show: a season that runs, forwards or back,
+    // never waits for them.
+    constexpr float Room = 14.0f / 365.0f;
     static uint64 ChangedFrame = 0u;
     if (!FlowerInstances)
     {
@@ -381,7 +382,7 @@ void UTelperionTreeComponent::ShowFlowerMesh()
     }
     const UStaticMesh* Shown = FlowerInstances->GetStaticMesh();
     const bool bYear = GeneratedFruitMesh && FruitTexture && bHasCachedSeasonState;
-    UStaticMesh* Due = !bYear || Fruit->PetalsWithin(CachedSeasonState.season_now, Ahead) ? GeneratedFlowerMesh : GeneratedFruitMesh;
+    UStaticMesh* Due = !bYear || Fruit->PetalsWithin(CachedSeasonState.season_now, Room) ? GeneratedFlowerMesh : GeneratedFruitMesh;
     // The mesh of a tree as it was before a build waits for nothing.
     const bool bOwn = Shown && (Shown == GeneratedFlowerMesh || Shown == GeneratedFruitMesh);
     if (Shown == Due || (bOwn && ChangedFrame == GFrameCounter))
@@ -394,7 +395,7 @@ void UTelperionTreeComponent::ShowFlowerMesh()
 
 FVector2D UTelperionTreeComponent::GetFruitDays() const
 {
-    return FruitGlide.IsValid() && bHasCachedSeasonState ? FruitGlide->DaysOff(CachedSeasonState.season_now) : FVector2D(365.0);
+    return FruitGlide.IsValid() && Fruit->Bears() && bHasCachedSeasonState ? FruitGlide->DaysOff(CachedSeasonState.season_now) : FVector2D(365.0);
 }
 
 void UTelperionTreeComponent::MoveFruit(float DeltaTime)

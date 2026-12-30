@@ -160,10 +160,10 @@ FLinearColor FTelperionFruit::Form(double Season) const
     return FLinearColor(View.load, View.scales_kept, PetalsWithin(Season, 0.0f) ? 1.0f : 0.0f, 0.0f);
 }
 
-bool FTelperionFruit::PetalsWithin(double Season, float Ahead) const
+bool FTelperionFruit::PetalsWithin(double Season, float Room) const
 {
     const float Since = Clock(Season).R;
-    return Since < View.lasts || Since > 1.0f - Ahead;
+    return Since < View.lasts + Room || Since > 1.0f - Room;
 }
 
 bool FTelperionFruit::Shows(double Season) const

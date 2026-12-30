@@ -34,8 +34,8 @@ public:
     FLinearColor Places(int32 From, int32 To, float Share) const;
     /** What the fruit weighs, how far its inner petals are its scales, and whether petals can show at `Season`. */
     FLinearColor Form(double Season) const;
-    /** Whether petals can show at `Season`, or will within `Ahead` of a year. */
-    bool PetalsWithin(double Season, float Ahead) const;
+    /** Whether petals can show at `Season`, or do within `Room` of a year before or after it. */
+    bool PetalsWithin(double Season, float Room) const;
     FLinearColor Skin() const { return FLinearColor(View.skin_rgb[0], View.skin_rgb[1], View.skin_rgb[2], View.skin_roughness); }
     /** Whether anything of a flower or a fruit is there at `Season`. */
     bool Shows(double Season) const;
