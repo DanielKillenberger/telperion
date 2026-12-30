@@ -140,7 +140,13 @@ impl PackedTree {
         let widest = crowns.twigs.last().map_or(&[][..], |level| &level.sticks);
         // A sapling's wood may hold its every twig as it is.
         if least > 0.0 {
-            shade(widest, &owners, &mut wood_vertices, &mut wood_indices);
+            shade(
+                widest,
+                curve,
+                &owners,
+                &mut wood_vertices,
+                &mut wood_indices,
+            );
         }
         let limbs = |of: &Instances| {
             crate::wind::WindSolver::leaf_limb_map(curve, mesh.bounds, of, of.len(), &owners)

@@ -255,8 +255,7 @@ fn runs(tree: &Tree) -> BTreeMap<u64, Run> {
 
 /// The buds open and the light, the crown's width and the way of its limbs are
 /// others: a twig that still bears its fruit is the same twig, as long and as
-/// thick as it was in autumn. The forks off it lean a little with their limb,
-/// and lead by that.
+/// thick as it was in autumn, and so is every fork off it.
 #[test]
 fn a_twig_with_fruit_is_as_long_in_spring_as_in_autumn() {
     for (preset, years, lateral) in [
@@ -286,9 +285,9 @@ fn a_twig_with_fruit_is_as_long_in_spring_as_in_autumn() {
                 *long = long.max((b.long / a.long - 1.).abs());
                 wide = wide.max((b.wide / a.wide - 1.).abs());
             }
-            println!("{preset:?} {years} at {phase}: {kept} of {before}, longer by {long:.4?}, wider by {wide:.4}");
+            println!("{preset:?} {years} at {phase}: {kept} of {before}, longer by {long:.7?}, wider by {wide:.7}");
             assert!(kept > 50 && kept * 100 > before * 85);
-            assert!(long[0] < 0.002 && long[1] < 0.08 && wide < 0.02);
+            assert!(long[0].max(long[1]).max(wide) < 1e-6);
         }
     }
 }
