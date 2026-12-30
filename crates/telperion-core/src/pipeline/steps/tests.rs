@@ -2,7 +2,7 @@
 //! solved on: its height, its outline and the area it covers.
 use super::*;
 use crate::{
-    foliage::{key, Element},
+    foliage::{key, keyed, Element},
     over_seeds::{over_seeds, worst_of},
     pipeline::{self, foliage::margin::Cut, Request},
     presets::{Family, Preset},
@@ -640,10 +640,8 @@ fn a_leaf_has_its_key_in_every_step() {
         // Nearly every leaf is alone in a millimetre, and hardly one in 40 cm.
         assert_eq!(2 * pieces.len() > placed.len(), size == 1e-3);
         let of = pieces.groups.iter().map(|group| {
-            let leaves = pieces.order[group.clone()].iter();
-            let leaves = leaves.map(|&i| placed.leaves[i as usize]);
-            let largest = leaves.reduce(|a, b| if b[2] >> 16 > a[2] >> 16 { b } else { a });
-            key(largest.unwrap())
+            let largest = crown.largest(&pieces.order[group.clone()]);
+            key(placed.leaves[largest as usize])
         });
         // One key a piece, however many vertices it has.
         let mut of: Vec<u32> = of.collect();
@@ -657,6 +655,29 @@ fn a_leaf_has_its_key_in_every_step() {
         assert!(!step.foliage.keys.is_empty());
         assert!(step.foliage.keys.iter().all(|k| all.contains(k)));
     }
+}
+
+/// Of leaves of one size the first of a group lends the piece its looks, not
+/// the one whose key makes it a little larger; one truly larger does.
+#[test]
+fn a_key_makes_no_leaf_the_largest_of_its_group() {
+    let g = grown(&aged(Preset::SilverBirch, Some(1.0), 0));
+    let (element, placed) = g.leaves.as_ref().unwrap();
+    let mut alike = placed.clone();
+    let size = alike.leaves[0][2] & 0xffff_0000;
+    for leaf in &mut alike.leaves {
+        *leaf = keyed([leaf[0], leaf[1], leaf[2] & 0xffff | size], key(*leaf));
+    }
+    let all: Vec<u32> = (0..alike.leaves.len() as u32).collect();
+    let crown = Crown::new(element, &alike, 0).unwrap();
+    for group in all.chunks_exact(16) {
+        assert_eq!(crown.largest(group), group[0]);
+    }
+    let last = alike.leaves.last_mut().unwrap();
+    // A sixteenth larger, as a half float.
+    last[2] += 64 << 16;
+    let crown = Crown::new(element, &alike, 0).unwrap();
+    assert_eq!(crown.largest(&all), *all.last().unwrap());
 }
 
 /// A fruit's skin is the largest part of its flower, and has no size until the

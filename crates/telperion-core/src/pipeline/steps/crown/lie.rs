@@ -52,15 +52,10 @@ impl Crown<'_> {
     }
 
     pub(super) fn both(&self, a: Sum, b: Sum) -> Sum {
-        let amount = |s: &Sum| self.amount(s.largest);
         Sum {
             whole: a.whole.with(&b.whole),
             along: a.along + b.along,
-            largest: if amount(&b) > amount(&a) {
-                b.largest
-            } else {
-                a.largest
-            },
+            largest: self.larger(a.largest, b.largest),
         }
     }
 

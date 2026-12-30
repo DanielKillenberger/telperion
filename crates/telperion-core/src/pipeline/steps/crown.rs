@@ -335,19 +335,21 @@ impl<'a> Crown<'a> {
     }
 
     /// The largest of a group, which the piece takes its colour from.
-    fn largest(&self, group: &[u32]) -> u32 {
-        let most = |a: &u32, b: &u32| {
-            if self.amount(*b) > self.amount(*a) {
-                *b
-            } else {
-                *a
-            }
-        };
-        group
-            .iter()
-            .copied()
-            .reduce(|a, b| most(&a, &b))
-            .unwrap_or(0)
+    pub(super) fn largest(&self, group: &[u32]) -> u32 {
+        let all = group.iter().copied();
+        all.reduce(|a, b| self.larger(a, b)).unwrap_or(0)
+    }
+
+    /// The larger of two, the first of two alike. A leaf is stored up to 1/128
+    /// larger or smaller for its key, which shall not choose: of a crown of
+    /// equal leaves the same few keys would lend every piece its colour and face.
+    fn larger(&self, a: u32, b: u32) -> u32 {
+        const KEYED: f64 = (129.0 / 127.0) * (129.0 / 127.0);
+        let more = if self.leaves { KEYED } else { 1.0 };
+        match self.amount(b) > more * self.amount(a) {
+            true => b,
+            false => a,
+        }
     }
 
     /// Calls `each` with every piece's number, its group, whose `largest` is

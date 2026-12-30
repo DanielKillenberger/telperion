@@ -185,21 +185,29 @@ fn leaf_emerge_ratio_scale(
     return w * leaf_enlarged(eff_kept, overlap);
 }
 
-/// A number in [0, 1) that is the organ's own, so the same organs stay drawn
-/// from frame to frame and a smaller share is always a subset of a larger one.
-/// Leaves go by their key, so the same ones stay as the tree grows, and those
-/// of one key by a hash of their words. The key's turns are 777 apart: of the
-/// odd steps through 1,024, the one whose first leaves stray least from the
-/// crown's mean hue and brightness.
-fn leaf_draw_rank(words: vec3<u32>) -> f32 {
+fn words_hash(words: vec3<u32>) -> u32 {
     var h = words.x * 747796405u + 2891336453u;
     h = (h ^ words.y) * 747796405u + 2891336453u;
     h = (h ^ words.z) * 277803737u;
     h = h ^ (h >> 16u);
     h = h * 2246822519u;
-    h = h ^ (h >> 13u);
+    return h ^ (h >> 13u);
+}
+
+/// A number in [0, 1) that is the organ's own, so the same organs stay drawn
+/// from frame to frame and a smaller share is always a subset of a larger one.
+/// It has no key: a hash of its words.
+fn organ_draw_rank(words: vec3<u32>) -> f32 {
+    return f32(words_hash(words) >> 8u) / 16777216.0;
+}
+
+/// A leaf's goes by its key, so the same ones stay as the tree grows, and among
+/// those of one key by a hash of their words. The key's turns are 777 apart: of
+/// the odd steps through 1,024, the one whose first leaves stray least from the
+/// crown's mean hue and brightness.
+fn leaf_draw_rank(words: vec3<u32>) -> f32 {
     let turn = (leaf_key(words) * 777u) & 1023u;
-    return f32((turn << 14u) | (h >> 18u)) / 16777216.0;
+    return f32((turn << 14u) | (words_hash(words) >> 18u)) / 16777216.0;
 }
 
 /// The whole transform three words stand for, column-major, as the sixteen
