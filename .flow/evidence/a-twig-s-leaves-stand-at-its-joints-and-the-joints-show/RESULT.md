@@ -29,14 +29,14 @@ The outline of the step of 0.28 m groups may lie 2.38 pixels off the full tree's
 
 ## The sun on a maple's steps
 
-`the_sun_reaches_a_maples_steps_as_the_maple` asks one named maple of 15 years. With the sun beyond the tree its steps take .90 of the maple's own sun, .94 on master. A tenth is allowed, so it is red by a hair. Over seeds 1 to 24, each tree being the mean of its steps:
+`the_sun_reaches_a_maples_steps_as_the_maple` asked one named maple of 15 years. With the sun beyond the tree its steps take .90 of the maple's own sun, .94 on master. A tenth is allowed, so it was red by a hair. Over seeds 1 to 24, each tree being the mean of its steps:
 
 | | Sun beyond | Sun behind | Worst tree, 1 is the bar | Within the bar |
 |---|---|---|---|---|
 | Master b0f39a472 | .933 | 1.071 | 1.15 | 21 of 24 |
 | Joints | .928 | 1.072 | 1.10 | 17 of 24 |
 
-The mean moves by half a hundredth. The test is as it was. The owner is asked whether it should ask the mean of 24 trees.
+The mean moves by half a hundredth. By the owner's word the test asks the mean of the 24 now, within the same tenth; the spec has the numbers of the two faults that turn it red.
 
 ## Tests that ask in a new form
 

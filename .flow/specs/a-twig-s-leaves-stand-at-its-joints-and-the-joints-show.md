@@ -52,6 +52,13 @@ A twig seen close shows where its leaves sit: a narrow ring at each joint, and t
   | with the joints | 1.61 | 2.45 | .83 (± .05) | 5 / 20 of 25 |
 
   The joints add nothing that can be told from chance, the test passes as it stands, and nothing is built for it here (host, 30 Dec 2026).
-- `the_sun_reaches_a_maples_steps_as_the_maple` is red with the joints. The one tree it asks reads .90 of its own sun, a hair past the tenth allowed. Over 24 maples the mean moves from .933 to .928, and 17 of 24 keep the bar where 21 did. The test stays as it is until the owner has said whether it asks the mean of 24 trees, as for the pine (host, 30 Dec 2026).
+- `the_sun_reaches_a_maples_steps_as_the_maple` asks the mean of 24 maples. It asked one, which reads .90 of its own sun with the joints, a hair past the tenth allowed. Over 24 the mean moves from .933 to .928, and 17 of 24 keep the bar where 21 did. The bar of a tenth stays, for the mean; no tree may go past 2.1 times the old bar of a single one; how many keep that bar is printed. "Yes, the pine's rule for the maple too (recommended)" (owner, 30 Dec 2026), for the maple alone. It turns red with either fault put back:
+
+  | 24 maples of 15 years | Sun beyond | Sun behind | Worst tree | Within the old bar |
+  | --- | --- | --- | --- | --- |
+  | with the joints | .928 | 1.072 | 1.10 | 17 |
+  | fault: a group counts its own leaves alone | .814 | 1.033 | 2.23 | 0 |
+  | fault: a group lets all the sun through | 1.176 | 1.157 | 2.70 | 0 |
+
 - A flower stayed on bark a saw had taken, where the plane passed just under the fork a limb leaves from. Master had the fault too. It is repaired here, in `left_by_the_saws`.
 - How a shoot of one internode bends at its foot is a spec of its own, `a-shoot-of-one-internode-bends-at-its-joint` (it was R8 here; host, 30 Dec 2026).
