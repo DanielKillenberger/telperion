@@ -24,6 +24,15 @@ fn alone(a: &[[f32; 3]], b: &[[f32; 3]]) -> usize {
     a.iter().filter(|p| !near(p)).count()
 }
 
+/// Those of `leaves` farther than a tenth of a millimetre from a level saw at
+/// `height` metres. The drawn tree is parted by places stored about that
+/// finely and the grown one by exact ones, so a nearer leaf may stand on either
+/// side (owner, 30 Dec 2026).
+fn clear(leaves: &[[f32; 3]], height: f32) -> Vec<[f32; 3]> {
+    let off = |p: &&[f32; 3]| (p[1] - 100.0 * height).abs() > 0.01;
+    leaves.iter().filter(off).copied().collect()
+}
+
 /// Opens `text`, a saved tree, and grows it to `age`.
 unsafe fn opened(text: *const std::ffi::c_char, age: u32) -> *mut TelperionSession {
     let (mut family, mut seed, mut years) = (ptr::null_mut(), 0, 0);
@@ -72,13 +81,19 @@ fn a_cut_tree_loads_as_it_was_seen() {
         let back = again.seasonal();
 
         let [was, is] = [&standing, &back].map(|mesh| leaves(mesh));
-        let (lost, new) = (alone(&was, &is), alone(&is, &was));
+        // Each leaf clear of the saw is looked for among all of the other tree.
+        let [far, now] = [&was, &is].map(|all| clear(all, height));
+        let (lost, new) = (alone(&far, &is), alone(&now, &was));
+        let near = [was.len() - far.len(), is.len() - now.len()];
         println!(
             "cut at {height} m: {} leaves, loaded {}",
             was.len(),
             is.len()
         );
-        println!("{lost} lost, {new} new");
-        assert_eq!((was.len(), lost, new), (is.len(), 0, 0));
+        println!("{lost} lost, {new} new, {near:?} left out at the saw");
+        assert_eq!((lost, new), (0, 0));
+        assert!(far.len() <= is.len() && now.len() <= was.len());
+        // 3 and 2 of 21,835 when this was written: more would hide a fault.
+        assert!(near.iter().all(|&n| n <= 10), "{near:?} at the saw");
     }
 }
