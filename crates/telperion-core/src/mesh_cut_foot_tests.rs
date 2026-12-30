@@ -1,0 +1,108 @@
+//! A limb is drawn from within the wood that bears it: what a cut there does to
+//! its foot.
+use super::*;
+use crate::presets;
+
+/// An oak with a shoot that joins the trunk 78 cm along it, and starts there a
+/// little lower than the trunk's own middle.
+fn oak() -> StandingTree {
+    let mut family = presets::by_identity("oregon-white-oak").unwrap();
+    (family.age, family.skeleton.seed) = (25.0, 1);
+    StandingTree::grow(family).unwrap()
+}
+
+/// All between `low` and `high`.
+fn slab(low: f64, high: f64) -> Solid {
+    let planes = [
+        ([0.0, low, 0.0], [0.0, -1.0, 0.0]),
+        ([0.0, high, 0.0], [0.0, 1.0, 0.0]),
+    ];
+    Solid::from_world([0.0; 3], 0.0, &planes)
+}
+
+const OVER: f64 = 0.77;
+
+fn above(low: f64) -> Solid {
+    Solid::from_world([0.0; 3], 0.0, &[([0.0, low, 0.0], [0.0, -1.0, 0.0])])
+}
+
+fn trunk(curve: &Curve) -> usize {
+    curve.runs.iter().position(|run| run.trunk).unwrap()
+}
+
+/// The limbs of the trunk that join it past the cut and start under `y`.
+fn under(curve: &Curve, parting: &Parting, y: f64) -> Vec<usize> {
+    let trunk = trunk(curve);
+    let starts = |run: usize| &curve.points[curve.runs[run].first as usize];
+    (0..curve.runs.len())
+        .filter(|&run| curve.runs[run].parent as usize == trunk)
+        .filter(|&run| starts(run).along > parting.kept[trunk] && starts(run).centre.y < y)
+        .collect()
+}
+
+#[test]
+fn no_shoot_s_foot_stands_out_of_the_fallen_piece() {
+    let mut tree = oak();
+    let old = tree.mesh.wood.clone().unwrap();
+    let cut = tree.cut(&above(OVER), &CutTool::CHAINSAW).unwrap().unwrap();
+    let curve = &tree.mesh.curve;
+    assert!(!under(curve, &cut.parting, OVER).is_empty());
+    let trunk = trunk(curve);
+    let face = cut.ends.iter().find(|end| end.run as usize == trunk);
+    let face = face.unwrap().saw;
+    let mut lowest = 0.0f64;
+    for (chunk, parts) in old.chunks.iter().zip(&cut.wood) {
+        let place = |v: u16| {
+            let [x, y, z] = chunk.positions.as_chunks::<3>().0[usize::from(v)];
+            Vec3::new(x.into(), y.into(), z.into())
+        };
+        let whole = parts.indices[1].iter().map(|&v| place(v));
+        let divided = parts.divided[1].iter().map(|p| p.place(place));
+        for at in whole.chain(divided) {
+            if (at - face.centre).length() < face.radius {
+                lowest = lowest.max(OVER - at.y);
+            }
+        }
+    }
+    // The saw's own marks are 7 mm deep.
+    assert!(lowest < 0.01, "wood stands {lowest} m out of the face");
+}
+
+#[test]
+fn a_foot_left_in_the_stump_stays_there() {
+    let tree = oak();
+    let curve = &tree.mesh.curve;
+    let once = curve.parting(&above(OVER), &[]);
+    let feet = under(curve, &once, OVER);
+    assert!(!feet.is_empty());
+    let higher = curve.parting(&above(3.0), &once.kept);
+    assert_eq!(higher.kept, once.kept);
+    // Cut under where it starts, it falls with the trunk.
+    let lower = curve.parting(&above(0.5), &once.kept);
+    for run in feet {
+        assert!(once.kept[run].is_finite(), "{run}");
+        assert_eq!(lower.kept[run], f64::NEG_INFINITY, "{run}");
+    }
+}
+
+/// The wood over a slab sawn out of a trunk stands outside the slab, and falls.
+#[test]
+fn what_stands_over_a_slab_sawn_out_falls() {
+    let tree = oak();
+    let curve = &tree.mesh.curve;
+    for low in [0.60, 0.65, OVER, 0.80, 1.30] {
+        let high = low + 0.05;
+        let parting = curve.parting(&slab(low, high), &[]);
+        let trunk = trunk(curve);
+        let mut over = 0;
+        for (run, limb) in curve.runs.iter().enumerate() {
+            let start = &curve.points[limb.first as usize];
+            let past = start.along > parting.kept[trunk];
+            if limb.parent as usize == trunk && past && start.centre.y > low {
+                assert_eq!(parting.kept[run], f64::NEG_INFINITY, "{run} over {low}");
+                over += 1;
+            }
+        }
+        assert!(over > 5, "{over} limbs over {low}");
+    }
+}
