@@ -11,6 +11,17 @@
 - **A limb the wind broke keeps the end it had.**
 - **The simpler models for far views end on the saw's plane too**, here and in the ones other engines get. They ended square to the limb.
 
+### Cuts hold on many more trees
+
+**A cut tree that is grown again now keeps its ends, its twigs and its rings on the trees we asked, 24 seeds of each kind.** The tests had asked one or a few trees and missed faults that ordinary trees show. You change no code.
+
+- **A sawn dead limb keeps its rings, its width and its place** when the tree is grown again.
+- **A limb cut right at a fork ends in a closed face** as wide as it was drawn.
+- **No shoot or twig is lost** because the saw met only the hidden foot of its limb.
+- **A sawn face shows the rings of its own limb,** not those of one beside it.
+- **A thorny limb ends in a point.** This alone changes a tree that was never cut.
+- **Not every tree holds yet.** About one cherry in 17 cut at 2.5 m, and a birch now and then, has an end by a joint or a fork that comes out wider, thinner or turned once grown again. The open spec `a-cut-end-by-a-fork-is-as-wide-as-drawn` names the seeds.
+
 ### Trees fill in as you walk to them in the landscape page
 
 **A tree some 40 metres ahead no longer gains its twigs and small leaves all at once.** They come in over the last third of the way there. You change no code, and no tree changes.

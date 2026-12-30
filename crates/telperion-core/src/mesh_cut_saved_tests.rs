@@ -13,6 +13,11 @@ fn above(y: f64) -> Solid {
 
 /// How many of `a` have none of `b` within `near` metres.
 fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
+    strays(a, b, near).len()
+}
+
+/// Which of `a` have none of `b` within `near` metres.
+fn strays(a: &[Vec3], b: &[Vec3], near: f64) -> Vec<usize> {
     let cell = |p: Vec3| [p.x, p.y, p.z].map(|v| (v / near).floor() as i64);
     let mut grid = HashMap::<[i64; 3], Vec<Vec3>>::new();
     for &p in b {
@@ -26,26 +31,33 @@ fn alone(a: &[Vec3], b: &[Vec3], near: f64) -> usize {
             there.is_some_and(|there| there.iter().any(|q| q.distance(p) < near))
         })
     };
-    a.iter().filter(|&&p| !found(p)).count()
+    (0..a.len()).filter(|&k| !found(a[k])).collect()
 }
 
 /// How many leaves differ between a tree as the saw at `height` left it and as
-/// it is built again, and how many more than there were stand there now. A leaf
-/// laid within a tenth of a millimetre of the saw may stand on either side of
-/// it.
-fn differ([was, is]: [&[Vec3]; 2], height: f64) -> f64 {
-    let clear = |of: &[Vec3]| -> Vec<Vec3> {
-        let off = of.iter().filter(|p| (p.y - height).abs() > 1e-4);
-        off.copied().collect()
+/// it is built again, and how many more than there were stand there now, by
+/// where each is stored and was laid. Two laid within a tenth of a millimetre of
+/// the saw may: the grower ends a twig at a joint that near below it, and lays
+/// it straight where it is drawn as a curve.
+fn differ(trees: [&[[Vec3; 2]]; 2], height: f64) -> f64 {
+    let [was, is] = trees.map(|of| of.iter().map(|[stored, _]| *stored).collect::<Vec<_>>());
+    let odd = [strays(&was, &is, 1e-3), strays(&is, &was, 1e-3)];
+    let near = |tree: usize| {
+        let by = |k: &&usize| (trees[tree][**k][1].y - height).abs() <= 1e-4;
+        odd[tree].iter().filter(by).count()
     };
-    let (far, now) = (clear(was), clear(is));
-    let more = now.len().saturating_sub(was.len());
-    (more + alone(&far, is, 1e-3) + alone(&now, was, 1e-3)) as f64
+    let (lost, new) = (near(0), near(1));
+    let far = odd[0].len() + odd[1].len() - lost - new;
+    let more = is.len().saturating_sub(was.len() + new);
+    if lost + new > 0 {
+        println!("{} leaves by the saw differ", lost + new);
+    }
+    (more + far + (lost + new).saturating_sub(2)) as f64
 }
 
-/// Where each leaf of `session` was laid at `age`, in the mesh's order. Its
-/// stored place lies some tenths of a millimetre off, by its key.
-fn laid(session: &GrowthSession, age: f64, _: &Instances) -> Vec<Vec3> {
+/// Where each of the `leaves` of `session` at `age` is stored and was laid,
+/// some tenths of a millimetre apart by its key.
+fn laid(session: &GrowthSession, age: f64, leaves: &Instances) -> Vec<[Vec3; 2]> {
     let season = session.standing_at(age).unwrap();
     let tree = session.tree_at_season(season, pipeline::Detail::FULL, None);
     let (family, mut tree) = tree.unwrap();
@@ -56,12 +68,13 @@ fn laid(session: &GrowthSession, age: f64, _: &Instances) -> Vec<Vec3> {
         ..pipeline::Request::mesh()
     };
     let outputs = pipeline::from_tree(&family, &mut tree, request, 0.0).unwrap();
-    let laid = outputs.leaves.unwrap().laid.unwrap().into_iter();
-    let place = |p: [f32; 3]| {
+    let laid = outputs.leaves.unwrap().laid.unwrap();
+    assert_eq!(laid.len(), leaves.len());
+    let place = |(k, p): (usize, [f32; 3])| {
         let [x, y, z] = p.map(f64::from);
-        Vec3::new(x, y, z)
+        [leaves.position(k), Vec3::new(x, y, z)]
     };
-    laid.map(place).collect()
+    laid.into_iter().enumerate().map(place).collect()
 }
 
 /// What stands of the leaves of `tree`, of `age`, once `cuts` have gone through
@@ -73,13 +86,13 @@ fn cut(tree: StandingTree, age: f64, cuts: &[f64]) -> [(Vec<Vec3>, Curve); 2] {
     })
 }
 
-/// The same, with each leaf where `places` says.
-fn cut_at(
+/// The same, with each leaf as `places` tells it.
+fn cut_at<P: Copy>(
     mut tree: StandingTree,
     age: f64,
     cuts: &[f64],
-    places: impl Fn(&GrowthSession, f64, &Instances) -> Vec<Vec3>,
-) -> [(Vec<Vec3>, Curve); 2] {
+    places: impl Fn(&GrowthSession, f64, &Instances) -> Vec<P>,
+) -> [(Vec<P>, Curve); 2] {
     let tool = CutTool::CHAINSAW;
     let mut limbs = None;
     let was = places(&tree.session, age, &tree.mesh.foliage.instances);
@@ -259,6 +272,15 @@ fn a_new_leader_keeps_its_needles_for_the_year() {
         let (new, lost) = (alone(&again, &parted, 1e-3), alone(&parted, &again, 1e-3));
         assert!(parted.len() > 5000);
         assert_eq!((new, lost), (0, 0), "cut at {height} m");
+        let moved = |seed| {
+            let mut family = family.clone();
+            family.skeleton.seed = seed;
+            let tree = StandingTree::grow(family).unwrap();
+            let [(parted, _), (again, _)] = cut_at(tree, 25.0, &[height], laid);
+            assert!(parted.len() > 1000);
+            differ([&parted, &again], height)
+        };
+        over_seeds(&format!("needles over {height} m"), 24, 0.0, moved).holds(24, 0.0);
     }
 }
 
@@ -350,6 +372,18 @@ fn every_twig_the_saw_met_shows_its_face() {
             assert!(cut > 0 && gone.is_empty(), "{id} {seed}: {gone:?}");
         }
     }
+}
+
+/// A side shoot is drawn from inside its bearer, and a saw may go through that
+/// hidden part of it alone. It takes nothing then.
+#[test]
+fn a_shoot_the_saw_meets_inside_its_bearer_stays() {
+    let mut family = birch(20.0);
+    family.skeleton.seed = 22;
+    let tree = StandingTree::grow(family).unwrap();
+    let [(parted, _), (again, _)] = cut_at(tree, 20.0, &[3.46], laid);
+    assert!(parted.len() > 1000);
+    assert_eq!(differ([&parted, &again], 3.46), 0.0);
 }
 
 /// Leaves that stand on the limb's own wood, as a hawthorn's do. A cut sets the
@@ -647,7 +681,16 @@ fn a_dead_limb_stands_as_far_along_its_bearer_as_it_is_drawn() {
 /// limb's own rings, which is there again when the tree is drawn anew.
 #[test]
 fn a_sawn_dead_limb_shows_its_own_rings_and_shows_them_again() {
-    let mut tree = StandingTree::grow(pine_with_dead_limbs()).unwrap();
+    let faults = |seed| f64::from(u8::from(!rings_stay(seed)));
+    over_seeds("a pine's dead limb", 24, 0.0, faults).holds(24, 0.0);
+}
+
+/// Whether the longest dead limb of the pine of `seed`, sawn half way, has the
+/// same rings at the same place when it is drawn anew.
+fn rings_stay(seed: u32) -> bool {
+    let mut family = pine_with_dead_limbs();
+    family.skeleton.seed = seed;
+    let mut tree = StandingTree::grow(family).unwrap();
     let curve = &tree.mesh.curve;
     let long = |run: &&crate::surface::CurveRun| {
         let points = curve.run_points(run);
@@ -691,14 +734,68 @@ fn a_sawn_dead_limb_shows_its_own_rings_and_shows_them_again() {
         (saw.centre, curve.face_of(saw).unwrap().clone())
     };
     let ((was_at, was), (is_at, is)) = (near(&severed.limbs), near(&again));
-    assert!(was_at.distance(is_at) < 5e-3 && is_at.distance(middle) < 0.05);
-    assert!(is.rings.len() > 3 && is.sawn == is.rings.len());
-    assert_eq!(
-        (was.rings, was.wood, was.seed),
-        (is.rings, is.wood, is.seed)
-    );
+    let there = was_at.distance(is_at) < 5e-3 && is_at.distance(middle) < 0.05;
+    let own = is.rings.len() > 3 && is.sawn == is.rings.len();
+    let same = (was.rings, was.wood, was.seed) == (is.rings, is.wood, is.seed);
 
     // The saw put to the same place takes nothing more.
     let more = tree.session.cut_with(&region, &tool).unwrap();
     assert_eq!(more.severed, 0);
+    there && own && same
+}
+
+/// A saw less than a sliver over a joint leaves nothing of the piece above it.
+/// The face shows the rings of the piece below, at once and after, and the limb
+/// ends where the saw met it. A sliver is one of the wood before its scale: at
+/// half the size the same saw may leave some of the piece above.
+#[test]
+fn a_cut_a_hair_past_a_joint_shows_the_wood_that_stays() {
+    for (scale, over) in [(1.0, 5e-5), (0.5, 7.5e-5), (0.5, 2.5e-5), (2.0, 1.5e-4)] {
+        past_the_joints(scale, over);
+    }
+}
+
+fn past_the_joints(scale: f64, over: f64) {
+    let mut family = birch(20.0);
+    (family.supernatural.enabled, family.supernatural.scale) = (true, scale);
+    let mut session = GrowthSession::begin(family.clone()).unwrap();
+    session.grow_to(20.0).unwrap();
+    let pieces = super::DrawnWood::of(&session).unwrap().pick;
+    let stem = pieces.pieces().iter().filter(|p| p.to == 1.0);
+    let joints: Vec<_> = stem.take(8).map(|p| (p.a, p.b)).collect();
+    assert_eq!(joints.len(), 8);
+    for (a, b) in joints {
+        let way = Vec3::new(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalized();
+        let at = Vec3::new(b[0], b[1], b[2]) + way * over;
+        let mut tree = StandingTree::grow(family.clone()).unwrap();
+        let tool = CutTool::CHAINSAW;
+        let region = Solid::from_world(
+            [0.0; 3],
+            0.0,
+            &[([at.x, at.y, at.z], [-way.x, -way.y, -way.z])],
+        );
+        let severed = tree.cut(&region, &tool).unwrap().unwrap();
+        let shown = &severed.limbs;
+        for (run, end) in shown.runs.iter().zip(&severed.parting.ends) {
+            let last = shown.run_points(run).last().unwrap();
+            assert!(
+                last.centre.distance(end.centre) < 1e-9,
+                "scale {scale}, at {at:?}"
+            );
+            assert!(
+                (last.radius - end.radius).abs() < 1e-9,
+                "scale {scale}, at {at:?}"
+            );
+        }
+        tree.session.cut_with(&region, &tool).unwrap();
+        let again = tree.session.drawn(20.0).unwrap().curve;
+        let face = |curve: &Curve| {
+            let near = |s: &&Saw| s.centre.distance(at) < 0.1 && curve.face_of(s).is_some();
+            let saw = curve.saws.iter().filter(near);
+            let saw = saw.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+            let face = curve.face_of(saw).unwrap();
+            (face.rings.clone(), face.wood, face.seed)
+        };
+        assert_eq!(face(shown), face(&again), "scale {scale}, at {at:?}");
+    }
 }
