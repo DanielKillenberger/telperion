@@ -76,7 +76,7 @@ The earlier counts, 438 of 4,350 for the spruce with cones and 308 of 565 for th
 
 ## What was built
 
-- **A year is grown when its buds open** (`pipeline/grow/budburst.rs`). `springs(age)` says how many years a tree of an age has grown; the build, the sessions, a cut and the forest's trees all ask it. The buds count as closed until a new shoot has 1 % of its length.
+- **A year is grown when its buds open** (`pipeline/grow/budburst.rs`). It is the one calendar: how many years a tree of an age has grown, in which year it last flowered, and how old its wood is. The build, the sessions, a cut, the forest's trees, fruit that stays for years and a palm's fronds all ask it. The buds count as closed until a new shoot has 1 % of its length.
 - **Fruit that outlasts bud burst** hangs on the wood it grew on until it falls or this year's flowers open (`pipeline/grow/autumn.rs`). Only a tree that fruits so late keeps that wood.
 - **Bare boughs stand as the leaves bent them** until the next leaves come. They used to rise by up to 12 mm at New Year, and one birch tip in 434 went with it.
 - **Playing the last year grows the tree again from seed**, since the tree on show is a spring ahead.
@@ -95,7 +95,7 @@ The earlier counts, 438 of 4,350 for the spruce with cones and 308 of 565 for th
   | Yoshino cherry, 24 | 724 of 761 | 0.2 cm | 2.8 cm |
   | Silver birch, 24 | 434 of 434 | 0.1 cm | 1.0 cm |
 
-- **R7**, the 100-year spruce with cones: the session holds 21.5 MB and 0.60 MB more (2.8 %). A whole build takes 3.52 s against 3.50 s (0.6 %), its peak is the same within the spread of the runs. The one year in which it remembers takes 7 ms more.
+- **R7**, the 100-year spruce with cones: the session holds 21.5 MB and 0.60 MB more (2.8 %), counted by the memory its lists take and not by what they hold. A whole build takes 3.45 s against 3.48 s and its peak is no higher, both within the spread of the runs. Two years, one of which it remembers, take 153 to 160 ms against 144 to 154.
 - **Growing again in the browser**, in the Studio's worker up to the first new tree, on an Apple M3 Max: date palm 74 ms, oak 169, birch 188, cherry 212, beech 217, willow 301, maple 357, spruce 576, pine 705, Laurelin 811, Telperion 977. In the Studio itself the longest time between two frames is 93 ms (Telperion; spruce 80, Laurelin 85, all others under 70), 92 ms for a spruce with cones. The page is never empty.
 - The eleven named trees at their whole ages are the same to the byte. At 24 years each is also the same at six times from bud burst to the end of December (0.3 to 0.98 of the year), and differs before bud burst, as it should.
 - The Wasm grew by 15 KB, to 1,946,835 of 2,000,000 bytes.
@@ -110,7 +110,20 @@ The earlier counts, 438 of 4,350 for the spruce with cones and 308 of 565 for th
 - A cut made in autumn gives the limbs it met this year's twigs in spring.
 - Bark brightness still steps at New Year on a leafless tree: last summer's leaves shade it until then. It did before.
 - `telperion_session_build_mesh` refuses an autumn or winter day whose next spring the session has grown. `telperion_session_build_seasonal_mesh` takes it.
+- A year's new prickles appear at bud burst, about 1 mm long, rather than growing from nothing: that law is left as it is (host).
+- A tree whose birthday is in winter, grown in, ends with a year of wood more than the one built at that age. No preset has such a birthday.
 - A species that flowered before its buds open would show the change at bud burst with its flowers on. No preset does.
+
+### Review, round 1
+
+Four blockers and four weaker points, all of them real. The four blockers were each seen to fail in a test first.
+
+- A birthday in winter was refused at the end of its own year, new shoots jumped to their full length the day after a birthday in spring, a cone was a year younger in a session than in a build, and fruit that fell in the first days after bud burst was forgotten. All four had one cause: four places worked out the year each in its own way. The calendar above replaces them.
+- Swept: 1,200 settings of `displayPhase`, `seasonAdvance`, `budburst` and `opens` over three years in steps of three days: springs come one at a time, wood and flowers age as time goes, no shoot jumps. And a young spruce played through two years at 24 of them is, at each of 11 dates, the tree built for that date.
+- Seen live in the MergeFoundry browser: the Studio plays the last year of a 12-year spruce with `displayPhase` 0.5 and `seasonAdvance` 0.5 to its end, refuses no month, and no frame takes longer than 36 ms.
+- The lists of last autumn's wood took up to twice the memory they filled. They take what they need.
+- The two tests that promised less than before promise it again: a winter crown stands on a limb that grows on in summer, and the first basal sprout does not move the trunk or a fork of the winter's tree, at 1 and 20 times the size.
+- The Unreal check asks for the autumn after the summer its session has grown. It was not run here.
 
 ## Open Questions
 
