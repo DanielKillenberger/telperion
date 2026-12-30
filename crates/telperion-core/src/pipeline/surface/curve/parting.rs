@@ -334,13 +334,16 @@ impl Parting {
 
     /// Whether what hangs on run `limb` at `at` falls.
     pub fn takes(&self, curve: &Curve, limb: u32, at: Vec3) -> bool {
+        self.falls(limb, curve.seat(limb, at))
+    }
+
+    /// Whether what hangs on run `limb`, `along` the wood, falls: what stands
+    /// past where the cut came in, though the stub is drawn longer.
+    pub(crate) fn falls(&self, limb: u32, along: f64) -> bool {
         let kept = self.kept[limb as usize];
-        if kept.is_infinite() {
-            return kept < 0.0;
-        }
         let end = self.ends.binary_search_by_key(&limb, |end| end.run);
         let kept = end.map_or(kept, |end| self.ends[end].met);
-        curve.foot(limb, at).is_some_and(|foot| foot.along > kept)
+        kept == f64::NEG_INFINITY || along > kept
     }
 
     /// Whether what stands on the bark of run `limb` at `at` falls: with the
@@ -355,6 +358,12 @@ impl Parting {
 }
 
 impl Curve {
+    /// How far along the wood what hangs on run `limb` at `at` is; nowhere on a
+    /// run of no length.
+    pub(crate) fn seat(&self, limb: u32, at: Vec3) -> f64 {
+        self.foot(limb, at).map_or(f64::NAN, |foot| foot.along)
+    }
+
     /// The place on the middle of run `limb` nearest to `at`.
     fn foot(&self, limb: u32, at: Vec3) -> Option<CurvePoint> {
         let run = &self.runs[limb as usize];

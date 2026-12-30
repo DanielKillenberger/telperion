@@ -1,6 +1,11 @@
 //! The plan against hand-built trees: counts, systems, reach, refusals.
 use super::*;
-use crate::tree::Node;
+use crate::{foliage::recorded, tree::Node};
+
+/// How long a blade's axis is, as it was placed.
+fn scale(m: &[f32; 16]) -> f64 {
+    Vec3::new(m[4].into(), m[5].into(), m[6].into()).length()
+}
 
 /// A trunk with two limbs, each carrying one twig run of two segments.
 fn two_limbs() -> Tree {
@@ -262,7 +267,10 @@ fn axillary_flush_keeps_primary_seats_and_distal_owners() {
     let env = Envelope::default();
     let element = build_element(Default::default()).unwrap();
     let reference = Reference::spanning(Vec3::new(-3., 0., -1.), Vec3::new(3., 4., 1.));
-    let place = |p| place_on_tracked(&tree, env, 19, p, twig, None, reference, &element, true);
+    let place = |p| {
+        let place = || place_on_tracked(&tree, env, 19, p, twig, None, reference, &element, true);
+        recorded(place)
+    };
     for opposite_leaves in [0., 0.5, 1.] {
         let p = CanopyParams {
             opposite_leaves,
@@ -300,8 +308,9 @@ fn axillary_flush_keeps_primary_seats_and_distal_owners() {
                 assert_eq!(primary.leaves[i], blades[0]);
                 assert_eq!(motion[4 * i..4 * i + 4], [owners[i]; 4]);
                 for j in 1..4 {
-                    assert_eq!(primary.position(i), all.position(4 * i + j));
-                    let ratio = reference.scale(blades[j]) / reference.scale(blades[0]);
+                    let [first, blade] = [0, j].map(|j| &all.unquantised[4 * i + j]);
+                    assert_eq!(primary.unquantised[i][12..], blade[12..]);
+                    let ratio = scale(blade) / scale(first);
                     assert!((ratio - axillary_flush * [0., 0.75, 0.62, 0.48][j]).abs() < 0.001);
                     assert_ne!(blades[j][0], blades[j - 1][0]);
                 }
@@ -379,10 +388,10 @@ fn axillary_flush_has_its_own_frame_and_size_on_a_tapered_compound_leaf() {
         forward_lean: 1.,
         ..Default::default()
     };
-    let all = place(&tree, Envelope::default(), 19, p, twig, reference).unwrap();
+    let all = recorded(|| place(&tree, Envelope::default(), 19, p, twig, reference)).unwrap();
     assert_eq!(all.len(), 120);
     for k in (7..all.len()).step_by(10) {
-        assert!((reference.scale(all.leaves[k]) - 0.75).abs() < 0.001);
+        assert!((scale(&all.unquantised[k]) - 0.75).abs() < 0.001);
         // The outer blades open to either side of the axil.
         let axis = |i| {
             let m = all.matrix(i);

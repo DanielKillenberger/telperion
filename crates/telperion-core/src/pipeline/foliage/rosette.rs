@@ -473,10 +473,12 @@ pub(super) fn clothe(
         let from = out.leaves.len();
         let mut rng = stream(seed, stem, &frond);
         let (at, heading, radial) = (frond.at, frond.heading, frond.radial);
+        let key = frond_key(stem_node(tree, &rosette), frond.serial);
         if super::joined::sheeted(p) > 0. {
             reserve(out, 1, apex)?;
             let leaf = (table, count, frond.split, stalk);
             joined(at, heading, leaf, sheet, &mut rng, (wedge, out))?;
+            out.key(from, key);
         } else {
             reserve(out, count, apex)?;
             fan(
@@ -488,10 +490,10 @@ pub(super) fn clothe(
                 (&mut rng, None),
                 (wedge, out),
             )?;
+            out.key(from, key);
             // The leaflets it has lost, those at its foot first. A lone blade
             // is no leaflet.
             let grouped = count > 1 && apex.rachis_length > 0.;
-            let key = frond_key(stem_node(tree, &rosette), frond.serial);
             // Nothing renews a dead one's: they go on falling, all alike.
             let whole = (-DEAD_LOSS * p.leaflet_loss * frond.past).exp_fixed();
             for leaf in (0..count).filter(|_| grouped) {

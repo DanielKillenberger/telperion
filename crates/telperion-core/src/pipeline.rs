@@ -66,6 +66,10 @@ pub struct Request {
     /// Whether to export the per-limb `MotionHierarchy` rig for consumer-driven
     /// GPU/engine wind animation (`fn-388`); zero cost when false.
     pub motion: bool,
+    /// Whether the leaves come with where each was laid before it was stored,
+    /// a frond's with its apex (`Leaves::laid`), which a tree that is to be cut
+    /// reads. Asked for with `motion`.
+    pub laid: bool,
     /// The whole tree as plain meshes from coarse to fine. They are made from
     /// the curve and the leaves, which a request for them builds and returns.
     /// Beside the wood, its twigs come gathered too (`Outputs::twigs`).
@@ -108,6 +112,7 @@ impl Default for Request {
             field: None,
             structure: false,
             motion: false,
+            laid: false,
             #[cfg(feature = "geometry")]
             steps: None,
             schedule: Schedule::default(),
@@ -230,6 +235,9 @@ pub struct Leaves {
     pub retained: usize,
     /// The union of every retained leaf, where leaves were asked for.
     pub bounds: Option<foliage::Bounds>,
+    /// Where each was laid, where that was asked for (`Request::laid`).
+    #[cfg(feature = "geometry")]
+    pub laid: Option<Vec<[f32; 3]>>,
 }
 
 /// Node records for a consumer that reads the skeleton itself: six floats a

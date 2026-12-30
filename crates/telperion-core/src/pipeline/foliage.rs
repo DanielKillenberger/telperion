@@ -91,7 +91,7 @@ pub(crate) use organs::flush;
 pub(crate) use organs::{apex, by_shoot};
 #[cfg(feature = "geometry")]
 pub use overlap::enlarged;
-pub use packed::{withered, Leaf, Reference, WITHERED, WORDS};
+pub use packed::{key, keyed, withered, Leaf, Reference, WITHERED, WORDS};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use placement::leaf_count;
 #[cfg(feature = "geometry")]
@@ -211,10 +211,22 @@ pub struct Instances {
 thread_local!(pub(crate) static RECORD_UNQUANTISED: std::cell::Cell<bool> = const {
     std::cell::Cell::new(false)
 });
+/// What `place` places, with every transform as it was before its rounding.
+#[cfg(test)]
+pub(crate) fn recorded<T>(place: impl FnOnce() -> T) -> T {
+    RECORD_UNQUANTISED.with(|r| r.set(true));
+    let placed = place();
+    RECORD_UNQUANTISED.with(|r| r.set(false));
+    placed
+}
 impl Default for Instances {
     fn default() -> Self {
         Self::new(Reference::default())
     }
+}
+/// A place as a leaf's transform holds it.
+pub(crate) fn laid_at(at: Vec3) -> [f32; 3] {
+    [at.x, at.y, at.z].map(|v| v as f32)
 }
 /// The point a column-major affine transform carries `p` to. Arithmetic in
 /// f64, as everything before storage is.
@@ -278,6 +290,18 @@ impl Instances {
         self.sky_visibility
             .get(index)
             .map_or(1.0, |&v| f32::from(v) * (1.0 / 255.0))
+    }
+    /// Where leaf `i` was laid, before it was stored (`recorded`).
+    #[cfg(test)]
+    pub(crate) fn laid(&self, i: usize) -> Vec3 {
+        transform_point(&self.unquantised[i], Vec3::ZERO)
+    }
+    /// Gives every leaf stored from `from` on its `key`, by its number among
+    /// those the seat keyed `seat` bears.
+    pub(crate) fn key(&mut self, from: usize, seat: u32) {
+        for (i, leaf) in self.leaves[from..].iter_mut().enumerate() {
+            *leaf = keyed(*leaf, crate::support::placement_key(seat, i as u32));
+        }
     }
     /// Marks every leaf stored from `from` on as withered: the same transform,
     /// drawn in the dead colour.
