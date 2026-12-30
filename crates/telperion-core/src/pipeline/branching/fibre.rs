@@ -67,7 +67,7 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
         let clothed = run - top;
         let bark = std::f64::consts::TAU * coat.girth * clothed;
         let slots = (STRANDS * bark.max(0.)).ceil() as u32;
-        let (reference, _) = foliage::frame(coat.pointed());
+        let (reference, _) = foliage::spiral(coat.pointed());
         let face = tree.faces.iter().find(|face| face.at as usize == nodes[0]);
         let tip = tree.nodes[nodes[0]].position;
         for slot in 0..slots {

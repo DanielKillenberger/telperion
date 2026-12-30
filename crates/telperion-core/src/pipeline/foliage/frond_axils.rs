@@ -6,7 +6,7 @@ use super::{
     bloom::{now, or},
     organs::{apex, frond_key, placement},
     rachis,
-    rosette::{bearing, branch_fit, crowns, frame, stem_key, stem_node},
+    rosette::{bearing, branch_fit, crowns, spiral, stem_key, stem_node},
     BloomParams, CanopyParams, Crown,
 };
 use crate::{
@@ -78,7 +78,7 @@ pub(crate) fn place(
             .map_or(1., |(_, share)| branch_fit(&own, run, share));
         let family = child(stem_key(tree, &rosette), FROND_AXIL);
         let oldest = (own.rosette_fronds - 1.).max(1.);
-        let (normal, binormal) = frame(rosette.axis);
+        let (normal, binormal) = spiral(rosette.axis);
         let mut above = 0.;
         let newest = crown.made().ceil() as i64 - 1;
         for serial in (0..=newest).rev() {
