@@ -425,6 +425,12 @@ impl Hdr {
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
             self.depth_generation = self.depth_generation.wrapping_add(1);
             self.targets = Some(Targets::new(self, gpu, size, grade));
+            // History reads this exact depth texture, even when recovery
+            // replaced it at the same size.
+            #[cfg(any(test, target_arch = "wasm32"))]
+            if self.history.take().is_some() {
+                self.bind_history(gpu);
+            }
         }
         let targets = self.targets.as_mut().expect("made above");
         if targets.grade != grade {

@@ -243,3 +243,38 @@ channel at frames 0, 190, 301, 345 was 0, 0, 12, 0. No difference
 visible at the bend or on the turn. All three budget checks are
 still open. Next, attribute extra triangles to the trees and the
 protected ranges, then check wood shading and depth.
+
+### Main leaf work by tree and range
+
+Count each emitted main-view placement and its selected index count
+in the classifier, excluding the mirror. Average 391 matched frames
+including the turn. These diagnostic draws do not supply timings.
+Attribute a placement by its rest seat after the handoff. First count
+the seats within 26 m, then the remaining high seats (elevation sine
+at least 0.24), then the intermediate bands, then the low distant seats.
+A parent and child can fall across a boundary.
+
+| Triangles per frame | Original | Protected | Difference |
+| --- | ---: | ---: | ---: |
+| Close | 1513209 | 1511569 | −1640 |
+| Skyline | 1364010 | 1364034 | +24 |
+| Transition | 561791 | 1320363 | +758572 |
+| Distant low | 318933 | 3810461 | +3491529 |
+| Total before rounding | 3757943 | 8006427 | +4248484 |
+
+Needle shoots account for 72.4% of the increase. Norway spruce adds
+1,967,166 and Scots pine 1,107,024. Pine 83045 (74 years) alone goes
+from 1,007,929 to 1,734,465. Other large increases are pine 83069
+(+145,919), birch 83043 (+114,500), pine 83051 (+110,058) and spruce
+83094 (+109,902). The fully protected ranges are not where the cost
+grew. Keep those ranges. Check the projected width of the enlarged
+face before any change to wood shading.
+
+### First review
+
+Recreate temporal bindings when depth changes, including recovery
+at the same size. Start a fresh sequence after clearing the stand.
+Only a live temporal sample may borrow a near shadow. Pass the
+mirror plan's texel multiplier to the water even in explicit offset
+draws. Updated the sampling descriptions. Both guards and five
+focused drawing tests passed, including recovery and history reset.

@@ -683,4 +683,19 @@ fn single_sample_history_is_bounded_and_independent_of_still_offsets() {
     assert!(draw(128, false)[2] < fresh[2]);
     assert_eq!(draw(128, true), [0, 0, 255, 255]);
     assert_eq!(draw(128, false), fresh);
+    hdr.reset_history();
+    assert_eq!(hdr.sample_view(&gpu, camera, 0., false), Some(0));
+    assert_eq!(hdr.sample_view(&gpu, camera, 0., false), Some(1));
+    let generation = hdr.depth_source().1;
+    hdr.forget();
+    hdr.ready(
+        &gpu,
+        SIZE,
+        Grade {
+            exact: true,
+            cinema: false,
+        },
+    );
+    assert_ne!(hdr.depth_source().1, generation);
+    assert_eq!(hdr.sample_view(&gpu, camera, 0., false), Some(0));
 }

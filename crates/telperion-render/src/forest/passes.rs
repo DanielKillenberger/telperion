@@ -340,6 +340,19 @@ impl ForestRenderer {
         let display = viewport;
         let viewport = self.hdr.backing_size(display);
         self.hdr.ready(&self.gpu, viewport, self.grade());
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.scene.sample_phase = self.hdr.sample_view(
+                &self.gpu,
+                *camera,
+                if self.scene.row().wind_strength > 0. || self.shadow.grid.pulsing(self.wind_time) {
+                    self.wind_time
+                } else {
+                    0.
+                },
+                self.scene.pixel_offset != [0.; 2],
+            );
+        }
         let (depth, depth_gen) = self.hdr.depth_source();
         self.scene.ready_ssao(&self.gpu, viewport, depth, depth_gen);
         let (veg_w, sel_w, shd_w, srf_w) = match timed {
@@ -458,7 +471,7 @@ impl ForestRenderer {
                         .is_some_and(|o| o.casts_fruit())
             })
             .collect();
-        let walking = self.samples() == 1
+        let walking = self.scene.sample_phase.is_some()
             && !contact_posed
             && !grid_pulsing
             && world_row.wind_strength > 0.

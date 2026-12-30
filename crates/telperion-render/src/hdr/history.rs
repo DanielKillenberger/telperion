@@ -37,9 +37,20 @@ pub(super) struct History {
     pub(super) bytes: u64,
 }
 
+impl super::Hdr {
+    pub(crate) fn reset_history(&mut self) {
+        if let Some(h) = &mut self.history {
+            h.sequence = Sequence::default();
+        }
+    }
+}
+
 #[cfg(any(test, target_arch = "wasm32"))]
 impl super::Hdr {
     pub(crate) fn bind_history(&mut self, gpu: &Gpu) {
+        if self.history.is_some() {
+            return;
+        }
         let targets = self.targets.as_ref().unwrap();
         let (w, h) = targets.size;
         let (layout, pipeline) = &*self.history_filter;

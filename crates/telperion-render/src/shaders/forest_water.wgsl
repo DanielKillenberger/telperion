@@ -4,7 +4,7 @@
 
 /// The creek's mirror (fn-393): the reduced picture of the valley seen
 /// from under the water's plane, and how to read it: the frame's inverse
-/// size in `x, y`, whether the picture was drawn this frame in `z`, and the
+/// size in `x, y`, the mirror texel width multiplier (zero if absent) in `z`, and the
 /// water's height in `w`.
 @group(3) @binding(0) var reflection_tex: texture_2d<f32>;
 @group(3) @binding(1) var reflection_sampler: sampler;
@@ -74,7 +74,7 @@ fn creek_reflection(uv: vec2f, blur: f32) -> vec3f {
     let origin = floor(pos) + 0.5;
     // Pull the outer weights back into the centre pair near the shore.
     // A texel twice as wide carries four times the filter variance.
-    let spread = smoothstep(0.0, 1.65, blur) / select(16.0, 64.0, u.sky.w < 0.0);
+    let spread = smoothstep(0.0, 1.65, blur) / select(16.0, 64.0, reflection_info.z > 1.5);
     let left = 5.0 - 4.0 * f;
     let right = 1.0 + 4.0 * f;
     let centre = 1.0 - 6.0 * spread;

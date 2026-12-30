@@ -1,4 +1,4 @@
-//! The creek's mirror (fn-393): the valley drawn once more at half size and
+//! The creek's mirror (fn-393): the valley drawn at up to half size and
 //! one sample, from the eye reflected through the water's plane, which the
 //! ground's water reads back at its own pixel. The mirror packs every
 //! visible tree, the Heroes at their resident wood and foliage, so a tree on
@@ -45,7 +45,7 @@ pub(crate) fn wants_mirror(camera: &Camera) -> bool {
     camera.position.y > WATER_PLANE + MIRROR_CLEARANCE
 }
 
-/// The half-size picture, its depth, and the group the water reads it by.
+/// The reduced picture, its depth, and the group the water reads it by.
 struct MirrorTarget {
     size: (u32, u32),
     _colour: wgpu::Texture,
@@ -188,9 +188,10 @@ impl PlanarReflection {
 
     /// The mirror plan is made at display size. Water looks up a
     /// reflection from fragment coordinates in the actual raster.
-    fn ready(&mut self, gpu: &Gpu, viewport: (u32, u32), size: Option<(u32, u32)>) {
-        self.active = size.is_some();
-        let Some(size) = size else { return };
+    fn ready(&mut self, gpu: &Gpu, viewport: (u32, u32), plan: Option<&record::MirrorPlan>) {
+        self.active = plan.is_some();
+        let Some(plan) = plan else { return };
+        let size = plan.size;
         if self.target.as_ref().is_none_or(|t| t.size != size) {
             self.target = Some(make_target(
                 gpu,
@@ -204,7 +205,7 @@ impl PlanarReflection {
             let info = [
                 1.0 / viewport.0.max(1) as f32,
                 1.0 / viewport.1.max(1) as f32,
-                1.0,
+                if plan.smaller { 2.0 } else { 1.0 },
                 WATER_PLANE as f32,
             ];
             gpu.queue

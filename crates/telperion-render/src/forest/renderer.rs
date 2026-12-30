@@ -183,12 +183,6 @@ impl ForestRenderer {
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn track_view(&mut self, camera: Camera, ms: f64) {
         let windy = self.scene.row().wind_strength > 0. || self.shadow.grid.pulsing(self.wind_time);
-        self.scene.sample_phase = self.hdr.sample_view(
-            &self.gpu,
-            camera,
-            if windy { self.wind_time } else { 0. },
-            self.scene.pixel_offset != [0.; 2],
-        );
         self.hdr.track_view(
             &self.gpu,
             camera,
@@ -633,6 +627,8 @@ impl ForestRenderer {
 
     /// Removes all placed trees, clears arenas and the Hero pool, and invalidates shadows.
     pub fn clear(&mut self) {
+        self.hdr.reset_history();
+        self.scene.sample_phase = None;
         self.live_bytes = 0;
         self.compactions = 0;
         self.trees.clear();

@@ -16,6 +16,7 @@ use crate::{
 pub(in crate::forest) struct MirrorPlan {
     pub(in crate::forest) camera: Camera,
     pub(in crate::forest) size: (u32, u32),
+    pub(super) smaller: bool,
     pub(in crate::forest) tiers: Vec<ForestTier>,
     pub(in crate::forest) prefixes: Vec<Option<f32>>,
 }
@@ -86,6 +87,7 @@ impl ForestRenderer {
         Some(MirrorPlan {
             camera: mirror_cam,
             size,
+            smaller,
             tiers,
             prefixes,
         })
@@ -101,7 +103,7 @@ impl ForestRenderer {
         let Some(mirror) = self.reflection.as_mut() else {
             return;
         };
-        mirror.ready(&self.gpu, viewport, plan.map(|p| p.size));
+        mirror.ready(&self.gpu, viewport, plan);
         let Some(plan) = plan else {
             return;
         };
