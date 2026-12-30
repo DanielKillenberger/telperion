@@ -13,12 +13,13 @@ use crate::{
 use std::ops::Range;
 
 /// How many threads `work` is worth, at `least` of it for each.
+#[inline(always)]
 fn threads(work: usize, least: usize) -> usize {
     const MOST: usize = 4;
-    let cores = match cfg!(target_arch = "wasm32") {
-        true => 1,
-        false => std::thread::available_parallelism().map_or(1, |n| n.get()),
-    };
+    if cfg!(target_arch = "wasm32") {
+        return 1;
+    }
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     (work / least).min(MOST).min(cores).max(1)
 }
 

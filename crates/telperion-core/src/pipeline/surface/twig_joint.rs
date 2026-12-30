@@ -60,89 +60,94 @@ pub(crate) struct Joint {
     pub ring: bool,
 }
 
-/// What the internodes up to joint `k` fall short, as a share of the most.
-fn short(k: u32) -> f64 {
-    const LEFT: [f64; 65] = {
-        let (mut left, mut k) = ([1.; 65], 1);
-        while k < 65 {
-            left[k] = left[k - 1] * KEPT;
-            k += 1;
-        }
-        left
-    };
-    1. - LEFT[k.min(64) as usize]
+/// What is left at joint `k` of the shortness of a year's first internodes.
+#[inline(never)]
+fn left(k: u32) -> f64 {
+    (0..k.min(64)).fold(1., |left, _| left * KEPT)
 }
 
-/// How far joint `k` from one end of a year stands from it, in internodes.
-fn place(k: u32) -> f64 {
-    f64::from(k) - SHORT * short(k)
+/// How far joint `k` from one end of a year stands from it, in internodes, with
+/// what is `left` there of their shortness.
+fn place(k: u32, left: f64) -> f64 {
+    f64::from(k) - SHORT * (1. - left)
 }
 
 /// How far joint `k` from one end of a year strays, in internodes: less where
 /// they stand close. `end` tells the two ends apart.
-fn stray(k: u32, end: u32, foot: f64) -> f64 {
+fn stray(k: u32, left: f64, end: u32, foot: f64) -> f64 {
     let mut h = (2 * k + end).wrapping_mul(0x9E37_79B1);
     h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA77);
     let phase = f64::from(h >> 16) / 65536. * std::f64::consts::TAU + 60. * foot;
-    STRAY * short(k) * phase.sin_fixed()
+    STRAY * (1. - left) * phase.sin_fixed()
 }
 
 impl Joints {
     /// The joints a year's `long` metres hold from its foot on, before those
     /// that close it.
     fn opening(&self, long: f64, closes: bool) -> u32 {
-        let room = long / self.apart - if closes { place(CLOSING) + 0.5 } else { 0. };
+        let room = long / self.apart
+            - if closes {
+                place(CLOSING, left(CLOSING)) + 0.5
+            } else {
+                0.
+            };
         let mut k = (room + SHORT).max(0.).floor() as u32;
-        while k > 0 && place(k) > room {
+        while k > 0 && place(k, left(k)) > room {
             k -= 1;
         }
         k
     }
 
-    /// The marks of year `y` of `shoot`, from the `from`th joint on: none past
-    /// its end.
-    fn of_year(self, shoot: Shoot, y: u32, from: u32) -> Option<impl Iterator<Item = Joint>> {
-        let foot = shoot.foot + f64::from(y) * self.year;
-        if foot >= shoot.end {
-            return None;
-        }
-        let rings = if y > 0 && from == 0 { GROUP } else { 0 };
-        let rings = (0..rings).map(move |n| Joint {
-            at: foot + (f64::from(n) - 1.) * SCALES,
-            side: 0.,
-            ring: true,
-        });
-        let long = self.year.min(shoot.end - foot);
-        let closes = shoot.whole || foot + self.year < shoot.end;
-        let opening = self.opening(long, closes);
-        let joint = move |at: f64, nth: u32| Joint {
-            at: foot + at * self.apart,
-            side: self.turn * f64::from(nth),
-            ring: false,
+    /// Tells `each` of the marks of `shoot` from `from` to `to` metres along
+    /// the wood, in their order.
+    pub(crate) fn between(&self, shoot: Shoot, from: f64, to: f64, each: &mut dyn FnMut(Joint)) {
+        let mut tell = |at: f64, side: f64, ring: bool| {
+            if (from..=to).contains(&at) {
+                each(Joint { at, side, ring });
+            }
         };
-        let opens =
-            (from.max(1)..=opening).map(move |k| joint(place(k) + stray(k, 0, shoot.foot), k));
-        let closing = (1..=if closes { CLOSING } else { 0 }).rev();
-        let closing = closing.filter_map(move |back| {
-            let at = long / self.apart - place(back) - stray(back, 1, shoot.foot);
-            (at >= 0.2).then(|| joint(at, opening + CLOSING + 1 - back))
-        });
-        Some(rings.chain(opens).chain(closing))
-    }
-
-    /// The marks of `shoot` from `from` to `to` metres along the wood.
-    pub(crate) fn between(self, shoot: Shoot, from: f64, to: f64) -> impl Iterator<Item = Joint> {
-        let y = ((from - shoot.foot) / self.year).max(0.).floor();
-        let on = (from - shoot.foot - y * self.year) / self.apart;
+        let mut year = ((from - shoot.foot) / self.year).max(0.).floor();
         // Joint `k` stands short of `k` whole internodes, so none before it
         // lies past `from`.
-        let (first, k) = (y as u32, on.max(0.) as u32);
-        let k = if k > 1 { k } else { 0 };
-        (first..)
-            .map_while(move |y| self.of_year(shoot, y, if y == first { k } else { 0 }))
-            .flatten()
-            .skip_while(move |j| j.at < from)
-            .take_while(move |j| j.at <= to)
+        let mut k = ((from - shoot.foot - year * self.year) / self.apart).max(0.) as u32;
+        loop {
+            let foot = shoot.foot + year * self.year;
+            if foot >= shoot.end || foot - SCALES > to {
+                return;
+            }
+            if year > 0. && k < 2 {
+                (0..GROUP).for_each(|n| tell(foot + (f64::from(n) - 1.) * SCALES, 0., true));
+            }
+            let long = self.year.min(shoot.end - foot);
+            let closes = shoot.whole || foot + self.year < shoot.end;
+            let opening = self.opening(long, closes);
+            let mut joint = |at: f64, nth: u32| {
+                tell(foot + at * self.apart, self.turn * f64::from(nth), false);
+            };
+            k = k.max(1);
+            let mut kept = left(k);
+            while k <= opening && foot + (f64::from(k) - SHORT - STRAY) * self.apart <= to {
+                joint(place(k, kept) + stray(k, kept, 0, shoot.foot), k);
+                k += 1;
+                kept = if k <= 64 { kept * KEPT } else { kept };
+            }
+            for back in (1..=if closes { CLOSING } else { 0 }).rev() {
+                let kept = left(back);
+                let at = long / self.apart - place(back, kept) - stray(back, kept, 1, shoot.foot);
+                if at >= 0.2 {
+                    joint(at, opening + CLOSING + 1 - back);
+                }
+            }
+            (year, k) = (year + 1., 0);
+        }
+    }
+
+    /// The same marks as a list.
+    #[cfg(test)]
+    pub(crate) fn listed(&self, shoot: Shoot, from: f64, to: f64) -> Vec<Joint> {
+        let mut all = Vec::new();
+        self.between(shoot, from, to, &mut |joint| all.push(joint));
+        all
     }
 
     /// The most marks `long` metres of a shoot hold, `ends` of its own two ends
@@ -202,7 +207,7 @@ mod tests {
             end: 3. + long,
             whole,
         };
-        let all = LAW.between(shoot, 0., 9.).filter(|j| !j.ring);
+        let all = LAW.listed(shoot, 0., 9.).into_iter().filter(|j| !j.ring);
         all.map(|j| j.at - 3.).collect()
     }
 
@@ -235,7 +240,7 @@ mod tests {
             end: 2.5,
             whole: true,
         };
-        let all: Vec<_> = LAW.between(shoot, 0., 9.).collect();
+        let all = LAW.listed(shoot, 0., 9.);
         assert!(all.len() as u64 <= LAW.most(1.5, 2));
         assert!(all.windows(2).all(|w| w[1].at > w[0].at));
         let rings: Vec<_> = all.iter().filter(|j| j.ring).map(|j| j.at).collect();
@@ -243,7 +248,7 @@ mod tests {
         assert!((rings[1] - 1.6).abs() < 1e-9 && (rings[4] - 2.2).abs() < 1e-9);
         // Asked for a part, it answers as the whole does.
         for (from, to) in [(1.02, 1.1), (1.55, 1.61), (1.599, 1.62), (2.3, 2.6)] {
-            let part: Vec<_> = LAW.between(shoot, from, to).map(|j| j.at).collect();
+            let part: Vec<_> = LAW.listed(shoot, from, to).iter().map(|j| j.at).collect();
             let same = all.iter().map(|j| j.at).filter(|a| (from..=to).contains(a));
             assert_eq!(part, same.collect::<Vec<_>>());
         }

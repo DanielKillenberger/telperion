@@ -333,20 +333,20 @@ impl Marked {
     }
 
     /// The rings the near mesh is given so that each joint shows its own.
-    pub fn marks<'a>(self, a: &'a CurvePoint, b: &'a CurvePoint) -> impl Iterator<Item = f64> + 'a {
+    pub fn marks(self, a: &CurvePoint, b: &CurvePoint) -> Vec<f64> {
         let [start, end] = [a.along, b.along].map(Self::held);
         let ds = (end - start).max(1e-9);
         let (from, to) = (self.from.max(start - LONGEST), self.to.min(end + LONGEST));
-        let joints = self.law.between(self.shoot, from, to);
-        joints.flat_map(move |joint| {
+        let mut marks = Vec::new();
+        self.law.between(self.shoot, from, to, &mut |joint| {
             let share = ((joint.at - start) / ds).clamp(0., 1.);
             let radius = a.radius + (b.radius - a.radius) * share;
-            let half = joint.half(radius);
-            let shown = twig_joint::MARKS
-                .into_iter()
-                .filter(move |_| joint.shows(radius));
-            shown.map(move |mark| (joint.at + mark * half - start) / ds)
-        })
+            if joint.shows(radius) {
+                let half = joint.half(radius);
+                marks.extend(twig_joint::MARKS.map(|mark| (joint.at + mark * half - start) / ds));
+            }
+        });
+        marks
     }
 
     /// Raises the mark of the joint next to `r`, as far as its pixels show it.
@@ -356,8 +356,13 @@ impl Marked {
         let p = &mut r.point;
         let (from, to) = (p.along - LONGEST, p.along + LONGEST);
         let off = |j: &twig_joint::Joint| (j.at - p.along).abs();
-        let near = self.law.between(self.shoot, from, to);
-        let Some(joint) = near.min_by(|a, b| off(a).total_cmp(&off(b))) else {
+        let mut near = None;
+        self.law.between(self.shoot, from, to, &mut |joint| {
+            if near.is_none_or(|last| off(&joint) < off(&last)) {
+                near = Some(joint);
+            }
+        });
+        let Some(joint) = near else {
             return;
         };
         let half = joint.half(p.radius);

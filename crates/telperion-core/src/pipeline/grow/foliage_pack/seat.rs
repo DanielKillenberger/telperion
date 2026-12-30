@@ -185,10 +185,13 @@ impl<'a> Seats<'a> {
             whole: known,
         };
         let hidden = tree.nodes[foot].radius.min(0.8 * (shoot.end - shoot.foot));
-        let clear = tree.joints.between(shoot, shoot.foot + hidden, shoot.end);
         let first = rows.joints.len();
-        let clear = clear.filter(|j| !j.ring).map(|j| (j.at, 0));
-        rows.joints.extend(clear);
+        let from = shoot.foot + hidden;
+        tree.joints.between(shoot, from, shoot.end, &mut |j| {
+            if !j.ring {
+                rows.joints.push((j.at, 0));
+            }
+        });
         rows.of.push((run, first..rows.joints.len()));
     }
 }

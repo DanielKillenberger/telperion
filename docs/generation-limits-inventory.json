@@ -8419,12 +8419,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
-    "site": ". min ( PART . 1 )",
-    "classification": "algorithm",
-    "reason": "How many threads share the placing of the leaves; never which leaves are placed."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
     "site": "const ROUNDS : usize = 8 ;",
     "classification": "algorithm",
     "reason": "In how many shares the threads place a crown; every leaf is placed whatever it is."
@@ -10327,27 +10321,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
-    "site": ". min ( most + 1 )",
-    "classification": "algorithm",
-    "reason": "Where the search for a year's first joint begins; every joint is still found."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
-    "site": "if at < 0 . 2 {",
-    "classification": "algorithm",
-    "reason": "A closing joint would fall on the foot of a shoot too short to hold it."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
     "site": "if near < = 0 . {",
     "classification": "algorithm",
     "reason": "Beyond its own length a mark does not stand out."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
-    "site": "while k > 0 & & place ( k ) > room {",
-    "classification": "algorithm",
-    "reason": "Steps back to the last joint a year holds."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
@@ -10360,5 +10336,41 @@
     "site": ". min ( end + LONGEST )",
     "classification": "algorithm",
     "reason": "A mark reaches no farther than its own length, so only the joints that near a stretch are looked at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
+    "site": ". max ( done + 1 )",
+    "classification": "algorithm",
+    "reason": "Where the parts leaves are placed in begin and end; every limb is in one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
+    "site": ". min ( MOST )",
+    "classification": "algorithm",
+    "reason": "How many threads place a crown's leaves; the leaves are the same on any number."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A year's first joint is number one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": "const SHORT : f64 = 1 . 75 ;",
+    "classification": "algorithm",
+    "reason": "How closely joints stand at the ends of a year; it changes no wood."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": "const STRAY : f64 = 0 . 15 ;",
+    "classification": "algorithm",
+    "reason": "How unevenly joints stand; it changes no wood."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/twig_joint.rs",
+    "site": "while k > 0 & & place ( k , left ( k ) ) > room {",
+    "classification": "algorithm",
+    "reason": "Steps back to the last joint a year holds."
   }
 ]

@@ -61,8 +61,8 @@ fn a_leaf_stands_where_its_shoot_has_a_joint_with_room() {
                 end: points.last().unwrap().along,
                 whole: !run.cut,
             };
-            let near = curve.joints.between(shoot, along - 0.05, along + 0.05);
-            let near = near.filter(|j| !j.ring).map(|j| j.at);
+            let near = curve.joints.listed(shoot, along - 0.05, along + 0.05);
+            let near = near.iter().filter(|j| !j.ring).map(|j| j.at);
             let off = |at: &f64| (at - along).abs();
             let joint = near.min_by(|a, b| off(a).total_cmp(&off(b)));
             let at = joint.unwrap_or_else(|| panic!("{preset:?}: no joint by a leaf"));

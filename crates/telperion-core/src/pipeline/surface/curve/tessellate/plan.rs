@@ -372,8 +372,8 @@ impl Curve {
                     ..all
                 });
             let mut nodes = joints
+                .map_or(Vec::new(), |joints| joints.marks(a, b))
                 .into_iter()
-                .flat_map(|joints| joints.marks(a, b))
                 .filter(|&t| {
                     let x = t * pieces as f64 / end;
                     t > start && t > 0. && t < end && (x - x.round()).abs() > 1e-4
