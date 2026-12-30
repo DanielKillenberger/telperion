@@ -50,7 +50,7 @@ Host, 30 Dec 2026, after a trial on eleven trees: "Yes, build it. … No new row
 **Two bars moved** (owner, 30 Dec 2026: yes to both, asked by the host with the numbers below).
 
 - How much the heights of 16 Japanese maples vary, in `across_seed_diversity...`: at least 5 %, was 6 %. It is 5.7 % now and was 6.0 %. Over 64 trees it is 5.7 % and was 5.9 %. Only the shipped maple's bar moved: the test's second maple, with rows of its own, has 10.6 %, and the other four species keep 6 % too.
-- How much flatter the top of an arrested acacia is, in `crown_arrest_walk...`: by at least 0.20, was 0.25. It is 0.22 now and was 0.26, the mean of 8 trees. Over 24 trees it is 0.21 and was 0.22.
+- How much flatter the top of an arrested acacia is, in `crown_arrest_walk...`: by more than 0.20, was 0.25. It is 0.22 now and was 0.26, the mean of 8 trees. Over 24 trees it is 0.21 and was 0.22.
 
 **Rejected:** a loss that ends a tip at once (one bad summer then stops the tree), and a slope fitted to each species (a new row for something the carbon account already says).
 
