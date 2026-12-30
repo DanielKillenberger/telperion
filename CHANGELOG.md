@@ -78,7 +78,7 @@ You change no code, and no tree changes.
 
 ### Fruit, twigs and needles stay on the tree through the winter
 
-You change no code, unless you draw autumn through the C interface. Every named tree at a whole age is the same as before, but for the Yoshino cherry: its birthday is in spring.
+You change no code, unless you draw autumn through the C interface. Every named tree at a whole age looks the same as before, but for the Yoshino cherry: its birthday is in spring. Twigs moved by a few hundredths of a millimetre, and on some trees a few leaves came or went.
 
 - **What stands on 31 December stands on 1 January.** Until now a spruce lost nine of ten cones that night, and a tenth of its twigs with their needles. Ripe fruit now hangs on the twig it grew on until it falls.
 - **A year's new shoots appear when its buds open**, and not from the day after midsummer. Autumn and winter show last summer's tree. Each branch keeps last summer's twigs through spring, every one as long and as thick as it was, so a young tree no longer gets shorter when its buds open. Those it gives up go at once, about nine weeks later.

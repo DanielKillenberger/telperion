@@ -712,9 +712,11 @@ fn a_cut_limb_remembers_the_leaf_that_was_left_it() {
             .map(|b| (b, left[&arena.segs[b.seg as usize].key]));
         // The limbs too shaded to bear twigs leave the others that much more.
         let whole = kept.clone().find(|(_, (share, _))| *share == (1., 1.));
-        let spread = whole.map(|(b, (_, leaf))| b.leaf / leaf).unwrap();
+        let spread = whole
+            .map(|(b, (_, leaf))| f64::from(b.leaf) / leaf)
+            .unwrap();
         for (b, ((length, share), leaf)) in kept {
-            let off = b.leaf - spread * leaf;
+            let off = f64::from(b.leaf) - spread * leaf;
             assert!(off.abs() <= 1e-5 * spread * leaf, "{} of {leaf}", b.leaf);
             shortened += usize::from(length < 0.8 && share == 1.);
             trimmed += usize::from(share < 0.8);
