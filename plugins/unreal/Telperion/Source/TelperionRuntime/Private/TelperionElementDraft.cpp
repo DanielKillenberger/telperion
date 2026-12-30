@@ -448,6 +448,14 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
     }
     AppendBladeQuads(Source, CoarsestDeviationM, Lods);
     KeepThree(Lods);
+    // A cone's scales are petals that stay.
+    if (!Source.Frames && !Source.Hinges && Lods.Num() > 1)
+    {
+        // It waits until what it moved spans no more pixels than what the level left out before.
+        const float OffCm = ThinFarFlower(Lods.Last());
+        const float WasCm = CoarsestDeviationM * TelperionCoords::MetersToCm;
+        Lods.Last().ScreenSize *= WasCm / FMath::Max(WasCm, OffCm);
+    }
     HoldCoarseLevelsBack(Lods);
     return Lods;
 }

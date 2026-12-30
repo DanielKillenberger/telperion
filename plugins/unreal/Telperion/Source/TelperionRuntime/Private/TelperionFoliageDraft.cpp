@@ -213,7 +213,12 @@ void FTelperionTreeDraft::FillOrganElements(FTelperionElementSource Organ, const
     FlowerElement.Key = Settings.OwnFlowerMesh || Organ.View.vertex_count == 0u ? 0u : Organ.Key();
     if (FlowerElement.Key != 0u && FlowerElement.Key != Settings.FlowerKey)
     {
-        FlowerElement.Mesh = DraftElement(Organ, BuildElementLods(Organ));
+        TArray<FTelperionMeshLod> Lods = BuildElementLods(Organ);
+        FlowerElement.Mesh = DraftElement(Organ, Lods);
+        if (Organ.bFruit && !Organ.Hinges)
+        {
+            FruitMesh = DraftElement(Organ, WithoutPetals(MoveTemp(Lods)));
+        }
     }
     if (Rachises.Transforms.Num() == 0)
     {

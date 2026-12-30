@@ -43,6 +43,17 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
 FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TArray<FTelperionMeshLod>& Lods);
 
 /**
+ * One triangle a petal and a flat stalk, for a level whose petals are two triangles each; any other stays as it is.
+ * How far a petal's outline has moved, in centimetres.
+ */
+float ThinFarFlower(FTelperionMeshLod& Lod);
+/**
+ * What is left of a flower once its petals are gone. Every level keeps its corners and loses triangles alone, so the
+ * mesh has the same box and changes its detail at the same distances.
+ */
+TArray<FTelperionMeshLod> WithoutPetals(TArray<FTelperionMeshLod> Lods);
+
+/**
  * A rachis, folded on its seat like the core's element: the tube while the thickest
  * seat is six pixels wide, then ribbons of 8, 4 and 2 pieces as their chords allow.
  */
