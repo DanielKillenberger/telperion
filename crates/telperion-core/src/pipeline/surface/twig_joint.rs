@@ -164,12 +164,13 @@ impl Joints {
 impl Joint {
     /// Half its length on a shoot of `radius`, in metres.
     pub fn half(&self, radius: f64) -> f64 {
-        0.0008
-            + if self.ring {
-                0.
-            } else {
-                0.5 * radius.min(0.004)
-            }
+        // The rings of a winter end short of one another: at one shared place
+        // the core and the shader would round to different numbers of rings.
+        if self.ring {
+            0.475 * SCALES
+        } else {
+            0.0008 + 0.5 * radius.min(0.004)
+        }
     }
 
     /// Whether wood of `radius` still shows it.

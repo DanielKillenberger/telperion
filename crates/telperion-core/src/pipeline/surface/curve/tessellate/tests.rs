@@ -1171,15 +1171,16 @@ fn resolved_shoot_joints_and_lobes_have_tangent_normals_and_vanish_at_contacts()
     }
 }
 
-/// A year's last scars reach over the rings of the winter after it, which touch
-/// one another, and every ring of the mesh stands past the one before.
+/// A year's last scars reach over the rings of the winter after it, and every
+/// ring of the mesh stands past the one before, on a long shoot too.
 #[test]
 fn the_rings_of_marks_that_overlap_stand_in_their_order() {
-    for first in [10, 30] {
-        let along = (0..=1)
-            .chain(first..=first + 12)
-            .map(|i| 0.1 * f64::from(i));
-        let points = along.map(|along| CurvePoint {
+    let tenths = |from: i32, to: i32| (from..=to).map(|i| 0.1 * f64::from(i));
+    let long = tenths(10, 33).chain([3.39, 3.41, 3.5]).collect();
+    for own in [tenths(10, 22).collect(), tenths(30, 42).collect(), long] {
+        let own: Vec<f64> = own;
+        let points = tenths(0, 1).chain(own.iter().copied());
+        let points = points.map(|along| CurvePoint {
             centre: Vec3::Y * along,
             radius: 0.004,
             along,
@@ -1195,7 +1196,7 @@ fn the_rings_of_marks_that_overlap_stand_in_their_order() {
         };
         let own = CurveRun {
             first: 2,
-            count: 13,
+            count: own.len() as u32,
             trunk: false,
             ..stem
         };

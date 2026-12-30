@@ -382,8 +382,7 @@ impl Curve {
                     to: if end < 1. { a.along + end * ds } else { all.to },
                     ..all
                 });
-            // Where two marks touch or overlap, a ring on or behind the last one
-            // is left out.
+            // Where two marks overlap, a ring on or behind the last one is left out.
             let mut last = start * pieces as f64 / end;
             let mut nodes = joints
                 .map_or(Vec::new(), |joints| joints.marks(a, b, rho.max(rho1)))

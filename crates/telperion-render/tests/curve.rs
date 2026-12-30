@@ -653,52 +653,64 @@ fn a_twigs_joints_stand_where_the_reference_has_them_on_the_device() {
             );
         }
     }
-    // The rings of a straight shoot's second winter, each of which touches the
-    // next: both sides keep one ring where two meet.
+}
+
+/// The rings the bud scales of a winter leave stand close, on a young shoot and
+/// far out on a long one, and both sides draw as many of them.
+#[test]
+fn a_winters_rings_are_as_many_on_the_device() {
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let mut mesh = mesh::drawn(&common::ordinary()).unwrap();
-    let mut curve = std::mem::take(&mut mesh.curve);
+    let grown = std::mem::take(&mut mesh.curve);
     mesh.foliage.instances = Default::default();
-    let points = (0..=1).chain(10..=22).map(|i| CurvePoint {
-        centre: Vec3::new(0.3, 0.1 * f64::from(i), 0.),
-        radius: 0.004,
-        along: 0.1 * f64::from(i),
-        normal: Vec3::Z,
-        binormal: Vec3::X,
-        sky_visibility: 1.,
-    });
-    let stem = CurveRun {
-        first: 0,
-        count: 2,
-        parent: u32::MAX,
-        largest_radius: 0.004,
-        ..curve.runs[0]
-    };
-    let alone = CurveRun {
-        first: 2,
-        count: 13,
-        parent: 0,
-        trunk: false,
-        ..stem
-    };
-    let mut joints = curve.joints;
-    (joints.apart, joints.year, joints.turn) = (0.02, 0.6, 2.4);
-    (joints.paired, joints.high) = (0., 1.);
-    curve = Curve::of_runs(points.collect(), vec![stem, alone]);
-    curve.joints = joints;
-    mesh.bounds = curve.bounds().unwrap();
-    mesh.curve = curve;
-    renderer.submit(&mesh).unwrap();
-    let winter = eye(Vec3::new(0.3, 1.2, 0.));
-    for _ in 0..2 {
-        render(&mut renderer, &winter, NEAR.0, NEAR.1).unwrap();
+    let tenths = |from: i32, to: i32| (from..=to).map(|i| 0.1 * f64::from(i));
+    let long = tenths(10, 33).chain([3.39, 3.41, 3.5]).collect();
+    for (own, winter) in [(tenths(10, 22).collect(), 1.6), (long, 3.4)] {
+        let own: Vec<f64> = own;
+        let points = tenths(0, 1).chain(own.iter().copied());
+        let points = points.map(|along| CurvePoint {
+            centre: Vec3::new(0.3, along, 0.),
+            radius: 0.004,
+            along,
+            normal: Vec3::Z,
+            binormal: Vec3::X,
+            sky_visibility: 1.,
+        });
+        let stem = CurveRun {
+            first: 0,
+            count: 2,
+            parent: u32::MAX,
+            largest_radius: 0.004,
+            ..grown.runs[0]
+        };
+        let alone = CurveRun {
+            first: 2,
+            count: own.len() as u32,
+            parent: 0,
+            trunk: false,
+            ..stem
+        };
+        let mut curve = Curve::of_runs(points.collect(), vec![stem, alone]);
+        curve.joints = grown.joints;
+        (curve.joints.apart, curve.joints.year) = (0.02, 0.6);
+        (curve.joints.paired, curve.joints.high) = (0., 1.);
+        mesh.bounds = curve.bounds().unwrap();
+        mesh.curve = curve;
+        renderer.submit(&mesh).unwrap();
+        let eye = eye(Vec3::new(0.3, winter, 0.));
+        // The second frame has the room the first one asked for.
+        for _ in 0..2 {
+            render(&mut renderer, &eye, NEAR.0, NEAR.1).unwrap();
+        }
+        println!(
+            "{winter} m: {}",
+            compare(&renderer, &mesh.curve, &eye, NEAR, 1.)
+        );
+        let device = renderer.curve_mesh().unwrap().0.len() / 10;
+        let cpu = mesh.curve.tessellate(&curve_viewer(&eye, NEAR), 0.5, None);
+        assert_eq!(device, cpu.unwrap().radii.len(), "{winter}");
     }
-    let counts = compare(&renderer, &mesh.curve, &winter, NEAR, 1.);
-    println!("a second winter: {counts}");
-    let (vertices, ..) = renderer.curve_mesh().unwrap();
-    let cpu = mesh
-        .curve
-        .tessellate(&curve_viewer(&winter, NEAR), 0.5, None);
-    assert_eq!(vertices.len() / 10, cpu.unwrap().radii.len());
 }
 
 const NEAR: (u32, u32) = (960, 720);
