@@ -297,7 +297,7 @@ crate::catalogue::rows! {
             wire: 517, check: value(Site::Traits, 51, "prickleDensity"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// How far a prickle that grows fast stands out of the bark at the age of `prickleLife`. Each adds cork every year at a pace of its own, so the young stand small among the old, and those on wood hardly thicker than their own foot stay smaller. Read where `prickleDensity` is above zero.
+        /// How far a prickle that grows fast stands out of the bark at the age of `prickleLife`. Each adds cork every year at a pace of its own, so the young stand small among the old. On wood thinner than its foot it is as narrow as the wood; one more than three limb radii long stays shorter. Read where `prickleDensity` is above zero.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_prickle_length"))]
         pub prickle_length: f64 = "prickleLength" "m" Bounds::at_least(crate::ranges::LEAST_THORN) => [Expand] {
             wire: 518, check: value(Site::Traits, 52, "prickleLength"), growth: Growth::Same,
@@ -313,6 +313,12 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_prickle_life"))]
         pub prickle_life: f64 = "prickleLife" "yr" Bounds::at_least(0.0) => [Expand] {
             wire: 520, check: value(Site::Traits, 54, "prickleLife"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How much of a prickle is a young shoot's own skin, which comes with the shoot and is full grown in its first season, as on a rose's cane; the rest is cork that each year adds, as on a kapok's trunk. At 1 the leafy shoots bear as many as `prickleDensity` says and later rings bring none, so those of a cane stay as they came; at 0 only limbs bear them. Read where `prickleDensity` is above zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub prickle_early: f64 = "prickleEarly" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 536, check: value(Site::Traits, 57, "prickleEarly"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// How long a dead limb stands before it falls, by its thickness: a piece 3 cm thick stands three times this many years, and falls with what bore it. A limb wears back from its thin ends, and a stub is the last to go. At zero a limb is gone the year it dies. That the time goes with the thickness is our reasoning and not taken from a source.
@@ -383,6 +389,7 @@ impl Default for FormTraits {
             prickle_length: crate::ranges::default_prickle_length(),
             prickle_hook: 0.0,
             prickle_life: crate::ranges::default_prickle_life(),
+            prickle_early: 0.0,
             dead_wood_years_per_cm: 0.0,
             crown_arrest: 0.0,
         }

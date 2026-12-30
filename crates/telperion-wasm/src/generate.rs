@@ -53,11 +53,12 @@ pub(crate) struct Output {
     pub(crate) motion: Option<Motion>,
 }
 /// Prickles as the binding hands them on: their mesh, how far up it each of its
-/// vertices is, its levels, and where each stands.
+/// vertices is, its levels, where each stands and how wide across its limb.
 pub(crate) struct Prickles {
     pub(crate) positions: Vec<f32>,
     pub(crate) up: Vec<f32>,
     pub(crate) levels: Vec<u32>,
+    pub(crate) widths: Vec<f32>,
     pub(crate) instances: foliage::Instances,
 }
 /// The field's grid as the binding hands it on, one entry a cell in the
@@ -361,11 +362,13 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             ..
         } = &thorns.foliage.element;
         prickle_levels = ladder(&thorns.foliage.element);
+        let widths = thorns.widths().collect();
         prickle_runs = thorns.runs;
         out.prickles = Some(Prickles {
             positions: flat(positions),
             up: coords.chunks_exact(2).map(|c| c[0]).collect(),
             levels: level_indices.clone(),
+            widths,
             instances: thorns.foliage.instances,
         });
     }

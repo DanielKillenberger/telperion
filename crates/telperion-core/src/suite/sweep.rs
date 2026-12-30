@@ -253,6 +253,7 @@ const HELD: &[&str] = &[
     "/traits/form/prickleLength",
     "/traits/form/prickleHook",
     "/traits/form/prickleLife",
+    "/traits/form/prickleEarly",
     "/traits/wood/coarseRootRatio",
     "/traits/wood/fineRootRatio",
     "/traits/wood/growthResp",

@@ -34,6 +34,23 @@ pub struct Thorns {
 impl Thorns {
     /// The colour of its cork: linear red, green and blue.
     pub const CORK: [f32; 3] = [0.29, 0.255, 0.22];
+
+    /// How wide one `length` metres long stands across a limb of `radius`, as a
+    /// share of its form: its foot is as wide as it is long until the wood is
+    /// too thin for that. A renderer narrows it along X by this.
+    pub fn across(length: f64, radius: f64) -> f64 {
+        let wide = length / (0.7 * radius);
+        1.0 / (1.0 + wide * wide).sqrt()
+    }
+
+    /// The same of each that stands, in the order of its placements.
+    pub fn widths(&self) -> impl Iterator<Item = f32> + '_ {
+        let placed = &self.foliage.instances;
+        let stood = placed.leaves.iter().zip(&self.radii);
+        stood.map(|(&leaf, &radius)| {
+            Self::across(placed.reference.scale(leaf) * self.length, radius.into()) as f32
+        })
+    }
 }
 
 /// Everything a renderer needs for one tree: the wood as curves, which the

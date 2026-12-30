@@ -93,13 +93,15 @@ You change no code, and no tree changes until you ask for it.
 - **New: `/traits/form/thornLength`** is how long such a thorn grows, in metres, 0.02 unless you say so.
 - **It costs little.** The thorns are the shoots' own wood: on a blackthorn of 15 years the wood takes at most 1 % more memory on the graphics card and the tree at most 8 % more in main memory. Its leaves are up to 24 % more and smaller, since the same leaf area stands on shorter twigs.
 
-### Trunks can bear prickles
+### Trunks and canes can bear prickles
 
 You change no code, and no tree changes until you ask for it.
 
 - **New: `/traits/form/prickleDensity`** is how many cones of cork a square metre of young bark bears, as on a kapok or a silk floss tree. About 300 looks like a lightly armed silk floss trunk, 500 to 800 like a heavily armed one.
 - **`prickleLength`, `prickleHook` and `prickleLife`** beside it say how far an old one stands out in metres, how far their points bend back, and how many years one lasts. Each keeps growing while it lives, so large ones stand among small ones.
 - **They age with the bark.** As a trunk widens, its prickles move apart and new ones grow on the new bark between them. In the end they wear down and drop, so an old trunk is nearly bare while its young limbs are still armed.
+- **New: `prickleEarly`**, from 0 to 1, puts them on young shoots too, as on a dog rose or a blackberry. At 1 they come with the shoot, are full grown in its first season, and older bark brings no more. A cane 7 mm thick with 100 to a metre takes a `prickleDensity` of about 4,500.
+- **On thin wood a prickle is narrow**, so that its foot is no wider than the cane, and it grows to three times the cane's radius at the most.
 - **Studio, three.js and glTF files carry them.** In three.js they are one more instanced mesh, named `prickles`; `tree.cut` and the wind take them along. A stored tree output has none until you build it again.
 - **Unreal does not draw them yet.**
 
