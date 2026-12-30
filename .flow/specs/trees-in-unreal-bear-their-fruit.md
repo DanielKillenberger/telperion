@@ -67,7 +67,7 @@ Walking 8 m towards a crown at 1 cm a frame, 1280 by 720, some spots change brig
 | European beech, 40 years | 343 | 175 | 14 | 343 |
 | Oregon white oak, 40 years | 12 | 2 | 0 | 12 |
 
-- The strong flashes are in the shadows, and part of them comes from shadow pages the engine keeps from earlier frames (`r.Shadow.Virtual.Cache`). Fainter flashes, 5 to 10 levels, stay without shadows: 4,781 on the beech as shipped, 5,769 without.
+- Without shadows 14 strong flashes were left on the beech and none on the oak; with `r.Shadow.Virtual.Cache=0`, which keeps no shadow pages from earlier frames, 175 and 2. The cause is open, since each setting had one walk. Fainter flashes, 5 to 10 levels, stay without shadows: 4,781 on the beech as shipped, 5,769 without.
 - `r.Shadow.NaniteLODBias=0` changed no count and cannot: it steers Nanite meshes, and the plugin builds none, since a game has no Nanite builder. No setting tried removes the flashes and keeps the shadows.
 - Unknown: what in the shadow changes for that one frame, and what turning the cache off costs. The machine was busy and the same setting took 5.3 ms in one run and 8.4 ms in the next.
 - One walk for each setting, so chance between runs is not measured.
