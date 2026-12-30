@@ -227,11 +227,11 @@ fn ends_axis(segs: &[Segment], keep: &[f64], i: usize) -> bool {
     let p = segs[i].parent as usize;
     let on = &segs[p];
     let woken = |k: &Segment| k.key == woken_key(on.key, k.birth_year);
-    let goes_on = |k: &Segment| k.order == on.order && !woken(k);
-    let was_it = |k: &Segment| k.order == on.order && k.recruitment >= on.recruitment;
+    let goes_on =
+        |k: &Segment| k.order == on.order && (!woken(k) || k.recruitment >= on.recruitment);
     let beside = segs.iter().zip(keep).skip(p + 1);
     let mut stays = beside.filter(|(k, &keep)| k.parent as usize == p && k.alive() && keep > 0.0);
-    (goes_on(&segs[i]) || was_it(&segs[i])) && !stays.any(|(k, _)| goes_on(k))
+    goes_on(&segs[i]) && !stays.any(|(k, _)| goes_on(k))
 }
 
 /// The axes this pass goes through for the first time. `ended` holds the
@@ -781,6 +781,14 @@ mod tests {
         segs[6].key = woken_key(segs[0].key, segs[6].birth_year);
         assert!(ends_axis(&segs, &keep, 6));
         segs[6].key = own;
+        // Beside a sprout that repeats the trunk in full, the lead stays there.
+        let key = woken_key(segs[0].key, segs[6].birth_year);
+        segs.push(Segment { key, ..segs[6] });
+        keep.push(1.);
+        assert!(!ends_axis(&segs, &keep, 6));
+        segs[7].recruitment = 0.5;
+        assert!(ends_axis(&segs, &keep, 6));
+        segs.pop();
         segs[6].flags = 0;
         hand_on(&mut segs, &[(0, None)], &mut heirs);
         assert_eq!((segs[5].order, segs[5].recruitment), (0, 1.));
