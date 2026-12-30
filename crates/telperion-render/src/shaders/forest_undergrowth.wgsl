@@ -103,7 +103,7 @@ struct BladeVertex {
 @vertex
 fn blade_vertex(in: BladeVertex) -> GrowthVarying {
     let sway = growth_sway(in.foot, in.rise_hint.x, in.rise_hint.y);
-    let world = in.foot + in.offset + growth_push(sway, max(in.offset.y, 0.0));
+    let world = in.foot + in.offset + growth_push(sway, in.offset.y);
     var normal = vec3<f32>(in.normal.x, 1.0 - abs(in.normal.x) - abs(in.normal.y), in.normal.y);
     let folded = max(-normal.y, 0.0);
     normal.x -= select(-folded, folded, normal.x >= 0.0);

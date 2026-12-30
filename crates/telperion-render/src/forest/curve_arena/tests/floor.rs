@@ -159,7 +159,7 @@ fn apart(a: [f64; 2], b: [f64; 2]) -> f64 {
 /// Where the strongest gust holds a point `t` up its plant (`growth_push`).
 fn laid(p: [f32; 3], t: f32, sway: f32) -> [f32; 3] {
     let bend = 1.2 * sway * t * t;
-    let height = p[1].max(0.);
+    let height = p[1];
     [
         p[0] + bend * height,
         p[1] - 0.4 * bend * bend * height,
@@ -278,45 +278,77 @@ fn no_frond_or_leaflet_jumps_as_the_eye_nears() {
     nears(fern::fern(), [24., 1.5], 0.3);
 }
 
+/// How strongly the page's wind can bend a tuft, a reed and a fern: its slider
+/// ends at one, and each kind takes this share of it (`root` in gpu.rs).
+const STRONGEST: [f32; 3] = [0.55, 0.75, 0.22];
+
+/// The most pixels a blade's drawn middle lies off its curve in that wind.
+fn most_off(bench: &mut Bench, camera: &Camera, sway: f32) -> f64 {
+    let drawn = bench.drawn(camera, sway);
+    let blade = &bench.kind.blades[0];
+    let off = |t: f32| {
+        let own = held(blade, t, sway);
+        let [a, b] = [0, 1].map(|side| drawn[0].edge(t, side, sway));
+        let line = std::array::from_fn(|c| 0.5 * (a[c] + b[c]));
+        // What stands before the near plane is not drawn.
+        let shown = camera.position.z - f64::from(own[2]) > camera.near;
+        let own = pixel(camera, own);
+        (shown && seen(own)).then(|| apart(own, pixel(camera, line)))
+    };
+    let ways = (0..=2048).map(|i| i as f32 / 2048.);
+    ways.filter_map(off).fold(0., f64::max)
+}
+
+/// Where the strongest gust holds a blade at `t`.
+fn held(blade: &blades::Blade, t: f32, sway: f32) -> [f32; 3] {
+    let rise = blade.rise[0] + (blade.rise[1] - blade.rise[0]) * t;
+    laid(blade.at(t).at, rise, sway)
+}
+
 /// A hand from a blade, whose own bend brings it nearer than its ends are,
 /// and in wind, which lays it before the eye.
 #[test]
 fn a_blade_before_the_eye_lies_within_half_a_pixel_of_its_curve() {
-    let shapes = || plants().into_iter().chain([fern::fern()]);
-    for (shape, i) in shapes().zip([0; 3]).chain(shapes().zip([1; 3])) {
-        let (blades, leaflets) = shape;
-        let one = blades.into_iter().skip(i).take(1).collect();
-        let Some(mut bench) = Bench::new((one, leaflets)) else {
-            return;
-        };
-        let nears = [(0.5, 0.06), (0.75, 0.11), (0.9, 0.3), (0.94, 0.06)];
-        for ((t, off), sway) in nears.into_iter().flat_map(|near| [(near, 0.), (near, 0.4)]) {
-            let held = |blade: &blades::Blade, t: f32| {
-                let rise = blade.rise[0] + (blade.rise[1] - blade.rise[0]) * t;
-                laid(blade.at(t).at, rise, sway)
+    let shapes = || plants().into_iter().chain([fern::fern()]).zip(STRONGEST);
+    for i in [0, 1] {
+        for ((blades, leaflets), strongest) in shapes() {
+            let one = blades.into_iter().skip(i).take(1).collect();
+            let Some(mut bench) = Bench::new((one, leaflets)) else {
+                return;
             };
-            let [x, y, z] = held(&bench.kind.blades[0], t).map(f64::from);
-            let camera = Camera {
-                position: Vec3::new(x, y, z + off),
-                target: Vec3::new(x, y, z),
-                ..eye(1.)
-            };
-            let drawn = bench.drawn(&camera, sway);
-            for t in (0..=1024).map(|i| i as f32 / 1024.) {
-                let own = held(&bench.kind.blades[0], t);
-                let [a, b] = [0, 1].map(|side| drawn[0].edge(t, side, sway));
-                let line = std::array::from_fn(|c| 0.5 * (a[c] + b[c]));
-                // What stands before the near plane is not drawn.
-                let shown = camera.position.z - f64::from(own[2]) > camera.near;
-                let own = pixel(&camera, own);
-                let off = apart(own, pixel(&camera, line));
-                assert!(
-                    !shown || !seen(own) || off < 0.5,
-                    "{off} pixels off at {t}, {sway}"
-                );
+            let nears = [(0.5, 0.06), (0.75, 0.11), (0.9, 0.3), (0.94, 0.06)];
+            for ((t, away), sway) in
+                (nears.into_iter()).flat_map(|near| [0., 0.5, 1.].map(|w| (near, w * strongest)))
+            {
+                let [x, y, z] = held(&bench.kind.blades[0], t, sway).map(f64::from);
+                let camera = Camera {
+                    position: Vec3::new(x, y, z + away),
+                    target: Vec3::new(x, y, z),
+                    ..eye(1.)
+                };
+                let off = most_off(&mut bench, &camera, sway);
+                assert!(off < 0.5, "{off} pixels off by {t}, {sway}");
             }
         }
     }
+}
+
+/// The wind had stopped at the height of the plant's foot, which put a corner
+/// into a frond that hangs below it.
+#[test]
+fn a_frond_that_hangs_below_its_foot_has_no_corner_in_wind() {
+    let (blades, leaflets) = fern::fern();
+    let one = blades.into_iter().take(1).collect();
+    let Some(mut bench) = Bench::new((one, leaflets)) else {
+        return;
+    };
+    let camera = Camera {
+        position: Vec3::new(-0.159124, 0., 0.730532),
+        target: Vec3::new(-0.159124, 0., 0.),
+        ..eye(1.)
+    };
+    let off = most_off(&mut bench, &camera, STRONGEST[2]);
+    assert!(off < 0.5, "{off} pixels off");
 }
 
 /// A frond's midrib against a long lens asks for more pieces than a
