@@ -37,9 +37,9 @@ pub fn measure(
     pre_cull: usize,
     kept: &Instances,
 ) -> Result<Value, String> {
-    measure_leaves(tree, wood, element, pre_cull, kept, 1)
+    measure_leaves(tree, wood, element, pre_cull, kept, usize::MAX)
 }
-/// `measure` with every `stride`th leaf measured for its own size, hang and
+/// `measure` with `most` of the leaves measured for their own size, hang and
 /// area; where the crown stands is read off every leaf all the same.
 fn measure_leaves(
     tree: &Tree,
@@ -47,7 +47,7 @@ fn measure_leaves(
     element: &Element,
     pre_cull: usize,
     kept: &Instances,
-    stride: usize,
+    most: usize,
 ) -> Result<Value, String> {
     if tree.nodes.iter().any(|n| {
         !n.position.is_finite()
@@ -246,8 +246,9 @@ fn measure_leaves(
         lengths,
         widths,
         hangs,
-    } = leaves::sizes(element, kept, stride)?;
-    let (area, projected) = (area * stride as f64, projected * stride as f64);
+    } = leaves::sizes(element, kept, most)?;
+    let each = leaves::each_stands_for(kept.len(), most);
+    let (area, projected) = (area * each, projected * each);
     if !area.is_finite() {
         return Err("non_finite: total area".into());
     }
@@ -487,9 +488,8 @@ pub fn outline(family: &Family, detail: Detail) -> Result<Specimen, String> {
     };
     let node = |n: &telperion_core::tree::Node| [n.position.x, n.position.y, n.position.z];
     let nodes: Vec<f32> = tree.nodes.iter().flat_map(node).map(|v| v as f32).collect();
-    let stride = leaves.instances.len().div_ceil(SAMPLE).max(1);
     let kept = &leaves.instances;
-    let mut metrics = measure_leaves(&tree, &nodes, &element, leaves.placed, kept, stride)?;
+    let mut metrics = measure_leaves(&tree, &nodes, &element, leaves.placed, kept, SAMPLE)?;
     if let Some(area) = metrics["leaf_area_m2"]["value"].as_f64() {
         metrics["foliage_area_m2"] = scalar(area * blades(&element), "measured");
     }

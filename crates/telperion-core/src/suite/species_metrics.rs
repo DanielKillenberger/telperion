@@ -547,25 +547,7 @@ fn a_root_plate_short_of_wood_says_by_how_much() {
 fn a_glimpse_says_what_the_measures_say() {
     // In flower too, which makes no tree taller.
     for id in ["silver-birch", "yoshino-cherry"] {
-        let family = telperion_core::presets::by_identity(id).unwrap();
-        glimpse_agrees(&family);
-        // How a leaf hangs is held in degrees: a share of an angle near level
-        // means nothing (host, 27 Dec 2026). A glimpse reads every second leaf of
-        // a tree with over 4,000, and a cherry has 4,600, so by chance it is up to
-        // 3 degrees off: at the mean of eight trees it was 1.2, a birch's 0.6.
-        let hang = |m: &serde_json::Value| m["leaf_hang_deg"]["value"].as_f64().unwrap();
-        let off = (1..=8).map(|seed| {
-            let mut family = family.clone();
-            family.skeleton.seed = seed;
-            let (tree, mesh) = telperion_core::mesh::drawn_with_tree(&family).unwrap();
-            let seen = species_metrics::glimpse::read(&tree, &mesh).unwrap();
-            let off = (hang(&specimen(&family).unwrap().metrics) - hang(&seen)).abs();
-            assert!(off < 6., "{id} {seed}: {off} degrees");
-            off
-        });
-        let mean = off.sum::<f64>() / 8.;
-        println!("{id}: a glimpse's leaf hangs {mean:.2} degrees off");
-        assert!(mean < 2., "{id}: {mean} degrees");
+        glimpse_agrees(&telperion_core::presets::by_identity(id).unwrap());
     }
 }
 
@@ -589,6 +571,12 @@ fn glimpse_agrees(family: &telperion_core::Family) {
         );
         assert!((a - b).abs() <= off * a.abs() + 1e-9, "{key}: {a} and {b}");
     }
+    // A share of an angle near level means nothing, so this one is held in
+    // degrees; past 40 that is stricter than the 5 % it was (host, 27 Dec 2026).
+    // Of 24 trees the furthest off is 1.4, a birch; a cherry is read whole.
+    let hang = |m: &serde_json::Value| m["leaf_hang_deg"]["value"].as_f64().unwrap();
+    let (a, b) = (hang(&whole), hang(&seen));
+    assert!((a - b).abs() < 2., "leaf_hang_deg: {a} and {b}");
     let fills = seen["crown_fills"]["value"].as_f64().unwrap();
     assert!(
         (0.001..0.7).contains(&fills),
