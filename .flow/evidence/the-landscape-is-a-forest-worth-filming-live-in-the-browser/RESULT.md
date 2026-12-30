@@ -991,3 +991,36 @@ predict a quiet machine or prove that an incomplete bank can be shown.
 
 Local checks on the draft. The creek planting check, shader and compile-size
 guards, generation-limit guard, TypeScript check and both creek tests passed.
+
+### Loaded WebGPU rehearsal, 30 Dec
+
+Real landscape entry in a fresh headless browser, 2,560 × 1,440 canvas,
+eight CPU cores and seven growth workers. One shared 50 Mbit/s link,
+gzip page assets, no cache. System load 16.73–18.06. These numbers check
+the measurement and do not substitute for the host's quiet run.
+
+| Event | Seconds from navigation |
+| --- | ---: |
+| Module ready | 0.55 |
+| Device ready and last on-demand worker fetched | 6.20 |
+| Terrain and floor ready | 8.11 |
+| First mature tree placed | 8.21 |
+| Ferns complete | 11.35 |
+| Last growth reply | 65.00 |
+| Last near mesh reply | 66.29 |
+| Last pack reply | 69.65 |
+| Last of 153 trees placed | 69.67 |
+| Full view offered for walking | 70.32 |
+| Submitted GPU work drained by | 70.39 |
+
+3,001,014 bytes in all. Growth, packing and refinement ran concurrently,
+starting at 0.62, 1.08 and 8.22 s respectively. The render thread spent
+0.561 s applying packets across frames, which includes issuing uploads,
+not the device's transfer time. There were 30 near requests as the set of
+closest trees changed. Of 187 plants, 24 were culled, 33 far, 116 middle,
+14 near. The first walk changed the triangle count from 18,076,735 to
+17,100,199. Driver peak 2,359 MB. Neither the time nor memory bar was met.
+
+A long task of 1.91 s covered setup of the ground and materials, followed
+by 34 long tasks during the ferns. Moving that work off the main thread
+could keep controls responsive but would leave the worker pack path.

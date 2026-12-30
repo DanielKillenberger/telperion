@@ -142,3 +142,13 @@ on three shared cores, longer than one graphics slot before counting the
 draw. Measure the real eight-core entry separately. The CPU check exports
 the packets for the download comparison so that a network trial does not
 repeat growth.
+
+30 Dec 2026. The loaded entry test waited over 90 seconds behind other
+graphics jobs before taking the lock. Time from navigation only, separately
+from the wait. The host's quiet commands now support staying in the caller's
+unit, since a cold run inside the reduced builder share measures the throttle.
+
+30 Dec 2026. A sampling helper followed its own process rather than the
+launching shell, holding the lock for about 33 seconds after the visit
+ended. Stopped it within the original turn. The wrapper now starts the
+monitor with the shell's explicit process id and stops it on exit.
