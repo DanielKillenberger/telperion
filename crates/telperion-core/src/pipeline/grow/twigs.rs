@@ -675,6 +675,7 @@ pub(super) fn push_twig_chain(
                 }
                 rad = prev_rad + (rad - prev_rad) * step / whole;
             }
+            stops.pass(base_key, tree.nodes.len() as u32, walked, step);
             walked += step;
             bent += step;
             prev_rad = rad;

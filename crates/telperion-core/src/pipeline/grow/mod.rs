@@ -43,6 +43,7 @@ mod setting;
 #[cfg(any(test, feature = "geometry"))]
 pub(crate) use setting::Setting;
 mod shoot;
+mod shorn;
 mod sinks;
 mod solid;
 pub use solid::{Occluder, Solid};

@@ -444,6 +444,15 @@ fn a_cut_limb_that_stores_water_ends_as_wide_as_it_was_drawn() {
     }
 }
 
+/// A side twig over 2 cm thick, sawn by its foot, where it still swells.
+#[test]
+fn a_thick_twig_ends_as_wide_as_it_was_drawn() {
+    for (id, seed, height) in [("laurelin", 6, 11.0), ("telperion", 3, 13.0)] {
+        let worst = off(both_ways(&stiff(id, None, seed), height), height);
+        assert!(worst < 1.0, "{id} of seed {seed} at {height} m: {worst}");
+    }
+}
+
 /// Its trunk parts into several stems near the ground. Three of its 24 seeds:
 /// more at a time take over a gigabyte, and all of them minutes.
 fn forked_oaks(three: u32) {
