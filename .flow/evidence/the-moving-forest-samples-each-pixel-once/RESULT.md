@@ -594,3 +594,102 @@ were sparse on inspection. The two paths compute the leaf in
 different shader stages. Exact equality failed independently of
 the uncertain end pose. Neither pair gained 0.2 ms. Remove the
 trial and retain only this measurement.
+
+### Nine wood outputs and two possible layouts, counts only
+
+Use the same 391 frames as the separate strip counts. Sum the
+requested vertex and index bytes of each output's pages on each
+frame. Count a buffer's capacity once across pages and repeat draws.
+Number the standing groups from zero in creation order after the
+near output. Peak frames are zero-based and can include reuse of
+wood made earlier. MB are decimal. This is the current curve
+output, before the pending changes to cuts and lids.
+
+| Output | Vertex allocation | Index allocation | Allocation | Peak request | Frames at peak | Frames short |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| Near | 38.57 | 12.38 | 50.95 | 25.27 | 213 | 0 |
+| G0 | 31.08 | 6.20 | 37.27 | 36.26 | 309–311, 381–384 | 2 |
+| G1 | 36.48 | 7.74 | 44.22 | 43.82 | 313–314, 377–379 | 2 |
+| G2 | 49.27 | 10.22 | 59.49 | 57.85 | 67–79 | 1 |
+| G3 | 37.84 | 7.95 | 45.79 | 45.67 | 374–375 | 2 |
+| G4 | 38.40 | 8.13 | 46.52 | 45.18 | 374–375 | 5 |
+| G5 | 29.16 | 5.94 | 35.10 | 34.03 | 315–316, 375–376 | 6 |
+| G6 | 35.60 | 7.37 | 42.97 | 41.67 | 310–312, 380–382 | 3 |
+| G7 | 42.69 | 9.88 | 52.57 | 51.39 | 152–164 | 6 |
+| Sum of maxima | 339.09 | 75.80 | 414.89 | 381.14 | | 16 distinct |
+
+**Opening.** After 16 warmup draws of the first pose, the camera
+starts to move. The count reads the view, tree and curve data and
+wind detail, without a previous depth texture. The standing groups
+have their own frustum margin, 0.07 in the woodland. On an all-group
+refresh only one gets the margin. The next movement renews groups
+without a margin. Requested MB at frames 0, 1, 2, 10, 60 and 313
+were 320.47, 339.60, 339.52, 339.05, 333.76 and 331.47. The near
+opening genuinely needs the wood. The largest full demand is
+281.50 MB vertices plus 58.02 MB indices at frame 2. The largest
+allocation is later, at frame 385, when demand is 317.98 MB.
+
+**Sharing.** Pooling eliminates none of a frame's requested bytes.
+The sum of separate peaks includes indices. Compare 381.14 to
+339.60, a difference of 41.53 MB before reserve. Treating vertex
+and index high water separately gives 314.18 + 67.08 versus
+281.57 + 58.03, a difference of 41.66 MB. G2 with G4 saves at most
+12.79 + 2.90 = 15.70 MB in that model. G0 peaks with G6, and G3
+with G4 and G5. Pooling all with 1/32 spare would nominally take
+350.21 MB, 64.68 below actual allocations. This latter comparison
+also removes other headroom, including near wood, without proof.
+
+A clean group keeps its ranges and indirect arguments. Moving the
+range requires copying or remaking it and fixing offsets. A single
+vertex binding would need over 256 MiB on this walk. The shader's
+scan caps the index range, and emit drops non-fitting segments and
+shortens the indirect draw at the first shortfall. A later demand
+readback grows the buffer and triggers a rebuild. On frame 1 the
+draw omitted 177,026 requested triangles. This is a count, not a
+claim that all were visible. No retrospective growth repairs that
+frame. A pooled range with delayed feedback has the same problem.
+Reject sharing without a same-frame guarantee. Keep the existing
+missing-wood issue separate.
+
+**Strip ends.** Proposed payload per strip with fixed indices shared
+by instances, one record for each end, leaving tubes alone.
+
+| Kind | Current B | Possible B | Count at frame 2 | Saved MB |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary | 312 | 144 | 283,141 | 47.57 |
+| Gathered | 200 | 112 | 527,438 | 46.41 |
+
+An ordinary end can use 72 bytes as scalar words. Centre, side and
+crest take 36. Drawn width, material radius and along take 12.
+Tree and limb with sky take eight. Three angles take 12. A final
+word carries three eight-bit strip coordinates, seven bits of excess
+and ground clearance. Preserve cut flags separately in the unused
+maturity bits of the strip, deriving hold from cut height and final
+position. Keep the displaced centre, narrow stroke fraction and
+true width distinct. The crest is a third vertex.
+
+A gathered end can take 48 bytes. Centre and side take 24. Its
+crest affects only shading and can use four octahedral bytes. Two
+signed edge offsets, two angles and the strip codes with excess
+take 20. The pair shares 16 bytes for tree, limb with sky, material
+radius and length. The gathered and ordinary sides do not have the
+same codes. Keeping the gathered crest as three floats instead
+raises that strip to 128 bytes and lowers the saving to 85.54 MB.
+
+Subtract these payloads on each frame, before taking the maximum.
+The largest complete frame falls from 339.52 to 245.53 MB, saving
+93.98 MB. The peak request including short frames falls from 339.60
+to 245.60 MB. Separate high waters for tubes and both strip streams
+would total about 287.13 MB before reserves, alignment or dispatch
+data. No measured driver or speed saving follows from these counts.
+
+Of these proposals try strip ends first, subject to approval.
+Colour, depth and near detail shadow would need strip draws with
+matching expansion. The resident mirror and wide shadow need none.
+Each strip type needs its own fixed index pattern. A shared shader
+can read both by word offset. Endpoints are local to a segment.
+Even neighbouring spans may have different tangents, so sharing
+an address cannot by itself guarantee joins. Check the original
+end positions, cuts, wind, coverage handoff, shadow and first-draw
+capacity. Additional vertex work, draw order on depth ties and the
+precision of the gathered crest all need measurement.
