@@ -39,6 +39,7 @@ Measured on master 7000c2a55 with the five trees of `a_twig_with_fruit_is_as_lon
 ## Result
 
 - **R1:** met. Over the same 48 seeds the largest change of a length or a width is under a millionth; before it was 28 % in length and 12 % in width. On the unchanged code the test fails at its first tree: forks 1.4 % longer, wood 1.9 % thinner.
+  The branch with the slimmer beech (#589) had a cherry whose fork went from 8 to 16 cm. With this change on it none of its twigs changes either, over the same seeds.
 - **R2:** met. The bars on length and width went from 8 %, .2 % and 2 % to a millionth. The one of 85 % is as it was.
 - **R3:** met. `stance.rs` lays the twig in its summer frame and turns it about its foot.
 - **R4:** the summer's memory of a spruce of 100 years, 96,362 pieces of limb, takes 13.5 MB instead of about 5. A beech of 100 years takes .35 MB, an oak of 80 years .64, a birch of 60 years .57. It is held from New Year until the buds have opened.
