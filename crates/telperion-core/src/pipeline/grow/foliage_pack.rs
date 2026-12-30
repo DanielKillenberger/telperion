@@ -475,7 +475,7 @@ pub fn place_carried_sprays(
             if single {
                 placed.full += leaves * counted;
             }
-            if passed && single {
+            if absent && (single && !joints.joined() || coverage.is_some()) {
                 continue;
             }
             // Farthest retained peg, as a fraction of its bearing chord.
@@ -484,7 +484,7 @@ pub fn place_carried_sprays(
                 if sc > 0. && span_world > 0. {
                     let last = (p.distance(start) + sc * axis_length) / span_world;
                     let last = (last / piece.stands).min(last.max(1.));
-                    let at = &mut reach[sp.node as usize];
+                    let at = &mut reach[node as usize];
                     *at = at.max(last as f32);
                 }
                 continue;

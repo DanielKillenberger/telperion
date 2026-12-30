@@ -10348,5 +10348,17 @@
     "site": "while k > 0 & & place ( k ) > room {",
     "classification": "algorithm",
     "reason": "Steps back to the last joint a year holds."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( start - LONGEST )",
+    "classification": "algorithm",
+    "reason": "A mark reaches no farther than its own length, so only the joints that near a stretch are looked at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". min ( end + LONGEST )",
+    "classification": "algorithm",
+    "reason": "A mark reaches no farther than its own length, so only the joints that near a stretch are looked at."
   }
 ]

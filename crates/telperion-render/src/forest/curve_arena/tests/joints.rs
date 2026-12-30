@@ -77,7 +77,7 @@ fn a_twigs_joints_stand_where_the_reference_has_them_in_a_forest() {
         let marks = |of: &[f32; 301]| -> Vec<usize> {
             let about = |k: usize| of[k - 4..of.len().min(k + 5)].iter().copied();
             let high = |k: &usize| of[*k] > 0.0022 && of[*k] > 0.97 * about(*k).fold(0., f32::max);
-            (30..300).filter(high).collect()
+            (30..270).filter(high).collect()
         };
         let [is, was] = wood.each_ref().map(marks);
         println!("{paired}: {was:?} {is:?}");

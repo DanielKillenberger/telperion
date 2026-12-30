@@ -141,7 +141,7 @@ impl Joints {
     }
 
     /// The marks of `shoot` from `from` to `to` metres along the wood.
-    pub fn between(self, shoot: Shoot, from: f64, to: f64) -> impl Iterator<Item = Joint> {
+    pub(crate) fn between(self, shoot: Shoot, from: f64, to: f64) -> impl Iterator<Item = Joint> {
         let [most, count] = self.whole_year();
         let y = ((from - shoot.foot) / self.year).max(0.).floor();
         let on = (from - shoot.foot - y * self.year) / self.apart;

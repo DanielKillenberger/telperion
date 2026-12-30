@@ -22,7 +22,7 @@ const SIZE: (u32, u32) = (480, 360);
 fn tree(id: &str) -> (telperion_core::mesh::TreeMesh, Curve) {
     let family = match id {
         "ordinary" => common::ordinary(),
-        "ordinary-30" | "ordinary-60" => telperion_core::Family {
+        "ordinary-40" | "ordinary-60" => telperion_core::Family {
             age: id["ordinary-".len()..].parse().unwrap(),
             ..common::ordinary()
         },
@@ -232,15 +232,13 @@ fn wood_in_the_frames_corner_keeps_its_own_depth() {
 /// A view small enough that its screen-sized budget is crossed halfway, so
 /// every record, vertex and index past the first slice is written through
 /// the second binding (host decision 21), and still the reference's. The
-/// tree is the ordinary tree at 30: fn-354's tree at 40 asks about 2.6 times
-/// the base's wood a pixel, and no view from 40 to 96 pixels wide draws it at
-/// the finest scale; at 30 (4.9 M wood vertices, the base's tree at 40 had
-/// 5.5 M) the 76-pixel view does (12 Nov 2026).
+/// tree is the ordinary tree at 40: at 30 a view draws so little that a
+/// single ring more is over a thousandth of it.
 #[test]
 fn the_second_slices_hold_what_the_first_could_not() {
     let Some(gpu) = gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
-    let (mesh, curve) = tree("ordinary-30");
+    let (mesh, curve) = tree("ordinary-40");
     renderer.submit(&mesh).unwrap();
     // The smallest view whose finest scale still fits, and so fills its
     // budget furthest: the demand a pixel rises as the view shrinks.

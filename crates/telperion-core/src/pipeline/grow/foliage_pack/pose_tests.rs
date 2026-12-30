@@ -3,10 +3,10 @@
 use super::*;
 use crate::{
     over_seeds::{over_seeds, worst_of},
+    pipeline::surface::{curve, middle, CurvePoint},
     pipeline::{
         clothe, drawn, foliage::Axil, skeleton, stage, FieldRequest, GrowInput, Inputs, Request,
     },
-    pipeline::surface::{curve, middle, CurvePoint},
     presets::Preset,
     tree::Tree,
     Family,

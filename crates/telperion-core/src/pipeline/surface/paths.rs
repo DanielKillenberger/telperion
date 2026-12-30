@@ -27,7 +27,7 @@ pub(crate) struct Paths {
     /// Distal node of each straight internode: a slender structural
     /// bearing edge, the axis of a rigid spray, or the shoot's first.
     pub straight: Vec<bool>,
-    pub runs: Vec<Run>,
+    pub(super) runs: Vec<Run>,
     /// Topological owning `Paths::runs` index for every `Tree` node when
     /// `track_nodes` is enabled; empty (zero allocation) otherwise.
     pub node_to_path: Vec<usize>,

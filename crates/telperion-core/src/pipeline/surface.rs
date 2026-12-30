@@ -73,11 +73,11 @@ pub(crate) use build::{
 pub use buttress::{TrunkCollar, MAX_TRUNK_COLLARS};
 #[cfg(feature = "geometry")]
 use chunks::{Layout, Piece};
+#[cfg(test)]
+pub(crate) use curve::middle;
 #[cfg(feature = "geometry")]
 #[allow(unused_imports)]
 pub(crate) use curve::{curve, curve_with_extra, traced_with, traced_with_extra};
-#[cfg(test)]
-pub(crate) use curve::middle;
 #[cfg(feature = "geometry")]
 pub use curve::{
     BarkEdge, Between, Budget, Bulk, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, CutEnd,
