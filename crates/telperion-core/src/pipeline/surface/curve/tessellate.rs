@@ -282,7 +282,16 @@ impl Curve {
         reserve_exact(&mut out.mesh.indices, total_indices, "coarse wood indices")?;
         reserve_exact(&mut out.vertex_runs, total_vertices, "coarse wood runs")?;
         for (run, plan) in &plans {
+            let from = out.mesh.positions.len();
             self.emit(plan, &world, &mut out.mesh);
+            if let Some(saw) = self.flat_end(*run) {
+                let limb = self.run_points(&self.runs[*run as usize]);
+                let ends = |r: &&Ring| Some(r.point.along) == limb.last().map(|p| p.along);
+                let last = plan.rings.last().filter(ends);
+                let last = last.filter(|r| !plan.is_spike() && r.point.radius >= plan.open_under);
+                let end = last.map_or(0, |r| r.sides as usize + 1);
+                saw.stop(&mut out.mesh.positions[from..], end);
+            }
             out.vertex_runs.resize(out.mesh.radii.len(), *run);
         }
         debug_assert!(out.mesh.ribbons.is_empty());
