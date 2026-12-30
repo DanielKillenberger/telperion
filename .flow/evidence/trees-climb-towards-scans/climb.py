@@ -2,7 +2,7 @@
 
   climb.py scans  <species.json>                every scan's figures, once
   climb.py prove  <species.json> [rows.json]...           which figures the reader gives back
-  climb.py climb  <species.json> <minutes> <seed> [rows.json]   search the form rows, from there
+  climb.py climb  <species.json> <minutes> <seed> [rows.json [resume]]   search the form rows, from there; or go on with a stopped one
   climb.py table  <species.json> <name>=<rows.json>...  every set beside the scans
 
 The reader is the beech's (`../a-beech-s-limbs-are-measured-against-scanned-beeches`).
@@ -225,7 +225,21 @@ def limited(species, bands, pool):
         print(b.name, "at most", {n: round(v, 3) for n, v in b.most.items()}, "at least", b.least, flush=True)
 
 
-def climb(species, minutes, seed, since=None):
+def replay(search, x0, names, rounds):
+    """A stopped climb's search as it stood: its draws hang only on its seed and
+    its losses are in the log, so nothing is grown again."""
+    for r in rounds:
+        x = search.ask()
+        if search.round == 0:
+            x[0] = x0
+        search.rng.integers(100, 10_000, len(SEARCH))
+        search.tell(x, r["loss"])
+        if point_of(names, np.clip(search.m, 0, 1)) != r["middle"]:
+            sys.exit(f"round {r['round']} does not repeat: another start, box or seed")
+    print("resumed after round", search.round, flush=True)
+
+
+def climb(species, minutes, seed, since=None, resumed=False):
     bands = [Band(species, b) for b in species["bands"]]
     names = box(species, bands)
     start = json.load(open(species["start"]))["traits"]["form"]
@@ -235,7 +249,10 @@ def climb(species, minutes, seed, since=None):
         first |= since["rows"] | {f"age {n}": a for n, a in since["ages"].items()}
     x0 = [np.clip((first[n] - lo) / (hi - lo), 0, 1) for n, lo, hi in names]
     search = Search(x0, 0.1 if since else 0.2, seed, 16)
-    log = open(f"{species['out_dir']}/climb-{seed}.jsonl", "w")
+    path = f"{species['out_dir']}/climb-{seed}.jsonl"
+    if resumed:
+        replay(search, x0, names, [json.loads(r) for r in open(path)])
+    log = open(path, "a" if resumed else "w")
     began, best = time.time(), (np.inf, None)
     with ProcessPoolExecutor(species.get("workers", 4)) as pool:
         limited(species, bands, pool)
@@ -350,7 +367,7 @@ if __name__ == "__main__":
         prove(species, [json.load(open(f)) for f in rest] or [started])
     elif what == "climb":
         since = json.load(open(rest[2])) if len(rest) > 2 else None
-        climb(species, float(rest[0]), int(rest[1]), since)
+        climb(species, float(rest[0]), int(rest[1]), since, "resume" in rest[3:])
     else:
         sets = {"start": started}
         sets |= {n: json.load(open(f)) for n, f in (r.split("=") for r in rest)}
