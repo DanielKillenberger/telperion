@@ -25,7 +25,7 @@ Sizes moved too. At the preset's own age and seed, in metres of height: Oregon w
 
 ## Saved families
 
-This is for a family saved by 0.5.0. From 0.7.0 on, one saved with 0.6.0 or later opens with [`engine.open`](../README.md#the-generator-on-its-own).
+This is for a family saved by 0.5.0. From 0.7.0 on, one saved with 0.6.0 or later opens with [`engine.open`](generator.md#the-generator-on-its-own).
 
 0.6.0 refuses a family that still has a parameter it retired, and names it. A 0.5.0 family always has some.
 

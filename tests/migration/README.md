@@ -16,7 +16,7 @@ The toolchain file pins native and Wasm builds. No build script depends on `/tmp
 
 Run `npm run wasm:build` and `npm run render:build` before `npm test`, then `npm run typecheck` and `npm run build`. `render:build` compiles the renderer crate to wasm and generates its glue into `src/browser/render/`, which is gitignored: it is generated, not authored. Playwright is a dev dependency: install Chromium with `npx playwright install chromium`, then run `npm run rust:test:wasm`. The runner tests the actual full binding in headless Chromium, including native parity, independent outputs, empty requests, invalid inputs, owned copies, stale fields and release/dispose. `PLAYWRIGHT_MODULE` and `CHROMIUM_EXECUTABLE` are optional environment overrides.
 
-The public API is documented in [README](../../README.md). Request parsing uses bounded owned allocation rather than accepting caller pointers. Native build failures clear stale output. Returned JS arrays are owned; field handles are valid only until the next native build or release. Wasm capacity persists after release, while disposing the engine makes the instance eligible for host garbage collection. These are distinct from live heap and process memory.
+The public API is documented in [the import guide](../../docs/imports.md) and [the generator guide](../../docs/generator.md). Request parsing uses bounded owned allocation rather than accepting caller pointers. Native build failures clear stale output. Returned JS arrays are owned; field handles are valid only until the next native build or release. Wasm capacity persists after release, while disposing the engine makes the instance eligible for host garbage collection. These are distinct from live heap and process memory.
 
 ## Reference
 

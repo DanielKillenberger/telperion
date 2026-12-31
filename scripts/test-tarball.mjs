@@ -8,9 +8,8 @@ import { fileURLToPath } from 'node:url';
  * the built dist, unpacked beside the repository's own three.js and its types.
  * A small TypeScript consumer of every entry compiles as `module: nodenext`
  * and as `moduleResolution: bundler`, the declarations checked with it, and
- * with it the example of every npm row of the README's import table, which
- * the site's /use page repeats. No link of the README npm shows is dead
- * there, and the Unreal plugin carries the package's version. */
+ * with it the example of every npm row of the import table in docs/imports.md, which
+ * the site's /use page repeats. The table links are checked and the Unreal plugin carries the package's version. */
 const root = fileURLToPath(new URL('../', import.meta.url)), at = path => join(root, path);
 const failures = [];
 
@@ -25,49 +24,49 @@ try {
     symlinkSync(at(`node_modules/${name}`), join(project, 'node_modules', name));
   }
   const { exports: entries, peerDependencies: peers, peerDependenciesMeta: meta } = JSON.parse(readFileSync(join(own, 'package.json'), 'utf8'));
-  const readme = readFileSync(join(own, 'README.md'), 'utf8');
-  compile(Object.keys(entries).filter(entry => entries[entry].types), examples(readme));
+  const guide = readFileSync(at('docs/imports.md'), 'utf8');
+  compile(Object.keys(entries).filter(entry => entries[entry].types), examples(guide));
   if (!peers['@types/three'] || peers['@types/three'] !== peers.three || !meta['@types/three']?.optional)
     failures.push(`@types/three must be an optional peer with three's own range, ${peers.three}; it is ${peers['@types/three'] ?? 'not named'}`);
-  links(readme, own);
-  table(readme);
+  links(guide);
+  table(guide);
   const { version } = JSON.parse(readFileSync(at('package.json'), 'utf8')), { VersionName } = JSON.parse(readFileSync(at('plugins/unreal/Telperion/Telperion.uplugin'), 'utf8'));
   if (VersionName !== version) failures.push(`plugins/unreal/Telperion/Telperion.uplugin says ${VersionName}, package.json says ${version}: they carry one version`);
 } finally {
   rmSync(project, { recursive: true });
 }
 if (failures.length) throw Error(failures.join('\n'));
-console.log("The tarball: a TypeScript consumer of every entry and the example of every npm row of the README's table compile as nodenext and as bundler, the README's links hold, the site repeats the table, and the Unreal plugin carries the package's version.");
+console.log("The tarball: a TypeScript consumer of every entry and the example of every npm row of the import table compile as nodenext and as bundler, the import guide's links hold, the site repeats the table, and the Unreal plugin carries the package's version.");
 
-/** The example each npm row of the README's import table links to, as files to
+/** The example each npm row of the import table in docs/imports.md links to, as files to
  * compile: the first TypeScript block under the heading the link names, or of
  * the page where it names none. It has to import what its row says. */
-function examples(readme) {
-  const rows = readme.split('\n## Where to import from\n')[1].split('\n## ')[0].split('\n').filter(line => /^\|.*`telperion[`/]/.test(line));
-  if (!rows.length) failures.push('README.md: the import table has no npm row');
+function examples(guide) {
+  const rows = guide.split('\n## Where to import from\n')[1].split('\n## ')[0].split('\n').filter(line => /^\|.*`telperion[`/]/.test(line));
+  if (!rows.length) failures.push('docs/imports.md: the import table has no npm row');
   return rows.map((row, k) => {
     const entries = [...row.matchAll(/`(telperion(?:\/[a-z/]+)?)`/g)].map(m => m[1]);
     const [, page, heading] = row.match(/\]\(https:\/\/github\.com\/DanielKillenberger\/telperion\/blob\/master\/([^)#]+)#?([^)]*)\)/) ?? [];
     const text = page && existsSync(at(page)) ? readFileSync(at(page), 'utf8') : '';
     const section = heading ? text.split(/^## /m).slice(1).find(part => slug(part.split('\n')[0]) === heading) : text;
     const code = section?.match(/```ts\n([\s\S]*?)```/)?.[1] ?? '';
-    for (const entry of entries) if (!code.includes(`from "${entry}"`)) failures.push(`README.md: the example of ${entries.join(' and ')}, ${page}#${heading}, does not import ${entry}`);
+    for (const entry of entries) if (!code.includes(`from "${entry}"`)) failures.push(`docs/imports.md: the example of ${entries.join(' and ')}, ${page}#${heading}, does not import ${entry}`);
     const file = `example-${k}.ts`;
     writeFileSync(join(project, file), `${code}\nexport {};\n`);
     return file;
   });
 }
 
-/** The site's /use page carries the README's import table, row for row. */
-function table(readme) {
+/** The site's /use page carries the import table in docs/imports.md, row for row. */
+function table(guide) {
   const plain = text => text.replace(/<[^>]+>|`/g, '').trim();
-  const rows = readme.split('\n## Where to import from\n')[1].split('\n## ')[0].split('\n').filter(line => line.startsWith('| ')).slice(1).map(line => {
+  const rows = guide.split('\n## Where to import from\n')[1].split('\n## ')[0].split('\n').filter(line => line.startsWith('| ')).slice(1).map(line => {
     const [task, from, example] = line.slice(1, -1).split('|'), [, text, link] = example.match(/\[([^\]]+)\]\(([^)]+)\)/) ?? [];
     return [plain(task), plain(from), text, link].join(' | ');
   });
   const page = [...readFileSync(at('apps/use/use.html'), 'utf8').matchAll(/<th scope="row">(.*?)<\/th><td>(.*?)<\/td><td><a href="([^"]+)">(.*?)<\/a><\/td>/g)]
     .map(([, task, from, link, text]) => [plain(task), plain(from), text, link].join(' | '));
-  if (page.join('\n') !== rows.join('\n')) failures.push(`apps/use/use.html does not carry the README's import table row for row; they differ in:\n${[...rows.filter(row => !page.includes(row)), ...page.filter(row => !rows.includes(row))].join('\n') || 'the order'}`);
+  if (page.join('\n') !== rows.join('\n')) failures.push(`apps/use/use.html does not carry the import table in docs/imports.md row for row; they differ in:\n${[...rows.filter(row => !page.includes(row)), ...page.filter(row => !rows.includes(row))].join('\n') || 'the order'}`);
 }
 
 /** The anchor GitHub gives a heading. */
@@ -104,14 +103,14 @@ export const names = (rocks: (SightBlocker & { name: string })[], at: { x: numbe
   }
 }
 
-/** A link leads into the tarball or to a full address. One to the repository's
+/** A link leads into the docs or to a full address. One to the repository's
  * own master must name a file that is there. */
-function links(readme, own) {
+function links(guide) {
   const master = 'https://github.com/DanielKillenberger/telperion/blob/master/';
-  for (const [, inline, defined] of readme.matchAll(/\]\(([^)\s]+)[^)]*\)|^\[[^\]]+\]:\s*(\S+)/gm)) {
+  for (const [, inline, defined] of guide.matchAll(/\]\(([^)\s]+)[^)]*\)|^\[[^\]]+\]:\s*(\S+)/gm)) {
     const link = inline ?? defined, [path] = link.split('#');
     if (link.startsWith('#')) continue;
-    if (link.startsWith(master) ? !existsSync(at(path.slice(master.length))) : !/^https?:/.test(link) && !existsSync(join(own, path)))
-      failures.push(`README.md: the link ${link} leads nowhere for a reader of the npm package`);
+    if (link.startsWith(master) ? !existsSync(at(path.slice(master.length))) : !/^https?:/.test(link) && !existsSync(at(join('docs', path))))
+      failures.push(`docs/imports.md: the link ${link} leads nowhere in the guide`);
   }
 }

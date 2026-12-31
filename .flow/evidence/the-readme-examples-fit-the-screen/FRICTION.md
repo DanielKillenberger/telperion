@@ -1,0 +1,3 @@
+- 31 Dec 2026. The fresh worktree needed a package build for the browser repro. Preparation finished at 01:38:30 CET, about 2½ minutes before the host's 01:41 start. Keep the shared machine free as requested. No repository change needed.
+- 31 Dec 2026. Suspended the local package build for the host’s five-minute CPU and GPU reservation. Reserving a continuous build slot would avoid the pause.
+- 31 Dec 2026. A dynamic redirect for the result was blocked. A literal path worked in under a minute.

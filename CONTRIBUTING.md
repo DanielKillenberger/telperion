@@ -43,4 +43,4 @@ A report may wait, and we do not promise when something will be built.
 
 ## If you do write code
 
-[Build and develop](README.md#build-and-develop) in the README has the setup, and [AGENTS.md](AGENTS.md) has the rules of this repository. How we work through reports is in [docs/reports.md](docs/reports.md).
+[Build and develop](docs/development.md) has the setup, and [AGENTS.md](AGENTS.md) has the rules of this repository. How we work through reports is in [docs/reports.md](docs/reports.md).

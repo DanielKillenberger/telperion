@@ -9,6 +9,29 @@ package is unchanged: `release.yml` still publishes it from a green master
 Tests run, under `latest`, and then makes the version's GitHub release
 page ("A release's page" below). A prerelease gets no page.
 
+## Refresh the README before a release
+
+After raising the package version, update the README's version, counts and
+install lines. Follow [the build setup](development.md) and install
+ImageMagick. With the current checkout's Wasm modules, Playwright Chromium
+and a Linux WebGPU device, run `npm run readme:draw`. It renders the close-ups
+with the native example and captures the three.js forest and Tree Studio.
+Commit the pictures and `docs/readme/gallery.json` together. Keep the same
+file names on master so older npm pages still show pictures.
+
+**Check by eye.** Read the rendered page in light and dark themes at desktop
+width and at 390 px. Use the checkout's images while reviewing a branch.
+Look for a clear crown, legible details, a working path from the first screen
+to a tree and instructions that still match Studio and the Unreal plugin.
+
+Run `npm run build` and `npm run test:readme`. The shared package action
+does this before the Tests run packs a release and before a dispatch adds
+its temporary next suffix. It tries each block with a local tarball in an
+empty folder and checks for a nonblank frame in software WebGL. It checks
+figures against the build, checks repository files and headings locally
+and refuses a public link that returns 404 or 410. A site that cannot
+answer after two requests gets a warning.
+
 ## Publishing one
 
 ```sh

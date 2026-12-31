@@ -32,3 +32,9 @@ runs:
     - name: Hold every shipped artifact to its ceiling and a PR's growth (docs/principles.md)
       shell: bash
       run: node scripts/artifact-budgets.mjs
+
+    - name: Draw every README example from the packed build
+      shell: bash
+      run: |
+        npx playwright install --with-deps chromium --only-shell
+        npm run test:readme
