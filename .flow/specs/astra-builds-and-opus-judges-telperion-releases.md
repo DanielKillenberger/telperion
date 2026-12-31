@@ -20,6 +20,8 @@ Only this outcome. Keep old workers stopped and their worktrees untouched. Prese
 
 Daniel approved the parallel launch plan 31 Dec 2026. Astra builds, Opus performs independent QA. No code review. Keep evidence under the spec ID. Host owns design and integration decisions.
 
+For R2, explicit approval for routine automatic redeploys may cover one run. It expires with the run and excludes launch deployment. This record grants no consent.
+
 ## Open Questions
 
 None before starting. Escalate product choices to host.
