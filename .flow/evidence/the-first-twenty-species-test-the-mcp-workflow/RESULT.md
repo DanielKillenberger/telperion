@@ -115,3 +115,56 @@ Plane and southern magnolia give clear trunk shares of 0.17 vs 0.09 and
 0.25 vs 0.06. Keep both sources in the sheet and check the maker's actual
 aims. Its `numbers::of_sheet` excludes estimates of width in metres when
 a share exists and prefers a clear trunk share over metres.
+
+## First making
+
+On this workstation `cargo build --profile ci -j4 -p telperion-tune` took
+97.4 s. With `TELPERION_SPECIES` set to the snapshot above, four maker
+threads and `TELPERION_TUNE=target/ci/tune`, `bash scripts/tree-maker.sh --learn`
+took 1,281 s elapsed, including 493 s stopped for other measurements
+(01:37:57–01:41:00 and 01:42:50–01:48:00 CET). About 788 s active,
+3,149 CPU seconds. All 20 sweep files matched the shipped readings as
+parsed JSON, generator `31309a6fe00f3f33`. No old reading was reused.
+The last start was still learning at 01:54 when the GPU reservation ended.
+These are costs during parallel work, unsuitable for speed comparisons.
+
+A local stdio MCP client initialized the same server without `--learn`,
+listed its five tools and called begin, start, causes, improve twice and
+finish. The maker drew seeds 1 and 2. Look 1 used small-leaved lime alone
+after trying a 60/40 blend with European beech, with beech timber, bark
+and leaves. The 60-year target uses the photographic width share. The
+narrower Tallo estimate was for predominantly forest trees. The nut size
+and cluster count are estimates based on the sheet and leaf photo.
+
+### 1 · European hornbeam, age 60 · Independent QA pending
+
+Selected look 2 of 3. Look 1 hid the stem in a low, uneven skirt and the
+autumn spray looked pink. Look 2 exposed the main forks and turned the
+spray yellow. Look 3 narrowed the blades but the green crown became pale.
+The maker called for a second look. The blades are round with weak teeth
+and the brown nuts lack the conspicuous hanging bracts. Increasing wing
+length did not recover those clusters. This is an unresolved fit, with no
+new engine gap established by one trial. The cone spec already notes a
+two-lobe limit for this species' three-lobed bract.
+
+- 199 s elapsed including 99.3 s solving, 35.2 s drawing and 2.64 s
+  checking. Each look tried 38 candidate trees over two rounds.
+- Four seeds at finish, no severe numerical faults. Mean height 12.3 m,
+  crown width to height 1.01. Trunk diameter 0.575 m exceeded the maker's
+  0.49 m upper target. Upper limb angle 55.2° exceeded 55°, and the
+  width share low in the crown was 0.757 against a maximum of 0.70.
+- In the snapshot at `european-hornbeam/made/1/`, keep `family.json`
+  (recipe), `record.json` (inputs, steps, measures, faults and gaps),
+  `begin.jpg` and `look-1.jpg` through `look-3.jpg` beside the source folder.
+  These local files contain or accompany reference photography and stay
+  off the forge. SHA-256 for the recipe, record and selected image follows.
+
+```
+614a504fb9e177de1ca091292f16ba11d46c7d78e7cba3ba1d2cc79bddf3b155  family.json
+799a71ca1f1f5647805abe5bfb70598abdf485b829dae7b42dc21cae30ba805e  record.json
+ef12267c181d28547b1e5c6c32b5eedf86a54bedf7d3dc5e9af1388044fda580  look-2.jpg
+```
+
+No acceptance rate yet. One first making, no repairs, no recurring fault
+established and no blocked species identified yet. Entries 2–20 await the
+host's QA decision. Release verification remains open.
