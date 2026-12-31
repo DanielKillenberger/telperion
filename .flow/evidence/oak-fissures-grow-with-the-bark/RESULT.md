@@ -233,4 +233,50 @@ Naga validated both WGSL modules and both repository guards passed.
 | 2 | 50.18 / 193.97 mm | 0.216 / 0.705 |
 
 The table uses generated radii and bark_relief_cpu with the preset's 32 mm
-ridge scale. The visual effect remains unverified until the GPU comparison.
+ridge scale.
+
+## Local split comparison
+
+**Keep the shipped bake.** The additional short incisions preserve grain and
+leave the enclosing outline of each broad plate intact. On seed 7 at age 40,
+0.3 m and 25° sun, look beside the existing dark split on the pale plate just
+right of centre. On seed 2 a narrow dark line appears on the centre-right
+ridge. The effect is difficult to pick out on young stems and at 2.5 m.
+I saw no added closed rings, regular striping or straight texture seams in
+these views. This is a visual judgement across two seeds.
+
+| Seed | 25° | 65° |
+|---|---|---|
+| 7 | [low sun](girth-7-25-label.jpg) | [high sun](girth-7-65-label.jpg) |
+| 2 | [low sun](girth-2-25-label.jpg) | [high sun](girth-2-65-label.jpg) |
+
+The native run from 02:53:21 to 02:53:41 CET used the cameras above.
+All 24 stock/local pairs had matching logged eye and target coordinates.
+Between ages the camera follows the nominal surface at 1.3 m. All twelve
+age-40 stock PNGs repeated byte for byte. The table gives mean absolute RGB
+differences between stock and local over the whole 600² frame in 8-bit codes.
+At age 12 less of the frame is bark. The numbers include background and
+shadow, so differences between ages alone cannot identify a growth effect.
+
+| Seed | Sun | Age 12 at 0.3 / 0.9 / 2.5 m | Age 40 at 0.3 / 0.9 / 2.5 m |
+|---|---|---|---|
+| 7 | 25° | 0.033 / 0.022 / 0.010 | 0.755 / 0.530 / 0.210 |
+| 7 | 65° | 0.034 / 0.020 / 0.005 | 0.340 / 0.215 / 0.088 |
+| 2 | 25° | 0.155 / 0.038 / 0.007 | 0.587 / 0.559 / 0.144 |
+| 2 | 65° | 0.106 / 0.023 / 0.005 | 0.199 / 0.174 / 0.046 |
+
+Across 576 motion steps the largest change in a 12-step mean was about
+0.0032 codes, from 0.0453 to 0.0421 for seed 2 at age 12, 65°, 0.9 m.
+The centre patch can include background at distance. This comparison
+does not establish perceptual smoothness.
+
+Translating the CPU mask's first column by one tile horizontally gave zero
+maximum absolute weight difference. Translating the first row vertically
+gave 0.00000769. On the GPU the baked height map's horizontal wrap averaged
+4.293 codes in both versions (77th percentile stock, 76th local). Vertical
+wrap averaged 1.616 and 1.629 respectively (81st percentile each). These
+summaries repeated over both ages, lights and seeds.
+
+The renderer scales a shared relief field with radius. The same split paths
+exist in the map at both ages. This experiment demonstrates no initiation,
+propagation or healing of new cracks with age. It carries no new timing claim.

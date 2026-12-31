@@ -37,3 +37,8 @@ The host rejected orientation and unloading. A second disposable test
 isolated primary spacing and shoulder profile in the original preset.
 [Four-way results](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md#primary-spacing-and-shoulder-profile)
 show narrower channels but persistent closed plates. No variant shipped.
+
+The host rejected fixed spacing and shoulder changes. The
+[local split comparison](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md#local-split-comparison)
+shows the same shared relief scaled by girth at ages 12 and 40. Individual
+incisions are visible up close. Crack development over time remains unproven.

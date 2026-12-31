@@ -3,3 +3,4 @@
 31 Dec 2026 — A scratch atlas readback needed an explicit Result unwrap with the current wgpu. The failed compiler pass took 26 seconds. Checking the local signature before compiling would have saved that pass.
 31 Dec 2026 — Preparing the isolated spacing test, I caught that the WGSL composer strips comments. Matching a raw file to its compiled string would have failed. Stopping and correcting the scratch build cost about 20 seconds. Using the existing wgsl! macro for both strings avoids this.
 31 Dec 2026 — Four validated bake variants ready at 01:59:54 CET waited about 12 minutes for the coordinated GPU window after the drawing gates. Starting offline preparation nearer the confirmed slot would shorten idle time. Kept the card clear.
+31 Dec 2026 — The validated local split probe waited about 37 minutes for its first slot after the gate. A scheduled wake close to that slot could free the session during the wait. No GPU work during the reservation for other tests.
