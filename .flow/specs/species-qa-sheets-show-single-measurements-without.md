@@ -21,6 +21,9 @@ Reporting only. No changes to the judge’s criteria, existing verdicts, generat
 
 31 Dec 2026. Follow-up to qa-brings-a-species-as-close-as-its-parameters-reach. Host reproduced equal low and high of 0.25 yielding “up to 25 cm” on master. #624 evidence 26742a761 records the typical mature diameter. Astra 6.3 implements this focused fix and Opus 5.6 checks the outcome. No code review.
 
-## Open Questions
-
-Check whether any source encodes an explicit bound with equal endpoints before deciding how to preserve it.
+31 Dec 2026. The pilot uses equal endpoints for both observations and
+bounds. The host chose to preserve least() and recognise “up to”, “>”,
+“can surpass” and “more than” directly attached to the supported measure.
+Keep ambiguous cases neutral with the supplied context. See the
+[pilot comparison and checks](../evidence/species-qa-sheets-show-single-measurements-without/RESULT.md).
+Independent Opus QA remains with the host.
