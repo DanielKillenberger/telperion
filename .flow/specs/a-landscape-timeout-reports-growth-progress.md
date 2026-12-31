@@ -23,3 +23,11 @@ Test harness only. No new product telemetry, no extra browser launches for the m
 ## Open Questions
 
 None.
+
+## Evidence
+
+[Six focused fixtures](../evidence/a-landscape-timeout-reports-growth-progress/RESULT.md) cover the timeout diagnostic. The host confirmed that the annual update target stays null because only the local growth loop knows the sum of tree horizons. Frame totals and simulated, applied and presented steps remain separate.
+
+## Friction
+
+Tracing the target cost about one minute. The host resolved the ambiguity by specifying null when the target is unavailable. No telemetry change is needed.
