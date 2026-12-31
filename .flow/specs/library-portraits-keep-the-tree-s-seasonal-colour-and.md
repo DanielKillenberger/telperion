@@ -21,4 +21,19 @@ The library uses neutral light. Warm lighting belongs to dusk. Treating height a
 
 ## Evidence
 
-[R1 and R2 measurements, checks and comparison sheets](../evidence/library-portraits-keep-the-tree-s-seasonal-colour-and/RESULT.md) cover both dates, controls and the Library dialog. The host owns independent Opus QA and [friction](../evidence/library-portraits-keep-the-tree-s-seasonal-colour-and/FRICTION.md) disposition.
+[R1 and R2 measurements and checks](../evidence/library-portraits-keep-the-tree-s-seasonal-colour-and/RESULT.md) cover both dates, controls and the Library dialog.
+
+## Outcome QA
+
+31 Dec 2026. Opus 5.6 passed `de8eb4d5e580482f57114c4219e08f03b3b7b3d9`. The portrait issue (P) is now minor. QA inspected the 180 and 512 px comparisons. The builder checked the Library dialog at 1280×900, 390×844 and 375×812. See [hornbeam](../evidence/library-portraits-keep-the-tree-s-seasonal-colour-and/hornbeam.jpg), [spruce](../evidence/library-portraits-keep-the-tree-s-seasonal-colour-and/spruce.jpg) and [controls](../evidence/library-portraits-keep-the-tree-s-seasonal-colour-and/controls.jpg).
+
+June still looks darker and flatter than the whole view. Tiny fruit can fall between samples and the flowering cherry looks brighter. Timings were mixed, so there is no speed claim.
+
+## Friction
+
+The host closed four reports on 31 Dec 2026.
+
+- Literal filenames resolved the command guard rejection in about 30 seconds.
+- Current renderer bindings resolved the stale fixture in about a minute.
+- A cold build of four modules cost six minutes. Reuse a warm checkout and limit local portrait diagnostics to the core and renderer. Keep the full build for final integration.
+- Looking up the local font with `fc-match` took ten seconds. No repository change was needed.
