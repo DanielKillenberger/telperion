@@ -37,3 +37,4 @@ None for the audit. The host will freeze representative cases from observed work
 - 31 Dec 2026 — Daniel requested a direct hidden-improvement challenge for each builder. Keep the assignment focused on the result.
 - 31 Dec 2026 — Reviewed Astra’s inventory at f55162645. Sent nine historical cases for offline scoring validation, with #620 as a routing control and #633 as calibration. Freeze follows validation. Release verification retains the GPU.
 - 31 Dec 2026 — Each round starts in a fresh Astra session with a self-contained technical handoff. The host checks the inputs before dispatch.
+- 31 Dec 2026 — Sent Astra’s 9e6fa109 audit to Opus 5.6 for independent result review. Adopt the nine cases and offline controls for protocol review. Score against 1 GiB per Rust test even where the local wrapper defaults to 4 GiB. Use CPUs 0–5,8,9 in a coordinated quiet window. Missing fixtures get no credit. No batch measured yet.
