@@ -85,3 +85,7 @@ All other colliders stay as they were fitted.
 ## Open
 
 - Unreal's plugin widens every collider to 15 mm. With that, five pairs that are clear in the wood still reach into each other by 5 to 10 mm in seven of the 437 cuts; before it were ten pairs in 15 cuts, by up to 24 mm. Two of the five got deeper by it, from 3 to 9 mm on a beech and from 7 to 10 mm on an oak. On a stump sawn again the worst is 12 mm. That least radius is the plugin's own and older; the bar here is asked of the colliders the core hands out. Host, 30 Dec 2026: written down, no change now.
+
+## Friction
+
+31 Dec 2026. A literal evidence path resolved a shell guard rejection in one extra call. The host freed browser memory after the driver failures and checked headroom before later runs. A quiet slot was deferred for three CPU jobs, then the host authorized a shared-load measurement. The two budget failures remain in the [result](../evidence/shorter-colliders-where-two-boughs-pass-close-by/RESULT.md). The host took attribution and opened `the-drawing-tests-grow-each-bare-birch-once`. No budget, deadline or test changed here.
