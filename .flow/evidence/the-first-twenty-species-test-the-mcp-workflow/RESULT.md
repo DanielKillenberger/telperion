@@ -1,10 +1,36 @@
 # Twenty species through the local maker
 
-31 Dec 2026. The host selected `b223e200fb47a37bfd54ec76b59d65a61e7bf9cd`
-for one European hornbeam, then independent Opus QA before scaling. No engine
-files changed since 0.8.0 (`81c67123f`). Recheck on release code.
+## Current status · 31 Dec 2026
+
+**0/5 first passes, 2/5 provisional after repair.** This supersedes
+earlier counts below and in draft #624. Independent Opus QA passed
+European hornbeam (fruit uncertain) and paper birch with minor faults.
+No fatal faults. Hold at five. Recheck on release code. Pilot generator
+`b223e200f`, matched card repairs for 2–5 on painter `c4b559063`.
+
+| Still in repair | Observed majors and remaining diagnoses |
+|---|---|
+| Copper beech | Closer evidence overturned the provisional pass. Nefi still looks knotted beyond seed 5's junction. Overlap in projection is supported, a physical knot is unproven. Smooth orange fruit lacks the woody bristly cup. Current scales are inactive and the ovary split allows only two parts at most. Other organ combinations remain untested. |
+| Quaking aspen | Keep lelo unchanged. Thick trunks, separated crown and exposed twigs remain. Annual leaf demand and retired wood explain the measured sections. No hard diameter floor established. Cap alone was insufficient. Reject both taller-neighbour trials. They changed the site, narrowed every crown below the edge target and still exceeded 25 cm. |
+| Kwanzan cherry | Keep sora bloom, luma wood lead and rova colour separate. Seed 5's heel persists at a grown elbow without a residual radius spike. April leaves stay lime. No independent young pigment in the traced controls. The tested shared palette dulled summer green. |
+
+**Measurement and judgment.** The aspen source gives 25 cm as typical
+at maturity, without specifying breast height or age 45. Keep the
+judge's 25 cm bar. The open reporting defect is in
+`scripts/tree-check/bundle.py::size`, which prints equal endpoints as
+“up to”. In `draw.py::measure`, the family supplies the specimen and
+Oregon white oak supplies the comparison profile. The packet uses
+completed metrics for framing and measurements, ignoring the process
+status and oak checks. Those failed comparisons do not grade aspen.
+The MCP maker reads core metrics directly and checks growth, foliage,
+variation and species aims (`telperion-maker/src/{measure,record}.rs`).
+Blind visual QA is separate. No general generator limitation follows
+from a failed fit.
 
 ## What changed since the [plan](../the-tree-maker-is-ready-for-a-series/PLAN.md)
+
+The host selected `b223e200fb47a37bfd54ec76b59d65a61e7bf9cd` for the
+initial hornbeam. At that baseline engine files matched 0.8.0 (`81c67123f`).
 
 Verified in this revision's history and files, in [series order](../the-tree-maker-is-ready-for-a-series/SERIES.md).
 
@@ -48,8 +74,8 @@ old sweeps or prior makings entered the pilot.
 
 ## Source snapshot
 
-Local `~/.cache/telperion-pilot-b223e200f/<slug>/` contains the unmodified
-`target.json` and its named photographs from `~/.cache/telperion-species`.
+The isolated pilot cache holds each original `target.json` and its named
+photographs from the species cache.
 Checked all 200 sequence numbers and unique slugs. For 1–20, each sheet
 names its slug, has diagnoses and targets, and each of 227 objects under `numbers` (including leaf arrangement)
 has a source field. The sheets list 116 December references counting repeats.
@@ -308,7 +334,7 @@ individual clusters remain uncertain.
 
 The host assigned P to [Library portraits keep the tree’s seasonal colour
 and foliage texture](https://github.com/DanielKillenberger/telperion/blob/4e58f49fcc73685abc9fe02ffe3393ccc1cf666a/.flow/specs/open/library-portraits-keep-the-tree-s-seasonal-colour-and.md).
-Keep the private recipe at `~/.cache/telperion-pilot-b223e200f/european-hornbeam/made/2/family.json`
+Keep the second hornbeam recipe in the isolated pilot cache
 with the SHA above. The separate `raw/cards/trees.json` records both
 display phases and seeds with no changes to the saved recipe.
 
