@@ -509,3 +509,179 @@ No expansion beyond 5 or release verification.
 20c06968b3a551feacf904430368cf76e661f93d0f0a54c8e28d0bfd1e8beeec  kwanzan-cherry/made/2/family.json
 9ca2690c336a63845097e561e7501bd90340e2a37bff1504c42dd220077c638b  paper-birch/made/2/family.json
 ```
+
+## Independent repair recheck · 31 Dec 2026
+
+Opus 5.6 judged the blind packets recorded in draft #624 at
+`1670f6a91723f715a4b6134538e0c8a6399182ac`. Provisional acceptance is
+**3/5 after repair**, including hornbeam, against 0/5 first pass.
+Beech has a potentially major unresolved observation. Nothing fatal.
+The four card colour comparisons cleared, with a minor aspen brightness
+difference. Both sets of packets and recipes remain intact.
+
+The judge reported 23 images and four sheets. The repair folders contain
+24 images including the added cherry autumn view. Which image the judge
+did not count is unknown. Do not infer an autumn verdict. The host checked
+the four manifests, painter blob and unchanged crates separately. The
+builder rechecked all four repair manifests and the crates diff against
+b223e200f offline. The evidence commit identifies the record, while
+the native and painter revisions above identify the render inputs.
+
+| Blind item | Verdict | Evidence and remaining concerns |
+|---|---|---|
+| bimi · C8 R6 M9 U3 | Provisional pass | Density and June pigment passed. K unsure on seed 5. Minor gaps and arms on 6, low foliage on 7, yellow September tips, short stature, seam and lengthwise streaks. |
+| lelo · U4 M7 Y3 T3 | Repair | S, H and N remain major. Taller and leafier, still thick, discontinuous and bristly. Minor detached-looking specks, May stars, spiky roots, weak scars and bright card. |
+| tibu · H8 L3 N4 A9 | Repair | K, V and C newly major. Original seed 5 swelling no longer seen. No close proof on 6 or 7. Flower stalks passed and June blade scale accepted. Minor narrow spread, blunt leader on 6, mixed April colour, narrow smooth-looking blade, glossy orange-marked foot and spiky roots. |
+| fuga · J6 U4 K3 C9 | Pass | Shelves reduced to minor gaps and arms on 5 and 6. Stout stems, pale foot and weak bands, absent visible August cones and narrow-looking folded blade. Papery curls deferred. |
+
+### Beech · limits of the existing views
+
+In `raw/repairs/copper-beech/drawn/copper-beech/raw/fork.png` the lower
+right limb rises into a round contour at about (730, 350) in the
+760 px square. A thinner length crosses ahead of it and exits at the
+right border. The shaded section behind it is cut off. The foot views
+s7 and t7 end below that junction. A swollen joint cannot be distinguished
+from overlapping wood. Keep K unsure until another angle shows its taper.
+
+In t5 the small orange-brown groups are consistent with fruit. Larger
+yellow shapes include visibly veined leaves. The s5 June spray also has
+fine hanging parts. Making 2 opens at 0.27 and lasts 0.10. With stagger
+0.5 the individual life is 0.075. Applying `BloomParams::ripens` in
+`pipeline/foliage/bloom/fruit.rs` to the saved values places the ripe
+display at 0.72, exactly the September shot. Seven florets at fruit set
+2/7 give two expected fruits per cluster on a hanging 5 cm axis. The
+recipe supports fruit at this date and gives no evidence of active
+September flowers. Pixels alone do not identify individual nuts, buds
+or husks. No new view was drawn.
+
+### Remaining majors · values from the two selected families
+
+Each arrow compares making 1 with making 2. Several rows move together
+in a solver fit. A change between selected recipes does not establish
+cause. “Untried” means absent from the explicit MCP moves across both
+makings. The solver may have changed it. The controls below are options
+for host assessment only. No third making was run.
+
+**Aspen S, thickness.** The maker tried primary radius, secondary
+growth, greater neighbour competition, leader control and shorter
+shoots. Saved primary radius fell from 21.73 to 1.05 mm, secondary
+growth 1 to 0.969 after an intermediate 0.493, neighbour closeness
+0.216 to 0.358. Yet DBH on seeds 5/6/7 rose from 44.9/49.4/40.7 to
+52.9/52.6/51.7 cm against the judge's 25 cm upper reference. Each
+repair has one measured stem. `examples/species_metrics/mod.rs` takes
+the widest interpolated structural crossing at 1.3 m per stem.
+
+- `pipeline/grow/traits.rs::primary_section_floor` gives a first-stem
+  equivalent diameter of only 0.37 mm in making 2. The 1.5 mm radius
+  minimum in `grow/convert.rs::drawn_radius` is also much too small.
+  `/radii/trunkRadius` sizes the leaf box. It cannot thin grown wood.
+- `grow/mechanics.rs` lines 492–578 retain existing structural section,
+  add the deficit between supported leaf area divided by 2,170 and
+  retained sapwood, then solve bending loads including wind and weight.
+  Secondary growth scales positive increments on established wood.
+  The silver birch timber has both leaf/sapwood ratios 0.217, 40 sapwood
+  rings, working stress 14 MPa and zero storage parenchyma. The saved
+  rendered leaf areas are not the per-segment historical growth inputs.
+  No record identifies a binding annual constraint at breast height.
+  A 52 cm engine minimum is unproven.
+- Untried `paStepBranch` rose 0.145 → 0.177. In the **cached silver
+  birch start** sweep a −0.15 range step changed DBH 39.7 → 35.9 cm
+  and height 12.38 → 10.94 m. This suggests a size tradeoff, with
+  little evidence for reaching 25 cm. No sourced aspen timber change.
+
+**Aspen H, separated masses.** Branch readiness, lateral angles,
+orthotropy, competition and apical control were tried. Actual readiness
+9.31 → 8.47, high pitch 0.732 → 0.123, apical relaxation 0.662 → 0.380.
+The untried `apicalRelax` and `apicalRelaxHeightM` govern release of side
+growth. On the silver birch start, raising relaxation by 0.15 reduced
+sky share 0.163 → 0.154 and isolated shoots 0.093 → 0.080, with little
+diameter change. A start sweep cannot predict this aspen's silhouette.
+
+**Aspen N, twig dominance.** Tried reach and droop, fine shoot length
+and area, twig pigment radius and stations. Stations doubled from one
+to two per joint, yet reach multiplier rose 0.736 → 1.298, fine shoot
+area fell 0.0314 → 0.0281 m² and `caulineFrac` fell 0.878 → 0.403.
+Untried controls include the share of leafy shoots along wood
+(`caulineFrac`) and station spacing (`/skeleton/twigs/twig/internodeLength`,
+unchanged at 60 mm). Neither implies a thinner trunk. The neighbouring
+3 mm twig diameter row sizes the leaf box.
+
+**Kwanzan K, seed 5 pole.** Both makings used Yoshino, the same
+flower date and identical seen widths. The repair added an estimate
+of −8° twig hang. It tried lateral elevation, droop, branch readiness,
+shoot extension and neighbour height. The earlier fit also tried
+neighbour closeness. Seed 5 changed from 7.80 m spread at 6.72 m tall
+to 5.09 m at 6.76 m. Its foot now shows a straight trunk. The original
+bulge was seen only on seed 5 in making 1. It did **not** recur in the
+supplied seed 5 detail. Neither the first appearance nor the disappearance
+can be assigned to one row. No close proof for 6 or 7.
+
+- The original broad form had `shootMaxM` 0.573 → 0.293 m,
+  `apicalControl` 0.068 → 0.183, `apicalRelaxHeightM` 4.09 → 6.62 m,
+  `sympodialAbort` 0.436 → 0.293 and `whorlStrength` 0 → 0.900.
+  All but shoot extension were untried as direct moves. The first
+  recipe released apical control earlier. A low fork can also be
+  described by `seen.fork_at` if the reference supports an equal fork.
+  No such estimate was supplied. Neither a change to pigment nor an
+  isolated flower edit has been tested on that original structure.
+
+**Kwanzan V, seed 6 skirt.** Clear height fell 36.9% → 15.2% and
+lowest-fifth width rose 0.68 → 3.25 m. The measured percentile omits
+the lowest foliage and does not measure a hanging flower's clearance.
+Across the selected recipes neighbour closeness rose 0.238 → 1 while
+neighbour height fell 0.50 → 0.114. Low light competition thus changed
+along with the lower branches. Besides the tried rows above, untried
+`boughUpturn` became more negative (−1.03 → −1.405 rad) and
+`insertionRad` rose 0.958 → 1.281. Both affect how branches spread.
+On the cached Yoshino start a −0.15 insertion step raised clear height
+2.82 → 2.96 m. No proof it would clear this skirt or preserve seed 7.
+
+**Kwanzan C, bronze summer.** The fitter changed front and back colour
+and transmission together. The green original and warmer repair have
+these linear RGB values, rounded.
+
+| Material | Making 1 | Making 2 |
+|---|---|---|
+| leafFront | 0.117, 0.195, 0.017 | 0.158, 0.198, 0.005 |
+| leafBack | 0.201, 0.286, 0.036 | 0.236, 0.152, 0.006 |
+| transmission | 0.220, 0.390, 0.070 | 0.402, 0.262, 0.056 |
+
+The back and transmitted red now exceed green. Untried
+`leafChromaVariation` (0.49) changes pigment with age and exposure,
+and `transmissionStrength` (0.18) weights transmitted colour. Neither
+offers an independent spring palette. The anthocyanin change 0.92 →
+0.52 acts in autumn. The earlier green surfaces are a useful control
+for the next comparison if authorised.
+
+**Flower changes to keep distinct from the above.** Both recipes have
+five florets, full petalody, zero fruit set and phase 0.328. The passed
+clusters changed rachis 0 → 58.5 mm, peduncle fraction 0 → 0.855,
+droop 0.5 → 1, spread 65 → 63°, lateral flowering 0.105 → 0.1335,
+petal length and width 15.5 × 13.5 → 19.58 × 17.10 mm, cup 0.24 →
+0.2876 and stamen length 8 → 9.04 mm. Both bloom face colours were
+also adjusted. These are measured differences. No combined recipe
+was generated and the old fork geometry is not cleared for reuse.
+
+### Source and input readiness only · 6–10
+
+Rechecked five target files and 24 named photographs byte for byte
+against the local source collection. All five hashes match the table
+above. Each checked pack matches both names and each suggested start
+has a cached sweep for generator 31309a6fe00f3f33. Prepared local
+`raw/ready/<slug>/packs/<slug>/` and `source-inputs.json` with
+the preserved source facts, photos, age, sweep identity and conflicts.
+No new learning, maker calls or draws. Start choices below are the
+source suggestions. No visual estimates or final recipes approved.
+
+| SERIES | Start | Inputs and unresolved source limits |
+|---|---|---|
+| 6 London plane | oregon-white-oak | Open-grown clearance 3–15%. Ignore pruning as evidence of natural clearance. Preserve broad dome, mosaic bark, paired winter balls 25–38 mm. Same-name build excluded. |
+| 7 European rowan | silver-birch | Clearance 15–28%. Distinguish 9–15 leaflets of 25–50 mm from the 127–229 mm compound leaf. White late May clusters and orange-red pomes. Use text for mature bark. Width conflict above. |
+| 8 Weeping Higan cherry | weeping-willow | Clearance 10–25%. Graft height 4–5 ft differs from skirt clearance. Pink umbels before leaves, single and double forms both cited, sparse dark drupes. No measured open-grown clear height in metres. |
+| 9 River birch | silver-birch | Clearance 10–25%. Several stems common. Check pale salmon curling strips against old dark scales and cone-like spring fruit. Prior paper birch peel result cautions against assuming visible curls. |
+| 10 Sycamore maple | european-beech | Clearance 14–26%. Opposite five-lobed leaves, hanging yellow-green panicles after leaf-out, paired samaras. Resolve spread from open-grown photos and retain the conflicting width sources. |
+
+Hold production at five for the host. The outstanding evidence needs
+are the beech fork and organ views, the aspen's per-year section drivers
+and whether a broad cherry can keep the repaired flowers without the
+old limb fault. These are questions for the host, not scheduled runs.
