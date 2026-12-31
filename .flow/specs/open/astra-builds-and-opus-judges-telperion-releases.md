@@ -23,3 +23,7 @@ Daniel approved the parallel launch plan 31 Dec 2026. Astra builds, Opus perform
 ## Open Questions
 
 None before starting. Escalate product choices to host.
+
+## Verification
+
+[Routing check and three release decisions](../evidence/astra-builds-and-opus-judges-telperion-releases/RESULT.md). No model draws.
