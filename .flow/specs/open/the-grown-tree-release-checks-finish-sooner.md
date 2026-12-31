@@ -26,6 +26,8 @@ tests/browser/three-steps.mjs and three-steps.page.mjs run 140 readings and tile
 
 On 31 Dec 2026 the host froze the disposable spruce needle width edit from 1.50 to 1.51 mm against 677392a7d. Include the first rebuild. Measure growth, drawing, synchronization, transfers and comparison before selecting the replacement design. Keep 0.8.1 incomplete until verified.
 
+31 Dec 2026 — Daniel requires the optimized harness in 0.8.1 before verification. Integrate the proven direct tile reducer and its tests from 2716168c9 into #634 and run the complete optimized checks on that candidate. Keep the broader R4 benchmark open independently. Exclude experimental branches from release verification. The first measured subset is one changed-width spruce seed with exact paired output. No whole-stage gain inferred.
+
 ## Open Questions
 
 None for measurement.
