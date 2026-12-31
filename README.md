@@ -6,9 +6,9 @@ Telperion is an open-source engine that grows 3D trees from seed, year by year.
 
 [Tree Studio](https://telperion.killenberger.com/tree/japanese-maple?seed=5) · [three.js](#your-first-tree) · [Unreal](#use-unreal-engine) · [API](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md) · [MIT](https://github.com/DanielKillenberger/telperion/blob/master/LICENSE)
 
-![A double cherry blossom beside the needles and cones of a spruce](https://raw.githubusercontent.com/DanielKillenberger/telperion/master/docs/readme/details.webp)
+![A double cherry blossom beside stylized cones on a spruce](https://raw.githubusercontent.com/DanielKillenberger/telperion/master/docs/readme/details.webp)
 
-*Turn stamens into extra petals for a double cherry. Space them along a spiral to make cone scales.*
+*Two custom forms grown from the Yoshino cherry and Norway spruce presets. The cherry has extra petals. The spruce has stylized cones with spirals of scales.*
 
 ![A stand of spruces and pines drawn in three.js](https://raw.githubusercontent.com/DanielKillenberger/telperion/master/docs/readme/forest.webp)
 
@@ -37,7 +37,7 @@ Save this as `index.html`.
 ```html
 <!doctype html>
 <meta name="viewport" content="width=device-width">
-<body style="margin:0">
+<body style="margin:0;overflow:hidden">
 <script type="module">
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -55,7 +55,6 @@ const maps = 128;
 const tree = buildThreeTree(output, oak, { maps });
 
 const renderer = new T.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight);
 document.body.append(renderer.domElement);
 const scene = new T.Scene();
 scene.background = new T.Color("#c2d8ed");
@@ -69,20 +68,27 @@ grass.rotation.x = -Math.PI / 2;
 const sky = new T.HemisphereLight(0xeaf4ff, 0x776550, 2);
 scene.add(grass, tree, sun, sky);
 
-const aspect = innerWidth / innerHeight;
-const camera = new T.PerspectiveCamera(40, aspect);
-camera.position.set(0, 3, 10 / Math.min(1, aspect));
+const camera = new T.PerspectiveCamera(40);
+camera.position.set(0, 3.5, 12);
 const orbit = new OrbitControls(camera, renderer.domElement);
-orbit.target.set(0, 2.8, 0);
+orbit.target.set(0, 3.5, 0);
 orbit.update();
 let draw = () => renderer.render(scene, camera);
 orbit.addEventListener("change", () => draw());
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.zoom = Math.min(1, camera.aspect);
+  camera.updateProjectionMatrix();
+  draw();
+}
 await tree.ready;
-draw();
+addEventListener("resize", resize);
+resize();
 </script>
 ```
 
-Run `npx vite` and open the local address it prints. Drag to turn the oak. Scroll to see the bark.
+Run `npx vite` and open the local address it prints. Drag to turn the oak. Scroll to zoom into the crown. To inspect the bark, right-drag the trunk to the center first.
 
 This oak has **8,974 leaves**. Change the seed to grow another oak. Change the age to see the same one grow. Telperion 0.8.0 ships with 11 presets. [List them all](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#list-the-species).
 
@@ -136,7 +142,7 @@ for (const piece of pieces) {
   piece.position.x += 10;
 }
 camera.position.set(0, 1.8, 0.8);
-orbit.target.set(0, 1.2, 0);
+orbit.target.set(-0.09, 1.2, 0);
 orbit.update();
 ```
 
@@ -150,7 +156,7 @@ Download the Linux zip from [Releases](https://github.com/DanielKillenberger/tel
 
 ![A tree open in Tree Studio](https://raw.githubusercontent.com/DanielKillenberger/telperion/master/docs/readme/studio.webp)
 
-[Open a cherry in Studio](https://telperion.killenberger.com/tree/yoshino-cherry/traits). In **All parameters**, search for **Fruit set**, raise it and move **Season advance** to see the cherries ripen. Choose **Tree actions → Add to library** to share your species.
+[Open a cherry in Studio](https://telperion.killenberger.com/tree/yoshino-cherry/traits). In **All parameters**, set **Fruit set** to 100% and **Season advance** to about 0.4 to see ripe cherries. Choose **Tree actions → Add to library** to share your species.
 
 For help from an AI, open [AI Fit](https://telperion.killenberger.com/tree/yoshino-cherry/fit) and choose **Start live session**. Add the displayed MCP URL to your client. Give it the session code and ask it to grow a tree. Keep the tab open to watch and take over. [Studio guide](https://github.com/DanielKillenberger/telperion/blob/master/docs/studio.md).
 

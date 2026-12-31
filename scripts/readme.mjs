@@ -35,8 +35,8 @@ export function figures(text, presets) {
   const unreal = /UE_(\d+\.\d+)/.exec(read('scripts/ue-release-zip.sh'))[1];
   assert(/\b[\d,]+ leaves/.test(text), 'Missing oak measurement');
   const prose = text.replace(/\b[\d,]+ leaves/, '').replace(/^```\w+\n[\s\S]*?^```$/gm, '').replace(/\]\([^)]*\)/g, ']');
-  assert.deepEqual(prose.match(/\b\d+(?:\.\d+)*\b/g), [pkg.version, String(presets), unreal],
-    'Check the Telperion version, preset count and Unreal version in README.md');
+  assert.deepEqual(prose.match(/\b\d+(?:\.\d+)*\b/g), [pkg.version, String(presets), '100', '0.4', unreal],
+    'Check the Telperion version, preset count, Studio settings and Unreal version in README.md');
 }
 
 function anchor(text, name) {
