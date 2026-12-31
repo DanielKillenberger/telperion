@@ -26,4 +26,8 @@ None before starting. Escalate product choices to host.
 
 ## Verification
 
-[Routing check and three release decisions](../evidence/astra-builds-and-opus-judges-telperion-releases/RESULT.md). No model draws.
+[Routing, release and deployment checks with Opus QA finding](../evidence/astra-builds-and-opus-judges-telperion-releases/RESULT.md). No model draws.
+
+## Friction
+
+31 Dec 2026 — The shell guard rejected a variable redirect while writing evidence. A literal repository path resolved it in one extra command. Local tooling only, no repository change needed.
