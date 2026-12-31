@@ -95,6 +95,26 @@ it("keeps shaded autumn leaves more golden than exposed leaves at the same heigh
   engine.dispose();
 });
 
+it("keeps a subpixel twig connected without letting its extra width hide leaves", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const beech = structuredClone(PRESETS.find(p => p.name === "European beech")!);
+  beech.age = 5;
+  const tree = engine.build(beech, { structure: true, foliage: true });
+  tree.foliage!.bounds = { min: [-1, 0, -1], max: [1, 2, 1] };
+  // One vertical twig, a quarter pixel off the centre column, crossing the crown.
+  const pixel = 2 / (SIZE - 10), x = pixel / 4;
+  const draw = (z: number, radius: number) => {
+    const values = new Float64Array([x, 0, z, radius, radius, 0, x, 2, z, radius, radius, 0]);
+    const topology = new Uint32Array([0xffffffff, 0, 0, 0, 0, 0]);
+    return portrait(beech, { ...tree, structure: { ...tree.structure!, values, topology } });
+  };
+  const thin = draw(2, pixel / 8);
+  for (let y = 5; y <= SIZE - 5; y++) expect(thin[4 * (y * SIZE + SIZE / 2) + 3]).toBe(255);
+  expect(hash(thin)).toBe(hash(draw(-2, pixel / 8)));
+  expect(hash(draw(2, pixel))).not.toBe(hash(draw(-2, pixel)));
+  engine.dispose();
+});
+
 it("shows a flat crown from its broad side", async () => {
   const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
   const palm = structuredClone(PRESETS.find(p => p.name === "Date palm")!);
