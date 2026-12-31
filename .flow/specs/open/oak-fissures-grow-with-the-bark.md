@@ -29,5 +29,6 @@ None before starting. Escalate product choices to host.
 
 [Initial material trials](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md)
 compare the preset with ten overrides. The shared bake and production
-presets remain unchanged. The host decides whether to test a new stress
-response after seeing the controlled results.
+presets remain unchanged. The host approved a disposable static approximation.
+The same report records its two seeds, motion, wrap checks and 1440p timings.
+The host has the sheets and the inconclusive CPU result for disposition.

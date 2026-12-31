@@ -1,2 +1,3 @@
 31 Dec 2026 — The direct post URL failed in the web reader. Resolving its two photo URLs through public post metadata took about 0.5 minute. A private link to the exact bark photo in the handoff would remove that step. No change to the product needed.
 31 Dec 2026 — The host reserved the card for a forest measurement until 01:41 CET. The cold example build finished at 01:38, leaving about three minutes before capture. Used the slot to prepare the motion and memory checks. Advance notice of the window would let the builder overlap more preparation.
+31 Dec 2026 — A scratch atlas readback needed an explicit Result unwrap with the current wgpu. The failed compiler pass took 26 seconds. Checking the local signature before compiling would have saved that pass.

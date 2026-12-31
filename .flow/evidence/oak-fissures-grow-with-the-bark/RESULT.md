@@ -77,5 +77,82 @@ Mean successive green change over 12 steps in order of increasing distance
 Single growth readings ranged from 93 to 293 ms under concurrent work.
 The 25° softer maturity trial took 156 ms against 108 ms for the preset,
 a provisional increase over 5% reported to the host. Peak process memory in
-those two runs was 18,388 and 18,492 KiB respectively. Quiet measurements
-and the 1440p comparison remain outstanding.
+those two runs was 18,388 and 18,492 KiB respectively. See the second trial for repeated measurements.
+
+## Static approximation, 31 Dec 2026
+
+Recommendation to the host: keep the shipped material. The two changes below
+preserve fine grain and cost little per frame, but the large rounded plates
+persist. Neither tests a fracture history that evolves over successive years.
+
+The host approved a disposable native renderer copy. It modified only the
+composed bake source at runtime for these tests. Each sheet shows the original,
+softer maturity settings, orientation alone on those settings, unloading alone
+on them and both changes together. Columns are 0.3, 0.9 and 2.5 m.
+
+| Seed | 25° | 65° |
+|---|---|---|
+| 7 | [sun](trial-7-25.jpg) | [shade](trial-7-65.jpg) |
+| 2 | [sun](trial-2-25.jpg) | [shade](trial-2-65.jpg) |
+
+For orientation, retain the primary ridge's across component before taking
+its cell in bark_bake.wgsl. Multiply pri_open by
+`mix(0.24, 1.28, smoothstep(0.35, 0.95, first.across))`. This opens seams
+facing circumferential tension and pinches transverse ones. Seed 7 shows a
+sharper, almost straight crosscut at centre right. Seed 2 retains large
+unbroken faces. Reducing ridge scale from 32 to 22 mm only narrows the tile
+from 384 to 360 mm because bake_tile_size floors it at 360 mm.
+
+For unloading, replace the distance primary.x in the first smoothstep of
+sec_gate with `primary.x / pri_open`. Wider primary openings suppress secondary
+ones over more of the surface. Alone the change was hard to see. With both
+changes, orientation still dominates. The original grain and weathering paths
+stay active. Local radius modulates furrow strength as before. These tests
+use different mature specimens, with no longitudinal growth comparison.
+
+I read back the first 1024² RGBA8 bark map. Across each column and row boundary
+I averaged absolute neighbour differences in the height channel. The combined
+trial's wrap boundaries averaged 5.04 and 1.53 codes, at the 78th and 36th
+percentiles among all boundaries. Neither looked like a seam. Mean horizontal
+normal-channel differences across columns rose from 27.58 for softer maturity
+to 28.67 combined. This includes edges as well as grain.
+
+At 0.3 m the original, softer maturity and combined mean motion changes were
+0.135, 0.087 and 0.093 on seed 7 in sun, 0.081, 0.062 and 0.069 in shade.
+On seed 2 they were 0.071, 0.248 and 0.270 in sun, 0.031, 0.117 and 0.123 in
+shade. The seed 2 increase merits attention even though the largest single
+step averaged only 0.276 codes. At 0.9 and 2.5 m the combined means stayed
+within 0.008 codes of the original. Motion was measured numerically only.
+
+## Cost
+
+RTX 3080, 2560 × 1440, seed 7, 25°, 01:56 CET host GPU slot. TIME=1 on the
+same instrumented native example with tile readback off. Each value averages
+two medians in reverse order, each median from five 40-draw batches after
+20 warmups. These are fenced frame times including CPU submission. The GPU
+sample during the run showed 97% for the probe and no other active compute.
+
+| Condition | 0.3 m | 0.9 m | 2.5 m |
+|---|---:|---:|---:|
+| Original | 7.159 ms | 5.970 ms | 6.264 ms |
+| Softer maturity | 7.208 ms | 6.005 ms | 6.323 ms |
+| Both | 7.275 ms | 6.027 ms | 6.354 ms |
+
+Largest combined increase over original was 1.62%. The same two 1024²
+RGBA8 maps with mips take 11,184,808 bytes per bark layer in every trial
+by Pair::layer_bytes. This is allocation arithmetic. Total device residency
+and cold bake time were not isolated.
+
+CPU load average was 26–28. The original and softer maturity medians across
+12 launches each were 136.8 and 158.4 ms, above the 5% escalation threshold.
+I reported this to the host. A separate generation-only run alternating
+original, maturity, maturity, original ten times gave 119.1 and 115.6 ms
+with ranges 100–163 and 103–156 ms, median peak RSS 18,434 and 18,484 KiB.
+The CPU difference remains inconclusive. The bake runs after generation.
+
+Both repository guards passed on shipped sources (three tests each, one
+existing ignored case each). The native trial rendered all 60 stills and
+720 motion steps. Plane and redwood remain unchanged by construction. The
+experimental shader would affect shared materials if promoted, and neither
+species was qualified against that disposable version. No browser, CPU bake
+parity or cross-engine claim follows from these native probes.
