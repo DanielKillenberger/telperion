@@ -1,5 +1,7 @@
 # Creek growth from seed
 
+The native benchmark grows the 153 trees from `landscape_specs(153)` independently, including 74 Norway spruces. The live forest includes competition between neighbours. [#515](https://github.com/DanielKillenberger/telperion/pull/515) uses planting overrides that leave 34 spruces. The measured gains apply only to independent native growth. We claim no improvement in browser timing or images.
+
 ## Where work repeats
 
 The baseline is b223e200fb47a37bfd54ec76b59d65a61e7bf9cd. The first run under build load used 55.42 CPU seconds in growth, 49.71 of them in the 74 spruces. The earlier study on the trial branch (09b6685a9, detail-on-request/GROWING.md) reported 51 and 45 seconds. Neither single reading decides the gain.
@@ -11,15 +13,14 @@ In a separate instrumented run of all 74 spruces, 3,175 annual bends accompanied
 
 ## Reproduction
 
-Use the same Linux host and four physical CPUs in both checkouts. Copy this directory’s creek.rs to the same relative path on the baseline checkout. Link it directly in a clean target directory.
+Use the same Linux host and four physical CPUs in both checkouts. Use separate clean target directories for the baseline and the verified candidate below. Save the [driver](#cpu-driver) as `target/creek.rs` in each checkout after the Cargo build and before running rustc.
 
 ```sh
-d=.flow/evidence/growing-the-creek-spruces-takes-less-time
 cargo build -j4 --profile ci -p telperion-render
 rustc -O --edition 2021 -L dependency=target/ci/deps \
   --extern telperion_core=$(ls target/ci/deps/libtelperion_core-*.rlib) \
   --extern telperion_render=target/ci/libtelperion_render.rlib \
-  "$d/creek.rs" -o target/creek
+  target/creek.rs -o target/creek
 taskset -c 12-15 target/creek
 ```
 
@@ -53,4 +54,61 @@ cargo test --profile ci -p telperion-core --lib -- reused_sections_follow_storag
 cargo test --profile ci -p telperion-core --test generation_limit_guard
 ```
 
-The render guards passed three checks with one existing measurement helper ignored (`cargo test --profile ci -p telperion-render --lib -- compile_size every_shader_parses_and_validates`). Rustfmt and git diff --check passed. Independent QA and pre-merge gates remain with the host.
+The render guards passed three checks with one existing measurement helper ignored (`cargo test --profile ci -p telperion-render --lib -- compile_size every_shader_parses_and_validates`). Rustfmt and git diff --check passed.
+
+At `d45dad3faadf18b243b15b60bc37cd561f581476`, [GitHub Tests 52874477163](https://github.com/DanielKillenberger/telperion/actions/runs/52874477163) passed. The drawing gate passed all 14 parts on its first run, using 906 of 1,020 processor seconds, 970 seconds summed across parts and 9m 05.804s elapsed. Opus 5.6 passed independent QA on that head. The QA verdict covers this native growth result. It establishes no gain for live neighbour competition, the #515 planting, browser startup or image quality. The later records-only commit had no new test run.
+
+## CPU driver
+
+```rust
+// Linux. Run with an output directory to compare carried growth bytes outside the timer.
+use std::time::Instant;
+use telperion_core::{
+    mesh::{GrowthSession, RestingSession},
+    presets::Preset,
+};
+use telperion_render::landscape::{landscape_specs, Stand};
+
+fn cpu() -> f64 {
+    extern "C" {
+        fn clock_gettime(id: i32, at: *mut [i64; 2]) -> i32;
+    }
+    let mut t = [0; 2];
+    assert_eq!(unsafe { clock_gettime(3, &mut t) }, 0);
+    t[0] as f64 + t[1] as f64 * 1e-9
+}
+fn main() {
+    let trees = landscape_specs(153);
+    assert_eq!(trees.iter().filter(|t| t.stand == Stand::Ridge).count(), 74);
+    let start = Instant::now();
+    std::thread::scope(|scope| {
+        for k in 0..4 {
+            let chunk = trees.iter().skip(k).step_by(4);
+            scope.spawn(move || {
+                for tree in chunk {
+                    let mut f = match tree.stand {
+                        Stand::Knoll => Preset::OregonWhiteOak,
+                        Stand::Glade => Preset::SilverBirch,
+                        Stand::Shade => Preset::EuropeanBeech,
+                        Stand::Ridge => Preset::NorwaySpruce,
+                    }
+                    .parameters();
+                    f.skeleton.seed = tree.seed;
+                    f.age = tree.age;
+                    tree.apply_slope_root_retraction(&mut f);
+                    let at = cpu();
+                    let mut session = GrowthSession::begin(f).unwrap();
+                    session.grow_to(tree.age).unwrap();
+                    let seconds = cpu() - at;
+                    println!("{:?} {} {} {:.8}", tree.stand, tree.seed, tree.age, seconds);
+                    if let Some(dir) = std::env::args().nth(1) {
+                        let bytes = RestingSession::new(session).carried().unwrap();
+                        std::fs::write(format!("{dir}/{}", tree.seed), bytes).unwrap();
+                    }
+                }
+            });
+        }
+    });
+    println!("wall {}", start.elapsed().as_secs_f64());
+}
+```
