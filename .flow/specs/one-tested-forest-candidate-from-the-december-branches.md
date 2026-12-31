@@ -23,3 +23,22 @@ Daniel approved the parallel launch plan 31 Dec 2026. Astra builds, Opus perform
 ## Open Questions
 
 None before starting. Escalate product choices to host.
+
+## Integration record
+
+[Inferred] R2 measures the three renderer stages separately so the cost
+of the new ground plants can be distinguished from streamed trees.
+The host assigned the shared renderer to this branch and kept the creek,
+botany, selective foliage, materials and README with their own owners.
+
+| Stage | Included | Left separate |
+|---|---|---|
+| 2864296cc | Crown fill, shared sky, depth, moving edges and near shadow | Rejected twig composite, stalled loader and shifted-reference analysis |
+| 4cba3c0d9 | Trunk and leaf transitions | Joint placement and growth |
+| 58ccb1b1f | Curved blades, ferns and stones | Creek adaptation and parked limb proposal |
+
+R1 ownership, tests, source heads and outstanding work, plus R2
+measurements and their limits, are in the
+[comparison](../evidence/one-tested-forest-candidate-from-the-december-branches/RESULT.md).
+The host owns independent Opus QA and the decision on the measured
+memory cost. Daniel waived code review. No old branch was retired.
