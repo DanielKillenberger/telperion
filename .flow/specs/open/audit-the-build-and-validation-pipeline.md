@@ -28,4 +28,4 @@ None for initial inventory.
 
 ## Evidence
 
-[Phase 1 inventory and proposed measurements](../../evidence/audit-the-build-and-validation-pipeline/RESULT.md). Workload approval, measurement validation and independent QA remain open.
+[Inventory, workload and offline calibration](../../evidence/audit-the-build-and-validation-pipeline/RESULT.md). Offline scoring controls passed. Host freeze, measured throughput and independent QA remain open.
