@@ -2,7 +2,7 @@
 //! proofs for `/traits/form/oppositeBranching` (wire 471) and
 //! `/canopy/oppositeLeaves` (wire 472).
 
-use super::rng::{any_perp, cross, dot, scale, sub, unit_or, V3};
+use super::rng::{any_perp, cross, dot, key_mix, scale, sub, unit_or, V3};
 use super::spray::{build_composite_spray, element_optical_area, Shoot, SHOOTLET_TARGET_AREA};
 use super::{GrowthSession, ModelConstants};
 use crate::blend;
@@ -475,62 +475,52 @@ fn carried_single_leaf_opposite_pairs_conserve_area_and_twist_decussate() {
         rel_area * 100.0
     );
 
-    // Verify paired leaves share exact world positions (Δp < 3 mm quantization) and opposite Y-axes!
-    let n = m1.foliage.instances.len();
-    assert!(n >= 40, "expected >= 40 leaves, got {n}");
-    let mut positions: Vec<Vec3> = (0..n).map(|i| m1.foliage.instances.position(i)).collect();
-    let mut y_dirs: Vec<Vec3> = (0..n)
-        .map(|i| {
-            let mat = m1.foliage.instances.matrix(i);
-            Vec3::new(f64::from(mat[4]), f64::from(mat[5]), f64::from(mat[6])).normalized()
-        })
-        .collect();
-
-    // Instances are prefix-reordered (`order_prefix`), so match pairs by quantized position proximity!
-    let mut used = vec![false; n];
-    let mut paired = 0usize;
-    let mut opp_pairs_aligned = 0usize;
-    for i in 0..n {
-        if used[i] {
-            continue;
-        }
-        let mut best_j = None;
-        let mut best_d = 0.005_f64;
-        for j in (i + 1)..n {
-            if used[j] {
-                continue;
+    // Only the last leaf of a limb that bears an odd number has no mate, as on
+    // the same tree without joints.
+    let mut plain = f1.clone();
+    plain.skeleton.twigs.twig.internode_length = 1e-3;
+    let [jointed, plain] = [f1, plain].map(|family| {
+        let mut session = mesh::GrowthSession::begin(family).unwrap();
+        session.grow_to(10.0).unwrap();
+        let full = mesh::Detail::FULL;
+        let mesh = || session.mesh_with_growth(10.0, full, None).unwrap();
+        let (tree, _, _, growth) = crate::foliage::recorded(mesh);
+        (tree, growth.leaf_keys)
+    });
+    assert!(jointed.0.curve.joints.high > 0.0 && plain.0.curve.joints.high == 0.0);
+    let grown = crate::pipeline::GrowInput::of(&f0).unwrap();
+    let crown = crate::pipeline::skeleton(grown).unwrap().tree.carried;
+    let limbs = crown.unwrap().bearers;
+    for (tree, keys) in [jointed, plain] {
+        let leaves = &tree.foliage.instances;
+        assert!(keys.len() == m1.foliage.instances.len() && keys.len() >= 40);
+        let at: BTreeMap<u64, usize> = keys.iter().copied().zip(0..).collect();
+        let side = |leaf: usize| {
+            let m = leaves.matrix(leaf);
+            Vec3::new(f64::from(m[4]), f64::from(m[5]), f64::from(m[6])).normalized()
+        };
+        let (mut paired, mut alone) = (0, 0);
+        for limb in &limbs {
+            let nth = |n: u64| at.get(&key_mix(limb.seg_key, 0x4C45_4146, n, 0));
+            let row: Vec<_> = (0..1024).map_while(nth).collect();
+            for pair in row.chunks(2) {
+                let &[&a, &b] = pair else {
+                    alone += 1;
+                    continue;
+                };
+                paired += 2;
+                assert_eq!(leaves.laid(a), leaves.laid(b));
+                // Two leaves on opposite sides, each leaning 0.6 along the
+                // twig: (0.6^2 - 1) / (0.6^2 + 1).
+                let across = side(a).dot(side(b));
+                assert!((across + 0.64 / 1.36).abs() < 0.08, "{across}");
             }
-            let d = positions[i].distance(positions[j]);
-            if d < best_d {
-                best_d = d;
-                best_j = Some(j);
-            }
         }
-        if let Some(j) = best_j {
-            used[i] = true;
-            used[j] = true;
-            paired += 1;
-            // Two leaves on opposite sides, each leaning 0.6 along the twig:
-            // (0.6^2 - 1) / (0.6^2 + 1).
-            let dp = y_dirs[i].dot(y_dirs[j]);
-            if (dp + 0.64 / 1.36).abs() < 0.08 {
-                opp_pairs_aligned += 1;
-            }
-        }
+        println!("{paired} leaves in pairs, {alone} the last of an odd limb");
+        // No leaf is missing from its limb's row.
+        assert_eq!(paired + alone, keys.len());
+        assert!(10 * alone < keys.len());
     }
-    let paired_share = (2 * paired) as f64 / n as f64;
-    assert!(
-        paired_share > 0.80,
-        "expected > 80% of carried leaves to sit in exact opposite pairs, got {:.1}% ({paired} pairs of {n})",
-        paired_share * 100.0
-    );
-    assert!(
-        opp_pairs_aligned as f64 / paired.max(1) as f64 > 0.90,
-        "expected > 90% of paired leaves at exact opposite insertion geometry ({opp_pairs_aligned}/{paired})"
-    );
-    // Keep vectors used so clippy stays clean.
-    positions.clear();
-    y_dirs.clear();
 }
 
 #[test]
@@ -1402,6 +1392,7 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
             node_idx: 0,
             pa: 0.5,
             eff_leaf: elem_area,
+            light: 0.5,
             sd: [0.0, 1.0, 0.0],
             spans: vec![
                 CarriedSpan {

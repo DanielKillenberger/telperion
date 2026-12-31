@@ -1,7 +1,12 @@
 //! The wood surfaced on the device against the CPU reference at the same
 //! view and error (fn-208, host decision 5): the same clusters drawn, the
 //! same counts, and every vertex where the reference puts it.
-use telperion_core::{math::Vec3, mesh, presets::Preset, surface::Curve};
+use telperion_core::{
+    math::Vec3,
+    mesh,
+    presets::Preset,
+    surface::{Curve, CurvePoint, CurveRun},
+};
 use telperion_render::{
     curve_viewer, hero_pose, render, Camera, Renderer, GROUND_REACH, STILL_FORMAT,
 };
@@ -13,11 +18,11 @@ const SIZE: (u32, u32) = (480, 360);
 
 /// A preset's mesh, which carries its wood's curve; `ordinary` is the
 /// ordinary dressing on a young engine beech (fn-198, `common::ordinary`),
-/// and `ordinary-30` and `ordinary-60` that tree in its own years 30 and 60.
+/// and `ordinary-40` and `ordinary-60` that tree in its own years 40 and 60.
 fn tree(id: &str) -> (telperion_core::mesh::TreeMesh, Curve) {
     let family = match id {
         "ordinary" => common::ordinary(),
-        "ordinary-30" | "ordinary-60" => telperion_core::Family {
+        "ordinary-40" | "ordinary-60" => telperion_core::Family {
             age: id["ordinary-".len()..].parse().unwrap(),
             ..common::ordinary()
         },
@@ -227,15 +232,20 @@ fn wood_in_the_frames_corner_keeps_its_own_depth() {
 /// A view small enough that its screen-sized budget is crossed halfway, so
 /// every record, vertex and index past the first slice is written through
 /// the second binding (host decision 21), and still the reference's. The
-/// tree is the ordinary tree at 30: fn-354's tree at 40 asks about 2.6 times
-/// the base's wood a pixel, and no view from 40 to 96 pixels wide draws it at
-/// the finest scale; at 30 (4.9 M wood vertices, the base's tree at 40 had
-/// 5.5 M) the 76-pixel view does (12 Nov 2026).
+/// tree is the ordinary tree at 40, as it was before fn-354. That one asked for
+/// so much wood that no view here drew it at the finest scale, and 30 stood in;
+/// since its limbs that earn too little go (28 Dec 2026), 40 asks for 2,792 of
+/// the 4,800 rings the smallest view has room for. At 30 the view this picks,
+/// 44 pixels wide, holds one ring more on the device: 3,000 vertices for 2,997.
+/// A stretch of one thin limb is cut in the root of its sag, 0.99999786 in
+/// float64 and so 1 piece, 1.0000010 in float32 and so 2: the deferred boundary
+/// `compare` names, on wood too far off to show a joint (30 Dec 2026). At 40 no
+/// stretch stands there, so the two must agree to the last index.
 #[test]
 fn the_second_slices_hold_what_the_first_could_not() {
     let Some(gpu) = gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
-    let (mesh, curve) = tree("ordinary-30");
+    let (mesh, curve) = tree("ordinary-40");
     renderer.submit(&mesh).unwrap();
     // The smallest view whose finest scale still fits, and so fills its
     // budget furthest: the demand a pixel rises as the view shrinks.
@@ -258,6 +268,11 @@ fn the_second_slices_hold_what_the_first_could_not() {
         }
     }
     let (size, close, report) = crossed.expect("no view reached the second slices at scale 1");
+    let (vertices, tubes, ribbons) = renderer.curve_mesh().unwrap();
+    let cpu = curve.tessellate(&curve_viewer(&close, size), 0.5, None);
+    let cpu = cpu.unwrap();
+    assert_eq!(vertices.len() / 10, cpu.radii.len());
+    assert!(tubes == cpu.indices && ribbons == cpu.ribbons);
     println!("{}", compare(&renderer, &curve, &close, size, report.scale));
 }
 
@@ -568,4 +583,145 @@ fn spreading_stool_matches_cpu_on_device() {
         "{}",
         compare(&renderer, &mesh.curve, &camera, SIZE, report.scale)
     );
+}
+
+/// One twig at an arm's length, whose joints the device counts and raises as
+/// the reference does: single leaves on a beech and a birch, pairs on a maple.
+#[test]
+fn a_twigs_joints_stand_where_the_reference_has_them_on_the_device() {
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    for id in ["european-beech", "silver-birch", "japanese-maple"] {
+        let mut family = Preset::from_id(id).unwrap().parameters();
+        family.age = 12.;
+        let mut mesh = mesh::drawn(&family).unwrap();
+        let grown = std::mem::take(&mut mesh.curve);
+        mesh.foliage.instances = Default::default();
+        assert!(grown.joints.high > 0.9);
+        let thin = |r: &&CurveRun| {
+            r.count > 6 && !r.root && !r.trunk && (0.002..0.004).contains(&r.largest_radius)
+        };
+        let twigs: Vec<_> = grown.runs.iter().filter(thin).collect();
+        assert!(twigs.len() > 8);
+        for twig in twigs.iter().step_by(twigs.len() / 4) {
+            let points = grown.run_points(twig);
+            // A stretch of wood across its foot stands for its bearer.
+            let across = |far: f64| CurvePoint {
+                centre: points[0].centre + points[0].normal * far,
+                radius: 0.008,
+                along: points[0].along + far,
+                normal: (points[1].centre - points[0].centre).normalized(),
+                ..points[0]
+            };
+            let bearer = [-0.1, 0.1].map(across).map(|mut p| {
+                p.binormal = points[0].normal.cross(p.normal);
+                p
+            });
+            let at = points[points.len() / 2].centre;
+            let stem = CurveRun {
+                first: 0,
+                count: 2,
+                parent: u32::MAX,
+                largest_radius: 0.008,
+                ..**twig
+            };
+            let alone = CurveRun {
+                first: 2,
+                parent: 0,
+                ..**twig
+            };
+            let mut curve = Curve::of_runs([&bearer, points].concat(), vec![stem, alone]);
+            curve.joints = grown.joints;
+            let marked = curve.tessellate(&curve_viewer(&eye(at), NEAR), 0.5, None);
+            let marked = marked.unwrap().radii.len();
+            curve.joints.high = 0.;
+            let bare = curve.tessellate(&curve_viewer(&eye(at), NEAR), 0.5, None);
+            assert!(marked > bare.unwrap().radii.len(), "{id}: no joint shows");
+            curve.joints.high = grown.joints.high;
+            mesh.bounds = curve.bounds().unwrap();
+            mesh.curve = curve;
+            renderer.submit(&mesh).unwrap();
+            // The second frame has the room the first one asked for.
+            for _ in 0..2 {
+                render(&mut renderer, &eye(at), NEAR.0, NEAR.1).unwrap();
+            }
+            let report = renderer.curve_report().unwrap();
+            assert_eq!((report.overrun, report.scale), (0, 1.), "{id}");
+            println!(
+                "{id}: {}",
+                compare(&renderer, &mesh.curve, &eye(at), NEAR, 1.)
+            );
+        }
+    }
+}
+
+/// The rings the bud scales of a winter leave stand close, on a young shoot and
+/// far out on a long one, and both sides draw as many of them.
+#[test]
+fn a_winters_rings_are_as_many_on_the_device() {
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    let mut mesh = mesh::drawn(&common::ordinary()).unwrap();
+    let grown = std::mem::take(&mut mesh.curve);
+    mesh.foliage.instances = Default::default();
+    let tenths = |from: i32, to: i32| (from..=to).map(|i| 0.1 * f64::from(i));
+    let long = tenths(10, 33).chain([3.39, 3.41, 3.5]).collect();
+    for (own, winter) in [(tenths(10, 22).collect(), 1.6), (long, 3.4)] {
+        let own: Vec<f64> = own;
+        let points = tenths(0, 1).chain(own.iter().copied());
+        let points = points.map(|along| CurvePoint {
+            centre: Vec3::new(0.3, along, 0.),
+            radius: 0.004,
+            along,
+            normal: Vec3::Z,
+            binormal: Vec3::X,
+            sky_visibility: 1.,
+        });
+        let stem = CurveRun {
+            first: 0,
+            count: 2,
+            parent: u32::MAX,
+            largest_radius: 0.004,
+            ..grown.runs[0]
+        };
+        let alone = CurveRun {
+            first: 2,
+            count: own.len() as u32,
+            parent: 0,
+            trunk: false,
+            ..stem
+        };
+        let mut curve = Curve::of_runs(points.collect(), vec![stem, alone]);
+        curve.joints = grown.joints;
+        (curve.joints.apart, curve.joints.year) = (0.02, 0.6);
+        (curve.joints.paired, curve.joints.high) = (0., 1.);
+        mesh.bounds = curve.bounds().unwrap();
+        mesh.curve = curve;
+        renderer.submit(&mesh).unwrap();
+        let eye = eye(Vec3::new(0.3, winter, 0.));
+        // The second frame has the room the first one asked for.
+        for _ in 0..2 {
+            render(&mut renderer, &eye, NEAR.0, NEAR.1).unwrap();
+        }
+        println!(
+            "{winter} m: {}",
+            compare(&renderer, &mesh.curve, &eye, NEAR, 1.)
+        );
+        let device = renderer.curve_mesh().unwrap().0.len() / 10;
+        let cpu = mesh.curve.tessellate(&curve_viewer(&eye, NEAR), 0.5, None);
+        assert_eq!(device, cpu.unwrap().radii.len(), "{winter}");
+    }
+}
+
+const NEAR: (u32, u32) = (960, 720);
+
+/// An eye 40 cm from `at`.
+fn eye(at: Vec3) -> Camera {
+    Camera {
+        position: at + Vec3::new(at.x, 0., at.z).normalized() * 0.4,
+        target: at,
+        field_of_view: 38.,
+        near: 0.05,
+        far: 500.,
+    }
 }

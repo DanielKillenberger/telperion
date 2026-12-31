@@ -102,7 +102,7 @@ plain! {
     Flowered { key, lit, radius, buds, ended }
     Shared { radius, gradient, level, pipe }
     Side { way, turned }
-    Bore { seg, shoots, shared, side }
+    Bore { seg, leaf, shoots, shared, side }
     Shot { long, height, out, way }
 }
 
@@ -258,6 +258,7 @@ fn put_unfolded(out: &mut Vec<u8>, leaves: Option<&Unfolded>) -> Result<()> {
             side,
             flank,
             joints,
+            onward,
             radius,
             sawn,
             held,
@@ -268,6 +269,7 @@ fn put_unfolded(out: &mut Vec<u8>, leaves: Option<&Unfolded>) -> Result<()> {
         put_one(out, &[*heading, *side])?;
         put_one(out, flank)?;
         put_all(out, joints)?;
+        put_all(out, onward)?;
         put_one(out, radius)?;
         put_one(out, sawn)?;
         put_all(out, held)?;
@@ -299,6 +301,7 @@ fn get_unfolded(from: &mut &[u8]) -> Result<Option<Unfolded>> {
             side,
             flank: Plain::get(from),
             joints: get_all(from)?,
+            onward: get_all(from)?,
             radius: Plain::get(from),
             sawn: Plain::get(from),
             held: get_all(from)?,

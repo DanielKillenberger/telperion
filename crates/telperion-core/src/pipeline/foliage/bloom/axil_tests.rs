@@ -109,7 +109,7 @@ fn paired_buds_grow_in_place_and_clear_the_ground() {
     };
     let mut buds = Vec::new();
     let seat = Vec3::Y * 0.005;
-    axil(&tree, &mut buds, 1, 43, seat, -Vec3::Y, Vec3::X, 1.).unwrap();
+    axil(&tree, &mut buds, 1, 43, seat, -Vec3::Y, Vec3::X, (1., 1.)).unwrap();
     assert_eq!(buds.len(), 2);
     assert!(buds[0].bud.outward.x * buds[1].bud.outward.x < 0.);
     let mut p = BloomParams {
@@ -261,7 +261,7 @@ fn axillary_corollas_clear_their_blade_and_sibling() {
         for key in 0..24 {
             let mut buds = Vec::new();
             let mirror = |v: Vec3| Vec3::new(-v.x, v.y, v.z);
-            axil(&tree, &mut buds, 1, key, seat, normal, leaf, 0.).unwrap();
+            axil(&tree, &mut buds, 1, key, seat, normal, leaf, (1., 0.)).unwrap();
             axil(
                 &tree,
                 &mut buds,
@@ -270,7 +270,7 @@ fn axillary_corollas_clear_their_blade_and_sibling() {
                 seat,
                 mirror(normal),
                 mirror(leaf),
-                0.,
+                (1., 0.),
             )
             .unwrap();
             let (m, _) = matrices(&tree, &p, None, None, &buds).unwrap();

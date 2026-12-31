@@ -18,8 +18,9 @@ crate::catalogue::rows! {
             dial: bounded("twig_diameter", "the finished thickness of a twig, in metres",
                 [0.001, 0.002]).span([0.0005, 0.0065]),
         },
-        /// Metres between leaf stations along foliage-bearing wood. Raising
-        /// it spaces leaves further apart.
+        /// Metres between the joints of a shoot in the middle of a year's
+        /// growth, where its leaves stand and leave their scars. Raising it
+        /// spaces them further apart; short of 3 mm a shoot shows none.
         pub internode_length: f64 = "internodeLength" "m"
             Bounds::closed(1e-6, 1e6) => [Plan, Expand] {
             wire: 9,
@@ -27,8 +28,8 @@ crate::catalogue::rows! {
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             note: "The spacing of leaf stations; the canopy check bounds it again at [1e-6, \
                 1e6] (`twig internode`).",
-            dial: bounded("twig_internode_length", "metres between leaf stations along \
-                foliage-bearing wood", [0.015, 0.03]).span([1e-06, 0.08875]),
+            dial: bounded("twig_internode_length", "metres between the joints of a \
+                shoot, where its leaves stand", [0.015, 0.03]).span([1e-06, 0.08875]),
         },
         /// How many leaf stations sit at each joint, each turned its own share
         /// of a full turn around the shoot. Raising it crowds more leaves onto

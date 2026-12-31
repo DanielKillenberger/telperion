@@ -177,7 +177,7 @@ fn shoot_strength(a:Point,b:Point,rho:f32) -> f32 {
 
 fn shoot_sag(a:Point,b:Point,amp:f32) -> f32 {
     let x=125.0*abs(b.along-a.along);
-    return amp*(48.0+1.2*x+0.16*x*x);
+    return amp*(31.0+0.2*x+0.004*x*x);
 }
 
 // Mirror shoot::shape. The envelope and its derivative vanish at both
@@ -196,12 +196,206 @@ fn shoot_shape(a:Point,b:Point,t:f32,start:f32,end:f32,amp:f32,
     let axis=normalize(tangent(*p)+lateral*(0.19*dw));
     (*p).normal=normalize((*p).normal-axis*dot((*p).normal,axis));
     (*p).binormal=cross(axis,(*p).normal);
-    let slow=(*p).along*27.0;
-    let phase=(*p).along*103.0+0.8*sin(slow);
-    let h=0.5+0.5*cos(phase);
-    (*p).radius+=0.1*w*h*h*h;
-    *slope+=0.1*h*h*(dw*h-1.5*w*sin(phase)*(103.0+21.6*cos(slow)));
     return vec2f(w,dw);
+}
+
+// Mirror surface/twig_joint.rs: where the joints of a shoot stand, counted in
+// whole years from its foot, and the mark each leaves on its bark.
+const JOINT_CLOSING:u32=4u;
+const JOINT_GROUP:u32=3u;
+const JOINT_SHORT:f32=1.75;
+const JOINT_LONGEST:f32=0.0028;
+const EVERYWHERE:f32=1e9;
+
+// Metres between joints and in a year; radians from leaf to leaf; how far
+// leaves stand in pairs; how high a mark stands, zero where none does.
+struct JointLaw {
+    apart:f32,
+    year:f32,
+    turn:f32,
+    paired:f32,
+    high:f32,
+}
+
+// One shoot's joints, and the stretch of a span on which they show. Places are
+// metres from its foot: from the root a float is half a micron off at 5 m.
+struct Joints {
+    law:JointLaw,
+    // Where the foot is, from the root.
+    foot:f32,
+    end:f32,
+    whole:bool,
+    lo:f32,
+    hi:f32,
+    // What a whole year holds before the joints that close it.
+    opening:u32,
+    // The rings each joint takes here.
+    rings:u32,
+}
+
+struct Joint {
+    at:f32,
+    side:f32,
+    ring:bool,
+    // None here; one; none from here on.
+    state:u32,
+}
+
+fn joint_short(k:u32) -> f32 {
+    return 1.0-pow(0.6,f32(k));
+}
+
+fn joint_place(k:u32) -> f32 {
+    return f32(k)-JOINT_SHORT*joint_short(k);
+}
+
+fn joint_stray(k:u32,end:u32,foot:f32) -> f32 {
+    var h=(2u*k+end)*0x9E3779B1u;
+    h=(h^(h>>15u))*0x85EBCA77u;
+    return 0.15*joint_short(k)*sin(f32(h>>16u)/65536.0*TAU+60.0*foot);
+}
+
+fn joint_opening(law:JointLaw,long:f32,closes:bool) -> u32 {
+    let room=long/law.apart-select(0.0,joint_place(JOINT_CLOSING)+0.5,closes);
+    var k=u32(max(room+JOINT_SHORT,0.0));
+    while (k>0u && joint_place(k)>room) {k--;}
+    return k;
+}
+
+fn joints_of(law:JointLaw,foot:f32,end:f32,whole:bool) -> Joints {
+    return Joints(law,foot,end-foot,whole,-EVERYWHERE,EVERYWHERE,joint_opening(law,law.year,true),5u);
+}
+
+// Those that raise rings on a span: a joint hidden in the bearer or drawn out
+// into the bud has none. The thicker end is `rho` errors in radius.
+fn joints_on(js:Joints,a:Point,b:Point,start:f32,stop:f32,rho:f32) -> Joints {
+    var on=js;
+    on.rings=select(5u,9u,rho>10.0);
+    let ds=b.along-a.along;
+    if (start>0.0) {on.lo=a.along-js.foot+start*ds;}
+    if (stop<1.0) {on.hi=a.along-js.foot+stop*ds;}
+    if (min(a.radius,b.radius)>=0.018) {on.law.high=0.0;}
+    return on;
+}
+
+fn joint_numbered(js:Joints,number:u32) -> Joint {
+    let count=JOINT_GROUP+js.opening+JOINT_CLOSING;
+    let y=number/count;
+    let n=number%count;
+    let foot=f32(y)*js.law.year;
+    if (foot>=js.end) {return Joint(0.0,0.0,false,2u);}
+    if (n<JOINT_GROUP) {
+        return Joint(foot+(f32(n)-1.0)*0.0016,0.0,true,u32(y>0u));
+    }
+    let long=min(js.law.year,js.end-foot);
+    let closes=js.whole || foot+js.law.year<js.end;
+    let opening=joint_opening(js.law,long,closes);
+    let k=n-JOINT_GROUP+1u;
+    if (k<=opening) {
+        let at=joint_place(k)+joint_stray(k,0u,js.foot);
+        return Joint(foot+at*js.law.apart,js.law.turn*f32(k),false,1u);
+    }
+    let back=count-n;
+    let at=long/js.law.apart-joint_place(back)-joint_stray(back,1u,js.foot);
+    if (back>JOINT_CLOSING || !closes || at<0.2) {return Joint(0.0,0.0,false,0u);}
+    return Joint(foot+at*js.law.apart,js.law.turn*f32(opening+JOINT_CLOSING+1u-back),false,1u);
+}
+
+// The number of a mark at or before the first past `along`.
+fn joint_from(js:Joints,along:f32) -> u32 {
+    let y=floor(max(along/js.law.year,0.0));
+    let on=(along-y*js.law.year)/js.law.apart;
+    let k=min(u32(max(on,0.0)),js.opening+1u);
+    let count=JOINT_GROUP+js.opening+JOINT_CLOSING;
+    return u32(y)*count+select(0u,JOINT_GROUP+k-1u,k>1u);
+}
+
+fn joint_smooth(ring:bool) -> f32 {
+    return select(0.009,0.018,ring);
+}
+
+fn joint_half(radius:f32,ring:bool) -> f32 {
+    return select(0.0008+0.5*min(radius,0.004),0.00076,ring);
+}
+
+// Where ring `n` of a mark stands from its middle, in half its length.
+fn joint_ring(n:u32,rings:u32) -> f32 {
+    var place=array(0.0,0.21,0.48,0.83,1.0);
+    let k=i32(n*(8u/(rings-1u)))-4;
+    return f32(sign(k))*place[abs(k)];
+}
+
+// The place on the span of the first of its marks' rings from `number` on that
+// lies past `start`, and the number after it.
+fn joint_mark(js:Joints,a:Point,b:Point,start:f32,n:u32,end:f32,number:u32) -> vec2f {
+    if (js.law.high<=0.0) {return vec2f(1.0,0.0);}
+    let ds=max(b.along-a.along,1e-9);
+    let along=a.along-js.foot;
+    let lo=max(js.lo,along-JOINT_LONGEST);
+    let hi=min(js.hi,b.along-js.foot+JOINT_LONGEST);
+    let first=joint_from(js,lo);
+    var i=number;
+    loop {
+        let joint=joint_numbered(js,first+i/js.rings);
+        if (joint.state==2u || (joint.state==1u && joint.at>hi)) {break;}
+        let share=saturate((joint.at-along)/ds);
+        let radius=a.radius+(b.radius-a.radius)*share;
+        if (joint.state==0u || joint.at<lo || radius>=joint_smooth(joint.ring)) {
+            i=(i/js.rings+1u)*js.rings;
+            continue;
+        }
+        let half=joint_half(radius,joint.ring);
+        let t=(joint.at+joint_ring(i%js.rings,js.rings)*half-along)/ds;
+        let x=t*f32(n)/end;
+        i++;
+        if (x-max(start,0.0)*f32(n)/end<=1e-4 || t>=end || abs(x-round(x))<=1e-4) {continue;}
+        return vec2f(t,f32(i));
+    }
+    return vec2f(1.0,0.0);
+}
+
+// Raises the mark of the joint next to `p` on a shoot drawn at `scale`, as far
+// as its pixels show it, and returns how fast that grows along the shoot: all
+// around, and towards its normal and its binormal. A leaf's scar stands on one
+// side, which is a ring wider by half its height and moved by as much. The ring
+// stays level: tilted with the scar's flank it would run through the next one.
+fn joint_raise(js:Joints,rho:f32,scale:f32,at:ptr<function,Point>) -> vec3f {
+    if (js.law.high<=0.0 || rho<=2.0) {return vec3f(0.0);}
+    let p=*at;
+    let along=p.along-js.foot;
+    var joint:Joint;
+    var off=JOINT_LONGEST;
+    for (var n=joint_from(js,along-JOINT_LONGEST);;n++) {
+        let next=joint_numbered(js,n);
+        if (next.state==2u || (next.state==1u && next.at>along+JOINT_LONGEST)) {break;}
+        if (next.state==1u && abs(next.at-along)<off) {
+            joint=next;
+            off=abs(next.at-along);
+        }
+    }
+    let half=joint_half(p.radius,joint.ring);
+    if (joint.state==0u || off>=half || joint.at-half<js.lo || joint.at+half>js.hi) {return vec3f(0.0);}
+    let x=(along-joint.at)/half;
+    let near=1.0-x*x;
+    let bare=joint_smooth(joint.ring);
+    let high=js.law.high*0.25*p.radius*(1.0-smoothstep(0.45*bare,bare,p.radius))
+        *smoothstep(2.0,8.0,rho);
+    let rise=high*near*vec2f(near,-4.0*x/half);
+    let around=select(js.law.paired,1.0,joint.ring);
+    let all=0.5+0.5*around;
+    let one=(0.5-0.5*around)*scale;
+    let side=vec2f(cos(joint.side),sin(joint.side));
+    (*at).radius+=all*rise.x;
+    (*at).centre+=(p.normal*side.x+p.binormal*side.y)*(one*rise.x);
+    return rise.y*vec3f(all,one*side);
+}
+
+// How fast a ring moves out at `angle` along the shoot, where its outline turns
+// by `turn`.
+fn joint_leaning(lean:vec2f,angle:f32,turn:f32) -> f32 {
+    let c=cos(angle);
+    let s=sin(angle);
+    return dot(lean,vec2f(c+s*turn,s-c*turn));
 }
 
 // Width, logarithmic angular derivative and axial slope.

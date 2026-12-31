@@ -30,7 +30,7 @@ use super::CUTS;
 use crate::math::{whole, Transcendental, Vec3};
 use crate::memory;
 use crate::pipeline::SLIVER_M;
-use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
+use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, Onward, ShootState, Tree};
 use crate::{Error, Result};
 
 const TAG_TWIG: u64 = 0x5457_4947;
@@ -210,6 +210,8 @@ pub(super) struct Bearer {
     pub limb: Limb,
     /// The leaf it has now, or had before a cut of this year.
     pub leaf: f64,
+    /// The leaf it has now, after any cut.
+    pub left: f64,
     pub level: f64,
 }
 
@@ -327,6 +329,7 @@ pub(super) fn bearing(arena: &Arena, light: &LightField, traits: &Traits) -> Res
                 seg: i,
                 limb: Limb { bare, ..limb },
                 leaf: held.map_or(leaf, |held| held.leaf),
+                left: leaf,
                 level,
             });
         }
@@ -621,14 +624,7 @@ pub(super) fn push_twig_chain(
     let mut from = pts[0].at;
     let last = pts.len() - 1;
     for idx in 0..=last {
-        if idx > 0 && idx < last {
-            bend(pts, idx, most, crook, &mut ends);
-        } else if idx > 0 && pts[idx].bud != [0.0; 3] {
-            bud_bend(pts, most, crook, &mut ends);
-        } else {
-            ends.clear();
-            ends.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
-        }
+        ends_of(pts, idx, (most, crook), &mut ends);
         let thorn = pts[idx].thorn.filter(|_| idx > 0);
         let mut dried = Dried::default();
         if let Some(thorn) = thorn {
@@ -656,11 +652,19 @@ pub(super) fn push_twig_chain(
             }
             let is_cut = step < whole;
             let past = [whole - step, rad];
+            let mut onward = Vec::new();
             let mut bears = pts[idx].bears * dried.leafy;
             if is_cut {
                 // The internode bears by its length, its bend included.
                 let on = ends[end..].windows(2);
                 let on = on.map(|e| norm(sub(e[1].0, e[0].0))).sum::<f64>();
+                onward.push(prev_pos + (pos - prev_pos) * (whole / step));
+                onward.extend(ends[end + 1..].iter().map(|e| to_yup(stops.at(e.0))));
+                let mut next = Vec::with_capacity(2);
+                for idx in idx + 1..pts.len() {
+                    ends_of(pts, idx, (most, crook), &mut next);
+                    onward.extend(next.iter().map(|e| to_yup(stops.at(e.0))));
+                }
                 let all = bent + whole + on - dried.bare;
                 bears = stops.bears(bears, all, ((bent + step) / all).min(1.0));
                 if let (true, Some(span)) = (end > 0 && bears > 0.0, spans.last_mut()) {
@@ -730,6 +734,11 @@ pub(super) fn push_twig_chain(
             if is_cut {
                 stops.ended.extend(held.map(|end| (node_idx, end)));
                 tree.past.push((node_idx, past));
+                tree.onward.push(Onward {
+                    node: node_idx,
+                    from: node_idx,
+                    joints: onward,
+                });
                 return Ok(());
             }
             // A fork leaves a joint where its bend begins, and a tip at
@@ -751,6 +760,19 @@ pub(super) fn push_twig_chain(
         bloom_tip(tree, parent, flowering_share)?;
     }
     Ok(())
+}
+
+/// The nodes joint `idx` of a shoot is laid as.
+fn ends_of(pts: &[Joint], idx: usize, (most, crook): (f64, f64), out: &mut Vec<(V3, f64, V3)>) {
+    let last = pts.len() - 1;
+    if idx > 0 && idx < last {
+        bend(pts, idx, most, crook, out);
+    } else if idx > 0 && pts[idx].bud != [0.0; 3] {
+        bud_bend(pts, most, crook, out);
+    } else {
+        out.clear();
+        out.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
+    }
 }
 
 /// What the shoots of one bearer share.
@@ -1846,7 +1868,7 @@ impl Crown<'_> {
         on: &Stand,
         was: &Uncut,
         mut tree: Tree,
-        (left, foot, drawn): (&[CarriedSpan], u32, &Tree),
+        (left, drawn): (&[CarriedSpan], &Tree),
         laid: &mut [Laid; 3],
     ) -> Result<Whole> {
         let stops = Stops {
@@ -1880,8 +1902,8 @@ impl Crown<'_> {
         };
         // The twigs of both follow one order. The limb's own joints come last.
         let mut next = 0;
-        let mut lengths = Vec::with_capacity(spans.len());
-        for span in &spans {
+        let mut lengths = Vec::<Length>::with_capacity(spans.len());
+        for (i, span) in spans.iter().enumerate() {
             let id = twig(&tree, span);
             let [a, b] = span.endpoints(&tree);
             let wood = a.distance(b);
@@ -1896,6 +1918,22 @@ impl Crown<'_> {
                     (next - 1, share, [0.0, 1.0 / share])
                 })
             };
+            // Gone past a length that stands, on the same twig: where that
+            // length would have met it, over the bend between them.
+            let before = || {
+                let last = lengths.last().filter(|_| id.is_some())?;
+                let mut up = tree.nodes[span.node as usize].parent?;
+                let mut bend = 0.0;
+                if up != spans[i - 1].node {
+                    let joint = &tree.nodes[up as usize];
+                    up = joint.parent.filter(|&n| n == spans[i - 1].node)?;
+                    bend = joint.position.distance(tree.nodes[up as usize].position);
+                }
+                let each = (last.along[1] - last.along[0]) / last.wood;
+                let from = last.along[1] + bend * each;
+                Some((last.span? as usize, 0.0, [from, from + wood * each]))
+            };
+            let stands = stands.or_else(before);
             let (at, stands, along) = stands
                 .map_or((None, 0.0, [0.0, 1.0]), |(at, stands, along)| {
                     (Some(at as u32), stands, along)
@@ -1905,19 +1943,12 @@ impl Crown<'_> {
                 stands,
                 along,
                 wood,
-                middle: a.lerp(b, 0.5) - tree.nodes[0].position,
                 weight: span.weight,
                 pair_retention: span.pair_retention,
             });
         }
         let twigs = spans.iter().filter(|s| twig(&tree, s).is_some()).count();
-        // The saw moves the first joint where it goes through the length below it.
-        let foot = drawn.nodes[foot as usize].parent.unwrap_or(foot);
-        Ok(Whole {
-            lengths,
-            twigs,
-            foot,
-        })
+        Ok(Whole { lengths, twigs })
     }
 }
 
@@ -1996,7 +2027,8 @@ pub(super) fn shots(
 /// `faces` holds the cut faces of the limbs, by run (`LimbWood`).
 /// `shears` holds the cut in progress, where one is. By the `last` summer, where
 /// given, stand the twigs of the limbs there were, and what flowers or fruits is
-/// what did in the `autumn`.
+/// what did in the `autumn`. A limb's leaf is the share `leaf_in` of the way
+/// from last summer's, where that is remembered.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn append_carried_twigs(
     arena: &Arena,
@@ -2014,6 +2046,7 @@ pub(super) fn append_carried_twigs(
     min_wood_radius: f64,
     shears: Option<Shears>,
     (last, autumn): (Option<&Autumn>, Option<&Autumn>),
+    leaf_in: f64,
     tree: &mut Tree,
 ) -> Result<Option<CarriedCrown>> {
     let Bearers {
@@ -2058,7 +2091,8 @@ pub(super) fn append_carried_twigs(
     let mut laid = [Laid::default(), Laid::default(), Laid::default()];
     let mut skipped_any = false;
     let mut ended = Vec::new();
-    let mut walk = last.map(Autumn::walk);
+    let leafing = arena.autumn.as_deref().filter(|_| leaf_in < 1.);
+    let mut walk = last.or(leafing).map(Autumn::walk);
     for bearer in limbs.iter().filter(|b| !b.limb.bare) {
         let i = bearer.seg;
         if shears.as_ref().is_some_and(|s| !s.limbs[i]) {
@@ -2083,15 +2117,16 @@ pub(super) fn append_carried_twigs(
             ended: &mut ended,
             turn: None,
         };
-        let then = walk.as_mut().and_then(|then| then.at(i, limb));
-        let (by, shots, crown) = match (then, last) {
-            (Some((by, shots)), Some(Autumn { reach, .. })) => {
+        let then = walk.as_mut().and_then(|then| then.at(i));
+        let laid_then = then.filter(|(then, _)| then.laid());
+        let (by, shots, crown) = match (laid_then, last) {
+            (Some((then, shots)), Some(Autumn { reach, .. })) => {
                 let crown = Crown {
                     age: age.saturating_sub(1),
                     reach: *reach,
                     ..crown
                 };
-                (by, Some(shots), crown)
+                (then.by(limb), Some(shots), crown)
             }
             _ => {
                 let light = (bearer.level, light.gradient(limb.middle));
@@ -2112,17 +2147,17 @@ pub(super) fn append_carried_twigs(
                     &was.stand(&last),
                     was,
                     whole,
-                    (&spans, on.first, tree),
+                    (&spans, tree),
                     &mut laid,
                 )?)
             }
             _ => None,
         };
-        // What is left of the leaf it would bear, had no cut of an earlier year
-        // ended a twig of it: its stubs hang no more than they have room for,
-        // and ever less as the limb grows over them.
+        // The share of its leaf the stubs have room for, where a cut of an
+        // earlier year ended a twig of it: ever less as the limb grows over
+        // them, and as much of last summer's leaf as of this one's.
         let ends = was.map_or(arena.seg_twig_ends(i), |was| &was.held);
-        let leaf = if drawn && !ends.is_empty() {
+        let room = if drawn && !ends.is_empty() {
             let (has, had) = match (&whole, was) {
                 (Some(whole), Some(was)) => {
                     let (mut alone, last) = was.tree();
@@ -2135,15 +2170,23 @@ pub(super) fn append_carried_twigs(
                     (foliage(lengths(tree, &spans), traits), had)
                 }
             };
-            bearer.leaf.min(limb.leaf * has / had)
+            (limb.leaf / bearer.leaf * has / had).min(1.)
         } else {
-            bearer.leaf
+            1.
+        };
+        // A limb there was not last summer had no leaf then, in today's light.
+        let now = [bearer.leaf * spread, bearer.level];
+        let had = then.map(|(then, _)| then.bore());
+        let [leaf, lit] = match leafing.map(|_| had.unwrap_or([0., bearer.level])) {
+            Some(had) => [0, 1].map(|i| had[i] + leaf_in * (now[i] - had[i])),
+            None => now,
         };
         carried_bearers.push(CarriedBearer {
             seg_key: limb.key,
             node_idx: on.last as usize,
             pa: limb.pa,
-            eff_leaf: leaf * spread,
+            eff_leaf: leaf * room,
+            light: lit,
             sd: on.side,
             spans,
             whole,

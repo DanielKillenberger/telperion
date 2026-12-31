@@ -7,6 +7,7 @@ use crate::{
     pipeline::foliage::{build_element, Element, ElementParams},
     presets::Family,
 };
+use rayon::prelude::*;
 
 /// The leaf or the shoot a tree of `family` is drawn with.
 fn drawn(mut family: Family) -> Element {
@@ -125,22 +126,45 @@ fn few_directions_see_what_many_do() {
     }
 }
 
+/// How much of its own leaf the drawn leaf covers `t` of the way from a spruce
+/// to a beech, where the crown covers what it grew.
+fn crown_covers(t: f64) -> f64 {
+    let [spruce, beech] =
+        ["norway-spruce", "european-beech"].map(|id| params::by_identity(id).unwrap());
+    let mut family = centroid(&[(&spruce, 1. - t), (&beech, t)]).unwrap();
+    family.age = 3.;
+    // A limb bears its leaf on the mean of many, and a tree so young has few.
+    // From tree to tree the share strays by up to .055 in needle shoots and
+    // .021 in blades (one standard deviation), so the mean of so many by
+    // under .004; over 480 trees it closes on 1.
+    let own = family.skeleton.seed;
+    let trees: Vec<_> = (0..if t < 0.355 { 240_u32 } else { 48 })
+        .into_par_iter()
+        .map(|more| {
+            let mut family = family.clone();
+            family.skeleton.seed = own + more;
+            let grown = crate::pipeline::executor::grow(&family).unwrap();
+            grown.expansion().unwrap().leaf_area().unwrap().unwrap()
+        })
+        .collect();
+    let drawn: f64 = trees.iter().map(|leaf| leaf.drawn * leaf.cover).sum();
+    let covers = drawn / trees.iter().map(|leaf| leaf.carried).sum::<f64>();
+    assert!((covers - 1.).abs() < 0.01, "{t}: {covers}");
+    trees[0].cover
+}
+
+#[test]
+fn a_crown_covers_what_it_grew_while_its_shoots_bear_needles() {
+    for t in [0., 0.1, 0.2] {
+        crown_covers(t);
+    }
+}
+
 /// Between a needle and a broad leaf the shoot turns into single blades, which
 /// hide much less of each other. The crown closes alike on both sides of that.
 #[test]
 fn a_crown_covers_what_it_grew_all_the_way_from_needles_to_blades() {
-    let [spruce, beech] =
-        ["norway-spruce", "european-beech"].map(|id| params::by_identity(id).unwrap());
-    let mut shares = Vec::new();
-    for t in [0., 0.1, 0.2, 0.3, 0.35, 0.36, 0.4, 0.7, 1.] {
-        let mut family = centroid(&[(&spruce, 1. - t), (&beech, t)]).unwrap();
-        family.age = 3.;
-        let grown = crate::pipeline::executor::grow(&family).unwrap();
-        let leaf = grown.expansion().unwrap().leaf_area().unwrap().unwrap();
-        let covers = leaf.drawn * leaf.cover / leaf.carried;
-        assert!((covers - 1.).abs() < 0.01, "{t}: {covers}");
-        shares.push(leaf.cover);
-    }
+    let shares = [0.3, 0.35, 0.36, 0.4, 0.7, 1.].map(crown_covers);
     // The walk crossed the switch, or it showed nothing.
-    assert!(shares[4] < 0.3 && shares[5] > 0.9, "{shares:?}");
+    assert!(shares[1] < 0.3 && shares[2] > 0.9, "{shares:?}");
 }

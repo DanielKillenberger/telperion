@@ -231,6 +231,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
             node_idx: 0,
             pa: 0.5,
             eff_leaf: area,
+            light: 0.5,
             sd: [1., 0., 0.],
             spans: vec![
                 CarriedSpan {

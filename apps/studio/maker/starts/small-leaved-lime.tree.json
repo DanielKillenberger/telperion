@@ -263,7 +263,7 @@
   "twigs": {
    "twig": {
     "diameter": 0.005,
-    "internodeLength": 0.008,
+    "internodeLength": 0.02,
     "stationsPerInternode": 1
    }
   }

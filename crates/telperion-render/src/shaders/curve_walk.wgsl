@@ -378,6 +378,7 @@ struct Ring {
     section: u32,
     index: u32,
     samples: u32,
+    lean: vec2f,         // the slope of a scar on one side, in its frame
 };
 
 // What a walk has counted (rings, vertices, tube indices, ribbon indices),
@@ -428,12 +429,19 @@ fn face_ring(run: u32) -> u32 { // CUT
     return select(6u << (run >> 24u), 1u, (run >> 24u) == 0u); // CUT
 } // CUT
 
+// The light of the sky as a vertex holds it, and beside it a scar's slope to
+// either side in steps of a 4,096th.
+fn pack_side(sky: f32, lean: vec2f) -> u32 {
+    let held = vec2u(vec2i(round(clamp(lean, vec2f(-0.499), vec2f(0.499)) * 4096.0))) & vec2u(0xFFFu);
+    return u32(round(saturate(sky) * 255.0)) | (held.x << 8u) | (held.y << 20u);
+}
+
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32, dead: u32) {
     let p = ring.p;
     set_record(at, RingRecord(
         vec4f(p.centre, p.radius), vec4f(p.along, p.normal), vec4f(p.binormal, ring.slope),
         vec4u(ring.sides | dead, flags, ring.section, ring.index | (ring.samples << 16u)),
-        vec4u(starts, previous.x), vec4u(previous.yz, run, bitcast<u32>(p.sky_vis))));
+        vec4u(starts, previous.x), vec4u(previous.yz, run, pack_side(p.sky_vis, ring.lean))));
 }
 
 // The pending ring, now that whether a tube stretch follows it is known: its
@@ -624,6 +632,13 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         if (shoot && c.largest*pixels>4.0*error) {level=0u;}
         let step = 1u << level;
         let last = c.count - 1u;
+        let law=JointLaw(cfg.joints.x,cfg.joints.y,cfg.joints.z,cfg.joints.w,
+            select(0.0,cfg.bark_relief_b.w,fine && shoot));
+        var whole:Joints;
+        if (law.high>0.0) {
+            whole=joints_of(law,bitcast<f32>(word(c.run_first*POINT_WORDS+4u)),
+                bitcast<f32>(word((c.run_first+c.run_count-1u)*POINT_WORDS+4u)),!c.cut);
+        }
         var len=0.0;
         var ka = 0u;
         // cap: ka moves on by step each pass, to last.
@@ -686,12 +701,18 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             }
             let stop=1.0-select(abs(len),0.0,reverse)/max(distance(a.centre,b.centre),1e-9);
             var mark=next_mark(socket,0u,n,stop);
+            var joints=joints_on(whole,a,b,start,stop,max(rho,rho1));
+            if (max(rho,rho1)<=2.0) {joints.law.high=0.0;}
+            var node=joint_mark(joints,a,b,start,n,stop,0u);
             var j=0u;
-            while (j<n || mark.x<1.0) {
+            while (j<n || mark.x<1.0 || node.x<1.0) {
                 var t=stop*f32(j)/f32(n);
                 if (mark.x<t) {
                     t=mark.x;
                     mark=next_mark(socket,u32(mark.y),n,stop);
+                } else if (node.x<t) {
+                    t=node.x;
+                    node=joint_mark(joints,a,b,max(start,node.x),n,stop,u32(node.y));
                 } else { j++; }
                 var pt=hermite(a,b,t);
                 var dr=sa+(sb-sa)*t;
@@ -713,16 +734,33 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                         r.index=0x40000000u|pack2x16float(vec2f(form.y,form.x*32.0));
                     }
                 }
+                if (write && (t>start || (t==0.0 && c.first+ka!=c.run_first))) {
+                    let own=r.p.radius*pixels_at(r.p.centre)*(0.5/error);
+                    var on=joints;
+                    if (t==0.0) {on=whole;}
+                    var raised=r.p;
+                    let up=joint_raise(on,own,1.0,&raised);
+                    r.slope+=up.x;
+                    r.lean=up.yz;
+                    r.p=raised;
+                }
                 push(&w,r,held,write,base);
                 held=true;
             }
             if(kb==last){
-                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief); // WHOLE
+                var endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief); // WHOLE
                 var endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief); // CUT
                 if (c.saw!=0u && (c.flags&2u)!=0u && !shoot) { // CUT
                     let spacing=5.0*max(error,1.0)/pixels_at(b.centre); // CUT
                     endpoint.sides=max(endpoint.sides,relief_steps(TAU*b.radius,spacing,8.0,256u)); // CUT
                 } // CUT
+                if (write && (c.flags&2u)==0u) {
+                    var raised=endpoint.p;
+                    let up=joint_raise(whole,rho1,1.0,&raised);
+                    endpoint.slope+=up.x;
+                    endpoint.lean=up.yz;
+                    endpoint.p=raised;
+                }
                 if (abs(len)>=1e-8 && w.pending.tube) {
                     let bands=tip_bands(rho1,len);
                     // All the bands share the endpoint polygon. Count the

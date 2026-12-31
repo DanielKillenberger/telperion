@@ -12,13 +12,13 @@ pub(super) struct Run {
     /// Index in Paths::nodes of the parent ring this socket follows.
     pub socket: usize,
 }
-pub(super) struct Paths {
+pub(crate) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
+    #[cfg(feature = "geometry")]
     /// How far from where it grew each run's joint is drawn
     /// (`samples::Standing::shift`). Read once the relief stands;
     /// the strands added to it later move no joint.
-    #[cfg(feature = "geometry")]
     pub shifts: std::sync::OnceLock<Vec<crate::math::Vec3>>,
     pub nodes: Vec<usize>,
     /// Endpoints of straight bearing edges. Bark relief may add girth at these
@@ -27,12 +27,32 @@ pub(super) struct Paths {
     /// Distal node of each straight internode: a slender structural
     /// bearing edge, the axis of a rigid spray, or the shoot's first.
     pub straight: Vec<bool>,
-    pub runs: Vec<Run>,
+    pub(super) runs: Vec<Run>,
     /// Topological owning `Paths::runs` index for every `Tree` node when
     /// `track_nodes` is enabled; empty (zero allocation) otherwise.
     pub node_to_path: Vec<usize>,
 }
 impl Paths {
+    /// The runs `tree`'s wood is drawn as, known by its nodes.
+    pub(crate) fn of(tree: &Tree) -> Result<Self> {
+        paths_with(tree, true)
+    }
+
+    /// The run node `node` lies on, past its foot.
+    pub(crate) fn run_of(&self, node: usize) -> usize {
+        self.node_to_path[node]
+    }
+
+    /// The nodes of run `id`, from the one it starts at on its bearer.
+    pub(crate) fn path(&self, id: usize) -> &[usize] {
+        &self.nodes[self.runs[id].start..self.runs[id].end]
+    }
+
+    /// Whether the wood that ends at `node` is one straight internode.
+    pub fn is_straight(&self, node: usize) -> bool {
+        self.straight.get(node) == Some(&true)
+    }
+
     /// Map sample indices to bearing edges once per run. A buried foot
     /// precedes the trunk's first node. Root runs have no path nodes.
     pub fn straight_edges(&self, id: usize, samples: usize) -> impl Fn(usize) -> bool + '_ {
@@ -335,6 +355,7 @@ fn adjacent_structural_spray_seats_have_independent_tangents() {
             node_idx: 1,
             pa: 0.,
             eff_leaf: 1.,
+            light: 0.5,
             sd: [0., 1., 0.],
             spans: [2, 3]
                 .map(|node| CarriedSpan {

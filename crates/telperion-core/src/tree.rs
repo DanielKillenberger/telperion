@@ -154,6 +154,16 @@ impl Diagnostics {
         }
     }
 }
+/// What a cut took of a shoot, which its leaves stand by until the year is out.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Onward {
+    /// The node the cut gave it.
+    pub node: u32,
+    /// The first node of the piece the saw met.
+    pub from: u32,
+    /// The joints the shoot had from there to its tip.
+    pub joints: Vec<Vec3>,
+}
 #[derive(Debug, Default, Clone, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct Tree {
@@ -254,6 +264,9 @@ pub struct Tree {
     /// thick it was at that.
     #[cfg_attr(feature = "json", serde(skip))]
     pub past: Vec<(u32, [f64; 2])>,
+    /// What cuts of this year took of twigs and limbs, in node order.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub onward: Vec<Onward>,
     /// Free tips of bearing wood marked during expansion, before the sweep.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) leafy_ends: Vec<bool>,
@@ -296,6 +309,11 @@ pub struct Tree {
     pub(crate) basal_feet: Vec<(u32, Vec3)>,
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) stool_spread: f64,
+    /// Where the joints of its shoots stand, in metres of the drawn tree;
+    /// dormant on one that carries no leafy shoots.
+    #[cfg(feature = "geometry")]
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) joints: crate::pipeline::Joints,
     /// Continuous basal-clump maturity `∈ [0, 1]` computed from spring-weighted
     /// basal stem radii relative to structural collar wood radius prior to
     /// supernatural scaling (`None` when dormant or on hand-built trees).

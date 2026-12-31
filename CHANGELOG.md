@@ -3,6 +3,31 @@
 ## Unreleased
 - The README shows trees grown by this version. Both release paths now run its three.js examples before publishing.
 
+### Leaves keep their size
+
+**A tree no longer carries many small leaves among its large ones.** A branch with leaf for two and a half used to bear three small ones. Now it bears two or three of the full size, by chance. You change no code.
+
+- **Trees have fewer and larger leaves, and as much leaf as before:** a fifth fewer on a teak, about an eighth fewer on a Japanese maple, a rubber tree or a lime, a fifteenth fewer on an oak, and hardly any fewer on a spruce or a pine.
+- **A branch with very little leaf may stand bare.**
+- **An evergreen's leaves no longer all change size at once when its buds open.** New ones grow in and old ones go bit by bit.
+- **A tree with flowers or fruit in the axils of its leaves has a few less of them,** as it has fewer leaves.
+
+### A twig shows its joints, and its leaves stand at them
+
+You change no code. The same seed grows the same wood; its leaves stand a few millimetres to a centimetre from where they stood, and a saved tree's do too.
+
+- **A leaf, a pair of leaves and a flower in a leaf's axil stand at a joint of their shoot.** They used to stand anywhere between two, and the swellings drawn on the twig had nothing to do with them. A joint takes two leaves more than its species' arrangement sets there; where a twig bears more than that, the rest stand between joints as before.
+- **Up close each joint shows a leaf scar.** Joints lie close at the foot and at the end of a year's growth and farthest apart in the middle, and a narrow group of rings marks where one year ended and the next began. Scars fade as the wood thickens and are gone at 18 mm across, the rings between years at 36 mm.
+- **`/skeleton/twigs/twig/internodeLength` now sets how far apart joints lie** on broad-leaved trees as well. The birch's is 2 cm and the Japanese maple's 3 cm, from published measurements; the oak's and the willow's 2 cm are fitted by eye.
+- Needles, fronds and cacti stay as they were.
+
+### Far fewer leaves hide in each other on a crowded twig
+
+**Where a twig bears more leaves than it has room for, they now spread along it and round it.** Up to 93 leaves of a weeping willow stood in one place; now it is five at most. You change no code, and a tree has as many leaves of the same size as before.
+
+- **You see it from close by,** most on willows: leaves are spread along a twig that ended in a fan.
+- **Leaves face a little differently on every tree whose twigs have joints.** From 25 m the crown looks the same.
+
 ## 0.8.0
 
 30 Dec 2026 · Against 0.7.0. The npm package, and the plugin for Unreal on Linux.

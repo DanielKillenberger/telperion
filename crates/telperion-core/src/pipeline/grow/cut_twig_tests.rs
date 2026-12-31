@@ -193,9 +193,10 @@ fn a_cut_leaves_nothing_drawn_inside_it() {
     );
 }
 
-/// The share of a cut tree's faces with wood of a side twig or limb more than
-/// half the face's radius in front of them, within their outline.
-fn grown_over(tree: Specimen) -> f64 {
+/// How many of a cut tree's faces have wood of a side twig or limb more than
+/// half the face's radius in front of them, within their outline, and how many
+/// faces it has.
+fn grown_over(tree: Specimen) -> (usize, usize) {
     let standing = grown(tree, 0.);
     let whole = standing.drawn_growth(tree.1).unwrap();
     let (mut faces, mut over) = (0, 0);
@@ -225,15 +226,26 @@ fn grown_over(tree: Specimen) -> f64 {
         }
     }
     println!("{tree:?}: {over} of {faces} faces grown over");
-    over as f64 / faces as f64
+    (over, faces)
 }
 
 #[test]
 fn no_twig_stands_on_a_cut_face() {
     // What is left are side limbs of the tree's own that leave just below the
     // cut, and forks a millimetre or two below the end of a cut twig.
-    let oak = |seed| grown_over((Preset::OregonWhiteOak, 40., seed));
-    over_seeds("an oak's cut faces", 8, 0.02, oak).holds(8, 0.02);
+    let (mut over, mut faces) = (0, 0);
+    let oak = |seed| {
+        let own = grown_over((Preset::OregonWhiteOak, 40., seed));
+        (over, faces) = (over + own.0, faces + own.1);
+        own.0 as f64 / own.1 as f64
+    };
+    let oaks = over_seeds("an oak's cut faces", 8, 0.04, oak);
+    // One face more or less is a third of a percent of an oak, so the faces of
+    // all are asked together.
+    let share = over as f64 / faces as f64;
+    println!("all oaks: {over} of {faces} faces grown over, {share:.4}");
+    assert!(share <= 0.0125, "{over} of {faces} cut faces grown over");
+    oaks.holds(8, 0.04);
 }
 
 #[test]

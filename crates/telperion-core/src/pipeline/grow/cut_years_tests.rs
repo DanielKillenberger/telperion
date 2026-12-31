@@ -718,3 +718,55 @@ fn a_tree_cut_young_sprouts_again() {
         assert!(never.is_empty(), "{preset:?} {never:?} never sprout");
     }
 }
+
+/// As its buds open, an evergreen limb still bears the leaf the saw left it:
+/// by the metre where its wood was shortened, and where its twigs were.
+#[test]
+fn a_cut_limb_remembers_the_leaf_that_was_left_it() {
+    let (mut shortened, mut trimmed) = (0, 0);
+    for seed in 1..=8 {
+        let mut tree = grown((Preset::ScotsPine, 13., seed));
+        let whole: HashMap<_, _> = tree
+            .session
+            .arena()
+            .segs
+            .iter()
+            .map(|s| (s.key, s.length))
+            .collect();
+        let top = 0.6 * height(&tree.session);
+        for region in [above(top), beyond(0.4)] {
+            tree.cut(&region);
+        }
+        let arena = tree.session.arena();
+        let has = |i: usize| {
+            let share = (
+                arena.segs[i].length / whole[&arena.segs[i].key],
+                arena.trim_share(i),
+            );
+            (arena.segs[i].key, (share, arena.seg_leaf_area(i)))
+        };
+        let left: HashMap<_, _> = (0..arena.segs.len()).map(has).collect();
+        tree.session
+            .grow_on(14, super::budburst::remember(&tree.family))
+            .unwrap();
+        let arena = tree.session.arena();
+        let last = arena.autumn.as_ref().unwrap();
+        let kept = last
+            .bore
+            .iter()
+            .map(|b| (b, left[&arena.segs[b.seg as usize].key]));
+        // The limbs too shaded to bear twigs leave the others that much more.
+        let whole = kept.clone().find(|(_, (share, _))| *share == (1., 1.));
+        let spread = whole
+            .map(|(b, (_, leaf))| f64::from(b.leaf) / leaf)
+            .unwrap();
+        for (b, ((length, share), leaf)) in kept {
+            let off = f64::from(b.leaf) - spread * leaf;
+            assert!(off.abs() <= 1e-5 * spread * leaf, "{} of {leaf}", b.leaf);
+            shortened += usize::from(length < 0.8 && share == 1.);
+            trimmed += usize::from(share < 0.8);
+        }
+    }
+    println!("{shortened} shortened, {trimmed} with shorter twigs");
+    assert!(shortened > 2 && trimmed > 10, "{shortened}, {trimmed}");
+}

@@ -1205,6 +1205,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
                 node_idx: 1,
                 pa: 0.0,
                 eff_leaf: 0.05,
+                light: 0.5,
                 sd: [0.0, 0.0, 1.0],
                 spans: vec![CarriedSpan {
                     pair_retention: 1.,

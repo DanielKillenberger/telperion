@@ -146,15 +146,18 @@ pub(crate) fn left_by_the_saws(tree: &Tree) -> impl Fn(u32, Vec3) -> bool + '_ {
         let [x, y, z] = face.drawn.aside;
         let (middle, normal) = (Vec3::new(x, y, z), face.plane.normal);
         let middle = nodes[face.at as usize].position + middle;
-        // Farther down the saw met no wood that stands clear of its plane, nor
-        // any that comes back from past it.
+        // The saw met the piece that ends in the face, though it start in a fork
+        // the plane goes under. Farther down it met no wood that stands clear of
+        // its plane, nor any that comes back from past it.
         let behind = |n: u32| (middle - nodes[n as usize].position).dot(normal);
-        let mut met = face.at;
-        while let Some(below) = nodes[met as usize].parent.filter(|&n| behind(n) > 0.0) {
-            met = below;
+        let mut met = nodes[face.at as usize].parent.unwrap_or(face.at);
+        while behind(met) > 0.0 {
             if behind(met) > 2.0 * nodes[met as usize].radius {
                 break;
             }
+            let below = nodes[met as usize].parent.filter(|&n| behind(n) > 0.0);
+            let Some(below) = below else { break };
+            met = below;
         }
         (nodes[face.at as usize].branch, met..face.at, middle, normal)
     };
