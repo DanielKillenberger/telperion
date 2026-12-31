@@ -21,3 +21,13 @@ CPU preparation to finish first. Schedule a dedicated slot ahead of solving.
 31 Dec 2026 · The local helper initially read species_measure's run metadata
 instead of the metrics row. Checked the JSONL and switched to the first row
 carrying metrics, as draw.py does, in under a minute. No redraw required.
+
+31 Dec 2026 · Copper beech waited about 1,780 seconds on the private
+card lock after CPU preparation, including the reserved Unreal and oak
+window. Start the first fit closer to an available drawing slot when
+CPU and GPU schedules permit. The maker reports that wait within draw
+and wall time, so subtract it once when comparing active costs.
+
+31 Dec 2026 · The local extra season step assumed the summer step’s
+metrics still existed across processes. Reading the saved measures in
+the extra step cost under one minute and avoided repeating the bundle.

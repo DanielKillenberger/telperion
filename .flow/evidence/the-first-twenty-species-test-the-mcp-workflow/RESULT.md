@@ -19,7 +19,7 @@ Verified in this revision's history and files, in [series order](../the-tree-mak
 A change to shoot placement, growth or a start invalidates comparisons until
 rechecked. The twig joint work and the young shoots' spines at those joints
 remain open. The old plan's parallel workers, Mac transfer and Studio shipment
-do not apply. Use one local server with four threads. Keep four looks and two
+do not apply. Use one local server with at most four threads. Keep four looks and two
 makings at most. Stop before 21. Five common failures in twenty go to the host.
 
 ## Starts
@@ -165,8 +165,8 @@ two-lobe limit for this species' three-lobed bract.
 ef12267c181d28547b1e5c6c32b5eedf86a54bedf7d3dc5e9af1388044fda580  look-2.jpg
 ```
 
-First-pass acceptance 0 of 1 judged. No recurring fault
-established and no blocked species identified yet. Entries 2–20 await the
+At the first checkpoint, first-pass acceptance was 0 of 1 judged. No recurring fault
+was established and no blocked species identified. Entries 2–20 awaited the
 host's QA decision. Release verification remains open.
 
 ### Blind QA, first making
@@ -261,8 +261,8 @@ go to the judge. One recheck by Opus was requested from the host.
   second-percentile measure alone cannot establish a visible gap. No
   engine limit is inferred for clearance or diameter from two makings.
 
-The repair is unaccepted pending the independent verdict. No further
-species have been started.
+The repair awaited the independent verdict at this point. No further
+species had been started.
 
 ### Hornbeam recheck · Tree passed, card still open
 
@@ -272,7 +272,7 @@ remained about early yellow colour, weak ribbing, large trunks and spread,
 detached-looking green threads, separate crown masses and blurred bark.
 F was unsure because the September fruit was hard to see. P was major.
 The card looked copper-orange and beaded beside the yellow, leafy crown.
-Acceptance remains pending. The recipe is unchanged.
+The card held up acceptance. The recipe stayed unchanged.
 
 **P defect report, 31 Dec 2026.** [Card and whole tree](card-check.jpg),
 seed 5, age 60. Top row is the submitted phase 0.75 (21 September).
@@ -311,3 +311,86 @@ and foliage texture](https://github.com/DanielKillenberger/telperion/blob/4e58f4
 Keep the private recipe at `~/.cache/telperion-pilot-b223e200f/european-hornbeam/made/2/family.json`
 with the SHA above. The separate `raw/cards/trees.json` records both
 display phases and seeds with no changes to the saved recipe.
+
+### Hornbeam card recheck · Passed with minor colour differences
+
+The host reported independent Opus QA on [#627](https://github.com/DanielKillenberger/telperion/pull/627),
+`de8eb4d5e580482f57114c4219e08f03b3b7b3d9`. P dropped to minor. The
+September card is gold with scattered copper flecks, the whole tree
+paler, the June view darker. Trees passed 3/3 after repair. F remains
+unsure and the earlier minor faults still apply. This combines checks
+on two commits. Release verification is outstanding.
+
+The current local portrait for making 2, seed 5, phase 0.75 is
+`raw/cards/september-after.webp`. Copied from the same file under
+the portrait spec's raw evidence and verified both SHA-256 values
+`2ac1d0d119e8550023c37f6d226c73586f6737f53e40f2b49931c4a389d87985`.
+Keep the matching `raw/cards/drawn/september/whole.png`, original
+card and [before comparison](card-check.jpg) intact.
+
+## Species 2–5 · First makings, 31 Dec 2026
+
+One local MCP server at two threads, same b223e200f engine and cached
+starts. No learning repeated. Each took four looks in SERIES order.
+After CPU preparation, drawing ran serially within 03:12–03:24 CET.
+The times below cover begin through finish, including time between
+calls, excluding card wait and separate QA preparation. Copper beech
+took 1,950 s elapsed including about 1,780 s waiting. These are
+workstation costs, unsuitable for performance decisions.
+
+| Species | Age | Look | Active s | Phase | Blind item | Severe maker flag |
+|---|---:|---:|---:|---:|---|---|
+| Copper beech | 70 | 3 | ~170 | 0.72 | duka | Width at 30% height 0.772 against 0.95–1.11 |
+| Quaking aspen | 45 | 4 | 118 | 0.415 | gubo | None |
+| Kwanzan cherry | 35 | 2 | 128 | 0.328 | tozi | None |
+| Paper birch | 50 | 4 | 118 | 0.68 | dizi | None |
+
+The same tree-check route produced the four blind packets under
+`raw/batch/<slug>/first/` with rubric `0.md` and `0/<item>/`. Verified
+seeds 5, 6 and 7 and all three family inputs against each saved recipe.
+Inspected all four sets of pictures. Each adds June to the main phase,
+plus September for aspen and paper birch and July for cherry. The
+cherry trunk reference is a labelled crop with no bark detail scale.
+The host received each packet separately for Opus. Keep the following
+measurements and maker notes separate from the judge's brief.
+
+Values run in seed order. Width is the mean across the lowest fifth
+as measured for hornbeam above. Diameter is at breast height.
+
+| Species | Height m | Diameter cm | Clear % | Low width m |
+|---|---|---|---|---|
+| Copper beech | 17.31 / 19.73 / 17.17 | 86.3 / 90.2 / 84.4 | 9.0 / 10.0 / 10.9 | 6.93 / 9.34 / 7.59 |
+| Quaking aspen | 10.98 / 11.86 / 10.50 | 44.9 / 49.4 / 40.7 | 24.4 / 31.5 / 29.6 | 1.10 / 0.88 / 1.09 |
+| Kwanzan cherry | 6.72 / 6.68 / 7.13 | 35.2 / 26.8 / 38.9 | 39.4 / 36.9 / 40.8 | 0 / 0.68 / 0 |
+| Paper birch | 13.62 / 13.83 / 13.02 | 45.8 / 46.5 / 43.7 | 23.3 / 24.3 / 31.4 | 0.91 / 0.79 / 0.29 |
+
+- Beech started green. Tinting both leaf faces and transmission gave
+  purple summer leaves. The crown stayed too open after changes to
+  competition, lateral pitch and fine shoot area. Heavy trunk. Spiny
+  husks uncertain.
+- Aspen lost much of the birch droop. The stem remains heavy and the crown
+  starts high. Reduced peel and shorter, sparser lenticels left dashes
+  where dark eye scars were expected. Catkin detail uncertain.
+- Kwanzan used full petalody with 13 stamens and zero fruit set.
+  The cultivar note says sterile, conflicting with the species sheet's
+  black drupes. Sent to host for decision. Trunks thin, clearance above
+  15–30%. Lower competition in look 3 obscured one foot.
+- Paper birch showed orange patches with more peel curl and plate
+  edge lift. Reducing curl restored white with dark marks. Hanging
+  sheets and cone-like catkins remain unverified.
+
+All four flat views again showed half blades. All four used the original
+card painter. Beech and birch overstate autumn colour and cherry appears
+green between flowers compared with the pink whole. Recheck on #627.
+These are observations from the maker. Independent first-pass verdicts
+for 2–5 remain pending. Stop at 5 for host assessment.
+
+SHA-256 of each private `<slug>/made/1/family.json` in the snapshot.
+The same directories preserve records, references and looks.
+
+```
+3621afb5b9b3e494f5cdd749ebd178182856aef6230b3a58c07ff65ad3804b81  copper-beech/made/1/family.json
+581dc240c2dc019aef4d5e93418dbbb95e013cbed5e791c74473819c8b47a74d  quaking-aspen/made/1/family.json
+45c2793f4519558695a86d71a8bce63cfe15c59f3031aa4859f5a8fe803a6dea  kwanzan-cherry/made/1/family.json
+32eca470037536dc4ea641408ce60eb2247dd30c569a57fe184245dc5f536c39  paper-birch/made/1/family.json
+```
