@@ -23,3 +23,11 @@ Daniel approved the parallel launch plan 31 Dec 2026. Astra builds, Opus perform
 ## Open Questions
 
 None before starting. Escalate product choices to host.
+
+## Evidence
+
+The [measurements and reproduction](../evidence/growing-the-creek-spruces-takes-less-time/RESULT.md) and [CPU driver](../evidence/growing-the-creek-spruces-takes-less-time/creek.rs) cover R1 and R2. Four paired runs saved 1.13% of spruce CPU time and 1.22% of stand elapsed time at the median. All 153 carried trees matched the baseline twice. The grower still bends each year because the geometry and loads change. No foliage packing or renderer edits.
+
+## Friction
+
+[Builder log](../evidence/growing-the-creek-spruces-takes-less-time/FRICTION.md). The matching driver is retained here. The host scheduled separate measurement windows. A core-only driver with frozen planting inputs and staggering cold builds remain suggestions for the host.
