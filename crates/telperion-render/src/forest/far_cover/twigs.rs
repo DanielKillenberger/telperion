@@ -125,7 +125,8 @@ fn a_walk_away_from_a_hawthorn_shows_no_step() {
         return;
     };
     // Four times as far at the end: every width of twig hands over twice.
-    let steps = walk_away(&subject, None, 3.0 * subject.tall(), 35);
+    let from = 3.0 * subject.tall();
+    let steps = walk_away(subject, Against::Ground, from, 35);
     for pair in steps.windows(2) {
         let [[_, cover, green], [distance, next, greener]] = [pair[0], pair[1]];
         let [cover, green] = [next / cover, greener / green];
@@ -155,17 +156,11 @@ fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
     const BIRCHES: u32 = 24;
     let mut covers = [0.0; 16];
     let survey = over_seeds("bare birches", BIRCHES, 1.0, |seed| {
-        let [whole, limbs] = [true, false].map(|twigs| {
-            let mut family = Preset::SilverBirch.parameters();
-            (family.age, family.skeleton.seed) = (15.0, seed);
-            let mut subject = Subject::of(family).unwrap();
-            subject.tree.foliage.instances = Default::default();
-            let runs = subject.tree.curve.runs.iter_mut();
-            let thin = runs.filter(|r| !twigs && r.largest_radius < 0.014);
-            thin.for_each(|run| run.count = 1);
-            subject
-        });
-        let steps = walk_away(&whole, Some(&limbs), metre(1.0) / 24.0, 15);
+        let mut family = Preset::SilverBirch.parameters();
+        (family.age, family.skeleton.seed) = (15.0, seed);
+        let mut subject = Subject::of(family).unwrap();
+        subject.tree.foliage.instances = Default::default();
+        let steps = walk_away(subject, Against::Limbs, metre(1.0) / 24.0, 15);
         let own: Vec<f64> = steps.iter().map(|s| s[1] / steps[0][1]).collect();
         println!("bare birch {seed}, twigs alone: {own:.2?}");
         for (mean, own) in covers.iter_mut().zip(&own) {
@@ -178,24 +173,36 @@ fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
     survey.holds(9, 2.6);
 }
 
-/// The distance, cover and green of `subject` before the bare ground, or
-/// before the tree `without`, at `from` and in so many `steps` of 4 % away.
-fn walk_away(subject: &Subject, without: Option<&Subject>, from: f64, steps: i32) -> Vec<[f64; 3]> {
+enum Against {
+    Ground,
+    Limbs,
+}
+
+/// The distance, cover and green of the tree against bare ground or its own
+/// limbs, at `from` and in so many `steps` of 4 % away.
+fn walk_away(mut subject: Subject, against: Against, from: f64, steps: i32) -> Vec<[f64; 3]> {
     let alone = TierPolicy {
         max_heroes: 0,
         ..TierPolicy::default()
     };
     let screen = ([800; 2], 1.0);
     let scene = under(SUNS[0]);
+    let tall = subject.tall();
     let mut seen = subject.stood(0.0, alone, scene);
-    let mut empty = match without {
-        Some(without) => without.stood(0.0, alone, scene),
-        None => subject.stood(900.0, alone, scene),
+    let mut empty = match against {
+        Against::Ground => subject.stood(900.0, alone, scene),
+        Against::Limbs => {
+            // The first forest already owns its copy of the whole tree.
+            let runs = subject.tree.curve.runs.iter_mut();
+            let thin = runs.filter(|r| r.largest_radius < 0.014);
+            thin.for_each(|run| run.count = 1);
+            subject.stood(0.0, alone, scene)
+        }
     };
     let step = |step| {
         let distance = from * 1.04_f64.powi(step);
-        let [empty, seen] = [&mut empty, &mut seen]
-            .map(|forest| drawn_on(forest, subject.tall(), distance, screen));
+        let [empty, seen] =
+            [&mut empty, &mut seen].map(|forest| drawn_on(forest, tall, distance, screen));
         let shown = Shown::of(&empty, &seen);
         [distance, shown.spread(distance), shown.colour[1]]
     };
