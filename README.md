@@ -140,7 +140,7 @@ orbit.target.set(0, 1.2, 0);
 orbit.update();
 ```
 
-Each loose stem has a weight and a centre. Pass those to your physics engine. [How to let the twigs fall](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#cutting-a-tree).
+Give a piece a physics body only when `piece.twigs` is zero. For grouped twigs, call `piece.fall(seconds)` each frame with the elapsed time since the last frame. [Cutting guide](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#cutting-a-tree).
 
 ## Use Unreal Engine
 

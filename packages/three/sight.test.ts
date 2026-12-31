@@ -5,16 +5,14 @@ import type { ThreeForest } from "telperion/forest";
 import type { SightForest } from "telperion/sight";
 import { expect, it } from "vitest";
 
-/* The Three.js example the documents show, run as written. */
+/* The Three.js example in the line-of-sight guide, run as written. */
 const modules: Record<string, () => Promise<unknown>> = {
   three: () => import("three"), telperion: () => import("telperion"), "telperion/forest": () => import("telperion/forest"), "telperion/sight": () => import("telperion/sight"),
 };
-const example = (file: string) => [...readFileSync(new URL(`../../${file}`, import.meta.url), "utf8").matchAll(/```ts\n([\s\S]*?)```/g)]
-  .map(m => m[1]).find(code => code.includes('from "telperion/sight"'))!;
-
 it("the line-of-sight example runs and hides the player behind the birches", async () => {
-  const code = example("docs/sight.md");
-  expect(example("README.md")).toBe(code);
+  const guide = readFileSync(new URL("../../docs/sight.md", import.meta.url), "utf8");
+  const code = [...guide.matchAll(/```ts\n([\s\S]*?)```/g)]
+    .map(m => m[1]).find(code => code.includes('from "telperion/sight"'))!;
   const body = ts.transpile(code, { target: ts.ScriptTarget.ESNext })
     .replace(/import \* as (\w+) from ("[^"]+");/g, "const $1 = await load[$2]();")
     .replace(/import (\{[^}]+\}) from ("[^"]+");/g, "const $1 = await load[$2]();");

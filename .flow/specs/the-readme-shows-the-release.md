@@ -27,7 +27,9 @@ The shared package action covers the master artifact and a dispatch before its t
 
 On 0.8.0, `npm run readme:draw` made four WebPs totalling 1,381,456 bytes. Inspected the pictures at 832, 358 and 343 px in light and dark GitHub styles. The live Use page still has nine import rows and leads to the first example. Its only edit is a comment.
 
-`npm run test:readme` installed the local build in an empty project. It drew the oak with 8,974 leaves, the forest and the cut in software WebGL. No pictures entered the package. Separate runs rejected 18,974 leaves, a missing forest method and a blank canvas. The import guide compiled in both TypeScript modes. The 108 focused checks across readme, ci-key, release-page and release-workflow included stale versions, extra commands and fences, missing files and headings, changed pictures and dead links.
+`npm run test:readme` installed the local build in an empty project. It drew the oak with 8,974 leaves, the forest and the cut in software WebGL. No pictures entered the package. Separate runs rejected 18,974 leaves, a missing forest method and a blank canvas. The import guide compiled in both TypeScript modes. The 109 focused checks across readme, ci-key, release-page, release-workflow and sight included stale versions, extra commands and fences, missing files and headings, changed pictures and dead links.
+
+The old line-of-sight test failed because it compared the guide to a removed copy in the README. It now runs the guide directly and still checks the occlusion behind the birches.
 
 ## Friction
 
