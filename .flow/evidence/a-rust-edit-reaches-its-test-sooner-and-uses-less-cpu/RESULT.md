@@ -1,12 +1,48 @@
-# Quiet measurements in progress
+# A core edit through two passing tests
 
-Both cold runs passed both exact tests. ci used 90.68 s elapsed,
-216.19 s CPU and 137140 KiB of target disk. quick used 61.08 s,
-93.55 s CPU and 884380 KiB. The first warm pair passed both tests
-in 87.38 vs 11.57 s wall and 205.24 vs 12.49 s CPU.
-The second quick run passed in 11.57 s, 12.45 CPU s. Two ci attempts
-for that edit were interrupted by the host pressure monitor. Neither
-is counted. The pair set and failure checks are incomplete.
+`cargo core-test` cut median elapsed time by **86.6%** and aggregate CPU
+time by **93.8%** across three interleaved pairs. Neither range overlaps.
+The 90% elapsed target was 8.64 s, still 2.93 s away. The quick profile
+spent a median 7.86 s building and 3.66 s executing the tests, against
+0.31 s executing under ci. Prefer it while editing with short filters.
+Long growth runs can erase the build saving. This sample establishes
+neither full-suite speed nor equivalence across all optimization levels.
+
+| Warm run | ci wall s | quick wall s | ci CPU s | quick CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| 1, ci first | 87.38 | 11.57 | 205.24 | 12.49 |
+| 2, quick first | 86.02 | 11.57 | 200.54 | 12.45 |
+| 3, ci first | 86.38 | 11.77 | 200.65 | 12.42 |
+| Median | 86.38 | 11.57 | 200.65 | 12.45 |
+| Range | 86.02–87.38 | 11.57–11.77 | 200.54–205.24 | 12.42–12.49 |
+
+| Separate setup and storage costs | ci | quick |
+| --- | ---: | ---: |
+| Empty target through test completion, once each, ci first | 90.68 s | 61.08 s |
+| Empty target CPU | 216.19 s | 93.55 s |
+| Target after cold build | 134 MiB | 864 MiB |
+| Target after warm edits | 134 MiB | 1,395–1,401 MiB |
+
+Incremental code generation in 256 units and optimization level zero apply
+to workspace code in the opt-in profile. Dependencies use level three.
+Each cold and edited invocation reported compiling telperion-core, ran the
+same two named tests, passed both, filtered 1,513 and ignored none.
+Both profiles emitted the same three existing dead-code warnings.
+
+Preflight showed 96% idle, no swap-out and zero memory PSI avg10.
+One-minute load sampled every two seconds ranged from 2.74 to 6.46
+during the comparison. Two partial ci attempts in pair 2 were excluded.
+Consecutive swap-out samples stopped the first after 24 s and the next
+after 60 s, when memory PSI avg10 reached 0.18%. Each restart restored
+the previous coefficient before reapplying the edit. The completed ci
+run started at 99% idle with zero PSI avg10. The interruption separated
+the two halves of that pair. The other two pairs independently show
+similar savings. One build at a time used CPUs 12–15 with sibling threads
+reserved idle by the host.
+
+In separate failure probes both commands rebuilt the crate and returned
+101. Only `params::tests::age_round_trips_and_refuses_invalid_values` failed.
+The growth test passed in each. Neither probe enters the timing comparison.
 
 ## Reproduction
 

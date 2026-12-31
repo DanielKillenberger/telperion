@@ -24,3 +24,19 @@ Host chose Astra 6.3 for implementation and Opus 5.6 for independent result revi
 ## Open Questions
 
 None.
+
+## Result
+
+[Measured comparison and reproduction](../evidence/a-rust-edit-reaches-its-test-sooner-and-uses-less-cpu/RESULT.md).
+Use `cargo core-test <filter>` for short core tests between edits.
+Keep the existing commands for required checks and for measuring growth.
+The host owns independent result QA and publication.
+
+## Friction
+
+- The initial wait for clearance lasted about nine minutes, partly used
+  to prepare the comparison. Prearrange the quiet window next time.
+- Two interrupted compiles lost 84 seconds of work plus preflight and
+  clearance time. The second stop coincided with memory pressure.
+  Agree on the host's swap and pressure signals and allow time for a
+  restart when booking the window. This is local coordination.
