@@ -4914,6 +4914,18 @@
     "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": "if ! fits & & group . len ( ) > 1 {",
+    "classification": "algorithm",
+    "reason": "Only a box containing multiple stretches can be divided. A single grown stretch is always drawn."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": "if whole . leader & & 2 . 0 * whole . twig . half > a . distance ( b ) {",
+    "classification": "algorithm",
+    "reason": "Compares a fitted stick's diameter with its chord to draw the leader separately from its neighbours. Both groups keep all their grown stretches."
+  },
+  {
     "path": "crates/telperion-core/src/tree/roots.rs",
     "site": ". clamp ( at . radius / 32 . 0 , at . radius )",
     "classification": "numeric",
