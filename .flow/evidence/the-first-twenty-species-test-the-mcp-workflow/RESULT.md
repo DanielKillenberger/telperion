@@ -136,7 +136,7 @@ and leaves. The 60-year target uses the photographic width share. The
 narrower Tallo estimate was for predominantly forest trees. The nut size
 and cluster count are estimates based on the sheet and leaf photo.
 
-### 1 · European hornbeam, age 60 · Independent QA pending
+### 1 · European hornbeam, age 60 · First pass failed
 
 Selected look 2 of 3. Look 1 hid the stem in a low, uneven skirt and the
 autumn spray looked pink. Look 2 exposed the main forks and turned the
@@ -165,6 +165,20 @@ two-lobe limit for this species' three-lobed bract.
 ef12267c181d28547b1e5c6c32b5eedf86a54bedf7d3dc5e9af1388044fda580  look-2.jpg
 ```
 
-No acceptance rate yet. One first making, no repairs, no recurring fault
+First-pass acceptance 0 of 1 judged. No recurring fault
 established and no blocked species identified yet. Entries 2–20 await the
 host's QA decision. Release verification remains open.
+
+### Blind QA, first making
+
+Opus 5.6 found three major faults on the selected sheet. Foliage reached
+the ground, hiding the trunk despite the mean clear share of 12% (H).
+Blades read round, flat and smooth instead of pointed, oblong, pleated
+and toothed (L). Dark green limbs met a grey trunk abruptly (C). Pale
+blotches instead of longitudinal lines and tan-pink autumn foliage were
+minor. Fruit and bracts could not be confirmed.
+
+The first recipe carries a separate green shoot pigment (linear RGB
+0.095, 0.13, 0.06) on wood up to 5 cm in radius. The bark_youth shader
+fades this to the older pigment between 5 and 10 cm. Moss is at 0.5.
+The original recipe, record and sheets remain in making 1.
