@@ -15,7 +15,10 @@ Make library cards show the species and season that visitors will open. Daniel r
 No species exceptions, recipe, date or seed substitutions, hand correction, new rendering pipeline, external publication or changes to stored public cards. Keep private recipes and raw reference photos off the forge.
 
 ## Decision Context
-31 Dec 2026. Opus passed the repaired tree on three seeds but found a major portrait fault in #624. The shared raster uses height for sky exposure and warm lighting. Their separate effects are unverified. Astra implements, Opus judges outcomes. No code review.
+31 Dec 2026. Opus passed the repaired tree on three seeds but found a major portrait fault in #624. Astra implements, Opus judges outcomes. No code review.
 
-## Open Questions
-Which inputs account for the colour shift and loss of detail?
+The library uses neutral light. Warm lighting belongs to dusk. Treating height as sky exposure browned high, shaded leaves too soon. Use the grower's own sky bytes. Projected leaf area and fruit radii remove overdraw, but exposed a spruce dominated by widened twigs. The host chose to keep twig margins visible over blank pixels while only the true wood radius writes depth. This preserves bare branch connections and allows one projected leaf rule at both sizes.
+
+## Evidence
+
+[R1 and R2 measurements, checks and comparison sheets](../evidence/library-portraits-keep-the-tree-s-seasonal-colour-and/RESULT.md) cover both dates, controls and the Library dialog. The host owns independent Opus QA and [friction](../evidence/library-portraits-keep-the-tree-s-seasonal-colour-and/FRICTION.md) disposition.
