@@ -44,6 +44,23 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 
 `npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it when one of its inputs changed. `npm run test:three` draws a moving tree through `@telperion/three` in the same Chromium, on its software WebGL 2, and holds the GPU's bend to `deformPoint` (`tests/browser/three-motion.mjs`), then checks that a tree merged into one mesh is lit like the tree it came from (`tests/browser/three-light.mjs`), and that two small trees' steps of detail look like the tree they stand for (`tests/browser/three-steps.mjs`); CI's `three` jobs run it. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
 
+## Running a narrow Rust test between edits
+
+From the repository root, pass a core library test filter to Cargo.
+
+```sh
+cargo core-test growth_transition_tracks_survivors_without_changing_summer
+```
+
+This alias runs `cargo test --profile quick -p telperion-core --lib`. The
+`quick` profile inherits `ci` and builds workspace code incrementally without
+optimization. Dependencies stay optimized. Cargo keeps the extra build in
+`target/quick`. Keep a separate target directory per checkout.
+
+Use this for short tests while editing. Growth runs more slowly without
+optimization. Keep using the prescribed commands for guards, gates, benchmarks
+and release checks.
+
 ## Architecture
 
 Every tree is grown year by year from its seed through one cycle, on one grower, on the CPU, and the tree at any year on the way to a later age is the tree asked for at that year ([docs/pipeline.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/pipeline.md), fn-355). The core uses pinned
