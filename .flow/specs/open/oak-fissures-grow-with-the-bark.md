@@ -23,7 +23,10 @@ Daniel approved the parallel launch plan 31 Dec 2026. Astra builds, Opus perform
 
 ## Open Questions
 
-None before starting. Escalate product choices to host.
+The host ended this experiment series on 31 Dec 2026. The spec remains
+open because no tested treatment met the visual goal. Any future work
+should revisit how the primary fissure network forms and breaks. The
+host ruled out further tuning of groove width in this series.
 
 ## Experiment
 
@@ -31,7 +34,7 @@ None before starting. Escalate product choices to host.
 compare the preset with ten overrides. The shared bake and production
 presets remain unchanged. The host approved a disposable static approximation.
 The same report records its two seeds, motion, wrap checks and 1440p timings.
-The host has the sheets and the inconclusive CPU result for disposition.
+The host reviewed the sheets. CPU timing remained inconclusive.
 
 The host rejected orientation and unloading. A second disposable test
 isolated primary spacing and shoulder profile in the original preset.
@@ -68,4 +71,7 @@ the private bark reference. A closed outline by itself is no defect.
 A separate [variable-width fissure test](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md#narrow-fissures-on-the-primary-network)
 removed the shoulder and restored a narrow groove on the original network.
 The packed height mean stayed near stock, but coarse variation fell by
-25% at mip 4. The host has the matched tile and crop for judgment.
+25% at mip 4. After inspecting both sheets at 184c03b35, the host rejected
+the variable groove for its smooth continuous rims and that loss of
+coarse relief. Keep the shipped material unchanged. Draft #622 preserves
+the evidence only.

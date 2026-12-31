@@ -1,5 +1,19 @@
 # Oregon white oak material trial
 
+## Outcome
+
+The host rejected all tested materials and ended this series on 31 Dec
+2026. Keep the shipped Oregon white oak. The final [tile](narrow-full.jpg)
+and [crop](narrow-patch.jpg) show smooth continuous rims. The variable
+groove preserved mean height but lost 25% of the stock height variation
+at mip 4. The old oak reference also has closed blocks. Their shape and
+the way the seams break matter more than closure alone.
+
+The spec stays open. The host recommends revisiting how the primary
+network forms and breaks if work resumes. Further width tuning is out of
+scope. The trials below are ordered by experiment. Earlier recommendations
+record what was known at each step.
+
 ## What to look for
 
 The [Oregon State gallery](https://landscapeplants.oregonstate.edu/plants/quercus-garryana) shows
@@ -499,4 +513,4 @@ At 255 the fixed shoulder had 0.019% of samples and the others rounded
 to 0.000%. The new groove's horizontal and vertical wrap differences
 ranked at the 84.5th and 78.4th percentiles. Both repository guards
 passed on shipped sources, three tests and one existing ignored case
-each. No GPU or production change. The host has both sheets for judgment.
+each. No GPU or production change. The host rejected this treatment at 184c03b35.
