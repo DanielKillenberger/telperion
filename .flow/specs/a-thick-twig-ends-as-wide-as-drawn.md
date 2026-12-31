@@ -39,7 +39,7 @@ How near the worst end of a tree comes to the bar of the width test, which is 1:
 
 ## Not cured here
 
-The other nine trees named in `a-cut-end-by-a-fork-is-as-wide-as-drawn` still miss, so that spec stays open.
+The 30 Dec run reported nine remaining width misses on shifted seeds. Recovery did not repeat that survey. The [open follow-up](open/a-cut-end-by-a-fork-is-as-wide-as-drawn.md) records gaps in the seed list.
 
 ## Acceptance Criteria
 
@@ -54,4 +54,13 @@ The other nine trees named in `a-cut-end-by-a-fork-is-as-wide-as-drawn` still mi
 - Host, 30 Dec 2026: written down for twigs as for dead limbs, with the red test first.
 - Builder: a micrometre, because the ends far from any foot are drawn as they grew but for rounding. Keeping a record for each would be 8 to 11 times as many.
 
-The [recovery checks](../evidence/a-thick-twig-ends-as-wide-as-drawn/RESULT.md) compare two uncut trees and exercise the cut widths and saved trees.
+## Independent QA, 31 Dec 2026
+
+Opus 5.6 returned **PASS** on `fb1529b088a10cdb23e91012204ebbdc2682e3d9`, recovered by Astra 6.3. Daniel requested independent QA and skipped code review. R1, R2 and R4 passed. R3 covers two uncut samples. R5 has indirect in-memory evidence only. No older file was opened. See the [checks and limits](../evidence/a-thick-twig-ends-as-wide-as-drawn/RESULT.md). The cut timings above are historical.
+
+## Friction
+
+- The five-minute wait for a protected measurement led to reserved CPU windows for the two recovery runs.
+- Three minutes of compiler contention on CPUs 0–3 led to using disjoint cores 8–11.
+- An incorrect filter cost one extra Cargo invocation. The working filter is `mesh::cut::width_tests`.
+- After the log reader exited with status 143, about 20 seconds of test work lacked a summary. Direct file redirection preserved the complete run.

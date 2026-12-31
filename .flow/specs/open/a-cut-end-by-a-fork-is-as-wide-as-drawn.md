@@ -33,6 +33,10 @@ Held on all nine sets: the rings of a sawn dead limb, the point of a thorny limb
 
 Not traced: cherry 8014, 8021 and 4012, and the leaves and the wood inside the cut.
 
+## Seed accounting, 31 Dec 2026
+
+Opus 5.6 found that the 30 Dec report counts ten cherry misses at 2.5 m but names only five seeds across the notes (7002, 7012, 7014, 8014 and 8017). The water-storing cherry at 1.5 m includes seed 8001 in the first list, but the later notes give no outcome for it. The nine remaining misses reported above cannot be reconciled to a complete seed list from these notes. Recovery did not rerun the shifted sets. The missing identities and the outcome for 8001 remain unknown.
+
 ## What is not known
 
 - The causes. None was traced. That an end takes the width of the wood on the other side of a fork is a guess from the numbers.
