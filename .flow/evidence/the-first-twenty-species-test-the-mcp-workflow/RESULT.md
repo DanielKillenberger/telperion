@@ -394,3 +394,30 @@ The same directories preserve records, references and looks.
 45c2793f4519558695a86d71a8bce63cfe15c59f3031aa4859f5a8fe803a6dea  kwanzan-cherry/made/1/family.json
 32eca470037536dc4ea641408ce60eb2247dd30c569a57fe184245dc5f536c39  paper-birch/made/1/family.json
 ```
+
+### First-pass verdicts for 2–5
+
+Independent Opus inspected 23 pictures and four sheets. All four failed,
+none fatally. With hornbeam that puts first-pass acceptance at **0/5**.
+The judge saw variation across seeds in every set. The following faults
+refer to the original cards and recipes, before replay on #627.
+
+| Item | Major findings | Minor findings and uncertainties |
+|---|---|---|
+| duka | H separate tiers and long arms, N exposed trunk, C mauve June foliage, P orange upper card | All seeds affected, especially 6. Yellow September tips, sprays near the foot of 5 and 7, lengthwise bark marks. Ground contact unclear. No fruit expected at this scale. |
+| gubo | N twig dominance, S thick trunks, H heavy low limbs | All seeds, widest on 6. Star-like clusters, cross dashes, spiky roots, oval leaves, leafy card with pale specks. Apparent detached sprig on 5 unconfirmed. |
+| tozi | P green card against pink bloom, K swollen low limb on 5, C lime young leaves, F scattered flowers | Slightly short, bare top branches, angular leaf edge, glossy foot and orange markings. Broad crown convincing. April length uncertain without June measure. Autumn view missing. |
+| dizi | P yellow upper card, H separate shelves and long arms | All seeds, especially 6 and 7. Crown severity borderline. Thick trunks, evenly chipped bark, pale base, early yellow tips, no visible cones, narrow-looking leaf. Papery curls deferred. |
+
+All four flat units appear folded, so they cannot establish blade width.
+Trunk detail is limited to seed 5 and the cherry bark reference lacks
+detail. The host retained the sterile Kanzan treatment despite conflicting
+species text. No tuning to the apparent half width in the diagnostic.
+
+**Provenance checked separately from the judge.** The original metrics
+record 4bf2e4b606d6770ff46246ac4410d25542ae3491, before the evidence
+commit ad8efe3f0. Both match b223e200f outside .flow. The four saved
+hashes above, generator ID, seed order in each metrics log, three family
+inputs per species, display phases, sheet labels and alternate seasonal
+inputs checked out. The extra inputs differ only by date. The original
+painter blob was 6641d67dd3940a0d5bfdb486d5840b04a67342a9.

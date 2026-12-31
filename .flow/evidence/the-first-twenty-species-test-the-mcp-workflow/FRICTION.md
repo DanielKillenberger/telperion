@@ -31,3 +31,7 @@ and wall time, so subtract it once when comparing active costs.
 31 Dec 2026 · The local extra season step assumed the summer step’s
 metrics still existed across processes. Reading the saved measures in
 the extra step cost under one minute and avoided repeating the bundle.
+
+31 Dec 2026 · Two attempts to prepare local provenance checks were
+blocked by the shell guard on variable redirection paths. Using literal
+evidence paths cost about one minute. No change to the guard needed.
