@@ -263,3 +263,45 @@ go to the judge. One recheck by Opus was requested from the host.
 
 The repair is unaccepted pending the independent verdict. No further
 species have been started.
+
+### Hornbeam recheck · Tree passed, card still open
+
+Opus 5.6 independently judged the blind item tasa. The trees passed at
+all three seeds. The H, L and C majors were resolved. Minor concerns
+remained about early yellow colour, weak ribbing, large trunks and spread,
+detached-looking green threads, separate crown masses and blurred bark.
+F was unsure because the September fruit was hard to see. P was major.
+The card looked copper-orange and beaded beside the yellow, leafy crown.
+Acceptance remains pending. The recipe is unchanged.
+
+**P defect report, 31 Dec 2026.** [Card and whole tree](card-check.jpg),
+seed 5, age 60. Top row is the submitted phase 0.75 (21 September).
+Bottom row shows the same seed at 0.49 (June) for diagnosis only. Each
+row pairs the Studio card at left with the matching whole view at right.
+The whole views are from the original recheck. Ran
+`node scripts/tree-check/card.mjs RUN` with fresh output folders, the
+repaired family and seeds 5, 6, 7. The tool selects the first seed.
+The September JPEG repeated byte for byte (SHA-256
+`cc18e017dec118954c2d0b3a1001cd07ec0aa188544207e4fe0264654cb28a11`).
+An old cached picture, wrong seed or different date cannot explain the
+difference. Green June foliage still shows the coarser texture.
+
+The tool uses the same 512 px portrait function as Studio's library
+worker, with the default lighting and a dark background. This is an
+orthographic side view. In `apps/studio/portrait-raster.ts`, height
+stands in for sky exposure during senescence. Narrow blades paint as
+a series of discs 2.9 px across and fruit marks are at least 1.3 px
+across. These are plausible contributors. Their individual effects were
+not isolated. No change to the shared painter or manual colour correction
+was made. Regenerating the same dated card did not mend it.
+
+**Fruit state.** Opened the same recipe through the built package, seed 5,
+age 60, phase 0.75, season advance 0. Counted the development bytes as
+specified in `src/browser/core.ts`, excluding stalks by the high bit of
+word three. Of 813,192 organ placements, 711,543 were non-stalk, all
+with skin growth, full ripeness and persistent scales, none with active
+petals. There were 409,012 leaves. Seven florets per bunch and fruit set
+1 warrant checking against real abundance. A nominal 6 mm nut across
+16 m of crown occupies about 0.19 px at 512 px. These counts prove
+presence in the build, while the shape, abundance and visibility of
+individual clusters remain uncertain.
