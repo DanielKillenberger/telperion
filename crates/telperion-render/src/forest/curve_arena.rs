@@ -48,9 +48,9 @@ use tessellate::CurveFrameConfig;
 use twigs::TwigSpan;
 
 pub(crate) const CURVE_PAGE_BYTES: u64 = 128 * 1024 * 1024 - 4096;
-/// Page sizing for unrefined 24-sided tubes. Adaptive detail counts
-/// use a saturating two-level scan in forest_curve.wgsl.
-const BASE_INDICES_PER_SEGMENT: u64 = 144;
+/// Sizing for unrefined tubes of `MAX_TUBE_SIDES`. Adaptive detail counts use a
+/// saturating two-level scan in forest_curve.wgsl.
+const BASE_INDICES_PER_SEGMENT: u64 = 6 * 32;
 pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / BASE_INDICES_PER_SEGMENT;
 
 /// Shared paged GPU curve arena and view-evaluated compute tessellator.

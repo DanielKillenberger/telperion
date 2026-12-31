@@ -3,7 +3,7 @@
 //! per-leaf 6-plane frustum culling, atomicMin capacity clamp + retry growth,
 //! and named `RenderError::Oversize` refusal.
 
-use telperion_core::{math::Vec3, mesh, presets::Preset};
+use telperion_core::{math::Vec3, mesh, presets::Preset, surface::Bounds};
 
 use crate::{
     device::{Gpu, RenderError},
@@ -648,6 +648,34 @@ fn geomorph_band_renders_cleanly_across_element_bucket_level_handoff() {
         saw_coarse_only && saw_fine_levels,
         "geomorph sweep must exercise coarse-only ({saw_coarse_only}) and finer ({saw_fine_levels}) ElementBucket levels"
     );
+}
+
+/// Every group splits by its own depth, so the last to split is the one deepest
+/// in the view, whichever way that lies.
+#[test]
+fn a_crown_is_judged_where_it_is_farthest() {
+    let bounds = Bounds {
+        min: Vec3::new(-4.0, 0.0, -39.0),
+        max: Vec3::new(4.0, 14.0, -31.0),
+    };
+    for (eye, forward, depth) in [
+        ([0.0, 2.0, 0.0, 0.1], [0.0, 0.0, -1.0, 1000.0], 39.0),
+        ([0.0, 2.0, -70.0, 0.1], [0.0, 0.0, 1.0, 1000.0], 39.0),
+        // Aslant, to a corner of it.
+        (
+            [0.0, 2.0, 0.0, 0.1],
+            [0.6, 0.0, -0.8, 1000.0],
+            0.6 * 4.0 + 0.8 * 39.0,
+        ),
+        // One who has it all behind.
+        ([0.0, 2.0, -50.0, 0.1], [0.0, 0.0, -1.0, 1000.0], 0.1),
+    ] {
+        let metre = super::pass::least_metre(&bounds, eye, forward);
+        assert!(
+            (metre * depth - 1000.0).abs() < 0.01,
+            "{metre} at {depth} m"
+        );
+    }
 }
 
 #[test]

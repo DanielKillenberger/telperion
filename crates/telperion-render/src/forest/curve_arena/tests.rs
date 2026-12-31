@@ -823,6 +823,11 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         near: 0.1,
         far: 500.0,
     };
+    // Near enough that both rings ask for every corner, so all stand evenly.
+    let even_cam = Camera {
+        position: Vec3::new(0.0, 1.5, 3.2),
+        ..close_cam
+    };
     let run_detail = |arena: &mut ForestCurveArena,
                       table: &ForestGpuTable,
                       hash: u64,
@@ -855,14 +860,14 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         arena.submitted();
         let (tris, _) = arena.read_drawn_triangles_blocking(&gpu).expect("read");
         let (vbuf, _, _, _) = arena.draw_targets(false).next().expect("detail vbuf");
-        let raw = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4 * 64);
+        let raw = read_buffer_head(&gpu, vbuf, FOREST_WOOD_VERTEX_FLOATS * 4 * 128);
         let floats: Vec<f32> = bytemuck::cast_slice(&raw).to_vec();
         (tris, floats)
     };
 
     // At detail_blend = 0.0, fine twig is culled while fluted trunk emits > 0 tris
     // with organic cambial radial modulation matching `cambial_fluting = 0.90`.
-    let (tris_zero, verts_zero) = run_detail(&mut arena, &table, 1, &close_cam);
+    let (tris_zero, verts_zero) = run_detail(&mut arena, &table, 1, &even_cam);
     assert!(
         tris_zero >= 24,
         "close fluted trunk must tessellate finely, got {tris_zero}"
