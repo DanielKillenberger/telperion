@@ -22,6 +22,21 @@ The tests of that spec, with 1000 to 9000 added to every seed. A test stops at t
 
 Held on all nine sets: the rings of a sawn dead limb, the point of a thorny limb, and nothing left inside a cut of the oak and of the trees named first.
 
+## Looked at again on 30 Dec 2026
+
+`a-thick-twig-ends-as-wide-as-drawn` made sawn twigs keep how they were drawn. It cures cherry 7002 at 2.5 m. The other nine that the width test found still miss. What a run shows of six of them, as seen and not as a proven cause:
+
+- **A side limb sawn within millimetres of its foot** (birch 3022 and 6003). Its end is 18 and 11 mm thick where the tree was drawn, and 28 and 24 mm once grown again. That is near the width of its bearer. The end does carry its record, but as a share of a width the regrown end does not have there.
+- **The same on a cherry that stores water** (2008 at 1.5 m). The side limb has no end of its own any more: the saw is met on its bearer, 58 mm thick, where the limb was 42.
+- **A limb sawn 0.3 mm below a joint** (cherry 7012). The end keeps its width but stands 1.9 mm aside, and the limb gets two rings a millimetre apart.
+- **A twig sawn 0.1 mm below a joint** (cherry 7014 and 8017). A shoot from that joint ends 1.5 mm past the saw, and on 7014 one twig of 4 mm is gone.
+
+Not traced: cherry 8014, 8021 and 4012, and the leaves and the wood inside the cut.
+
+## Seed accounting, 31 Dec 2026
+
+Opus 5.6 found that the 30 Dec report counts ten cherry misses at 2.5 m but names only five seeds across the notes (7002, 7012, 7014, 8014 and 8017). The water-storing cherry at 1.5 m includes seed 8001 in the first list, but the later notes give no outcome for it. The nine remaining misses reported above cannot be reconciled to a complete seed list from these notes. Recovery did not rerun the shifted sets. The missing identities and the outcome for 8001 remain unknown.
+
 ## What is not known
 
 - The causes. None was traced. That an end takes the width of the wood on the other side of a fork is a guess from the numbers.

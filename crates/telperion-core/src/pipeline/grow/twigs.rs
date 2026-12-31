@@ -675,6 +675,7 @@ pub(super) fn push_twig_chain(
                 }
                 rad = prev_rad + (rad - prev_rad) * step / whole;
             }
+            stops.pass(base_key, tree.nodes.len() as u32, walked, step);
             walked += step;
             bent += step;
             prev_rad = rad;
@@ -2167,7 +2168,8 @@ pub(super) fn append_carried_twigs(
         )?;
     }
 
-    if shears.is_none() {
+    // The twigs a cut asks about are laid as they are shown.
+    if shears.as_ref().is_none_or(|s| !s.whole.is_empty()) {
         // Twigs come behind the limbs, each behind its bearer.
         tree.faces.extend(arena.twig_faces(&ended));
     }
