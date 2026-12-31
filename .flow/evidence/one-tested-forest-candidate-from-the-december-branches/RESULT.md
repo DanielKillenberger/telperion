@@ -189,3 +189,84 @@ a_far_tree_casts, a_nearer_trunk, a_crown_is_judged, slot_tests,
 curve_arena::tests::floor, undergrowth::, landscape::stones,
 every_blade_leaves, hardly_a_frond and a_tree_that_leaves.
 The slot tests use add_tree_streaming directly.
+
+## Fixed inputs, 02:31–02:36 CET on 31 Dec 2026
+
+The candidate held 60 fps on the same walk as master. Curved plants added
+**37.82 MiB** on an identical floor without trees. In the full matched
+scene the last step from 4cba3c0d9 to 58ccb1b1f cost **38.37 MiB** and
+about 0.3 ms more CPU time at the median. This supersedes the provisional
+attribution above. It establishes no startup improvement.
+
+I ran headless Chromium with Vulkan on the RTX 3080. Preflight showed
+0% GPU use, 7,255 MiB free, no other headless Chromium or Rust compiler,
+and one-minute Linux load 1.99. Load at run boundaries ranged from
+1.52 to 3.14. CPU affinity was 0–3. Each run used a fresh browser,
+1280×652 canvas, golden mood, 64-tree terrain and cinema grade.
+Every run drew all 1,560 poses with zero skips, no page or console
+errors and 16.8 ms p99 frame interval. The display caps this comparison
+at 60 fps. CPU here measures setCamera, setWindTime, draw and JSON
+decoding with performance.now(). The byte counter excludes external
+canvas attachments.
+
+| Packed floor | Renderer | Peak MiB | CPU p50 ms | CPU p95 ms |
+|---|---|---:|---:|---:|
+| Candidate | b223e200f | 540.60 | 1.9 | 2.8 |
+| Candidate | 58ccb1b1f | 579.54 | 2.3 | 3.3 |
+| Candidate | 58ccb1b1f | 579.54 | 2.3 | 3.4 |
+| Candidate | b223e200f | 539.80 | 2.0 | 2.8 |
+| Master | b223e200f | 542.36 | 1.9 | 2.8 |
+| Candidate | 4cba3c0d9 | 541.17 | 2.0 | 2.8 |
+| Master | b223e200f | 539.67 | 1.9 | 2.8 |
+
+The first four runs alternate in reverse order for the second pair.
+Median peak over the two matched runs was 540.20 versus 579.54 MiB.
+Median of their CPU p50s was 1.95 versus 2.30 ms. For each version's
+**own shipping placements** compare the two Master-floor rows (median
+541.02 MiB) with the same two candidate runs above. The last master
+run reported one extra summed near-tree frame (10,913 versus 10,912).
+All fixed-floor rows reported exactly 10,912 and a maximum of eleven
+simultaneously drawn near trees.
+
+### Reproduction
+
+1. Use the nativeTree function of landscape-tour.ts on the 64 specs
+   in order. Save each WebTreeWorker.growPacked result and refineHero
+   packets for the twelve closest to the path, in order 1, 6, 2, 0, 4,
+   7, 3, 34, 5, 13, 12, 43. These are the nearest by minimum Euclidean
+   distance from tree base to camera at 30 Hz. Use the same saved bytes
+   across release renderer builds. Reserve the four stand materials,
+   setTierPolicy(16, 220, 150, 0.3, 0.08), enableSmoothTransitions,
+   setLandscapeFloorBytes and addPackedTree in spec order.
+2. Before timing each near tree, aim from (x,y+4,z+8) to (x,y+4,z)
+   and submitHeroMeshBytes. Draw until needsHeroRefresh confirms its
+   slot and no upload is pending. All twelve confirmed on every run.
+   Warm for 180 frames at pose indices (13k mod 1560). Then once per
+   animation frame use landscapeCameraAt(i/60), wind time i/60 and draw
+   for i from 0 through 1559. No uploads during measurement. The camera
+   Float64 bytes had the same SHA-256 prefix 79f1873f81a17dc1 and the
+   combined input files 0ac5c59e51f6616a on all fixed-floor runs.
+3. For the no-tree isolation above replace loadLandscapeUndergrowth
+   with setLandscapeFloorBytes using the very same candidate byte
+   array on both builds. Both received SHA-256
+   4f762bfeb5c5770368ce31cb17f805a5901f4de02945d988de120e3c2a602b1d.
+   Terrain alone was 86.03 MiB on both after warmup. From valley to
+   creek to end, 4cba3c0d9 held 87.98 MiB and 58ccb1b1f measured
+   88.13, 124.64 and 125.80 MiB. Neither logged errors.
+
+### Growth on the live page
+
+The standard 256-tree npm run test:landscape on the candidate Vite
+page timed out at tests/browser/landscape.mjs:123 after 180 s waiting
+for readiness. CPU affinity remained 0–3. The harness printed no
+progress counters, so this run does not distinguish a stall from slow
+growth. The subsequent motion, stopping and cherry checks were not
+reached. This remains a failed check.
+
+Separately, a fresh headless Vulkan mobile page (390×844, touch,
+landscape.html?density=8, ordinary growth) sampled every two seconds
+showed four sprouted trees, then eight, then the mature count rising
+from zero to eight in 391 updates. Four near meshes had uploaded by
+maturity. As the tour advanced from 13.83 to 17.83 seconds the upload
+count rose to eight and visible near trees from four to six. No page
+or console errors. This only verifies the smaller case.

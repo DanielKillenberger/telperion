@@ -7,3 +7,5 @@
 31 Dec 2026. Cargo only exposes the combined integration target. Calling canopy_terms directly cost one failed command and about five seconds. Use --test all -- canopy_terms.
 
 31 Dec 2026. The shell guard also requires literal paths for git mv. One refused invocation cost five seconds. The same literal-path practice worked.
+
+31 Dec 2026. The unmodified 256-tree landscape browser test hit its 180 s readiness timeout on four cores. Three minutes, with no growth counters printed before readiness. Preserve the limit and report live progress at timeout to distinguish slow growth from a stall. The smaller phone check is separate.
