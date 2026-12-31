@@ -131,7 +131,7 @@ cannot claim paths on the site's host with zone routes. It serves its own
 `workers.dev` host (`workers_dev = true`, no `routes`).
 
 `.github/workflows/deploy-site.yml` deploys the Worker after the Pages site on
-every green `Tests` run of a `master` push and on every dispatch, from the same
+each [verified automatic selection](public-library-deploy.md) and on every dispatch, from the same
 commit, with the same `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
 secrets. That token therefore also needs Account → Workers Scripts: Edit (no
 zone permission). The Worker bundles from committed sources alone, so the step

@@ -20,3 +20,16 @@ No changes to permissions, secrets, trigger eligibility, concurrency group, manu
 
 ## Open Questions
 None.
+
+## Evidence
+[Offline reproduction and selection checks](../evidence/automatic-site-deployments-cannot-roll-back-a-green-master/RESULT.md). The host retains the live check after an approved merge.
+
+## Friction
+
+31 Dec 2026. The host closed all five local issues without repository changes.
+
+1. The actionlint shim lacked a default. Pin actionlint 1.7.12 in the mise invocation.
+2. Command review blocked piping the selector into Bash. Inspect a temporary script before replay.
+3. The shellcheck shim also lacked a default. Run `mise x actionlint@1.7.12 shellcheck@0.11.0 -- actionlint .github/workflows/deploy-site.yml`.
+4. Command review blocked a dynamic Git directory and recursive cleanup. Use Python’s temporary directory for the bare history check.
+5. Command review blocked dynamic evidence and spec paths. Use literal paths for both.
