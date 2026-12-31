@@ -741,3 +741,130 @@ nut identity or a husk. No change to the prior verdict.
 Local files under raw/kw14 include blind/ and beech-blind/ for the
 judge, jobs.jsonl for the inputs and proof.sha256 for verification.
 Code review skipped per owner direction for this evidence-only change.
+
+## Blind Opus 5.6 recheck of 5f2bb25db · 31 Dec 2026
+
+**Two of five provisional passes** (hornbeam and paper birch). Aspen,
+Kwanzan and now copper beech require repair. No scaling. Opus opened
+13 images and two sheets, without picture marks or provenance checks.
+The host verified the manifest and 9 bloom plus 5 material differences.
+Local recheck of all 81 SHA-256 entries passed. Preserve **sora** as
+the working cherry baseline in `raw/kw14/sora/f0.json` (April, seed
+overridden at draw, SHA-256
+`3559472c002517415212ce06eaf587dc55644acc98f252c459ff21f1733b114e`).
+Keep both makings. Future manifests will include each raw tile hash,
+as `raw/kw14/proof.sha256` already does.
+
+| Item | Major faults | Other findings |
+|---|---|---|
+| sora | K seed 5 swollen low union, C lime April leaves | Dense double clumps pass. F stalks hard to see. |
+| veko | Same K and C, plus F thin scattered flowers | Card fuller than tree. |
+| Copper beech 5 | K coils farther out on lower right limb, F smooth orange pears on thin stalks | Trunk junction clean. Prior crown, density, dark foliage and card still acceptable. |
+
+Neither cherry was fatal. Both restored the low forks, broad rounded
+crown, seed 6 clearance and green June and July. October orange-bronze
+and absence of fruit passed. Seed 5 swelling shows at 115° and the
+foot, more elbow-like at 195°. Seed 6's tight fork looks natural.
+Shared minors include hooked seed 7 limb, apparent short stature,
+exposed upper twigs, narrow weakly toothed leaves, glossy orange-patched
+bark, spiky roots and bead texture with yellow-green card flecks.
+Opus estimated clearance near 10% on 5 and 10–15% on 6–7 against
+15–30% from photographs. First limb height by eye differs from the
+earlier foliage percentile. Exact dimensions and flower scale were
+unproven in this packet. Seed 7 stub severity and beech 6–7 recurrence
+remain unknown.
+
+### Offline trace at b223e200f
+
+Paths below start under `crates/telperion-core/src` unless specified.
+These are checks for the host to consider. None was run as a new fit,
+build or capture.
+
+**Cherry colour.** `pipeline/grow/convert.rs` (`SeasonPose::annual`)
+and `family.rs` (`leaf_phase`) supply the headless renderer through
+`telperion-render/src/lib.rs` (`set_family`). With age 35, seasonAdvance
+0, leafYears 1 and budburst 0.235, young tissue is 0.82 times one minus
+the smoothstep from budburst to 0.5. The four phases give 0.58791,
+0.00341, 0 and 0. Autumn clock at 0.76 is 0.65 from senescence 0.63
+and duration 0.20. Changing budburst also changes emergence, scale and
+load. Moving the calendar would change the comparison.
+
+In `telperion-render/src/shaders/foliage.wgsl`, placement_tint and the
+sign of unit.tint separate spring from autumn. In
+`telperion-materials/src/shaders/material_math.wgsl`, leaf_season
+multiplies both face pigment and transmission by
+(1 + 0.85y, 1 + 0.08y, 1 − 0.18y). Thus April red/green gets a 1.432
+factor, June 1.003. Sora's nominal front ratio goes from 0.598 to
+0.857 in April before lighting and pigment variation. Anthocyanin
+0.92 feeds the autumn gold-to-crimson mix. leafChromaVariation weights
+seed and exposure variation in leaf_flush. Transmission strength
+weights transmitted light. No independent young RGB input here.
+Whether a shared palette can meet all seasons remains open.
+
+Smallest check: evaluate the existing shader math at fixed exposure
+and blade seed for front, back and transmission at all four phases.
+A nominal red/green ratio between about 0.70 and 0.997 can cross
+unity between April and June. Crossing alone does not prove bronze.
+If authorised, compare one matched shoot across those dates, holding
+the bloom, autumn controls and lighting fixed.
+
+**Beech fruit.** The retained target's flower_or_fruit section already
+cites [NC State](https://plants.ces.ncsu.edu/plants/fagus-sylvatica-atropurpurea-group-purpurea/common-name/purple-beech/).
+Cached page c55204b9915c5f3f gives triangular nuts, spiny covering,
+brown/copper and fall. Woodland Trust d14bfe8bce9d45ac describes
+paired female flowers in a cup that becomes woody around one or two
+nuts. Its long stalks refer to male catkins. IFAS ST244 6809bf287b475480
+supports dry hard brown fruit at species level. No fruit photograph
+in this packet. Four valves and exact stalk proportions remain judge
+expectations without confirmation in those texts.
+
+In `pipeline/foliage/bloom/fruit.rs`, sets and Course govern set,
+ripening and retention (fruitSet 0.286, fruitRipening 0.381, fruitHang
+0.137). The ovary mesh uses petalLength × ovaryExpansion for a 6 mm
+radial unit. AxialExpansion 1.417 stretches the neck while expansion
+0.857 leaves the shoulder term zero. Flattening and elongation are
+zero. `wing.rs::part` can add a second carpel. `scales.rs` uses retained
+inner petals with axisGrowth and persistence, both zero here. Neither
+the smooth ovary nor the paired carpel supplies a separate spiny cup.
+A convincing approximation with retained scales remains untested.
+
+`bloom.rs` spaces seven florets along 50 mm of rachis with peduncle
+fraction 0 and droop 1. `bloom/line.rs` and `stalk.rs` use 18 mm
+pedicels, width 0.4 mm, shared with flowers. Fruit load bends the
+support. In render `scene/frame.rs` the organ block packs fruit RGB
+(0.188, 0.070, 0.021) and roughness 0.45. The foliage shader calls
+fruit_skin, which mixes green, ripe pigment and gold with blush and
+noise. Orange appearance alone cannot identify a bad RGB input.
+
+Smallest check: inspect one set floret at 0.72 with its stalk and
+scale vertices. Compare the same attachment with one shorter pedicel
+and separately one wider pedicel. Check the existing persistent-scale
+element for a surrounding wall, separate nut and projecting bristles
+before inferring a geometry gap. Sample fruit_skin at fixed ripeness,
+seed and light against the input colour. Keep set and visibility intact.
+
+**Wood.** The repeated cherry angles and matched bare PNGs exclude
+the 14 flower changes as a remedy for the visible swelling. They
+cannot distinguish growth from surfacing. The beech detail localises
+the coil away from the trunk. Existing logs count curve points and
+the sheets report whole-tree dimensions. Neither gives coordinates
+and radii for the affected runs.
+
+Both recipes use forkSwell 1.35, forkSocket 0.5 and socketContainment
+0.9. In `pipeline/surface/samples.rs` the ordinary branch start sinks
+by a bounded fraction of parent radius and the swollen starting radius
+is capped by containment before flare. The basal path differs. `joints.rs` moves
+attachments with the smoothed bearer. `curve.rs` stores ring centres,
+radii and frames before vertices. Beech has 20 radial segments and
+fluting 0.6, cherry 12 and 0. Shared defaults do not prove a shared
+cause. forkSwell also enters foliage seating and bounds.
+
+Smallest check: for each seed 5, match the visible run to its parent
+and children, then compare grown node positions and start/end radii
+with pre-vertex curve sections and final ring intersections. Include
+the beech side branches beyond the clean junction. A reversal or
+overlap already in nodes points upstream. A new radius spike or bend
+in the curve implicates sampling or seating. Clean sections with
+crossing faces implicate tessellation. Only if the spike first appears
+at the collar, compare forkSwell 1.35 versus 1 on identical grown
+nodes and verify their equality. No cause assigned from images alone.
