@@ -35,3 +35,4 @@ None for the audit. The host will freeze representative cases from observed work
 - 31 Dec 2026 — Recorded the target and serial search. Start with the evidence audit during 0.8.1 verification. No added heavy jobs. The existing grown-tree optimization precedes the repeated 10× search.
 - 31 Dec 2026 — Daniel changed the loop to require finding, implementing and proving another 10× improvement every round. Removed the stop on “none found” and sent the revised brief to Astra.
 - 31 Dec 2026 — Daniel requested a direct hidden-improvement challenge for each builder. Keep the assignment focused on the result.
+- 31 Dec 2026 — Reviewed Astra’s inventory at f55162645. Sent nine historical cases for offline scoring validation, with #620 as a routing control and #633 as calibration. Freeze follows validation. Release verification retains the GPU.
