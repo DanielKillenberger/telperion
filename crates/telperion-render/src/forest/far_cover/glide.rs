@@ -117,6 +117,7 @@ fn glides(name: &str, subject: &Subject) -> Vec<(String, [f64; 2])> {
             });
             let two = ends.each_ref().map(hides);
             let [least, most] = [two[0].min(two[1]), two[0].max(two[1])];
+            let near_cover = apart(&ends[1], &bare);
             for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
                 settle(&mut forest, subject, distance);
                 forest.come_in(blend);
@@ -125,7 +126,7 @@ fn glides(name: &str, subject: &Subject) -> Vec<(String, [f64; 2])> {
                 draws_its_near_page(&forest, subject);
                 let cover = hides(&seen);
                 let [low, high] = [cover / least, cover / most];
-                let left = apart(&seen, &ends[1]) / apart(&ends[1], &bare);
+                let left = apart(&seen, &ends[1]) / near_cover;
                 let at = format!("{name} {distance} m x{coarser}, {blend} in");
                 println!(
                     "{at}: {low:.3} of the lesser, {high:.3} of the fuller, \
