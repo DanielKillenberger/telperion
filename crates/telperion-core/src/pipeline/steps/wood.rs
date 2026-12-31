@@ -93,19 +93,26 @@ impl Sticks {
         twigs
     }
 
-    /// One for the `twigs` of each box, none wider than `thin` in half width
-    /// where the boxes are `parted`.
+    /// One stick per box, with a separate leader if sharing its short
+    /// chord would make the stick wider than it is long.
     pub(super) fn gathered(twigs: &[Stretch], gather: Gather, thin: f64) -> Self {
         let top = highest(twigs);
         let mut sticks = Vec::new();
         parted(twigs, gather.size, |group, size, wide| {
             let whole = stick(twigs, group, top, size * wide, gather);
             let fits = !gather.parted || whole.twig.half <= thin * wide;
-            if fits || group.len() == 1 {
-                sticks.push(whole);
-                return true;
+            if !fits && group.len() > 1 {
+                return Fit::Halve;
             }
-            false
+            let [a, b] = whole.twig.ends;
+            if whole.leader && 2.0 * whole.twig.half > a.distance(b) {
+                let run = twigs[top as usize].run;
+                if group.iter().any(|&i| twigs[i as usize].run != run) {
+                    return Fit::Separate(run);
+                }
+            }
+            sticks.push(whole);
+            Fit::Keep
         });
         Self(sticks)
     }
@@ -256,11 +263,17 @@ pub(super) fn highest(twigs: &[Stretch]) -> u32 {
     top.map_or(0, |i| i as u32)
 }
 
+pub(super) enum Fit {
+    Keep,
+    Halve,
+    /// Fit this run and its neighbours separately at the same box size.
+    Separate(usize),
+}
+
 /// Hands `take` the twigs of each box of `size`, with the size and how many
-/// times as wide a box may be there. Those it does not take come again in the
-/// smaller boxes in it. Twigs that lie in one place, as the feet of two
+/// times as wide a box may be there. Twigs that lie in one place, as the feet of two
 /// opposite shoots do, no box can part: each comes alone, and is to be taken.
-pub(super) fn parted(all: &[Stretch], size: f64, mut take: impl FnMut(&[u32], f64, f64) -> bool) {
+pub(super) fn parted(all: &[Stretch], size: f64, mut take: impl FnMut(&[u32], f64, f64) -> Fit) {
     let middle = |i: u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
     let every: Vec<u32> = (0..all.len() as u32).collect();
     let halved = |group: &[u32], size: f64| {
@@ -274,8 +287,15 @@ pub(super) fn parted(all: &[Stretch], size: f64, mut take: impl FnMut(&[u32], f6
     let mut left = halved(&every, size);
     while let Some((group, size)) = left.pop() {
         let wide = deep(group.iter().map(|&i| all[i as usize].sky));
-        if take(&group, size, wide) {
-            continue;
+        match take(&group, size, wide) {
+            Fit::Keep => continue,
+            Fit::Separate(run) => {
+                let (leader, rest) = group.into_iter().partition(|&i| all[i as usize].run == run);
+                left.push((rest, size));
+                left.push((leader, size));
+                continue;
+            }
+            Fit::Halve => {}
         }
         let (low, high) = extent(group.iter().map(|&i| middle(i)));
         if low.distance(high) > 0.0 {

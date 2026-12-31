@@ -3,7 +3,7 @@
 //! is. Those kept in a box are as much wider as makes them all of its twigs.
 use super::{
     twigs::TwigStick,
-    wood::{highest, parted, simpler, Sticks, Stretch},
+    wood::{highest, parted, simpler, Fit, Sticks, Stretch},
 };
 use crate::{
     math::Vec3,
@@ -62,11 +62,12 @@ impl<'a> Shoots<'a> {
         parted(&self.twigs, size, |group, _, wide| {
             let (longest, long) = self.longest(group);
             let fits = self.area(group) <= thin * wide * long || group.len() == 1;
-            if fits {
-                self.keep(longest, &mut kept);
-                boxes.push((group.to_vec(), wide));
+            if !fits {
+                return Fit::Halve;
             }
-            fits
+            self.keep(longest, &mut kept);
+            boxes.push((group.to_vec(), wide));
+            Fit::Keep
         });
         // Half as wide as each stretch is then, by the point it ends in.
         let mut half = vec![0.0; self.curve.points.len()];
