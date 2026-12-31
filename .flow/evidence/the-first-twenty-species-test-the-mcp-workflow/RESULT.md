@@ -1000,3 +1000,67 @@ originals and 26 newly drawn. All 116 entries in raw/vis5/proof.sha256
 verified, including raw tiles and their recipes. Only the three blind
 folders go to QA. The views leave some April foliage behind blossoms
 and show beech limbs from one angle. No acceptance decision here.
+
+## Independent blind QA of 162af69a93ce7d7d3b6398b4c910e555db7bc431
+
+31 Dec 2026 · **2/5 provisional** (hornbeam, paper birch). No pair
+passes. Opus inspected 16 images including references, without picture
+marks or provenance checks. Host verified the manifest and agreed.
+All 116 entries rechecked locally. Keep luma and nefi as repair leads
+and rova colour. Luma June 5 already equals rova June 5 except for
+forkSwell. Originals and leads remain separate in raw/vis5.
+
+| Comparison | Blind preference and faults |
+|---|---|
+| Cherry wood | Luma smoother across seeds. K major heel at 115° on 5, plausible at 195°. Clean 6. Minor hook and elbow on 7, abrupt pipe-like joins and bare upper twigs. Piko has major swollen bases on all three. |
+| Beech wood | Nefi clears daro's major kinks on 6 and folds on 7. K major knot persists on 5 beyond the junction. Minor steep elbow and hidden trunk on 7, yellow-orange September patches. Earlier F major fruit remains open. |
+| Cherry colour | Rova keeps green June and July. Seni turns olive. C major April lime or yellow-green in both, minor narrow blades and faint teeth. Both retain dense bloom and good October colour. |
+
+No crown regression observed. Bare views carry the wood judgment.
+Beech has only 115° and no upper junction detail. Cherry colour covers
+seed 5 only. Blossom obscures some young leaves.
+
+### Residual faults at forkSwell 1
+
+Re-read raw/wood5/{cherry-one,beech-one}/{all,hits,allcross}.
+The relief weight in surface/samples.rs is zero at 1.
+
+- **Heel.** Cherry run 2 sections 1–3 have radii 97.9, 97.7,
+  97.4 mm, final ring maxima 98 mm throughout. The grown 57.7°
+  turn at node 12 remains. Projecting nodes 7, 12, 13 at 115° gives
+  (405,674) → (452,639) → (430,599), reversing horizontal direction.
+  At 195° they continue left, (351,649) → (304,616) → (279,571).
+  Both views hit strip 2. Only socket and child takeoff contact was
+  found locally. The residual heel fits the grown elbow seen end-on
+  without a remaining radius spike or demonstrated foldback.
+- **Knot.** Beech run 4 tapers from 115.7 to 102.3 mm over sections
+  16–24. Child 50 lies 28 mm in front of the parent at (909,551).
+  At (983,546) the parent hides child 68 by 304 mm. The 20° bend
+  on 68 is already grown. The children intersect their parent at
+  exit only in the tested strips. The extra crossing at 1.35 is gone.
+  Nearby branches overlap in projection. No evidence here establishes
+  a physical knot. Other contacts at the trunk are outside this patch.
+
+Exact GPU surface contribution, hidden intersections and attribution
+of every visible edge remain unknown under the CPU test limits above.
+
+### Seasonal and fruit limits
+
+Budburst changes spring expansion, load and the fixed young tint,
+with a residual effect at June 0.49 and none on expansion from 0.5.
+It also changes emergence. Leaf longevity buffers the cohort. Neither
+provides a separate young pigment. Season advance shifts all phases.
+Anthocyanin acts during senescence. Shared faces and transmission
+failed this trial despite the sample ratio crossing unity. Other
+shared palettes remain unproven. No calendar changes made.
+
+Beech has 14 stamens but zero petalody. In bloom/scales.rs, scaled()
+requires active fruit, positive petalody × stamens and positive
+persistence or axisGrowth. Both latter values are zero. Axis growth
+alone cannot activate scales here. The 6 mm ovary radius also exceeds
+half the 7 mm stamen length, where bloom_params.rs warns the core can
+hide scales. Carpels range from one to two ovary parts. Neither that
+split nor the smooth skin supplies four bristly valves. Whether retained
+inner petals could approximate a woody cup while preserving flowering
+is unknown. The cached sources support spines and a woody cup, without
+settling valve count or stalk dimensions.
