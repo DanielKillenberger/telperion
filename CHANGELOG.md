@@ -10,7 +10,7 @@
 
 ### Thick twigs keep their sawn ends
 
-A stout twig sawn near a fork could come back up to a tenth thinner when you grew the tree again, especially on golden and silver trees. The cut now records the width and position of the end as drawn.
+A stout twig sawn near a fork could grow back thinner at the cut. The cut now records the width and position of the end as drawn.
 
 - **Cost of a high cut.** At 70% of tree height, the grower's part of the cut rose from 79 to 94 ms on a 60-year oak and from 122 to 154 ms on a 40-year beech. Cuts that ended no twig took the same time as before.
 

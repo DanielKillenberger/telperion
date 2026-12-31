@@ -1,6 +1,6 @@
 # Telperion 0.8.1 preparation, 31 Dec 2026
 
-**Preparation only.** The package checks passed. The host owns the final verdict and release decisions.
+**Release blocked.** Package checks passed, but the full release check on `88b26cb5e` failed two stages. The refreshed readings still need verification on the corrected head.
 
 ## Baseline and scope
 
@@ -35,7 +35,39 @@ On 31 Dec 2026, the package and site Wasm builds passed with an isolated target 
 - `npm run test:dist` passed both TypeScript modes, plugin version, 33 Node cases, motion, field and Wasm equivalence. `npm run test:readme` drew oak, forest and cut from a local tarball. npm warned about esbuild’s postinstall policy. No policy was changed.
 - Rechecked npm latest 0.8.0 and the same remote tag when master advanced. No package build speed claim follows from #633.
 
-## Final head
+## Full release check on 88b26cb5eba114b205adb751a21aa2ddec63551d
+
+On 31 Dec 2026 the first attempt stopped with exit 143. The complete run of `npm run release:check` in a transient user service took about 124 minutes on CPUs 0–5, 8 and 9 and exited 1. The original checkout retains both logs, the exit status, comparison and refresh manifest under ignored `raw/`.
+
+| Stage | Result | Minutes |
+|---|---|---:|
+| Drawing gate, full | All 775 tests passed across 14 parts. Processor budget failed at 1,040.941 of 1,020 seconds. | 9.3 |
+| Newest three.js | Passed | 6.3 |
+| Bare winter tree | Passed | 0.6 |
+| WebGL | Passed all 70 cases | 52.2 |
+| WebGPU | Passed all 70 cases | 50.2 |
+| Sky bake | Passed | 0.5 |
+| Tint | Passed | 1.0 |
+| Studio starts | All 20 engine stamps were stale | 0.6 |
+| Explorer pictures | Passed, 59 pictures and no tree changes | 2.8 |
+
+The service was frozen from 11:33:28 to 11:33:36 UTC during drawing. Elapsed times include the pause. No test timed out. The same 775 tests in the same partitions used 757.271 processor seconds on #631 QA head `b00d208ae`. Parts 5, 2 and 1 accounted for 181.853 seconds of the increase. That earlier checkout predates #630's test edits.
+
+The service omitted the shell's shader cache size setting. This selected the gate's dedicated shader directory, created at service start, instead of the driver's existing cache. The first interrupted run used 118 and 59 processor seconds for parts 1 and 2, compared with 138 and 96 on restart. These observations do not isolate a cause. The full run reused no drawing receipts.
+
+## Refresh and notes correction
+
+Following [the engine refresh procedure](../../../docs/tree-maker.md#when-the-engine-changes), the host authorized an isolated refresh on `88b26cb5e`. The 11 shipped `.tree.json` files were copied byte for byte to `_starts/*.family.json` under a fresh species directory. Eight corresponding shared copies differed and nine extra shared families were excluded. The nine real presets supplied the other starts.
+
+With `TELPERION_SPECIES` pointing there and `TELPERION_TUNE` pointing to an isolated copy of that checkout's CI binary, `bash scripts/tree-maker.sh --learn --ship "$prep/output"` learned and shipped 20 starts in about eight minutes. The run used eight threads and the normal shader environment. No shared library files changed.
+
+The output matched the 32 expected paths. The 11 trees and visually inspected gallery matched byte for byte. Each reading matched its shipped bytes after replacing only the single engine ID `31309a6fe00f3f33` with `0af09853b1225723`. The 20 copied files matched the refresh manifest's SHA-256 values. No measured values changed.
+
+The [twig study](../../specs/a-thick-twig-ends-as-wide-as-drawn.md) reports worst normalized errors. The width test takes the maximum across radius, direction and position, so these results cannot establish a signed 10% loss of width. The release notes now describe the observed thinning without that estimate.
+
+## Pending on the corrected head
+
+Recheck the two shipped-reading tests and live Studio maker path. Reconfirm the baseline and full delta. During preparation npm latest remained 0.8.0 and the local tag still resolved to `81c67123f`. The changes from `2cac38474` to local `origin/master` at `b974bc3af` were confined to Flow records.
 
 1. On a quiet card run `npm run release:check` once. Its drawn stage runs `python3 scripts/gate.py --full`. Record all nine outcomes including newest three.js, winter, WebGL, WebGPU, sky bake, Tint, shipped starts and explorer pictures. Report any asset drift. Keep all budgets unchanged.
 2. Host records exact-head GitHub Tests, any uncovered checks above and independent Opus 5.6 QA for the full delta. Reassess on baseline or head changes. Release approval remains open. The host must check merge, publication and site and relay deployment consent separately.
