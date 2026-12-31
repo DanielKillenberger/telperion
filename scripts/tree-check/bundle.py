@@ -13,7 +13,7 @@ import re
 import subprocess as sp
 
 import rules
-from refs import least, supported
+from refs import NUMBER, UNITS, least, normalize_measurements, supported
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -91,11 +91,21 @@ def pairs(run, item, target):
     sp.run(["magick", *tiles, "-append", "-quality", "88", target], check=True)
 
 
+BOUND = re.compile(
+    rf"(\bup to|>|\bcan surpass|(?<!no )\bmore than)\s*({NUMBER}\s*-?\s*(?:{UNITS})s?(?![a-z]))"
+)
+
+
 def size(f, ends):
     unit, k = ("m", 1) if (f.get("high") or f.get("low")) >= 1 else ("cm", 100)
     low, high = (f"{f[e] * k:.3g}" if e in ends else None for e in ("low", "high"))
-    if low and high and low != high:
-        return f"{low} to {high} {unit}"
+    if low and high:
+        if f["low"] != f["high"]:
+            return f"{low} to {high} {unit}"
+        for cue, measure in BOUND.findall(normalize_measurements(f.get("quote", ""))):
+            if supported(f["low"], measure):
+                return f"up to {high} {unit}" if cue == "up to" else f"{low} {unit} or more"
+        return f"{low} {unit}"
     return f"up to {high} {unit}" if high else f"{low} {unit} or more"
 
 
