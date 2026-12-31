@@ -1,0 +1,1 @@
+31 Dec 2026. Tracing the update total took about one minute. The growth loop computes it locally, but the page metrics omit it and the HUD shows only the year and percentage. Naming the source or specifying how to report its absence would resolve this.
