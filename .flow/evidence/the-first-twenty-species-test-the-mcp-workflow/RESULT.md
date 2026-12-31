@@ -974,3 +974,29 @@ non-root runs over 9 mm maximum radius. Fine twigs, view-dependent
 GPU tessellation, shadows and bark shading can change exact pixel
 ownership. This is CPU geometry evidence only. No visual pass, new
 baseline or cross-seed conclusion.
+
+### Matched visual experiment · 31 Dec 2026
+
+Local only, pending independent QA. Generator b223e200f. No production
+or baseline changes. At 07:38 CET the GPU had 7,375 MiB free and the
+host had 39 GiB available. No competing renderer or benchmark visible.
+Serial captures at nice +10 on CPUs 4 and 6 ran about 77 seconds.
+Released early. No missing comparisons.
+
+| Blind folder under raw/vis5/blind | Left | Right | Views |
+|---|---|---|---|
+| wood-cherry | luma, forkSwell 1 | piko, sora 1.35 | June 0.49, seeds 5–7 bare at 115° and 195°, plus whole |
+| wood-beech | daro, making 2 at 1.35 | nefi, forkSwell 1 | September 0.72, seeds 5–7 bare at 115° including right limb, plus whole |
+| colour-cherry | rova, sora | seni, shared red values above | Seed 5, whole and shoot at 0.328, 0.49, 0.55, 0.76 |
+
+The wood pairs differ only in surface/forkSwell. Colour pairs retain
+1.35 and differ only in the three red inputs. The dates, seeds, light
+and camera arguments match within pairs. Logged poses matched in all
+20 pairs with both logs. Three preserved beech whole views have no
+prior solved pose log. Reconstructed the same camera inputs from the
+original measures and matched the stamped QA sheet byte for byte.
+The old manifests verified before reuse. Of 46 tiles, 20 are verified
+originals and 26 newly drawn. All 116 entries in raw/vis5/proof.sha256
+verified, including raw tiles and their recipes. Only the three blind
+folders go to QA. The views leave some April foliage behind blossoms
+and show beech limbs from one angle. No acceptance decision here.
