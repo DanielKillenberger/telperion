@@ -1,0 +1,26 @@
+---
+id: oak-fissures-grow-with-the-bark
+title: Oak fissures grow with the bark
+after: [a-trunk-s-bark-never-folds-over-itself-at-a-bend]
+---
+
+## Goal
+
+Test whether growth-driven cracking can deliver the bark fidelity Daniel wants at real-time cost.
+
+## Acceptance Criteria
+
+- R1 Use the right side of https://x.com/cybrdelic/status/2138377556868857992 as a visual reference only. Compare oak against two real photos and current material at 0.3, 0.9 and 2.5 m in two lights and in motion. First try existing rows. Test girth-driven splitting, stress release and weathering through existing layers and shared bake only where needed.
+- R2 [inferred verification] Preserve plane and redwood bark. No scanned textures, new species branches, per-tree texture sets or per-frame solver. Measure generation, memory and GPU delta at 1440p. Escalate over 5 percent or perceptible regression. Keep experimental code out of production until proven.
+
+## Boundaries
+
+Only this outcome. Keep old workers stopped and their worktrees untouched. Preserve the single botanical pipeline. No release or deployment by builders.
+
+## Decision Context
+
+Daniel approved the parallel launch plan 31 Dec 2026. Astra builds, Opus performs independent QA. No code review. Keep evidence under the spec ID. Host owns design and integration decisions.
+
+## Open Questions
+
+None before starting. Escalate product choices to host.
