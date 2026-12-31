@@ -146,6 +146,22 @@ class Measurements(unittest.TestCase):
             with self.subTest(quote=quote):
                 self.assertEqual(bundle.fact(f), f"- trunk thickness: {expected} (mature)")
 
+    def test_leaf_limits_apply_only_to_the_attached_measure(self):
+        for value, quote, expected in (
+            (0.35, "are up to 35 x 5cm", "up to 35 cm"),
+            (0.35, "are up to 35 × 5cm", "up to 35 cm"),
+            (0.02, "less than 2 cm long", "less than 2 cm"),
+            (0.05, "Leaf blade length: < 2 inches", "less than 5 cm"),
+            (0.02, "no less than 2 cm long", "2 cm or more"),
+            (0.02, "not less than 2 cm long", "2 cm or more"),
+            (0.02, "not more than 2 cm long", "up to 2 cm"),
+            (0.02, "up to 35 × 5cm with leaves 2 cm long", "2 cm"),
+            (0.02, "less than 1 m tall, leaves 2 cm long", "2 cm"),
+        ):
+            with self.subTest(quote=quote):
+                f = dict(what="leaf_length_m", low=value, high=value, quote=quote, context="one blade")
+                self.assertEqual(bundle.fact(f), f"- leaf blade length: {expected} (one blade)")
+
     def test_no_line_without_a_supporting_quote(self):
         self.assertIsNone(bundle.fact(self.aspen | {"quote_found": False}))
         self.assertIsNone(bundle.fact(self.aspen | {"quote": "15 m tall"}))
