@@ -20,7 +20,7 @@ Only colliders that would touch across separate pieces get shorter. An uncut tre
 
 - **Unreal widens thin colliders to a radius of 15 mm.** Overlaps reached 10 mm on a first cut and 12 mm on a second. Under Unreal's limit of 64 capsules per body, average coverage stayed within 1% for each species and body type. One oak piece lost 4.62%.
 - **Limbs that grew through each other can still push apart.** Their colliders overlapped by up to 72 mm on a 60-year oak. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
-- **Collider work** took 1.7 to 2.2 ms on a 60-year oak and 11 to 17 ms on a 150-year oak in the best of 25 runs on a busy machine.
+- **Collider work** took 1.55 to 2.36 ms on a 60-year oak and 11 to 17 ms on a 150-year oak in the best of 25 runs on a busy machine.
 
 ### Growing the creek trees
 
