@@ -122,7 +122,7 @@ fn shade_forest_flower(in: Varying, blade: Blade, front_raw: bool) -> vec4f {
     let blur = clamp(max(subpixel, 0.78 * rough * grazing * grazing), 0.0, 1.0);
     let fill = leaf_fill(sky_mean, 1.0, sun_ground, u.ground_colour.rgb, bounce, shade.exposed, colour, coat.x);
     let silk = (0.06 + 0.095 * nap) * edge * edge * edge * light.above;
-    let radiance = fill + silk + leaf_reflected(n, eye, sun, incident, direct, colour, shaded, through,
+    let radiance = fill + silk + leaf_reflected(n, eye, sun, incident, direct, colour, colour, shaded, vec3f(0.0), through,
         environment, vec3f(0.0), mirrors, front, 0.0, rough, blur);
     return vec4f(tone(forest_haze(world, max(radiance, vec3f(0.0)))), 1.0);
 }

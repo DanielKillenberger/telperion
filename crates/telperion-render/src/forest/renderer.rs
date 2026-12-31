@@ -171,6 +171,16 @@ pub struct ForestRenderer {
 }
 
 impl ForestRenderer {
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn bind_canvas_samples(&mut self, view: &wgpu::TextureView) {
+        self.hdr.bind_canvas_samples(&self.gpu, view);
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn track_view(&mut self, camera: Camera, ms: f64) {
+        self.hdr.track_view(&self.gpu, camera, ms);
+    }
+
     /// Freeze selection at the last drawn pose (or the first draw if new).
     /// Projection, lighting and animation keep following the live frame.
     pub fn set_lod_frozen(&mut self, frozen: bool) {

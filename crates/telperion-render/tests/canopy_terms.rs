@@ -499,3 +499,81 @@ fn a_thin_shoot_is_lit_as_the_mean_of_its_round() {
         assert!(along.abs() < 1e-5 && toward > 0.0, "{i}: {along}, {toward}");
     }
 }
+
+#[test]
+fn crown_fill_keeps_lit_edges_and_separates_shaded_boughs() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        11,
+        r#"
+        let dark = crown_fill(1., 1., 0., 1.);
+        let mid = crown_fill(.6, 1., 0., 1.);
+        let lit = crown_fill(1., 1., 1., 1.);
+        let outer = crown_fill(0., 1., 0., 1.);
+        let bare = crown_fill(1., 0., 0., 1.);
+        result[0] = vec4f(dark.open, mid.open, lit.open, outer.open);
+        result[1] = vec4f(dark.neighbours, dark.through, bare.open, lit.through);
+        result[2] = vec4f(dark.pigment, bare.neighbours);
+        result[3] = vec4f(lit.pigment, outer.through);
+        let neutral = vec4f(0., 0., .8, 1.2);
+        result[4] = vec4f(tree_vitality(.1, neutral, dark.shade), 0.);
+        result[5] = vec4f(tree_vitality(.1, neutral, lit.shade), 0.);
+        result[6] = vec4f(tree_vitality(.1, vec4f(-.02,.02,.8,1.2), dark.shade), 0.);
+        result[7] = vec4f(tree_vitality(.1, vec4f(-.02,.02,0.,0.), dark.shade), 0.);
+        let partial = crown_fill(1., 1., .29, 1.);
+        let z = vec3f(0.);
+        let n = vec3f(0.,1.,0.);
+        let mirrors = LeafMirrors(vec4f(0.), 0., 0., 0., 0.);
+        let sun = vec3f(.29);
+        let pigment = vec3f(.3,.5,.1);
+        let sheltered = pigment * partial.pigment;
+        result[10] = vec4f(leaf_reflected(n,n,n,z,z,pigment,sheltered,z,sun,z,z,z,
+            mirrors,true,0.,1.,0.), 0.);
+        result[8] = vec4f(leaf_reflected(n,n,n,sun,sun,pigment,sheltered,z,z,z,z,z,
+            mirrors,true,0.,1.,0.), 0.);
+        result[9] = vec4f(leaf_reflected(n,n,n,z,z,pigment,sheltered,sun,z,z,z,z,
+            mirrors,true,0.,1.,0.), 0.);
+        "#,
+    );
+    let [deep, middle, lit, outer] = rows[0];
+    assert!(deep > 0. && deep < middle && middle < lit);
+    assert!(close(lit, 1.) && close(outer, 1.));
+    let [nearby, through, bare, lit_through] = rows[1];
+    assert!(deep < through && through < nearby && nearby < 1.);
+    assert!(close(bare, 1.) && close(lit_through, 1.));
+    let [red, green, blue, bare_nearby] = rows[2];
+    assert!(red < green && green < blue && blue < 1.);
+    assert!(close(bare_nearby, 1.) && rows[3] == [1.; 4]);
+    let [neutral, brightness, cool, _] = rows[4];
+    assert!(brightness > 1. && close(neutral, brightness) && close(cool, brightness));
+    assert!(rows[6][0] > brightness && rows[6][0] < rows[5][0]);
+    assert!(rows[6][2] < brightness && rows[6][2] > rows[5][2]);
+    assert!(rows[7][0] > 1. && close(rows[7][1], 1.) && rows[7][2] < 1.);
+    for (i, pigment) in [0.3, 0.5, 0.1].into_iter().enumerate() {
+        assert!(close(rows[8][i], 0.29 * pigment));
+        assert!(rows[9][i] < rows[8][i]);
+        assert!(close(rows[10][i], rows[8][i]));
+    }
+}
+
+#[test]
+fn a_thin_crown_only_screens_the_extra_sky_in_shade() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        2,
+        r#"
+        let overhead = crown_sky_occlusion(.15, .32);
+        let thin = crown_fill(.85, .32, 0., 1.);
+        result[0] = vec4f(crown_opening(.15, overhead, thin.shade, -1.),
+                           crown_opening(.15, overhead, thin.shade, 1.),
+                           crown_opening(.15, overhead, 0., -1.),
+                           crown_opening(.15, crown_sky_occlusion(.15, .65), 1., -1.));
+        result[1] = vec4f(crown_opening(0., crown_sky_occlusion(0., 1.), 1., -1.));
+        "#,
+    );
+    let [away, toward, lit, dense] = rows[0];
+    assert!(0. < away && away < toward && toward < 1.);
+    assert!(close(lit, 1.) && close(dense, 1.) && close(rows[1][0], 1.));
+}

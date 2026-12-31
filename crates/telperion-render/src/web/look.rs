@@ -114,7 +114,7 @@ impl WebLook {
         if let Some(curve) = self.renderer.wood.curve() {
             compile_programs(&gpu, curve.variant()).await?;
         }
-        while !crate::later::ready(&self.renderer.needs(Place::Solo))? {
+        while !crate::later::ready(&self.renderer.needs(Place::Solo, false))? {
             crate::programs::ready(&gpu).await?;
             turn(&gpu).await;
         }

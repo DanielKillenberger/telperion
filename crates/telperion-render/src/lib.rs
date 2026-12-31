@@ -923,13 +923,21 @@ impl Renderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> FrameStats {
-        self.draw_with(camera, viewport, target, None, Layer::Solo)
+        self.draw_with(camera, viewport, target, None, Layer::Solo, false)
+    }
+
+    fn has_overlay(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        if self.guides.is_some() {
+            return true;
+        }
+        self.colliders.stats().active
     }
 
     /// The programs the next frame draws this tree through, and the room
     /// where this tree brings it. One it leaves out is made while it draws.
     #[cfg(any(test, target_arch = "wasm32"))]
-    pub(crate) fn needs(&self, place: Place) -> later::Needs<'_> {
+    pub(crate) fn needs(&self, place: Place, canvas: bool) -> later::Needs<'_> {
         let mut needs = later::Needs::new();
         let figure = self.figure && self.view != View::Leaf;
         needs.extend(self.atlas.programs());
@@ -940,7 +948,8 @@ impl Renderer {
                 View::Leaf => 0.0,
                 _ => self.scene.row().volumetric_fog,
             };
-            needs.extend(self.hdr.programs(fog));
+            let overlay = place == Place::Solo && self.view != View::Leaf && self.has_overlay();
+            needs.extend(self.hdr.programs(fog, !canvas || overlay));
         }
         if self.view != View::Leaf
             && self
@@ -984,7 +993,7 @@ impl Renderer {
         target: Target<'_>,
         timed: Timed<'_>,
     ) -> FrameStats {
-        self.draw_with(camera, viewport, target, Some(timed), Layer::Solo)
+        self.draw_with(camera, viewport, target, Some(timed), Layer::Solo, false)
     }
 
     /// The statistics are the picture's: the room and the vegetation. The
@@ -997,6 +1006,7 @@ impl Renderer {
         target: Target<'_>,
         timed: Option<Timed<'_>>,
         layer: Layer<'_>,
+        canvas: bool,
     ) -> FrameStats {
         // A frame's errors are its own: its scopes keep them out of a build
         // awaiting its readbacks meanwhile, and a frame that failed has its
@@ -1252,10 +1262,7 @@ impl Renderer {
         if let Some(guides) = guides {
             guides.set_frame(&self.gpu, camera, viewport);
         }
-        #[cfg(target_arch = "wasm32")]
-        let overlay = editing && (guides.is_some() || self.colliders.stats().active);
-        #[cfg(not(target_arch = "wasm32"))]
-        let overlay = editing && self.colliders.stats().active;
+        let overlay = editing && self.has_overlay();
         if direct_clay {
             let room = {
                 let mut pass = pass(
@@ -1423,6 +1430,12 @@ impl Renderer {
                 };
                 hdr.scatter(&self.gpu, &mut encoder, &owner.scene, &owner.shadow, None);
             }
+            // Only our own canvas ends here. On every platform the owner
+            // of a public Target can add depth-tested geometry afterwards.
+            let target = hdr::Output {
+                depth: (!canvas || overlay).then_some(target.depth),
+                ..target.into()
+            };
             hdr.present(&mut encoder, target, overlay, end);
         }
         let drawn_over = if overlay {

@@ -206,7 +206,7 @@ struct LeafRecord {
     shade: u32,    // the sky the crown over it lets through, how deep it stands
     outward: u32,
     cohort: u32,
-    tint_warmth: u32,
+    tint_phase: u32,
     up: u32,       // the tree's upward, as the leaf itself has it
     material: u32,
 };
@@ -356,8 +356,8 @@ fn leaf_looks(item: PackedLeaf, tree: ForestTreeGpu, leaf: ForestLeaf) -> LeafRe
     out.cohort = pack2x16float(leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, leaf.seat,
         abs(hue.y - hue.x) + abs(hue.w - hue.z), mat.bark_height.w));
     let alive = 1.0 - record_withered(out.bits, leaf.split);
-    out.tint_warmth = pack2x16snorm(alive * vec2f(leaf_tint(mat.phenology, leaf.sky, axis_x),
-        (tree.crown_max_phase.w - 0.5) * min(0.32, hue.w - hue.z)));
+    out.tint_phase = pack2x16snorm(alive * vec2f(leaf_tint(mat.phenology, leaf.sky, axis_x),
+        tree.crown_max_phase.w - 0.5));
     out.up = octahedral(qrot(vec4f(-leaf.turn.xyz, leaf.turn.w), vec3f(0.0, 1.0, 0.0)));
     out.material = mat_id;
     return out;
@@ -450,7 +450,7 @@ struct Unit {
     // How much of its own form is left on the way to a coarser level.
     keep: f32,
     // How warm its tree's green is.
-    warmth: f32,
+    tree_phase: f32,
 };
 
 fn sheet_of(vertex: u32) -> vec4f {
@@ -494,7 +494,7 @@ fn unit_of(at: vec4<u32>) -> Unit {
     let sheet = sheet_of(vertex);
     let pivot = pivot_of(vertex);
     let shade = unpack2x16unorm(leaf.shade);
-    let tint_warmth = unpack2x16snorm(leaf.tint_warmth);
+    let tint_phase = unpack2x16snorm(leaf.tint_phase);
     let split = record_split(leaf.bits, at.x);
     var unit: Unit;
     unit.seed_shape = forest_seed(leaf, split, sheet, pivot, 0u);
@@ -505,12 +505,12 @@ fn unit_of(at: vec4<u32>) -> Unit {
     unit.overhead = shade.x;
     unit.lit = unpack2x16unorm(leaf.sky_lit).y;
     unit.volumetric = (leaf.bits & RECORD_VOLUMETRIC) != 0u;
-    unit.tint = tint_warmth.x;
+    unit.tint = tint_phase.x;
     unit.withered = record_withered(leaf.bits, split);
     unit.along = pivot.w;
     unit.span = length(sheet.xyz);
     unit.chirality = record_chirality(leaf.bits);
     unit.keep = 1.0 - record_morph(leaf.bits);
-    unit.warmth = tint_warmth.y;
+    unit.tree_phase = tint_phase.y;
     return unit;
 }

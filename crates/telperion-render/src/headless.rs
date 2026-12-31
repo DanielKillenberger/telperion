@@ -226,7 +226,8 @@ pub fn render_pair(
     first.wood.whole_faces(true);
     second.wood.whole_faces(true);
     let stats = settled(|| {
-        let mut stats = crate::pair::draw(first, second, delta, camera, size, frame.target())?;
+        let mut stats =
+            crate::pair::draw(first, second, delta, camera, size, frame.target(), false)?;
         let mut short = None;
         for tree in [&mut *first, &mut *second] {
             let (triangles, wood) = wood(tree, "paired frame")?;

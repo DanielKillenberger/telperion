@@ -10,10 +10,6 @@
 @group(1) @binding(1) var bake_source: texture_cube<f32>;
 @group(1) @binding(2) var bake_sampler: sampler;
 
-/// The share of the ground round a tree that stands in the sun and throws
-/// it back up; the rest lies in the shade of what grows on it.
-const SUNLIT_GROUND = 0.6;
-
 /// The direction through a place on a cube face, `uv` in -1..1 with v down
 /// the face's rows: the faces in the order a cube texture's layers take.
 fn cube_direction(face: u32, uv: vec2<f32>) -> vec3<f32> {
@@ -40,9 +36,7 @@ fn environment(direction: vec3<f32>) -> vec3<f32> {
     if (direction.y >= 0.0) {
         return mix(sky_radiance(direction), valley_gradient(direction), u.atmosphere.w);
     }
-    let sky = 0.5 * (u.sky_zenith.rgb + u.sky_horizon.rgb);
-    let sun = u.sun.rgb * (max(u.sun_direction.y, 0.0) * SUNLIT_GROUND);
-    return u.ground_colour.rgb * (sky + sun);
+    return ground_radiance();
 }
 
 @compute @workgroup_size(8, 8, 1)

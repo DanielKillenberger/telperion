@@ -41,7 +41,7 @@ fn a_frame_makes_the_programs_it_needs_and_no_other() {
                 renderer.set_wind_time(1.0);
                 needed.extend(
                     renderer
-                        .needs(Place::Solo)
+                        .needs(Place::Solo, false)
                         .iter()
                         .map(|need| need.program()),
                 );
@@ -78,8 +78,8 @@ fn a_pair_makes_the_programs_its_trees_need() {
     });
     let [(mut first, bounds), (mut second, _)] = trees;
     assert_eq!(made(&first), [""; 0], "made by the uploads");
-    let mut needs = first.needs(Place::First);
-    needs.extend(second.needs(Place::Last));
+    let mut needs = first.needs(Place::First, false);
+    needs.extend(second.needs(Place::Last, false));
     let needed: BTreeSet<_> = needs.iter().map(|need| need.program()).collect();
     let camera = crate::hero_pose(bounds, 1.0, 30.0);
     headless::render_pair(&mut first, &mut second, [9.0, 0.0], &camera, (64, 64)).unwrap();
@@ -102,7 +102,7 @@ fn a_frame_needs_the_dew_that_falls_at_its_instant() {
     let rows = &mut renderer.bloom.rows;
     (rows.period, rows.phase, rows.depth) = (8.0, 0.0, 1.0);
     let names = |renderer: &crate::Renderer| -> BTreeSet<_> {
-        let needs = renderer.needs(Place::Solo);
+        let needs = renderer.needs(Place::Solo, false);
         needs.iter().map(|need| need.program().0).collect()
     };
     renderer.set_time(4.0);
@@ -113,4 +113,18 @@ fn a_frame_needs_the_dew_that_falls_at_its_instant() {
     let camera = crate::hero_pose(bounds, 1.0, 30.0);
     headless::render(&mut renderer, &camera, 64, 64).unwrap();
     assert!(made(&renderer).iter().all(|name| needed.contains(name)));
+}
+
+#[test]
+fn canvas_prepares_the_colour_program_before_drawing() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let renderer = crate::Renderer::new(gpu, STILL_FORMAT);
+    for place in [Place::Solo, Place::First] {
+        let needs = renderer.needs(place, true);
+        let names: BTreeSet<_> = needs.iter().map(|need| need.program().0).collect();
+        assert!(names.contains("hdr colour"), "{names:?}");
+        assert!(!names.contains("hdr composite"));
+    }
 }
