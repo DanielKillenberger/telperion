@@ -53,3 +53,34 @@ maple's “can easily attain” also stay neutral.
 | Saucer magnolia | leaf blade length — 12.7 cm (one blade) |
 | Southern magnolia | trunk thickness — 90 cm or more (large specimens) |
 | Sycamore maple | height — 35 m (maximum (Wikipedia)) |
+
+## Opus follow-up, 31 Dec 2026
+
+Opus blocked 6a860f8f6 on quiver tree and argan. The new regression
+cases failed seven assertions at d5fbdad95. At c7a5b13f3 the six formatter
+tests and all 25 tests in test_refs and test_tree_check passed, with the
+same file warnings.
+
+Compared bundle.fact against 6a860f8f6 and acc05f8f6 across all 191 cached
+species, separately on checked.json and pack.json. Each set had 240 equal
+endpoints. Of these, 153 now show neutral values, 50 say “up to”, two say
+“less than” and 35 say “or more”. Exactly 159 lines changed from acc05f8f6,
+all with equal endpoints. Only three lines changed from 6a860f8f6.
+
+| Species | Before | After | Source cue |
+| --- | --- | --- | --- |
+| Quiver tree | 35 cm | up to 35 cm | up to 35 x 5cm |
+| Argan | 2 cm | less than 2 cm | less than 2 cm long |
+| Norfolk Island pine | 5 cm | less than 5 cm | < 2 inches |
+
+The last case surfaced during replay. Conversion still uses the supplied
+metres. No further direct cues of the supported forms were lost. Big-leaf
+mahogany (40 m) and cacao (8 m) retain “maximum” in context. Bare “to”
+and “can reach” remain neutral. Other wording outside the direct cues
+includes rain tree “up 30 m”, flowering dogwood “About 20 feet or wider”
+and mopane “sometimes more”. Mopane retains its lower-bound context.
+
+All 20 pilot sheets matched 6a860f8f6 exactly on the same fixture as above.
+The ten slugs unchanged even from acc05f8f6 were common-fig, english-holly,
+european-rowan, horse-chestnut, japanese-flowering-crabapple, kwanzan-cherry,
+london-plane, orchard-apple, river-birch and weeping-higan-cherry.

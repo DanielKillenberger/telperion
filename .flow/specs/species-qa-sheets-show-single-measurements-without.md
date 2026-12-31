@@ -27,3 +27,15 @@ bounds. The host chose to preserve least() and recognise “up to”, “>”,
 Keep ambiguous cases neutral with the supplied context. See the
 [pilot comparison and checks](../evidence/species-qa-sheets-show-single-measurements-without/RESULT.md).
 Independent Opus QA remains with the host.
+
+31 Dec 2026. Opus QA blocked 6a860f8f6 on quiver tree and argan.
+The host requested compound dimensions and direct less-than bounds.
+The replay also found the equivalent “<” on Norfolk Island pine. The
+formatter uses the existing measurement grammar and checks only the
+attached measure. Independent repeat QA is pending.
+
+## Friction
+
+31 Dec 2026. The shell guard rejected a dynamic evidence output path.
+Using literal paths resolved this locally in under a minute. No repository
+change is needed for the guard.
