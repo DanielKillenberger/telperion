@@ -333,8 +333,7 @@ def digits(s):
     return re.sub(r"(\d),(\d{1,2})(?!\d)", r"\1.\2", s)
 
 
-def supported(value, quote):
-    """Whether this length in metres stands in the quote with its own unit, to 6 %."""
+def normalize_measurements(quote):
     q = (
         quote.lower()
         .replace("\u00bd", ".5")
@@ -355,6 +354,12 @@ def supported(value, quote):
     )
     for part, end in (("1/2", ".5"), ("3/4", ".75"), ("1/4", ".25")):
         q = re.sub(rf"(\d+)[ -]{part}", rf"\g<1>{end}", q).replace(part, "0" + end)
+    return q
+
+
+def supported(value, quote):
+    """Whether this length in metres stands in the quote with its own unit, to 6 %."""
+    q = normalize_measurements(quote)
     return any(
         abs(float(n) * UNIT[unit] - value) <= 0.06 * value + 1e-6
         for text, unit in MEASURE.findall(q)

@@ -104,6 +104,69 @@ def numbers(dbh=0.25, stems=1):
     return {"seeds": seeds, "florets": 0, "leaflets": 1, "display_phase": 0.5}
 
 
+class Measurements(unittest.TestCase):
+    aspen = {
+        "what": "trunk_diameter_m",
+        "low": 0.25,
+        "high": 0.25,
+        "quote": "with a trunk 25 centimeters (10 in) in diameter",
+        "context": "mature",
+    }
+
+    def test_equal_endpoints_show_one_size(self):
+        self.assertEqual(bundle.size(self.aspen, ["low", "high"]), "25 cm")
+
+    def test_typical_mature_diameter(self):
+        self.assertEqual(bundle.fact(self.aspen), "- trunk thickness: 25 cm (mature)")
+
+    def test_supported_endpoints_and_bounds(self):
+        for low, high, quote, expected in (
+            (8, 8, "wider than 8 metres", "8 m or more"),
+            (15, 15, "can grow up to 15m in height", "up to 15 m"),
+            (None, 12, "12 m", "up to 12 m"),
+            (8, None, "8 m", "8 m or more"),
+            (8, 12, "8 to 12 m", "8 to 12 m"),
+            (8, 12, "12 m", "up to 12 m"),
+            (8, 12, "8 m", "8 m or more"),
+        ):
+            with self.subTest(quote=quote, low=low, high=high):
+                f = dict(what="height_m", low=low, high=high, quote=quote, context="mature")
+                self.assertEqual(bundle.fact(f), f"- height: {expected} (mature)")
+
+    def test_only_the_qualified_measurement_gets_a_bound(self):
+        for quote, expected in (
+            ("up to 15 m tall with a trunk 25 cm thick", "25 cm"),
+            ("can surpass 30 inches DBH and 25 cm in spread", "25 cm"),
+            ("more than three feet in diameter", "90 cm or more"),
+            ("can surpass 25 cm in diameter", "25 cm or more"),
+            ("diameter >25 cm", "25 cm or more"),
+        ):
+            value = 0.9 if "three" in quote else 0.25
+            f = self.aspen | dict(low=value, high=value, quote=quote)
+            with self.subTest(quote=quote):
+                self.assertEqual(bundle.fact(f), f"- trunk thickness: {expected} (mature)")
+
+    def test_leaf_limits_apply_only_to_the_attached_measure(self):
+        for value, quote, expected in (
+            (0.35, "are up to 35 x 5cm", "up to 35 cm"),
+            (0.35, "are up to 35 × 5cm", "up to 35 cm"),
+            (0.02, "less than 2 cm long", "less than 2 cm"),
+            (0.05, "Leaf blade length: < 2 inches", "less than 5 cm"),
+            (0.02, "no less than 2 cm long", "2 cm or more"),
+            (0.02, "not less than 2 cm long", "2 cm or more"),
+            (0.02, "not more than 2 cm long", "up to 2 cm"),
+            (0.02, "up to 35 × 5cm with leaves 2 cm long", "2 cm"),
+            (0.02, "less than 1 m tall, leaves 2 cm long", "2 cm"),
+        ):
+            with self.subTest(quote=quote):
+                f = dict(what="leaf_length_m", low=value, high=value, quote=quote, context="one blade")
+                self.assertEqual(bundle.fact(f), f"- leaf blade length: {expected} (one blade)")
+
+    def test_no_line_without_a_supporting_quote(self):
+        self.assertIsNone(bundle.fact(self.aspen | {"quote_found": False}))
+        self.assertIsNone(bundle.fact(self.aspen | {"quote": "15 m tall"}))
+
+
 class Numbers(unittest.TestCase):
     def test_a_trunk_too_thick_is_a_fault_whatever_the_stems(self):
         for stems in ({}, {"stems": 3}):

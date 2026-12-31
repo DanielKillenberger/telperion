@@ -13,7 +13,7 @@ import re
 import subprocess as sp
 
 import rules
-from refs import least, supported
+from refs import MEASURE, least, normalize_measurements, supported
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -91,11 +91,32 @@ def pairs(run, item, target):
     sp.run(["magick", *tiles, "-append", "-quality", "88", target], check=True)
 
 
+BOUND = re.compile(
+    r"(\bup to|[<>]|\bcan surpass|\b(?:(?:no|not) )?(?:more|less) than)\s*"
+)
+
+
+def single_size(f, length):
+    quote = normalize_measurements(f.get("quote", ""))
+    for cue in BOUND.finditer(quote):
+        measure = MEASURE.match(quote, cue.end())
+        if not measure or not supported(f["low"], measure.group()):
+            continue
+        if cue[1] in ("up to", "no more than", "not more than"):
+            return f"up to {length}"
+        if cue[1] in ("less than", "<"):
+            return f"less than {length}"
+        return f"{length} or more"
+    return f"{length} or more" if quote and least(f) else length
+
+
 def size(f, ends):
     unit, k = ("m", 1) if (f.get("high") or f.get("low")) >= 1 else ("cm", 100)
     low, high = (f"{f[e] * k:.3g}" if e in ends else None for e in ("low", "high"))
-    if low and high and low != high:
-        return f"{low} to {high} {unit}"
+    if low and high:
+        if f["low"] != f["high"]:
+            return f"{low} to {high} {unit}"
+        return single_size(f, f"{low} {unit}")
     return f"up to {high} {unit}" if high else f"{low} {unit} or more"
 
 
@@ -126,7 +147,8 @@ def fact(f):
         months = ", ".join(map(str, f.get("months") or []))
         when = f" (months {months}, {f.get('hemisphere', 'north')})" if months else ""
         return f"- {name}: {f['value']}{when}"
-    f = f | {"low": f["high"], "high": None} if least(f) else f
+    if not f.get("low") and least(f):
+        f = f | {"low": f["high"], "high": None}
     ends = [k for k in ("low", "high") if f.get(k) and supported(f[k], f["quote"])]
     return f"- {name}: {size(f, ends)} ({f.get('context', '')})" if ends else None
 
