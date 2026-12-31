@@ -1288,3 +1288,57 @@ and a verified 65-entry manifest, SHA-256
 Serial CPU 4,6 nice +10, 08:02:28–08:02:58 CET. Sampled minimum
 36.82 GiB available, no swap-out or full PSI avg10. No builds, GPU,
 rendering or production edits. Review skipped per owner.
+
+### 31 Dec 2026 · Aspen site diagnostic, 2 × 2
+
+Close the cap-only trial as insufficient. Reuse the verified stock
+(repairs) and one-shoot (one) arms above. High and highone respectively
+change only neighbourHeight from 0.5590881844693193 to 0.7090881844693193
+(+0.15 checked in decimal). All age 45. This deliberately changes the
+site. Neither raised arm is adopted for the lit edge.
+
+Width and clear percentages divide by height. Clear ignores the lowest
+2% of foliage positions. Open uses two projections. Ranges span unique
+final DBH segment endpoints, with each segment followed from birth.
+
+| Arm and seed | DBH cm | Height m | Width m | Width % | Clear % | Open % | Supported m² | Retired m² |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| repairs5 | 52.94 | 14.40 | 6.75 | 46.8 | 24.9 | 10.41 | 326.6 | 0.06851–0.07024 |
+| high5 | 45.85 | 14.86 | 6.42 | 43.2 | 25.7 | 10.02 | 244.0 | 0.05261–0.05293 |
+| one5 | 42.28 | 13.12 | 5.69 | 43.3 | 20.3 | 10.42 | 216.7 | 0.04074 |
+| highone5 | 34.89 | 12.91 | 5.02 | 38.8 | 21.2 | 12.05 | 146.2–147.3 | 0.02742–0.02787 |
+| repairs6 | 52.57 | 16.99 | 7.85 | 46.2 | 20.3 | 8.92 | 328.3 | 0.06601 |
+| high6 | 44.73 | 17.38 | 6.50 | 37.4 | 21.3 | 9.48 | 236.0 | 0.04857 |
+| one6 | 52.32 | 15.64 | 8.63 | 55.2 | 24.0 | 7.96 | 341.2 | 0.05760–0.05806 |
+| highone6 | 42.09 | 15.75 | 7.25 | 46.0 | 23.9 | 9.64 | 218.3 | 0.03862–0.03870 |
+| repairs7 | 51.72 | 15.22 | 7.94 | 52.2 | 21.7 | 9.31 | 306.6–314.4 | 0.06213–0.06571 |
+| high7 | 43.37 | 15.41 | 6.48 | 42.1 | 25.4 | 15.14 | 216.6 | 0.04767–0.04803 |
+| one7 | 41.73 | 13.10 | 5.62 | 42.9 | 21.4 | 12.57 | 205.4–214.8 | 0.03746–0.04031 |
+| highone7 | 34.57 | 13.34 | 4.99 | 37.4 | 25.4 | 10.86 | 142.2–145.8 | 0.02653–0.02793 |
+
+The birch sweep's 7.6 cm reduction transfers in direction and roughly
+in magnitude. Taller neighbours reduced DBH by 7.08/7.84/8.36 cm with
+stock cap and 7.40/10.23/7.16 cm with one shoot. Final support and
+retirement fell in every pair. Even the thinnest (34.57 cm) misses
+25 cm. The lowest support (142.2 m²) exceeds 106.52 m² even before
+retirement. The effect varies by seed and cap.
+
+Every raised crown narrowed, reaching 37.4–46.0% of height, 9.0–17.6
+percentage points below the 55% lower edge bound (target 55–70%).
+Three raised cases exceed 24% clear, the other three fall within
+12–24%. Openness moved both ways. These numeric proxies cannot judge
+twig visibility or crown continuity. No images or acceptance changes.
+
+All six new inputs passed single-field checks against paired inputs.
+Stock and cap manifests and existing binaries verified before and after.
+Each plain Tree digest matched mapping and annual probes. Independent
+species_measure DBH and both radius reconstructions agreed within
+1e−14 m. The borrowed oak profile again failed DBH and blade dimensions,
+sometimes height. Only measurements used. Checked 458 segment-years
+across 11 case/segment pairs, no binding primary or bending constraint.
+Raw histories and summaries in raw/aspen5/site, 66-entry manifest
+verified, SHA-256
+6cc6f2ac45873e9d38e04e120d3d16de4153a87e2b5b4ce017da86a09503609f.
+08:04:19–08:04:42 CET, serial CPU 4,6 nice +10. Sampled minimum
+39.03 GiB available, zero swap-out and full PSI avg10. Evidence only,
+no builds, GPU or production edits. Review skipped per owner.
