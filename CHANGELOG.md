@@ -369,6 +369,10 @@ This is for a single tree in Telperion's own renderer; a forest looks as before 
 
 Open a tree that somebody added or claimed, and choose the report under **Tree actions**. You can add a reason. A report changes and hides nothing by itself, and does not say who sent it. So that nobody sends too many, a scrambled trace of the sender's address is kept apart from it for a while.
 
+### Shade at your feet holds still as you walk
+
+**In the forest view the light on reeds and leaves close by no longer flickers as you walk.** You change no code. A tree some 90 m off threw a little more or less shade with each of your steps, and its flecks moved on the plants right in front of you.
+
 ## 0.7.0
 
 29 Dec 2026 · Against 0.6.2. The npm package.
