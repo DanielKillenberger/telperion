@@ -22,6 +22,18 @@ Prepare only. No merge, publication, tag, deployment, release workflow dispatch 
 
 Daniel requested preparation on 31 Dec 2026. npm latest and master package version both read 0.8.0. Changes include #623, #615, #631 and site, documentation and workflow changes. The separate tooling PR has its own merge and deployment consent. Host selected Astra 6.3 for preparation and Opus 5.6 for result review per Daniel. No change to botanical causes, growth or seed behavior in this packaging work.
 
+On 31 Dec 2026 the host authorized refreshing the 20 stale Studio readings from the shipped trees and correcting the unsupported width estimate in the release notes. Only the engine stamp changed in each reading. The failed drawing budget on `88b26cb5e` remains open.
+
+## Friction
+
+- The first release check ended with signal 15 after about five minutes. A transient user service kept the next run independent of the shell. The cause of the first termination remains unknown.
+- Desktop stutter prompted an eight-second pause during drawing. The host is investigating the processor budget and cache conditions. No threshold changed.
+- The stale readings surfaced after both long browser runs. Checking the engine stamps early could flag this before reserving the card. This is a recommendation for the host.
+
 ## Open Questions
 
 Daniel decides release approval after seeing the candidate.
+
+## Evidence
+
+[Release inventory, package checks and outstanding gates](../evidence/telperion-0-8-1/RESULT.md). The host records final checks and independent QA against the clean candidate. Filing this spec grants no release approval.

@@ -90,7 +90,7 @@ resize();
 
 Run `npx vite` and open the local address it prints. Drag to turn the oak. Scroll to zoom into the crown. To inspect the bark, right-drag the trunk to the center first.
 
-This oak has **8,974 leaves**. Change the seed to grow another oak. Change the age to see the same one grow. Telperion 0.8.0 ships with 11 presets. [List them all](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#list-the-species).
+This oak has **8,974 leaves**. Change the seed to grow another oak. Change the age to see the same one grow. Telperion 0.8.1 ships with 11 presets. [List them all](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#list-the-species).
 
 ## Plant a forest
 
