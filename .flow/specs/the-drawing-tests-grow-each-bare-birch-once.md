@@ -27,10 +27,16 @@ The [matched trials](../evidence/the-drawing-tests-grow-each-bare-birch-once/RES
 found 24 duplicate growths and 80 repeated reductions. The host kept both
 changes on the measured cost of those operations. Whole-test timing ranges
 overlap. The unchanged gate passed 775 tests at 759 of 1,020 processor seconds.
-Independent QA remains open. This run establishes no result for #615.
+This run establishes no result for #615.
+
+## Independent QA
+
+Opus 5.6 passed `8be4ca2e0e276dac1b048620a5c68db4ed1b3ada` after checking
+all 14 gate parts. The tests preserve the original proof. QA found no blockers.
 
 ## Friction
 
-The first timing harness stopped at GitHub’s 1 GiB limit on the original
-glide. The host confirmed the local drawing gate defaults to 4 GiB. Record
-both figures when measuring local drawing tests and leave the gate unchanged.
+The original glide passed in 35.82 seconds at 1,577,456 KiB peak RSS.
+The timing harness then stopped because it applied GitHub’s 1 GiB limit.
+The host accepted reporting both that limit and the local drawing gate’s
+4 GiB default separately. Both limits remain unchanged.
