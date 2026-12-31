@@ -153,7 +153,8 @@ the ten-seed browser release protocol.
   pixels. At 135° W2's 3.2 m top leans right and W3 at 112.5° has a
   shorter central spike. W11's right-hand extension remains visible at
   67.5° in both coarse versions. Bare W2 remains sparse relative to full.
-  The host and independent QA judge acceptability.
+  The host inspected both sheets and accepted the edge differences for
+  more consistent height. Outline error still depends on the view.
 
 Base `6cccb428c2fa26cd5df31455c3e789f22882b640` and candidate
 `315ca27d60bf80943792c27eaf7e1d25cbfdf25b` supplied the Wasm modules.
@@ -167,4 +168,18 @@ adds only evidence and the spec link. Local module SHA-256 values follow.
 025edafc5107d19c1c31ed172fcc956f3c95a5a920dd856f8399f93297121ffb  bare-head.wasm
 ```
 
-Drawing gate, CI and independent Opus QA remain open.
+## Drawing gate and outcome QA
+
+On 31 Dec 2026, both guards and independent Opus 5.6 outcome QA passed
+on `f0be89fdaaf13a86b21fdce94d513e3bd3e51404`. The host reported the
+QA verdict. Each guard passed three active checks and ignored one helper.
+
+On that clean commit, `python3 scripts/gate.py --full` ran all 14 parts
+fresh. All 775 tests passed (762 renderer, three tuning pictures and ten
+isolated timing tests), along with 15 graphics card checks. The parts
+summed to 875 seconds and used 813 of the 1,020 processor seconds allowed.
+Including compilation, the command took 657.415 seconds elapsed and
+1,547.940 CPU seconds. It ran on the RTX 3080 with 6,801 MiB free at launch,
+the normal 4 GiB shader cache and CPUs 0–5, 8 and 9 at nice +10.
+
+GitHub Tests and fresh outcome QA on the final head remain pending.
