@@ -280,3 +280,89 @@ summaries repeated over both ages, lights and seeds.
 The renderer scales a shared relief field with radius. The same split paths
 exist in the map at both ages. This experiment demonstrates no initiation,
 propagation or healing of new cracks with age. It carries no new timing claim.
+
+## Girth and crack extension on a CPU patch
+
+**Recommendation: reject the treatment.** The host rejected the static
+extra splits after viewing the four age comparisons at 0810a94d8. This
+follow-up let cracks start and extend. Some plate interiors divided, but
+the large closed outlines survived. The new cuts resemble parallel scratches.
+
+[Same crop at six radii](progression.jpg) · [Whole tile at 192.68 mm](whole.jpg)
+
+The left column repeats the last trial's static split mask. The middle
+column replaces it with a strain proxy. The right column isolates the
+proxy's accumulated cuts. These are diagnostic views in square texture
+coordinates. I held the height scale and simple directional shading fixed
+so the only changing term is the cut field. The crop starts at (390, 265)
+and covers 430 × 245 texels. These are first-pass CPU fields before erosion,
+normal baking, projection or rendering. No per-tree map was generated.
+
+### What ran
+
+On one CPU, I measured the radius 1.3 m up the seed 7 oak at six ages with
+mesh::drawn. On the same 1024² periodic field from cpu/bark.rs each time,
+I used the log of circumference relative to age 12 as a load proxy. Real
+trees add tissue, shed bark and relax stress. This proxy only receives
+six radii and cannot reconstruct that history. The thresholds below are
+experimental choices with no physiological calibration.
+
+| Age | Radius mm | Load | New starts | Steps extending older cracks | Divided interiors |
+|---|---:|---:|---:|---:|---:|
+| 12 | 49.09 | 0.000 | 0 | 0 | 0 |
+| 16 | 67.74 | 0.322 | 0 | 0 | 0 |
+| 21 | 92.37 | 0.632 | 18 | 0 | 0 |
+| 28 | 128.66 | 0.964 | 78 | 939 | 0 |
+| 34 | 160.74 | 1.186 | 16 | 3,116 | 4 |
+| 40 | 192.68 | 1.367 | 6 | 1,885 | 7 |
+
+The disposable patch weighted load by local primary edge distance,
+intact fraction from the preceding probe and variation in the stock
+fibre and fleck signals. Initiation required edge distance above 0.23,
+intact fraction above 0.85 and residual drive above 0.79. Higher drive
+went first. Each tip searched the three forward neighbours along the stem,
+averaging four samples ahead with a penalty for turning. A tip below 0.48
+waited until the next radius. Reaching a cell boundary or deep existing
+slit stopped it. A cut relieved neighbouring drive with a smooth elliptical
+falloff over 30 texels across and 10 along. I retained only the strongest
+local relief and exempted its own tip. Overlapping relief is approximate.
+The axial grid search biases the result towards straight lines. No path
+outline was supplied. The patch subtracted 0.39 times each mask from the
+same stock height. Existing cuts kept their depth as tips advanced.
+
+### Checks and limits
+
+I counted four-connected interior regions on the wrapped tile with primary
+edge distance above 0.08, excluding mask weights of 0.20 or more. I counted
+pieces larger than 2,000 texels, grouping by original cell seed. All 30
+original identities remained. The static mask left 30 pieces. The proxy
+left 43 across the same 30 parents, dividing seven parents including two
+of the five largest. The largest original interior (45,968 texels) left
+pieces of 31,028 and 3,463 above the cutoff. Missing area includes the
+cuts themselves. At thresholds 0.10 and 0.30 the proxy divided eight
+parents each time and the static mask divided none. Dividing the interior
+did not erase any original outline.
+
+At the final radius, 822,346 of 1,048,576 raw height samples stayed exactly
+unchanged outside the cuts. The same fibre signal remained visible on
+the faces, although dense cuts competed with it. The static mask left
+1,029,054 untouched. All six 8-bit masks repeated byte for byte, including
+after rolling the inputs 317 texels horizontally and, independently, 281
+vertically and undoing the shift. Final proxy height differences across the
+wrap ranked at the 35th and 50th percentiles of column and row boundaries.
+I saw no straight seam. These checks cover the CPU patch only.
+
+### Can the shared bake show this sequence?
+
+The current bake can store the surface at one load. In bark_bake.wgsl,
+bake_surface fills A with two normal components, height and cavity, and B
+with roughness, lichen and two detail terms. bark.wgsl samples them by
+projection and footprint. Its bark_surface scales that one field's relief
+and slopes with radius. The height sampled by bark_ray_height is also fixed.
+No sample carries the initiation load or extension state. Scaling a field
+containing all 118 starts would expose the same paths at all nonzero scales.
+The current channels **as interpreted by existing sampling** cannot replay
+the observed sequence. I stopped at that finding. No encoding, architecture,
+GPU or production changes were attempted. Both repository guards passed
+on the shipped sources on one CPU, three tests each and one existing
+ignored case each.

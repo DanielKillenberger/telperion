@@ -42,3 +42,11 @@ The host rejected fixed spacing and shoulder changes. The
 [local split comparison](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md#local-split-comparison)
 shows the same shared relief scaled by girth at ages 12 and 40. Individual
 incisions are visible up close. Crack development over time remains unproven.
+
+On 31 Dec 2026 the host rejected static extra splits after inspecting all
+four girth sheets at 0810a94d8. Retain them as controls. A disposable
+[CPU strain probe](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md#girth-and-crack-extension-on-a-cpu-patch)
+used six measured radii. Seven of 30 plate interiors divided but the broad
+closed outlines persisted. Existing sampling cannot replay the sequence
+from one fixed height field. This is a proxy, with no claim of growth
+history. The experiment stops before any architecture or production change.
