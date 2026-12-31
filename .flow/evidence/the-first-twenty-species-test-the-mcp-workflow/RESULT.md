@@ -709,3 +709,35 @@ Hold production at five for the host. The outstanding evidence needs
 are the beech fork and organ views, the aspen's per-year section drivers
 and whether a broad cherry can keep the repaired flowers without the
 old limb fault. These are questions for the host, not scheduled runs.
+
+## Kwanzan paired comparison and beech detail · 31 Dec 2026
+
+Local evidence only, pending independent QA. At 06:40 CET the GPU had
+7,478 MiB free, 3% use and no competing benchmark visible. Serial runs
+with two Rayon threads lasted from 06:40:08 to 06:41:28. Released early.
+No fitting, engine changes or expansion beyond five.
+
+The comparison used the 14 fields listed above. Veko is making 1 and
+sora is its copy with only those values from making 2. Both source
+hashes matched the plan. Checked generator source against b223e200f
+and all three painter files against c4b559063. Rebuilt the four original
+QA image sheets from their PNGs and matched their hashes, including
+the blind marks. Reused 11 verified PNGs and the corrected April card.
+The original and repair manifests still verify.
+
+The 24 pairs matched by seed, phase and camera. All six April PNG
+pairs differ. The other 18 pairs match byte for byte, including June,
+July and autumn whole trees on seeds 5–7 and both bare angles on each.
+The April clusters look fuller. The broad crown and green summer leaves
+remain, as does the rounded projection at the first low union on seed 5.
+The flower changes alone did not remove it. The views do not establish
+which structural control caused it.
+
+Beech making 2, seed 5 at 0.72, shows several rounded swellings behind
+a crossing branch on the right. A narrower lens resolves smooth orange
+pear-shaped bodies on thin stalks. The image alone cannot establish
+nut identity or a husk. No change to the prior verdict.
+
+Local files under raw/kw14 include blind/ and beech-blind/ for the
+judge, jobs.jsonl for the inputs and proof.sha256 for verification.
+Code review skipped per owner direction for this evidence-only change.

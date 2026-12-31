@@ -46,3 +46,8 @@ on species_measure exit 1. The Oregon white oak case failed its checks
 but emitted complete measurements, as for the main views. Read the
 completed row separately and retained the failed status. About one
 minute. A measure-only invocation would separate the two outcomes.
+
+31 Dec 2026 · Verifying reuse took about 25 seconds extra because
+the original manifest covered stamped sheets but omitted individual
+PNGs. Replaying the original stamping step matched the hashes. Include
+raw tile hashes in future local manifests to avoid reconstructing them.
