@@ -26,13 +26,23 @@ bounds. The host chose to preserve least() and recognise “up to”, “>”,
 “can surpass” and “more than” directly attached to the supported measure.
 Keep ambiguous cases neutral with the supplied context. See the
 [pilot comparison and checks](../evidence/species-qa-sheets-show-single-measurements-without/RESULT.md).
-Independent Opus QA remains with the host.
 
 31 Dec 2026. Opus QA blocked 6a860f8f6 on quiver tree and argan.
 The host requested compound dimensions and direct less-than bounds.
 The replay also found the equivalent “<” on Norfolk Island pine. The
 formatter uses the existing measurement grammar and checks only the
-attached measure. Independent repeat QA is pending.
+attached measure.
+
+## Outcome QA
+
+31 Dec 2026. Independent Opus 5.6 outcome QA passed at
+`b82fafc936f40d964b18886a6f5fccda43498365`, clearing the prior blocker.
+The host confirmed R1 and R2 are met, ran all 25 tests successfully and
+reproduced both the quiver tree and argan fixes. Each cache set contained
+240 equal-endpoint facts across 191 species. Rain tree “up 30 m”,
+flowering dogwood “About 20 feet or wider” and mopane “sometimes more”
+remain neutral with their original context. The change affects reporting
+only and has no drawing or runtime effects.
 
 ## Friction
 
