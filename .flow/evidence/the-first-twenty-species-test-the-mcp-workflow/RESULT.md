@@ -1221,3 +1221,21 @@ drainage-dependent ~0.35–0.40 (62722ffcea74f6f2.txt) do not establish
 green density. Rupture and crushing strengths are not working stress.
 No matching aspen support for 0.217 m²/cm² or 40 conducting rings
 found in these sources. No new fits, runs, physiology or verdict changes.
+
+### 31 Dec 2026 · Zero-cap preflight stopped before growth
+
+The saved aspen families give rosetteLeafCap 0.0 and 27.885939120408775
+m² respectively. Zero removes the extra apex slots while preserving
+cauline capacity (grow/traits.rs:558–568), but also changes **terminal
+survival**. In b223e200f grow/pass2.rs:476–498, any positive cap lets a
+living main apex renew below the minimum flush if it passes the carbon
+test. At zero, extension capacity below 0.01 m (traits.rs:198) kills
+that terminal even if carbon suffices. This switch is independent of
+the number of extra slots actually filled. Zero also disables rosette
+light distribution (pass2.rs:49–100) and cohort transfer on extension
+(solver.rs:311–348).
+
+A zero comparison would measure the combined response. Whether any
+lelo apex actually encounters the survival difference is unknown.
+Stopped at the host's semantics check. No variant written, seeds run,
+new digests or measurements. Originals and binaries unchanged.
