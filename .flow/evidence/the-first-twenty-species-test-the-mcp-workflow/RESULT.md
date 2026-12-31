@@ -1064,3 +1064,77 @@ split nor the smooth skin supplies four bristly valves. Whether retained
 inner petals could approximate a woody cup while preserving flowering
 is unknown. The cached sources support spines and a woody cup, without
 settling valve count or stalk dimensions.
+
+## Aspen breast-height trace · 31 Dec 2026
+
+**All six saved diameters reproduced exactly.** At the measured edges
+the thicker repair combines higher sapwood demand with more wood
+retained after losing its conducting role. Across 370 committed
+segment-years, bending never raised the pipe result and the primary
+floor never raised it either. No later diameter enlargement was needed
+to reproduce these values.
+
+The existing species_metrics::stems_at_breast found one stem per case.
+Node numbers are local to each final tree. A slash separates the
+proximal and distal segment values where the edge spans two owners.
+The fraction is the distance along the edge to 1.3 m above its ground,
+as a share of the edge. Areas are m². Leaf means the final annual
+solve's supported area, before display culling. Retired means total
+section less conducting sapwood, checked against summed retirement.
+
+| Making, seed | Edge | Fraction | DBH cm | Leaf | Sapwood | Retired |
+|---|---|---:|---:|---:|---:|---:|
+| 1, 5 | 11→12 | .498 | 44.93 | 248.21 | .11438 | .04416 |
+| 1, 6 | 11→12 | .527 | 49.38 | 304.09 | .14013 | .05139 |
+| 1, 7 | 12→18 | .494 | 40.67 | 212.74 / 196.07 | .09804 / .09036 | .03790 / .03360 |
+| 2, 5 | 8→9 | .247 | 52.94 | 326.65 / 326.65 | .15028 / .15028 | .07024 / .06851 |
+| 2, 6 | 10→11 | .859 | 52.57 | 328.31 | .15101 | .06601 |
+| 2, 7 | 8→11 | .030 | 51.72 | 314.35 / 306.59 | .14462 / .14105 | .06571 / .06213 |
+
+### Annual accounting
+
+- Traced both endpoints through conversion by node index and birth
+  identity to nine distinct segment lineages. Followed each from
+  birth (years 4–6) through year 45. A solve ID follows the selected
+  section buffers through proposal selection. Birth rows use the
+  selected trial index and committed key. All commits used the growth
+  path with no subsequent deficit scaling. Every year's retained
+  section matched the previous commit after birth.
+- The solve kept 97.5% of previous sapwood and all prior structural
+  area. It requested supported leaf area divided by 2,170. A positive
+  deficit increased section. No storage deposition. Making 1 applied
+  the full increment. Making 2 applied 0.969199 on established wood
+  and the full first increment. Its final conducting areas fell only
+  .000238–.000279 m² short of demand. At seed 6 the increase in retired
+  area (.01462 m²) even exceeded that in conducting area (.01088 m²).
+- At the pipe section the maximum combined squared moment divided by
+  squared capacity was .75063. Separate maxima were .75055 for wind
+  and .000366 for weight including self-load. These terms combine in
+  the stress check. They are not independent diameter effects.
+- Scale was 1. Interpolating endpoint radii from the final annual
+  sections via sqrt(area / π) reproduced DBH within 1e−14 m, as did
+  the emitted radii. The later tree metric matched the saved values
+  exactly. No claim about bark width or the minimum possible DBH.
+  Different recipes changed multiple traits and which segments crossed
+  1.3 m. These data do not isolate an individual trait or an indirect
+  effect of mechanical loads elsewhere in the tree.
+
+### Local verification
+
+Used git archive of b223e200fb47a37bfd54ec76b59d65a61e7bf9cd and
+regenerated the preset table, identical to the pilot table. Built the
+plain library before adding scratch instrumentation. SHA-256 of the
+plain rlib was 1f0ced5e92d46fc4948461a9287e60d5b0e7a901f8258e996dcf5273aad980a6.
+For each family and seed, the full final Tree debug stream matched
+by SHA-256 across the plain, mapping and annual passes. This tests
+the grown tree in this build, without claiming equivalence of private
+intermediate memory or rendered output. The trace build warned about
+a discarded initial diagnostic tag, overwritten by each commit path.
+
+Local files in raw/aspen5 include build.sh, probe.rs, patch.py, run.py,
+audit.py, audit.txt, per-case result.json and proof.sha256 (66 entries
+verified). Both original input manifests passed. Guarded commands used
+nice +10, CPUs 4 and 6, serially from 07:53 to 07:55:41 CET. Minimum
+available memory 34.6 GiB, zero swap-out and zero peak full PSI avg10
+at the sampled times. No GPU or production changes. Code review skipped
+per owner direction. Aspen remains in repair.
