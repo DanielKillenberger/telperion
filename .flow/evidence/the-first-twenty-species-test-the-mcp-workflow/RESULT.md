@@ -516,13 +516,16 @@ Opus 5.6 judged the blind packets recorded in draft #624 at
 `1670f6a91723f715a4b6134538e0c8a6399182ac`. Provisional acceptance is
 **3/5 after repair**, including hornbeam, against 0/5 first pass.
 Beech has a potentially major unresolved observation. Nothing fatal.
-The four card colour comparisons cleared, with a minor aspen brightness
-difference. Both sets of packets and recipes remain intact.
+The three major card faults cleared on beech, cherry and birch. The
+aspen card still looks brighter green than the May tree, a minor fault.
+Both sets of packets and recipes remain intact.
 
-The judge reported 23 images and four sheets. The repair folders contain
-24 images including the added cherry autumn view. Which image the judge
-did not count is unknown. Do not infer an autumn verdict. The host checked
-the four manifests, painter blob and unchanged crates separately. The
+Opus checked the prior file reads and confirmed **24 repair images and
+four sheets** across beech (5), aspen (6), cherry (7) and birch (6).
+The original batch had 23 images and four sheets. The additional cherry
+image, `autumn.png`, showed acceptable gold with orange-bronze tints.
+Seed 5 still showed a tall central pole and narrow crown. The verdicts
+stand. The host checked the four manifests, painter blob and unchanged crates separately. The
 builder rechecked all four repair manifests and the crates diff against
 b223e200f offline. The evidence commit identifies the record, while
 the native and painter revisions above identify the render inputs.
@@ -661,6 +664,27 @@ petal length and width 15.5 × 13.5 → 19.58 × 17.10 mm, cup 0.24 →
 0.2876 and stamen length 8 → 9.04 mm. Both bloom face colours were
 also adjusted. These are measured differences. No combined recipe
 was generated and the old fork geometry is not cleared for reuse.
+
+### Kwanzan flower-only comparison plan · offline, unrun
+
+The private `raw/cherry-comparison-plan.json` records the original and
+donor SHA-256 values and the 14 differing flower fields at full precision.
+No candidate was assembled. If authorised, compare making 1 with a copy
+of making 1 differing only in the following values from making 2.
+
+- Under `bloom` use droop, lateralFlowering, peduncle, petalCup,
+  petalLength, petalWidth, rachis, spread and stamenLength.
+- Under `material` use bloomFrontRed, bloomFrontGreen, bloomFrontBlue,
+  bloomBackGreen and bloomBackBlue. The back red channel already matches.
+
+Verify the exact difference list before growth. Keep making 1 structure,
+leaf faces, transmission, anthocyanin (0.92), wood and zero fruit set.
+Use identical seeds 5–7, cameras, light, b223e200f generator and c4b559063
+painter in both arms. Check hanging clusters and leaf tone at 0.328,
+summer green at 0.49 and 0.55, and autumn at 0.76. Check the original
+seed 5 swelling separately from the repair's central pole, seed 6
+clearance and seed 7 form. Restoring the first structure may also
+restore its swollen joint. This comparison cannot establish a fix for it.
 
 ### Source and input readiness only · 6–10
 
