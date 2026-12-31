@@ -1,7 +1,7 @@
 //! The leaves on what a cut left of a twig, in the years after it. A stub too
 //! short for a shoot once took a whole one's leaf, drawn as up to millions of
 //! leaves too small to see.
-use super::Solid;
+use super::{budburst::opening, Solid};
 use crate::mesh::{GrowthSession, TreeMesh};
 use crate::over_seeds::{over_seeds, worst_of};
 use crate::pipeline::Detail;
@@ -100,4 +100,30 @@ fn a_cut_oak_bears_leaves_of_its_size() {
 #[test]
 fn a_cut_spruce_bears_needles_of_its_size() {
     holds(Preset::NorwaySpruce);
+}
+
+/// As its buds open an evergreen hangs last summer's leaf, on twigs laid anew:
+/// on a stub as well no more than it has room for. Beech 45 had 176 times its
+/// leaves where last summer's were let be.
+#[test]
+fn a_cut_evergreen_bears_leaves_of_its_size_as_the_buds_open() {
+    let mut family = Preset::EuropeanBeech.parameters();
+    family.traits.wood.leaf_years = 2.;
+    let open = opening(&family.bloom) - family.bloom.phase(0.) + 1e-6;
+    let of = |seed| {
+        let mut family = family.clone();
+        (family.age, family.skeleton.seed) = (10., 40 + seed);
+        let mut tree = GrowthSession::begin(family).unwrap();
+        tree.grow_to(6.).unwrap();
+        let mut leaf = |tree: &GrowthSession, at| mean_leaf(&tree.drawn(at).unwrap());
+        let whole = leaf(&tree, 6.).unwrap();
+        let above = Solid::from_world([0.; 3], 0., &[([0., 1., 0.], [0., -1., 0.])]);
+        tree.cut(&above).unwrap();
+        worst_of((6..10).filter_map(|year| {
+            let at = f64::from(year) + open;
+            tree.grow_to(at).unwrap();
+            leaf(&tree, at).map(|leaf| whole / leaf)
+        }))
+    };
+    over_seeds("a beech of leaves for two years", 12, 3., of).holds(12, 3.);
 }

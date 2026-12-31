@@ -308,7 +308,8 @@ pub(crate) fn axil(
     seat: Vec3,
     adaxial: Vec3,
     leaf: Vec3,
-    mate: f64,
+    // How far its leaf has grown, and how far it has a twin.
+    (grown, mate): (f64, f64),
 ) -> Result<()> {
     let end = &tree.nodes[node as usize];
     let branch = end.branch;
@@ -326,7 +327,8 @@ pub(crate) fn axil(
             tree.nodes[tip.node as usize].identity.birth_order(),
             PRESENCE,
         ),
-    ) * smooth(2. * distal - 0.75);
+    ) * smooth(2. * distal - 0.75)
+        * grown;
     for (side, share) in [(1., fate), (-1., fate * mate)] {
         if share <= 0. {
             continue;

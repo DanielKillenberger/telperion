@@ -42,11 +42,15 @@ mod section;
 #[cfg(feature = "geometry")]
 mod shoulders;
 #[cfg(feature = "geometry")]
+pub(crate) mod twig_joint;
+#[cfg(feature = "geometry")]
 mod vascular;
 #[cfg(all(test, feature = "geometry"))]
 mod vascular_tests;
 #[cfg(feature = "geometry")]
 pub use shoulders::CambialSite;
+#[cfg(feature = "geometry")]
+pub use twig_joint::Joints;
 #[cfg(feature = "geometry")]
 mod stool;
 use crate::catalogue::{bounded, input, value, Blend, Bounds as Rail, Site};
@@ -69,6 +73,8 @@ pub(crate) use build::{
 pub use buttress::{TrunkCollar, MAX_TRUNK_COLLARS};
 #[cfg(feature = "geometry")]
 use chunks::{Layout, Piece};
+#[cfg(all(test, feature = "geometry"))]
+pub(crate) use curve::middle;
 #[cfg(feature = "geometry")]
 #[allow(unused_imports)]
 pub(crate) use curve::{curve, curve_with_extra, traced_with, traced_with_extra};
@@ -83,6 +89,7 @@ pub use curve::{
 pub(crate) use fluting::SurfaceExtra;
 #[cfg(all(feature = "geometry", any(test, feature = "cuts")))]
 pub(crate) use outline::{entered, outline};
+pub(crate) use paths::Paths;
 #[cfg(feature = "geometry")]
 use rings::Resweep;
 #[cfg(all(feature = "geometry", target_os = "linux", target_arch = "x86_64"))]

@@ -278,3 +278,11 @@ Its [record](https://github.com/DanielKillenberger/telperion/blob/master/tests/m
 separates collection failures, engineering inspection and pending independent
 botanical assessment; the rig itself measured the Three.js renderer and is
 retired with that renderer.
+
+### Twig joints
+
+On broad-leaved trees, `/skeleton/twigs/twig/internodeLength` sets the
+typical distance in metres between joints on a shoot. Joints lie closer
+together at the beginning and end of each year's growth. Leaves and their
+axillary flowers sit at joints where there is room. On crowded twigs the
+remaining leaves spread between joints.

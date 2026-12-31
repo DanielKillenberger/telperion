@@ -15,21 +15,32 @@ use telperion_core::{
 /// is as untrue as one too few.
 const LEAST: f64 = 0.98;
 const MOST: f64 = 1.02;
-const AGES: [f64; 5] = [100., 60., 30., 12., 5.];
+/// The ages asked for, and how many trees of each, held to the bar together. A
+/// limb bears its leaf on the mean of many, and a young tree has few: from tree
+/// to tree the share strays by up to .026 at five years and .011 at twelve (one
+/// standard deviation, the pine and the maple), so the mean of these by .005.
+const AGES: [(f64, u32); 5] = [(100., 1), (60., 1), (30., 1), (12., 8), (5., 24)];
 const THREADS: usize = 4;
 
 #[path = "over_seeds/mod.rs"]
 mod over_seeds;
 use over_seeds::{over_seeds, UNDER_ONE};
 
-/// The share drawn of the leaf `id` carries at `age`; none for a palm, whose
-/// fronds stand at its top and not on shoots.
-fn share(id: &str, age: f64) -> Option<f64> {
+/// The share drawn of the leaf that so many trees of `id` carry at `age`; none
+/// for a palm, whose fronds stand at its top and not on shoots.
+fn share(id: &str, (age, trees): (f64, u32)) -> Option<f64> {
     let mut family = presets::by_identity(id).unwrap();
     family.age = age;
-    let tree = executor::grow(&family).unwrap().expansion().unwrap();
-    let leaf = tree.leaf_area().unwrap()?;
-    Some(leaf.drawn * leaf.cover / (leaf.carried * leaf.share))
+    let own = family.skeleton.seed;
+    let (mut drawn, mut carried) = (0., 0.);
+    for more in 0..trees {
+        family.skeleton.seed = own + more;
+        let tree = executor::grow(&family).unwrap().expansion().unwrap();
+        let leaf = tree.leaf_area().unwrap()?;
+        drawn += leaf.drawn * leaf.cover;
+        carried += leaf.carried * leaf.share;
+    }
+    Some(drawn / carried)
 }
 
 #[test]
@@ -63,7 +74,7 @@ fn every_shipped_species_draws_the_leaf_it_carries() {
     let strayed: Vec<_> = told
         .iter()
         .filter(|(.., share)| !(LEAST..=MOST).contains(share))
-        .map(|(id, age, share)| format!("{id} at {age}: {share:.3}"))
+        .map(|(id, (age, _), share)| format!("{id} at {age}: {share:.3}"))
         .collect();
     assert!(
         strayed.is_empty(),

@@ -1,6 +1,7 @@
 //! Topological metadata shared by the two uploads. References are one-based
 //! point offsets. Bit 31 marks a living end. Bit 30 marks a reversed
 //! continuation. GPU point addresses need at most 29 bits (8 words each).
+use super::super::super::twig_joint::{self, Joints, Shoot, LONGEST};
 use super::{plan::hermite, tangent, Curve, CurvePoint, Ring, Vec3};
 use crate::math::{smoothstep, Transcendental};
 
@@ -275,11 +276,11 @@ pub(super) fn strength(a: &CurvePoint, b: &CurvePoint, rho: f64) -> f64 {
 }
 
 // Bound the second derivative of 16 t²(1-t)² (32), its first derivative
-// (3.08), and the phase-modulated scar and lobes. Short windows attenuate
+// (3.08), and the lobes. Short windows attenuate
 // quadratically to cover the cost of compressing the envelope.
 pub(super) fn sag(a: &CurvePoint, b: &CurvePoint, rho: f64) -> f64 {
     let x = 125. * (b.along - a.along).abs();
-    strength(a, b, rho) * (48. + 1.2 * x + 0.16 * x * x)
+    strength(a, b, rho) * (31. + 0.2 * x + 0.004 * x * x)
 }
 
 pub(super) fn shape(
@@ -308,12 +309,98 @@ pub(super) fn shape(
     let axis = (tangent(p) + lateral * (0.19 * dw)).normalized();
     p.normal = (p.normal - axis * p.normal.dot(axis)).normalized();
     p.binormal = axis.cross(p.normal);
-    let (slow, rate) = (p.along * 27.).sin_cos_fixed();
-    let (sn, cs) = (p.along * 103. + 0.8 * slow).sin_cos_fixed();
-    let h = 0.5 + 0.5 * cs;
-    p.radius += 0.1 * w * h * h * h;
-    r.slope += 0.1 * h * h * (dw * h - 1.5 * w * sn * (103. + 21.6 * rate));
     r.form = [w, dw];
+}
+
+/// Which of the places of a joint's rings a shoot takes whose radius is `rho`
+/// errors: each so-manieth.
+fn every(rho: f64) -> usize {
+    1 + usize::from(rho <= twig_joint::FINE)
+}
+
+/// The rings each joint takes there.
+pub(super) fn rings(rho: f64) -> u64 {
+    twig_joint::MARKS.len().div_ceil(every(rho)) as u64
+}
+
+/// The joints of one shoot, and the stretch of a span, in metres along the
+/// wood, on which they show.
+#[derive(Clone, Copy)]
+pub(super) struct Marked {
+    pub law: Joints,
+    pub shoot: Shoot,
+    pub from: f64,
+    pub to: f64,
+}
+
+impl Marked {
+    /// The place `along` the wood as the card has it, a 32-bit float. By it
+    /// both cut the same rings.
+    pub fn held(along: f64) -> f64 {
+        f64::from(along as f32)
+    }
+
+    /// The rings the near mesh is given so that each joint shows its own, on a
+    /// span whose thicker end is `rho` errors in radius.
+    pub fn marks(self, a: &CurvePoint, b: &CurvePoint, rho: f64) -> Vec<f64> {
+        let [start, end] = [a.along, b.along].map(Self::held);
+        let ds = (end - start).max(1e-9);
+        let (from, to) = (self.from.max(start - LONGEST), self.to.min(end + LONGEST));
+        let mut marks = Vec::new();
+        self.law.between(self.shoot, from, to, &mut |joint| {
+            let share = ((joint.at - start) / ds).clamp(0., 1.);
+            let radius = a.radius + (b.radius - a.radius) * share;
+            if joint.shows(radius) {
+                let half = joint.half(radius);
+                let places = twig_joint::MARKS.iter().step_by(every(rho));
+                marks.extend(places.map(|mark| (joint.at + mark * half - start) / ds));
+            }
+        });
+        marks
+    }
+
+    /// Raises the mark of the joint next to `r`, as far as its pixels show it.
+    /// A leaf's scar stands on one side, which is a ring wider by half its
+    /// height and moved by as much. The ring stays level: tilted with the scar's
+    /// flank it would run through the next one.
+    pub fn raise(self, r: &mut Ring, rho: f64) {
+        let p = &mut r.point;
+        let (from, to) = (p.along - LONGEST, p.along + LONGEST);
+        let off = |j: &twig_joint::Joint| (j.at - p.along).abs();
+        let mut near = None;
+        self.law.between(self.shoot, from, to, &mut |joint| {
+            if near.is_none_or(|last| off(&joint) < off(&last)) {
+                near = Some(joint);
+            }
+        });
+        let Some(joint) = near else {
+            return;
+        };
+        let half = joint.half(p.radius);
+        if joint.at - half < self.from || joint.at + half > self.to {
+            return;
+        }
+        let shown = smoothstep(2., 8., rho);
+        let rise = joint.rise(&self.law, p.radius, p.along).map(|v| v * shown);
+        let around = if joint.ring { 1. } else { self.law.paired };
+        let [all, one] = [0.5 + 0.5 * around, 0.5 - 0.5 * around];
+        p.radius += all * rise[0];
+        r.slope += all * rise[1];
+        let (sin, cos) = joint.side.sin_cos_fixed();
+        let side = p.normal * cos + p.binormal * sin;
+        p.centre += side * (one * rise[0]);
+        r.lean = [cos, sin].map(|v| v * one * rise[1]);
+    }
+}
+
+/// How fast a ring moves out at `angle` along the shoot, where its outline
+/// turns by `turn`.
+pub(super) fn leaning(r: &Ring, angle: f64, turn: f64) -> f64 {
+    if r.lean == [0.; 2] {
+        return 0.;
+    }
+    let (s, c) = angle.sin_cos_fixed();
+    r.lean[0] * (c + s * turn) + r.lean[1] * (s - c * turn)
 }
 
 pub(super) fn vertex(r: &Ring, angle: f64, depth: f64) -> (Vec3, Vec3) {
@@ -331,6 +418,7 @@ pub(super) fn vertex(r: &Ring, angle: f64, depth: f64) -> (Vec3, Vec3) {
     let width = radius * oval;
     let turn = deriv / oval + w * (-0.064 * s2 + 0.048 * c3) / radius;
     let slope = (r.slope + dw * f - w * (0.544 * s2 + 0.144 * c3)) * oval;
+    let slope = slope + leaning(r, angle, turn);
     (
         p.centre + radial * width,
         (radial - around * turn - tangent(p) * slope).normalized(),

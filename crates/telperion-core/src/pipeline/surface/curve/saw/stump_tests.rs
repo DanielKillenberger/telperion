@@ -390,7 +390,7 @@ fn grown_through(preset: Preset, age: f64, height: f64, seed: u32) -> usize {
 fn a_stump_grows_on_from_below_its_face() {
     for (preset, age, height, known) in [
         (Preset::SilverBirch, 6.0, 1.0, &[1, 4, 15, 18][..]),
-        (Preset::OregonWhiteOak, 20.0, 3.0, &[2, 9, 20, 22]),
+        (Preset::OregonWhiteOak, 20.0, 3.0, &[2, 9, 22]),
     ] {
         let stump = |seed| {
             let leaves = grown_through(preset, age, height, seed);

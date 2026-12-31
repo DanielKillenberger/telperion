@@ -19,6 +19,8 @@ use crate::{Error, Result};
 mod leaf;
 #[cfg(feature = "geometry")]
 mod limb;
+#[cfg(feature = "geometry")]
+mod seat;
 
 const TAG_LEAF: u64 = 0x4C45_4146;
 /// The turn between shoots that share a stretch of twig: the golden angle.
@@ -112,15 +114,14 @@ impl CarriedSpan {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Length {
     /// Which of the bearer's spans is what stands of it, and what share of its
-    /// `wood` that is, in grown metres; none where it is gone.
+    /// `wood` that is, in grown metres. Where it is gone, the span the saw went
+    /// through right before it, or none.
     pub span: Option<u32>,
     pub stands: f64,
     pub wood: f64,
     /// Where on that span it began and ended, as shares of it: a cut took the
     /// rest, and may have set a joint of the limb elsewhere.
     pub along: [f64; 2],
-    /// Its middle from the foot of its limb, in grown metres, Y up.
-    pub middle: crate::math::Vec3,
     pub weight: f64,
     pub pair_retention: f32,
 }
@@ -131,8 +132,6 @@ pub struct Length {
 pub struct Whole {
     pub lengths: Vec<Length>,
     pub twigs: usize,
-    /// The limb's first node.
-    pub foot: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -141,6 +140,9 @@ pub struct CarriedBearer {
     pub node_idx: usize,
     pub pa: f64,
     pub eff_leaf: f64,
+    /// The light that leaf grew in, from 0 to 1: that of its summer, whatever
+    /// the day, or leaves would come and go as others unfold.
+    pub light: f64,
     pub sd: V3,
     pub spans: Vec<CarriedSpan>,
     /// What bore `eff_leaf`, where a cut of this year took some of it.
@@ -253,10 +255,21 @@ pub fn place_carried_sprays(
         vary: sv,
         pair: canopy.opposite_leaves.clamp(0., 1.),
     };
-    let mut pieces = Vec::new();
-    let mut counts = Vec::new();
-    crate::memory::reserve(&mut counts, crown.bearers.len(), "foliage limbs")?;
-    counts.extend(crown.bearers.iter().map(|b| law.set_out(b, &mut pieces).0));
+    let count = |part: std::ops::Range<usize>| {
+        let (mut pieces, mut counts) = (Vec::new(), Vec::new());
+        crate::memory::reserve(&mut counts, part.len(), "foliage limbs")?;
+        let limbs = crown.bearers[part].iter();
+        counts.extend(limbs.map(|b| limb::seats(law.set_out(b, &mut pieces).0).0));
+        Ok(counts)
+    };
+    // A needle stands along its shoot, a leaf at a joint of it. How the wood
+    // thins hangs on where they were set.
+    let limbs = crown.bearers.len();
+    let share = if coverage.is_some() { 0. } else { 1. - tile };
+    let hand = seat::hand(crown.traits.phyllotaxis_rad);
+    let joints = || seat::Seats::of(tree, share, hand);
+    let (joints, counts) = leaf::beside(limbs, joints, || leaf::counted(limbs, count));
+    let (joints, counts) = (joints?, counts?);
     let budget = counts.iter().fold(0_usize, |n, &c| n.saturating_add(c));
     if budget.saturating_mul(leaves) > canopy.max_instances {
         return Err(Error::ResourceLimit("foliage instance budget"));
@@ -307,13 +320,15 @@ pub fn place_carried_sprays(
                   mut coverage: Option<&mut [f32]>|
      -> Result<()> {
         let b = &crown.bearers[bi];
-        let (use_inst, size) = law.set_out(b, pieces);
+        let (borne, size) = law.set_out(b, pieces);
+        let (use_inst, last) = limb::seats(borne);
         let base_p_eff = traits.fine_planarity(b.pa).clamp(0.0, 1.0);
         let p_eff = if spray_flatten == 0.0 {
             base_p_eff
         } else {
             base_p_eff + spray_flatten * (1.0 - base_p_eff)
         };
+        let rows = &mut seat::Rows::on(b.spans.iter().map(|s| s.node));
         let phi_bearer = if opp > 0.0 {
             unit_f64(key_mix(b.seg_key, TAG_LEAF, 777, 0)) * std::f64::consts::TAU
         } else {
@@ -326,7 +341,7 @@ pub fn place_carried_sprays(
             let shed = !mixed
                 && crown.season_leaf_keep < 1.0
                 && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep;
-            if shed && !budding {
+            if shed && !budding && !joints.joined() {
                 continue;
             }
             // A share keeps the leaves of a shoot one by one: kept or dropped
@@ -334,6 +349,10 @@ pub fn place_carried_sprays(
             let kept =
                 |i: usize| !thinning || unit_f64(key_mix(leaf_key(k, i), 53, 59, 61)) < prefix;
             let omit = shed || !(0..leaves).any(kept);
+            // At joints it still holds its place, so that no other leaf moves
+            // when it falls or is left out.
+            let absent = (shed || omit && !resolve_cohort) && !budding;
+            let passed = absent && !joints.joined();
             let early = thinning
                 && tile <= 0.0
                 && zone == 0.
@@ -341,14 +360,16 @@ pub fn place_carried_sprays(
                 && b.whole().is_none();
             if early {
                 placed.full += leaves * usize::from(!shed);
-                if omit && !budding && !resolve_cohort {
+                if passed {
                     continue;
                 }
             }
             let j = law.stray(k);
+            // The share of its leaf that the limb's last shoot has grown.
+            let grown = if slot + 1 == use_inst { last } else { 1. };
             let pair_idx = slot / 2;
             let pair_mem = slot & 1;
-            let target_w = law.station(slot, use_inst);
+            let target_w = law.station(slot, borne);
             let sp_idx = limb::under(pieces, target_w);
             let piece = pieces[sp_idx];
             let Some(sp) = piece.span.map(|at| &b.spans[at]) else {
@@ -359,20 +380,25 @@ pub fn place_carried_sprays(
             }
             let u_f = unit_f64(k);
             let f_broad_raw = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
+            // What stood past the saw may have borne a leaf at a joint before it.
+            if piece.stands == 0. && !joints.joined() {
+                continue;
+            }
             let [mut start, mut end] = sp.endpoints(tree);
             if piece.along != [0., 1.] {
                 [start, end] = piece.along.map(|share| start.lerp(end, share));
             }
             // A leaf past the cut fell with the wood that bore it.
-            let fell =
-                |at: Vec3| piece.stands < 1. && at.distance(start) > piece.stands * piece.wood;
+            let gone = piece.stands == 0.;
+            let left = piece.stands * piece.wood;
+            let beyond = |at: Vec3| gone || piece.stands < 1. && at.distance(start) > left;
             let span_world = piece.wood;
             // A shoot the saw went through counts by the leaves that stand.
             let sawn = piece.stands < 1.;
             if zone == 0. && !early && !sawn {
                 placed.full += leaves * usize::from(!shed);
             }
-            if zone == 0. && omit && !budding && !resolve_cohort && !sawn {
+            if zone == 0. && passed && !sawn {
                 continue;
             }
             let strat = ((target_w - piece.from) / (piece.to - piece.from).max(1e-9)).clamp(0., 1.);
@@ -388,7 +414,8 @@ pub fn place_carried_sprays(
             } else {
                 f_broad_raw
             };
-            let sized = |shade: f64| (size * shade * j).min(piece.hold) * sc_unit;
+            let unit = grown.sqrt() * sc_unit;
+            let sized = (size * limb::shade(b.light) * j).min(piece.hold) * unit;
             let sky = |at: Vec3| match has_sky {
                 true => tree.sample_sky_visibility(at),
                 false => 1.,
@@ -399,28 +426,43 @@ pub fn place_carried_sprays(
             // spray narrows the same turns to the angle its shoots bank by, so
             // no two of them meet on the way.
             let (mut turn, mut bank) = (0., round * side_sgn);
+            // Where shoots fill one stretch of twig side by side, each stands a
+            // part of a leaf's gap on from the others, by degree, so no two
+            // leaves have one place. The first keeps the leaf at the twig's end.
+            let mut on = (0., 0.);
             // A spray's support is the distance from its first to last peg.
             let (p, mut sc, sky_vis) = if axis_length > 0.0 {
-                let full = sized(piece.shade);
+                let full = sized;
                 let (nth, slots) = (slot.saturating_sub(piece.first), piece.last - piece.first);
-                let rows = slots as f64 * full * axis_length / span_world;
+                // A shoot still growing makes room for itself by degree.
+                let new = if piece.last == use_inst { last } else { 1. };
+                let rows = (slots as f64 - 1. + new) * full * axis_length / span_world;
                 let crowd = (rows - 1.).clamp(0., 1.);
                 // The golden angle, taken the other way round the twig.
                 let about = (nth as f64 * (1. - TURN / std::f64::consts::TAU)).fract();
                 turn = -about * std::f64::consts::TAU * crowd * round * (1. - spray_flatten);
                 bank += crowd * (1. - 2. * about - bank);
+                on = (crowd / leaves as f64, 1. - about);
                 let sc = full * expansion;
                 // The final slot ends at the last peg.
                 let along = match slots {
                     0 | 1 => 1.,
-                    _ => nth as f64 / (slots - 1) as f64,
+                    _ => {
+                        let among = |rest: usize| (nth as f64 / rest.max(1) as f64).min(1.);
+                        let before = if slots == 2 { 1. } else { among(slots - 2) };
+                        before + new * (among(slots - 1) - before)
+                    }
                 };
                 let room = 1.0 - sc * axis_length / span_world;
                 let p = start.lerp(end, room * (f_broad * (1.0 - tile) + along * tile));
                 (p, sc, sky(p))
             } else {
-                let sc = sized(piece.shade) * expansion;
-                let room = (1.0 - elem_y_max * sc / span_world).max(0.);
+                let sc = sized * expansion;
+                // The two leaves of a pair stand across from each other, however
+                // much larger one is.
+                let even = (size * limb::shade(b.light)).min(piece.hold) * sc_unit * expansion;
+                let reach = elem_y_max * (sc + opp * (even - sc));
+                let room = (1.0 - reach / span_world).max(0.);
                 let p = start.lerp(end, f_broad * (1.0 - tile) + room * strat * tile);
                 (p, sc, sky(p))
             };
@@ -438,28 +480,29 @@ pub fn place_carried_sprays(
                 sc *= 1. - 0.55 * tuft;
                 p = p.lerp(end, tuft * 0.55);
             }
-            if leaves == 1 && fell(p) {
-                continue;
-            }
-            // The leaves of a shoot of this size that the saw left.
-            let standing = |sc: f64| match sawn && shoot.seats().next().is_some() {
-                true => {
-                    let on = (end - start).normalized() * (axis_length * sc);
-                    let seats = shoot.seats();
-                    seats.filter(|seat| !fell(p + on * seat.along)).count()
-                }
-                false => leaves,
-            };
-            if zone == 0. && sawn {
-                placed.full += standing(sc) * usize::from(!shed);
-                if omit && !budding && !resolve_cohort {
+            let along = |seat: f64| seat + on.0 * (on.1 - seat);
+            // Leaves in two ranks keep them.
+            let free = 1. - p_eff;
+            let (mut about, mut node) = (0., sp.node);
+            // What a shaded crown sheds hangs on the height it was set at.
+            let height = p.y;
+            let single = shoot.seats().next().is_none();
+            if single {
+                let Some(seat) = joints.seat(rows, sp.node, p, true) else {
+                    continue;
+                };
+                if leaves == 1 && !seat.joint && beyond(p) {
                     continue;
                 }
+                (p, about, node) = (seat.at, seat.turn, seat.node);
             }
+            // The leaves of a shoot are counted one by one where some may be gone.
+            let one_by_one = (zone > 0. || sawn) && coverage.is_none();
+            let counted = usize::from(one_by_one && !shed);
             if zone > 0. {
                 let basal = crate::pipeline::foliage::shoot::basal(
                     zone,
-                    p.y,
+                    height,
                     b.seg_key as u32,
                     slot as u32,
                 );
@@ -467,10 +510,12 @@ pub fn place_carried_sprays(
                     continue;
                 }
                 sc *= basal;
-                placed.full += standing(sc) * usize::from(!shed);
-                if omit && !budding && !resolve_cohort {
-                    continue;
-                }
+            }
+            if single {
+                placed.full += leaves * counted;
+            }
+            if absent && (single && !joints.joined() || coverage.is_some()) {
+                continue;
             }
             // Farthest retained peg, as a fraction of its bearing chord.
             // Stop here during preflight, before building any instance.
@@ -519,13 +564,14 @@ pub fn place_carried_sprays(
                     normal,
                     tuft,
                 };
-                let frame = twig.leaf(p, to_yup(side), k, canopy);
+                let side = seat::about(to_yup(side), tangent, about * free);
+                let frame = twig.leaf(p, side, k, canopy);
                 if let Some(buds) = &mut placed.axils {
                     let [_, y, z] = frame;
-                    crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, z, y, 0.)?;
+                    crate::pipeline::foliage::axil(tree, buds, node, k, p, z, y, (grown, 0.))?;
                 }
-                if !omit || resolve_cohort {
-                    placed.put(p, frame, sc, k, sp.node, sky_vis, (shed, omit));
+                if !absent && (!omit || resolve_cohort) {
+                    placed.put(p, frame, sc, k, node, sky_vis, (shed, omit));
                 }
                 continue;
             }
@@ -546,14 +592,28 @@ pub fn place_carried_sprays(
             let (x_ax, z_ax) = (x_base * cb + z_base * sb, z_base * cb - x_base * sb);
             if let Some(buds) = &mut placed.axils {
                 // A shoot carries its first leaf pair across local X.
-                let first = shoot.seats().next().map_or(0., |s| s.along);
-                let seat = p + tangent * (first * axis_length * sc);
-                crate::pipeline::foliage::axil(tree, buds, sp.node, k, seat, z_ax, x_ax, opp)?;
+                let first = shoot.seats().next().map_or(0., |s| along(s.along));
+                let own = p + tangent * (first * axis_length * sc);
+                let seat = joints.seat(rows, sp.node, own, false);
+                if let Some(seat) = seat.filter(|seat| seat.joint || !beyond(own)) {
+                    let (node, at) = (seat.node, seat.at);
+                    crate::pipeline::foliage::axil(
+                        tree,
+                        buds,
+                        node,
+                        k,
+                        at,
+                        z_ax,
+                        x_ax,
+                        (grown, opp),
+                    )?;
+                }
             }
-            if omit && !resolve_cohort {
+            let hidden = absent || omit && !resolve_cohort;
+            if hidden && (single || counted == 0 && !joints.joined()) {
                 continue;
             }
-            if leaves == 1 && shoot.seats().next().is_none() {
+            if leaves == 1 && single {
                 let frame = [x_ax, tangent, z_ax];
                 placed.put(p, frame, sc, k, sp.node, sky_vis, (shed, omit));
                 continue;
@@ -564,33 +624,38 @@ pub fn place_carried_sprays(
                 tuft,
             };
             for (i, seat) in shoot.seats().enumerate() {
-                let at = p + tangent * (seat.along * axis_length * sc);
+                let own = p + tangent * (along(seat.along) * axis_length * sc);
                 let side = x_ax * seat.side.x + tangent * seat.side.y + z_ax * seat.side.z;
                 let omit = shed || !kept(i);
-                if fell(at) {
+                let Some(stood) = joints.seat(rows, sp.node, own, true) else {
+                    continue;
+                };
+                if !stood.joint && beyond(own) {
                     continue;
                 }
-                if omit && !resolve_cohort {
+                placed.full += counted;
+                if absent || omit && !resolve_cohort {
                     continue;
                 }
+                let seat::Seat { node, at, turn, .. } = stood;
                 let key = leaf_key(k, i);
+                let side = seat::about(side, tangent, turn * free);
                 let frame = twig.leaf(at, side, key, canopy);
                 let size = sc * seat.size;
-                placed.put(at, frame, size, key, sp.node, sky_vis, (shed, omit));
+                placed.put(at, frame, size, key, node, sky_vis, (shed, omit));
             }
         }
         Ok(())
     };
-    let bearers = 0..crown.bearers.len();
     let placed = if coverage.is_some() {
         let mut placed = empty(total_inst)?;
         let mut scratch = Vec::new();
-        for bi in bearers {
+        for bi in 0..limbs {
             bearer(bi, &mut placed, &mut scratch, coverage.as_deref_mut())?;
         }
         placed
     } else {
-        leaf::in_parts(bearers, full_inst, |part| {
+        leaf::in_parts(&counts, full_inst, |part| {
             let own = counts[part.clone()].iter().sum::<usize>() * leaves;
             let own = (own as f64 * prefix.min(1.) * 1.05).ceil() as usize + 16;
             let mut placed = empty(own.min(total_inst))?;
@@ -624,8 +689,12 @@ pub fn place_carried_sprays(
 }
 
 #[cfg(all(test, feature = "geometry"))]
+mod borne_tests;
+#[cfg(all(test, feature = "geometry"))]
 mod organic_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod pose_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod tiling_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod turn_tests;

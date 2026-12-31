@@ -3,6 +3,7 @@
 use super::*;
 use crate::{
     over_seeds::{over_seeds, worst_of},
+    pipeline::surface::{curve, middle, CurvePoint},
     pipeline::{
         clothe, drawn, foliage::Axil, skeleton, stage, FieldRequest, GrowInput, Inputs, Request,
     },
@@ -175,13 +176,27 @@ fn the_pose_rows_leave_every_petiole_on_its_twig() {
         let (tree, _, placed, owners) = crate::foliage::recorded(|| leaves(&f, &tree));
         let step = placed.reference.step().length();
         let mut off = 0_f64;
+        let wood = curve(&tree, 1., &f.surface).unwrap();
+        // The wood drawn on the way to each node.
+        let spans = wood.runs.iter().flat_map(|r| wood.run_points(r).windows(2));
+        let key = |at: Vec3| [at.x, at.y, at.z].map(|v| (v * 1e7).round() as i64);
+        let mut ways = std::collections::HashMap::<_, Vec<_>>::new();
+        for w in spans {
+            ways.entry(key(w[1].centre)).or_default().push(w);
+        }
         for (i, &node) in owners.iter().enumerate() {
-            let tip = &tree.nodes[node as usize];
-            let foot = tree.nodes[tip.parent.unwrap() as usize].position;
-            let along = tip.position - foot;
-            let at = placed.laid(i) - foot;
-            let share = (at.dot(along) / along.length_squared()).clamp(0., 1.);
-            off = off.max((at - along * share).length());
+            let at = placed.laid(i);
+            let ways = &ways[&key(tree.nodes[node as usize].position)];
+            let far = |w: &&[CurvePoint]| {
+                let on = |k: usize| middle(&w[0], &w[1], k as f64 / 64.);
+                let to = |k: usize| {
+                    let (from, way) = (on(k), on(k + 1) - on(k));
+                    let share = (at - from).dot(way) / way.length_squared();
+                    at.distance(from + way * share.clamp(0., 1.))
+                };
+                (0..64).map(to).fold(f64::MAX, f64::min)
+            };
+            off = off.max(ways.iter().map(far).fold(f64::MAX, f64::min));
         }
         assert!(off <= step, "a petiole {off} m off its twig");
         let scales = placed.leaves.iter().map(|&l| placed.reference.scale(l));

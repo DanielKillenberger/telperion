@@ -835,7 +835,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "twigs": {
           "twig": {
             "diameter": 0.005,
-            "internodeLength": 0.008,
+            "internodeLength": 0.02,
             "stationsPerInternode": 1
           }
         }
@@ -2326,7 +2326,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "twigs": {
           "twig": {
             "diameter": 0.005,
-            "internodeLength": 0.02,
+            "internodeLength": 0.03,
             "stationsPerInternode": 1
           }
         }
@@ -3320,7 +3320,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "twigs": {
           "twig": {
             "diameter": 0.003,
-            "internodeLength": 0.06,
+            "internodeLength": 0.02,
             "stationsPerInternode": 1
           }
         }

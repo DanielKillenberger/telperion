@@ -280,11 +280,14 @@ fn sun_vs_shade_leaf_allometry_scales_monotonically_and_conserves_optical_area()
         let built = pipeline::build(&family, req).expect("build");
         let inst = &built.outputs.leaves.as_ref().expect("leaves").instances;
 
-        // The same crown with its sky_light cleared: every leaf the same size
-        // but for its own stray, and so another number of them.
+        // The same crown with its light cleared: every leaf the same size but
+        // for its own stray, and so another number of them.
         let mut baseline_tree = built.skeleton.tree.clone();
         baseline_tree.sky_light = None;
         baseline_tree.sky_visibility.clear();
+        let crown = baseline_tree.carried.as_mut().expect("limbs with leaf");
+        // Half lit is the light that leaves a leaf its species' size.
+        crown.bearers.iter_mut().for_each(|b| b.light = 0.5);
         let base_out = pipeline::from_tree(&family, &mut baseline_tree, req, 0.0).expect("base");
         let base_inst = &base_out.leaves.as_ref().expect("base leaves").instances;
 

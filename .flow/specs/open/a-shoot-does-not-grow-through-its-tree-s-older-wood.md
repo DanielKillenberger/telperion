@@ -11,7 +11,7 @@ A young shoot that meets a limb of its own tree does not come out on the other s
 
 ## What was seen on 30 Dec 2026
 
-**On a stump.** Found while the cut tests were asked of 24 seeds (`a-cut-holds-on-every-seed`). Four trees grow something through their own sawn face in the three years after the cut, level across the lower stem: silver birch seeds 4 and 15, Oregon white oak seeds 2 and 22. Measured along the stem's own lean, birch 1 and 18 and oak 9 and 20 join them; on oak 20 it is a shoot 5 mm thick that runs through the outermost tenth of the stem, 1 cm under the face.
+**On a stump.** Found while the cut tests were asked of 24 seeds (`a-cut-holds-on-every-seed`). Four trees grow something through their own sawn face in the three years after the cut, level across the lower stem: silver birch seeds 4 and 15, Oregon white oak seeds 2 and 22. Measured along the stem's own lean, birch 1 and 18 and oak 9 and 20 join them; on oak 20 it is a shoot 5 mm thick that runs through the outermost tenth of the stem, 1 cm under the face. Since leaves stand at joints, oak 20 is off the test's list: the test counts leaves in the stem, and the one there moved to a joint outside it. The shoot itself was not changed.
 
 In the picture of the birch a pencil-thin, leafy shoot stands upright near the middle of the pale face, with nothing at its foot: it began on a side of the stem below the face, ran up inside the wood and came out through the cut. Beside it stands an ordinary side shoot that left the stem at its rim, as it should.
 
