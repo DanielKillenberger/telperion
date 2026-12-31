@@ -62,3 +62,5 @@ A twig seen close shows where its leaves sit: a narrow ring at each joint, and t
 
 - A flower stayed on bark a saw had taken, where the plane passed just under the fork a limb leaves from. Master had the fault too. It is repaired here, in `left_by_the_saws`.
 - How a shoot of one internode bends at its foot is a spec of its own, `a-shoot-of-one-internode-bends-at-its-joint` (it was R8 here; host, 30 Dec 2026).
+
+The [31 December recovery](../evidence/a-twig-s-leaves-stand-at-its-joints-and-the-joints-show/RECOVERY.md) records the join with whole leaves and crowded twigs and checks the maker readings against the new joint spacing.
