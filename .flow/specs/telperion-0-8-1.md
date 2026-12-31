@@ -25,3 +25,7 @@ Daniel requested preparation on 31 Dec 2026. npm latest and master package versi
 ## Open Questions
 
 Daniel decides release approval after seeing the candidate.
+
+## Evidence
+
+[Release inventory, package checks and outstanding gates](../evidence/telperion-0-8-1/RESULT.md). The host records final checks and independent QA against the clean candidate. Filing this spec grants no release approval.
