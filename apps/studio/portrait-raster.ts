@@ -210,13 +210,17 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
   const kept = Math.min(1, Math.max(0, family.traits.wood.leafYears - 1));
 
   // A lit disc, with sub-pixel twigs and leaves widened to survive downsampling.
-  function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number, wood = false) {
+  function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number, wood = false, solid = r) {
     for (let j = Math.max(0, Math.ceil(y-r)); j <= y+r && j <= ground; j++) {
       for (let i = Math.max(0, Math.ceil(x-r)); i <= x+r && i < size; i++) {
         const index = j * size + i;
         const dx = i-x, dy = j-y;
-        if (depth[index] >= z || dx*dx + dy*dy > r*r) continue;
-        depth[index] = z;
+        const distance2 = dx*dx + dy*dy;
+        if (depth[index] >= z || distance2 > r*r) continue;
+        // A twig widened for continuity only fills blank pixels outside its
+        // actual radius. Leave those pixels open to later leaves and wood.
+        if (distance2 <= solid*solid) depth[index] = z;
+        else if (pixels[4 * index + 3]) continue;
         // A low warm sun from the left and cool skylight in the shade.
         // The old cards lift every leaf to stand out against black.
         const shade = light * (1 - 0.18 * (dx + dy) / r);
@@ -250,7 +254,8 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
       const radius = v[i + 4] * (1 - t) + v[i + 3] * t;
       const y = from[1] + t * dy;
       dab(cx + (from[0] + t * dx) * scale, cy - y * scale, from[2] + t * dz,
-        Math.max(dusk ? .16 : .57, radius * scale), palette.wood(radius, y - v[1]), 1.18, true);
+        Math.max(dusk ? .16 : .57, radius * scale), palette.wood(radius, y - v[1]), 1.18, true,
+        dusk ? undefined : radius * scale);
     }
   }
 
@@ -337,8 +342,7 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
       const length = shape.length * growth;
       const steps = Math.ceil(length * scale);
       const projected = shape.width * pixels * Math.abs(face[2]);
-      // Start at one pixel of area on cards, like the thinnest twig.
-      const radius = bloom && !dusk ? 1.1 : Math.sqrt(((dusk ? .28 : 1) + .55 * projected) / Math.PI);
+      const radius = bloom && !dusk ? 1.1 : Math.sqrt((.28 + .55 * projected) / Math.PI);
       for (let k = 0; k < steps; k++) {
         const along = length * k / steps;
         dab(cx + (x + along * axis[0]) * scale, cy - (y + along * axis[1]) * scale, z + along * axis[2],
