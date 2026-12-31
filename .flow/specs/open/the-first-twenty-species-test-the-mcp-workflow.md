@@ -24,3 +24,9 @@ Daniel approved the parallel launch plan 31 Dec 2026. Astra builds, Opus perform
 ## Open Questions
 
 None before starting. Escalate product choices to host.
+
+## Pilot evidence
+
+[Inputs, engine revisions and deferred species](../../evidence/the-first-twenty-species-test-the-mcp-workflow/RESULT.md).
+The host selected the 20 Studio starts and b223e200f for the first hornbeam,
+with learning in an isolated cache. Opus QA precedes any expansion.
