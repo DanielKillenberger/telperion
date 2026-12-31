@@ -14,6 +14,8 @@ Daniel, 31 Dec 2026, flagged the time spent verifying 0.8.1. Reduce time spent i
 - **R2 [inferred]** Remove redundant work first. Verify a speedup beyond noise with interleaved quiet runs on both backends. Report medians, ranges, CPU, peak memory and desktop impact. Report full time when measured.
 - **R3 [inferred]** Preserve all seven species and age cases, ten seeds each per backend, all views, steps, resolution, precision, error checks and assertions. Compare readings directly with the baseline. Verify failure propagation and isolation by input and commit.
 
+- **R4 [inferred]** Primary target for an actual generator parameter change is under ten minutes combined wall time for WebGL and WebGPU, with all 140 readings fresh and zero saved-reading hits. Time full commands including builds, setup and judgment on the same resources. Pin a valid changed parameter that affects the measured trees, verify it reaches the built engine, and compare baseline and optimized on the same changed input. Keep original coverage and error detection. Report repeat gains separately. A faster subset or a cache hit does not meet this target. After a miss, profile the remaining dominant work and continue.
+
 ## Boundaries
 
 Test harness only. No product changes, cross-backend image reuse, weakened checks, desktop settings, queues or parallel GPU jobs. Heavy work after 0.8.1 by host assignment. No merge, deployment or release.
