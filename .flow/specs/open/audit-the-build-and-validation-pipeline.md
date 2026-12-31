@@ -25,3 +25,7 @@ Daniel requested a full audit on 31 Dec 2026. The host chose Astra 6.3 for throu
 ## Open Questions
 
 None for initial inventory.
+
+## Evidence
+
+[Phase 1 inventory and proposed measurements](../../evidence/audit-the-build-and-validation-pipeline/RESULT.md). Workload approval, measurement validation and independent QA remain open.
