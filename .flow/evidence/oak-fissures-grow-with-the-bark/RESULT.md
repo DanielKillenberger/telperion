@@ -366,3 +366,74 @@ the observed sequence. I stopped at that finding. No encoding, architecture,
 GPU or production changes were attempted. Both repository guards passed
 on the shipped sources on one CPU, three tests each and one existing
 ignored case each.
+
+## Primary cell boundary ablation
+
+The host rejected the strain overlay. It stopped at the original cell edges
+and therefore kept their outlines. For this independent CPU test I started
+from the unmodified Oregon white oak inputs and held the patch, exposure
+and lighting fixed. Each variant passed through the existing 1024² CPU
+bake, including erosion, normals, cavity and the mip chain. Each produced
+the existing pair of RGBA8 map formats. The grayscale diagnostic combines the decoded
+normal under one oblique light, cavity and detail channels. It shows the
+tile in texture coordinates without perspective, tree geometry or parallax.
+
+The primary boundary contribution here is the weighted pri_plateau minus
+the weighted pri_slit and undercut_pocket in synthesize_height. The isolated
+view uses that height alone with the other first-pass channels zeroed.
+The removal view subtracts just that contribution. Two independent controls
+remove plate_h alone, then the grain contribution to height and the grain,
+threads and fray contributions to the fibre signal together. The latter
+retains micro-relief and flecks. Other cell-dependent terms such as plate
+lift, terraces, cross checks and the gate on secondary ridges remain in the
+removal and replacement views.
+
+The replacement evaluates the same plateau, slit and undercut profiles at
+the existing tension_line distance. This is the absolute value of spine
+plus 0.26 times forks_meso plus 0.18 times oblique_crack. The existing
+fracture_var fades the profile from crest level to full depth, interrupting
+the line. No overlay from either earlier probe participates. This is one
+test of that field, with no parameter sweep.
+
+[Six complete tiles](ab-full.jpg) · [Matched 460 × 460 crop at (390, 265)](ab-patch.jpg)
+
+**Recommendation to the host: reject this replacement as it stands.**
+The top centre panel isolates the long inflated faces. Removing secondary
+relief or grain leaves them in place. Removing the primary contribution
+weakens them, yet a faint network remains in the top right panel. The
+bottom right loses much of the inflated shape and avoids the parallel
+scratches seen in the strain trial. Grain survives, but a broad dark bend
+crosses the lower right of the crop and large, relatively flat faces remain.
+The directional field is interrupted by its fade. It does not guarantee
+open paths or eliminate the other signals tied to the primary cells.
+
+I rechecked the two Oregon State photos linked above. In quga505, narrow
+short splits repeatedly branch off the longer seams. In quga27 the old
+tree has distinct pale blocks with smaller fractures and mottled edges.
+The replacement trades some of the rounded blocks for wide, winding
+trenches and still lacks the variation in edge size visible in both
+photos. This is a comparison of shapes only. The photos and tile do not
+have matched physical scales or light.
+
+Height in A.z, measured over each complete baked tile in 8-bit code values.
+Standard deviation at mips 4 and 5 measures coarse variation after filtering
+to 64² and 32². It does not measure the placement of that relief.
+
+| Condition | Mean, mip 0 | SD, mip 0 | SD, mip 4 | SD, mip 5 |
+|---|---:|---:|---:|---:|
+| Stock | 101.27 | 52.99 | 44.80 | 35.86 |
+| Primary boundary alone | 111.58 | 52.12 | 44.66 | 34.75 |
+| Without primary boundary | 117.53 | 27.61 | 23.48 | 20.15 |
+| Without secondary relief | 103.32 | 53.35 | 45.59 | 36.61 |
+| Without grain and fibres | 101.20 | 52.99 | 44.80 | 35.86 |
+| Directional replacement | 145.36 | 51.09 | 44.98 | 38.62 |
+
+The replacement retains coarse variation but moves mean height by 44.09
+codes. That offset could affect apparent depth on the rendered surface.
+Its horizontal and vertical height wrap differences ranked at the 49.5th
+and 82.9th percentiles of all corresponding boundaries. I saw no straight
+wrap seam. The existing packed outputs can express this one static field.
+The test proves neither a growth history nor the appearance on a curved
+trunk. Both repository guards passed with three tests and one existing
+ignored case each. Only the disposable CPU copy ran. No GPU, production
+or architecture changes.

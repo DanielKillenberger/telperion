@@ -50,3 +50,10 @@ used six measured radii. Seven of 30 plate interiors divided but the broad
 closed outlines persisted. Existing sampling cannot replay the sequence
 from one fixed height field. This is a proxy, with no claim of growth
 history. The experiment stops before any architecture or production change.
+
+On 31 Dec 2026 the host rejected the additive strain overlay because it
+retained the original boundaries. The independent
+[primary boundary ablation](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md#primary-cell-boundary-ablation)
+isolates the inflated faces. A directional replacement fits the existing
+bake format and retains coarse variation, but raises the mean height and
+leaves broad trenches. The recommendation is to keep it out of production.
