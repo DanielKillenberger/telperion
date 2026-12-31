@@ -26,7 +26,8 @@ Test-only changes. No gate configuration, deadline, budget, key or receipt edits
 The [matched trials](../evidence/the-drawing-tests-grow-each-bare-birch-once/RESULT.md)
 found 24 duplicate growths and 80 repeated reductions. The host kept both
 changes on the measured cost of those operations. Whole-test timing ranges
-overlap. The gate and independent QA remain open.
+overlap. The unchanged gate passed 775 tests at 759 of 1,020 processor seconds.
+Independent QA remains open. This run establishes no result for #615.
 
 ## Friction
 

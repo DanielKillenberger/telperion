@@ -67,4 +67,14 @@ Probe peak KiB original → changed was 492276 → 507920 for walk,
 ## Checks
 
 Both Rust guards passed three checks each, with one existing helper ignored
-in each. rustfmt and git diff --check passed. Drawing gate pending.
+in each. rustfmt and git diff --check passed.
+
+On 31 Dec 2026 at 08:23–08:33 CET both guards passed again on
+`3f95efb0b68f38d75ff5d61738015b2898bb25f9`. With 7,558 MiB free at
+preflight and GATE_MIB unset, unchanged `python3 scripts/gate.py` ran
+all 14 parts, 775 passed, exit 0. It reported 822 s summed across parts
+and 759 of 1,020 processor seconds. Walk ran in 25.372 s and glide in
+40.739 s under the gate's concurrency. No comparison against a different
+branch, release claim or assignment of gate headroom to this change
+follows from that run. The subsequent documentation commit changes no
+test input.
