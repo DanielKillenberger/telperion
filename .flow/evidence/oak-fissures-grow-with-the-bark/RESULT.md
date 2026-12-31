@@ -437,3 +437,66 @@ The test proves neither a growth history nor the appearance on a curved
 trunk. Both repository guards passed with three tests and one existing
 ignored case each. Only the disposable CPU copy ran. No GPU, production
 or architecture changes.
+
+## Narrow fissures on the primary network
+
+Opus 5.6 returned **BLOCKED** at `5ce9eca51f2aee99d18e26892bb77d3aeca249a0`.
+The host rejected all materials tried through that revision. The earlier
+focus on eliminating closed outlines was misplaced. The old Oregon white
+oak in quga27 has closed blocks. The comparison here uses that photograph
+for block shape, quga505 for broken seams and the private right-hand detail
+for relief and edges.
+
+The previous shoulder experiment left a two-stage rise on the face, a
+fixed slit profile and the undercut. I reproduced those equations in the
+CPU patch alongside stock and the earlier removal control. The new test
+starts with the primary boundary removed. It restores only a groove on
+the stock network. The primary contribution is level outside the groove.
+Grain, secondary relief, edge tear, cross checks and the other remaining
+signals are unchanged, so the final face still has surface detail.
+
+For this one disposable test, the groove weight falls by smoothstep
+from one on the seam to zero at a width of 0.05 to 0.125 in pri_edge
+coordinates. The existing fracture_var interpolates that width and
+the depth multiplier from 0.52 to 1, applied to 0.55 height units.
+The original pri_edge already includes local opening and tear. No new
+row, channel or network was added. A single constant offset applied to
+the trial's first-pass tile before erosion restores the stock mean. It
+does not rescale the distribution. This is a CPU diagnostic calibration.
+
+[Full tile](narrow-full.jpg) · [Matched crop](narrow-patch.jpg)
+
+The new condition is at bottom right. The stock and removal control
+grayscale images repeat byte for byte from the previous CPU diagnostic.
+The bottom left reproduces the earlier fixed shoulder in this same
+diagnostic lighting. These are filtered CPU bake results on a plane.
+
+**Recommendation to the host: keep the new condition out of production.**
+The faces look flatter than stock and retain grain. There are no added
+directional trenches. The width changes are subtle beside the fixed shoulder.
+At the central fork in the crop the groove still reads as a smooth bevel
+with a continuous bright rim. The mature quga27 blocks are generally
+shorter and more irregular. The narrow seams in quga505 break up and join
+one another in shorter runs. The relief reference shows more ragged edge
+detail than this test. Closure itself is compatible with mature oak.
+
+Raw mean height moved from −0.1214001 to stock's −0.0985399 with a uniform
++0.0228602 adjustment before filtering. The resulting A.z mean stayed
+within 0.18 code values of stock. More than twice as many samples reached
+the floor. The variable groove recovered about half the mip 4 variation
+lost when removing the primary boundary, leaving it 25% below stock.
+The fixed shoulder kept more coarse variation but raised mean height.
+
+| CPU bake | Mean | P5 / P25 / P50 / P75 / P95 | At zero | SD mip 0 / 2 / 4 / 5 |
+|---|---:|---|---:|---|
+| Stock | 101.27 | 13 / 57 / 108 / 142 / 180 | 1.424% | 52.99 / 52.08 / 44.80 / 35.86 |
+| No primary | 117.53 | 68 / 103 / 120 / 136 / 159 | 0.037% | 27.61 / 27.03 / 23.48 / 20.15 |
+| Fixed shoulder | 134.93 | 21 / 108 / 150 / 175 / 206 | 0.765% | 56.75 / 54.84 / 43.12 / 32.70 |
+| Variable groove | 101.09 | 10 / 75 / 109 / 132 / 162 | 3.018% | 43.95 / 42.50 / 33.62 / 26.11 |
+
+Mean and percentiles are over the full 1024² A.z map, in 8-bit codes.
+At 255 the fixed shoulder had 0.019% of samples and the others rounded
+to 0.000%. The new groove's horizontal and vertical wrap differences
+ranked at the 84.5th and 78.4th percentiles. Both repository guards
+passed on shipped sources, three tests and one existing ignored case
+each. No GPU or production change. The host has both sheets for judgment.

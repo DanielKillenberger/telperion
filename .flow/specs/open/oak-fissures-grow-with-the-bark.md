@@ -57,3 +57,15 @@ retained the original boundaries. The independent
 isolates the inflated faces. A directional replacement fits the existing
 bake format and retains coarse variation, but raises the mean height and
 leaves broad trenches. The recommendation is to keep it out of production.
+
+On 31 Dec 2026 Opus 5.6 returned **BLOCKED** at
+`5ce9eca51f2aee99d18e26892bb77d3aeca249a0`. The host rejected every
+material tested through that head. The host clarified that mature Oregon
+white oak also has closed blocks. Judge block shape against quga27, broken
+seams against quga505 and relief and edge detail against the right half of
+the private bark reference. A closed outline by itself is no defect.
+
+A separate [variable-width fissure test](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md#narrow-fissures-on-the-primary-network)
+removed the shoulder and restored a narrow groove on the original network.
+The packed height mean stayed near stock, but coarse variation fell by
+25% at mip 4. The host has the matched tile and crop for judgment.
