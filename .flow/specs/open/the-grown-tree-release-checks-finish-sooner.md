@@ -6,7 +6,7 @@ after: [the-grown-trees-steps-are-measured-in-parts-of-ten-minutes]
 
 ## Goal
 
-Daniel, 31 Dec 2026, flagged the time spent verifying 0.8.1. Reduce time spent in the grown-tree three.js release checks. Separate 0.8.2 follow-up without delaying 0.8.1.
+Daniel, 31 Dec 2026, flagged the time spent verifying 0.8.1. Reduce time spent in the grown-tree three.js release checks. Rebuild the grown-tree validation harness from first principles on a separate branch. Daniel redirected compute from 0.8.1 to this work on 31 Dec 2026.
 
 ## Acceptance Criteria
 
@@ -18,11 +18,13 @@ Daniel, 31 Dec 2026, flagged the time spent verifying 0.8.1. Reduce time spent i
 
 ## Boundaries
 
-Test harness only. No product changes, cross-backend image reuse, weakened checks, desktop settings, queues or parallel GPU jobs. Heavy work after 0.8.1 by host assignment. No merge, deployment or release.
+Test harness only. No product changes, cross-backend image reuse, weakened checks, desktop settings, queues or parallel GPU jobs. Heavy work now by host assignment. No merge, deployment or release.
 
 ## Decision Context
 
 tests/browser/three-steps.mjs and three-steps.page.mjs run 140 readings and tile high-resolution references. The first three 40-year spruce WebGL readings took 172, 69 and 72 seconds. Stage attribution remains unknown. No growth, parameter or seed changes. Astra 6.3 for implementation, Opus 5.6 for results per Daniel. Record proof under .flow/evidence/the-grown-tree-release-checks-finish-sooner/RESULT.md.
+
+On 31 Dec 2026 the host froze the disposable spruce needle width edit from 1.50 to 1.51 mm against 677392a7d. Include the first rebuild. Measure growth, drawing, synchronization, transfers and comparison before selecting the replacement design. Keep 0.8.1 incomplete until verified.
 
 ## Open Questions
 
