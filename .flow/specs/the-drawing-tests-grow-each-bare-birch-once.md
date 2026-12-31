@@ -21,6 +21,15 @@ Test-only changes. No gate configuration, deadline, budget, key or receipt edits
 
 31 Dec 2026. #615 passed all 775 assertions but used 1,027 of 1,020 processor seconds. Its new collider routine has no identified drawing-test caller. The bare birch test took 34.2 elapsed seconds and constructs two subjects from identical families per seed. Glide took 56.6 seconds and repeats the near-to-bare reduction for every blend. The avoidable cost is unknown. Astra measures and implements. Opus checks outcome and proof preservation.
 
-## Open Questions
+## Result
 
-How much of the measured cost is avoidable?
+The [matched trials](../evidence/the-drawing-tests-grow-each-bare-birch-once/RESULT.md)
+found 24 duplicate growths and 80 repeated reductions. The host kept both
+changes on the measured cost of those operations. Whole-test timing ranges
+overlap. The gate and independent QA remain open.
+
+## Friction
+
+The first timing harness stopped at GitHub’s 1 GiB limit on the original
+glide. The host confirmed the local drawing gate defaults to 4 GiB. Record
+both figures when measuring local drawing tests and leave the gate unchanged.

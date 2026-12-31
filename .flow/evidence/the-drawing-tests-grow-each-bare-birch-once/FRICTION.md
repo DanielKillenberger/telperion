@@ -1,0 +1,1 @@
+31 Dec 2026. The unchanged glide baseline passed in isolation but peaked at 1,577,456 KiB. The timing harness stopped at the 1 GiB policy check after 35.82 seconds. Distinguishing the gate runner's configured memory allowance from the stated policy before benchmarking would have avoided the interruption. Asked the host to resolve the discrepancy.
