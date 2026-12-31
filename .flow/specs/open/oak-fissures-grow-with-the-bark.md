@@ -24,3 +24,10 @@ Daniel approved the parallel launch plan 31 Dec 2026. Astra builds, Opus perform
 ## Open Questions
 
 None before starting. Escalate product choices to host.
+
+## Experiment
+
+[Initial material trials](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md)
+compare the preset with ten overrides. The shared bake and production
+presets remain unchanged. The host decides whether to test a new stress
+response after seeing the controlled results.
