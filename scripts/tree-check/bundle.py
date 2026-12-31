@@ -13,7 +13,7 @@ import re
 import subprocess as sp
 
 import rules
-from refs import NUMBER, UNITS, least, normalize_measurements, supported
+from refs import MEASURE, least, normalize_measurements, supported
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -92,8 +92,22 @@ def pairs(run, item, target):
 
 
 BOUND = re.compile(
-    rf"(\bup to|>|\bcan surpass|(?<!no )\bmore than)\s*({NUMBER}\s*-?\s*(?:{UNITS})s?(?![a-z]))"
+    r"(\bup to|[<>]|\bcan surpass|\b(?:(?:no|not) )?(?:more|less) than)\s*"
 )
+
+
+def single_size(f, length):
+    quote = normalize_measurements(f.get("quote", ""))
+    for cue in BOUND.finditer(quote):
+        measure = MEASURE.match(quote, cue.end())
+        if not measure or not supported(f["low"], measure.group()):
+            continue
+        if cue[1] in ("up to", "no more than", "not more than"):
+            return f"up to {length}"
+        if cue[1] in ("less than", "<"):
+            return f"less than {length}"
+        return f"{length} or more"
+    return f"{length} or more" if quote and least(f) else length
 
 
 def size(f, ends):
@@ -102,10 +116,7 @@ def size(f, ends):
     if low and high:
         if f["low"] != f["high"]:
             return f"{low} to {high} {unit}"
-        for cue, measure in BOUND.findall(normalize_measurements(f.get("quote", ""))):
-            if supported(f["low"], measure):
-                return f"up to {high} {unit}" if cue == "up to" else f"{low} {unit} or more"
-        return f"{low} {unit}"
+        return single_size(f, f"{low} {unit}")
     return f"up to {high} {unit}" if high else f"{low} {unit} or more"
 
 
@@ -136,7 +147,8 @@ def fact(f):
         months = ", ".join(map(str, f.get("months") or []))
         when = f" (months {months}, {f.get('hemisphere', 'north')})" if months else ""
         return f"- {name}: {f['value']}{when}"
-    f = f | {"low": f["high"], "high": None} if least(f) else f
+    if not f.get("low") and least(f):
+        f = f | {"low": f["high"], "high": None}
     ends = [k for k in ("low", "high") if f.get(k) and supported(f[k], f["quote"])]
     return f"- {name}: {size(f, ends)} ({f.get('context', '')})" if ends else None
 
