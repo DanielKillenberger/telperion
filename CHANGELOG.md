@@ -11,6 +11,12 @@
 - **In Unreal thin limbs may still overlap a little**, by about 1 cm, as no collider there is thinner than 1.5 cm.
 - **Two limbs that have grown through each other still push apart**, by up to 72 mm on that oak. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
 
+### Thick twigs keep their sawn ends
+
+**A stout twig you sawed near a fork now stays as thick at its end when the tree is grown again.** It came out up to a tenth thinner, on golden and silver trees above all. You change no code, and old saved trees open as before.
+
+- **It takes a little time.** Cutting an oak of 60 years high up takes about 15 ms longer, a beech of 40 about 30.
+
 ## 0.8.0
 
 30 Dec 2026 · Against 0.7.0. The npm package, and the plugin for Unreal on Linux.
