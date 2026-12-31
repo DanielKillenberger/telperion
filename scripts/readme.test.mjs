@@ -24,11 +24,11 @@ describe('what holds a release back', () => {
     }
     expect(() => installation(install + '\nnpm run extra')).toThrow();
   });
-  it('checks the version, preset count and Unreal target', () => {
+  it('checks the version, preset count, Studio settings and Unreal target', () => {
     figures(text, presets);
     for (const wrong of [
       text.replace(pkg.version, '0.0.0'), text.replace(/Engine \d+\.\d+/, 'Engine 1.0'),
-      text + ' 900 FPS',
+      text.replace('100%', '10%'), text.replace('0.4', '0.9'), text + ' 900 FPS',
     ]) expect(() => figures(wrong, presets)).toThrow();
     expect(() => figures(text, presets + 1)).toThrow(/preset count/);
   });

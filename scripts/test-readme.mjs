@@ -61,20 +61,30 @@ async function draw(browser, url, name) {
   try {
     await tab.goto(url);
     await tab.waitForFunction(() => window.done, null, { timeout: 30000 });
-    const png = await tab.locator('canvas').screenshot();
-    const colours = await tab.evaluate(async data => {
-      const frame = new Image();
-      frame.src = 'data:image/png;base64,' + data;
-      await frame.decode();
-      const ctx = document.createElement('canvas').getContext('2d');
-      ctx.drawImage(frame, 0, 0, 100, 100);
-      return new Set(new Uint32Array(ctx.getImageData(0, 0, 100, 100).data.buffer)).size;
-    }, png.toString('base64'));
-    assert(colours > 16, name + ' drew a blank canvas');
+    await checkCanvas(tab, name);
+    await tab.setViewportSize({ width: 200, height: 320 });
+    await tab.waitForFunction(() => {
+      const canvas = document.querySelector('canvas');
+      return canvas.width === innerWidth && canvas.height === innerHeight;
+    }, null, { timeout: 3000 });
+    await checkCanvas(tab, name);
     console.log(`README: drew the ${name}`);
     return await tab.evaluate(() => window.leaves);
   } finally {
     await tab.close();
     assert.deepEqual(errors, [], name + ': ' + errors.join('\n'));
   }
+}
+
+async function checkCanvas(tab, name) {
+  const png = await tab.locator('canvas').screenshot();
+  const colours = await tab.evaluate(async data => {
+    const frame = new Image();
+    frame.src = 'data:image/png;base64,' + data;
+    await frame.decode();
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.drawImage(frame, 0, 0, 100, 100);
+    return new Set(new Uint32Array(ctx.getImageData(0, 0, 100, 100).data.buffer)).size;
+  }, png.toString('base64'));
+  assert(colours > 16, name + ' drew a blank canvas');
 }
