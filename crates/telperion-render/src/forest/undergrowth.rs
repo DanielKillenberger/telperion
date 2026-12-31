@@ -1,20 +1,29 @@
 //! The forest floor's undergrowth (fn-393): meadow tufts, fern rosettes,
-//! reed beds and stones, each layer one shared procedural mesh drawn
-//! instanced at every place the caller scattered. The plants sway in the
+//! reed beds and stones, at every place the caller scattered that a view
+//! holds. Grass, ferns and reeds are drawn from their curves, as finely as the
+//! view needs; the stones are one shared mesh. The plants sway in the
 //! frame's wind and fade out with distance; everything is lit by the same
 //! sun, two shadow cascades, sky and haze as the trees, the stones cast
 //! into the near cascade, and the reeds and stones stand in the creek's
 //! mirror. With no undergrowth set the forest draws exactly as before.
+mod beds;
+pub(in crate::forest) mod blades;
+pub(in crate::forest) mod fern;
 mod gpu;
-mod mesh;
+pub(in crate::forest) mod mesh;
+mod pipelines;
 
-pub(crate) use gpu::{UndergrowthGpu, UndergrowthPipelines};
+pub(crate) use beds::Sight;
+pub(crate) use gpu::UndergrowthGpu;
+pub(crate) use pipelines::UndergrowthPipelines;
 
 use bytemuck::{Pod, Zeroable};
 
 use crate::{
     device::{RenderError, Result},
-    forest::ForestRenderer,
+    forest::{reflection::MirrorPlan, ForestRenderer},
+    select::frame::pixels_per_metre,
+    Camera,
 };
 
 /// One placed plant or stone (`32` bytes).
@@ -102,13 +111,36 @@ impl ForestRenderer {
                     .undergrowth_pipelines
                     .as_ref()
                     .expect("built just above");
-                Some(UndergrowthGpu::upload(&self.gpu, pipelines, data)?)
+                let (growth, rows) = UndergrowthGpu::upload(&self.gpu, pipelines, data)?;
+                self.curve_arena.set_floor(&self.gpu, &rows)?;
+                Some(growth)
             }
-            None => None,
+            None => {
+                self.curve_arena.set_floor(&self.gpu, &[])?;
+                None
+            }
         };
         self.shadow_state.invalidate();
         self.near_shadow_state.invalidate();
         Ok(())
+    }
+
+    /// Draws the floor's blades anew for this view and the creek's mirror.
+    pub(super) fn prepare_floor(
+        &mut self,
+        camera: &Camera,
+        size: (u32, u32),
+        mirror: Option<&MirrorPlan>,
+    ) -> Result<()> {
+        let Some(growth) = self.undergrowth.as_ref() else {
+            return Ok(());
+        };
+        let creek = mirror.map(|plan| Sight::new(&plan.camera, plan.size));
+        let pixels = pixels_per_metre(f64::from(size.1.max(1)), camera.field_of_view) as f32;
+        let wind = self.scene.row().wind_strength as f32;
+        let jobs = growth.jobs(Sight::new(camera, size), creek, pixels, wind);
+        self.curve_arena
+            .prepare_floor(&self.gpu, jobs, camera, size)
     }
 
     /// Whether the floor carries undergrowth.
@@ -156,5 +188,85 @@ mod tests {
         };
         assert!(data.validate().is_err());
         assert!(UndergrowthData::default().is_empty());
+    }
+
+    /// The first still tells the triangles of the second, the creek's reeds
+    /// with them, and what the reeds hold counts as the floor's, not as wood.
+    #[test]
+    fn a_first_still_counts_its_mirrored_reeds_and_their_bytes_are_the_floors() {
+        use crate::forest::landscape::landscape_terrain;
+        use telperion_core::math::Vec3;
+        let Ok(gpu) = pollster::block_on(crate::device::Gpu::request(None)) else {
+            return;
+        };
+        let mut forest = ForestRenderer::new(gpu, crate::STILL_FORMAT);
+        forest.set_terrain(Some(&landscape_terrain(&[]))).unwrap();
+        let bare = forest.gpu_bytes();
+        let reed = |i: i32| UndergrowthInstance {
+            pos_scale: [0.3 * i as f32, 0.1, 0.0, 1.0],
+            rot_tint: [i as f32, 0.0, 0.5, 0.5],
+        };
+        let reeds = UndergrowthData {
+            reeds: (-20..20).map(reed).collect(),
+            ..Default::default()
+        };
+        forest.set_undergrowth(Some(&reeds)).unwrap();
+        let laid = forest.gpu_bytes();
+        assert_eq!(laid.wood_arena, bare.wood_arena);
+        assert!(laid.undergrowth > bare.undergrowth + 40 * 32);
+        let camera = Camera {
+            position: Vec3::new(0.0, 2.0, 9.0),
+            target: Vec3::new(0.0, 0.3, 0.0),
+            field_of_view: crate::FIELD_OF_VIEW,
+            near: 0.1,
+            far: 500.0,
+        };
+        let mut still = || forest.render(&camera, 640, 360).unwrap().stats.triangles;
+        let first = still();
+        assert_eq!(first, still());
+        let mirrored = |forest: &ForestRenderer| {
+            let floor = forest.undergrowth.as_ref().unwrap();
+            floor.mirrored_triangles(&forest.curve_arena)
+        };
+        assert!(forest.reflection.as_ref().is_some_and(|m| m.active()));
+        assert!(mirrored(&forest) > 1000);
+        assert!(forest.gpu_bytes().undergrowth > laid.undergrowth);
+    }
+
+    /// The creek walk at 2560x1440: each kind's blades take what the view
+    /// needs, not what the floor has: 105,000 tufts, 13,000 ferns and 11,000
+    /// reeds, 3.55 M triangles when each was one mesh.
+    #[test]
+    fn the_creeks_blades_take_few_triangles_wherever_the_walk_is() {
+        use crate::forest::landscape::{landscape_specs, landscape_undergrowth, terrain_height};
+        use telperion_core::math::Vec3;
+        let Ok(gpu) = pollster::block_on(crate::device::Gpu::request(None)) else {
+            return;
+        };
+        let mut forest = ForestRenderer::new(gpu, crate::STILL_FORMAT);
+        let floor = landscape_undergrowth(&landscape_specs(1024));
+        forest.set_undergrowth(Some(&floor)).unwrap();
+        forest.set_scene(crate::forest::landscape::landscape_scene_row());
+        let on = Vec3::new(-0.848, 0., 0.53);
+        let mut most = 0;
+        for step in 0..12 {
+            let foot = Vec3::new(-10.225, 0., -86.889) + on * (3. * f64::from(step));
+            let ground = terrain_height(foot.x, foot.z).max(0.);
+            let position = foot + Vec3::new(0., ground + 1.7, 0.);
+            let camera = Camera {
+                position,
+                target: position + on * 30. + Vec3::new(0., 3.3, 0.),
+                field_of_view: crate::FIELD_OF_VIEW,
+                near: 0.1,
+                far: 1500.,
+            };
+            forest.render(&camera, 2560, 1440).unwrap();
+            let drawn = [0, 1, 2].map(|kind| {
+                let target = forest.curve_arena.floor_target(kind);
+                target.map_or(0, |(.., triangles)| triangles)
+            });
+            most = most.max(drawn.iter().sum());
+        }
+        assert!((50_000..1_200_000).contains(&most), "{most} triangles");
     }
 }

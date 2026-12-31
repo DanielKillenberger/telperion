@@ -5,9 +5,11 @@
 //! unique placed tree, then dynamically tessellates all active base and detail
 //! segments on the GPU based on camera frustum and projected pixel radius into
 //! transient vertex/index buffer pairs: one for the near trees, made for every
-//! picture, and one for each group of standing trees (`standing.rs`).
+//! picture, one for each group of standing trees (`standing.rs`), and one for
+//! the floor's plants (`floor.rs`).
 
 mod feedback;
+mod floor;
 mod output;
 mod pack;
 mod pipeline;
@@ -18,9 +20,13 @@ mod tessellate;
 mod tests;
 pub(crate) mod twigs;
 
+pub(crate) use tessellate::VERTEX_BYTES;
+
+pub(crate) use floor::FloorJobs;
 pub(crate) use pack::{
-    pack_detail_tree_curve, pack_tree_curve, thinnest_far, trunk_line, trunk_top, CurvePage,
-    CurvePointGpu, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES, WOOD_CURVE_MIN_RADIUS,
+    pack_detail_tree_curve, pack_tree_curve, thinnest_far, trunk_line, trunk_top, CurveJobGpu,
+    CurvePage, CurvePointGpu, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES,
+    WOOD_CURVE_MIN_RADIUS,
 };
 pub(in crate::forest) use pack::{FLAGS_UNUSED, FLAG_TRUNK_COLLARS};
 
@@ -61,6 +67,7 @@ pub(crate) struct ForestCurveArena {
     /// small forest, tessellated for every picture.
     near: Option<WoodOutput>,
     standing: Standing,
+    floor: Option<floor::Floor>,
     pipelines: Option<CurvePipelines>,
     page_cap: u64,
     storage_hard_limit: u64,
@@ -84,6 +91,7 @@ impl ForestCurveArena {
             pages: Vec::new(),
             near: None,
             standing: Standing::default(),
+            floor: None,
             pipelines: None,
             page_cap: CURVE_PAGE_BYTES.min(storage_hard_limit),
             storage_hard_limit,
@@ -397,12 +405,20 @@ impl ForestCurveArena {
         bands.any(|band| band[0] as u32 == span.tree_id)
     }
 
-    fn outputs(&self) -> impl Iterator<Item = &WoodOutput> {
+    /// The outputs that hold wood.
+    fn wood(&self) -> impl Iterator<Item = &WoodOutput> {
         self.near.iter().chain(self.standing.outputs())
     }
 
+    fn outputs(&self) -> impl Iterator<Item = &WoodOutput> {
+        self.wood().chain(self.floor.iter().map(|floor| &floor.out))
+    }
+
     fn outputs_mut(&mut self) -> impl Iterator<Item = &mut WoodOutput> {
-        self.near.iter_mut().chain(self.standing.outputs_mut())
+        let floor = self.floor.iter_mut().map(|floor| &mut floor.out);
+        (self.near.iter_mut())
+            .chain(self.standing.outputs_mut())
+            .chain(floor)
     }
 
     pub(crate) fn dirty(&self) -> bool {
@@ -435,8 +451,7 @@ impl ForestCurveArena {
         &self,
         crossfade: bool,
     ) -> impl Iterator<Item = (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, u32)> {
-        self.outputs()
-            .flat_map(move |out| out.draw_targets(crossfade))
+        self.wood().flat_map(move |out| out.draw_targets(crossfade))
     }
 
     /// Indirect draw spans for active detail curve slots in the near trees'
@@ -486,7 +501,7 @@ impl ForestCurveArena {
     }
 
     pub(crate) fn transient_bytes(&self) -> u64 {
-        self.outputs().map(WoodOutput::bytes).sum::<u64>() + self.workspace_bytes()
+        self.wood().map(WoodOutput::bytes).sum::<u64>() + self.workspace_bytes()
     }
 
     pub(crate) fn bytes(&self) -> u64 {

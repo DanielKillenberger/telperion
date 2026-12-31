@@ -507,6 +507,10 @@ fn count_segments(
     let job_id = find_job(tid);
     let job = jobs[job_id];
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
+    if (is_blade_job(job)) {
+        work[tid].counts_job = vec2u(count_blade(job, tid - job.out_offset), job_id);
+        return;
+    }
     if (is_twig_job(job)) {
         work[tid].counts_job = vec2u(count_twig(job, tid - job.out_offset, tree), job_id);
         return;
@@ -1197,6 +1201,10 @@ fn emit_segment(tid: u32) {
 
     let job = jobs[count_rec.y & 0x003FFFFFu];
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
+    if (is_blade_job(job)) {
+        emit_blade(job, tid - job.out_offset, v_dst, i_dst);
+        return;
+    }
     if (is_twig_job(job)) {
         emit_twig(job, tid - job.out_offset, tree, v_dst, i_dst);
         return;

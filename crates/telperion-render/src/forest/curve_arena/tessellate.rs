@@ -18,7 +18,7 @@ use crate::{
     Camera,
 };
 
-const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
+pub(crate) const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 const SEGMENT_WORK_BYTES: u64 = 16;
 const BLOCK_BYTES: u64 = 8;

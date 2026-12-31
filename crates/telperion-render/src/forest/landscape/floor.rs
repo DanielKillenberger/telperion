@@ -10,9 +10,13 @@ use super::{
         creek_x, fbm, mesh_height, site, smoothstep, trail_distance, unit, water, Shade,
         BED_HALF_WIDTH, WATER_LEVEL,
     },
+    stones::{Feet, Stones},
     LandscapeTree,
 };
-use crate::forest::{UndergrowthData, UndergrowthInstance};
+use crate::forest::{
+    undergrowth::{blades, fern},
+    UndergrowthData, UndergrowthInstance,
+};
 
 const TUFTS: usize = 105_000;
 const FRONDS: usize = 16_000;
@@ -76,11 +80,40 @@ impl Floor<'_> {
     }
 }
 
+/// The lowest ground at a place and at four points `rim` metres round it.
+fn lowest(x: f64, z: f64, rim: f64) -> f64 {
+    [(0.0, 0.0), (rim, 0.0), (-rim, 0.0), (0.0, rim), (0.0, -rim)]
+        .iter()
+        .map(|&(dx, dz)| mesh_height(x + dx, z + dz))
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// How deep a plant stands that leans so, that no foot of it is lifted out.
+fn rooted(x: f64, z: f64, scale: f64, lean: f64) -> f64 {
+    lowest(x, z, FOOT * scale) - FOOT * scale * lean.sin().abs()
+}
+
+/// How a plant whose leaves lie along the ground turns and leans with it. It
+/// leans one way, which is up or down the slope, but for as much to a side, by
+/// chance, as leaves the slope across it under `LEVEL`: on level ground any.
+fn along_slope(x: f64, z: f64, reach: f64, [turn, side]: [f64; 2]) -> [f64; 2] {
+    const LEVEL: f64 = 0.15;
+    let along =
+        |dx, dz| (mesh_height(x + dx, z + dz) - mesh_height(x - dx, z - dz)) / (2.0 * reach);
+    let (sx, sz) = (along(reach, 0.0), along(0.0, reach));
+    let slope = sx.hypot(sz);
+    let free = (LEVEL / slope.max(LEVEL)).asin();
+    let off = free * (2.0 * side - 1.0) + if turn < 0.5 { 0.0 } else { 0.5 * TAU };
+    // Turned by nothing a plant leans to `x`, and by a quarter to `-z`.
+    [sz.atan2(-sx) + off, (slope * off.cos()).atan()]
+}
+
 fn beyond_reach(x: f64, z: f64) -> bool {
     x.hypot(z) > REACH_M
 }
 
-fn tufts(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
+fn tufts(floor: &Floor<'_>, stones: &Stones) -> Vec<UndergrowthInstance> {
+    let feet = Feet::of(&blades::tuft());
     scatter(TUFTS, TUFTS as u64 * 5, 0, |n, a, b| {
         let z = (2.0 * a - 1.0) * 160.0;
         let x = creek_x(z) + (2.0 * b - 1.0) * 80.0;
@@ -103,14 +136,21 @@ fn tufts(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         let sunny = fbm(x / 23.0, z / 23.0, 2, 709);
         let tint = (0.45 * sunny + 0.35 * unit(n, 13) + 0.2 * (1.0 - habitat.moisture))
             * (1.0 - 0.5 * shade);
+        let scale = 0.85 + 0.85 * unit(n, 14);
+        let turn = TAU * unit(n, 15);
+        let lean = 0.26 * (unit(n, 16) - 0.5);
+        if stones.under(feet.at([x, 0.0, z], scale, [turn, lean])) {
+            return None;
+        }
         Some(instance(
-            [x, mesh_height(x, z), z, 0.85 + 0.85 * unit(n, 14)],
-            [TAU * unit(n, 15), 0.26 * (unit(n, 16) - 0.5), shade, tint],
+            [x, rooted(x, z, scale, lean), z, scale],
+            [turn, lean, shade, tint],
         ))
     })
 }
 
-fn fronds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
+fn fronds(floor: &Floor<'_>, stones: &Stones) -> Vec<UndergrowthInstance> {
+    let feet = Feet::of(&fern::fern().0);
     scatter(FRONDS, FRONDS as u64 * 12, 1 << 22, |n, a, b| {
         let z = (2.0 * a - 1.0) * 165.0;
         let across = (2.0 * b - 1.0) * 85.0;
@@ -131,14 +171,14 @@ fn fronds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         if unit(n, 26) > (0.3 + 0.9 * habitat.moisture) * (1.0 - habitat.rock) {
             return None;
         }
+        let scale = 0.75 + 0.9 * unit(n, 22);
+        let [turn, lean] = along_slope(x, z, scale, [unit(n, 23), unit(n, 24)]);
+        if stones.under(feet.at([x, 0.0, z], scale, [turn, lean])) {
+            return None;
+        }
         Some(instance(
-            [x, mesh_height(x, z), z, 0.75 + 0.9 * unit(n, 22)],
-            [
-                TAU * unit(n, 23),
-                0.12 * (unit(n, 24) - 0.5),
-                shade,
-                unit(n, 25),
-            ],
+            [x, mesh_height(x, z), z, scale],
+            [turn, lean, shade, unit(n, 25)],
         ))
     })
 }
@@ -165,7 +205,8 @@ fn reed_bed(z: f64, side: f64) -> f64 {
     long * (clumps + (1.0 - clumps) * 0.75 * lush)
 }
 
-fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
+fn reeds(floor: &Floor<'_>, stones: &Stones) -> Vec<UndergrowthInstance> {
+    let feet = Feet::of(&blades::reed());
     scatter(REEDS, REEDS as u64 * 10, 2 << 22, |n, a, b| {
         let z = (2.0 * a - 1.0) * 170.0;
         let from_water = -0.35 + 2.55 * b;
@@ -177,16 +218,17 @@ fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         if unit(n, 32) > reed_bed(z, side) * wet || floor.root_clearance(x, z) < 0.2 {
             return None;
         }
-        let y = mesh_height(x, z).max(WATER_LEVEL);
+        let scale = 0.65 + 0.9 * unit(n, 33);
+        let turn = TAU * unit(n, 34);
         let drift = fbm(z / 12.0, side * 4.0 + 11.0, 2, 913) - 0.5;
+        let lean = 0.2 * (unit(n, 35) - 0.5) + 0.12 * drift;
+        if stones.under(feet.at([x, 0.0, z], scale, [turn, lean])) {
+            return None;
+        }
+        let y = rooted(x, z, scale, lean).max(WATER_LEVEL);
         Some(instance(
-            [x, y, z, 0.65 + 0.9 * unit(n, 33)],
-            [
-                TAU * unit(n, 34),
-                0.2 * (unit(n, 35) - 0.5) + 0.12 * drift,
-                floor.shade(x, z),
-                unit(n, 36),
-            ],
+            [x, y, z, scale],
+            [turn, lean, floor.shade(x, z), unit(n, 36)],
         ))
     })
 }
@@ -194,17 +236,17 @@ fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
 /// Sink each stone by a share of its scale below the lowest ground at its
 /// middle and four points round its rim, so it never floats on a slope.
 fn stone(x: f64, z: f64, scale: f64, sink: f64, turn: [f64; 4]) -> UndergrowthInstance {
-    let rim = 0.75 * scale;
-    let low = [(0.0, 0.0), (rim, 0.0), (-rim, 0.0), (0.0, rim), (0.0, -rim)]
-        .iter()
-        .map(|&(dx, dz)| mesh_height(x + dx, z + dz))
-        .fold(f64::INFINITY, f64::min);
+    let low = lowest(x, z, 0.75 * scale);
     instance([x, low - sink * scale, z, scale], turn)
 }
 
 /// Maximum horizontal radius of the shared stone mesh before scaling.
 /// The same bound covers yaw, and squash only changes the vertical axis.
-const STONE_RADIUS: f64 = 1.21;
+pub(super) const STONE_RADIUS: f64 = 1.21;
+/// The largest stone's scale.
+pub(super) const STONE_SCALE: f64 = 1.45;
+/// How far from its middle a blade of a plant of scale one leaves the ground.
+const FOOT: f64 = 0.14;
 
 fn river_stones(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
     scatter(RIVER_STONES, 40_000, 3 << 22, |n, a, b| {
@@ -242,7 +284,7 @@ fn boulders(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         if beyond_reach(x, z) || water(x, z) > 0.3 {
             return None;
         }
-        let scale = 0.45 + unit(n, 52).powf(1.5);
+        let scale = STONE_SCALE - 1.0 + unit(n, 52).powf(1.5);
         if trail_distance(x, z) < 2.4 + scale || floor.root_clearance(x, z) <= STONE_RADIUS * scale
         {
             return None;
@@ -275,10 +317,11 @@ pub fn landscape_undergrowth(trees: &[LandscapeTree]) -> UndergrowthData {
     };
     let mut stones = river_stones(&floor);
     stones.extend(boulders(&floor));
+    let lain = Stones::new(&stones);
     UndergrowthData {
-        tufts: tufts(&floor),
-        fronds: fronds(&floor),
-        reeds: reeds(&floor),
+        tufts: tufts(&floor, &lain),
+        fronds: fronds(&floor, &lain),
+        reeds: reeds(&floor, &lain),
         stones,
     }
 }
@@ -351,7 +394,7 @@ mod tests {
                 water(x, z) <= 0.46 && trail_distance(x, z) >= 1.35,
                 "{item:?}"
             );
-            assert!((y - mesh_height(x, z)).abs() < 1e-3, "{item:?}");
+            assert!((-0.4..1e-3).contains(&(y - mesh_height(x, z))), "{item:?}");
         }
         for item in &floor.stones {
             let [x, y, z, scale] = item.pos_scale.map(f64::from);
@@ -360,6 +403,33 @@ mod tests {
                 "a stone floats: {item:?}"
             );
             assert!((0.28..=1.46).contains(&scale), "{item:?}");
+        }
+    }
+
+    #[test]
+    fn every_blade_leaves_the_ground_and_none_a_stone() {
+        let floor = landscape_undergrowth(&landscape_specs(64));
+        let stones = Stones::new(&floor.stones);
+        for (layer, blades) in [
+            (&floor.tufts, blades::tuft()),
+            (&floor.fronds, fern::fern().0),
+            (&floor.reeds, blades::reed()),
+        ] {
+            let feet = Feet::of(&blades);
+            for item in layer {
+                let [x, y, z, scale] = item.pos_scale.map(f64::from);
+                let [turn, lean, ..] = item.rot_tint.map(f64::from);
+                let feet = || feet.at([x, y, z], scale, [turn, lean]);
+                for [x, y, z] in feet() {
+                    let over = y - mesh_height(x, z);
+                    assert!(
+                        over < 0.0,
+                        "a foot hangs {over} m over the ground: {item:?}"
+                    );
+                }
+                let through = stones.under(feet());
+                assert!(!through, "{item:?} grows through a stone");
+            }
         }
     }
 }
