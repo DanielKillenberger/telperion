@@ -442,3 +442,6 @@ fn strip(out: &mut StepWood, first: usize, sides: usize) {
         out.indices.extend(quad.map(|i| i as u32));
     }
 }
+
+#[cfg(test)]
+mod tests;
