@@ -112,8 +112,8 @@ At 1280×720, density 64, reduced motion, choose Valley View then Creekside
 and hold four seconds each. The sheet shows master on the left,
 candidate on the right. The distant ridgeline and sparse stand remain
 visible through haze. At the creek, fine reeds, pale trunks and lit crowns
-are visible with reflections on both builds. The candidate's bank has
-more distinct fern fronds. Hero detail was still arriving (4 versus 2
+are visible with reflections on both builds. These views cannot resolve
+individual fern leaflets. Hero detail was still arriving (4 versus 2
 near trees at the valley, 15 versus 6 at the creek). These are visual
 checks, unsuitable for attributing pixel differences to lighting alone.
 Both sets had zero console, page or HTTP errors.
@@ -270,3 +270,121 @@ from zero to eight in 391 updates. Four near meshes had uploaded by
 maturity. As the tour advanced from 13.83 to 17.83 seconds the upload
 count rose to eight and visible near trees from four to six. No page
 or console errors. This only verifies the smaller case.
+
+## R2 follow-up after Opus QA, 31 Dec 2026
+
+Opus 5.6 initially blocked R2. After the checks below, the host reported
+that Opus 5.6 passed intermediate R2 on
+`5b0b865de82962ede1ed232ef746ec171a4d576c`. This verdict predates
+integration of master b89807d90. The renderer tested here remains at
+58ccb1b1f. The fixed-input full scene cost above was **540.20 to
+579.54 MiB** and median CPU draw time **1.95 to 2.30 ms**. The 60 Hz
+display and the screenshots provide no measure of GPU speed.
+
+### Desktop readiness failed on both builds
+
+At 03:37:23 and 03:40:28 CET, successive fresh headless Vulkan browsers
+ran the default 256-tree landscape page on cores 0–3. The same Vite app
+served each renderer's own release glue and Wasm. Both used four workers
+and identical specs (SHA-256 prefix 78c1f90c0bdca6cf) requiring 10,120
+annual updates up to age 68. GPU use at start was 1% and 3%, with
+7,598 and 7,565 MiB free and at least 34 GiB system RAM available.
+One-minute loads were 9.19 and 13.15. Three nice +15 CPU jobs were
+active. This pair establishes reproducibility under those conditions.
+
+A private copy of tests/browser/landscape.mjs sampled growthProbe and
+__landscapeMetrics from Playwright every 10 seconds and on rejection.
+It added no frame-loop work and preserved the 180 s wait, 200 ms polling,
+assertions and original failure. Both pages had ready=true, loading=true.
+Neither logged a page error, warning, failed request, HTTP error or crash.
+
+| At 180 s | b223e200f | 5b0b865de |
+|---|---:|---:|
+| Sprouted / mature | 256 / 95 | 256 / 93 |
+| Simulated / applied / presented | 7,787 / 7,518 / 7,518 | 7,787 / 7,501 / 7,501 |
+| Presented at 150, 160, 170 s | 7,079 / 7,209 / 7,342 | 6,963 / 7,163 / 7,372 |
+| Oldest age reached | 37 | 37 |
+| First near step / near uploads | 1,681 / 53 | 1,493 / 48 |
+| Total frames / skipped | 10,608 / 265 | 10,622 / 346 |
+
+Both builds were still growing, with 2,333 updates left to simulate on
+each. Presented work rose by 439 and 538 in the last 30 s. The load
+could not complete even if all already simulated work had appeared.
+The extra skips on the candidate merit attention, but the two pages
+were at different tour positions with different arrivals. These samples
+cannot isolate their cause, predict eventual completion or pass the
+desktop test. #566's IncompleteForest detects missing benchmark
+placements in loadValleyForest. This page calls growValley. The branch's
+test adds an emptyDraw assertion and no timeout telemetry.
+
+### Controlled live views
+
+Master left, candidate right. Headless Chromium rendered the same
+1280×652 scene using the candidate's packed floor, the 64 packed trees
+and 12 resident near packets above. Input digest prefix 0ac5c59e51f6616a
+matched. The golden scene including cloud settings, camera vectors,
+resident IDs, visible counts and simulated page clock matched exactly.
+Wind time stayed at zero. Each draw advanced the clock by 1/30 second,
+with 30 draws per near upload and 150 per still. No pending uploads
+remained. Valley and Creekside use spline seconds 0 and 16 (0 and 10
+visible near trees). Both retain the pale trunks against sky and the
+stream reflection. The right bank has finer blade silhouettes.
+
+![Matched Valley and Creekside](matched-valley.jpg)
+
+The separate close views resolve the fern. Both aim 0.38 m above a
+packed fern at (23.64310, 0.55974, 25.44112). Eye offsets in metres
+are (0, 1.4, 1.1) and (0.23, 1, 0.44), with one near tree visible.
+Broad flat shapes on the left give way to pairs of pointed leaflets
+along curved midribs on the right. Tall blades still obscure some of
+the plant and the leaflets look angular at the closest distance.
+
+![Matched fern views](matched-fern.jpg)
+
+### One-frame changes during live arrivals
+
+A second pair starts with no near packets resident. The eye and target
+move together from the Creekside pose by 0.018 m along X per frame,
+after 90 stationary draws and a 15-frame approach. Both pages used
+the same golden light, fixed wind time and virtual 30 Hz clock. These
+are 61 individually presented live draws, waiting for the GPU and
+capturing the canvas per draw. Input digest prefix 384579e0b87e3e87
+and the full upload, residency and near-count logs matched. No errors
+or skipped captures. Async requests selected a wanted precomputed byte
+packet every six frames starting at frame 2. The renderer accepted
+IDs 0, 3, 1, 13, 2, 34, 6, 43, 4, 5 at frames 5, 11, …, 59. Slots
+became resident at 6, 14, 18, 23, 31, 35, 43, 47, 54, 60. This tests
+asynchronous upload and display with controlled arrivals. It excludes
+the timing of worker generation.
+
+Using #574's tracks, LUMA and reversal functions at 6d7c01c9a, track
+the master pixels into both neighbours of each of 59 interior frames.
+Use those same motion vectors and valid pixels for both versions. A
+reversal is the smaller of the two luminance differences when the
+centre is lighter or darker than both neighbours, zero otherwise.
+Numbers are RMS in video luminance levels. The tree crop (40,65,
+410×330) tracked 83.6% of the interior at mean 0.43 px/frame. The bank
+(850,415,420×226) tracked 93.4% at 0.88 px/frame. These crops have
+different scales and motion from #574's original threshold test.
+
+| Region | All | Within one frame of upload / other | Within one frame of residency / other | Worst frame |
+|---|---:|---:|---:|---:|
+| Tree master | 7.807 | 7.804 / 7.810 | 7.815 / 7.800 | 8.301 at 36 |
+| Tree candidate | 2.790 | 2.778 / 2.802 | 2.817 / 2.766 | 3.648 at 14 |
+| Bank master | 5.115 | 5.106 / 5.123 | 5.095 / 5.133 | 5.310 at 10 |
+| Bank candidate | 1.883 | 1.879 / 1.886 | 1.877 / 1.887 | 1.948 at 14 |
+
+Both regions show fewer large reversals on this walk. The candidate's
+worst tree frame coincides with tree 3 becoming resident. The tree
+RMS near residency is slightly higher than outside those windows.
+There is no corresponding average rise on the bank. One walk does
+not establish causation or rule out longer transitions and local jumps.
+
+### Scope of acceptance
+
+The host accepted the extra 39.34 MiB for clearer ferns and lower
+measured flicker at this intermediate stage only. Median CPU draw cost
+rose by 0.35 ms. Both desktop runs timed out and the candidate skipped
+346 frames against 265. The reversal statistic measures single-frame
+pulses and can miss lasting pops. This evidence establishes neither
+desktop readiness nor release quality.
