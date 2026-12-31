@@ -34,6 +34,8 @@ Owner, 26 Dec 2026, on what matters most: "what i value most is that we have the
 
 ## Children
 
+- `automatic-site-deployments-cannot-roll-back-a-green-master` — Protect routine deployments against stale workflow results.
+
 ### Launch execution order agreed 31 Dec 2026
 
 This section supersedes the earlier scheduling notes. Preserve R1–R10. The film runs alongside release engineering as a launch priority. The host conducts fresh parallel sessions. Never restart stopped workers or discard their local work.
@@ -122,3 +124,4 @@ The 31 Dec plan resolves the earlier QA scheduling question. Pilot first, then s
 - 31 Dec 2026: #627 deployed without an npm release. Opus passed #625 at 5b0b865de for intermediate integration only. Host accepts 39.34 MiB more peak renderer memory for clearer near plants and lower measured flicker. Both desktop runs timed out at 7,787 simulated steps, with 346 skips versus 265 on master. Merged timeout diagnostics #628 as 08cfb0344 after six fixtures, Opus QA and Tests 52889640047 on 4350c8d04. Live timeout path remains unverified. Species 2–5 need repairs. #626 willow passed 6 of 12, below 7 required. #613 remains held for older wood crossings.
 - 31 Dec 2026: Merged #623 as 3979d8cb1 after Tests 52893005011 and Opus QA on e94e4a314. The drawing gate passed at 906/1020 on identical code. Median elapsed time for 153 independently grown trees fell 1.22%, with all final states unchanged in two runs. Live creek entry remains unmeasured for this change. #615 passed 775 assertions but used 1027/1020 processor seconds. Investigating duplicate work separately in the-drawing-tests-grow-each-bare-birch-once.
 - 31 Dec 2026: Deploy 52894988741 rolled Pages and MCP back to #513 after #623. Holding other merges for “Automatic site deployments cannot roll back a green master”. Astra 6.3 for workflow implementation and Opus 5.6 for independent outcome QA. #624 at 1670f6a91 has four repaired packets for blind recheck. #613 remains held after 14 limb and 55 twig crossings.
+- 31 Dec 2026: Merged #629 as ca5cd8864 after Opus 5.6 PASS at 2c1bbb08f and Tests 52896930523 attempt 2. Package first compared against stale dd3077c06, then passed unchanged against 3979d8cb1. Live checkout, site asset and MCP proof pending. #624 at 29662a2c1 has 3/5 provisional passes after all 24 repair images. Foliage experiment e11ba9326 preserved bytes across 24 runs without repeatable time savings.
