@@ -337,7 +337,8 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
       const length = shape.length * growth;
       const steps = Math.ceil(length * scale);
       const projected = shape.width * pixels * Math.abs(face[2]);
-      const radius = bloom && !dusk ? 1.1 : Math.sqrt((.28 + .55 * projected) / Math.PI);
+      // Start at one pixel of area on cards, like the thinnest twig.
+      const radius = bloom && !dusk ? 1.1 : Math.sqrt(((dusk ? .28 : 1) + .55 * projected) / Math.PI);
       for (let k = 0; k < steps; k++) {
         const along = length * k / steps;
         dab(cx + (x + along * axis[0]) * scale, cy - (y + along * axis[1]) * scale, z + along * axis[2],
