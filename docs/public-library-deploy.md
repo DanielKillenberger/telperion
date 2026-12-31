@@ -111,7 +111,17 @@ The last command is what CI runs on every master change (below); run it by hand 
 
 ## Deploy from CI
 
-`.github/workflows/deploy-site.yml` deploys the site to production (the `master` branch of Pages project `telperion`, serving telperion.killenberger.com) after every green Tests run on a push to master. It checks out the newest commit with a green run, never master's untested tip, builds it with `npm run site:build` and runs `npx wrangler@4 pages deploy dist-site --project-name telperion --branch master`. In both the static and the functions mode, it then deploys the MCP relay Worker `telperion-mcp` from the same commit with `npx wrangler@4 deploy -c workers/mcp/wrangler.mcp.toml` (`docs/remote-mcp-deploy.md`). One deploy runs at a time and none is cancelled mid-flight. To redeploy, run `gh workflow run deploy-site.yml -r master` (or another ref, which then becomes production).
+`.github/workflows/deploy-site.yml` deploys the site to production (the `master` branch of Pages project `telperion`, serving telperion.killenberger.com) when a green Tests run on a push to master passes selection. It checks out the newest commit with a green run, never master's untested tip, builds it with `npm run site:build` and runs `npx wrangler@4 pages deploy dist-site --project-name telperion --branch master`. In both the static and the functions mode, it then deploys the MCP relay Worker `telperion-mcp` from the same commit with `npx wrangler@4 deploy -c workers/mcp/wrangler.mcp.toml` (`docs/remote-mcp-deploy.md`). One deploy runs at a time and none is cancelled mid-flight. To redeploy, run `gh workflow run deploy-site.yml -r master` (or another ref, which then becomes production).
+
+Automatic selection walks master’s first parents from the current tip back to the
+successful trigger. It accepts the first exact SHA with one successful Tests
+push for this repository on master, including the trigger itself as proof.
+A missing run is safe to skip only for changes confined to `.flow/specs/`,
+which Tests excludes. Other missing runs, failures (possibly reruns), pending
+runs, conflicting data or a trigger outside that history stop the job before
+checkout. Inspect the named commit and rerun after evidence settles. Manual
+dispatch still uses its explicit SHA. Replay offline with
+`bash scripts/test-deploy-site.sh`.
 
 Add these in GitHub, Settings → Secrets and variables → Actions:
 

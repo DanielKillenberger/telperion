@@ -66,11 +66,43 @@ jobs:
         name: Choose the newest green master commit, or the dispatched one
         env:
           GH_TOKEN: ${{ github.token }}
+          TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           sha=$GITHUB_SHA
           if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
-            sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=master&event=push&status=success&per_page=1" \
-              --jq '.workflow_runs[0].head_sha')
+            # Order by master history, independent of Actions list ordering or lag.
+            [[ $TRIGGER_SHA =~ ^[0-9a-f]{40}$ ]]
+            cd "$RUNNER_TEMP"
+            git clone --quiet --bare --single-branch --branch master --no-tags --filter=blob:none \
+              "https://github.com/$GITHUB_REPOSITORY.git" history
+            cd history
+            git rev-list --first-parent master > ../master-shas
+            grep -Fxq "$TRIGGER_SHA" ../master-shas || {
+              echo "::error::Tests trigger is outside master history"
+              exit 1
+            }
+            while read -r sha; do
+              [[ $sha != "$TRIGGER_SHA" ]] || break
+              runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=master&event=push&head_sha=$sha")
+              result=$(jq -er --arg sha "$sha" '
+                if .total_count == 0 and .workflow_runs == [] then "absent"
+                elif .total_count == 1 and (.workflow_runs | length) == 1 then
+                  .workflow_runs[0] |
+                  select(.head_sha == $sha and .head_branch == "master" and
+                    .event == "push" and .head_repository.full_name == env.GITHUB_REPOSITORY) |
+                  if .status == "completed" and .conclusion == "success" then "green"
+                  else "unknown" end
+                else "unknown" end' <<< "$runs")
+              [[ $result != green ]] || break
+              if [[ $result == absent ]]; then
+                # Spec bookkeeping never starts Tests. Missing code runs are ambiguous.
+                if git diff-tree --quiet -r "$sha^" "$sha" -- . ':(exclude).flow/specs/**'; then
+                  continue
+                fi
+              fi
+              echo "::error::Cannot verify master Tests at $sha"
+              exit 1
+            done < ../master-shas
           fi
           echo "deploys $sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"

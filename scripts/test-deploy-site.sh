@@ -9,6 +9,7 @@ sed -n '/^      - id: commit$/,/^      - uses: actions\/checkout/{
     s/^          //p
   }
 }' "$workflow" > "$scratch/select"
+grep -Fq 'TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}' "$workflow"
 grep -Fq 'ref: ${{ steps.commit.outputs.sha }}' "$workflow"
 export GITHUB_REPOSITORY=DanielKillenberger/telperion GITHUB_OUTPUT="$scratch/output"
 export GITHUB_EVENT_NAME=workflow_run RUNNER_TEMP="$scratch" GH_TOKEN=offline
@@ -24,7 +25,7 @@ git() {
   case "$1" in
     clone) mkdir -p history ;;
     rev-list) echo "$history" ;;
-    diff-tree) echo "$changed" ;;
+    diff-tree) [[ $5 == "$tip" && $changed == .flow/specs/* ]] ;;
     *) return 1 ;;
   esac
 }
@@ -41,7 +42,7 @@ gh() {
         *) jq -n --arg sha "$green" --arg state "$state" '{
           total_count:1, workflow_runs:[{head_sha:$sha,head_branch:"master",event:"push",
           head_repository:{full_name:env.GITHUB_REPOSITORY},status:"completed",
-          conclusion:$state,run_attempt:1}]}' ;;
+          conclusion:$state}]}' ;;
       esac ;;
     *) return 1 ;;
   esac
@@ -64,7 +65,7 @@ check delayed-trigger "$green"
 state=missing check missing refuse
 state=stale check stale refuse
 state=error check unavailable refuse
-state=failure check failed-newer "$old"
+state=failure check failed-newer refuse
 changed=src/code.ts check untested-tip refuse
 history=$green check unrelated-trigger refuse
 GITHUB_EVENT_NAME=workflow_dispatch check dispatch "$tip"
