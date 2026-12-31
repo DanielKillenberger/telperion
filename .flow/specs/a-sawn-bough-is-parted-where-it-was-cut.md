@@ -25,7 +25,7 @@ The core tells what falls by the way along each limb. The colliders were told ap
 
 A thin limb of this oak grows straight through a stouter one about 9 m up. Limb 46 has 33 mm of wood radius there and limb 1243 has 10 mm. Their middle lines pass within about 1 cm, their wood overlaps by 35 mm, and 48 of the thin limb's 1,056 bark corners lie inside the other. Measured on 30 Dec 2026, after this was merged; the 3 mm between them that stood here came from measuring ring to ring, with rings about 10 cm apart, and was wrong. Their colliders have 49 and 23 mm, because a straight capsule must cover the bend of its limb, and reach 65 mm into each other before any cut. A game does not meet that in the standing tree, whose colliders leave out limbs as thin as 1243; its pieces have them. A saw at 8.3, 8.5, 8.7 or 8.9 m makes two bodies of the two, and a game's solver pushes these apart by up to 65 mm.
 
-Thinner colliders are no cure: to keep these two apart they would lie up to 29 mm inside the wood. Shorter ones were proposed when the wood was thought to be apart, in `shorter-colliders-where-two-boughs-pass-close-by` (parked).
+Thinner colliders are no cure: to keep these two apart they would lie up to 29 mm inside the wood. The cure is in the growth, in `a-shoot-does-not-grow-through-its-tree-s-older-wood`. For limbs that do pass each other, `shorter-colliders-where-two-boughs-pass-close-by` cures it.
 
 ## Decision Context
 
