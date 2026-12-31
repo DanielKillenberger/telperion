@@ -182,3 +182,84 @@ The first recipe carries a separate green shoot pigment (linear RGB
 0.095, 0.13, 0.06) on wood up to 5 cm in radius. The bark_youth shader
 fades this to the older pigment between 5 and 10 cm. Moss is at 0.5.
 The original recipe, record and sheets remain in making 1.
+
+### Where the green limb comes from
+
+[Four bare views](wood.jpg) of the first recipe at seed 2 with identical
+lighting and camera. Top left is unchanged. Removing moss alone (top right)
+leaves the green limbs. Reducing the shoot pigment radius to 3 mm with moss
+unchanged (bottom left) restores grey limbs. Removing moss too (bottom right)
+keeps them grey. The change follows the radius of new wood, with a smooth
+transition to mature colour at 6 mm. Dark shadows remain.
+
+The maker's clear height is the second percentile of foliage positions
+(`species_metrics/form.rs`). A branch can hide the trunk below that.
+The second making therefore re-read the width of the crown near the ground
+with the open gap beneath branches taken into account. It used 0.35 of
+height in the lowest fifth as a visual estimate, kept the sheet's 4–14%
+clearance, and adjusted upturn, shoot reach and apical control. Nothing
+was cut away. The beech timber choice stayed fixed.
+
+### Repair · Making 2, look 3 of 3
+
+On the same engine, `begin` with `anew` opened a separate folder.
+`start` used lime with beech bark, leaves and wood. After `causes`, two
+`improve` calls changed existing rows. `finish` kept look 3. The wood
+physiology object compares equal to making 1. Active time about 189 s
+(724 s elapsed, including 535 s waiting for the card). No severe numeric
+flags on seeds 1–4. Their mean trunk diameter rose from 57.5 to 62.4 cm,
+clear height rose from 12.0 to 19.2%, and mean width in the lowest fifth
+fell from 75.7 to 43.3% of height. Width to height of the crown as a
+whole stayed close to one (1.01 to 1.02). The foot is visible now, but
+the repair overshot both the 4–14% clearance and 25–49 cm diameter aims.
+
+Held-out measurements from `scripts/tree-check/draw.py` at age 60 and
+display phase 0.75. The low width is the mean of the two lowest crown
+profile bands. Each percentage is relative to the same tree's height.
+
+| Seed | Height | Diameter | Clearance | Low width |
+|---|---|---|---|---|
+| 5 | 12.20 m | 62.2 cm | 20.4% | 5.38 m (44.1%) |
+| 6 | 13.38 m | 66.5 cm | 25.3% | 4.53 m (33.9%) |
+| 7 | 12.55 m | 55.7 cm | 19.2% | 6.05 m (48.2%) |
+
+The local snapshot keeps `european-hornbeam/made/2/` beside making 1.
+SHA-256 of the repair files follows.
+
+```
+cda61b2180ca8996d430029c1cbb486b9e7f5ab642f111fd89f5ea435587c193  family.json
+db04973665354ae8f0ab35e3698a82c080360aaaa025c50d99610061cc262b5a  record.json
+beb9073e3dbc084cac14e7f8e4d67353475ed0739bd7928de2c8ff46c43934c1  look-3.jpg
+```
+
+### Recheck bundle and gaps
+
+`scripts/tree-check/draw.py` drew the September family, two views of seed 5
+plus 6 and 7, the foot, shoot and foliage unit. `card.mjs` made the portrait.
+The same camera helpers drew seed 5 at phase 0.49 in June for a whole tree,
+spray, flat unit and foot, plus a bare fork for the paired photograph.
+`check.py judge` built the local blind rubric pack in `raw/check/first/0/tasa/`
+with the existing checked source pack. The sheet adds the seed labels and
+measurements above. The fifth picture is `summer.jpg`. The main pictures
+and card use 21 September, near the requested fruiting date. No maker notes
+go to the judge. One recheck by Opus was requested from the host.
+
+- **Fruit structure.** The three-lobed persistent bract is a documented
+  [engine gap](../../specs/a-cone-s-scales-stand-along-its-axis-and-stay-for-years.md).
+  Making 1 tried a wing. Making 2 tried a persistent inner petal about
+  35 mm long with a notch. That gives at most two lobes. I could not
+  verify a recognisable fruit cluster on the September spray.
+- **Leaf diagnostic.** The [June and September units](flat.jpg) both show
+  only one side of the midrib. Reproduce with the second family at seed 5,
+  `headless --preset ordinary --seed 5 --family FILE --view leaf --no-figure --size 760x760 --camera '{}' --out leaf.png`.
+  The renderer issues one instance at the finest level in
+  `foliage.rs::draw_with_fade`. The reason for the missing side and whether
+  this affects whole trees remain unknown. The visible edge has teeth and
+  a sharper point. Cupping and increasing vein contrast did not establish
+  a pleated surface. No independent pleat control was identified.
+- **Clearance.** Seed 7 still obscures its foot from this angle. The
+  second-percentile measure alone cannot establish a visible gap. No
+  engine limit is inferred for clearance or diameter from two makings.
+
+The repair is unaccepted pending the independent verdict. No further
+species have been started.

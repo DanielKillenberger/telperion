@@ -8,3 +8,16 @@
 
 31 Dec 2026 · The GPU reservation extended to 01:54 CET. Learning draws automatically after its last sweep. The maker's documented card lock allows CPU work while delaying that gallery.
 The last CPU sweep outlasted the lock, so this added no elapsed time.
+
+31 Dec 2026 · The repair shares the candidate's species folder. Its existing
+maker host retains its launch-time card lock. Starting a separate host using
+a fresh folder linking just the same starts and hornbeam took about 20 s.
+This lets a private lock hold only this pilot until the scheduled GPU slot.
+
+31 Dec 2026 · The first repair look waited roughly nine minutes after
+solving for the 02:14:15 GPU reservation. The private lock allowed all
+CPU preparation to finish first. Schedule a dedicated slot ahead of solving.
+
+31 Dec 2026 · The local helper initially read species_measure's run metadata
+instead of the metrics row. Checked the JSONL and switched to the first row
+carrying metrics, as draw.py does, in under a minute. No redraw required.
