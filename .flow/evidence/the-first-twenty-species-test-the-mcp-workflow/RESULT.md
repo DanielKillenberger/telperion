@@ -1239,3 +1239,52 @@ A zero comparison would measure the combined response. Whether any
 lelo apex actually encounters the survival difference is unknown.
 Stopped at the host's semantics check. No variant written, seeds run,
 new digests or measurements. Originals and binaries unchanged.
+
+### 31 Dec 2026 · Aspen combined cap response, local only
+
+Host amended the question after the zero preflight. Reused verified lelo
+controls at age 45. Each scratch input differs only at traits.form.rosetteLeafCap
+in m². Stock 27.885939120408775, one 0.028127639411795795 (exact
+fineShootLeafM2), zero 0.0. Site, timber and all other rows unchanged.
+One is an allowance, with no guarantee a shoot fills it.
+
+Final DBH in cm, height and spread in m. Open is crown_open_share from
+two foliage projections, not a visual verdict. Leaf support and retired
+section are m² at the distinct endpoints spanning breast height.
+
+| Seed | Cap | DBH | Height | Spread | Open % | Leaf | Retired |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | stock | 52.94 | 14.40 | 6.75 | 10.41 | 326.65 | .06851–.07024 |
+| 5 | one | 42.28 | 13.12 | 5.69 | 10.42 | 216.70 | .04074 |
+| 5 | zero | 42.47 | 13.10 | 5.64 | 12.85 | 218.78 | .04104 |
+| 6 | stock | 52.57 | 16.99 | 7.85 | 8.92 | 328.31 | .06601 |
+| 6 | one | 52.32 | 15.64 | 8.63 | 7.96 | 341.24 | .05760–.05806 |
+| 6 | zero | 52.29 | 15.61 | 8.78 | 8.42 | 340.96 | .05753–.05797 |
+| 7 | stock | 51.72 | 15.22 | 7.94 | 9.31 | 306.59–314.35 | .06213–.06571 |
+| 7 | one | 41.73 | 13.10 | 5.62 | 12.57 | 205.42–214.84 | .03746–.04031 |
+| 7 | zero | 41.65 | 13.15 | 5.81 | 8.26 | 205.95–212.76 | .03773–.03993 |
+
+One versus stock reduced early support on every seed (age 15 range
+24–34 vs 51–65 m²), leaving less retired wood at 45. Seeds 5 and 7
+lost about 10 cm DBH and narrowed. Seed 6 widened and overtook stock
+in final support despite lower support at 30. Its DBH fell only 0.25 cm.
+All variants remain over 25 cm. Zero versus one changed DBH by +0.19,
+−0.02 and −0.08 cm respectively, yet seed 7 openness fell 4.31 points.
+This includes all zero semantics above. No survival-only attribution.
+The crossing identities changed from stock and matched between the two
+scratch arms within each seed. Earlier years follow final segments,
+not a fresh intersection at each age.
+
+Verified stock manifest before and after. Existing b223e200f plain,
+mapping and annual Tree digests matched within each variant. All six
+species_measure DBHs matched the probe and reconstructed radii within
+1e−14 m. The borrowed Oregon white oak numeric profile returned failure
+as on stock (diameter, blade length and width, sometimes height). Only
+measured fields used. Verified 426 segment-years across ten distinct
+case/segment pairs. Neither bending nor primary floor won. Local records
+in raw/aspen5/cap include annual histories, summary.txt, binary hashes
+and a verified 65-entry manifest, SHA-256
+95f98109a59af528a3296d95e618e49eb380b4e4997b0d63c6d2ee6cfaee2a49.
+Serial CPU 4,6 nice +10, 08:02:28–08:02:58 CET. Sampled minimum
+36.82 GiB available, no swap-out or full PSI avg10. No builds, GPU,
+rendering or production edits. Review skipped per owner.
