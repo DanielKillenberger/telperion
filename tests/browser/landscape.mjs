@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { reportGrowthTimeout } from './landscape-timeout.mjs';
 import { chromium } from 'playwright';
 
 const BASE_URL = process.env.BROWSER_URL;
@@ -90,6 +91,15 @@ try {
     let last = -1;
     const sample = () => {
       const m = window.__landscapeMetrics;
+      // Compare with a few seconds ago even when the steps have stopped.
+      const now = performance.now();
+      if (m && (!probe.checkpoint || now - probe.checkpoint.ms >= 5000)) {
+        probe.previous = probe.checkpoint;
+        probe.checkpoint = {
+          ms: now, simulated: m.growthStepsSimulated,
+          applied: m.growthStepsApplied, presented: m.growthStepsPresented,
+        };
+      }
       if (m?.ready) {
         probe.peakMb = Math.max(probe.peakMb, m.gpuMb);
         if (m.totalFrames !== last && !m.stats.skipped && m.recentRafMs.length) {
@@ -109,13 +119,14 @@ try {
     };
     sample();
   });
+  const onTimeout = (error) => reportGrowthTimeout(page, error);
   if (STILLS_DIR) {
     await mkdir(STILLS_DIR, { recursive: true });
     const growing = await page.waitForFunction(() => {
       const m = window.__landscapeMetrics;
       if (document.querySelector('[data-no-webgpu], .landscape-error, [role="alert"] .ls-error-body') || (m?.ready && !m.loading)) return 'done';
       if (m?.ready && m.treesMature < 256 && !m.stats.skipped && m.stats.hero > 0 && m.heroUploads > 0) return 'hero';
-    }, null, { timeout: 180_000, polling: 100 });
+    }, null, { timeout: 180_000, polling: 100 }).catch(onTimeout);
     if (await growing.jsonValue() === 'hero') {
       await page.screenshot({ path: join(STILLS_DIR, 'landscape-growing.png') });
     }
@@ -135,7 +146,7 @@ try {
     },
     null,
     { timeout: 180_000, polling: 200 },
-  );
+  ).catch(onTimeout);
   const init = await readyState.jsonValue();
   if (init.kind === 'error') {
     const adapterUnavailable = /^(?:WebGPU is (?:unavailable:|not available in this browser)|no hardware GPU adapter;)/i.test(init.text);

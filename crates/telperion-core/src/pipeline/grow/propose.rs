@@ -12,6 +12,7 @@ use super::shoot::lateral_frame;
 use super::sinks::{candidate_reiteration, SinkCandidate, SinkKind};
 use super::traits::{ModelConstants, Traits};
 use crate::math::Transcendental;
+use std::cell::LazyCell;
 
 const TAG_WANDER: u64 = 0x5741_4E44;
 const TAG_CONT_KEY: u64 = 0x434F_4E54;
@@ -407,7 +408,7 @@ fn apex_pull(
     add(pull, drift_term)
 }
 
-fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
+fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, impl Fn() -> V3) {
     lateral_frame(h, sd, phi, angle, 0.)
 }
 
@@ -569,14 +570,16 @@ pub fn build_proposal_with_reiter(
                 }
                 let base = s.tip_v3();
                 let h_grown = super::shoot::course(heading, pull, l_new);
-                let s_grown = parallel_transport(side, heading, h_grown);
+                // An unbranched trial needs only the tip. Transport its side
+                // when a tilt or lateral reads it, or when committing the winner.
+                let grown_side = || parallel_transport(side, heading, h_grown);
                 let arrest = traits.bough_arrest(s) * (1.0 - cand_reit);
-                let (h_prime, s_prime) = if arrest > 0.0 {
+                let tilted = (arrest > 0.0).then(|| {
                     let phi = unit_f64(key_mix(s.key, 0, TAG_CONT_KEY, 7)) * std::f64::consts::TAU;
-                    tilt_from_frame(h_grown, s_grown, phi, 0.78 * arrest)
-                } else {
-                    (h_grown, s_grown)
-                };
+                    tilt_from_frame(h_grown, grown_side(), phi, 0.78 * arrest)
+                });
+                let h_prime = tilted.as_ref().map_or(h_grown, |t| t.0);
+                let s_prime = LazyCell::new(|| tilted.map_or_else(grown_side, |(_, side)| side()));
                 if record {
                     cont_parents.push(cand.seg_idx);
                 }
@@ -612,11 +615,10 @@ pub fn build_proposal_with_reiter(
                 } else {
                     (phi0_raw, mc.relay_dom_angle_frac)
                 };
-                let (leader, frame) = if share > 0.0 {
-                    tilt_from_frame(h_prime, s_prime, phi0, share * dom_frac * ins)
-                } else {
-                    (h_prime, s_prime)
-                };
+                let relay = (share > 0.0)
+                    .then(|| tilt_from_frame(h_prime, *s_prime, phi0, share * dom_frac * ins));
+                let leader = relay.as_ref().map_or(h_prime, |t| t.0);
+                let frame = LazyCell::new(|| relay.map_or_else(|| *s_prime, |(_, side)| side()));
                 let cont_idx = n_base + extras.len();
                 let cont_tip = add(base, scale(leader, l_new));
                 let cont_key = continuation_key(s.key, year);
@@ -647,7 +649,7 @@ pub fn build_proposal_with_reiter(
                         base,
                         tip: cont_tip,
                         heading: leader,
-                        side: frame,
+                        side: *frame,
                         length: l_new,
                         path_len: s.path_len + l_new,
                         pa: pa_cont,
@@ -677,7 +679,7 @@ pub fn build_proposal_with_reiter(
                     let skew = unit_f64(key) - 0.5;
                     let phi = phi0 + std::f64::consts::PI + skew;
                     let angle = mc.relay_sis_angle_frac * ins * (1.0 + 0.45 * skew);
-                    let (heading, side) = tilt_from_frame(h_prime, s_prime, phi, angle);
+                    let (heading, side) = tilt_from_frame(h_prime, *s_prime, phi, angle);
                     let tip = add(base, scale(heading, length));
                     let init_shoots = traits.birth_n_init(key, length, mc);
                     extras.push(TrialSeg {
@@ -699,7 +701,7 @@ pub fn build_proposal_with_reiter(
                             base,
                             tip,
                             heading,
-                            side,
+                            side: side(),
                             length,
                             path_len: s.path_len + length,
                             pa,
@@ -739,6 +741,7 @@ pub fn build_proposal_with_reiter(
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
                         * std::f64::consts::TAU;
                     let ins_lat = traits.insertion_at(s.pa);
+                    let frame = *frame;
                     let bn_p = unit_or(cross(leader, frame), any_perp(leader));
                     let flank_p = unit_or(cross([0.0, 0.0, 1.0], leader), frame);
                     let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, frame));
@@ -764,6 +767,30 @@ pub fn build_proposal_with_reiter(
                         p_eff_base + ceil_b * (0.85 * (1.0 - opp) - p_eff_base).max(0.0)
                     } else {
                         p_eff_base
+                    };
+                    // Both buds flatten at their own attachment height. The
+                    // committed side follows both turns in their original order.
+                    let lateral = |phi, angle, height| {
+                        let (h, side) =
+                            lateral_frame(leader, frame, phi, angle, traits.shoot_orthotropy);
+                        let ceiling = if traits.crown_arrest > 0.0 && opp < 1.0 {
+                            traits.crown_ceiling_at(height) * (1.0 - opp)
+                        } else {
+                            0.0
+                        };
+                        let flatten = ceiling > 0.0 && h[2] > 0.0;
+                        let out = if flatten {
+                            unit_or([h[0], h[1], h[2] * (1.0 - 0.88 * ceiling)], h)
+                        } else {
+                            h
+                        };
+                        (out, move || {
+                            if flatten {
+                                parallel_transport(side(), h, out)
+                            } else {
+                                side()
+                            }
+                        })
                     };
                     let mut dec_phase = s.decussate_phase();
                     for j in 0..expected.ceil() as u32 {
@@ -860,21 +887,7 @@ pub fn build_proposal_with_reiter(
                         let lat_bud = if opp > 0.0 { bud * lat_vigor } else { bud };
                         let vigor_mult = 0.60 + 0.80 * strength;
                         let l_lat_j = l_lat * lat_bud * vigor_mult * (1.0 - 0.26 * inter);
-                        let (h_lat_raw, s_lat_raw) =
-                            lateral_frame(leader, frame, phi, ins_j, traits.shoot_orthotropy);
-                        let (h_lat, s_lat) = if traits.crown_arrest > 0.0 && opp < 1.0 {
-                            let c_att = traits.crown_ceiling_at(attach_pos[2]) * (1.0 - opp);
-                            if c_att > 0.0 && h_lat_raw[2] > 0.0 {
-                                let hz_new = h_lat_raw[2] * (1.0 - 0.88 * c_att);
-                                let h_flat =
-                                    unit_or([h_lat_raw[0], h_lat_raw[1], hz_new], h_lat_raw);
-                                (h_flat, parallel_transport(s_lat_raw, h_lat_raw, h_flat))
-                            } else {
-                                (h_lat_raw, s_lat_raw)
-                            }
-                        } else {
-                            (h_lat_raw, s_lat_raw)
-                        };
+                        let (h_lat, s_lat) = lateral(phi, ins_j, attach_pos[2]);
                         let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
                         let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
                         extras.push(TrialSeg {
@@ -895,7 +908,7 @@ pub fn build_proposal_with_reiter(
                                 base: attach_pos,
                                 tip: lat_tip,
                                 heading: h_lat,
-                                side: s_lat,
+                                side: s_lat(),
                                 length: l_lat_j,
                                 path_len: s.path_len + t_attach * l_new + l_lat_j,
                                 pa: pa_lat,
@@ -925,34 +938,13 @@ pub fn build_proposal_with_reiter(
                                 * (1.0 - 0.26 * inter);
                             if l_twin > 0.0 {
                                 let phi_twin = phi + std::f64::consts::PI;
-                                let (h_twin_raw, s_twin_raw) = lateral_frame(
-                                    leader,
-                                    frame,
-                                    phi_twin,
-                                    ins_twin,
-                                    traits.shoot_orthotropy,
-                                );
                                 // Slide the emerging twin's base smoothly from the parent tip
                                 // (`t = 1.0`, matching `convert.rs`'s parent anchor) to `t_attach`
                                 // so its converted first edge vanishes continuously as `opp -> 0+`
                                 // and sits at exact `attach_pos` (`Δs = 0`) at `opp = 1.0`.
                                 let twin_t = 1.0 + opp * (t_attach - 1.0);
                                 let twin_base = add(base, scale(leader, twin_t * l_new));
-                                let (h_twin, s_twin) = if traits.crown_arrest > 0.0 && opp < 1.0 {
-                                    let c_att = traits.crown_ceiling_at(twin_base[2]) * (1.0 - opp);
-                                    if c_att > 0.0 && h_twin_raw[2] > 0.0 {
-                                        let hz_new = h_twin_raw[2] * (1.0 - 0.88 * c_att);
-                                        let h_flat = unit_or(
-                                            [h_twin_raw[0], h_twin_raw[1], hz_new],
-                                            h_twin_raw,
-                                        );
-                                        (h_flat, parallel_transport(s_twin_raw, h_twin_raw, h_flat))
-                                    } else {
-                                        (h_twin_raw, s_twin_raw)
-                                    }
-                                } else {
-                                    (h_twin_raw, s_twin_raw)
-                                };
+                                let (h_twin, s_twin) = lateral(phi_twin, ins_twin, twin_base[2]);
                                 let twin_tip = add(twin_base, scale(h_twin, l_twin));
                                 let twin_shoots = traits.birth_n_init(twin_key, l_twin, mc);
                                 extras.push(TrialSeg {
@@ -973,7 +965,7 @@ pub fn build_proposal_with_reiter(
                                         base: twin_base,
                                         tip: twin_tip,
                                         heading: h_twin,
-                                        side: s_twin,
+                                        side: s_twin(),
                                         length: l_twin,
                                         path_len: s.path_len + twin_t * l_new + l_twin,
                                         pa: pa_lat,
@@ -1012,7 +1004,7 @@ fn orthotropy_lifts_a_downward_bud_before_transport() {
     for strength in [0., 0.5, 1.] {
         let (h, side) = lateral_frame([1., 0., 0.], [0., 0., -1.], 0., 1., strength);
         assert!(h[2] > previous && h[2] <= 0.);
-        assert!(dot(h, side).abs() < 1e-12);
+        assert!(dot(h, side()).abs() < 1e-12);
         previous = h[2];
     }
     assert_eq!(previous, 0.);

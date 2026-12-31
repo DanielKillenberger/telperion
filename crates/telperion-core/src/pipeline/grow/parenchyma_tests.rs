@@ -762,3 +762,39 @@ fn bough_arrest_walk_retains_tissue_and_releases_subterminal_buds() {
         assert_eq!(t.bough_arrest(&s), 0.);
     }
 }
+
+#[test]
+fn reused_sections_follow_storage_as_it_starts_and_stops() {
+    use super::mechanics::{solve_sections_with_scratch, SectionScratch};
+
+    let mut scratch = SectionScratch::default();
+    for (age, deposit, rate) in [(8, 0.8, 0.8), (8, 0.8, 0.), (6, 0., 0.), (9, 0., 0.8)] {
+        let tree = grown(&pachycaul(deposit, 0.5), age);
+        let a = tree.arena();
+        let traits = pachycaul(rate, 0.5).traits.to_traits();
+        let snapshot = AnnualSnapshot::from_segments(&a.segs, &a.storage, 10.);
+        let leaf: Vec<_> = (0..a.segs.len()).map(|i| a.seg_leaf_area(i)).collect();
+        let fine: Vec<_> = (0..a.segs.len()).map(|i| a.seg_fine_vol(i)).collect();
+        let fresh = solve_sections(&snapshot, &a.segs, &leaf, &fine, &[], 5000., 0., &traits);
+        // No output from the previous probe may survive a shrink or a refill.
+        scratch.t_final.fill(f64::NAN);
+        scratch.s_final.fill(f64::NAN);
+        let reused = solve_sections_with_scratch(
+            &snapshot,
+            &a.segs,
+            &leaf,
+            &fine,
+            &[],
+            5000.,
+            0.,
+            &traits,
+            &mut scratch,
+        );
+        assert!(fresh.t_final.iter().any(|&section| section > 0.));
+        assert_eq!(fresh.st_final.is_empty(), deposit == 0. && rate == 0.);
+        assert_eq!(fresh.t_final, reused.t_final);
+        assert_eq!(fresh.s_final, reused.s_final);
+        assert_eq!(fresh.st_final, reused.st_final);
+        assert_eq!(fresh.c_wood.to_bits(), reused.c_wood.to_bits());
+    }
+}
