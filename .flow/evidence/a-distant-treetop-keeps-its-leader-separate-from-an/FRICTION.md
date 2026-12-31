@@ -33,3 +33,8 @@ before capture. A request for wood only
 still supplies foliage to the step fitter. Two scratch builds passing
 the same curve with no foliage to the fitter cost two more minutes.
 Reusing the CPU test setup avoids the change of season.
+
+31 Dec 2026. NVIDIA lists eleven idle desktop graphics clients under compute.
+Checking the process types took under a minute. The launch check excludes
+the inspected desktop PIDs and rejects new compute clients. The shell path
+check also required literal server log names, two extra commands.

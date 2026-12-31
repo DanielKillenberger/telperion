@@ -88,7 +88,7 @@ normals. Counting any nonpositive corner gave 143 triangles in 73 outputs.
 The counts matched per output. These pre-existing discrepancies alone
 cannot distinguish a shading-normal issue from winding.
 
-## Proposed matched views for host QA
+## Matched views for host QA
 
 Use each row above with the same seed, age, foliage state, centre, light,
 background and pixel alignment for full detail, base and candidate. Lock
@@ -123,4 +123,48 @@ the original curve, retaining the family's bark ages. The full reference
 omits leaf and flower geometry. No shipped source changes season or
 substitutes a bare tree.
 
-Matched views, the drawing gate, CI and independent Opus QA remain open.
+## Matched stills, 31 Dec 2026
+
+[Worst outline changes](outline.jpg) and [largest drops in cover](cover.jpg)
+show each step at native resolution and enlarged 2×. Each row selects
+the greatest change in that direction across its eight angles. The
+reference is the full tree from the base build. Camera and sun matched
+exactly in the two arms. Headless Chromium drew WebGL through ANGLE
+Vulkan on an RTX 3080, starting with 7,234 MiB free and no competing
+compute job. The driver warned of stalls during pixel readback. These
+stills provide no timing proof.
+
+The browser harness used a 64 px square, four samples per pixel, and the
+same 6 px per group on each side. Its outline is the mean displacement
+of occupied row ends shared with full detail, counting quarter-covered
+pixels. Cover divides summed alpha by the same full-resolution view's
+summed alpha. This diagnostic differs from the CPU sampling grid and
+the ten-seed browser release protocol.
+
+* Of 88 views, 67 reduced absolute top-row error, 15 tied and six went
+  from zero to one pixel. Four losses were W8 (0°, 112.5°, 135°, 157.5°),
+  one bare W2 (22.5°) and one B3 (157.5°), all at their coarsest step.
+  The candidate was always within one pixel of full detail.
+* Outline error increased in 36 views and fell in 43. W3 at 112.5° rose
+  most, from 1.15625 to 1.5 px. Cover decreased in 46 views and rose in
+  33. W2 at 3.2 m and 0° fell most, from 105% to 97.06% of full. The
+  lowest candidate cover, bare W2 at 135°, was unchanged at 86.74%.
+* In both inspected sheets the changes are visible in a few crown-edge
+  pixels. At 135° W2's 3.2 m top leans right and W3 at 112.5° has a
+  shorter central spike. W11's right-hand extension remains visible at
+  67.5° in both coarse versions. Bare W2 remains sparse relative to full.
+  The host and independent QA judge acceptability.
+
+Base `6cccb428c2fa26cd5df31455c3e789f22882b640` and candidate
+`315ca27d60bf80943792c27eaf7e1d25cbfdf25b` supplied the Wasm modules.
+The harness ran at `134ffac1d263842ef99148aeec9b8281921120e5`, which
+adds only evidence and the spec link. Local module SHA-256 values follow.
+
+```
+73ce776ed110440ea745f6d3f5e639e17573548fccba0132afc7dfe6eb11954d  base.wasm
+6aadecbc0d9aa87977e70c74a88f61b36684d792c95d4cb2a8be6e23deadfd2e  head.wasm
+18e847711950c8f85709d20f5cbe542dd2440127b8ae7dcd5cbd1a7799cf2407  bare-base.wasm
+025edafc5107d19c1c31ed172fcc956f3c95a5a920dd856f8399f93297121ffb  bare-head.wasm
+```
+
+Drawing gate, CI and independent Opus QA remain open.
