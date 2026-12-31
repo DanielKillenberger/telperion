@@ -173,7 +173,6 @@ impl Live {
         // A pair is one frame all the same: one acquired texture, both trees
         // drawn into it by the draw the native still uses, presented once.
         self.stats = match (timed, &mut self.peer) {
-            (Some(timed), _) => self.renderer.draw_timed(&self.camera, size, target, timed),
             (None, Some(peer)) => crate::pair::draw(
                 &mut self.renderer,
                 &mut peer.renderer,
@@ -181,8 +180,12 @@ impl Live {
                 &self.camera,
                 size,
                 target,
+                true,
             )?,
-            (None, None) => self.renderer.draw(&self.camera, size, target),
+            (timed, _) => {
+                self.renderer
+                    .draw_with(&self.camera, size, target, timed, crate::Layer::Solo, true)
+            }
         };
         self.renderer.gpu().queue.present(frame);
         Ok(())

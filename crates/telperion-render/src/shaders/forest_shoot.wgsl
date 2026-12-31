@@ -67,16 +67,16 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
 
 // Smooth shoots have no relief sites, fluting, buttress or root load.
 // Preserve the same gravity oval and surface derivatives as the mature path.
-fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:ForestTreeGpu,
+fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, corners:f32, socket:Socket, tree:ForestTreeGpu,
               start:u32, id:u32, limb:u32, clear:bool) {
-    let match_r=tube_radius_match(sides);
+    let match_r=tube_radius_match(corners);
     let rate=TAU*MAX_SPIRAL_TURNS*tree.curve_shape.y*tree.curve_shape.w;
     let load=0.20*smoothstep(0.014,0.075,p.radius)
         +0.36*smoothstep(0.0,0.04,tree.curve_shape.z)*smoothstep(0.01,0.04,p.radius);
     let frame=ortho_frame(p,tangent(p));
     ring_maturity=0.0;
     for(var k=emit_lane;k<sides;k+=emit_lanes) {
-        let angle=TAU*f32(k)/f32(sides);
+        let angle=corner_angle(k,sides,corners);
         let rad=frame[0]*cos(angle)+frame[1]*sin(angle);
         let around=frame[1]*cos(angle)-frame[0]*sin(angle);
         let oval=inverseSqrt(1.0+load*around.y*around.y);
@@ -93,7 +93,7 @@ fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:For
     }
 }
 
-fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
+fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,n0:f32,n1:f32,
               scale:f32,tree:ForestTreeGpu,
               v_dst:u32,i_dst:u32,id:u32,limb:u32,clear:bool) {
     var v=v_dst;
@@ -107,6 +107,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         var socket:Socket;
         var form=vec2f(0.0);
         var sides=s1;
+        var corners=n1;
         var p=b;
         var slope=sb;
         if (i<end) {
@@ -116,6 +117,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
                 mark=next_mark(plan.socket,u32(mark.y),plan.pieces,plan.stop);
             } else {j++;}
             sides=select(max(s0,s1),s0,i==0u);
+            corners=select(max(n0,n1),n0,i==0u);
             p=hermite(a,b,t);
             slope=sa;
             if (i>0u) {
@@ -133,7 +135,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         }
         p.radius*=scale;
         if (i>0u || a.radius<=0.025) {
-            shoot_ring(p,slope,form*scale,sides,socket,tree,v,id,limb,clear);
+            shoot_ring(p,slope,form*scale,sides,corners,socket,tree,v,id,limb,clear);
         }
         if (prev!=0u) {
             emit_zipper(idx,v-prev,prev,v,sides);

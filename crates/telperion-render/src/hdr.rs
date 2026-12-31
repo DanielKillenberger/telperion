@@ -78,6 +78,9 @@ pub(crate) struct Hdr {
     layered: Option<wgpu::BindGroupLayout>,
     /// The sunlit air's programs, stated by the first scene with fog.
     veil: crate::later::OnDemand<veil::Veil>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    edge_filter: crate::later::OnDemand<(wgpu::BindGroupLayout, Later<wgpu::RenderPipeline>)>,
+    moving: Option<motion::Moving>,
     targets: Option<Targets>,
     depth_generation: u64,
     pub(super) resolved_for_glow: std::sync::atomic::AtomicBool,
@@ -183,11 +186,13 @@ impl Hdr {
                     ],
                 })
         });
-        let make = |group: &wgpu::BindGroupLayout,
-                    fragment: &'static str,
-                    target: Surface,
-                    write_depth: bool,
-                    label: &'static str| {
+        let device = gpu.clone();
+        let make = move |group: &wgpu::BindGroupLayout,
+                         fragment: &'static str,
+                         target: Surface,
+                         write_depth: bool,
+                         label: &'static str| {
+            let gpu = &device;
             let pipeline_layout =
                 gpu.device
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -283,17 +288,48 @@ impl Hdr {
                 let gpu = gpu.clone();
                 crate::later::OnDemand::new(Box::new(move || veil::Veil::new(&gpu, output.samples)))
             },
+            #[cfg(any(test, target_arch = "wasm32"))]
+            edge_filter: {
+                let gpu = gpu.clone();
+                crate::later::OnDemand::new(Box::new(move || {
+                    let layout =
+                        gpu.device
+                            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                                label: Some("moving forest"),
+                                entries: &[entry(4, samples), entry(7, block)],
+                            });
+                    let surface = Surface {
+                        samples: 1,
+                        ..output
+                    };
+                    let filter = make(&layout, "moving_edges", surface, false, "moving forest");
+                    (layout, filter)
+                }))
+            },
+            moving: None,
             targets: None,
             depth_generation: 0,
             resolved_for_glow: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
+    fn finish_program(&self, depth: bool) -> &Later<wgpu::RenderPipeline> {
+        if depth {
+            &self.composite
+        } else {
+            &self.colour_only
+        }
+    }
+
     /// What a frame is finished through, in air this foggy.
     #[cfg(any(test, target_arch = "wasm32"))]
-    pub(crate) fn programs(&self, fog: f64) -> crate::later::Needs<'_> {
-        let mut needs: crate::later::Needs<'_> =
-            vec![&self.extract, &self.down, &self.up, &self.composite];
+    pub(crate) fn programs(&self, fog: f64, depth: bool) -> crate::later::Needs<'_> {
+        let mut needs: crate::later::Needs<'_> = vec![
+            &self.extract,
+            &self.down,
+            &self.up,
+            self.finish_program(depth),
+        ];
         if fog > 0.0 {
             needs.extend([
                 &self.veil.march as &dyn crate::later::Needed,
@@ -438,7 +474,12 @@ impl Hdr {
         // overlay is still to be drawn over them.
         let target = target.into();
         debug_assert!(!overlay || target.depth.is_some());
-        let picture = target.resolve.filter(|_| !overlay);
+        let canvas = target.resolve.unwrap_or(target.colour);
+        let moving = self
+            .moving
+            .as_ref()
+            .filter(|m| m.active() && target.depth.is_none() && !overlay);
+        let picture = target.resolve.filter(|_| !overlay && moving.is_none());
         let store = match picture {
             Some(_) => wgpu::StoreOp::Discard,
             None => keep,
@@ -454,17 +495,17 @@ impl Hdr {
             store,
             end,
         );
-        pass.set_pipeline(if target.depth.is_some() {
-            &self.composite
-        } else {
-            &self.colour_only
-        });
+        pass.set_pipeline(self.finish_program(target.depth.is_some()));
         pass.set_bind_group(
             0,
             targets.layered.as_ref().unwrap_or(&targets.composite),
             &[],
         );
         pass.draw(0..3, 0..1);
+        drop(pass);
+        if let Some(moving) = moving {
+            moving.finish(encoder, canvas);
+        }
     }
 
     /// Bytes the picture and its glow hold on the device.
@@ -491,6 +532,7 @@ impl Hdr {
                 .map(|i| texels(targets::mip_size(targets.size, i)))
                 .sum::<u64>()
             + targets.params.size()
+            + self.moving.as_ref().map_or(0, |m| m.weight.size())
     }
 }
 
@@ -529,6 +571,7 @@ fn open<'encoder>(
     })
 }
 
+mod motion;
 mod targets;
 #[cfg(test)]
 mod tests;

@@ -190,8 +190,8 @@ fn draws_its_near_page(forest: &ForestRenderer, subject: &Subject) {
     // crown makes them, so how near they split hangs on its size, and on how
     // much of its crown is in, which moves with the detail as the engine moves
     // both. The birches of 40 years here, 12 to 14 m high, split at the latest
-    // from 790 to 870 pixels on at the start of the way in, 680 to 760 at a
-    // quarter, 550 to 610 at a half, 420 to 460 at three and 330 to 370 full.
+    // from 395 to 435 pixels on at the start of the way in, 340 to 380 at a
+    // quarter, 275 to 305 at a half, 210 to 230 at three and 165 to 185 full.
     let metre = (1000.0 / subject.tall()) as f32;
     let pages = drawn_pages(0, tree, &forest.hero_pool, row, metre, drawing);
     assert_eq!(pages.map(|page| page.3), [0.0, 1.0]);

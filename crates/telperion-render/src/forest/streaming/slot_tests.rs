@@ -47,9 +47,14 @@ fn policy(hero_px: f64) -> TierPolicy {
 
 /// Draws from `z`, handing in every detail that is wanted.
 fn draw(forest: &mut ForestRenderer, z: f64) {
+    look(forest, z, -10.0);
+}
+
+/// Draws from `z` toward what lies `ahead` metres on along the avenue.
+fn look(forest: &mut ForestRenderer, z: f64, ahead: f64) {
     let camera = Camera {
         position: Vec3::new(0.0, 2.0, z),
-        target: Vec3::new(0.0, 2.0, z - 10.0),
+        target: Vec3::new(0.0, 2.0, z + ahead),
         field_of_view: 48.0,
         near: 0.1,
         far: 300.0,
@@ -162,4 +167,39 @@ fn a_cleared_forest_leaves_nothing_of_its_edge_to_the_next() {
     plant(&mut forest, SLOTS..SLOTS + 1);
     draw(&mut forest, 12.0);
     assert_eq!(forest.trees[0].slot_share, 1.0);
+}
+
+#[test]
+fn a_tree_looked_away_from_has_its_detail_when_the_eye_turns_back() {
+    let Some(mut forest) = avenue(SLOTS) else {
+        return;
+    };
+    for _ in 0..60 {
+        draw(&mut forest, 12.0);
+    }
+    for _ in 0..5 {
+        look(&mut forest, 12.0, 10.0);
+    }
+    assert_eq!(forest.trees[0].detail_blend, 0.0, "it is out of view");
+    draw(&mut forest, 12.0);
+    for tree in &forest.trees {
+        assert_eq!((tree.hero_blend, tree.detail_blend), (1.0, 1.0));
+    }
+}
+
+/// One whose detail came onto the card in the picture it came into view with
+/// has shown little of it, so it gives its slot to a nearer one soon.
+#[test]
+fn a_tree_new_to_the_card_comes_in_little_by_little() {
+    let Some(mut forest) = avenue(SLOTS) else {
+        return;
+    };
+    // The first picture is whole at once whatever it shows.
+    look(&mut forest, 12.0, 10.0);
+    look(&mut forest, 12.0, 10.0);
+    draw(&mut forest, 12.0);
+    draw(&mut forest, 12.0);
+    let shown = forest.trees.iter().map(|tree| tree.detail_blend);
+    let most = shown.fold(0.0, f32::max);
+    assert!(most > 0.0 && most < 0.1, "{most}");
 }

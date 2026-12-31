@@ -206,3 +206,30 @@ fn composite_samples(in: PostVarying, @builtin(sample_index) sample: u32) -> Com
     let d = textureLoad(depth_samples_tex, xy, sample);
     return CompositeOut(finished(scene, in.uv), d);
 }
+
+// The browser's four already graded samples. Read the sRGB view in linear
+// display light so a bright sky does not wash out the leaf in front of it.
+@group(0) @binding(7) var<uniform> motion: f32;
+
+fn display_mean(p: vec2i) -> vec3f {
+    return 0.25 * (textureLoad(samples_tex, p, 0).rgb + textureLoad(samples_tex, p, 1).rgb
+        + textureLoad(samples_tex, p, 2).rgb + textureLoad(samples_tex, p, 3).rgb);
+}
+
+// At full speed the half-height points of the [1,2,1] kernel are two
+// pixels apart. Reduce its side weights continuously as the camera rests.
+@fragment
+fn moving_edges(in: PostVarying) -> @location(0) vec4f {
+    let xy = vec2i(in.clip.xy);
+    let edge = vec2i(textureDimensions(samples_tex)) - 1;
+    let w = vec3f(0.25 * motion, 1.0 - 0.5 * motion, 0.25 * motion);
+    var total = vec3f(0.);
+    for (var y = -1; y <= 1; y++) {
+        var row = vec3f(0.);
+        for (var x = -1; x <= 1; x++) {
+            row += w[x+1] * display_mean(clamp(xy + vec2i(x, y), vec2i(0), edge));
+        }
+        total += w[y+1] * row;
+    }
+    return vec4f(total, 1.);
+}

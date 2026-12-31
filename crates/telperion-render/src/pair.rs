@@ -49,6 +49,7 @@ pub(crate) fn draw(
     camera: &Camera,
     size: (u32, u32),
     target: Target<'_>,
+    canvas: bool,
 ) -> Result<FrameStats> {
     if first.gpu.device != second.gpu.device
         || first.colour_format() != second.colour_format()
@@ -69,16 +70,21 @@ pub(crate) fn draw(
     };
     let from_first = first.bloom.frame(offset * -1.0).sources[0];
     let from_second = second.bloom.frame(offset).sources[0];
-    Ok(
-        first.draw_with(camera, size, target.kept(), None, Layer::First(from_second))
-            + second.draw_with(
-                &other_eye,
-                size,
-                target,
-                None,
-                Layer::Last(first, from_first),
-            ),
-    )
+    Ok(first.draw_with(
+        camera,
+        size,
+        target.kept(),
+        None,
+        Layer::First(from_second),
+        canvas,
+    ) + second.draw_with(
+        &other_eye,
+        size,
+        target,
+        None,
+        Layer::Last(first, from_first),
+        canvas,
+    ))
 }
 
 #[cfg(test)]

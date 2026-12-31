@@ -272,6 +272,11 @@ What a leaf covers, here and in the forest's groups and the coarser meshes of a 
 
 `steps/tests/sun.rs` holds what the sun reaches of a step beside what it reaches of the tree, looking at both in depth from the eye and from the sun. `steps/tests.rs` holds height, outline, cover and the share of wood from eight sides that were not solved on, for five species and four young trees; bare ones it holds in height and cover, and prints their outline, since a twig is thinner than its samples. `tests/browser/three-steps.mjs` holds height, outline, cover and brightness in pictures: of two small trees in the steps seen from near, and before a release of a bare tree and the grown ones in every step, the steps wider than an eighth of the tree from overhead as well.
 
+In Studio and the forest, the fraction of sky a leaf sees governs its
+indirect light at every level. `leaf_sky` in `canopy.wgsl` gives the
+open directions sky light and the others light filtered through nearby
+leaves. The direct beam has its own shadow and transmission.
+
 ## Why not a resolver
 
 fn-152's review (`.flow/evidence/fn-152-one-parameter-table-the-generator-flows/ASTRA-REVIEW.md`) rejected one `resolve(&Family)` for every derived value: values live at the family, the grown tree, a branch and a surface sample, and requests skip outputs nobody reads. Typed inputs at the family's lifetime and ordinary functions below it keep each derivation where its inputs exist, and the executor interface is the one door tools and tests use.

@@ -30,7 +30,7 @@ use crate::{
     select::{slot_alignment, MAX_LEVELS},
     Camera,
 };
-use telperion_core::foliage::Reference;
+use telperion_core::{foliage::Reference, surface::Bounds};
 
 /// How the share of its leaves a far crown keeps enters the width of its
 /// groups: as a power of it, by which the groups grow. Leaves over a square
@@ -186,11 +186,22 @@ fn push_levels(
     drawn
 }
 
+/// How many pixels a metre takes where `bounds` lie deepest in the view of a
+/// camera at `eye` that looks along `forward`, its fourth the pixels of a metre
+/// one metre off. A crown's groups open each by its own depth, the far side's
+/// last.
+pub(super) fn least_metre(bounds: &Bounds, eye: [f32; 4], forward: [f32; 4]) -> f32 {
+    let [low, high] = [bounds.min, bounds.max].map(|p| [p.x as f32, p.y as f32, p.z as f32]);
+    let deepest = |k: usize| ((low[k] - eye[k]) * forward[k]).max((high[k] - eye[k]) * forward[k]);
+    forward[3] / (0..3).map(deepest).sum::<f32>().max(eye[3])
+}
+
 /// The pages tree `i` is drawn from: which, how far its leaves come out of
 /// their groups, and how large it is drawn. `metre` is how many pixels a metre
-/// of it takes. Where the pages hold the same crown one of them draws it all:
-/// each group opens in its place as the tree's detail glides in. Two crowns
-/// that differ give way to each other by scale (`crown_scales`).
+/// takes at its far side (`least_metre`). Where the pages hold the same crown
+/// one of them draws it all: each group opens in its place as the tree's detail
+/// glides in. Two crowns that differ give way to each other by scale
+/// (`crown_scales`).
 pub(crate) fn drawn_pages(
     i: usize,
     tree: &ForestTree,
@@ -213,11 +224,13 @@ pub(crate) fn drawn_pages(
     if !twins && !same {
         return given_way;
     }
-    // Only the far page holds the widest groups. It draws until they have long
-    // split, which is long before the first leaf comes out of its group.
+    // Only the far page holds the widest groups. It draws until the last of
+    // them has split and no longer: its leaves sway with the limbs of the base,
+    // the near page's with their own twigs, and the more of the detail is in,
+    // the further the two lie apart.
     let widest = coarse.size * (1 << (CLUSTER_LEVELS - 1)) as f32;
     let [thinned, share] = seen(tree, leaves_of(tree), factor);
-    let split = twins || widest * metre * thinned * share > 2.0 * CLUSTER_SPLIT_HI_PX;
+    let split = twins || widest * metre * thinned * share > CLUSTER_SPLIT_HI_PX;
     let leaves = if twins { 1.0 } else { tree.detail_blend };
     match split && tree.detail_blend > 0.0 {
         true => [(i, None, 1.0, 0.0), (i, near, leaves, 1.0)],
@@ -691,16 +704,17 @@ impl FoliagePassState {
         let mut max_slot_levels = 1u32;
 
         let [eye, forward] = [base_cfg.eye, base_cfg.forward];
-        let metre = |tree: &ForestTree| {
-            let at = tree.placement.position;
-            let at = [at.x as f32, at.y as f32, at.z as f32];
-            let depth = (0..3).map(|k| (at[k] - eye[k]) * forward[k]).sum::<f32>();
-            forward[3] / depth.max(eye[3])
-        };
         let factor = (&policy, coarser);
         let crowns = visible.iter().flat_map(|&(i, _)| {
             let (tree, row) = (&trees[i], &gpu_table.trees()[i]);
-            let pages = drawn_pages(i, tree, hero_pool, row, metre(tree), factor);
+            let pages = drawn_pages(
+                i,
+                tree,
+                hero_pool,
+                row,
+                least_metre(&tree.world_bounds, eye, forward),
+                factor,
+            );
             pages.into_iter().filter_map(|(i, detail, leaves, scale)| {
                 let tree = &trees[i];
                 let (span, reference, key) = match detail {

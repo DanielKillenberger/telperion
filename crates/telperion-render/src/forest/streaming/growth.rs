@@ -241,6 +241,7 @@ impl ForestRenderer {
             self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         }
         tree.last_tier = old.last_tier;
+        tree.unseen = old.unseen;
         tree.norm_px = old.norm_px;
         tree.far_wind.resume(old.far_wind);
         self.gpu_table.trees_mut()[tree_id].wind_sway = tree.far_wind.wind_sway();

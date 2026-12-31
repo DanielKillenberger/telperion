@@ -6,6 +6,72 @@
 // (`material_math.wgsl`), and the light a leaf and the wood take from the crown
 // around them beside it (`crown_light.wgsl`).
 
+// All indirect paths see the same blocked sky. Compare their
+// requests under a unit sky before applying the scene's radiance.
+// Split an oversubscribed channel in proportion, never amplify a dim one.
+struct LeafSky {
+    access: vec3f,
+    neighbours: vec3f,
+    share: vec3f,
+    excess_below: vec3f,
+}
+
+// Wrapping the horizon redistributes the sky already in the cube.
+// Under a uniform sky the upward fraction of a diffuse hemisphere is
+// (1 + y)/2. Only share it with the wrap where their sum exceeds one.
+fn sky_request(y: f32, wrap: f32, thickness: f32) -> f32 {
+    let full = LeafShade(1.0, 1.0, 1.0, 1.0);
+    let dark = LeafLight(vec3f(0.0), vec3f(0.0), 0.0);
+    let cube = vec3f(0.5 + 0.5 * y);
+    return max(1.0, leaf_open_light(full, dark, cube, vec3f(1.0), y, wrap, thickness).x);
+}
+
+fn leaf_sky(shade: LeafShade, overhead: f32, bounce: vec3f, strength: f32,
+    recorded: bool, transmission: vec3f, neighbour_fill: f32, y: f32, sky_weight: f32) -> LeafSky {
+    let neighbours = leaf_neighbours(shade, vec3f(shade.ambient * neighbour_fill), bounce, transmission);
+    if (!recorded) {
+        return LeafSky(vec3f(1.0), neighbours, vec3f(1.0), vec3f(0.0));
+    }
+    let covered = (1.0 - shade.sky) * saturate(2.4 * strength);
+    let scattered = covered * (0.07 * LEAF_TISSUE + 0.4 * bounce);
+    let canopy = bounce * (shade.ambient * shade.exposed);
+    // The light below a leaf mixes floor and indirect sky. Ask for
+    // the latter alone by setting the ground and sun to black.
+    let z = vec3f(0.0);
+    let indirect = leaf_light(vec3f(shade.ambient), z, bounce, shade.interior, shade.exposed, z);
+    let below = leaf_open_light(shade, indirect, z, z, y, 0.0, 0.0);
+    let requested = scattered + neighbours + canopy + below;
+    let share = min(vec3f(1.0), vec3f(covered) / max(requested, vec3f(1e-8)));
+    // Replace the grey sky factor only, keeping material and local
+    // occlusion. Recorded overhead >= 0.12 and ambient >= 0.48.
+    let access = (1.0 - covered + scattered * share) / (overhead * shade.ambient * sky_weight);
+    return LeafSky(access, neighbours * share, share, below * (1.0 - share));
+}
+
+// The open term already includes the full return from below. Remove
+// only its excess sky, under the same local occlusion as the open term.
+fn leaf_ambient_fill(open: vec3f, sky: vec3f, budget: LeafSky, ao: f32) -> vec3f {
+    return (open - sky * budget.excess_below) * ao
+        + sky * budget.neighbours * mix(0.55, 1.0, ao);
+}
+
+// Only the sky in the canopy return draws from the blocked share.
+// Keep the ground and sunlight inputs independent of that budget.
+fn crown_return(sky: vec3f, open: f32, sun_ground: vec3f, ground: vec3f,
+    bounce: vec3f, exposed: f32, colour: vec3f, f0: f32, share: vec3f) -> vec3f {
+    let floor_light = ground * (sky * exposed + sun_ground);
+    return leaf_fill_over(floor_light, sky * share, open, sun_ground, bounce, exposed, colour, f0);
+}
+
+// The diffuse cube includes the ground. Its constant radiance below
+// the horizon fills (1-y)/2 of a cosine-weighted hemisphere. Keep it under
+// leaf_open_light's original shade. The finite bake can give slightly
+// less than the integral, so only a positive remainder counts as sky.
+fn leaf_diffuse(ibl: vec3f, ground: vec3f, y: f32, access: vec3f) -> vec3f {
+    let sky = max(ibl - ground * (0.5 - 0.5 * y), vec3f(0.0));
+    return ibl + sky * (access - vec3f(1.0));
+}
+
 // Resolve the two axes of signed leaf coordinates on the actual triangle,
 // including reflected UVs. A degenerate mapping contributes no tilt.
 fn leaf_normal(n: vec3f, world: vec3f, coord: vec2f, encoded: vec2f, face_sign: f32, blur: f32) -> vec3f {
@@ -106,7 +172,8 @@ struct LeafMirrors {
 }
 
 fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec3f,
-    colour: vec3f, ambient_light: vec3f, through: vec3f, environment: vec3f,
+    colour: vec3f, shade_colour: vec3f, ambient_light: vec3f, local_light: vec3f,
+    through: vec3f, environment: vec3f,
     underside: vec3f, m: LeafMirrors, front: bool, margin: f32, rough: f32, subpixel: f32) -> vec3f {
     let back = select(m.back.w,0.0,front);
     let cosine = max(dot(n,sun),0.0);
@@ -137,8 +204,47 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     let sky_given = back + (1.0-back)*rise*smoothstep(0.0,0.04,back);
     let sheen_share = select(0.0, m.sheen + (1.0-m.sheen)*rise, m.sheen > 0.0);
     let cuticle = sheen_share*(1.0-sky_given);
-    let indirect = (colour*ambient_light + through)*(1.0-sky_given-cuticle)
+    let diffuse = shade_colour * ambient_light + colour * local_light;
+    let indirect = (diffuse + through)*(1.0-sky_given-cuticle)
         + environment*cuticle + underside*m.back.rgb*sky_given;
     return indirect + direct*colour*(1.0-glint.x-added*share)
         + incident*cosine*(metal + glint.y);
+}
+
+// Sky from outside the crown is screened more than the diffuse light
+// returned by neighbouring leaves. Sun reaching the leaf opens the gap.
+struct CrownFill {
+    shade: f32,
+    open: f32,
+    neighbours: f32,
+    through: f32,
+    pigment: vec3f,
+}
+
+fn crown_fill(depth: f32, strength: f32, sun: f32, chroma: f32) -> CrownFill {
+    let shade = saturate(2.4 * strength) * (1.0 - smoothstep(0.0, 0.58, sun));
+    let inside = shade * smoothstep(0.25, 0.98, depth);
+    let lost = 0.60 * inside;
+    let pigment = vec3f(1.0) - inside * chroma * vec3f(0.36, 0.18, 0.15);
+    return CrownFill(shade, 1.0 - lost, 1.0 - 0.65 * lost, 1.0 - 0.70 * lost, pigment);
+}
+
+// In sunlight preserve the original warmth. In shade let the hue span
+// govern tint even on a material with constant brightness. The default
+// six hundredths of a turn keeps the shift a small part of the palette.
+fn tree_vitality(phase: f32, variation: vec4f, shade: f32) -> vec3f {
+    let warmth = phase * min(0.32, variation.w - variation.z);
+    let tint = phase * min(0.06, variation.y - variation.x);
+    let sunlight = vec3f(1.0) + vec3f(1.55, 0.42, -0.85) * warmth;
+    let indirect = vec3f(1.0 + 0.42 * warmth) + vec3f(1.13, 0.0, -1.27) * tint;
+    return mix(sunlight, indirect, shade);
+}
+
+// A lightly shaded crown can admit more overhead light than the sky
+// recorded at a leaf. Screen that excess once, before local cluster shade.
+// The bright part of the sky around the sun reaches the facing side.
+fn crown_opening(sky: f32, overhead: f32, shade: f32, toward_sun: f32) -> f32 {
+    let minimum = crown_sky_occlusion(0.0, 1.0);
+    let excess = max(0.0, overhead - max(sky, minimum)) / max(overhead, minimum);
+    return 1.0 - shade * excess * (1.0 - 0.45 * saturate(toward_sun));
 }

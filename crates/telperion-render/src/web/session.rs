@@ -49,6 +49,20 @@ async fn collect(
     while !borrow(live)?.programs_ready()? {
         animation_frame().await?;
     }
+    // Conditioning draws the editor overlay, timed frames omit it.
+    // Prepare the second finish only when those frames differ.
+    let overlay = {
+        let canvas = borrow(live)?;
+        let tree = &canvas.renderer;
+        !matches!(tree.view, crate::View::Leaf | crate::View::Clay) && tree.has_overlay()
+    };
+    if overlay {
+        while !crate::later::ready(&borrow(live)?.renderer.hdr.programs(0.0, false))
+            .map_err(js_error)?
+        {
+            animation_frame().await?;
+        }
+    }
     let mut hardware = Hardware::from(&borrow(live)?.renderer.gpu().adapter);
     hardware.adapter.push_str(&format!(
         "; comparison filtering: {:?}",

@@ -18,7 +18,7 @@ use crate::{
     Camera,
 };
 
-const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
+pub(crate) const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 const SEGMENT_WORK_BYTES: u64 = 16;
 const BLOCK_BYTES: u64 = 8;
@@ -180,7 +180,9 @@ impl SharedCurveOutput {
         storage_hard_limit: u64,
     ) -> Result<bool> {
         let (est_verts, est_indices) = if total_active_segments <= 4_096 {
-            (total_active_segments * 48, total_active_segments * 144)
+            // One tube more: a cut's two faces are as many corners.
+            let indices = (total_active_segments + 1) * super::BASE_INDICES_PER_SEGMENT;
+            (indices / 3, indices)
         } else if total_active_segments <= SMALL_ACTIVE_SEGS {
             (total_active_segments * 24, total_active_segments * 72)
         } else {

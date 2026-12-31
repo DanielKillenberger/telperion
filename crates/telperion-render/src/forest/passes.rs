@@ -74,11 +74,13 @@ impl ForestRenderer {
         let (fol_inst, fol_tris, foliage_redraw) =
             self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         let hard_limit = self.foliage_selector.hard_limit();
+        let floor = self.undergrowth.as_ref();
+        let reeds = floor.map_or(0, |floor| floor.mirrored_triangles(&self.curve_arena));
         let (mirror_tris, mirror_redraw) =
             if let Some(mirror) = self.reflection.as_mut().filter(|m| m.active()) {
                 let (_, m_tris, m_redraw) =
                     mirror.foliage.read_drawn_blocking(&self.gpu, hard_limit)?;
-                (m_tris, m_redraw)
+                (m_tris.saturating_add(reeds), m_redraw)
             } else {
                 (0, false)
             };
@@ -174,8 +176,13 @@ impl ForestRenderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             return Err(self.gpu.lost().unwrap_or(err));
         }
+        let mirror_plan = self.classify_mirror(camera, viewport);
+        if let Err(err) = self.prepare_floor(&lod, size, mirror_plan.as_ref()) {
+            self.gpu.watch(scopes, self.frame_failed.clone());
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            return Err(self.gpu.lost().unwrap_or(err));
+        }
         if retry_mirror {
-            let mirror_plan = self.classify_mirror(camera, viewport);
             self.prepare_mirror(viewport, mirror_plan.as_ref());
             if let Some(detail) = self.frame_error() {
                 self.gpu.watch(scopes, self.frame_failed.clone());
@@ -265,11 +272,13 @@ impl ForestRenderer {
         let (fol_inst, fol_tris, fol_still) =
             self.foliage_selector.read_drawn_blocking(&self.gpu)?;
         let hard_limit = self.foliage_selector.hard_limit();
+        let floor = self.undergrowth.as_ref();
+        let reeds = floor.map_or(0, |floor| floor.mirrored_triangles(&self.curve_arena));
         let (mirror_tris, mirror_still) = if let Some(mirror) =
             self.reflection.as_mut().filter(|m| m.active())
         {
             let (_, m_tris, m_still) = mirror.foliage.read_drawn_blocking(&self.gpu, hard_limit)?;
-            (m_tris, m_still)
+            (m_tris.saturating_add(reeds), m_still)
         } else {
             (0, false)
         };
@@ -532,6 +541,10 @@ impl ForestRenderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             self.last_curve_error = Some(err);
         }
+        if let Err(err) = self.prepare_floor(&lod, size, mirror_plan.as_ref()) {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+            self.last_curve_error = Some(err);
+        }
         self.prepare_mirror(viewport, mirror_plan.as_ref());
         let ctx = FrameContext {
             camera,
@@ -786,6 +799,7 @@ impl ForestRenderer {
         for (i, ((tree, &tier), &norm_px)) in
             self.trees.iter_mut().zip(&tiers).zip(&norms).enumerate()
         {
+            tree.unseen = tree.last_tier == ForestTier::Culled && self.hero_pool.get(i).is_some();
             tree.last_tier = tier;
             tree.norm_px = norm_px;
             if tier == ForestTier::Hero {

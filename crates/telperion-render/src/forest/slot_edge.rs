@@ -13,6 +13,11 @@ const CLEAR: f64 = 0.02;
 /// Share of its distance a tree with a slot is ranked nearer by, so two trees
 /// about as far do not take the last slot from each other picture by picture.
 pub(super) const HOLD: f64 = 0.95;
+/// How fast the edge moves away from the eye, a share of how fast it comes
+/// nearer: over some four seconds where a fade takes 0.6. A tree that leaves
+/// the view frees a slot, and at full speed every large tree near the edge
+/// changed with it. Nearer it has to come in time for a tree that wants one.
+const OUTWARD: f64 = 0.15;
 
 /// The edge as one over its distance in metres, which is nought while every
 /// tree that asks has a slot, so the edge comes from and leaves for infinity
@@ -30,6 +35,7 @@ impl SlotEdge {
     /// moves toward the first of the trees `asking`, by distance, for which
     /// none of `slots` is left: the time a slow picture took is not spent on a
     /// change that comes after it. In the first picture it is there at once.
+    /// Away from the eye it moves at `OUTWARD` of that.
     pub(super) fn follow(&mut self, mut asking: Vec<f64>, slots: usize, rate: f32) {
         let wanted = match slots < asking.len() {
             true => {
@@ -39,7 +45,10 @@ impl SlotEdge {
             false => 0.0,
         };
         self.at = match self.wanted.replace(wanted) {
-            Some(last) => self.at + (last - self.at) * f64::from(rate).clamp(0.0, 1.0),
+            Some(last) => {
+                let speed = if last < self.at { OUTWARD } else { 1.0 };
+                self.at + (last - self.at) * f64::from(rate).clamp(0.0, 1.0) * speed
+            }
             None => wanted,
         };
     }
@@ -93,7 +102,7 @@ mod tests {
         let mut most = 0f32;
         let mut settled = Vec::new();
         for stand in stands {
-            for _ in 0..240 {
+            for _ in 0..1200 {
                 let before = edge.share(38.);
                 edge.follow(stand.clone(), 2, RATE);
                 most = most.max((edge.share(38.) - before).abs());
@@ -103,5 +112,26 @@ mod tests {
         assert!(settled[0] == 1.0 && settled[1] < 0.3, "{settled:?}");
         assert!(settled[2] == 0.0 && settled[3] == 1.0, "{settled:?}");
         assert!(most < 0.15, "a share moved by {most} in one picture");
+    }
+
+    /// Two trees a metre and more nearer than the first without a slot: one of
+    /// 16 beside the view leaves it, and the next to ask stands 5 m further off.
+    #[test]
+    fn a_tree_that_leaves_the_view_changes_no_other_by_much() {
+        let stand = |left: &[f64]| [left, &[37.5, 48.2, 53.6]].concat();
+        let mut edge = SlotEdge::default();
+        edge.follow(stand(&[27.]), 2, RATE);
+        let before = edge.share(37.5);
+        // A quarter of a second.
+        for _ in 0..15 {
+            edge.follow(stand(&[]), 2, RATE);
+        }
+        let gained = edge.share(37.5) - before;
+        assert!((0.0..0.03).contains(&gained), "{gained} of its detail");
+        // One that asks is not kept waiting.
+        for _ in 0..72 {
+            edge.follow(stand(&[27.]), 2, RATE);
+        }
+        assert!((edge.share(37.5) - before).abs() < 0.01);
     }
 }

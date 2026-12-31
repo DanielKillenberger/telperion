@@ -1,11 +1,12 @@
-//! The four shared undergrowth meshes, built once in local metres with the
-//! base at the origin and sunk a few centimetres, so a slope never shows a
-//! gap under a tuft or a stone: arched grass strands, a rosette of keeled
-//! fronds, slender reed stalks, and a faceted granite boulder.
+//! The undergrowth's one shared mesh, a faceted granite boulder, built once in
+//! local metres with its base at the origin and sunk a few centimetres, so a
+//! slope never shows a gap under it.
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
+
+use super::blades::jitter;
 
 /// One shared mesh vertex (`32` bytes): its place, how far up the plant it
 /// stands (0 at the root, 1 at the tip; a stone's height share), its normal
@@ -32,6 +33,12 @@ impl GrowthMesh {
         self.indices.len() / 3
     }
 
+    /// How far it reaches from its foot, in metres.
+    pub(super) fn reach(&self) -> f32 {
+        let away = |v: &UndergrowthVertex| v.pos.iter().map(|c| c * c).sum::<f32>();
+        self.vertices.iter().map(away).fold(0.0, f32::max).sqrt()
+    }
+
     fn push(&mut self, pos: [f32; 3], rise: f32, normal: [f32; 3], hint: f32) -> u32 {
         let index = self.vertices.len() as u32;
         self.vertices.push(UndergrowthVertex {
@@ -44,23 +51,12 @@ impl GrowthMesh {
     }
 }
 
-/// A value in 0..1 from an index and a salt, the same on every machine.
-fn jitter(i: u32, salt: u32) -> f32 {
-    let mut h = i.wrapping_mul(0x9e37_79b9) ^ salt.wrapping_mul(0x85eb_ca6b);
-    h ^= h >> 16;
-    h = h.wrapping_mul(0x7feb_352d);
-    h ^= h >> 15;
-    h = h.wrapping_mul(0x846c_a68b);
-    h ^= h >> 16;
-    (h >> 8) as f32 / 16_777_216.0
-}
-
 fn normalize(v: [f32; 3]) -> [f32; 3] {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-9);
     [v[0] / len, v[1] / len, v[2] / len]
 }
 
-fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+pub(super) fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -70,154 +66,6 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 
 fn add(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
     [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-}
-
-/// One arched, tapering strand: where it leaves the root, which way it
-/// leans, how tall it stands and how far it reaches out.
-struct Strand {
-    yaw: f32,
-    offset: f32,
-    reach: f32,
-    height: f32,
-    width: f32,
-    embed: f32,
-    hint: f32,
-}
-
-impl Strand {
-    /// The centreline at `t` and its tangent.
-    fn at(&self, t: f32) -> ([f32; 3], [f32; 3]) {
-        let (dz, dx) = self.yaw.sin_cos();
-        let r = self.offset + self.reach * t.powf(1.6);
-        let dr = self.reach * 1.6 * t.max(1e-3).powf(0.6);
-        let y = self.embed + self.height * (1.6 * t - 0.6 * t * t);
-        let dy = self.height * (1.6 - 1.2 * t);
-        ([dx * r, y, dz * r], [dx * dr, dy, dz * dr])
-    }
-}
-
-/// Three segments a strand: two-vertex rows at a third and two thirds,
-/// closed to a point at the tip (5 triangles).
-fn push_strand(mesh: &mut GrowthMesh, s: &Strand) {
-    let (dz, dx) = s.yaw.sin_cos();
-    let side = [-dz, 0.0, dx];
-    let mut rows = Vec::with_capacity(3);
-    for k in 0..3 {
-        let t = k as f32 / 3.0;
-        let (c, tangent) = s.at(t);
-        // Twist a folded ribbon progressively away from its basal plane.
-        let side = add(
-            side,
-            normalize(cross(side, tangent)),
-            (s.hint - 0.85) * 5.0 * t,
-        );
-        let normal = cross(side, tangent);
-        let half = 0.5 * s.width * (1.0 - t).powf(0.8);
-        let hint = s.hint * (0.8 + 0.3 * t);
-        let left = mesh.push(add(c, side, -half), t, normal, hint);
-        let right = mesh.push(add(c, side, half), t, normal, hint);
-        rows.push((left, right));
-    }
-    let (tip, tangent) = s.at(1.0);
-    let tip = mesh.push(tip, 1.0, cross(side, tangent), s.hint * 1.1);
-    for k in 0..2 {
-        let ((a0, a1), (b0, b1)) = (rows[k], rows[k + 1]);
-        mesh.indices.extend_from_slice(&[a0, a1, b0, a1, b1, b0]);
-    }
-    let (l, r) = rows[2];
-    mesh.indices.extend_from_slice(&[l, r, tip]);
-}
-
-/// A meadow tuft: five slender arched strands fanned round the root, 0.30 to
-/// 0.50 m tall and reaching about 0.36 m out (25 triangles).
-pub(crate) fn tuft() -> GrowthMesh {
-    let mut mesh = GrowthMesh::default();
-    for i in 0..5u32 {
-        push_strand(
-            &mut mesh,
-            &Strand {
-                yaw: TAU * (i as f32 + 0.65 * jitter(i, 1)) / 5.0,
-                offset: 0.03 + 0.06 * jitter(i, 2),
-                reach: 0.08 + 0.28 * jitter(i, 3),
-                height: 0.24 + 0.31 * jitter(i, 4),
-                width: 0.026 + 0.012 * jitter(i, 5),
-                embed: -0.05,
-                hint: 0.7 + 0.3 * jitter(i, 6),
-            },
-        );
-    }
-    mesh
-}
-
-/// A reed clump: three upright culms surrounded by two splayed basal leaves,
-/// clustered within about 0.22 m (25 triangles).
-pub(crate) fn reed() -> GrowthMesh {
-    let mut mesh = GrowthMesh::default();
-    for i in 0..5u32 {
-        push_strand(
-            &mut mesh,
-            &Strand {
-                yaw: TAU * (i as f32 + 0.8 * jitter(i, 11)) / 5.0,
-                offset: 0.03 + 0.11 * jitter(i, 12),
-                reach: if i < 3 { 0.08 } else { 0.32 } + 0.08 * jitter(i, 13),
-                height: if i < 3 { 1.04 } else { 0.4 } + 0.33 * jitter(i, 14),
-                width: 0.024 + 0.008 * jitter(i, 15),
-                embed: -0.08,
-                hint: 0.7 + 0.3 * jitter(i, 16),
-            },
-        );
-    }
-    mesh
-}
-
-/// A fern rosette: six wide fronds radiating from a low crown, arching to
-/// about 0.48 m and out to about 0.68 m, each keeled along its midrib and
-/// carrying two opposing pairs of swept pinnae (48 triangles).
-pub(crate) fn frond() -> GrowthMesh {
-    let mut mesh = GrowthMesh::default();
-    let (length, height, width, embed) = (0.62, 0.48, 0.21, -0.05);
-    for i in 0..6u32 {
-        let yaw = TAU * (i as f32 + 0.5 * jitter(i, 21)) / 6.0;
-        let (dz, dx) = yaw.sin_cos();
-        let side = [-dz, 0.0, dx];
-        let len = length * (0.85 + 0.3 * jitter(i, 22));
-        let rise = height * (0.85 + 0.3 * jitter(i, 23));
-        let hint = 0.7 + 0.3 * jitter(i, 24);
-        let at = |t: f32| {
-            let r = 0.04 + len * t;
-            let y = embed + rise * (2.6 * t - 2.0 * t * t) / 0.845;
-            let dy = rise * (2.6 - 4.0 * t) / 0.845;
-            ([dx * r, y, dz * r], [dx * len, dy, dz * len])
-        };
-        let (base, tangent) = at(0.0);
-        let base = mesh.push(base, 0.0, cross(side, tangent), hint * 0.8);
-        let mut rows = Vec::with_capacity(2);
-        for t in [0.32f32, 0.68] {
-            let (c, tangent) = at(t);
-            let up = normalize(cross(side, tangent));
-            let mut row = [0; 4];
-            for (k, sign) in [-1.0, 1.0].into_iter().enumerate() {
-                let edge = add(c, side, sign * 0.033);
-                row[k] = mesh.push(edge, t, up, hint);
-                let (ahead, _) = at(t + 0.12);
-                let leaflet = add(
-                    add(ahead, side, sign * width * (0.7 - 0.23 * t)),
-                    up,
-                    -0.027,
-                );
-                row[k + 2] = mesh.push(leaflet, t + 0.12, add(up, side, sign * 0.38), hint * 1.1);
-            }
-            rows.push(row);
-        }
-        let (tip, tangent) = at(1.0);
-        let tip = mesh.push(tip, 1.0, cross(side, tangent), hint * 1.1);
-        let ([l, r, a, b], [u, v, c, d]) = (rows[0], rows[1]);
-        mesh.indices
-            .extend_from_slice(&[base, r, l, l, r, u, r, v, u, u, v, tip]);
-        mesh.indices
-            .extend_from_slice(&[l, u, a, r, b, v, u, tip, c, v, d, tip]);
-    }
-    mesh
 }
 
 /// The twenty-face solid every stone starts from, split twice into 320
@@ -395,24 +243,15 @@ mod tests {
     }
 
     #[test]
-    fn every_mesh_is_whole_sunk_at_its_base_and_inside_its_budget() {
-        let (tuft, reed, frond, stone) = (tuft(), reed(), frond(), stone());
-        sound(&tuft, -0.05);
-        sound(&reed, -0.08);
-        sound(&frond, -0.05);
+    fn the_stone_is_whole_sunk_at_its_base_and_inside_its_budget() {
+        let stone = stone();
         sound(&stone, -0.04);
         assert!(stone
             .vertices
             .iter()
             .all(|v| v.pos[0].hypot(v.pos[2]) <= 1.21));
-        assert_eq!(tuft.triangles(), 25);
-        assert_eq!(reed.triangles(), 25);
-        assert_eq!(frond.triangles(), 48);
         assert_eq!((stone.vertices.len(), stone.triangles()), (162, 320));
         let top = |m: &GrowthMesh| m.vertices.iter().map(|v| v.pos[1]).fold(f32::MIN, f32::max);
-        assert!((0.3..0.6).contains(&top(&tuft)), "{}", top(&tuft));
-        assert!((0.8..1.35).contains(&top(&reed)), "{}", top(&reed));
-        assert!((0.35..0.62).contains(&top(&frond)), "{}", top(&frond));
         assert!((1.0..1.8).contains(&top(&stone)), "{}", top(&stone));
     }
 

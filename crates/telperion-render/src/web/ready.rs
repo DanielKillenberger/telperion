@@ -34,7 +34,7 @@ impl Live {
             ];
         }
         for (tree, place) in asks {
-            ready &= crate::later::ready(&tree.needs(place)).map_err(super::js_error)?;
+            ready &= crate::later::ready(&tree.needs(place, true)).map_err(super::js_error)?;
         }
         Ok(ready)
     }

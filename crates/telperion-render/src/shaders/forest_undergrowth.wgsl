@@ -1,6 +1,7 @@
 // The forest floor's undergrowth (fn-393): meadow grass tufts, fern
 // rosettes and reed clumps swaying in the frame's wind, and mossy granite
-// stones, each layer one shared mesh drawn instanced. A plant shrinks away
+// stones. The plants come as the points forest_blade.wgsl drew from their
+// curves, the stones as one shared mesh drawn instanced. A plant shrinks away
 // over its kind's fade band and leaves clip space past it, so the far floor
 // costs almost nothing; the ground's own paint carries it there. All of it
 // is lit by the same sun, two shadow cascades, sky, haze and tone curve as
@@ -55,63 +56,67 @@ fn growth_turn(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
 }
 
-fn growth_empty() -> GrowthVarying {
-    var out: GrowthVarying;
-    out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
-    out.world = vec3<f32>(0.0);
-    out.normal = vec3<f32>(0.0, 1.0, 0.0);
-    out.rise = 0.0;
-    out.hint = 0.0;
-    out.shade = 0.0;
-    out.tint = 0.0;
-    return out;
-}
+/// How the frame's wind lays a plant over: travelling gusts along it bend
+/// each tip by the square of its height share, so roots stay planted while
+/// tips bow, with a faster flutter across. Both are a share of the height.
+struct Sway {
+    along: vec2<f32>,
+    across: vec2<f32>,
+    bend: f32,
+    flutter: f32,
+};
 
-/// A plant placed, shrunk over its fade band, leant and swayed: travelling
-/// gusts along the wind bend each tip by the square of its height share,
-/// so roots stay planted while tips bow, with a faster flutter across.
-@vertex
-fn vertex(in: GrowthVertex) -> GrowthVarying {
-    let base = in.pos_scale.xyz;
-    let dist = length(base - u.eye.xyz);
-    if (dist >= kind.fade.y) {
-        return growth_empty();
-    }
-    let grown = 1.0 - smoothstep(kind.fade.x, kind.fade.y, dist);
-    let scale = in.pos_scale.w;
-    let s = sin(in.rot_tint.x);
-    let c = cos(in.rot_tint.x);
-    var local = in.position * scale;
-    local.y *= grown;
-    local.x += in.rot_tint.y * max(local.y, 0.0);
-    let height = max(local.y, 0.0);
-
+fn growth_sway(base: vec3<f32>, rise: f32, hint: f32) -> Sway {
     let wind_len = length(u.wind.xy);
     let along = u.wind.xy / max(wind_len, 1e-4);
-    let across = vec2<f32>(-along.y, along.x);
     let seed = bark_hash(base.xz * 0.73);
     let phase = dot(base.xz, along) * 0.42 - u.wind.w * 2.3 + seed * 6.2831855;
     let gust = 0.65 + 0.35 * sin(phase) + 0.2 * sin(phase * 2.6 + 1.7);
     let sway = u.wind.z * kind.root.w * select(0.0, 1.0, wind_len > 1e-4);
-    let bend = sway * in.rise * in.rise * gust;
-    let flutter = 0.18 * sway * in.rise * sin(u.wind.w * 7.3 + phase * 3.1 + in.hint * 6.0);
-    let push = (along * bend + across * flutter) * height;
+    return Sway(along, vec2<f32>(-along.y, along.x), sway * rise * rise * gust,
+        0.18 * sway * rise * sin(u.wind.w * 7.3 + phase * 3.1 + hint * 6.0));
+}
 
-    var world = base + growth_turn(local, s, c);
-    world += vec3<f32>(push.x, -0.4 * bend * bend * height, push.y);
+/// Where that carries a point `height` metres up its plant.
+fn growth_push(sway: Sway, height: f32) -> vec3<f32> {
+    let push = (sway.along * sway.bend + sway.across * sway.flutter) * height;
+    return vec3<f32>(push.x, -0.4 * sway.bend * sway.bend * height, push.y);
+}
 
+/// The shear a normal turns by: the push's derivative up the plant.
+fn growth_shear(sway: Sway) -> vec2<f32> {
+    return sway.along * (3.0 * sway.bend) + sway.across * (2.0 * sway.flutter);
+}
+
+/// A blade's point as forest_blade.wgsl wrote it: grown, leant and turned.
+struct BladeVertex {
+    /// Metres from the plant's foot, and that foot in the world.
+    @location(0) offset: vec3<f32>,
+    @location(1) foot: vec3<f32>,
+    /// Its normal on the octahedron, `y` up.
+    @location(2) normal: vec2<f32>,
+    @location(3) rise_hint: vec2<f32>,
+    /// The ground's shade in 1023rds, and the colour variant after the point.
+    @location(4) shade_tint: f32,
+};
+
+@vertex
+fn blade_vertex(in: BladeVertex) -> GrowthVarying {
+    let sway = growth_sway(in.foot, in.rise_hint.x, in.rise_hint.y);
+    let world = in.foot + in.offset + growth_push(sway, in.offset.y);
+    var normal = vec3<f32>(in.normal.x, 1.0 - abs(in.normal.x) - abs(in.normal.y), in.normal.y);
+    let folded = max(-normal.y, 0.0);
+    normal.x -= select(-folded, folded, normal.x >= 0.0);
+    normal.z -= select(-folded, folded, normal.z >= 0.0);
+    normal = normalize(normal);
     var out: GrowthVarying;
     out.clip = u.view_projection * vec4<f32>(world, 1.0);
     out.world = world;
-    // Inverse transpose of the local lean and horizontal wind shear.
-    // A quadratic tip displacement contributes its derivative to the normal.
-    let turned = growth_turn(in.normal, s, c);
-    let shear = vec2<f32>(c, -s) * in.rot_tint.y + along * (3.0 * bend) + across * (2.0 * flutter);
-    out.normal = vec3<f32>(turned.x, turned.y - dot(turned.xz, shear), turned.z);
-    out.rise = in.rise;
-    out.hint = in.hint;
-    out.shade = in.rot_tint.z;
-    out.tint = in.rot_tint.w;
+    out.normal = vec3<f32>(normal.x, normal.y - dot(normal.xz, growth_shear(sway)), normal.z);
+    out.rise = in.rise_hint.x;
+    out.hint = in.rise_hint.y;
+    out.shade = floor(in.shade_tint) / 1023.0;
+    out.tint = fract(in.shade_tint) / 0.999;
     return out;
 }
 
