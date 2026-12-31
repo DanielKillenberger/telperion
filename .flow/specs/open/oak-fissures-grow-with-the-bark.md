@@ -32,3 +32,8 @@ compare the preset with ten overrides. The shared bake and production
 presets remain unchanged. The host approved a disposable static approximation.
 The same report records its two seeds, motion, wrap checks and 1440p timings.
 The host has the sheets and the inconclusive CPU result for disposition.
+
+The host rejected orientation and unloading. A second disposable test
+isolated primary spacing and shoulder profile in the original preset.
+[Four-way results](../../evidence/oak-fissures-grow-with-the-bark/RESULT.md#primary-spacing-and-shoulder-profile)
+show narrower channels but persistent closed plates. No variant shipped.

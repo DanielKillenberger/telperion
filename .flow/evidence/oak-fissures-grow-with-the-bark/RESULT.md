@@ -156,3 +156,48 @@ existing ignored case each). The native trial rendered all 60 stills and
 experimental shader would affect shared materials if promoted, and neither
 species was qualified against that disposable version. No browser, CPU bake
 parity or cross-engine claim follows from these native probes.
+
+## Primary spacing and shoulder profile
+
+The host rejected the orientation and unloading changes. The next disposable
+test starts again from the original preset and the original 384 mm tile.
+Changing the primary field from 10 × 3 to 16 × 3 changes nominal circumferential
+spacing from 38.4 to 24 mm. The site jitter, warping, secondary field and
+grain stay intact. This is a diagnostic change to the periodic bake only.
+
+The independent shoulder test retains the original spacing. In the primary
+plateau only, offset edge distance by 0.025 times chips plus 0.012 times
+splinters. Use smoothsteps over 0.018–0.084 and 0.065–0.19 with weights 0.82
+and 0.18, keeping the −0.52 offset. Narrow the primary slit smoothstep
+from 0.012–0.125 to 0.009–0.075. The fourth condition combines both tests.
+Naga parsed and validated all four composed shaders offline.
+
+**Result.** Neither change resolves the broad closed cells across both seeds.
+I recommend keeping both out of production. At 0.9 m on seed 7 closer spacing
+makes the long channels finer. On seed 2 they line up in conspicuous parallel
+bands, particularly on the lit left side. The shoulder change alone sharpens
+the outlines of the same large polygons. Together they leave long, enclosed
+loops. Fine grain is still visible and I saw no straight wrap seam. These
+results give no clear candidate for the conditional younger-girth test.
+
+The 02:12 CET run produced 48 stills and 576 motion steps. All twelve stock
+PNGs matched the originals byte for byte. Rows show stock, narrower spacing,
+flatter shoulder, then both. Columns show 0.3, 0.9 and 2.5 m.
+
+| Seed | 25° | 65° |
+|---|---|---|
+| 7 | [sun](profile-7-25.jpg) | [shade](profile-7-65.jpg) |
+| 2 | [sun](profile-2-25.jpg) | [shade](profile-2-65.jpg) |
+
+| Bake | Height wrap percentile X / Y | 0.3 m motion, seed 7 sun / shade | Seed 2 sun / shade |
+|---|---|---|---|
+| Stock | 77 / 81 | 0.135 / 0.081 | 0.071 / 0.031 |
+| Spacing | 81 / 73 | 0.164 / 0.103 | 0.203 / 0.085 |
+| Shoulder | 94 / 67 | 0.161 / 0.091 | 0.116 / 0.065 |
+| Both | 71 / 82 | 0.126 / 0.084 | 0.246 / 0.113 |
+
+The shoulder alone raises the horizontal wrap difference to 8.12 codes
+against a 4.50 mean. Other interior boundaries still exceed it. Seed 2's
+higher motion signal with both changes was reported to the host. At 0.9 m
+and 2.5 m all means remained within 0.014 codes of stock. This was a visual
+diagnostic only. The preceding frame timings do not cover these shaders.
