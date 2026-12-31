@@ -22,6 +22,8 @@ Prepare only. No merge, publication, tag, deployment, release workflow dispatch 
 
 Daniel requested preparation on 31 Dec 2026. npm latest and master package version both read 0.8.0. Changes include #623, #615, #631 and site, documentation and workflow changes. The separate tooling PR has its own merge and deployment consent. Host selected Astra 6.3 for preparation and Opus 5.6 for result review per Daniel. No change to botanical causes, growth or seed behavior in this packaging work.
 
+31 Dec 2026 — Daniel reprioritized compute to rebuilding validation. Draft #634 imposes no product freeze. Keep the benchmark pinned to 677392a7d. Before resuming release verification, reconcile the candidate with master, including #636 if merged, recheck the delta against npm latest, renew affected assets and collect fresh exact-head proof and Opus QA. Partial browser results on the previous engine cannot certify a changed engine.
+
 ## Open Questions
 
 Daniel decides release approval after seeing the candidate.
