@@ -1,0 +1,27 @@
+---
+id: the-grown-tree-release-checks-finish-sooner
+title: The grown tree release checks finish sooner
+after: [the-grown-trees-steps-are-measured-in-parts-of-ten-minutes]
+---
+
+## Goal
+
+Daniel, 31 Dec 2026, flagged the time spent verifying 0.8.1. Reduce time spent in the grown-tree three.js release checks. Separate 0.8.2 follow-up without delaying 0.8.1.
+
+## Acceptance Criteria
+
+- **R1 [inferred]** Inventory elapsed time by backend, tree and seed on 88b26cb5e. Profile generation, setup, rendering, readback and comparison separately on a small subset including the 40-year spruce. Separate cold work, saved readings and contention.
+- **R2 [inferred]** Remove redundant work first. Verify a speedup beyond noise with interleaved quiet runs on both backends. Report medians, ranges, CPU, peak memory and desktop impact. Report full time when measured.
+- **R3 [inferred]** Preserve all seven species and age cases, ten seeds each per backend, all views, steps, resolution, precision, error checks and assertions. Compare readings directly with the baseline. Verify failure propagation and isolation by input and commit.
+
+## Boundaries
+
+Test harness only. No product changes, cross-backend image reuse, weakened checks, desktop settings, queues or parallel GPU jobs. Heavy work after 0.8.1 by host assignment. No merge, deployment or release.
+
+## Decision Context
+
+tests/browser/three-steps.mjs and three-steps.page.mjs run 140 readings and tile high-resolution references. The first three 40-year spruce WebGL readings took 172, 69 and 72 seconds. Stage attribution remains unknown. No growth, parameter or seed changes. Astra 6.3 for implementation, Opus 5.6 for results per Daniel. Record proof under .flow/evidence/the-grown-tree-release-checks-finish-sooner/RESULT.md.
+
+## Open Questions
+
+None for measurement.
