@@ -305,3 +305,9 @@ petals. There were 409,012 leaves. Seven florets per bunch and fruit set
 16 m of crown occupies about 0.19 px at 512 px. These counts prove
 presence in the build, while the shape, abundance and visibility of
 individual clusters remain uncertain.
+
+The host assigned P to [Library portraits keep the tree’s seasonal colour
+and foliage texture](https://github.com/DanielKillenberger/telperion/blob/4e58f49fcc73685abc9fe02ffe3393ccc1cf666a/.flow/specs/open/library-portraits-keep-the-tree-s-seasonal-colour-and.md).
+Keep the private recipe at `~/.cache/telperion-pilot-b223e200f/european-hornbeam/made/2/family.json`
+with the SHA above. The separate `raw/cards/trees.json` records both
+display phases and seeds with no changes to the saved recipe.
