@@ -143,28 +143,50 @@ pub fn stress_of_section(m_nm: f64, t_m2: f64) -> f64 {
     (4.0 * m_nm) / (std::f64::consts::PI * r * r * r)
 }
 
+/// The working stress and its moment limit are common to every section in a solve.
+#[derive(Clone, Copy)]
+struct Strength {
+    sigma_work_pa: f64,
+    cap_coeff: f64,
+    inv_cap: f64,
+}
+
+impl Strength {
+    fn new(sigma_work_pa: f64) -> Self {
+        let cap_coeff = (sigma_work_pa * sigma_work_pa) / (16.0 * std::f64::consts::PI);
+        Self {
+            sigma_work_pa,
+            cap_coeff,
+            inv_cap: 1.0 / cap_coeff,
+        }
+    }
+}
+
 /// Safeguarded bracketed solver for `T >= t_pipe` satisfying `sigma(M(T), T) <= sigma_work_pa`.
 /// Combines self-weight gravity moment and aerodynamic wind-drag moment in quadrature;
 /// handles opposing distal and own-wood moments safely by IVT bracketing (`T_mech = O(T^(2/3))`).
-pub fn solve_mechanical_section(
+fn solve_mechanical_section(
     t_pipe: f64,
     q_ext: [f64; 2],
     own_coeff: [f64; 2],
     m_wind_sq: f64,
-    sigma_work_pa: f64,
+    strength: Strength,
 ) -> (f64, bool) {
+    let Strength {
+        sigma_work_pa,
+        cap_coeff,
+        inv_cap,
+    } = strength;
     const G2: f64 = GRAVITY * GRAVITY;
     let qx0 = q_ext[0] + own_coeff[0] * t_pipe;
     let qy0 = q_ext[1] + own_coeff[1] * t_pipe;
     let m2_0 = G2 * (qx0 * qx0 + qy0 * qy0) + m_wind_sq;
     // Exact algebraic check for `t_mech_of_moment(sqrt(m2_0), sigma) <= t_pipe`:
     // pi * (4*M / (pi*sigma))^(2/3) <= T  <=>  M^2 <= (sigma^2 / (16*pi)) * T^3.
-    let cap_coeff = (sigma_work_pa * sigma_work_pa) / (16.0 * std::f64::consts::PI);
     if m2_0 <= cap_coeff * (t_pipe * t_pipe * t_pipe) {
         return (t_pipe, false);
     }
 
-    let inv_cap = 1.0 / cap_coeff;
     let m2_at = |t: f64| -> f64 {
         let qx = q_ext[0] + own_coeff[0] * t;
         let qy = q_ext[1] + own_coeff[1] * t;
@@ -335,7 +357,7 @@ pub fn solve_sections_into_scratch(
 ) -> SectionSummary {
     let n_base = segs.len();
     let n_tot = n_base + extras.len();
-    let sigma_pa = traits.sigma_work_pa();
+    let strength = Strength::new(traits.sigma_work_pa());
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let rho_c = traits.rho_c();
     let rho_green = traits.rho_green;
@@ -366,9 +388,8 @@ pub fn solve_sections_into_scratch(
         scratch.q_sub.resize(n_tot, [0.0; 2]);
         scratch.qa_sub.clear();
         scratch.qa_sub.resize(n_tot, [0.0; 3]);
-        scratch.t_final.clear();
+        // Every slot, including dead wood and trial shoots, is assigned below.
         scratch.t_final.resize(n_tot, 0.0);
-        scratch.s_final.clear();
         scratch.s_final.resize(n_tot, 0.0);
         scratch.st_final.clear();
         if stored {
@@ -409,7 +430,7 @@ pub fn solve_sections_into_scratch(
                 * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
 
             let (t_new, mech_bound) =
-                solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind_sq, sigma_pa);
+                solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind_sq, strength);
             if mech_bound {
                 mech_bound_count += 1;
             }
@@ -494,7 +515,7 @@ pub fn solve_sections_into_scratch(
             // The structural wood, which alone conducts and bears load; a shoot
             // in its first solve has no cambium yet and deposits no parenchyma.
             let ts_prev = t_prev - st_prev;
-            let gain = if ts_prev > 0.0 {
+            let gain = if stored && ts_prev > 0.0 {
                 deposit.gain(s, a_above[i])
             } else {
                 0.0
@@ -532,7 +553,7 @@ pub fn solve_sections_into_scratch(
                 (q_ext, own_coeff)
             };
             let (mut t_new, mut mech_bound) =
-                solve_mechanical_section(t_pipe, q_load, own_load, m_wind_sq, sigma_pa);
+                solve_mechanical_section(t_pipe, q_load, own_load, m_wind_sq, strength);
             let mut d_t = if ts_prev <= 0.0 || sec_g >= 1.0 {
                 (t_new - ts_prev).max(0.0)
             } else {
@@ -557,7 +578,7 @@ pub fn solve_sections_into_scratch(
                         q_cap,
                         own_coeff,
                         m_wind_sq,
-                        sigma_pa,
+                        strength,
                     );
                     t_new = t_cap;
                     mech_bound = cap_bound || t_new > t_pipe;
@@ -684,7 +705,8 @@ mod fast_math_tests {
             (1e-4, [200.0, 0.0], [-500.0, 0.0], 1e4),
             (1e-3, [0.0, 0.0], [0.0, 0.0], 1e8),
         ] {
-            let (t, bound) = solve_mechanical_section(t_pipe, q_ext, own, wind_sq, sigma);
+            let (t, bound) =
+                solve_mechanical_section(t_pipe, q_ext, own, wind_sq, Strength::new(sigma));
             assert!(t >= t_pipe);
             let qx = q_ext[0] + own[0] * t;
             let qy = q_ext[1] + own[1] * t;

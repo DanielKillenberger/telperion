@@ -95,7 +95,15 @@ pub(super) fn course(h: V3, pull: V3, length: f64) -> V3 {
     }
 }
 
-pub(super) fn lateral_frame(h: V3, sd: V3, phi: f64, angle: f64, orthotropy: f64) -> (V3, V3) {
+/// Most trial shoots need only the heading. The side follows on demand,
+/// after orthotropy has turned the shoot.
+pub(super) fn lateral_frame(
+    h: V3,
+    sd: V3,
+    phi: f64,
+    angle: f64,
+    orthotropy: f64,
+) -> (V3, impl Fn() -> V3) {
     let bn = unit_or(cross(h, sd), any_perp(h));
     let radial = add(scale(sd, phi.cos_fixed()), scale(bn, phi.sin_fixed()));
     let rot_ax = unit_or(cross(h, radial), bn);
@@ -113,8 +121,7 @@ pub(super) fn lateral_frame(h: V3, sd: V3, phi: f64, angle: f64, orthotropy: f64
         h_out[2] *= 1. - orthotropy;
         h_out = unit_or(h_out, [0., 0., 1.]);
     }
-    let s_out = parallel_transport(sd, h, h_out);
-    (h_out, s_out)
+    (h_out, move || parallel_transport(sd, h, h_out))
 }
 
 #[cfg(test)]
