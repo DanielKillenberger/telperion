@@ -201,3 +201,36 @@ against a 4.50 mean. Other interior boundaries still exceed it. Seed 2's
 higher motion signal with both changes was reported to the host. At 0.9 m
 and 2.5 m all means remained within 0.014 codes of stock. This was a visual
 diagnostic only. The preceding frame timings do not cover these shaders.
+
+## Intermittent secondary splits, offline preparation
+
+The host rejected fixed spacing and the shoulder change. This disposable
+probe keeps the stock primary sites and profile. Within a warped primary cell,
+one curved line follows the stem. The cell seed shifts its centre, tilt,
+bend and endpoints. The opening tapers towards both ends. It increases with
+the squared component of the line normal along circumferential tension in
+cell coordinates. This is a directional approximation, with no stress solver.
+
+The opening fades in over primary edge distances 0.18–0.34 and only where
+the strongest secondary, cross or tension slit leaves enough intact surface.
+Local variation breaks it into shorter runs. The opening controls both width
+and depth in the existing height field. There is no separate map. Girth acts
+through the existing relief and shading response on the whole field. The
+bake has no access to an individual tree's history or current radius.
+
+For an offline check I evaluated the added mask with the CPU field at
+1024². Of 1,048,576 texels, 19,522 had nonzero weight and 6,521 exceeded
+0.3. No positive weight occurred at a primary edge distance of 0.18 or
+less or an intact fraction of 0.34 or less. Two runs produced identical
+8-bit masks. The maximum absolute weight difference on the first row and
+column after translating by (1, 1) tiles was 0.000027 rounded up. This
+checks a diagonal repeat only. The mask showed isolated tapered runs.
+Naga validated both WGSL modules and both repository guards passed.
+
+| Seed | Radius at 1.3 m, age 12 / 40 | Existing relief factor, age 12 / 40 |
+|---|---|---|
+| 7 | 49.09 / 192.68 mm | 0.194 / 0.705 |
+| 2 | 50.18 / 193.97 mm | 0.216 / 0.705 |
+
+The table uses generated radii and bark_relief_cpu with the preset's 32 mm
+ridge scale. The visual effect remains unverified until the GPU comparison.
