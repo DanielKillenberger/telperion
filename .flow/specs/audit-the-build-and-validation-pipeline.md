@@ -28,4 +28,12 @@ None for initial inventory.
 
 ## Evidence
 
-[Inventory, workload and offline calibration](../../evidence/audit-the-build-and-validation-pipeline/RESULT.md). Offline scoring controls passed. Host freeze, measured throughput and independent QA remain open.
+[Inventory, workload and offline calibration](../evidence/audit-the-build-and-validation-pipeline/RESULT.md)
+
+Opus 5.6 issued **SHIP** in round 2 at `cb8f7b7ad6c91db4ad0b773b11c3b865b69d5582`. Findings S1–S3 were resolved. The host reran the offline calibration and froze only the nine-case mix and scoring rules.
+
+Replay still requires the actual fixtures, test manifests and raw per-test peak RSS measurements in KiB alongside elapsed times. All five drawing gate cases lack proof of compliance. The batch remains unscored. No live throughput or gain is claimed.
+
+## Friction
+
+No friction reports were found for this audit.
