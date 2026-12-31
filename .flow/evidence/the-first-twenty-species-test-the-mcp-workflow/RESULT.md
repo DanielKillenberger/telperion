@@ -421,3 +421,91 @@ hashes above, generator ID, seed order in each metrics log, three family
 inputs per species, display phases, sheet labels and alternate seasonal
 inputs checked out. The extra inputs differ only by date. The original
 painter blob was 6641d67dd3940a0d5bfdb486d5840b04a67342a9.
+
+## Matched cards and repairs for 2–5 · 31 Dec 2026
+
+Before any repair, replayed the original four inputs through the Studio
+painter from [#627](https://github.com/DanielKillenberger/telperion/pull/627)
+at c4b559063536c6e103b3b3f71083dbd8ce10610c. Extracted its unchanged
+card.mjs, mcp-seed-library.mjs and portrait-raster.ts separately. Verified
+the painter blob 415917096239fd2b86049a44e99d56f2db97d31e. Same b223e200f
+core throughout. Each parsed replay item equalled its original, including
+all family values, phase and seeds. The standard painter opens seed 5.
+Local `raw/replay/check.jpg` shows original, replay and matched native
+whole from left to right in SERIES order. On unchanged inputs the beech
+became predominantly purple, the cherry pink and the birch mostly green.
+The aspen still looked greener and denser than the native whole.
+
+The local MCP ran serially with two threads, no learning, from 04:31
+to GPU release at 04:43 CET including the separate tree-check work.
+Each `begin` with `anew` kept making 1 intact. The native checks
+record 54dc8d7b7e0bfa13bf7dc01d7dc623253ba9b271, unchanged from
+b223e200f outside .flow. All four second makings have unchanged
+wood physiology against their respective originals.
+
+| Species | Item | Look | Maker s | Diameter cm, seeds 5 / 6 / 7 | Clear % | Mean width across lowest fifth, m |
+|---|---|---|---:|---|---|---|
+| Copper beech | bimi | 2 of 2 | 130 | 78.2 / 79.7 / 82.5 | 17.7 / 16.4 / 18.2 | 6.83 / 8.75 / 9.86 |
+| Quaking aspen | lelo | 4 of 4 | 120 | 52.9 / 52.6 / 51.7 | 24.9 / 20.3 / 21.7 | 0.53 / 2.98 / 2.17 |
+| Kwanzan cherry | tibu | 4 of 4 | 76 | 41.0 / 46.2 / 46.6 | 33.1 / 15.2 / 22.6 | 0 / 3.25 / 2.68 |
+| Paper birch | fuga | 4 of 4 | 77 | 41.4 / 43.9 / 41.7 | 24.9 / 24.8 / 27.6 | 0.70 / 0.70 / 0.43 |
+
+### Maker findings kept outside the blind packets
+
+- Beech used lime habit with beech leaves, bark and timber. Darker
+  faces, reduced transmission and later senescence gave a much darker
+  canopy. No severe maker flags. Thick trunk, yellow tips and some
+  low gaps remain.
+- Aspen remains unresolved. Trunk share across looks ran 3.42%, 3.65%,
+  3.58%, 3.61% against a slender 1.6% estimate. Reducing primary
+  radius and secondary thickening did little. Restored woody thickening,
+  increased competition and apical control and shortened shoot extension.
+  Trunks on 5–7 are thicker in absolute terms than before. The narrower
+  crown still shows twigs and isolated arms. Scar and catkin detail
+  unconfirmed. No severe maker flag despite the size problem.
+- Kwanzan retained zero fruit set and full petalody. Five florets on
+  a 58.5 mm axis, 85.5% bare, maximum droop. The seed 5 bulge was
+  absent from the new foot view. That seed has a higher fork and
+  narrower crown. Seeds 6 and 7 have very low branches. The only severe
+  maker flags in this batch were widths at 10% and 30% height on cherry
+  (0.727 and 1.09 against −0.02–0.14 and 0.70–0.86). Stalked clusters
+  need independent confirmation. The June blade median is 10.03 cm on
+  seed 5 against April's 4.03 cm. The leaf photo has no scale.
+- Warming cherry faces and transmission also turned summer foliage
+  olive. In `crates/telperion-materials/src/shaders/material_math.wgsl`,
+  `leaf_season` applies fixed young-leaf multipliers to base pigment,
+  up to 1.85 red, 1.08 green and 0.82 blue. Anthocyanin affects
+  autumn. No separate bronze flush control found. Autumn looks gold.
+- Birch used shorter shoots and more ascending laterals. Firmer apical
+  control opened large gaps in look 3 so look 4 branched from look 2.
+  Some separate arms, pale foot, stout stem and uncertain cones remain.
+  No convincing hanging bark sheets. No severe maker flags.
+
+### Recheck provenance
+
+All four packets went separately to the host. Local
+`raw/repairs/<slug>/first/0.md` accompanies each `0/<item>/`.
+The same phases and seeds as the originals were used with the #627
+painter. Added a cherry autumn view at phase 0.76. Inspected all
+24 pictures. Verified all eight local `proof.sha256` manifests,
+three main family inputs per packet, seed log order, generator ID,
+dates and seasonal copies against saved recipes. The flat views remain
+ambiguous. No width correction based on them.
+
+The harness `draw.py` calls species_measure with Oregon white oak
+as the comparison profile and supplies the actual tree via --family.
+All 12 repair rows completed with numeric_status fail against that
+profile. The additional cherry June invocation exited 1 with completed
+metrics and failed oak height, diameter and blade width checks. Only
+measurements were used from these rows. The severe flags above come
+from the maker's own species targets.
+
+Private making 2 SHA-256 values follow. Independent recheck pending.
+No expansion beyond 5 or release verification.
+
+```
+3dc4aa4ae2b6dd65de2ce2b9d4dea950fdd5d2026781b0085346a459cf86cd62  copper-beech/made/2/family.json
+2c8033fa5a90f7de199094473b61c3457dc68d5372747c2fa126c296f90c978c  quaking-aspen/made/2/family.json
+20c06968b3a551feacf904430368cf76e661f93d0f0a54c8e28d0bfd1e8beeec  kwanzan-cherry/made/2/family.json
+9ca2690c336a63845097e561e7501bd90340e2a37bff1504c42dd220077c638b  paper-birch/made/2/family.json
+```

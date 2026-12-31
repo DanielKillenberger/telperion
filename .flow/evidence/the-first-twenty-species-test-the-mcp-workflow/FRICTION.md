@@ -35,3 +35,14 @@ the extra step cost under one minute and avoided repeating the bundle.
 31 Dec 2026 · Two attempts to prepare local provenance checks were
 blocked by the shell guard on variable redirection paths. Using literal
 evidence paths cost about one minute. No change to the guard needed.
+
+31 Dec 2026 · Copper beech's finish check ran longer than the local
+client's four-second read. The packet helper exited on the missing
+family before it started work. Checked the completed record and restarted
+the helper in under a minute. Wait for the finish reply before packing.
+
+31 Dec 2026 · Adding the Kwanzan June measure stopped packet assembly
+on species_measure exit 1. The Oregon white oak case failed its checks
+but emitted complete measurements, as for the main views. Read the
+completed row separately and retained the failed status. About one
+minute. A measure-only invocation would separate the two outcomes.
