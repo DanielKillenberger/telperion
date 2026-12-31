@@ -1,6 +1,6 @@
 # From C and from Rust
 
-For an engine that is neither JavaScript nor Unreal. The [table in the README](../README.md#where-to-import-from) shows the other ways in. Everything here grows on the CPU and needs no browser and no graphics card.
+For an engine that is neither JavaScript nor Unreal. The [import table](imports.md#where-to-import-from) shows the other ways in. Everything here grows on the CPU and needs no browser and no graphics card.
 
 ## C
 

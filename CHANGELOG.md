@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- The README shows trees grown by this version. Both release paths now run its three.js examples before publishing.
+
 ## 0.8.0
 
 30 Dec 2026 · Against 0.7.0. The npm package, and the plugin for Unreal on Linux.

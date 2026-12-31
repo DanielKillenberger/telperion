@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 
 /* The package as Node loads it: dist/telperion.js and dist/field.js import
  * with no Wasm source given, so each entry reads its module from beside
- * itself through a `file:` URL, which is the README's first example. Runs on
+ * itself through a `file:` URL. Runs on
  * a built dist and builds nothing itself.
  *
  * Every shipped preset at seeds 1, 7 and 42 builds through telperion.js
