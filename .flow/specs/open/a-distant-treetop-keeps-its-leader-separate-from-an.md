@@ -21,6 +21,8 @@ Wood simplification only. No growth, leaf seating, shader, thresholds, seed or s
 
 31 Dec 2026. Independent scratch replay on master 15a71dce2 recorded in local ea72e0fa2 MASTER-ASPECT.md. Willow seed 2 accepted diameter 1.276 m against a 0.519 m chord. Separation improved willow from 8 to 11 passing seeds, birch stayed at 10. All 11 changed outputs improved height, eight worsened outline and five lost minimum cover. Confirm visual acceptability. Host chose Astra 6.3 for implementation throughput and Opus 5.6 for independent outcome assessment.
 
+[CPU comparison and matched camera cases](../../evidence/a-distant-treetop-keeps-its-leader-separate-from-an/RESULT.md)
+
 ## Open Questions
 
 Do the smaller outline and cover changes show in the matched views?
