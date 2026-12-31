@@ -16,7 +16,7 @@ fn-13 task 5 consumed a full weekly quota on 22 full-forest GPU captures and ima
 
 - **Small before large.** Never start a 1,024-tree capture until the specific defect reproduces and is fixed on the 8-tree forest with a red/green test. At most one full-forest capture per commit.
 - **Read summaries, not receipts.** Agents read `OUTCOME.json`, `INSPECTION.md` and `metrics.json`. Never open `receipt.json`, videos or frame sequences. View every image a verdict rests on (owner, 2026-10-03, which removed the earlier cap of four per capture after fn-190 judged eight rounds without looking at their stills). Raw receipts, videos and frame directories are gitignored and stay on disk.
-- **Review.** Review uses `codex` (owner, 2026-09-26). A reviewer's sandbox is read-only, but it can still start the test suites itself, which the review brief forbids: on 2026-10-22, fn-308's three reviewers ran `walks` three times at once, and the owner's desktop reached load 156 with 15 GB swapped (host). A review covers the child's own diff, and a change with no code change, or only `.flow/` and evidence, skips review with the reason recorded (fn-322). The QA pipeline stage is on `auto` (owner, 2026-09-19): `flow --auto` puts the spec's acceptance to Jev's `qa-gate` preset and drives the harness only when the answer is UI-observable and code resolves a startable target, so a generator, CLI or preset spec still skips it. A QA pass drives `npm run dev`, never a full-forest capture; the capture budget above is unchanged.
+- **QA.** Skip code review (owner, 31 Dec 2026). The host dispatches independent QA to Opus 5.6. Judge rendered fidelity, performance, botanical accuracy and adherence to Telperion’s engineering principles from the results for the exact commit. Record the SHA, evidence and verdict under the spec, including any gaps or dimensions that do not apply. Ask the host for missing proof. QA never starts test suites or full-forest captures (parallel suites overloaded the desktop in fn-308). For UI-observable acceptance with a startable target, use `npm run dev` for live proof. The capture budget above still applies.
 - **No queue (owner, 26 Dec 2026).** There is no job queue, and none is built again. The host session decides how many heavy builders run at once. A builder runs one heavy job at a time, with at most 8 threads. Timings that decide something are taken when the host says the machine is quiet.
 
 ## Generator evolution (owner, 2026-09-20)
@@ -46,11 +46,19 @@ While working, run the named narrow test only. After any Rust or shader edit run
 **Before a merge** a pull request is verified once, on its exact head, by two things (owner, 27 Dec 2026: "Yes, GitHub's result counts"):
 
 - **GitHub's Tests run is green.** A suite it skips by receipt counts as green, a run on an older head does not. Only a pull request that changes no test input needs no run (`tests.yml` names them). A job over 15 minutes fails: make the check faster or delete it (owner, 27 Dec 2026). A Rust test over two minutes or 1 GiB of memory fails too.
-- **`python3 scripts/gate.py` is green here.** It runs the tests that draw, which GitHub skips for want of a card. A change needs none of it when it touches no file those tests read: the `rust-render` and `rust-tune` inputs in `scripts/ci-key.mjs`. Comments do not count, nor the core's own tests, but for `tests/shoot_controls/` and `tests/over_seeds/`, which the drawing tests include. A change to the growth law runs it before its first review.
+- **`python3 scripts/gate.py` is green here.** It runs the tests that draw, which GitHub skips for want of a card. A change needs none of it when it touches no file those tests read: the `rust-render` and `rust-tune` inputs in `scripts/ci-key.mjs`. Comments do not count, nor the core's own tests, but for `tests/shoot_controls/` and `tests/over_seeds/`, which the drawing tests include. A change to the growth law runs it before its first QA pass.
 
 Commit first and leave the checkout's files alone while it runs. A part that passed keeps a receipt that counts for every checkout on the machine, so a stopped or failed run is started again as it was; `--full` starts over. A different size or thread count needs a new measurement first.
 
+**Deployment consent.** Before every merge, check the proposed master push against the path filters in `.github/workflows/tests.yml`, including the exceptions for test inputs. Ordinary Markdown and `.flow/` changes usually skip Tests. Check `.github/workflows/deploy-site.yml` too. A successful Tests run on a qualifying master push triggers production deployment of the site and configured MCP relay from the newest green master commit, even without an npm version bump. Obtain Daniel’s current approval for those deployments **before** any merge that can trigger them, including launch.
+
+Daniel may explicitly approve routine automatic site and MCP relay redeploys for a single run. That approval satisfies the pre-merge deployment check for eligible, tested merges approved by Opus within that run. It expires when the run ends. Launch deployment always requires separate approval before the triggering merge. Documentation, merge consent and npm patch permission grant no deployment consent.
+
 **The merge** gives the squash its own text (`gh pr merge --squash --body-file`): GitHub's own lists every commit's title, and one `[skip ci]` among them stops master's run, its deploy and the caches others start from (#457, 27 Dec 2026).
+
+**Release consent (owner, 31 Dec 2026).** Before merging a version bump, the host checks every change from npm’s `latest` release through the proposed head. A green Tests run on master can publish that version automatically from the tested commit. Only a patch consisting of verified performance or fidelity improvements may ship under Daniel’s patch permission, and only from a green master run. Confirm the applicable checks and Opus 5.6 QA cover the entire delta, and recheck if the head or release baseline changes.
+
+Get Daniel’s current consent for the merge itself. A spec, past approval or green run grants none. Anything outside that patch scope, including a minor release or 1.0, needs Daniel’s explicit approval for that release PR. Library publication, launch deployment and announcements each need separate current approval. Builders never release or deploy.
 
 **Before a release** `npm run release:check` runs, once, what is too slow or too rare a fault for every change: every drawing test afresh, the newest three.js, the steps of a bare tree and of seven grown ones, and the explorer's opening pictures, which it refuses when they are older than the engine.
 
@@ -88,8 +96,6 @@ Three things hold them: the one pipeline, whose stages are private to it so a se
 
 The format and the procedure are `docs/pr-format.md`. Every PR opened via the Flow skill follows that file. The body is Change, Proof, Look here, Decisions and Open, 1,500 characters for a small diff and at most 4,000 for a large one. The reason: bodies had reached 57 KB, and fn-72 recorded about 30k tokens of overhead before a three-criterion fix could open its PR.
 
-A dispatched agent that reaches a review's round cap returns to the session that dispatched it; only the host session conducting the run resets a review counter (host, 2026-10-21; fn-301 recorded a worker resetting one).
-
 ## Tuning harness
 
 `tune` (`crates/telperion-tune`) moves a species by hand: it checks a row change before anything grows, grows the tree, measures it, draws it and keeps the step in a session. It decides nothing and calls no model; the caller reads the reply and chooses. The runbook is `docs/tuning-harness.md`. What it measures and how a tree is made of a species' sheet are `crates/telperion-maker`, a library that holds no files, threads or card. The 31 `/traits/wood` physiology rows move only with a cited source; form, canopy, leaf, material and surface rows are fitted by eye (owner, 13 Dec 2026).
@@ -100,10 +106,11 @@ Follow `docs/evidence-retention.md` when collecting or staging evidence. Keep fi
 
 ## Model routing
 
-The host conducts and Opus builds (owner, 9 Nov 2026: "you orchestrate the goal build and have opus do the build work. They should escalate to you for questions."). The host session writes specs, freezes protocols, makes every design judgment and reads every result; a dispatched Opus worker writes the code, runs the measurements and drafts the result, and stops and asks the host at any question about how the system should work ("Dispatch and escalation"). The host keeps push, review dispatch, spec state and the goal log.
+The host writes specs, freezes protocols, makes design and integration decisions and reads every result. The host keeps push authority, QA dispatch, spec state and the goal log, and records each dispatch choice and reason.
 
-The host judges per dispatch which model the work needs and logs the choice with its reason (owner, 11 Nov 2026: "judge where we need fable intelligence"). Opus 5.6 takes anything whose error sends the build the wrong way: a rule's design, its arithmetic on paper, a source read against its text, a phase's survey, every verdict and every spec. That work was Fable's until the owner moved it (owner, 23 Dec 2026: "that repo rule is outdated just do with opus"). Opus builds to a design the host has written. Sonnet or Haiku take mechanical work with a checkable result. Work that comes back wrong twice on a task moves up a tier.
+Astra 6.3 implements for throughput (owner, 31 Dec 2026). The builder writes the code, runs measurements, drafts the result and escalates design questions to the host. Opus 5.6 independently judges the results under the QA rule above. Keep automated checks, evidence and forge requirements in force.
 
-implementer: opus
+implementer: Astra 6.3
+QA: Opus 5.6
 thinking scout: opus
 fast scout: haiku

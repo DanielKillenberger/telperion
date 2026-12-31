@@ -4,8 +4,6 @@ title: Telperion 1.0
 after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, three-js-trees-look-as-good-as-the-studio-s, a-game-can-ask-how-much-of-a-target-a-tree-hides, every-library-tree-opens-and-turns-smoothly-in-the-browser, release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip, the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p, unreal-keeps-the-twig-under-every-leaf-it-draws, the-library-opens-with-over-two-hundred-species, a-tree-opens-in-the-browser-as-fast-as-it-did-in-0-5-0, a-grown-tree-s-leaves-sit-the-way-its-species-says, qa-brings-a-species-as-close-as-its-parameters-reach]
 ---
 
-# Telperion 1.0
-
 ## Goal
 
 1.0, for npm and the Linux Unreal plugin, is stunning: a developer who tries it in three.js or Unreal gets a beautiful tree within minutes and a fast forest after that, finds 200 audited species in the library, and can wander from them into the tree space and bring back a tree nobody has named.
@@ -36,6 +34,28 @@ Owner, 26 Dec 2026, on what matters most: "what i value most is that we have the
 
 ## Children
 
+### Launch execution order agreed 31 Dec 2026
+
+This section supersedes the earlier scheduling notes. Preserve R1–R10. The film runs alongside release engineering as a launch priority. The host conducts fresh parallel sessions. Never restart stopped workers or discard their local work.
+
+- `astra-builds-and-opus-judges-telperion-releases` — Make AGENTS.md agree with Daniel’s 31 December workflow.
+- `one-tested-forest-candidate-from-the-december-branches` — Recover the useful unmerged work without restarting workers. Own integration for the host.
+- `a-view-builds-only-the-foliage-it-can-resolve` — Reduce time and memory from seed to a walkable forest through selective construction in the existing pipeline.
+- `growing-the-creek-spruces-takes-less-time` — Reduce the time spent growing trees before a visitor can walk.
+- `the-first-twenty-species-test-the-mcp-workflow` — Validate the production route to 200 audited species on the candidate engine.
+- `oak-fissures-grow-with-the-bark` — Test whether growth-driven cracking can deliver the bark fidelity Daniel wants at real-time cost.
+- `coast-redwood-sprays-look-alive` — Repair the artificial foliage in the 0.8 coast redwood while preserving its accepted bark.
+- `the-full-launch-film-shows-the-continuous-tree-space` — Produce the complete companion film alongside the browser loop and Unreal take.
+
+- P0 integrate against 0.8.0 (81c67123f). Check the local join 68085a937, #550 → #566 → #574, lighting 9d92e07d2, #614 → #617, #616, #618 → #607 and #589, #594, #600, #612, #613, #615 for superseded and missing changes. Keep branches independent until host integration, prove the combined tree. Finish README #619 separately.
+- P0 continue `the-landscape-is-a-forest-worth-filming-live-in-the-browser` (#515 a597e8034, plane, 34 sword ferns) then `the-website-opens-with-a-landing-page-that-shows-the-forest`. Check the actual combined lighting, vegetation and shadows. At 1440p the 10–12 s browser loop requires 95% within 16.7 ms and none over 33.3. Measure the handover to live without a growing or empty stand. For `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p` repeat the full take at native 1080p, 99% within 33.3 ms and none over 50. No holes or offline footage presented as real time.
+- P0 loading and growth are separate from drawing. Recheck cold browser entry (70.32 s to walking under load), useful first picture, complete stand, CPU and device memory. Native 64.8 → 33.6 s excluded upload and display. Preserve dirty detail-on-request-trial and study. [inferred] Aim for a useful live picture within 3 s and walking within 5 s. Treat as experiments. Keep decisive measurements uncontended. Use incremental local rebuilds only when useful, isolate targets, no incremental benchmark or gate.
+- P1 materials and species. Coordinate oak with `ridged-bark-is-as-convincing-as-the-plane-s-flakes` and `bark-looks-its-age-and-no-two-trunks-carry-the-same-marks`. Judge sprays, fruit, flowers, prickles and thorns in motion. Preserve the accepted redwood bark. After Opus judges the first 20, drive `the-library-opens-with-over-two-hundred-species` to R9, rechecking all 200 on shipping code. Eleven live cards on 31 Dec do not establish the audited count.
+- P2 keep R1–R8 and R10, including reproducible exploration in Studio and games, three.js, Linux Unreal, fresh installs, API and migration guide. Use #365 only after checking claims.
+
+Daniel chose Astra 6.3 for implementation throughput and Opus 5.6 for independent QA of visual fidelity, performance, botanical accuracy and engineering principles. Skip code review. Keep tests and exact-head checks. Publish only verified performance or fidelity patch deltas under current consent. Check all changes since npm latest. Owner keeps minor releases, 1.0, library publication, launch deployment and announcements. Written history never grants merge consent.
+
+
 Finished:
 
 - `a-three-js-forest-of-whole-trees-runs-at-game-speed`
@@ -54,7 +74,7 @@ Finished:
 - `a-leaf-corner-is-cheap-to-draw-and-the-forest-s-cost-is` (#383)
 - `near-trees-are-made-ready-off-the-page-s-thread` (#386), leaf detail (#391), the beech (#392), `the-forest-does-no-work-twice-while-nothing-changed` (#394) and growth tests over many trees (#396)
 
-Open:
+Earlier order (26 Dec, superseded above):
 
 1. Our renderer's speed: `lighting-the-forest-s-leaves-takes-half-the-card-s-time` and `a-growing-forest-never-copies-itself-whole` (#397), then what the ground view still lacks.
 2. Our renderer's looks: `a-distant-tree-in-the-forest-has-the-light-of-the-tree`, `bark-looks-its-age-and-no-two-trunks-carry-the-same-marks`, then `a-tree-s-own-shed-leaves-lie-on-the-ground-beneath-it`.
@@ -80,9 +100,7 @@ Not part of 1.0 unless a game shows the need: `a-three-js-forest-is-fast-from-th
 
 ## Open Questions
 
-For the owner, asked on 25 Dec 2026:
-
-- May the QA check run on the other 190 or so species now that the leaf stack has landed, without repairs? Repairs are decided from what it finds and what they cost.
+The 31 Dec plan resolves the earlier QA scheduling question. Pilot first, then scale after QA.
 
 ## Goal log
 
@@ -96,3 +114,6 @@ For the owner, asked on 25 Dec 2026:
 - 25 Dec 2026: #385, #384 and #383 merged. The 1,024-tree flight at 1080p went from 35.8 to 27.3 ms with #383. Found on the way: flowers are drawn only on near trees, so a distant cherry in blossom is bare; it has its own spec under 2.
 - 26 Dec 2026: #386, #391, #392, #394 and #396 merged. 1,000 trees at 1440p take 20.6 ms from above and 35.3 ms from the ground; the bar is 16.7.
 - 26 Dec 2026: R10 added. A survey started: 40 points between known species and 40 away from any, grown and judged one by one, with walks that look for jumps. Its result sets R10's scope and specs.
+- 31 Dec 2026: Daniel approved the launch-first run. Recorded eight child specs in 690437874, mapped the 0.8.0 handoff and preserved prior trials. README draft #619 at d6d431e2d passed 109 focused tests. No launch publication.
+- 31 Dec 2026: Opus 5.6 passed #620 at 5cd31b6998e400d1a7a164acd18aa8a6ef25a139 after the deployment-order correction. Merged e0667c660. Markdown only, no Tests trigger. Daniel authorized routine automatic redeploys for this run only. Integration at 58ccb1b1f awaits live evidence. #621 is a preliminary source check only. Launch approvals remain separate.
+- 31 Dec 2026: Merged README #619 as fa28450c7 after Opus outcome QA and Tests 52874513549 on 09ee68944. Packed examples passed resize checks. Phone panning and Unreal still need release verification. Creek trial 242a0b052 entered at 79.961 s, last annual step 78.217 s, under shared load. Eight-tree summaries deferred work to refinement. First blind hornbeam failed on ground clearance, leaf form and limb colour. Repair before scaling. Oak and redwood probes remain experimental.

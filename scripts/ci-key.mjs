@@ -84,7 +84,7 @@ export const SUITES = {
       'functions', 'library', 'migrations', 'workers', 'scripts', 'scripts/tree-check/rubric.md', 'apps/studio/maker/begin.md',
       // sight.test.ts runs the documents' example, dossiers.test.mjs reads the dossiers,
       // release-page.test.mjs the changelog, report.test.ts an issue form.
-      'README.md', 'docs/sight.md', 'docs/demo/rehearsal-dossiers', 'CHANGELOG.md', '.github/workflows', '.github/ISSUE_TEMPLATE',
+      'README.md', 'docs/readme', '.github/actions/package/action.yml', 'docs/sight.md', 'docs/demo/rehearsal-dossiers', 'CHANGELOG.md', '.github/workflows', '.github/ISSUE_TEMPLATE',
       // ci-key.test.mjs reads every crate's manifest.
       `${FFI}/Cargo.toml`, 'crates/telperion-tune/Cargo.toml',
       'package.json', 'package-lock.json',
@@ -119,8 +119,11 @@ export const SUITES = {
       CORE, MATERIALS, WASM, 'src', 'packages', 'scripts', 'package.json', 'package-lock.json',
       'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.workspace.ts',
       'README.md', 'CHANGELOG.md', 'LICENSE', '.github/actions/package/action.yml',
-      // test-tarball.mjs compiles the examples the README links, and holds the
+      // The README examples, gallery and linked pages, then the import
+      // guide examples. test-tarball.mjs also holds the
       // site's table and the plugin's version to the package.
+      'docs/readme', 'docs/studio.md', 'docs/unreal-plugin.md', 'docs/native-entry.md', 'CONTRIBUTING.md',
+      'docs/generator.md', 'docs/development.md',
       'docs/imports.md', 'docs/sight.md', 'apps/use/use.html', 'plugins/unreal/Telperion/Telperion.uplugin',
     ],
   },

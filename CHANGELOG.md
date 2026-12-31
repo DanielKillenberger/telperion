@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The README shows trees grown by this version. Both release paths now run its three.js examples before publishing.
 
 ### Boughs that pass close by fall without a push
 

@@ -1,6 +1,6 @@
 # Deploy the public library
 
-Run Wrangler 4 from the repository root. Use Node 22.18+ for the scripts here, plus the [site build prerequisites](../README.md). The public site can still run on static hosting with eleven built-ins.
+Run Wrangler 4 from the repository root. Use Node 22.18+ for the scripts here, plus the [site build prerequisites](development.md#build-and-develop). The public site can still run on static hosting with eleven built-ins.
 
 ## Rehearse locally
 
