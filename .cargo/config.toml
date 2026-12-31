@@ -1,0 +1,11 @@
+[alias]
+core-test = "test --profile quick -p telperion-core --lib"
+
+[profile.quick]
+inherits = "ci"
+opt-level = 0
+incremental = true
+codegen-units = 256
+
+[profile.quick.package."*"]
+opt-level = 3
