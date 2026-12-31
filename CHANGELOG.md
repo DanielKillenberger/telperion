@@ -1,21 +1,35 @@
 # Changelog
 
 ## Unreleased
-- The README shows trees grown by this version. Both release paths now run its three.js examples before publishing.
 
-### Boughs that pass close by fall without a push
+## 0.8.1
 
-**When you saw between two boughs that pass close by each other, the pieces no longer push apart.** Their colliders reached into each other where the wood did not, by up to 24 mm on an old oak. This is for the Unreal plugin and for C. You change no code.
+31 Dec 2026 · Against 0.8.0. The npm package and the Unreal plugin on Linux.
 
-- **Only colliders that would touch get shorter.** All others stay as they were, and so does a tree nobody cut.
-- **In Unreal thin limbs may still overlap a little**, by about 1 cm, as no collider there is thinner than 1.5 cm.
-- **Two limbs that have grown through each other still push apart**, by up to 72 mm on that oak. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
+**Thick twigs keep their width after a cut. In C and Unreal, sawn boughs that pass close together are less likely to push each other apart.** You can keep your 0.8.0 code. Cuts that go through twigs can take longer.
 
 ### Thick twigs keep their sawn ends
 
-**A stout twig you sawed near a fork now stays as thick at its end when the tree is grown again.** It came out up to a tenth thinner, on golden and silver trees above all. You change no code, and old saved trees open as before.
+A stout twig sawn near a fork could come back up to a tenth thinner when you grew the tree again, especially on golden and silver trees. The cut now records the width and position of the end as drawn.
 
-- **It takes a little time.** Cutting an oak of 60 years high up takes about 15 ms longer, a beech of 40 about 30.
+- **Cost of a high cut.** At 70% of tree height, the grower's part of the cut rose from 79 to 94 ms on a 60-year oak and from 122 to 154 ms on a 40-year beech. Cuts that ended no twig took the same time as before.
+
+### Boughs that pass close together
+
+Only colliders that would touch across separate pieces get shorter. An uncut tree keeps its colliders. Over 437 cuts, the largest overlap between colliders of limbs whose wood stayed clear fell from 24 mm to at most 5 mm before Unreal applied its minimum radius.
+
+- **Unreal widens thin colliders to a radius of 15 mm.** Overlaps reached 10 mm on a first cut and 12 mm on a second. Under Unreal's limit of 64 capsules per body, average coverage stayed within 1% for each species and body type. One oak piece lost 4.62%.
+- **Limbs that grew through each other can still push apart.** Their colliders overlapped by up to 72 mm on a 60-year oak. [What a game sees](docs/unreal-plugin.md#cut-a-tree-in-your-game).
+- **Collider work** took 1.7 to 2.2 ms on a 60-year oak and 11 to 17 ms on a 150-year oak in the best of 25 runs on a busy machine.
+
+### Growing the creek trees
+
+In four paired native runs on one machine, four threads grew 153 trees independently. Median elapsed time fell from 10.818 to 10.686 seconds (1.22%). The 74 Norway spruces used 1.13% less CPU time. These measurements exclude competition between neighbours, browser startup and drawing.
+
+### Examples and Tree Studio
+
+- The README shows trees grown by this version. Both release paths now run its three.js examples before publishing.
+- New Library portraits keep more of the foliage texture and seasonal colour.
 
 ## 0.8.0
 
