@@ -82,12 +82,24 @@ assert.ok(!valid({ ...good, exit: 101, result: { ...good.result, [names[1]]: 'fa
 const log = read('.flow/specs/open/telperion-1-0.md');
 assert.ok(log.includes('1040.941/1020 s versus 757.271'));
 assert.ok(log.includes('Same 775 test names'));
-function gate(count, cpu) {
+function aggregate(count, cpu) {
   return count === 775 && Number.isFinite(cpu) && cpu > 0 && cpu <= 1020;
 }
-assert.ok(gate(775, 757.271));
-assert.ok(!gate(775, 1040.941));
-assert.ok(!gate(774, 757.271));
+assert.ok(aggregate(775, 757.271));
+assert.ok(!aggregate(775, 1040.941));
+assert.ok(!aggregate(774, 757.271));
+
+// In a replay the verifier supplies the ordered test names for that revision.
+// Synthetic names let this offline check exercise missing and duplicated rows.
+const manifest = Array.from({ length: 775 }, (_, i) => 'test-' + i);
+function gate({ count, cpu, measurements }) {
+  return aggregate(count, cpu) && Array.isArray(measurements) && measurements.length === count &&
+    manifest.every((name, i) => {
+      const m = measurements[i];
+      return m?.name === name && Number.isSafeInteger(m.rssKiB) && m.rssKiB > 0 &&
+        m.rssKiB <= 1048576 && Number.isFinite(m.seconds) && m.seconds > 0 && m.seconds <= 120;
+    });
+}
 
 // Synthetic contract checks only. Tokens stand for independently verified evidence.
 const contracts = cases.map(({ id, head, changed }) => ({
@@ -101,11 +113,12 @@ function complete(batch) {
   return batch.length === contracts.length && contracts.every(({ id, head, checks }, i) => {
     const r = batch[i];
     return r.id === id && r.head === head && checks.every(k => r.passed[k] === head)
-      && (!checks.includes('gate') || gate(r.count, r.cpu));
+      && (!checks.includes('gate') || gate(r));
   });
 }
 const mock = () => contracts.map(({ id, head, checks }) => ({
   id, head, passed: Object.fromEntries(checks.map(k => [k, head])), count: 775, cpu: 900,
+  measurements: checks.includes('gate') ? manifest.map(name => ({ name, rssKiB: 100000, seconds: 1 })) : [],
 }));
 assert.ok(complete(mock()));
 assert.ok(!complete(mock().slice(1)));
@@ -139,6 +152,37 @@ assert.equal(score(over, 100, 3700), null);
 assert.equal(score(duplicate, 100, 3700), null);
 assert.equal(score(mock(), 100, 100), null);
 console.log('Synthetic elapsed-time and no-credit controls passed.');
+
+const gateCases = contracts.filter(c => c.checks.includes('gate')).map(c => c.id);
+assert.deepEqual(gateCases, ['619', '623', '615', '630', '631']);
+const glide = read('.flow/evidence/the-drawing-tests-grow-each-bare-birch-once/RESULT.md');
+const peaks = glide.split('\n').filter(line => line.startsWith('| Glide '))
+  .flatMap(line => line.split('|')[4].split(',').map(Number));
+assert.deepEqual(peaks, [1595492, 1617416, 1599260, 1529000, 1575396, 1603228]);
+for (const id of gateCases) {
+  const batch = mock();
+  const row = batch.find(r => r.id === id);
+  const data = row.measurements;
+  const boundary = { name: manifest.at(-1), rssKiB: 1048576, seconds: 120 };
+  data[774] = boundary;
+  row.cpu = 1020;
+  assert.equal(score(batch, 100, 3700), 9);
+  for (const invalid of [
+    ...[1048577, ...peaks, undefined, null, NaN, Infinity, -1, 0, 1.5, '1'].map(rssKiB => ({ rssKiB })),
+    ...[120.001, undefined, null, NaN, Infinity, -1, 0, '1'].map(seconds => ({ seconds })),
+    { name: manifest[0] },
+  ]) {
+    data[774] = { ...boundary, ...invalid };
+    assert.equal(score(batch, 100, 3700), null);
+  }
+  delete data[774];
+  assert.equal(score(batch, 100, 3700), null);
+  data.pop();
+  assert.equal(score(batch, 100, 3700), null);
+  delete row.measurements;
+  assert.equal(score(batch, 100, 3700), null);
+}
+console.log('All five gate cases accepted exact limits and rejected all six glide peaks, invalid and absent data.');
 
 // Release-only cardinality control. Case indices stand for the seven fixed
 // species/age entries. No timings or measurements are synthesized.
