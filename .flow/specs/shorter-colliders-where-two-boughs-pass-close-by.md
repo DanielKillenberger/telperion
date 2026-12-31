@@ -24,18 +24,30 @@ No pair got worse. Each third stump was sawn again at 0.6 of its height: there t
 
 Over all 437 cuts stump and piece have 160,281 colliders, 160,177 before.
 
-**What a game body can carry.** The Unreal plugin gives a body 64 capsules at most, the thickest first. The metres of wood these cover, where there are more to choose from, the mean of such bodies:
+**What a game body can carry.** Unreal keeps at most 64 capsules per body. Across 437 first cuts, 615 bodies had more than 64 before selection. R4 compares mean metres covered per body within each row. All six means stay within 1 %. Oak pieces lose 0.188 % on average.
 
-| Body | Before | Now |
-|---|---|---|
-| Oak, stump | 10.30 | 10.30 |
-| Oak, piece | 15.90 | 15.90 |
-| Beech, stump | 12.05 | 12.05 |
-| Beech, piece | 21.19 | 21.19 |
-| Birch, stump | 20.24 | 20.24 |
-| Birch, piece | 27.17 | 27.17 |
+| Body | Bodies | Before (m) | Now (m) |
+|---|---:|---:|---:|
+| Oak, stump | 161 | 10.30 | 10.30 |
+| Oak, piece | 121 | 16.24 | 16.21 |
+| Beech, stump | 128 | 12.05 | 12.05 |
+| Beech, piece | 50 | 21.19 | 21.19 |
+| Birch, stump | 114 | 20.24 | 20.24 |
+| Birch, piece | 41 | 27.17 | 27.17 |
 
-The worst single body, a piece of oak seed 6, loses 0.6 %.
+Seven of 615 bodies changed by more than 1 %, all oak pieces. Piece numbers count eligible pieces in survey order within a cut. The worst loss was 4.62 % at seed 3, step 10.
+
+| Seed | Step | Piece | Before (m) | Now (m) | Change |
+|---:|---:|---:|---:|---:|---:|
+| 3 | 10 | 2 | 14.585 | 13.911 | −4.62 % |
+| 3 | 11 | 3 | 14.374 | 13.983 | −2.72 % |
+| 6 | 13 | 1 | 18.280 | 18.043 | −1.30 % |
+| 7 | 7 | 2 | 16.858 | 16.591 | −1.58 % |
+| 7 | 9 | 2 | 16.722 | 16.152 | −3.41 % |
+| 7 | 10 | 2 | 15.324 | 14.682 | −4.19 % |
+| 7 | 11 | 2 | 14.635 | 14.133 | −3.43 % |
+
+On 31 Dec 2026 we restored 40 pieces the first comparison dropped from 18 cuts with multiple eligible pieces. The [R4 evidence](../evidence/shorter-colliders-where-two-boughs-pass-close-by/RESULT.md) gives the pairing method, inputs and replay command.
 
 **Time.** On a busy machine it takes 1.7 to 2.2 ms of a cut of 240 to 900 ms on the oak of 60 years, the best of 25 runs, and 11 to 17 ms of 2.3 to 3.7 s on one of 150 years.
 
@@ -56,7 +68,7 @@ All other colliders stay as they were fitted.
 - **R1** Over the trees above, no cut pushes two limbs apart by more than 5 mm whose wood is clear of each other (host).
 - **R2** No pair that forks or crosses gets worse than before (host).
 - **R3** Every collider still covers all the wood it stands for, and a tree nobody cut keeps the colliders it had.
-- **R4** The metres of wood under Unreal's 64 colliders stay within 1 % of before, on stumps and on pieces, by the table above. The core knows nothing of that number (host).
+- **R4** The metres of wood under Unreal's 64 colliders stay within 1 % of before on average for each species and body type in the table above. The core knows nothing of that number (host).
 - **R5** It takes under 10 ms of a cut on the 60-year oak (host).
 - **R6** It holds for a second cut on a stump too (host).
 
