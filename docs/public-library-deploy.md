@@ -119,8 +119,11 @@ push for this repository on master, including the trigger itself as proof.
 A missing run is safe to skip only for changes confined to `.flow/specs/`,
 which Tests excludes. Other missing runs, failures (possibly reruns), pending
 runs, conflicting data or a trigger outside that history stop the job before
-checkout. Inspect the named commit and rerun after evidence settles. Manual
-dispatch still uses its explicit SHA. Replay offline with
+checkout. Inspect the named commit. Rerun only after a transient evidence
+gap clears. For documentation outside `.flow/specs/` that Tests excludes,
+no run will appear. Wait for a later green code push or obtain separate
+authorization to deploy a verified commit manually. Manual dispatch uses
+the dispatched SHA. Replay offline with
 `bash scripts/test-deploy-site.sh`.
 
 Add these in GitHub, Settings → Secrets and variables → Actions:

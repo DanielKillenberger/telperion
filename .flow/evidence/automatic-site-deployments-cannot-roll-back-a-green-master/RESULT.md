@@ -16,7 +16,12 @@ dispatch kept its SHA. In a local bare clone, first parents began 3f2fa4c50,
 3979d8cb1. actionlint 1.7.12 with shellcheck 0.11.0 passed deploy-site.yml.
 Pages and MCP still share the single checkout.
 
-R3. No deployment or hosted API exercise. Host to check the checkout SHA and
+Opus 5.6 QA passed at `1b0e78ec8e9060b765eee0334bc4de94cf73b81a`.
+The host verified all nine cases, confirmed the repository is public and
+found one successful master Tests push via the exact SHA query for
+`3979d8cb1e57cf12f86d863e6a6d9fe2eb4643dc`.
+
+R3. No deployment during development. Host to check the checkout SHA and
 live asset after the first approved automatic deployment. A filtered history
 clone and one lookup per inspected newer SHA add work. Missing evidence even
 for documentation outside .flow/specs stops deployment conservatively.
