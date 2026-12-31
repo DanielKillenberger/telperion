@@ -75,6 +75,23 @@ it("draws a broad leaf as wide as its prototype", async () => {
     return drawn({ positions }) - wood;
   };
   expect(blades(1)).toBeGreaterThan(1.3 * blades(0.05));
+  // Even below the outline threshold, a narrower blade should cover less.
+  expect(blades(0.05)).toBeGreaterThan(blades(0.01));
+  engine.dispose();
+});
+
+it("keeps shaded autumn leaves more golden than exposed leaves at the same height", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const beech = structuredClone(PRESETS.find(p => p.name === "European beech")!);
+  beech.age = 1;
+  Object.assign(beech.bloom, { displayPhase: 0.75, senescence: 0.63, senescenceDuration: 0.2, anthocyanin: 0 });
+  const tree = engine.build(beech, { structure: true, foliage: true });
+  const warmth = (sky: number) => {
+    const foliage = { ...tree.foliage!, skyVisibility: tree.foliage!.skyVisibility.map(() => sky) };
+    const [red, green] = row(portrait(beech, { ...tree, foliage }), SIZE / 3);
+    return red / green;
+  };
+  expect(warmth(0)).toBeLessThan(warmth(255));
   engine.dispose();
 });
 
@@ -187,5 +204,13 @@ it("draws a fruit whose scales have fallen", async () => {
   expect([scales![0], development![0] >>> 8 & 255]).toEqual([0, 255]);
   const none = { ...output, organ: { ...output.organ!, development: development!.map(() => 0) } };
   expect(hash(portrait(family, output))).not.toBe(hash(portrait(family, none)));
+  // A tiny fruit should yield more of the picture to the foliage behind it.
+  const bare = portrait(family, { ...output, organ: undefined });
+  const changed = (size: number) => {
+    const positions = output.organ!.positions.map((at, i) => i % 3 ? at : at * size);
+    const organ = { ...output.organ!, scales: undefined, positions };
+    return portrait(family, { ...output, organ }).filter((v, i) => v !== bare[i]).length;
+  };
+  expect(changed(0.25)).toBeGreaterThan(changed(0.1));
   engine.dispose();
 });
