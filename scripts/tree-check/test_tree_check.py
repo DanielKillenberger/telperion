@@ -133,6 +133,19 @@ class Measurements(unittest.TestCase):
                 f = dict(what="height_m", low=low, high=high, quote=quote, context="mature")
                 self.assertEqual(bundle.fact(f), f"- height: {expected} (mature)")
 
+    def test_only_the_qualified_measurement_gets_a_bound(self):
+        for quote, expected in (
+            ("up to 15 m tall with a trunk 25 cm thick", "25 cm"),
+            ("can surpass 30 inches DBH and 25 cm in spread", "25 cm"),
+            ("more than three feet in diameter", "90 cm or more"),
+            ("can surpass 25 cm in diameter", "25 cm or more"),
+            ("diameter >25 cm", "25 cm or more"),
+        ):
+            value = 0.9 if "three" in quote else 0.25
+            f = self.aspen | dict(low=value, high=value, quote=quote)
+            with self.subTest(quote=quote):
+                self.assertEqual(bundle.fact(f), f"- trunk thickness: {expected} (mature)")
+
     def test_no_line_without_a_supporting_quote(self):
         self.assertIsNone(bundle.fact(self.aspen | {"quote_found": False}))
         self.assertIsNone(bundle.fact(self.aspen | {"quote": "15 m tall"}))
