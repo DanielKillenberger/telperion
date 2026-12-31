@@ -23,10 +23,10 @@ Wood simplification only. No growth, leaf seating, shader, thresholds, seed or s
 
 ## Outcome
 
-The host inspected the [outline sheet](../../evidence/a-distant-treetop-keeps-its-leader-separate-from-an/outline.jpg) and [cover sheet](../../evidence/a-distant-treetop-keeps-its-leader-separate-from-an/cover.jpg) on 31 Dec 2026. Small edge changes are visible, including the rightward lean of willow 2's tip at 135°. The host accepted them for more consistent leader height. Outline accuracy varied by angle.
+The host inspected the [outline sheet](../evidence/a-distant-treetop-keeps-its-leader-separate-from-an/outline.jpg) and [cover sheet](../evidence/a-distant-treetop-keeps-its-leader-separate-from-an/cover.jpg) on 31 Dec 2026. Small edge changes are visible, including the rightward lean of willow 2's tip at 135°. The host accepted them for more consistent leader height. Outline accuracy varied by angle.
 
 - R1 passed. The regression failed on the original fitter and passed after separation. Every input stretch was accounted for once and the apex stayed on the same run.
-- R2 passed. All 11 changed steps improved geometric height error. Of 88 rendered views, 67 improved, 15 tied and six lost one pixel of height accuracy. All finished within one pixel of full detail. The [results](../../evidence/a-distant-treetop-keeps-its-leader-separate-from-an/RESULT.md) include every changed step, costs and losses.
+- R2 passed. All 11 changed steps improved geometric height error. Of 88 rendered views, 67 improved, 15 tied and six lost one pixel of height accuracy. All finished within one pixel of full detail. The [results](../evidence/a-distant-treetop-keeps-its-leader-separate-from-an/RESULT.md) include every changed step, costs and losses.
 - R3 passed both guards, the full drawing gate and Opus 5.6 outcome QA at `f0be89fdaaf13a86b21fdce94d513e3bd3e51404`. GitHub Tests and fresh outcome QA on the final head are pending.
 
 ## Friction
