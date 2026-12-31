@@ -1138,3 +1138,86 @@ nice +10, CPUs 4 and 6, serially from 07:53 to 07:55:41 CET. Minimum
 available memory 34.6 GiB, zero swap-out and zero peak full PSI avg10
 at the sampled times. No GPU or production changes. Code review skipped
 per owner direction. Aspen remains in repair.
+
+## 31 Dec 2026 · Aspen reference and pipe budget, cached evidence only
+
+Keep the blind judge's 25 cm bar. In the cached Populus tremuloides
+page (5bfb8c9c85b277f1.txt line 114), 25 cm is a usual mature trunk
+diameter alongside 15–18 m height. The same passage gives a 137 cm
+record. Neither breast height, site nor age 45 is specified for 25 cm.
+The target stores equal endpoints. scripts/tree-check/bundle.py::size
+prints that single value as “up to” on lelo's sheet. The maker's
+record.json instead includes a photographic trunk share of 0.004–0.028.
+
+- telperion-species/quaking-aspen/base.json supplies age 45 for entry
+  119. The pilot target.json and numbers.json photo bounds describe
+  whole1, a single stem at a forest edge lit on all sides, width/height
+  0.55–0.70 and clear fraction 0.12–0.24. Its actual age and scale are
+  unknown. Oregon State gives 12–15 m cultivated.
+- Target low/middle/high from BAAD (28 forest or plantation stems,
+  ages 35–53) are 5.3/11.7/17.4 m height and 3/9/22 cm diameter.
+  Tallo's mostly forest trees 12–16.5 m tall, ages unknown, give
+  10/15/26 cm diameter (263) and 2.9/4.1/6.1 m width (180). Neither
+  cohort directly measures that edge tree.
+- In seed order 5/6/7 the gubo sheet gives heights 11/11.9/10.5 m
+  and widths 6.21/7.63/6.01 m. Lelo gives 14.4/17/15.2 m and
+  6.75/7.85/7.94 m. Repair widths exceed the forest reference yet
+  reach only 0.47/0.46/0.52 of height against the edge photograph.
+
+At 25 cm the circular section is 0.04909 m². At 2,170 m² leaf per m²
+sapwood, full conduction would support 106.52 m². Ranges below cover
+the nine distinct final crossing endpoints in raw/aspen5/audit.txt.
+
+| Making | Supported leaf m² | Multiple of 106.52 | Retired section m² | Share of entire 25 cm section |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 196.07–304.09 | 1.84–2.85 | 0.03360–0.05139 | 68–105% |
+| 2 | 306.59–328.31 | 2.88–3.08 | 0.06213–0.07024 | 127–143% |
+
+Every repair endpoint already exceeds the budget in retired wood alone.
+Even with zero retirement, meeting full pipe demand there implies about
+65–68% less supported area. This is an optimistic comparison. Secondary
+growth slightly underfilled demand and changing the growth history would
+also change retirement. These ratios establish no engine minimum.
+
+### What enters the annual solve at b223e200f
+
+- In pipeline/grow, solver.rs:80–100 adds bearer counts times
+  fineShootLeafM2 to base foliage. propose.rs supplies new axes by
+  the same rule. mechanics.rs:394–438 and 489–589 propagate supported
+  area by parent share. The area per shoot fell 0.03139 → 0.02813 m²
+  while supported area rose. The effective shoot load increased.
+- traits.rs::bearer_n_cap uses caulineFrac (0.878 → 0.403), length
+  divided by fineShootLenM (0.0741 → 0.0614 m), diameter attenuation
+  and an apex allowance, rosetteLeafCap (0 → 27.89 m²) divided by
+  shoot area. This is capacity only. pass2.rs also redistributes light
+  deposits. Shoot extension, readiness, apical control, physiological
+  age and bud release influence which axes bear shoots (shoot.rs,
+  sinks.rs, propose.rs). Neighbour height and closeness affect light
+  through engine.rs::Wood::around. Primary radius and secondary growth
+  act on sections and can feed back through costs. Expansion controls
+  such as twigReachM, twigLightSeek and twigForkProb, station count
+  and pigments do not multiply annual pipe demand.
+- In the cached silver-birch-31309a6fe00f3f33-6bafb162b2aef005 sweep,
+  **neighbourHeight** had the largest DBH reduction among available
+  form steps absent from both aspen records' explicit said.moves.
+  It drifted 0.622 → 0.559 in the fits. A +0.15 step on the birch
+  start took DBH 39.7 → 32.1 cm, height 12.38 → 12.58 m, width
+  8.01 → 7.26 m and measured leaf area 266 → 181 m². The opposite
+  step gave 44.3 cm and 355 m². Sky share rose 0.163 → 0.180 on
+  the thinner result, a risk given sparse foliage and the lit edge.
+  Raising apicalControl reached 26.2 cm but was already tried in aspen.
+  For a direct capacity question, rosetteLeafCap +0.15 from zero
+  gave 47.9 cm and 350 m². Its reverse on lelo is untested. Lowering
+  caulineFrac gave 41.9 cm and 292 m². These are range steps on a
+  different start, with visible leaf metrics, no annual support trace
+  and no isolated aspen effect. No recommendation to change the site.
+
+Both families retain birch timber. Cached Wood Database page
+88dbff8b0730026d.txt gives aspen average dried density 415 kg/m³ and
+elastic modulus 8.14 GPa. Units match rhoDry and moeGpa (510 and 9.9),
+but traits_wood.rs specifies oven-dry density and green modulus, states
+unconfirmed here. Basic/12% specific gravity 0.35/0.42 and Perala's
+drainage-dependent ~0.35–0.40 (62722ffcea74f6f2.txt) do not establish
+green density. Rupture and crushing strengths are not working stress.
+No matching aspen support for 0.217 m²/cm² or 40 conducting rings
+found in these sources. No new fits, runs, physiology or verdict changes.
