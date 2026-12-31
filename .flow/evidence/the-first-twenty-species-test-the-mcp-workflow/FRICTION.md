@@ -51,3 +51,12 @@ minute. A measure-only invocation would separate the two outcomes.
 the original manifest covered stamped sheets but omitted individual
 PNGs. Replaying the original stamping step matched the hashes. Include
 raw tile hashes in future local manifests to avoid reconstructing them.
+
+31 Dec 2026 · The 07:32 CPU slot overlapped CinemaGrove. At 07:33
+the private probe had compiled, but rising memory pressure and possible
+timings deferred the first tree by at least one check. A shared notice
+of timing windows would distinguish benchmarks from ordinary jobs.
+
+The pause lasted about 2¼ minutes. The control also reordered run
+IDs, costing about 15 seconds to match complete node paths. Keep
+node paths with future diagnostics so comparisons survive reordering.

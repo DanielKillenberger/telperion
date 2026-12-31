@@ -868,3 +868,109 @@ in the curve implicates sampling or seating. Clean sections with
 crossing faces implicate tessellation. Only if the spike first appears
 at the collar, compare forkSwell 1.35 versus 1 on identical grown
 nodes and verify their equality. No cause assigned from images alone.
+
+## Seed 5 wood investigation and cherry pigment arithmetic · 31 Dec 2026
+
+### Fixed sample, no recipe change
+
+`raw/wood5/palette.py` evaluates the pigment equations above with both
+seed pairs (0.5, 0.5), sky 0.75, axis x 0, UV (0.5, 0), a living blade,
+neutral relief and modulation, chroma variation 0.49. It uses Python
+arithmetic, before lighting and tone mapping. The question is whether
+red can exceed green at 0.328 and remain below green at 0.49 and 0.55
+without changing sora's calendar. Hold green, blue and all other inputs
+fixed. Each open interval below is for linear input red only, rounded.
+
+| Channel | Interval | One shared candidate | Sora R/G April, June, July | Candidate R/G April, June, July |
+|---|---|---|---|---|
+| Front | 0.13904–0.20300 | 0.17102 | 0.851, 0.596, 0.594 | 1.215, 0.850, 0.848 |
+| Back | 0.20376–0.29750 | 0.25063 | 0.989, 0.692, 0.690 | 1.215, 0.850, 0.848 |
+| Transmission | 0.27228–0.38898 | 0.33063 | 0.808, 0.566, 0.564 | 1.214, 0.850, 0.848 |
+
+At 0.76 this sample reaches the dead colour (0.24, 0.095, 0.025)
+in every case. Less exposed blades can still contain base pigment.
+This bounds one mathematical candidate only. Neither hue in the
+rendered crown nor preservation of October across exposures follows.
+
+### Wood at the saved cameras
+
+**Shared amplification during surfacing.** Both affected trees have
+real bends in the grown skeleton. Radius spikes first appear at the
+sampled collars. A separate contact also occurs farther along a beech
+side branch. These results isolate a contributor, without deciding
+the visual acceptability of a different setting.
+
+Private CPU probe on da5dc4aac, 07:32–07:37 CET, nice +10 restricted
+to CPUs 4 and 6. Paused about 2¼ minutes for CinemaGrove and pressure.
+No GPU, new fit or tracked source edits. `raw/wood5/build.sh` extracts
+a private source copy and records the ordered node IDs of each run
+from surface/curve.rs. `probe.rs` uses mesh::drawn_with_tree and
+Curve::rings. Reproduce from the worktree root with the existing ci
+dependencies by running build.sh with bash, then run.sh for cherry
+and beech individually, then check.sh for each in that order on fresh
+output. Run gap.py on beech and beech-one. Verify proof.sha256 from
+wood5. The manifest includes the three source tiles, camera log, input
+families, scripts and measurements. Original kw14 manifest still passes.
+
+| Seed 5 | Input | Grown nodes | Curve points, matching log | Runs |
+|---|---|---:|---:|---:|
+| Cherry | sora/f1.json, 0.49 bare | 82,807 | 97,454 | 14,403 |
+| Beech | beech/f0.json, 0.72 bare | 587,427 | 733,151 | 145,475 |
+
+Reprojected CPU triangle strips using the saved eye, aim and 38°
+vertical field. Pixel coordinates start at top left. Ray depths below
+are axial metres. IDs and strips are zero-based at forkSwell 1.35.
+After finding collar spikes in both baselines, checked the in-memory
+1.0 comparison against every grown node's ID, parent, position and
+start/end radius before comparing surfaces. All matched byte for byte
+within species. Complete node paths also matched after sorting by path.
+Run numbers can change as the widest sections change.
+
+**Cherry.** At 115° (470,637) and 195° (277,610), the first hits are
+run 2 strip 2 at 3.184 and 3.544 m. At (382,660) trunk 0 is in front
+of run 2, so the whole silhouette cannot be assigned to the child.
+The path leaves trunk node 5 through 7, 12 and 13. Their grown end
+radii are 97.8, 97.7 and 97.4 mm. Section 1 reaches 149.2 mm and
+the final ring spans 135–149 mm radially. At 1.0 it measures 97.9 mm
+with ring radii 89–98 mm. The 57.7° grown bend at 12 becomes 69.1°
+at section 2 and returns to 57.7° at 1.0. Parent contact at the socket
+and run 7's takeoff is expected. No separate crossing in those strips.
+
+**Beech beyond the trunk.** At (963,571) the front surface is run 3
+strip 18. At (971,500) child 42 strip 3 at 4.923 m overlaps run 3
+at 5.339 m in projection. At (994,460) child 61 is nearest. At
+(1034,474) the parent hides child 112. These are several surfaces.
+Run 3 maps to run 4 in the control, 42 to 50 and 61 to 68.
+
+| Place | Grown radius mm | Section at 1.35 / 1.0 mm | Final ring max at 1.35 / 1.0 mm |
+|---|---:|---:|---:|
+| 42, first section after socket, node 113 | 45.1 | 66.3 / 45.4 | 66 / 45 |
+| 61, first section after socket, node 231 | 39.4 | 59.0 / 39.5 | 59 / 40 |
+| 3, section 18, node 148 | 111.7 | 125.0 / 112.2 | 125 / 112 |
+| 3, section 23, node 263 | 103.4 | 122.7 / 103.8 | 122 / 104 |
+
+The 8.5° grown turn at 263 becomes 34.4° then 8.5°. Child 61 crosses
+the parent at its normal exit (parent strip 22, child 0–1), separates,
+then intersects again near (1024,455) on parent 24 against child 3–4.
+Approximate centreline distance less summed radii at child sections
+2–5 gives +8, +13, −6, +29 mm. The second intersection disappears
+at 1.0, leaving exit contact only. Trunk intersections with grandchildren
+95 and 160 near the buried base persist separately from this distal
+fault. No evidence that the branch literally spirals around itself.
+
+In surface/samples.rs, swelling decays with distance from the base.
+The same forkSwell drives relief's lower lip, bend displacement and
+added scar radius. At 1 the relief weight vanishes. This comparison
+cannot apportion individual terms. The distal effect matters even
+where the basal collar has faded.
+
+**Limits.** Tested nonadjacent strip pairs on cherry 0, 2, 7 and beech
+0, 3 and its eight retained children in the low region (strip starts
+below 3.3 m and within 3.65 m horizontally). No same-run nonadjacent
+piercing found. Corresponding ring edges advanced along the local
+centreline at the disputed bends. Open segment/triangle tests omit
+caps, coplanar and grazing contact. Projection considers nearby
+non-root runs over 9 mm maximum radius. Fine twigs, view-dependent
+GPU tessellation, shadows and bark shading can change exact pixel
+ownership. This is CPU geometry evidence only. No visual pass, new
+baseline or cross-seed conclusion.
